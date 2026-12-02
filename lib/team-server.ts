@@ -88,12 +88,13 @@ export async function createItem(db: Firestore, adminUid: string, body: Record<s
   return { id: ref.id };
 }
 
-export async function updateItem(db: Firestore, id: string, body: Record<string, unknown>, actorUid = "") {
+// `at` is the time of the change (a parameter so tests can pin the clock; the route passes nothing).
+export async function updateItem(db: Firestore, id: string, body: Record<string, unknown>, actorUid = "", at = new Date()) {
   const ref = db.doc(`${ITEMS}/${id}`);
   const snap = await ref.get();
   if (!snap.exists) throw new TeamError("That item no longer exists.", 404);
   const prev = snap.data() as TeamItem;
-  const now = new Date().toISOString();
+  const now = at.toISOString();
   const c = cleanItem(body, true);
   const next = { ...prev, ...c } as TeamItem;
   if (next.status === "blocked" && !next.blockedReason) throw new TeamError("Say what it is blocked on.");
@@ -101,7 +102,7 @@ export async function updateItem(db: Firestore, id: string, body: Record<string,
   if (c.status && c.status !== "blocked" && !("blockedReason" in body)) next.blockedReason = c.status === "done" ? next.blockedReason : "";
   // A monthly item marked done stays open: the due date moves on a month and its reminders start again.
   const rolls = next.repeat === "monthly" && c.status === "done" && prev.status !== "done";
-  if (rolls) Object.assign(c, { status: "todo", due: nextMonthly(next.due, lagosDate()), lastDoneAt: now });
+  if (rolls) Object.assign(c, { status: "todo", due: nextMonthly(next.due, lagosDate(at)), lastDoneAt: now });
   // A new date or new people start the deadline reminders afresh.
   const before = ownersOf(prev), after = c.ownerUids ?? before;
   const added = after.filter((u) => !before.includes(u));
