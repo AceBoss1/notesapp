@@ -511,7 +511,7 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
 }
 
 // Counts each signed-in member once; the owner's own views don't count. (M2's feed adds watch time and completion.)
-export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string): Promise<void> {
+export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date()): Promise<void> {
   if (!viewer) return;
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
   if (!p || p.ownerUid === viewer.uid) return;
@@ -521,12 +521,12 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
   const vref = db.doc(`mediaPosts/${id}/views/${viewer.uid}`);
   const fresh = await db.runTransaction(async (t) => {
     if ((await t.get(vref)).exists) return false;
-    t.set(vref, { uid: viewer.uid, at: new Date().toISOString() });
+    t.set(vref, { uid: viewer.uid, at: now.toISOString() });
     t.update(db.doc(`mediaPosts/${id}`), { viewCount: FieldValue.increment(1) });
     return true;
   });
   // A first view of a post with a NotesApp Sounds song is one play of it (the artist's analytics and royalty).
-  if (fresh && p.songId) await countPlay(db, p.songId, "media");
+  if (fresh && p.songId) await countPlay(db, p.songId, "media", 1, now);
 }
 
 // ── Reactions (owner, 5 Nov 2026: on a song's page and the full-screen viewer) ────────────────────────────────────────────────

@@ -46,9 +46,9 @@ async function main() {
   // A Media post with a song: a first view counts one play; the owner's own view and a second view don't.
   await db.doc("mediaPosts/p1").set({ ownerUid: "u_ada", ownerUsername: "ada", kind: "pictures", caption: "hi", sound: "Leave Am · Emmanuel Adams", songId: "leave-am", audience: "everyone", status: "ready", allowComments: true, allowShares: true, allowGifts: true, allowDownloads: false, pinned: false, createdAt: now.toISOString(), updatedAt: now.toISOString(), pictures: [{ key: "media/u_ada/1.webp", bytes: 1, marked: true }], viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0, bytes: 1 });
   await db.doc("mediaPosts/p2").set({ ownerUid: "u_bayo", ownerUsername: "bayo", kind: "pictures", caption: "", sound: "x", songId: "leave-am", audience: "followers", status: "ready", allowComments: true, allowShares: true, allowGifts: true, allowDownloads: false, pinned: false, createdAt: now.toISOString(), updatedAt: "", pictures: [], viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0, bytes: 0 });
-  await viewMediaPost(db, { uid: "u_viewer", username: "viewer" }, "p1");
-  await viewMediaPost(db, { uid: "u_viewer", username: "viewer" }, "p1");
-  await viewMediaPost(db, { uid: "u_ada", username: "ada" }, "p1");
+  await viewMediaPost(db, { uid: "u_viewer", username: "viewer" }, "p1", now);
+  await viewMediaPost(db, { uid: "u_viewer", username: "viewer" }, "p1", now);
+  await viewMediaPost(db, { uid: "u_ada", username: "ada" }, "p1", now);
   let head = await soundHead(db, "leave-am", deps);
   assert.equal(head.plays.media, 1, "one play from one viewer");
   assert.equal(head.artist?.username, "emmanuel");
