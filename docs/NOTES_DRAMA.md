@@ -74,6 +74,12 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
 - **Referrals:** whoever invited the creator (`referrals/{creatorUid}`) earns `DRAMA_REFERRER_SHARE` (10%) of the creator's credit share as
   a `referralEarnings` entry with source `drama` (held 7 days, then cash or credit as usual), for 12 months from the invite. It comes
   out of NotesApp's 40%, not the creator's 60%. Bonus-Credits payments earn the inviter nothing (no real money came in).
+- **Ad share for creators** (owner, 2 Dec 2026: "60% of adshares"): every unlock ad a viewer finishes (the server checks the 5 seconds)
+  counts for the series' creator in `dramaAdViews/{day}_{creatorUid}` (`views`, `bySeries`); an ad for an episode that's already open
+  doesn't. Admin → Ad share → Compute then makes `adShareStatements/{month}_{uid}_drama` (kind `drama`): the creator's views × the month's
+  ad revenue per view × `DRAMA_AD_SHARE` (60%), reviewed, approved, held 30 days and paid to their bank like any ad share. The ad break
+  also records the impression (and any click) under the `drama` placement, so advertisers and the month's revenue per view count it.
+  No referral share on ad earnings (only on paid unlocks).
 - Every paid unlock is kept in `dramaSales/{reference}` (buyer, creator, what was paid with what, both shares). Server only.
 - The 60% / 10% are defaults set in `lib/drama-unlock.ts` and stated in the Terms (5h): change both together.
 - Ads come from the `drama` placement in `lib/ads.ts`. The server only sends locked episodes' titles, never their scenes or video.
@@ -117,6 +123,6 @@ Limits: 12 episodes, 8 scenes an episode, 10 lines a scene, 8 characters, 50 ser
 - **Voices** (ElevenLabs, when the credits arrive): a voice per character, audio per line, played in the player.
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
 - Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
-- Paying to unlock by card (today: wallet only). Ad-unlocks don't pay creators yet.
+- Paying to unlock by card (today: wallet only).
 - Deleting a series doesn't yet delete its Stream videos or R2 pictures.
 - Moving a scene keeps its picture only if it stays at the same place; reordering scenes is not in the editor yet.

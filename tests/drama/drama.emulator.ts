@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { createSeries, develop, paidUnlock } from "../../lib/drama-server";
+import { computeDramaAdShares, createSeries, develop, paidUnlock, watchedAd } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -49,6 +49,26 @@ async function main() {
   await rejects(paidUnlock(db, "u_poor", "s1", { episode: 5 }, now), /Not enough in your wallet/);
   await rejects(paidUnlock(db, "u_buy", "s1", {}, now), /Choose an episode/);
   assert.equal((await db.doc("wallets/u_cre").get()).data()!.creditKobo, 60_00, "a refused unlock pays nobody");
+
+  // Ad-unlocks: each finished unlock ad counts for the creator; the month's ad share gives them 60% at the month's revenue per view.
+  await db.doc("users/u_cre").set({ username: "tobi" }, { merge: true });
+  const w1 = await watchedAd(db, "u_ad", "s1", 2, now);
+  assert.equal(w1.access[2].state, "open", "one ad opens a part 2 episode");
+  await watchedAd(db, "u_ad", "s1", 3, new Date(now.getTime() + 10_000));
+  await watchedAd(db, "u_ad", "s1", 3, new Date(now.getTime() + 20_000)); // already open: not counted again
+  const views = (await db.collection("dramaAdViews").where("ownerUid", "==", "u_cre").get()).docs.map((d) => d.data());
+  assert.equal(views.length, 1); assert.equal(views[0].month, "2026-12");
+  const counted = Number(views[0].views);
+  assert.equal(counted, 2, "two finished unlock ads, the repeat not counted");
+  assert.equal(views[0].bySeries.s1, 2);
+  const r = await computeDramaAdShares(db, "2026-12", 50, now.toISOString()); // ₦0.50 a view
+  assert.equal(r.statements, 1);
+  const st = (await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!;
+  assert.equal(st.kind, "drama"); assert.equal(st.rate, 0.6); assert.equal(st.impressions, counted);
+  assert.equal(st.shareKobo, Math.floor(Math.floor(counted * 50) * 0.6)); assert.equal(st.status, "pending_review");
+  await db.doc("adShareStatements/2026-12_u_cre_drama").update({ status: "approved" });
+  await computeDramaAdShares(db, "2026-12", 80, now.toISOString());
+  assert.equal((await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!.rpmKobo, 50, "a decided statement isn't redone");
 
   // The Nana story rule: agreed before Nana writes, once per series.
   const me = { uid: "u_w", name: "Writer" };

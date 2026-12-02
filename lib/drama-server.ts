@@ -4,7 +4,7 @@ import { setting } from "@/lib/config";
 import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./nana-server";
 import { memberTier } from "./nana-meter";
 import {
-  DRAMA_PAID_UNLOCKS_LIVE, DRAMA_REFERRER_SHARE, cleanPrices, cleanUnlocks, creatorCut, episodeAccess, partsOf, partPriceKobo, readTarget, recordAd, recordPaid,
+  DRAMA_AD_SHARE, DRAMA_PAID_UNLOCKS_LIVE, DRAMA_REFERRER_SHARE, lagosDay, cleanPrices, cleanUnlocks, creatorCut, episodeAccess, partsOf, partPriceKobo, readTarget, recordAd, recordPaid,
   referrerCut, unlockQuote, withinReferrerWindow, type EpisodeAccess,
 } from "./drama-unlock";
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
@@ -306,6 +306,10 @@ export async function watchedAd(db: Firestore, uid: string, id: string, ep: unkn
     const r = recordAd(s.episodes.length, e, u, now);
     if ("error" in r) throw new DramaError(409, r.error);
     t.set(ref, { ...r.unlocks, uid, seriesId: id, updatedAt: now.toISOString() });
+    // The creator's ad views for the month's ad share (DRAMA_AD_SHARE): one per finished unlock ad, by Lagos day.
+    if (r.unlocks === u) return; // the episode was already open: nothing watched to count
+    const day = lagosDay(now);
+    t.set(db.doc(`dramaAdViews/${day}_${s.ownerUid}`), { ownerUid: s.ownerUid, day, month: day.slice(0, 7), views: FieldValue.increment(1), bySeries: { [id]: FieldValue.increment(1) } }, { merge: true });
   });
   return watchSeries(db, id, uid, now);
 }
@@ -358,4 +362,36 @@ export async function paidUnlock(db: Firestore, uid: string, id: string, body: R
     return { kobo: q.kobo, creditKobo: split.creditKobo, bonusKobo: split.bonusKobo };
   });
   return { ...(await watchSeries(db, id, uid, now)), paid };
+}
+
+// The month's NotesDrama ad share (DRAMA_AD_SHARE), run by Admin → Ad share with the month's ad revenue per view: one statement per
+// creator, adShareStatements/{month}_{uid}_drama (kind "drama", impressions = their series' finished unlock ads), reviewed, approved and
+// paid like the rest. A decided statement is never redone.
+export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string): Promise<{ statements: number; views: number }> {
+  const rows = (await db.collection("dramaAdViews").where("month", "==", month).get()).docs.map((d) => d.data());
+  const byOwner = new Map<string, { views: number; days: Set<string> }>();
+  for (const r of rows) {
+    const t = byOwner.get(String(r.ownerUid)) ?? { views: 0, days: new Set<string>() };
+    t.views += Number(r.views ?? 0) || 0; t.days.add(String(r.day)); byOwner.set(String(r.ownerUid), t);
+  }
+  const views = [...byOwner.values()].reduce((n, t) => n + t.views, 0);
+  if (!(rpmKobo > 0) || !(views > 0)) return { statements: 0, views };
+  let statements = 0;
+  for (const [uid, t] of byOwner) {
+    const u = (await db.doc(`users/${uid}`).get()).data();
+    if (!u || u.suspended) continue;
+    const id = `${month}_${uid}_drama`;
+    const ref = db.doc(`adShareStatements/${id}`);
+    const existing = (await ref.get()).data();
+    if (existing && existing.status !== "pending_review") continue;
+    const grossKobo = Math.floor(t.views * rpmKobo);
+    await ref.set({
+      id, uid, username: String(u.username ?? ""), month, kind: "drama",
+      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate: DRAMA_AD_SHARE, shareKobo: Math.floor(grossKobo * DRAMA_AD_SHARE),
+      flags: t.days.size === 1 && t.views >= 500 ? ["one-day spike in unlock ads"] : [],
+      status: "pending_review", createdAt: existing?.createdAt ?? nowIso,
+    });
+    statements++;
+  }
+  return { statements, views };
 }

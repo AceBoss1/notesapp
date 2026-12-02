@@ -29,8 +29,9 @@ export type AdRevenueEntry = {
 };
 
 export type AdShareStatement = {
-  id: string; // `${month}_${uid}`, or `${month}_${uid}_sounds` for a NotesApp Sounds royalty
-  kind?: "sounds"; // a song royalty (lib/sounds-server.ts computeSoundRoyalties): impressions are the songs' plays, rate is 1
+  id: string; // `${month}_${uid}`, `${month}_${uid}_sounds` for a NotesApp Sounds royalty, `${month}_${uid}_drama` for NotesDrama
+  kind?: "sounds" | "drama"; // sounds: a song royalty (lib/sounds-server.ts), impressions are plays, rate 1;
+  // drama: a NotesDrama creator's share (lib/drama-server.ts computeDramaAdShares), impressions are finished unlock ads, rate 0.6
   uid: string;
   username: string;
   month: string;

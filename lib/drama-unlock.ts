@@ -19,6 +19,10 @@ export const DRAMA_PAID_UNLOCKS_LIVE = true;
 export const DRAMA_CREATOR_SHARE = 0.6; // of each paid unlock, to the creator (default until the owner changes it)
 export const DRAMA_REFERRER_SHARE = 0.1; // of the creator's credit share, to whoever invited the creator, on top
 export const DRAMA_REFERRER_MONTHS = 12;
+// Ad-unlocks (owner, 2 Dec 2026: "creators should also earn from episodes unlocked by watching ads: yes, 60% of adshares"): each unlock ad
+// a viewer finishes on a series counts for its creator (dramaAdViews), and each month the creator gets DRAMA_AD_SHARE of those views'
+// worth at the month's ad revenue per view, in the monthly ad-share statements (kind "drama"), reviewed and paid like ad share.
+export const DRAMA_AD_SHARE = 0.6;
 export const DRAMA_AD_SECONDS = 5; // an ad shows at least this long before it counts
 export const DEFAULT_EPISODE_PRICE_KOBO = 100_00; // ₦100 an episode
 export const PART_DISCOUNT = 0.8; // a whole part costs 80% of its episodes bought one by one

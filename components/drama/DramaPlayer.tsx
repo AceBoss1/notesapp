@@ -174,6 +174,11 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
   const [ad, setAd] = useState<Ad | null | undefined>(undefined);
   const [left, setLeft] = useState(DRAMA_AD_SECONDS);
   useEffect(() => { loadAds("drama").then((l) => setAd(weightedOrder(l.ads)[0] ?? null)); }, []);
+  // The view and any click count for the advertiser and the month's ad revenue per view (adStats), like any other ad spot.
+  const track = (event: "impression" | "click", adId: string) => {
+    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "drama" })], { type: "application/json" })); } catch { /* never breaks the player */ }
+  };
+  useEffect(() => { if (ad) track("impression", ad.id); }, [ad]);
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((x) => x - 1), 1000); return () => clearTimeout(t); }, [left]);
   return (
     <div className="absolute inset-0 z-20 flex flex-col bg-black">
@@ -181,7 +186,7 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         <span>{ad ? "Sponsored: NotesApp Ads" : "Advert"}</span>
         <button onClick={onClose} className="text-white/60">Cancel</button>
       </div>
-      <a href={ad?.href || "#"} target="_blank" rel="noopener sponsored" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      <a href={ad?.href || "#"} onClick={() => ad && track("click", ad.id)} target="_blank" rel="noopener sponsored" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         {ad?.image
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={ad.image} alt="" className="max-h-[60%] w-full rounded-2xl object-contain" />
