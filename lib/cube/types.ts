@@ -1,0 +1,112 @@
+// NotesCube: #NotesApp's own long-form video platform (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube
+// shorts yet)"). Brand: the NotesCube logo (public/images/brand/notescube-logo.webp, icon notescube-icon-*.png), maroon square, white
+// bow-tie mark, black and gold African pattern; tagline "PREMIUM · PRIVATE BY DESIGN · AFRICAN TECH". Served at /cube and cube.<domain>.
+//
+// This file is the shared contract between the server (lib/cube/*-server.ts, app/api/cube/**) and the pages (app/(cube)/**). Pure types
+// and small constants only. Videos are hosted on Cloudflare Stream like Media videos (lib/stream.ts); a member's NotesCube channel is
+// their #NotesApp account (one account, one channel; organisations too).
+//
+// Firestore (all server-written; firestore.rules deny client writes):
+//   cubeChannels/{uid}                 CubeChannel
+//   cubeVideos/{videoId}               CubeVideoDoc
+//   cubeVideos/{videoId}/comments/{id} CubeComment
+//   cubeSubs/{subscriberUid}_{channelUid}   { subscriberUid, channelUid, at, bell }
+//   cubeLikes/{uid}_{videoId}               { uid, videoId, value: 1 | -1, at }
+//   cubeHistory/{uid}/items/{videoId}       { videoId, watchedAt, positionSec }   private to the member (PRIVATE BY DESIGN)
+//   cubeWatchLater/{uid}/items/{videoId}    { videoId, addedAt }
+//   cubeViews/{videoId}_{visitorKey}_{day}  view dedupe (salted visitor hash, like ads), never an IP
+
+export const CUBE_NAME = "NotesCube";
+export const CUBE_TAGLINE = "Premium · Private by design · African tech";
+
+export type CubeVisibility = "public" | "unlisted" | "private";
+export type CubeVideoStatus = "uploading" | "processing" | "ready" | "failed" | "removed";
+
+export const CUBE_CATEGORIES = [
+  "Music", "Comedy", "Education", "News", "Tech", "Business", "Faith", "Sports", "Gaming", "Food", "Fashion", "Film & animation",
+  "Travel", "Health & fitness", "Kids & family", "Nollywood", "Podcasts", "Other",
+] as const;
+export type CubeCategory = (typeof CUBE_CATEGORIES)[number];
+
+export const CUBE_TITLE_MAX = 100;
+export const CUBE_DESCRIPTION_MAX = 5_000;
+export const CUBE_TAGS_MAX = 15;
+export const CUBE_COMMENT_MAX = 2_000;
+/** Long-form only for now (Shorts later): up to 4 hours, like Stream's own limit (lib/stream.ts STREAM_MAX_SECONDS). */
+export const CUBE_MAX_SECONDS = 4 * 3600;
+
+export type CubeChannel = {
+  uid: string; // the #NotesApp account (member or organisation)
+  username: string;
+  name: string;
+  handle: string; // shown as @handle; same as username for now
+  avatar: string;
+  banner?: string; // a picture URL (R2), optional
+  about?: string;
+  links?: { label: string; url: string }[];
+  subscribers: number;
+  videos: number; // public videos
+  verified?: boolean; // mirrors the #NotesApp ✔ / gold
+  createdAt: string;
+};
+
+export type CubeVideoDoc = {
+  id: string;
+  channelUid: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: CubeCategory;
+  visibility: CubeVisibility;
+  status: CubeVideoStatus;
+  streamUid?: string; // Cloudflare Stream video id
+  durationSec?: number;
+  thumbnail?: string; // custom thumbnail (R2) or Stream's poster
+  ageRestricted?: boolean; // 18+: hidden from guests, kids and teens
+  madeForKids?: boolean; // comments off, no personalised anything
+  commentsOff?: boolean;
+  views: number;
+  likes: number;
+  dislikes: number; // counted, never shown publicly (only the creator sees it in the studio)
+  comments: number;
+  createdAt: string;
+  publishedAt?: string;
+  updatedAt: string;
+};
+
+/** What the pages get for a video card or the watch page: the doc plus its channel's public bits. */
+export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
+  channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">;
+  playback?: { iframe: string; poster: string }; // from lib/media-rules streamPlayer/streamPoster
+};
+
+export type CubeComment = {
+  id: string; videoId: string; uid: string; username: string; name: string; avatar: string;
+  text: string; createdAt: string; parentId?: string; likes: number; pinned?: boolean; byCreator?: boolean; removed?: boolean;
+};
+
+/** The watch page's viewer-specific state (signed in): subscribed, bell, my like, saved to Watch later, resume position. */
+export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0; watchLater: boolean; positionSec?: number };
+
+// ---- The API (app/api/cube/**), JSON; a Bearer token where noted ("me" = signed in). Guests may browse public videos.
+//   GET  /api/cube/feed?tab=home|trending|latest&category=…&cursor=…        → { videos: CubeVideoView[], next?: string }
+//   GET  /api/cube/search?q=…&cursor=…                                       → { videos: CubeVideoView[], channels: CubeChannel[], next?: string }
+//   GET  /api/cube/videos/[id]                (Bearer optional)              → { video: CubeVideoView, me?: CubeMyState, upNext: CubeVideoView[] }
+//   POST /api/cube/videos/[id]/view           (Bearer optional)              → { counted: boolean }   once per visitor per day
+//   POST /api/cube/videos/[id]/like           me  { value: 1 | -1 | 0 }      → { likes: number, like: 1 | -1 | 0 }
+//   POST /api/cube/videos/[id]/progress       me  { positionSec }            → { ok: true }   history (private; can be paused/cleared)
+//   POST /api/cube/videos/[id]/watch-later    me  { saved: boolean }         → { saved: boolean }
+//   GET  /api/cube/videos/[id]/comments?cursor=…                            → { comments: CubeComment[], next?: string }
+//   POST /api/cube/videos/[id]/comments       me  { text, parentId? }        → { comment: CubeComment }
+//   GET  /api/cube/channels/[username]?cursor=…                             → { channel: CubeChannel, videos: CubeVideoView[], next?: string, me?: { subscribed, bell } }
+//   POST /api/cube/channels/[username]/subscribe me { subscribed, bell? }    → { subscribed, bell, subscribers }
+//   GET  /api/cube/me/subscriptions           me                             → { channels: CubeChannel[], videos: CubeVideoView[] }  latest from subscriptions
+//   GET  /api/cube/me/library?list=history|liked|watch-later  me             → { videos: CubeVideoView[] }
+//   DELETE /api/cube/me/history               me                             → { cleared: number }
+//   Studio (me, own channel only):
+//   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[] }   incl. private/unlisted, dislikes
+//   POST /api/cube/studio/upload              { title, durationSec, size, contentType } → { videoId, uploadUrl }  Stream direct upload (tus/basic)
+//   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail? } → { video }
+//   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
+//   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
+//   POST /api/cube/studio/channel             { about?, banner?, links? }    → { channel }
