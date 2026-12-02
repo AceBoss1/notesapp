@@ -121,6 +121,7 @@ const help = (): MenuSection => ({
 const apps = (): MenuSection => ({
   key: "apps", label: "More from #NotesApp", icon: "apps", items: [
     { href: "/arcade", label: "Notes Arcade", icon: "arcade" },
+    { href: "/cube", label: "NotesCube", icon: "media" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
     { href: "/life", label: "Notes Life", icon: "life" },
     { href: "/academy", label: "Academy", icon: "academy" },
     { href: "/exam-prep", label: "Exam Prep", icon: "exam" },

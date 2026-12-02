@@ -57,6 +57,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/arcade`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/arcade/partners`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${SITE.url}/arcade/tournaments`, changeFrequency: "daily", priority: 0.5 },
+    // NotesCube, #NotesApp's own video platform (owner, 2 Dec 2026). Like the Arcade, on the main address; each public video is the server's to add.
+    { url: `${SITE.url}/cube`, changeFrequency: "daily", priority: 0.5 },
     ...ARCADE_GAMES.map((g) => ({ url: `${SITE.url}${g.path}`, changeFrequency: "monthly" as const, priority: 0.4 })),
     { url: `${SITE.url}/advertise`, changeFrequency: "monthly", priority: 0.5 },
 

@@ -33,6 +33,10 @@ export const NANA_URL = `https://${NANA_HOST}`;
 // NotesPhone: its own address, served from /devices on the same app (middleware.ts; docs/DEVICES.md).
 export const DEVICES_HOST = `devices.${ROOT_DOMAIN}`;
 export const DEVICES_URL = `https://${DEVICES_HOST}`;
+// NotesCube, #NotesApp's own long-form video platform (owner, 2 Dec 2026: "scaffold our own version of youtube"): its own address,
+// served from /cube on the same app (middleware.ts).
+export const CUBE_HOST = `cube.${ROOT_DOMAIN}`;
+export const CUBE_URL = `https://${CUBE_HOST}`;
 
 // The primary address of the main site, always https://www.<root> on the live site. NEXT_PUBLIC_SITE_URL is only used for local
 // development and Vercel previews (localhost, 127.0.0.1, *.vercel.app); any other value is ignored, so the root is the only setting.
@@ -76,21 +80,22 @@ export function registrableDomain(host: string): string {
   return SECOND_LEVEL.has(two) && parts.length >= 3 ? parts.slice(-3).join(".") : two;
 }
 // What a host is for: the app address, Notes Life, Exam Prep, the Nana portrait studio, or the main site.
-export type HostRole = "app" | "life" | "prep" | "nana" | "devices" | "main";
+export type HostRole = "app" | "life" | "prep" | "nana" | "devices" | "cube" | "main";
 export function roleOf(f: Family): HostRole {
   if (f.sub === "app" || (APP_SHORT_DOMAINS.includes(f.root) && (f.sub === "" || f.sub === "www"))) return "app";
   if (f.sub === "prep" && !APP_SHORT_DOMAINS.includes(f.root)) return "prep";
   if (f.sub === "nana" && !APP_SHORT_DOMAINS.includes(f.root)) return "nana";
   if (f.sub === "devices" && !APP_SHORT_DOMAINS.includes(f.root)) return "devices";
+  if (f.sub === "cube" && !APP_SHORT_DOMAINS.includes(f.root)) return "cube";
   return f.sub === "life" ? "life" : "main";
 }
 // The main site, the app or Notes Life in the same family as `hostname` (the short app domains' main site is the primary one).
 // On localhost and previews everything is one host, so that host is returned.
-export function familyHost(hostname: string, role: "main" | "app" | "life" | "prep" | "nana" | "devices" | "mcp"): string {
+export function familyHost(hostname: string, role: "main" | "app" | "life" | "prep" | "nana" | "devices" | "cube" | "mcp"): string {
   const h = bare(hostname);
   if (isLocal(h)) return hostname;
   const { root } = familyOf(h);
-  if (APP_SHORT_DOMAINS.includes(root)) return role === "app" ? h : role === "life" ? LIFE_HOST : role === "prep" ? PREP_HOST : role === "nana" ? NANA_HOST : role === "devices" ? DEVICES_HOST : role === "mcp" ? MCP_HOST : MAIN_HOST;
+  if (APP_SHORT_DOMAINS.includes(root)) return role === "app" ? h : role === "life" ? LIFE_HOST : role === "prep" ? PREP_HOST : role === "nana" ? NANA_HOST : role === "devices" ? DEVICES_HOST : role === "cube" ? CUBE_HOST : role === "mcp" ? MCP_HOST : MAIN_HOST;
   return `${role === "main" ? "www" : role}.${root}`;
 }
 
@@ -125,6 +130,7 @@ export const isLifeHost = (hostname: string) => { const f = ourRoot(hostname); r
 export const isPrepHost = (hostname: string) => { const f = ourRoot(hostname); return !!f && roleOf(f) === "prep"; };
 export const isNanaHost = (hostname: string) => { const f = ourRoot(hostname); return !!f && roleOf(f) === "nana"; };
 export const isDevicesHost = (hostname: string) => { const f = ourRoot(hostname); return !!f && roleOf(f) === "devices"; };
+export const isCubeHost = (hostname: string) => { const f = ourRoot(hostname); return !!f && roleOf(f) === "cube"; };
 
 // True for the domains we know (every subdomain), local development and Vercel preview deployments. Anything else is a
 // member's own domain or a domain of ours added to Vercel later; middleware.ts tells them apart.

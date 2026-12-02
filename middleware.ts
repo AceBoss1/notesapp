@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ARCADE_SLUGS } from "@/lib/arcade/catalogue";
-import { APP_HOST, APP_SHORT_DOMAINS, DEVICES_HOST, KNOWN_ROOTS, LIFE_HOST, MAIN_HOST, NANA_HOST, PREP_HOST, ROOT_DOMAIN, familyHost, familyOf, isMainHost, ourRoot, roleOf, type Family } from "@/lib/host";
+import { APP_HOST, APP_SHORT_DOMAINS, CUBE_HOST, DEVICES_HOST, KNOWN_ROOTS, LIFE_HOST, MAIN_HOST, NANA_HOST, PREP_HOST, ROOT_DOMAIN, familyHost, familyOf, isMainHost, ourRoot, roleOf, type Family } from "@/lib/host";
 import { FIRST_TOUCH_COOKIE, FIRST_TOUCH_DAYS, PING_COOKIE, classifyTouch, cleanDetail, encodeTouch } from "@/lib/growth";
 import { REFERRAL_COOKIE, REFERRAL_COOKIE_DAYS } from "@/lib/referrals";
 
@@ -55,7 +55,7 @@ function ours(req: NextRequest, host: string, fam: Family) {
   const { pathname } = req.nextUrl;
   if (fam.root !== ROOT_DOMAIN && !pathname.startsWith("/api/") && !pathname.startsWith("/_next") && !PUBLIC_FILE.test(pathname) && !res.headers.get("location")) {
     const role = roleOf(fam);
-    const primary = role === "app" ? APP_HOST : role === "life" ? LIFE_HOST : role === "prep" ? PREP_HOST : role === "nana" ? NANA_HOST : role === "devices" ? DEVICES_HOST : MAIN_HOST;
+    const primary = role === "app" ? APP_HOST : role === "life" ? LIFE_HOST : role === "prep" ? PREP_HOST : role === "nana" ? NANA_HOST : role === "devices" ? DEVICES_HOST : role === "cube" ? CUBE_HOST : MAIN_HOST;
     res.headers.set("Link", `<https://${primary}${pathname}>; rel="canonical"`);
   }
   return res;
@@ -118,6 +118,21 @@ function route(req: NextRequest, host: string, fam: Family) {
   if (role === "devices") {
     if (pathname === "/") return NextResponse.rewrite(new URL(`/devices${search}`, req.url));
     if (pathname === "/devices" || pathname.startsWith("/devices/") || pathname === "/anya" || pathname.startsWith("/anya/") || pathname.startsWith("/_next") || pathname.startsWith("/api/") || PUBLIC_FILE.test(pathname)) return NextResponse.next();
+    return NextResponse.redirect(`https://${main}${pathname}${search}`, 307);
+  }
+  // cube.<domain> (cube.naapp.tech, cube.notesapp.name.ng): NotesCube, #NotesApp's own long-form video platform (owner, 2 Dec 2026:
+  // "scaffold our own version of youtube"), served from app/(cube)/cube. Short paths like the Arcade's: / → /cube, /watch/<id> →
+  // /cube/watch/<id>, /@<handle> → that channel. The pages' own /cube/… links work as they are. Sign-in stays here (Firebase sign-in
+  // belongs to the address it happens on, so a member signs in on cube.<domain> itself); anything else is the main site's.
+  if (role === "cube") {
+    if (pathname === "/") return NextResponse.rewrite(new URL(`/cube${search}`, req.url));
+    if (pathname === "/cube" || pathname.startsWith("/cube/") || pathname.startsWith("/_next") || pathname.startsWith("/api/") || PUBLIC_FILE.test(pathname)) return NextResponse.next();
+    if (/^\/(login|signup|forgot-password|terms|privacy)(\/|$)/.test(pathname)) return NextResponse.next();
+    const at = /^\/@([a-z0-9._-]{2,40})\/?$/i.exec(pathname);
+    if (at) return NextResponse.rewrite(new URL(`/cube/channel/${at[1]}${search}`, req.url));
+    if (/^\/(watch|channel|studio)\/[^/]/.test(pathname) || /^\/(search|subscriptions|library|studio|manifest\.webmanifest)\/?$/.test(pathname) || pathname.startsWith("/studio/")) {
+      return NextResponse.rewrite(new URL(`/cube${pathname.replace(/\/$/, "")}${search}`, req.url));
+    }
     return NextResponse.redirect(`https://${main}${pathname}${search}`, 307);
   }
   // The main site and the app send Notes Smart Devices, and the devices' own pages, to its address (in production; one host on
