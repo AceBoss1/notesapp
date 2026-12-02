@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, createSeries, develop, paidUnlock, watchedAd } from "../../lib/drama-server";
+import { computeDramaAdShares, createSeries, dramaAdInviterEarning, develop, paidUnlock, watchedAd } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -66,6 +66,11 @@ async function main() {
   const st = (await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!;
   assert.equal(st.kind, "drama"); assert.equal(st.rate, 0.6); assert.equal(st.impressions, counted);
   assert.equal(st.shareKobo, Math.floor(Math.floor(counted * 50) * 0.6)); assert.equal(st.status, "pending_review");
+  // The inviter gets 10% of the creator's share, on top of it (NotesApp's part), once the statement is approved.
+  assert.equal(st.inviterUid, "u_inv"); assert.equal(st.inviterKobo, Math.floor(st.shareKobo * 0.1));
+  const ie = dramaAdInviterEarning(st as Parameters<typeof dramaAdInviterEarning>[0], now)!;
+  assert.equal(ie.id, "dramaad_2026-12_u_cre_drama"); assert.equal(ie.kobo, st.inviterKobo); assert.equal(ie.uid, "u_inv"); assert.equal(ie.status, "held");
+  assert.equal(dramaAdInviterEarning({ ...st, inviterUid: undefined } as Parameters<typeof dramaAdInviterEarning>[0], now), null);
   await db.doc("adShareStatements/2026-12_u_cre_drama").update({ status: "approved" });
   await computeDramaAdShares(db, "2026-12", 80, now.toISOString());
   assert.equal((await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!.rpmKobo, 50, "a decided statement isn't redone");

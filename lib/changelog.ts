@@ -20,7 +20,7 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Stories in English, Nigerian Pidgin, Yorùbá, Igbo, Hausa, Kiswahili or French. Nana can draw each scene, keeping every character's look the same from scene to scene. Voices and translations come later." },
       { kind: "added", text: "Every series comes in 10 parts. Part 1 is free with no ads. Later episodes unlock with a few short ads (1 an episode in part 2, 3 in part 3, 6 in part 4, and so on), one new part a day. Or unlock an episode or a whole part straight away at the creator's price, paid with your NotesApp Credit or Bonus Credits." },
       { kind: "added", text: "Creators earn 60% of every paid unlock, straight into their wallet. Invite a creator and you earn 10% of what they make from their series for a year, on top, paid by NotesApp." },
-      { kind: "added", text: "Creators also earn 60% of the ad money from the ads viewers watch to unlock their episodes, in the monthly ad share." },
+      { kind: "added", text: "Creators also earn 60% of the ad money from the ads viewers watch to unlock their episodes, in the monthly ad share. Whoever invited them gets 10% of that too, paid by NotesApp." },
       { kind: "added", text: "The NotesDrama story rule: a series developed with Nana is for NotesDrama only, so its story, characters and videos can't be posted to YouTube Shorts, TikTok or other drama apps. You agree before Nana writes; stories you wrote yourself stay yours. See Terms 5h." },
       { kind: "changed", text: "Series posters now show in full in the feed and on the title screen, with the details underneath." },
     ],

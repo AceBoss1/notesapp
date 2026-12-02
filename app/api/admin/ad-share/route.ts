@@ -3,7 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminRequest } from "@/lib/firebase-admin";
 import { adShareFor } from "@/lib/tiers";
 import { computeSoundRoyalties } from "@/lib/sounds-server";
-import { computeDramaAdShares } from "@/lib/drama-server";
+import { computeDramaAdShares, dramaAdInviterEarning } from "@/lib/drama-server";
 import { ensurePricing } from "@/lib/pricing-server";
 import { AD_SHARE_HOLD_DAYS, AD_SHARE_MIN_KOBO, AdRevenueEntry, AdShareStatement, adFlags, isMonth } from "@/lib/ad-share";
 
@@ -146,6 +146,9 @@ export async function POST(req: NextRequest) {
         const payable = s.shareKobo + carry;
         const batch = db.batch();
         carryDocs.forEach((d) => batch.update(d.ref, { status: "rolled_forward" }));
+        // NotesDrama: whoever invited the creator gets their 10% of the creator's share now (from NotesApp's part).
+        const inv = s.kind === "drama" ? dramaAdInviterEarning(s, new Date()) : null;
+        if (inv) batch.set(db.doc(`referralEarnings/${inv.id}`), inv);
         if (payable < AD_SHARE_MIN_KOBO) {
           batch.update(ref, { status: "rolled_over", payableKobo: payable, decidedAt: now });
         } else {

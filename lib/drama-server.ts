@@ -324,12 +324,7 @@ export async function paidUnlock(db: Firestore, uid: string, id: string, body: R
   const target = readTarget(body);
   if (!target) throw new DramaError(400, "Choose an episode or a part to unlock.");
   // Who invited the creator, if they still earn from it: checked before the transaction (it reads their account).
-  const inv = (await db.doc(`referrals/${s.ownerUid}`).get()).data();
-  let inviter: { uid: string; username: string } | null = null;
-  if (inv?.referredBy && inv.referredBy !== uid && withinReferrerWindow(inv.referredAt, now)) {
-    const u = (await db.doc(`users/${inv.referredBy}`).get()).data();
-    if (u && u.suspended !== true && u.teen !== true && u.kid !== true) inviter = { uid: String(inv.referredBy), username: String(inv.referredByUsername ?? "") };
-  }
+  const inviter = await dramaInviter(db, s.ownerUid, uid, now);
   const reference = `drama_${uid}_${now.getTime()}`;
   const paid = await db.runTransaction(async (t) => {
     const ref = unlockRef(db, uid, id);
@@ -367,6 +362,26 @@ export async function paidUnlock(db: Firestore, uid: string, id: string, body: R
 // The month's NotesDrama ad share (DRAMA_AD_SHARE), run by Admin → Ad share with the month's ad revenue per view: one statement per
 // creator, adShareStatements/{month}_{uid}_drama (kind "drama", impressions = their series' finished unlock ads), reviewed, approved and
 // paid like the rest. A decided statement is never redone.
+// Who invited a creator, if they still earn from the creator's NotesDrama (within DRAMA_REFERRER_MONTHS, an adult in good standing, and
+// not the buyer themselves). Used by paid unlocks and the monthly ad share.
+async function dramaInviter(db: Firestore, creatorUid: string, buyerUid: string | null, now: Date): Promise<{ uid: string; username: string } | null> {
+  const inv = (await db.doc(`referrals/${creatorUid}`).get()).data();
+  if (!inv?.referredBy || inv.referredBy === buyerUid || inv.referredBy === creatorUid || !withinReferrerWindow(inv.referredAt, now)) return null;
+  const u = (await db.doc(`users/${inv.referredBy}`).get()).data();
+  if (!u || u.suspended === true || u.teen === true || u.kid === true) return null;
+  return { uid: String(inv.referredBy), username: String(inv.referredByUsername ?? "") };
+}
+
+// When an admin approves (or rolls over) a NotesDrama ad-share statement, the inviter's share becomes a held referral earning.
+export function dramaAdInviterEarning(s: { id: string; uid: string; username: string; month: string; inviterUid?: string; inviterKobo?: number; shareKobo: number }, now: Date): Earning | null {
+  if (!s.inviterUid || !(Number(s.inviterKobo) > 0)) return null;
+  return {
+    id: `dramaad_${s.id}`, uid: s.inviterUid, source: "drama", paymentReference: `adshare_${s.id}`, buyerUid: "platform", sellerUid: s.uid, itemId: s.id,
+    title: `NotesDrama ad share, ${s.month} (by @${s.username})`, baseKobo: s.shareKobo, percent: Math.round(DRAMA_REFERRER_SHARE * 100), kobo: Number(s.inviterKobo),
+    status: "held", releaseAfter: new Date(now.getTime() + HOLD_DAYS.drama * 86_400_000).toISOString(), createdAt: now.toISOString(),
+  };
+}
+
 export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string): Promise<{ statements: number; views: number }> {
   const rows = (await db.collection("dramaAdViews").where("month", "==", month).get()).docs.map((d) => d.data());
   const byOwner = new Map<string, { views: number; days: Set<string> }>();
@@ -385,9 +400,14 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     const existing = (await ref.get()).data();
     if (existing && existing.status !== "pending_review") continue;
     const grossKobo = Math.floor(t.views * rpmKobo);
+    const shareKobo = Math.floor(grossKobo * DRAMA_AD_SHARE);
+    // The inviter's 10% of the creator's share (owner, 2 Dec 2026), from NotesApp's 40%: the creator still gets all of shareKobo.
+    const inviter = await dramaInviter(db, uid, null, new Date(nowIso));
+    const inviterKobo = inviter ? referrerCut(shareKobo) : 0;
     await ref.set({
       id, uid, username: String(u.username ?? ""), month, kind: "drama",
-      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate: DRAMA_AD_SHARE, shareKobo: Math.floor(grossKobo * DRAMA_AD_SHARE),
+      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate: DRAMA_AD_SHARE, shareKobo,
+      ...(inviter && inviterKobo > 0 ? { inviterUid: inviter.uid, inviterKobo } : {}),
       flags: t.days.size === 1 && t.views >= 500 ? ["one-day spike in unlock ads"] : [],
       status: "pending_review", createdAt: existing?.createdAt ?? nowIso,
     });

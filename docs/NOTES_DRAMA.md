@@ -74,6 +74,9 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
 - **Referrals:** whoever invited the creator (`referrals/{creatorUid}`) earns `DRAMA_REFERRER_SHARE` (10%) of the creator's credit share as
   a `referralEarnings` entry with source `drama` (held 7 days, then cash or credit as usual), for 12 months from the invite. It comes
   out of NotesApp's 40%, not the creator's 60%. Bonus-Credits payments earn the inviter nothing (no real money came in).
+  The inviter also earns 10% of the creator's monthly **ad share** (owner, 2 Dec 2026), again from NotesApp's part: `computeDramaAdShares`
+  stores `inviterUid`/`inviterKobo` on the statement, and approving it (or rolling it over) in /admin/ad-share writes
+  `referralEarnings/dramaad_{statementId}` (held 7 days). A withheld statement pays the inviter nothing.
 - **Ad share for creators** (owner, 2 Dec 2026: "60% of adshares"): every unlock ad a viewer finishes (the server checks the 5 seconds)
   counts for the series' creator in `dramaAdViews/{day}_{creatorUid}` (`views`, `bySeries`); an ad for an episode that's already open
   doesn't. Admin → Ad share → Compute then makes `adShareStatements/{month}_{uid}_drama` (kind `drama`): the creator's views × the month's

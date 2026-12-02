@@ -41,6 +41,10 @@ export type AdShareStatement = {
   grossKobo: number; // impressions × RPM
   rate: number; // the publisher's plan share, 0–1
   shareKobo: number;
+  // NotesDrama only: who invited the creator (within their 12 months) and their 10% of the creator's share, paid from NotesApp's
+  // part, not the creator's. Written to referralEarnings when the statement is approved (or rolled over), never when it's withheld.
+  inviterUid?: string;
+  inviterKobo?: number;
   payableKobo?: number; // share + rolled-over earlier shares (set on decision)
   flags: string[];
   status: AdShareStatus;
