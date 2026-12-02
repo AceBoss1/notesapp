@@ -5,6 +5,12 @@ import {
   compactCount, cubeHref, formatDuration, formatSubscribers, formatViews, parseTags, timeAgo, titleFromFileName, uploadProblem, viewsAndAge,
   CUBE_MAX_BYTES,
 } from "../../lib/cube/format";
+import {
+  channelTab, channelTabHref, cubeFanAction, cubeGiftRefusal, cubeGiftTarget, giftsLabel, likeEarns, mayGiftComment, notesAppProfilePath,
+} from "../../lib/cube/gifts";
+import { FAN_ACTIONS } from "../../lib/fans";
+import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
+import { mainSiteUrl } from "../../lib/host";
 
 let checks = 0;
 const ok = (name: string, fn: () => void) => { fn(); checks++; console.log(`  ok  ${name}`); };
@@ -84,6 +90,74 @@ ok("links are the /cube/… form", () => {
   assert.equal(cubeHref.watch("abc"), "/cube/watch/abc");
   assert.equal(cubeHref.search("naija music"), "/cube/search?q=naija%20music");
   assert.equal(cubeHref.channel("ada"), "/cube/channel/ada");
+});
+
+// ── Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile, lastly viewers should be able to gift videos or
+// commenters, borrow fan and fan leaderboard from notes live"): lib/cube/gifts.ts ──
+ok("a gift's NotesCube target: a video, or a comment under one; bad ids are dropped", () => {
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1" }), { cubeVideoId: "v1" });
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1", cubeCommentId: "c9" }), { cubeVideoId: "v1", cubeCommentId: "c9" });
+  assert.deepEqual(cubeGiftTarget({ cubeCommentId: "c9" }), {}, "a comment needs its video");
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "../x" }), {});
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1", cubeCommentId: "a/b" }), { cubeVideoId: "v1" });
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: 5 }), {});
+  assert.deepEqual(cubeGiftTarget(null), {});
+  assert.ok(isGiftContext("cube") && GIFT_CONTEXTS.includes("cube"), "the gift context the payment keeps");
+});
+
+ok("who a video or comment gift may go to", () => {
+  const v = { channelUid: "alice", status: "ready" as const, publishedAt: "2026-12-01T00:00:00Z" };
+  assert.equal(cubeGiftRefusal({ video: v, wantComment: false, receiverUid: "alice" }), null);
+  assert.equal(cubeGiftRefusal({ video: v, wantComment: false, receiverUid: "bob" })?.status, 404, "a video gift is the creator's");
+  assert.equal(cubeGiftRefusal({ video: null, wantComment: false, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: { ...v, status: "processing" }, wantComment: false, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: { ...v, publishedAt: undefined }, wantComment: false, receiverUid: "alice" })?.status, 404, "never published");
+  assert.match(cubeGiftRefusal({ video: { ...v, madeForKids: true }, wantComment: false, receiverUid: "alice" })!.error, /made for kids/);
+  const c = { uid: "bob" };
+  assert.equal(cubeGiftRefusal({ video: v, comment: c, wantComment: true, receiverUid: "bob" }), null, "a comment gift is its author's");
+  assert.equal(cubeGiftRefusal({ video: v, comment: c, wantComment: true, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: v, comment: { ...c, removed: true }, wantComment: true, receiverUid: "bob" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: v, comment: null, wantComment: true, receiverUid: "bob" })?.status, 404);
+  assert.match(cubeGiftRefusal({ video: { ...v, commentsOff: true }, comment: c, wantComment: true, receiverUid: "bob" })!.error, /Comments are off/);
+});
+
+ok("the gift action on a comment: signed in, not your own, not removed", () => {
+  assert.equal(mayGiftComment({ uid: "bob" }, "carol"), true);
+  assert.equal(mayGiftComment({ uid: "bob" }, "bob"), false);
+  assert.equal(mayGiftComment({ uid: "bob" }, undefined), false);
+  assert.equal(mayGiftComment({ uid: "bob", removed: true }, "carol"), false);
+});
+
+ok("fan points: a like is a reaction, and earns only when it becomes a like", () => {
+  assert.equal(cubeFanAction("like"), "reaction");
+  assert.equal(cubeFanAction("comment"), "comment");
+  assert.equal(cubeFanAction("share"), "share");
+  for (const e of ["like", "comment", "share"] as const) assert.ok(FAN_ACTIONS[cubeFanAction(e)].perDay > 0, "each has a daily cap");
+  assert.equal(likeEarns(0, 1), true);
+  assert.equal(likeEarns(-1, 1), true);
+  assert.equal(likeEarns(1, 1), false);
+  assert.equal(likeEarns(1, 0), false);
+  assert.equal(likeEarns(0, -1), false);
+});
+
+ok("gift counts read as words", () => {
+  assert.equal(giftsLabel(1, compactCount), "1 gift");
+  assert.equal(giftsLabel(12, compactCount), "12 gifts");
+  assert.equal(giftsLabel(1_250, compactCount), "1.2K gifts");
+  assert.equal(giftsLabel(undefined, compactCount), "0 gifts");
+});
+
+ok("the channel's tabs and the #NotesApp profile link", () => {
+  assert.equal(channelTab("fans"), "fans");
+  assert.equal(channelTab("about"), "about");
+  assert.equal(channelTab("nope"), "videos");
+  assert.equal(channelTab(undefined), "videos");
+  assert.equal(channelTabHref("ada", "videos"), "/cube/channel/ada");
+  assert.equal(channelTabHref("ada", "fans"), "/cube/channel/ada?tab=fans");
+  assert.equal(notesAppProfilePath("ada"), "/u/ada");
+  // NotesCube runs on cube.<domain>: the profile is the visitor's own family's main site.
+  assert.equal(mainSiteUrl("cube.naapp.tech", notesAppProfilePath("ada")), "https://www.naapp.tech/u/ada");
+  assert.equal(mainSiteUrl("cube.notesapp.name.ng", notesAppProfilePath("ada")), "https://www.notesapp.name.ng/u/ada");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);

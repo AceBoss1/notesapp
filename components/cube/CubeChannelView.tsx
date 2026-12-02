@@ -7,16 +7,22 @@ import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
 import { formatDate, formatSubscribers } from "@/lib/cube/format";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
+import { CUBE_CHANNEL_TABS, channelTabHref, type CubeChannelTab } from "@/lib/cube/gifts";
+import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
+import { CubeGiftButton, NotesAppProfileLink } from "./CubeGift";
+import CubeFans from "./CubeFans";
 import { CardSkeletonGrid, ChannelTick, CubeEmpty, CubeError, VideoCard } from "./ui";
 
 // A NotesCube channel at /cube/channel/<username> (owner, 2 Dec 2026). One account, one channel: it is the member's (or organisation's)
 // #NotesApp account. The banner, picture, name, @handle, subscribers and videos, Subscribe with the bell, then two tabs: Videos (newest or
 // most viewed among those loaded) and About (what they wrote, their links, when they joined). The owner sees "Customise channel" and
-// "Manage videos" (the studio) instead of Subscribe.
+// "Manage videos" (the studio) instead of Subscribe. Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile"):
+// a Gift button (the site's gift sheet, to the channel's #NotesApp account, components/cube/CubeGift.tsx), a #NotesApp profile button
+// (the member's main-site page in the visitor's family), and a Fans tab (Top fans and the weekly Top gifters, components/cube/CubeFans.tsx).
 type ChannelResponse = { channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean } };
 
-export default function CubeChannelView({ username, tab }: { username: string; tab: "videos" | "about" }) {
+export default function CubeChannelView({ username, tab }: { username: string; tab: CubeChannelTab }) {
   const { user } = useMember();
   const [data, setData] = useState<ChannelResponse | null>(null);
   const [error, setError] = useState("");
@@ -79,7 +85,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
   const c = data.channel;
   const mine = !!user && user.uid === c.uid;
   const now = new Date();
-  const tabHref = (t: string) => `/cube/channel/${encodeURIComponent(username)}${t === "about" ? "?tab=about" : ""}`;
+  const tabHref = (t: CubeChannelTab) => channelTabHref(username, t);
   return (
     <div className="mx-auto max-w-[1400px] px-3 sm:px-6">
       <div className="mt-3 overflow-hidden rounded-2xl">
@@ -112,18 +118,24 @@ export default function CubeChannelView({ username, tab }: { username: string; t
             ) : (
               <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white">Subscribe</button>
             )}
+            {!mine && <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="cube" />}
+            <NotesAppProfileLink username={c.username} />
           </div>
           {subErr && <p role="alert" className="mt-2 text-[13px] text-[#e7a3b3]">{subErr}</p>}
         </div>
       </header>
 
       <nav className="mt-5 flex gap-6 border-b border-[#272727]" aria-label="Channel">
-        {(["videos", "about"] as const).map((t) => (
+        {CUBE_CHANNEL_TABS.map((t) => (
           <Link key={t} href={tabHref(t)} aria-current={tab === t ? "page" : undefined} className={`cube-focus -mb-px border-b-2 px-1 pb-3 text-[15px] font-semibold capitalize ${tab === t ? "border-[#d4a64a] text-white" : "border-transparent text-[#a3a3a3] hover:text-white"}`}>{t}</Link>
         ))}
       </nav>
 
-      {tab === "about" ? (
+      {/* An animated gift to this member plays for everyone signed in and looking, as on their #NotesApp page. */}
+      <GiftShowWatcher uid={c.uid} toName={c.name} />
+      {tab === "fans" ? (
+        <CubeFans username={c.username} name={c.name} />
+      ) : tab === "about" ? (
         <section className="grid gap-8 py-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" aria-label="About">
           <div>
             <h2 className="text-[18px] font-semibold text-white">Description</h2>

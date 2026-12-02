@@ -9,6 +9,8 @@ import { compactCount, cubeHref, formatDate, formatSubscribers, formatViews, tim
 import type { CubeMyState, CubeVideoView } from "@/lib/cube/types";
 import CubePlayer from "./CubePlayer";
 import CubeComments from "./CubeComments";
+import { CubeGiftButton, VideoGifts } from "./CubeGift";
+import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
 import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui";
 
@@ -18,6 +20,9 @@ import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui"
 // back when their token is sent, so the request waits for Firebase to answer first.
 // A view is reported once, when the video first plays (the server counts one per visitor per day). Signed-in members' place is saved
 // every ~15 s while it plays (POST progress), unless they paused their history: history is private by design and theirs to stop.
+// Gifts (owner, 2 Dec 2026: "viewers should be able to gift videos or commenters"): Gift in the action row sends the creator a gift on
+// this video (the site's gift sheet, components/cube/CubeGift.tsx); the video's gift count and top gifters show under the row, and an
+// animated gift sent on it plays for everyone signed in and watching. A share (copied link or share sheet) earns the creator fan points.
 type VideoResponse = { video: CubeVideoView; me?: CubeMyState & { historyPaused?: boolean }; upNext: CubeVideoView[] };
 
 export default function CubeWatch({ id, startAt }: { id: string; startAt: number }) {
@@ -75,11 +80,14 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
             <ChannelBlock video={video} me={me} signedIn={!!user} mine={mine} onChange={(m) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), ...m.me }, video: { ...d.video, channel: { ...d.video.channel, subscribers: m.subscribers ?? d.video.channel.subscribers } } })} />
-            <Actions video={video} me={me} signedIn={!!user} onLikes={(likes, like) => setData((d) => d && { ...d, video: { ...d.video, likes }, me: { ...(d.me ?? defaultMe()), like } })} onSaved={(watchLater) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), watchLater } })} />
+            <Actions video={video} me={me} signedIn={!!user} onLikes={(likes, like) => setData((d) => d && { ...d, video: { ...d.video, likes }, me: { ...(d.me ?? defaultMe()), like } })} onSaved={(watchLater) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), watchLater } })}
+              onGift={(q) => setData((d) => d && { ...d, video: { ...d.video, gifts: (d.video.gifts ?? 0) + q } })} />
           </div>
+          <VideoGifts video={video} />
+          <GiftShowWatcher uid={video.channelUid} toName={video.channel.name} cubeVideoId={video.id} />
           <Description video={video} />
           <div className="lg:hidden"><UpNext videos={upNext} /></div>
-          <CubeComments video={video} signedIn={!!user} myName={profile?.displayName} myAvatar={profile?.avatar} />
+          <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />
         </div>
       </div>
       <aside className="hidden min-w-0 lg:block" aria-label="Up next"><UpNext videos={upNext} /></aside>
@@ -139,9 +147,9 @@ function ChannelBlock({ video, me, signedIn, mine, onChange }: {
   );
 }
 
-function Actions({ video, me, signedIn, onLikes, onSaved }: {
+function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   video: CubeVideoView; me?: CubeMyState; signedIn: boolean;
-  onLikes: (likes: number, like: 1 | -1 | 0) => void; onSaved: (saved: boolean) => void;
+  onLikes: (likes: number, like: 1 | -1 | 0) => void; onSaved: (saved: boolean) => void; onGift: (quantity: number) => void;
 }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -165,11 +173,14 @@ function Actions({ video, me, signedIn, onLikes, onSaved }: {
       setBusy(false);
     }
   }
+  // A share earns the creator fan points (POST share; the server counts it within the day's cap). Never bothers the viewer.
+  const shared = () => { if (signedIn) cubeApi(`/api/cube/videos/${encodeURIComponent(video.id)}/share`, { method: "POST", body: {}, signedIn: true }).catch(() => {}); };
   async function share() {
     const url = `${location.origin}${cubeHref.watch(video.id)}`;
     try {
-      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: video.title, url }); return; }
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: video.title, url }); shared(); return; }
       await navigator.clipboard.writeText(url);
+      shared();
       setMsg("Link copied");
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") setMsg("Couldn't copy the link");
@@ -201,6 +212,8 @@ function Actions({ video, me, signedIn, onLikes, onSaved }: {
             <CubeIcon name="dislike" size={20} filled={like === -1} />
           </button>
         </div>
+        <CubeGiftButton to={{ uid: video.channel.uid, username: video.channel.username, name: video.channel.name }} context="cube" cubeVideoId={video.id} forTitle={video.title}
+          label={video.gifts ? `Gift · ${compactCount(video.gifts)}` : "Gift"} onSent={(g) => { onGift(g.quantity); setMsg("Gift sent. Thank you!"); }} />
         <button type="button" onClick={share} className="cube-btn cube-btn-ghost shrink-0"><CubeIcon name="share" size={20} /> Share</button>
         <button type="button" onClick={save} aria-pressed={!!me?.watchLater} className="cube-btn cube-btn-ghost shrink-0">
           <CubeIcon name={me?.watchLater ? "check" : "clock"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /> {me?.watchLater ? "Saved" : "Save"}

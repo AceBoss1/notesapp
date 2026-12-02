@@ -2094,8 +2094,9 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
     await setDoc(doc(d, "cubeHistory/bob/items/v1"), { videoId: "v1", positionSec: 30 });
     await setDoc(doc(d, "cubeWatchLater/bob/items/v1"), { videoId: "v1" });
     await setDoc(doc(d, "cubeViews/v1_abc_20261202"), { videoId: "v1" });
+    await setDoc(doc(d, "cubeGifters/v1_bob"), { videoId: "v1", fromUid: "bob", kobo: 50000, count: 1 });
   });
-  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubeViews/v1_abc_20261202"];
+  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
   for (const db of [as("alice"), as("bob"), as("boss", { admin: true }), anon()]) {
     for (const p of paths) {
       await assertFails(getDoc(doc(db, p)));

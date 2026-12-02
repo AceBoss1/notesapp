@@ -7,15 +7,21 @@ import { NameBadgeIcons } from "@/components/PersonName";
 import { cubeApi } from "@/lib/cube/client";
 import { compactCount, timeAgo } from "@/lib/cube/format";
 import { CUBE_COMMENT_MAX, type CubeComment, type CubeVideoView } from "@/lib/cube/types";
+import { FanChips, useFanBadges, type FanBadge } from "@/components/fans/FanBadges";
+import { giftsLabel, mayGiftComment } from "@/lib/cube/gifts";
 import { CubeIcon } from "./icons";
+import { CubeGiftButton } from "./CubeGift";
 
 // Comments under a NotesCube video (owner, 2 Dec 2026). Newest first (or Top, by likes, among those loaded); the creator's own comments
 // carry a "Creator" mark; replies go one level deep, oldest first under the comment they answer, like YouTube. Signed-in members can add
 // a comment or a reply; guests get a sign-in link. Off when the creator turned comments off or the video is made for kids (no comments
 // on kids' videos). The API sends top-level comments and replies in one list; parentId tells them apart.
+// Gifts and fans (owner, 2 Dec 2026): each comment but your own has a Gift action (the site's gift sheet, to the comment's author, with
+// the comment as context; giftGate decides as everywhere) and shows how many gifts it has had; the creator's Top fans and subscribers
+// carry their badges next to their names (lib/fans-server.ts fanBadges through /api/fans/badges, as on journals and in lives).
 type Page = { comments: CubeComment[]; next?: string };
 
-export default function CubeComments({ video, signedIn, myName, myAvatar }: { video: CubeVideoView; signedIn: boolean; myName?: string; myAvatar?: string }) {
+export default function CubeComments({ video, signedIn, myUid, myName, myAvatar }: { video: CubeVideoView; signedIn: boolean; myUid?: string; myName?: string; myAvatar?: string }) {
   const off = !!video.commentsOff || !!video.madeForKids;
   const [items, setItems] = useState<CubeComment[] | null>(null);
   const [next, setNext] = useState<string | undefined>();
@@ -54,6 +60,10 @@ export default function CubeComments({ video, signedIn, myName, myAvatar }: { vi
   }, [items, sort]);
 
   const added = (c: CubeComment) => { setItems((prev) => [c, ...(prev ?? [])]); setReplyTo(null); };
+  // Fan badges for everyone in the thread, in the creator's space (one request per set of names, cached a minute).
+  const badges = useFanBadges(video.channel.username, (items ?? []).map((c) => c.uid));
+  const gifted = (id: string, q: number) => setItems((prev) => prev && prev.map((c) => (c.id === id ? { ...c, gifts: (c.gifts ?? 0) + q } : c)));
+  const ctx: ItemCtx = { creatorUid: video.channelUid, videoId: video.id, myUid, badges, gifted };
 
   return (
     <section className="mt-6" aria-labelledby="cube-comments">
@@ -92,10 +102,10 @@ export default function CubeComments({ video, signedIn, myName, myAvatar }: { vi
             <ul className="mt-6 space-y-6">
               {top.map((c) => (
                 <li key={c.id}>
-                  <CommentItem c={c} creatorUid={video.channelUid} onReply={signedIn ? () => setReplyTo(replyTo === c.id ? null : c.id) : undefined} />
+                  <CommentItem c={c} ctx={ctx} onReply={signedIn ? () => setReplyTo(replyTo === c.id ? null : c.id) : undefined} />
                   <div className="ml-[52px]">
                     {replyTo === c.id && <div className="mt-3"><Composer videoId={video.id} parentId={c.id} avatar={myAvatar} name={myName} onDone={added} onCancel={() => setReplyTo(null)} small /></div>}
-                    {(replies.get(c.id)?.length ?? 0) > 0 && <Replies list={replies.get(c.id)!} creatorUid={video.channelUid} />}
+                    {(replies.get(c.id)?.length ?? 0) > 0 && <Replies list={replies.get(c.id)!} ctx={ctx} />}
                   </div>
                 </li>
               ))}
@@ -118,20 +128,22 @@ function SignInLink() {
   return <Link href={href} className="cube-focus rounded font-semibold text-[#e8c77d] hover:underline">Sign in</Link>;
 }
 
-function Replies({ list, creatorUid }: { list: CubeComment[]; creatorUid: string }) {
+type ItemCtx = { creatorUid: string; videoId: string; myUid?: string; badges: Record<string, FanBadge>; gifted: (id: string, quantity: number) => void };
+
+function Replies({ list, ctx }: { list: CubeComment[]; ctx: ItemCtx }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-2">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="cube-focus flex items-center gap-2 rounded-full px-3 py-1.5 text-[14px] font-semibold text-[#e8c77d] hover:bg-[#d4a64a]/10">
         <span aria-hidden="true">{open ? "▴" : "▾"}</span> {list.length} {list.length === 1 ? "reply" : "replies"}
       </button>
-      {open && <ul className="mt-3 space-y-4">{list.map((r) => <li key={r.id}><CommentItem c={r} creatorUid={creatorUid} small /></li>)}</ul>}
+      {open && <ul className="mt-3 space-y-4">{list.map((r) => <li key={r.id}><CommentItem c={r} ctx={ctx} small /></li>)}</ul>}
     </div>
   );
 }
 
-function CommentItem({ c, creatorUid, onReply, small = false }: { c: CubeComment; creatorUid: string; onReply?: () => void; small?: boolean }) {
-  const byCreator = c.byCreator || c.uid === creatorUid;
+function CommentItem({ c, ctx, onReply, small = false }: { c: CubeComment; ctx: ItemCtx; onReply?: () => void; small?: boolean }) {
+  const byCreator = c.byCreator || c.uid === ctx.creatorUid;
   if (c.removed) return <p className="text-[13px] italic text-[#6f6f6f]">This comment was removed.</p>;
   return (
     <article className="flex gap-3">
@@ -144,12 +156,18 @@ function CommentItem({ c, creatorUid, onReply, small = false }: { c: CubeComment
           </span>
           <NameBadgeIcons username={c.username} size={13} onDark />
           {byCreator && <span className="rounded bg-[#d4a64a]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#e8c77d]">Creator</span>}
+          {!byCreator && <FanChips badge={ctx.badges[c.uid]} />}
           <span className="text-[#8f8f8f]">{timeAgo(c.createdAt)}</span>
         </p>
         <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#e5e5e5]">{c.text}</p>
         <div className="mt-1 flex items-center gap-3 text-[12px] text-[#a3a3a3]">
           <span className="inline-flex items-center gap-1" aria-label={`${c.likes} ${c.likes === 1 ? "like" : "likes"}`}><CubeIcon name="like" size={16} />{c.likes > 0 ? compactCount(c.likes) : ""}</span>
           {onReply && <button type="button" onClick={onReply} className="cube-focus rounded-full px-2 py-1 font-semibold text-white hover:bg-white/10">Reply</button>}
+          {(c.gifts ?? 0) > 0 && <span className="inline-flex items-center gap-1 text-[#e8c77d]" data-comment-gifts={c.gifts}><span aria-hidden="true">🎁</span>{giftsLabel(c.gifts, compactCount)}</span>}
+          {mayGiftComment(c, ctx.myUid) && (
+            <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="comment" toKind="commenter" cubeVideoId={ctx.videoId} cubeCommentId={c.id}
+              variant="small" check={false} onSent={(g) => ctx.gifted(c.id, g.quantity)} />
+          )}
         </div>
       </div>
     </article>

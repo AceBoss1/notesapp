@@ -52,6 +52,7 @@ import { giftCheckout } from "@/lib/giving-server";
 import { TIER_NAME, isSubTier, openTiers, tierOffers, tierRate, type SubTier } from "@/lib/fans";
 import { getFanSettings } from "@/lib/fans-server";
 import { GiftError, giftGate, priceAnimatedGift, senderVerified } from "@/lib/gifts-server";
+import { checkCubeGift } from "@/lib/cube/gifts-server";
 import { giftQuantity, giftUplift, isGiftContext, isGiftToKind, upliftedRate } from "@/lib/gift-catalogue";
 import { CommunityError } from "@/lib/community-server";
 import { MeetingError, meetingCheckout } from "@/lib/meetings-server";
@@ -985,6 +986,8 @@ export async function POST(req: NextRequest) {
         if (m.allowGifts === false) return NextResponse.json({ error: "Gifts are switched off on this post." }, { status: 409 });
       }
       if (replayId && (await db.doc(`replays/${replayId}`).get()).data()?.hostUid !== pub.uid) return NextResponse.json({ error: "That replay wasn't found." }, { status: 404 });
+      // A gift on a NotesCube video must be to its creator, on a comment to its author, on one the sender can see (lib/cube/gifts-server.ts).
+      const cube = await checkCubeGift(db, user.uid, pub.uid, body);
       if (!anim && (!Number.isFinite(amountKobo) || amountKobo < GIFT_MIN_KOBO || amountKobo > GIFT_MAX_KOBO)) {
         return NextResponse.json({ error: `Gifts must be between ${formatNaira(GIFT_MIN_KOBO)} and ${formatNaira(GIFT_MAX_KOBO)}.` }, { status: 400 });
       }
@@ -1011,7 +1014,7 @@ export async function POST(req: NextRequest) {
           username, ...(noteId ? { noteId, noteSlug } : {}), message, anonymous: !!body.anonymous, senderName, ...(anim ? { animId: anim.id, animName: anim.name, uplift: giftUplift(anim.priceKobo) } : {}), ...(liveId ? { liveId } : {}),
           ...(quantity > 1 ? { quantity } : {}),
           ...(isGiftToKind(body.toKind) ? { toKind: body.toKind } : {}), ...(isGiftContext(body.context) ? { context: body.context } : {}),
-          ...(mediaId ? { mediaId } : {}), ...(replayId ? { replayId } : {}),
+          ...(mediaId ? { mediaId } : {}), ...(replayId ? { replayId } : {}), ...cube,
         },
         createdAt: new Date().toISOString(),
       };

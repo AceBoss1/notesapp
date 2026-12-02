@@ -16,6 +16,15 @@
 //   cubeHistory/{uid}/items/{videoId}       { videoId, watchedAt, positionSec }   private to the member (PRIVATE BY DESIGN)
 //   cubeWatchLater/{uid}/items/{videoId}    { videoId, addedAt }
 //   cubeViews/{videoId}_{visitorKey}_{day}  view dedupe (salted visitor hash, like ads), never an IP
+//   cubeGifters/{videoId}_{fromUid}         one sender's gifts on one video (kobo, count): the video's top gifters; anonymous gifts
+//                                           only add to the video's count (lib/cube/gifts-server.ts, written in fulfillPayment)
+//
+// Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile, lastly viewers should be able to gift videos or
+// commenters, borrow fan and fan leaderboard from notes live"). No new money path: gifts are the site's gifts (docs/LIVE_ECONOMY.md
+// phase 2; /api/gifts/can, /api/paystack/initialize kind "gift", lib/payments.ts fulfillPayment), to the channel's #NotesApp account,
+// with context "cube" (the channel, or a video with cubeVideoId) or "comment" (cubeVideoId + cubeCommentId, to the comment's author).
+// Fans are the site's fan levels (lib/fans-server.ts): comments, likes ("reaction"), shares and gifts on a creator's videos add fan
+// points for that creator; the channel's Fans tab is /api/fans/board and the creator's weekly Top gifters (/api/gifts/boards).
 
 export const CUBE_NAME = "NotesCube";
 export const CUBE_TAGLINE = "Premium · Private by design · African tech";
@@ -70,20 +79,27 @@ export type CubeVideoDoc = {
   likes: number;
   dislikes: number; // counted, never shown publicly (only the creator sees it in the studio)
   comments: number;
+  gifts?: number; // gifts sent to the creator on this video (count; the amounts stay private)
   createdAt: string;
   publishedAt?: string;
   updatedAt: string;
 };
 
+/** Someone on a video's top gifters (the watch page): who sent the creator the most on it. Anonymous gifts never list a name. */
+export type CubeGifter = { uid: string; username: string; name: string; avatar: string };
+export const CUBE_TOP_GIFTERS = 3;
+
 /** What the pages get for a video card or the watch page: the doc plus its channel's public bits. */
 export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
   channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">;
   playback?: { iframe: string; poster: string }; // from lib/media-rules streamPlayer/streamPoster
+  topGifters?: CubeGifter[]; // the watch page only
 };
 
 export type CubeComment = {
   id: string; videoId: string; uid: string; username: string; name: string; avatar: string;
   text: string; createdAt: string; parentId?: string; likes: number; pinned?: boolean; byCreator?: boolean; removed?: boolean;
+  gifts?: number; // gifts sent to the comment's author for this comment
 };
 
 /** The watch page's viewer-specific state (signed in): subscribed, bell, my like, saved to Watch later, resume position. */
@@ -97,6 +113,7 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/videos/[id]/like           me  { value: 1 | -1 | 0 }      → { likes: number, like: 1 | -1 | 0 }
 //   POST /api/cube/videos/[id]/progress       me  { positionSec }            → { ok: true }   history (private; can be paused/cleared)
 //   POST /api/cube/videos/[id]/watch-later    me  { saved: boolean }         → { saved: boolean }
+//   POST /api/cube/videos/[id]/share          me                             → { counted: boolean }   fan points for the creator (a share)
 //   GET  /api/cube/videos/[id]/comments?cursor=…                            → { comments: CubeComment[], next?: string }
 //   POST /api/cube/videos/[id]/comments       me  { text, parentId? }        → { comment: CubeComment }
 //   GET  /api/cube/channels/[username]?cursor=…                             → { channel: CubeChannel, videos: CubeVideoView[], next?: string, me?: { subscribed, bell } }
@@ -111,3 +128,12 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
 //   POST /api/cube/studio/channel             { about?, banner?, links? }    → { channel }
+//   Gifts and fans reuse the site's routes (no NotesCube copies):
+//   GET  /api/gifts/can?uid=…                 (Bearer optional)              → { ok, reason?, message? }   may this viewer gift them
+//   POST /api/paystack/initialize             me  { kind: "gift", username, amountNaira, giftId?, quantity?, message?, anonymous?,
+//        toKind: "creator" | "commenter", context: "cube" | "comment", cubeVideoId?, cubeCommentId?, payWith? } → { authorizationUrl, reference, paid }
+//        (a video gift must be to its creator, a comment gift to its author; not on videos made for kids, comments off, or one the
+//        sender can't see; giftGate as everywhere: never yourself, gifts off, no payouts, a block, a teen only from mutual followers)
+//   GET  /api/fans/board?username=…           (Bearer optional)              → FanBoard   the channel's Fans tab
+//   GET  /api/fans/badges?creator=…&uids=…                                   → { creatorFirstName, badges }   next to commenters' names
+//   GET  /api/gifts/boards?week=this|last&creator=…                          → { gifters, … }   the creator's weekly Top gifters

@@ -34,8 +34,11 @@ export default function GiftButton({
   context,
   mediaId,
   replayId,
+  cubeVideoId,
+  cubeCommentId,
   sheetOnly = false,
   onClose,
+  onSent,
 }: {
   username?: string;
   publisherUid?: string;
@@ -49,8 +52,11 @@ export default function GiftButton({
   context?: GiftContext;
   mediaId?: string;
   replayId?: string;
+  cubeVideoId?: string; // a NotesCube video (context "cube") or, with cubeCommentId, a comment under it (context "comment")
+  cubeCommentId?: string;
   sheetOnly?: boolean; // no button: the sheet opens at once and onClose is called when it shuts (PersonActions)
   onClose?: () => void;
+  onSent?: (g: { quantity: number; kobo: number; anonymous: boolean }) => void; // paid without leaving the page (wallet)
 }) {
   useLivePricing();
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -172,14 +178,17 @@ export default function GiftButton({
         {
           kind: "gift", username, amountNaira: kobo / 100, ...(chosen ? { giftId: chosen.id, ...(n > 1 ? { quantity: n } : {}) } : {}), noteId, liveId, message, anonymous,
           ...(toKind ? { toKind } : {}), ...(context ? { context } : {}), ...(mediaId ? { mediaId } : {}), ...(replayId ? { replayId } : {}),
+          ...(cubeVideoId ? { cubeVideoId, ...(cubeCommentId ? { cubeCommentId } : {}) } : {}),
         },
         // During a live, a gift paid from the wallet stays in the room: leaving for the confirmation page would drop the sender out (and
         // end the live if they host it). By card it still goes to Paystack.
-        { amountKobo: kobo, payWith: WALLET_LIVE ? payWith : "card", stayIfPaid: !!liveId },
+        // On NotesCube too: its own address (cube.<domain>) would otherwise leave for the main site's confirmation page.
+        { amountKobo: kobo, payWith: WALLET_LIVE ? payWith : "card", stayIfPaid: !!liveId || context === "cube" || !!cubeVideoId },
       );
       if (done?.paid) {
         if (chosen) playGift({ giftId: chosen.id, name: chosen.name, priceKobo: kobo, senderName: anonymous ? "" : user.displayName || "", toName: name, key: done.reference, ...(n > 1 ? { quantity: n } : {}) });
         setWallet((w) => (w === null ? w : w - kobo));
+        onSent?.({ quantity: n, kobo, anonymous });
         setBusy(false); setMessage(""); setOpen(false);
       }
     } catch (e) {
@@ -219,7 +228,7 @@ export default function GiftButton({
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#C8562B] font-ui text-sm font-bold text-paper">{(toName || username).split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-ui text-base font-bold text-ink">Gift {name}</span>
-                  <span className="block truncate text-sm text-slate">{forTitle ? `for "${forTitle}"` : context === "comment" ? "for their comment" : context === "review" ? "for their review" : context === "media" ? "for this Media post" : context === "replay" ? "for this replay" : toKind === "speaker" ? "on stage in this live" : noteId ? "for this post" : liveId ? "during this live" : "for their work"}</span>
+                  <span className="block truncate text-sm text-slate">{forTitle ? `for "${forTitle}"` : context === "comment" ? "for their comment" : context === "review" ? "for their review" : context === "media" ? "for this Media post" : context === "replay" ? "for this replay" : context === "cube" ? (cubeVideoId ? "for this video" : "for their NotesCube channel") : toKind === "speaker" ? "on stage in this live" : noteId ? "for this post" : liveId ? "during this live" : "for their work"}</span>
                 </span>
               </div>
 

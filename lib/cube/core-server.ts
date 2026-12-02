@@ -12,12 +12,13 @@ import { CubeError, channelTerms, searchTerms, viewerFlags, youngOwner, type Cub
 //   searchTerms:  words and prefixes for search (rules.ts searchTerms); channelName/channelUsername score search without reading channels
 //   viewsByDay:   { YYYYMMDD: views } for the last few Lagos days, for trending; lastViewedAt orders trending's window
 //   belled:       the subscribers' bell went out once already (a video made private and public again doesn't ring twice)
+//   giftKobo:     what gifts on the video came to (lib/cube/gifts-server.ts); only the count (gifts) is shown
 export type CubeVideoStored = CubeVideoDoc & {
   young?: boolean; searchTerms?: string[]; channelName?: string; channelUsername?: string; viewsByDay?: Record<string, number>; lastViewedAt?: string; belled?: boolean;
-  size?: number; contentType?: string; failedReason?: string;
+  size?: number; contentType?: string; failedReason?: string; giftKobo?: number;
 };
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 

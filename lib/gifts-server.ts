@@ -45,7 +45,8 @@ export function writeGiftDaily(t: Transaction, db: Firestore, prev: DailyTotal |
 }
 
 // What visitors of the receiver's page (and, later, a live room) play. Anonymous senders stay anonymous.
-export function writeGiftShow(t: Transaction, db: Firestore, toUid: string, s: { reference: string; giftId: GiftMotif; name: string; priceKobo: number; senderName: string; at: string; quantity?: number }) {
+// cubeVideoId: sent on that (public) NotesCube video, so viewers of its watch page see it play too (components/GiftShowWatcher.tsx).
+export function writeGiftShow(t: Transaction, db: Firestore, toUid: string, s: { reference: string; giftId: GiftMotif; name: string; priceKobo: number; senderName: string; at: string; quantity?: number; cubeVideoId?: string }) {
   t.set(db.doc(`giftShows/${toUid}`), s);
 }
 

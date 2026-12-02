@@ -5,6 +5,7 @@ import { CUBE_COMMENTS_PAGE, CubeError, cleanComment, commentRefusal, commentsSh
 import { bell } from "./core-server";
 import { firstName, mayReach } from "../young";
 import { visibleVideo } from "./watch-server";
+import { cubeFanPoints } from "./gifts-server";
 
 // Comments on NotesCube videos (owner, 2 Dec 2026): cubeVideos/{id}/cubeComments/{commentId}, written only here. Who may comment is in
 // rules.ts commentRefusal (no kids, no suspended accounts, a verified email, not on a video made for kids or with comments off, not
@@ -67,6 +68,8 @@ export async function addComment(db: Firestore, viewer: CubeViewer, id: string, 
   await gateContent(db, { uid: viewer.uid, kind: "cube_comment", label: text, text, path: ref.path, restore: { set: comment }, takedown: { update: { removed: true } }, where: { href } });
   await ref.set(comment);
   await db.doc(`cubeVideos/${id}`).update({ comments: FieldValue.increment(1) });
+  // A comment on a creator's video earns fan points with them (lib/fans.ts, 10 a day count; not on your own channel).
+  await cubeFanPoints(db, v.channelUid, viewer.uid, "comment", now);
   const actor = { username: comment.username, name: comment.name, avatar: comment.avatar };
   if (v.channelUid !== viewer.uid && v.channelUid !== parentUid) await bell(db, { uid: v.channelUid, type: "comment", message: `${comment.name} commented on “${v.title}”`, linkHref: href, actor }, now);
   if (parentUid && parentUid !== viewer.uid) await bell(db, { uid: parentUid, type: "reply", message: `${comment.name} replied to your comment on “${v.title}”`, linkHref: href, actor }, now);

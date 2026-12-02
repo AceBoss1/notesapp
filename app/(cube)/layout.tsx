@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { MemberProvider } from "@/lib/member-client";
 import CubeShell from "@/components/cube/CubeShell";
+import GiftOverlay from "@/components/GiftOverlay";
 import { CUBE_NAME, CUBE_TAGLINE } from "@/lib/cube/types";
 
 // Every NotesCube page (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts yet)") installs as the
@@ -29,6 +30,8 @@ export default function CubeLayout({ children }: { children: React.ReactNode }) 
   return (
     <MemberProvider>
       <CubeShell>{children}</CubeShell>
+      {/* Animated gifts play full screen over NotesCube too (sent here, or on a video or channel being watched). */}
+      <GiftOverlay />
     </MemberProvider>
   );
 }
