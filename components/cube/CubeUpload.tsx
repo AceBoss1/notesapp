@@ -57,11 +57,11 @@ export default function CubeUpload() {
     if (why) { setProblem(why); setStage("pick"); setFile(null); return; }
     setStage("starting");
     try {
-      const r = await cubeApi<{ videoId: string; uploadUrl: string }>("/api/cube/studio/upload", { body: { title: titleFromFileName(f.name), durationSec: Math.ceil(d), size: f.size, contentType: f.type }, signedIn: true });
+      const r = await cubeApi<{ videoId: string; uploadUrl: string; protocol?: "basic" | "tus" }>("/api/cube/studio/upload", { body: { title: titleFromFileName(f.name), durationSec: Math.ceil(d), size: f.size, contentType: f.type }, signedIn: true });
       if (!r?.videoId || !r.uploadUrl) throw new Error("NotesCube couldn't start the upload. Try again.");
       setVideoId(r.videoId);
       setStage("uploading");
-      const up = sendVideoToStream(r.uploadUrl, f, (x) => setPct(Math.round(x * 100)));
+      const up = sendVideoToStream(r.uploadUrl, f, (x) => setPct(Math.round(x * 100)), r.protocol ?? "basic");
       cancel.current = up.cancel;
       await up.done;
       setPct(100);

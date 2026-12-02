@@ -51,7 +51,10 @@ function WithParams({ children }: { children: ReactNode }) {
 }
 
 function Frame({ tab, list, q, children }: { tab: string; list: string; q: string; children: ReactNode }) {
-  const path = usePathname() || "/cube";
+  // On cube.<domain> the address bar has the short paths (/watch/x, rewritten to /cube/watch/x by middleware.ts), and usePathname
+  // gives what the address bar shows; the rail and tabs compare against the /cube/… form, so put the prefix back.
+  const raw = usePathname() || "/";
+  const path = raw === "/cube" || raw.startsWith("/cube/") ? raw : raw === "/" ? "/cube" : `/cube${raw}`;
   const { user, profile } = useMember();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);

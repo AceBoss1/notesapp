@@ -1,0 +1,152 @@
+import type { DocumentData, Firestore } from "firebase-admin/firestore";
+import { badgeLevel, type UserProfile } from "../users";
+import { streamPlayer, streamPoster } from "../media-rules";
+import type { CubeChannel, CubeVideoDoc, CubeVideoView } from "./types";
+import { CubeError, channelTerms, searchTerms, viewerFlags, youngOwner, type CubeViewer } from "./rules";
+
+// Shared by lib/cube/*-server.ts (NotesCube; owner, 2 Dec 2026): the stored shapes, who is looking, channels made from the #NotesApp
+// profile, and the views the pages get. Every cube collection is server-only (firestore.rules), so these are the only readers.
+
+// What cubeVideos/{id} holds beyond the contract's CubeVideoDoc. Never sent to a page (toVideoDoc / toView strip them).
+//   young:        the channel owner is a teen or child (lib/cube/rules.ts youngOwner): kept out of every list
+//   searchTerms:  words and prefixes for search (rules.ts searchTerms); channelName/channelUsername score search without reading channels
+//   viewsByDay:   { YYYYMMDD: views } for the last few Lagos days, for trending; lastViewedAt orders trending's window
+//   belled:       the subscribers' bell went out once already (a video made private and public again doesn't ring twice)
+export type CubeVideoStored = CubeVideoDoc & {
+  young?: boolean; searchTerms?: string[]; channelName?: string; channelUsername?: string; viewsByDay?: Record<string, number>; lastViewedAt?: string; belled?: boolean;
+  size?: number; contentType?: string; failedReason?: string;
+};
+export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType"] as const;
+
+export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
+
+// ── Who is looking ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// The viewer as users/{uid} says (teen, kid, suspended), never as the browser says. `emailVerified` comes from the token.
+export async function viewerOf(db: Firestore, uid: string, emailVerified: boolean): Promise<CubeViewer> {
+  const u = (await db.doc(`users/${uid}`).get()).data();
+  return { uid, username: String(u?.username ?? ""), emailVerified, ...viewerFlags(u) };
+}
+
+// Between a viewer and a channel owner: a block either way (dmBlocks/{blocker}_{blocked}), and follows both ways (follows/{uid}_{username}),
+// which only matter for a young owner (their videos are for people they follow back) and for comments on them.
+export type Between = { blocked: boolean; mutual: boolean; ownerFollowsViewer: boolean };
+export async function between(db: Firestore, viewer: Pick<CubeViewer, "uid" | "username"> | null, owner: { uid: string; username: string }): Promise<Between> {
+  if (!viewer) return { blocked: false, mutual: false, ownerFollowsViewer: false };
+  if (viewer.uid === owner.uid) return { blocked: false, mutual: true, ownerFollowsViewer: true };
+  const [a, b, f1, f2] = await db.getAll(
+    db.doc(`dmBlocks/${owner.uid}_${viewer.uid}`), db.doc(`dmBlocks/${viewer.uid}_${owner.uid}`),
+    db.doc(`follows/${viewer.uid}_${owner.username || "-"}`), db.doc(`follows/${owner.uid}_${viewer.username || "-"}`),
+  );
+  const ownerFollowsViewer = f2.exists && !!viewer.username;
+  return { blocked: a.exists || b.exists, mutual: f1.exists && ownerFollowsViewer, ownerFollowsViewer };
+}
+
+// ── Channels ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A channel is the #NotesApp account (one account, one channel). Its name, picture and ✔ always follow the profile.
+export function channelFromProfile(uid: string, u: DocumentData): Pick<CubeChannelStored, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "young" | "searchTerms"> {
+  const username = String(u.username ?? "");
+  const name = String(u.displayName || username);
+  return {
+    uid, username, handle: username, name, avatar: String(u.avatar ?? ""), verified: badgeLevel(u as UserProfile) !== null, young: youngOwner(u),
+    searchTerms: channelTerms({ name, username }),
+  };
+}
+const SYNCED = ["username", "handle", "name", "avatar", "verified", "young"] as const;
+
+// The member's channel, made the first time they use NotesCube as a creator or someone subscribes to them, and brought up to date with
+// the profile each time. A name or teen-mode change is copied onto their videos (searchTerms, young), at most 500 of them.
+export async function ensureChannel(db: Firestore, uid: string, now = new Date()): Promise<CubeChannelStored> {
+  const u = (await db.doc(`users/${uid}`).get()).data();
+  if (!u || !u.username) throw new CubeError(u ? 400 : 404, u ? "Finish setting up your profile first." : "Channel not found.");
+  const ref = db.doc(`cubeChannels/${uid}`);
+  const fresh = channelFromProfile(uid, u);
+  const cur = (await ref.get()).data() as CubeChannelStored | undefined;
+  if (!cur) {
+    const ch: CubeChannelStored = { ...fresh, subscribers: 0, videos: 0, createdAt: now.toISOString() };
+    await ref.create(ch).catch(async () => undefined); // two first uses at once: the other one made it
+    return ((await ref.get()).data() as CubeChannelStored) ?? ch;
+  }
+  const changed = SYNCED.some((k) => (cur[k] ?? null) !== (fresh[k] ?? null));
+  if (!changed) return cur;
+  await ref.update({ ...fresh });
+  if (cur.name !== fresh.name || cur.username !== fresh.username || !!cur.young !== !!fresh.young) {
+    const vids = await db.collection("cubeVideos").where("channelUid", "==", uid).limit(500).get();
+    const batch = db.batch();
+    for (const d of vids.docs) {
+      const v = d.data() as CubeVideoStored;
+      batch.update(d.ref, { young: !!fresh.young, searchTerms: videoTerms(v, fresh), channelName: fresh.name, channelUsername: fresh.username });
+    }
+    if (!vids.empty) await batch.commit();
+  }
+  return { ...cur, ...fresh };
+}
+export const videoTerms = (v: Pick<CubeVideoDoc, "title" | "tags">, ch: { name: string; username: string }) =>
+  searchTerms({ title: v.title, tags: v.tags, channelName: ch.name, channelUsername: ch.username });
+
+export type ChannelBits = CubeVideoView["channel"];
+export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">): ChannelBits => ({
+  uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.verified ? { verified: true } : {}), subscribers: c.subscribers ?? 0,
+});
+export function toChannel(c: CubeChannelStored): CubeChannel {
+  return {
+    uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.banner ? { banner: c.banner } : {}), ...(c.about ? { about: c.about } : {}),
+    ...(c.links?.length ? { links: c.links } : {}), subscribers: c.subscribers ?? 0, videos: c.videos ?? 0, ...(c.verified ? { verified: true } : {}), createdAt: c.createdAt,
+  };
+}
+
+// The channels (and owners' accounts) behind a set of videos, for the cards: suspended or missing owners are left out of any list.
+export type Owners = Map<string, { channel: ChannelBits; hidden: boolean; young: boolean; user: DocumentData | undefined }>;
+export async function ownersOf(db: Firestore, uids: string[]): Promise<Owners> {
+  const ids = Array.from(new Set(uids)).filter(Boolean);
+  const out: Owners = new Map();
+  if (!ids.length) return out;
+  const [chans, users] = await Promise.all([db.getAll(...ids.map((u) => db.doc(`cubeChannels/${u}`))), db.getAll(...ids.map((u) => db.doc(`users/${u}`)))]);
+  ids.forEach((uid, i) => {
+    const u = users[i].data();
+    const c = chans[i].data() as CubeChannelStored | undefined;
+    const fromProfile = u ? channelFromProfile(uid, u) : null;
+    const bits = c ? channelBits(c) : fromProfile ? channelBits({ ...fromProfile, subscribers: 0 }) : channelBits({ uid, username: "", name: "", handle: "", avatar: "", subscribers: 0 });
+    out.set(uid, { channel: bits, hidden: !u || u.suspended === true, young: youngOwner(u), user: u });
+  });
+  return out;
+}
+
+// ── Videos as the pages see them ───────────────────────────────────────────────────────────────────────────────────────────────
+export function toVideoDoc(v: CubeVideoStored): CubeVideoDoc {
+  const out: Record<string, unknown> = { ...v };
+  for (const k of VIDEO_INTERNAL) delete out[k];
+  return out as CubeVideoDoc;
+}
+// A card or the watch page: no dislikes (only the creator sees them, in the studio), no internal fields, the Stream address only for
+// the creator. Playback (Stream's player and poster, public playback like Media) once the video is ready.
+export function toView(v: CubeVideoStored, channel: ChannelBits, viewerUid: string | null): CubeVideoView {
+  const { dislikes: _d, ...doc } = toVideoDoc(v);
+  const mine = viewerUid === v.channelUid;
+  const ready = v.status === "ready" && !!v.streamUid;
+  const out: CubeVideoView = {
+    ...doc, channel,
+    ...(ready ? { playback: { iframe: streamPlayer(v.streamUid!), poster: streamPoster(v.streamUid!) } } : {}),
+    ...(v.thumbnail ? {} : ready ? { thumbnail: streamPoster(v.streamUid!) } : {}),
+  };
+  // failedReason (why Stream or a check refused it) is extra to the contract's CubeVideoDoc: the studio shows it, nobody else gets it.
+  if (!mine) { delete out.streamUid; delete (out as { failedReason?: string }).failedReason; }
+  return out;
+}
+export const snapVideo = (d: FirebaseFirestore.DocumentSnapshot) => (d.exists ? ({ ...(d.data() as CubeVideoStored), id: d.id }) : null);
+
+// The channel's public video count (the contract's CubeChannel.videos), counted rather than incremented so a visibility change, a
+// removal or a re-publish can never make it drift.
+export async function recountVideos(db: Firestore, uid: string): Promise<number> {
+  const n = (await db.collection("cubeVideos").where("channelUid", "==", uid).where("visibility", "==", "public").where("status", "==", "ready").count().get()).data().count;
+  await db.doc(`cubeChannels/${uid}`).set({ videos: n }, { merge: true });
+  return n;
+}
+
+// A bell (notifications/{id}), written as lib/email.ts notifyBell writes it but with the Firestore we were given, so tests can read it.
+export async function bell(db: Firestore, o: { uid: string; type: string; message: string; linkHref: string; actor?: { username: string; name: string; avatar: string } }, now = new Date()) {
+  await db.collection("notifications").add({
+    recipientUid: o.uid, type: o.type, message: o.message.slice(0, 280), read: false, createdAt: now.toISOString(), linkHref: o.linkHref,
+    ...(o.actor ? { actorUsername: o.actor.username, actorDisplayName: o.actor.name, actorAvatar: o.actor.avatar } : {}),
+  }).catch((e) => console.error("[cube] bell failed", e));
+}

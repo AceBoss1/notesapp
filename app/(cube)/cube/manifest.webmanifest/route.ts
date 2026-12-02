@@ -20,6 +20,7 @@ export function GET(req: NextRequest) {
     icons: [
       { src: "/images/brand/notescube-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/images/brand/notescube-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/images/brand/notescube-icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "Upload a video", url: own ? "/studio/upload" : "/cube/studio/upload" },

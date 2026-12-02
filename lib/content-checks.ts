@@ -27,10 +27,12 @@ export const CATEGORY_TAG: Record<Exclude<FoundCategory, "none">, string> = {
 export type Finding = { category: FoundCategory; confidence: number; item: string; reason: string; context: CheckContext };
 
 export type ContentKind =
-  | "journal" | "journal_comment" | "community" | "community_post" | "community_comment" | "moment" | "media" | "store_item" | "event" | "profile";
+  | "journal" | "journal_comment" | "community" | "community_post" | "community_comment" | "moment" | "media" | "store_item" | "event" | "profile"
+  | "cube_video" | "cube_comment"; // NotesCube (lib/cube/studio-server.ts, comments-server.ts; owner, 2 Dec 2026)
 export const KIND_LABEL: Record<ContentKind, string> = {
   journal: "journal", journal_comment: "comment on a journal", community: "community page", community_post: "community post",
   community_comment: "community comment", moment: "Moment", media: "Media post", store_item: "shop item", event: "event", profile: "profile",
+  cube_video: "NotesCube video", cube_comment: "comment on a NotesCube video",
 };
 
 // ── Settings (Admin → Reports → Content checks) ─────────────────────────────────────────────────────────────────────────────────

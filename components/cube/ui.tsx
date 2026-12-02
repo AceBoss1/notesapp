@@ -14,14 +14,12 @@ import { CubeIcon, type CubeIconName } from "./icons";
 
 // The NotesCube mark and wordmark: the maroon app icon, then "Notes" in white and "Cube" in gold, as on the logo.
 export function CubeWordmark({ size = 28, className = "" }: { size?: number; className?: string }) {
+  // The lockup from the brand set (public/images/brand/notescube-wordmark.png, 882×160): the icon and the logo's own lettering,
+  // white "Notes" and gold "Cube", so the top bar matches the logo exactly.
+  const w = Math.round((size * 882) / 160);
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/brand/notescube-icon-192.png" alt="" width={size} height={size} className="rounded-md" style={{ width: size, height: size }} />
-      <span className="font-ui text-[19px] font-extrabold leading-none tracking-tight">
-        <span className="text-white">Notes</span><span className="text-[#d4a64a]">Cube</span>
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`} style={{ width: w, height: size }} />
   );
 }
 

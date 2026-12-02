@@ -35,10 +35,45 @@ export async function cubeApi<T>(path: string, init: { method?: string; body?: u
   return data as T;
 }
 
-// Sends the picked file straight to Cloudflare Stream at the one-time address POST /api/cube/studio/upload gave (a basic direct upload,
-// like Media's lib/media-client.ts sendToStream), with progress from 0 to 1. Our server never carries the video's bytes.
-export function sendVideoToStream(uploadUrl: string, file: File, onProgress: (fraction: number) => void): { done: Promise<void>; cancel: () => void } {
-  const x = new XMLHttpRequest();
+// Sends the picked file straight to Cloudflare Stream at the one-time address POST /api/cube/studio/upload gave, with progress from 0
+// to 1. Our server never carries the video's bytes. Up to 200 MB it's a basic form post (like Media's sendToStream); bigger files are a
+// resumable tus upload in 50 MB pieces (protocol "tus"), so a long video survives a dropped piece: each piece is retried up to 3 times
+// from the offset Stream says it has.
+export function sendVideoToStream(uploadUrl: string, file: File, onProgress: (fraction: number) => void, protocol: "basic" | "tus" = "basic"): { done: Promise<void>; cancel: () => void } {
+  let x = new XMLHttpRequest();
+  let cancelled = false;
+  if (protocol === "tus") {
+    const CHUNK = 50 * 1024 * 1024;
+    const req = (method: string, headers: Record<string, string>, body?: Blob, base = 0) => new Promise<XMLHttpRequest>((resolve, reject) => {
+      x = new XMLHttpRequest();
+      x.open(method, uploadUrl);
+      x.setRequestHeader("Tus-Resumable", "1.0.0");
+      for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+      if (body) x.upload.onprogress = (e) => onProgress(Math.min(1, (base + e.loaded) / file.size));
+      x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x) : reject(new Error("The video upload failed. Try again.")));
+      x.onerror = () => reject(new Error("The video upload failed. Check your connection and try again."));
+      x.onabort = () => reject(new Error("Upload cancelled."));
+      x.send(body ?? null);
+    });
+    const done = (async () => {
+      let offset = 0, tries = 0;
+      while (offset < file.size) {
+        if (cancelled) throw new Error("Upload cancelled.");
+        try {
+          const r = await req("PATCH", { "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" }, file.slice(offset, offset + CHUNK), offset);
+          offset = Number(r.getResponseHeader("Upload-Offset")) || offset + CHUNK;
+          tries = 0;
+        } catch (e) {
+          if (cancelled || ++tries > 3) throw e;
+          const h = await req("HEAD", {}).catch(() => null); // where Stream got to
+          const o = Number(h?.getResponseHeader("Upload-Offset"));
+          if (Number.isFinite(o) && o >= 0) offset = o;
+        }
+      }
+      onProgress(1);
+    })();
+    return { done, cancel: () => { cancelled = true; x.abort(); } };
+  }
   const done = new Promise<void>((resolve, reject) => {
     x.open("POST", uploadUrl);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };

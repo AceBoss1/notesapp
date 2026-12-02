@@ -1,0 +1,103 @@
+import { FieldPath, type Firestore } from "firebase-admin/firestore";
+import type { CubeChannel, CubeVideoView } from "./types";
+import { CUBE_PAGE, CubeError, listable, subscribeRefusal, timeCursor, type CubeViewer } from "./rules";
+import { between, channelFromProfile, ensureChannel, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+import { cards } from "./feed-server";
+
+// Channels and subscriptions (owner, 2 Dec 2026). A channel page exists for every member with a username; its cubeChannels doc is made
+// on first use (the studio, an upload, or someone subscribing). cubeSubs/{subscriberUid}_{channelUid} holds { subscriberUid, channelUid,
+// at, bell }; the channel's `subscribers` moves with it in one transaction.
+
+async function channelUid(db: Firestore, username: unknown): Promise<string> {
+  const u = String(username ?? "").replace(/^@/, "").trim().toLowerCase();
+  if (!/^[a-z0-9._-]{1,40}$/.test(u)) throw new CubeError(404, "Channel not found.");
+  const claim = (await db.doc(`usernames/${u}`).get()).data();
+  const uid = String(claim?.uid ?? "");
+  if (!uid) throw new CubeError(404, "Channel not found.");
+  return uid;
+}
+
+// The channel, as this viewer may see it: never a suspended account's or a child profile's (no username), never across a block, and a
+// young owner's only for themselves and people they follow back (like their Media page).
+async function channelFor(db: Firestore, viewer: CubeViewer | null, username: unknown): Promise<{ channel: CubeChannelStored; young: boolean }> {
+  const uid = await channelUid(db, username);
+  const [u, c] = await db.getAll(db.doc(`users/${uid}`), db.doc(`cubeChannels/${uid}`));
+  const user = u.data();
+  if (!user || user.suspended === true || user.kid === true || !user.username) throw new CubeError(404, "Channel not found.");
+  const fresh = channelFromProfile(uid, user);
+  const stored = c.data() as CubeChannelStored | undefined;
+  // Name, picture and ✔ always as the profile says now, even before the doc catches up (ensureChannel syncs it on the creator's next visit).
+  const channel: CubeChannelStored = stored ? { ...stored, ...fresh } : { ...fresh, subscribers: 0, videos: 0, createdAt: String(user.createdAt ?? new Date(0).toISOString()) };
+  const rel = await between(db, viewer, { uid, username: fresh.username });
+  if (rel.blocked || (fresh.young && !(viewer && (viewer.uid === uid || rel.mutual)))) throw new CubeError(404, "Channel not found.");
+  return { channel, young: !!fresh.young };
+}
+
+export async function getChannel(
+  db: Firestore, viewer: CubeViewer | null, username: unknown, cursor: unknown,
+): Promise<{ channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean } }> {
+  const { channel } = await channelFor(db, viewer, username);
+  let q = db.collection("cubeVideos").where("channelUid", "==", channel.uid).where("visibility", "==", "public").where("status", "==", "ready")
+    .orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
+  const c = timeCursor(cursor);
+  if (c) q = q.startAfter(c.at, c.id);
+  const snap = await q.limit(CUBE_PAGE).get();
+  // A young owner's page is already limited to people they follow back (channelFor), so their videos list here (young: false); 18+ still
+  // follows the viewer.
+  const vids = snap.docs.map((d) => snapVideo(d)!).filter((v) => listable({ ...v, young: false }, viewer));
+  const last = snap.docs.length ? snapVideo(snap.docs[snap.docs.length - 1]) : null;
+  let me: { subscribed: boolean; bell: boolean } | undefined;
+  if (viewer) {
+    const s = await db.doc(`cubeSubs/${viewer.uid}_${channel.uid}`).get();
+    me = { subscribed: s.exists, bell: s.exists && s.data()?.bell === true };
+  }
+  return {
+    channel: toChannel(channel), videos: await cards(db, vids, viewer),
+    ...(snap.size >= CUBE_PAGE && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}), ...(me ? { me } : {}),
+  };
+}
+
+// Subscribe or not, with the bell or not. Subscribing again only changes the bell; the counter moves only when subscribed changes.
+export async function subscribe(
+  db: Firestore, viewer: CubeViewer, username: unknown, input: { subscribed?: unknown; bell?: unknown }, now = new Date(),
+): Promise<{ subscribed: boolean; bell: boolean; subscribers: number }> {
+  if (typeof input.subscribed !== "boolean") throw new CubeError(400, "Subscribe or unsubscribe.");
+  if (input.bell !== undefined && typeof input.bell !== "boolean") throw new CubeError(400, "The bell is on or off.");
+  const { channel } = await channelFor(db, viewer, username);
+  const why = subscribeRefusal(viewer, channel.uid);
+  if (why) throw new CubeError(403, why);
+  if (input.subscribed) await ensureChannel(db, channel.uid, now);
+  const sref = db.doc(`cubeSubs/${viewer.uid}_${channel.uid}`), cref = db.doc(`cubeChannels/${channel.uid}`);
+  return db.runTransaction(async (t) => {
+    const [s, c] = await Promise.all([t.get(sref), t.get(cref)]);
+    let subscribers = Number(c.data()?.subscribers ?? 0);
+    if (!input.subscribed) {
+      if (s.exists) { t.delete(sref); subscribers = Math.max(0, subscribers - 1); if (c.exists) t.update(cref, { subscribers }); }
+      return { subscribed: false, bell: false, subscribers };
+    }
+    const bell = typeof input.bell === "boolean" ? input.bell : s.data()?.bell === true;
+    t.set(sref, { subscriberUid: viewer.uid, channelUid: channel.uid, at: String(s.data()?.at ?? now.toISOString()), bell });
+    if (!s.exists) { subscribers += 1; t.update(cref, { subscribers }); }
+    return { subscribed: true, bell, subscribers };
+  });
+}
+
+// The Subscriptions tab: the channels (newest subscriptions first, at most 200) and their latest public videos (at most 50, read 30
+// channels per query, Firestore's "in" limit).
+export async function mySubscriptions(db: Firestore, viewer: CubeViewer): Promise<{ channels: CubeChannel[]; videos: CubeVideoView[] }> {
+  const subs = await db.collection("cubeSubs").where("subscriberUid", "==", viewer.uid).limit(200).get();
+  const rows = subs.docs.map((d) => d.data()).sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
+  const uids = rows.map((r) => String(r.channelUid ?? "")).filter(Boolean);
+  if (!uids.length) return { channels: [], videos: [] };
+  const [chans, users] = await Promise.all([db.getAll(...uids.map((u) => db.doc(`cubeChannels/${u}`))), db.getAll(...uids.map((u) => db.doc(`users/${u}`)))]);
+  const ok = uids.filter((_, i) => chans[i].exists && users[i].exists && users[i].data()?.suspended !== true);
+  const channels = chans.filter((c, i) => ok.includes(uids[i]) && c.exists).map((c) => toChannel(c.data() as CubeChannelStored));
+  const vids: CubeVideoStored[] = [];
+  for (let i = 0; i < ok.length; i += 30) {
+    const s = await db.collection("cubeVideos").where("channelUid", "in", ok.slice(i, i + 30)).where("visibility", "==", "public").where("status", "==", "ready")
+      .orderBy("publishedAt", "desc").limit(50).get();
+    vids.push(...s.docs.map((d) => snapVideo(d)!));
+  }
+  const latest = vids.filter((v) => listable(v, viewer)).sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt))).slice(0, 50);
+  return { channels, videos: await cards(db, latest, viewer) };
+}

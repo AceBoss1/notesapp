@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.211.0",
+    bump: "minor",
+    date: "2026-12-02",
+    changes: [
+      { kind: "added", text: "NotesCube, #NotesApp's own video platform, at cube.naapp.tech: watch long videos from creators across Africa, with Home, Trending and Latest, categories, search, channels, subscriptions with a bell, likes, comments, Watch later and your history (private, and you can pause or clear it)." },
+      { kind: "added", text: "Upload to NotesCube from Studio: videos up to 4 hours, with a title, description, tags, category, thumbnail and Public, Unlisted or Private. Big files upload in pieces and pick up where they left off. Studio shows your views, likes, dislikes (only you see those) and comments." },
+      { kind: "added", text: "Install NotesCube as its own app with the maroon NotesCube icon. It's always dark, and works on phones with bottom tabs." },
+      { kind: "added", text: "NotesCube keeps young members safe like Media does: 18+ videos are hidden from guests, kids and teens; kids can watch and like but not upload or comment; a teen's videos are seen only by people they follow back." },
+    ],
+  },
+  {
     version: "v0.210.0",
     bump: "minor",
     date: "2026-11-26",

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   applicationName: CUBE_NAME,
   appleWebApp: { capable: true, title: CUBE_NAME, statusBarStyle: "black-translucent" },
   icons: {
-    icon: [{ url: "/images/brand/notescube-icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/images/brand/notescube-icon-512.png", sizes: "512x512", type: "image/png" }],
+    icon: [{ url: "/images/brand/notescube-favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/images/brand/notescube-favicon-48.png", sizes: "48x48", type: "image/png" }, { url: "/images/brand/notescube-icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/images/brand/notescube-icon-512.png", sizes: "512x512", type: "image/png" }],
     apple: [{ url: "/images/brand/notescube-apple-touch-180.png", sizes: "180x180" }],
   },
   openGraph: { siteName: CUBE_NAME, type: "website", title: CUBE_NAME, description: DESCRIPTION, images: ["/images/brand/notescube-logo.webp"] },

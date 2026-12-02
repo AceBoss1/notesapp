@@ -1,0 +1,162 @@
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { CUBE_MAX_SECONDS, type CubeMyState, type CubeVideoView } from "./types";
+import { CUBE_LIBRARY_MAX, CubeError, canSee, listable, staleViewDays, viewCounts, viewKey, type CubeViewer } from "./rules";
+import { between, ownersOf, snapVideo, toView, type CubeVideoStored } from "./core-server";
+import { cards } from "./feed-server";
+
+// The watch page and everything a viewer does there (owner, 2 Dec 2026): the video, my state, Up next, views, likes, history (private:
+// PRIVATE BY DESIGN, pausable, clearable), Watch later, and the Library lists.
+
+// A video this viewer may watch, or a 404 that never says whether it exists (private, 18+ for a teen, a young owner's, a block).
+export async function visibleVideo(db: Firestore, viewer: CubeViewer | null, id: string) {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new CubeError(404, "That video isn't available.");
+  const v = snapVideo(await db.doc(`cubeVideos/${id}`).get());
+  if (!v) throw new CubeError(404, "That video isn't available.");
+  const o = (await ownersOf(db, [v.channelUid])).get(v.channelUid)!;
+  const b = await between(db, viewer, { uid: v.channelUid, username: o.channel.username });
+  if (!canSee({ video: v, viewer, ownerYoung: o.young, mutual: b.mutual, blocked: b.blocked, ownerHidden: o.hidden })) throw new CubeError(404, "That video isn't available.");
+  return { v, owner: o, rel: b };
+}
+
+export async function watch(db: Firestore, viewer: CubeViewer | null, id: string): Promise<{ video: CubeVideoView; me?: CubeMyState; upNext: CubeVideoView[] }> {
+  const { v, owner } = await visibleVideo(db, viewer, id);
+  const video = toView(v, owner.channel, viewer?.uid ?? null);
+  let me: CubeMyState | undefined;
+  if (viewer) {
+    const [sub, like, later, hist] = await db.getAll(
+      db.doc(`cubeSubs/${viewer.uid}_${v.channelUid}`), db.doc(`cubeLikes/${viewer.uid}_${id}`),
+      db.doc(`cubeWatchLater/${viewer.uid}/items/${id}`), db.doc(`cubeHistory/${viewer.uid}/items/${id}`),
+    );
+    const lv = Number(like.data()?.value ?? 0);
+    const pos = hist.data()?.positionSec;
+    me = {
+      subscribed: sub.exists, bell: sub.exists && sub.data()?.bell === true, like: lv === 1 ? 1 : lv === -1 ? -1 : 0, watchLater: later.exists,
+      ...(typeof pos === "number" ? { positionSec: pos } : {}),
+    };
+  }
+  return { video, ...(me ? { me } : {}), upNext: await upNext(db, viewer, v) };
+}
+
+// Up next: the channel's newest public videos, then the newest in the same category, without the one playing, at most 12.
+async function upNext(db: Firestore, viewer: CubeViewer | null, v: CubeVideoStored): Promise<CubeVideoView[]> {
+  const pub = db.collection("cubeVideos").where("visibility", "==", "public").where("status", "==", "ready");
+  const [same, cat] = await Promise.all([
+    pub.where("channelUid", "==", v.channelUid).orderBy("publishedAt", "desc").limit(10).get(),
+    pub.where("category", "==", v.category).orderBy("publishedAt", "desc").limit(20).get(),
+  ]);
+  const seen = new Set([v.id]);
+  const out: CubeVideoStored[] = [];
+  for (const d of [...same.docs, ...cat.docs]) {
+    const x = snapVideo(d)!;
+    if (seen.has(x.id) || !listable(x, viewer)) continue;
+    seen.add(x.id);
+    out.push(x);
+    if (out.length >= 12) break;
+  }
+  return cards(db, out, viewer);
+}
+
+// ── Views ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Once per visitor per video per Lagos day: cubeViews/{videoId}_{visitorKey}_{day} is created (create() fails on a repeat), with an
+// expireAt for Firestore's TTL. visitorKey is a salted hash (lib/cube/api.ts visitorKey: the account for a member, IP + browser for a
+// guest, as /api/ads/track does it), so no IP or account id is ever stored. Bots and the creator's own views don't count.
+export async function countView(
+  db: Firestore, viewer: CubeViewer | null, id: string, o: { visitorKey: string; day: string; bot: boolean }, now = new Date(),
+): Promise<{ counted: boolean }> {
+  const { v } = await visibleVideo(db, viewer, id);
+  if (!viewCounts({ viewerUid: viewer?.uid ?? null, channelUid: v.channelUid, bot: o.bot }) || v.status !== "ready" || !v.publishedAt) return { counted: false };
+  try {
+    await db.doc(`cubeViews/${viewKey(id, o.visitorKey, o.day)}`).create({ videoId: id, day: o.day, at: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000) });
+  } catch {
+    return { counted: false };
+  }
+  const patch: Record<string, unknown> = { views: FieldValue.increment(1), [`viewsByDay.${o.day}`]: FieldValue.increment(1), lastViewedAt: now.toISOString() };
+  for (const d of staleViewDays(v.viewsByDay, o.day)) patch[`viewsByDay.${d}`] = FieldValue.delete();
+  await db.doc(`cubeVideos/${id}`).update(patch);
+  return { counted: true };
+}
+
+// ── Likes ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// One like or dislike per member per video (cubeLikes/{uid}_{videoId}); 0 takes it back. The counters move in the same transaction.
+export async function like(db: Firestore, viewer: CubeViewer, id: string, value: unknown, now = new Date()): Promise<{ likes: number; like: 1 | -1 | 0 }> {
+  if (value !== 1 && value !== -1 && value !== 0) throw new CubeError(400, "Like, dislike or neither.");
+  await visibleVideo(db, viewer, id);
+  const lref = db.doc(`cubeLikes/${viewer.uid}_${id}`), vref = db.doc(`cubeVideos/${id}`);
+  return db.runTransaction(async (t) => {
+    const [l, vd] = await Promise.all([t.get(lref), t.get(vref)]);
+    const old = Number(l.data()?.value ?? 0);
+    const v = vd.data() as CubeVideoStored;
+    let likes = Number(v.likes ?? 0), dislikes = Number(v.dislikes ?? 0);
+    if (old === 1) likes--; else if (old === -1) dislikes--;
+    if (value === 1) likes++; else if (value === -1) dislikes++;
+    likes = Math.max(0, likes); dislikes = Math.max(0, dislikes);
+    if (value === 0) t.delete(lref); else t.set(lref, { uid: viewer.uid, videoId: id, value, at: now.toISOString() });
+    if (old !== value) t.update(vref, { likes, dislikes });
+    return { likes, like: value };
+  });
+}
+
+// ── History (private to the member) ───────────────────────────────────────────────────────────────────────────────────────────
+// cubeHistory/{uid} holds the "pause history" choice; cubeHistory/{uid}/items/{videoId} one row per video, upserted as they watch.
+// Paused: nothing is written (the route still says ok, so the player doesn't nag).
+export async function progress(db: Firestore, viewer: CubeViewer, id: string, positionSec: unknown, now = new Date()): Promise<{ ok: true }> {
+  const pos = Number(positionSec);
+  if (!Number.isFinite(pos) || pos < 0 || pos > CUBE_MAX_SECONDS + 60) throw new CubeError(400, "That isn't a place in the video.");
+  await visibleVideo(db, viewer, id);
+  if ((await db.doc(`cubeHistory/${viewer.uid}`).get()).data()?.paused === true) return { ok: true };
+  await db.doc(`cubeHistory/${viewer.uid}/items/${id}`).set({ videoId: id, watchedAt: now.toISOString(), positionSec: Math.round(pos) });
+  return { ok: true };
+}
+export async function setHistoryPaused(db: Firestore, viewer: CubeViewer, paused: unknown): Promise<{ paused: boolean }> {
+  if (typeof paused !== "boolean") throw new CubeError(400, "Pause history: on or off.");
+  await db.doc(`cubeHistory/${viewer.uid}`).set({ paused }, { merge: true });
+  return { paused };
+}
+export async function clearHistory(db: Firestore, viewer: CubeViewer): Promise<{ cleared: number }> {
+  const col = db.collection(`cubeHistory/${viewer.uid}/items`);
+  let cleared = 0;
+  for (;;) {
+    const snap = await col.limit(400).get();
+    if (snap.empty) break;
+    const batch = db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    cleared += snap.size;
+  }
+  return { cleared };
+}
+
+// ── Watch later ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+export async function watchLater(db: Firestore, viewer: CubeViewer, id: string, saved: unknown, now = new Date()): Promise<{ saved: boolean }> {
+  if (typeof saved !== "boolean") throw new CubeError(400, "Save or unsave.");
+  const ref = db.doc(`cubeWatchLater/${viewer.uid}/items/${id}`);
+  if (!saved) { await ref.delete(); return { saved: false }; }
+  await visibleVideo(db, viewer, id);
+  await ref.set({ videoId: id, addedAt: now.toISOString() });
+  return { saved: true };
+}
+
+// ── Library ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// History, liked videos or Watch later, newest first, at most CUBE_LIBRARY_MAX. Each video is checked again as the viewer sees it now:
+// one made private, removed, or by an owner now suspended simply drops out (the row stays, in case it comes back). Unlisted videos the
+// viewer saved stay (they had the link). Blocks are checked only for young owners here (one lookup each), not for every row.
+export type LibraryList = "history" | "liked" | "watch-later";
+export async function library(db: Firestore, viewer: CubeViewer, list: unknown): Promise<{ videos: CubeVideoView[]; historyPaused?: boolean }> {
+  if (list !== "history" && list !== "liked" && list !== "watch-later") throw new CubeError(400, "Choose history, liked or watch-later.");
+  const src = list === "history" ? db.collection(`cubeHistory/${viewer.uid}/items`).orderBy("watchedAt", "desc")
+    : list === "watch-later" ? db.collection(`cubeWatchLater/${viewer.uid}/items`).orderBy("addedAt", "desc")
+    : db.collection("cubeLikes").where("uid", "==", viewer.uid).where("value", "==", 1).orderBy("at", "desc");
+  const rows = await src.limit(CUBE_LIBRARY_MAX).get();
+  const ids = rows.docs.map((d) => String(d.data().videoId ?? "")).filter((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x));
+  const vids = ids.length ? (await db.getAll(...ids.map((x) => db.doc(`cubeVideos/${x}`)))).map(snapVideo).filter((v): v is CubeVideoStored => !!v) : [];
+  const owners = await ownersOf(db, vids.map((v) => v.channelUid));
+  const out: CubeVideoView[] = [];
+  for (const v of vids) {
+    const o = owners.get(v.channelUid);
+    if (!o) continue;
+    const b = o.young ? await between(db, viewer, { uid: v.channelUid, username: o.channel.username }) : { blocked: false, mutual: false };
+    if (canSee({ video: v, viewer, ownerYoung: o.young, mutual: b.mutual, blocked: b.blocked, ownerHidden: o.hidden })) out.push(toView(v, o.channel, viewer.uid));
+  }
+  if (list !== "history") return { videos: out };
+  return { videos: out, historyPaused: (await db.doc(`cubeHistory/${viewer.uid}`).get()).data()?.paused === true };
+}

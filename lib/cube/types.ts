@@ -9,7 +9,8 @@
 // Firestore (all server-written; firestore.rules deny client writes):
 //   cubeChannels/{uid}                 CubeChannel
 //   cubeVideos/{videoId}               CubeVideoDoc
-//   cubeVideos/{videoId}/comments/{id} CubeComment
+//   cubeVideos/{videoId}/cubeComments/{id} CubeComment   (not "comments": firestore.rules lets anyone read every subcollection named
+//                                                         comments, for journals' collection-group queries; server side only, the API is unchanged)
 //   cubeSubs/{subscriberUid}_{channelUid}   { subscriberUid, channelUid, at, bell }
 //   cubeLikes/{uid}_{videoId}               { uid, videoId, value: 1 | -1, at }
 //   cubeHistory/{uid}/items/{videoId}       { videoId, watchedAt, positionSec }   private to the member (PRIVATE BY DESIGN)

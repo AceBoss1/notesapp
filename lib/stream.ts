@@ -1,4 +1,5 @@
 import { setting } from "@/lib/config";
+import { STREAM_MAX_BYTES as FORM_POST_MAX } from "./stream-config";
 // Server-only. Cloudflare Stream, used for the video lessons of view-only items and courses. Every video is uploaded with
 // requireSignedURLs, so it can only be played with a short-lived token that /api/store/view/lesson hands to a buyer, and
 // MP4 downloads are never enabled for them (only for Media videos whose creator allows downloads, below). Set CLOUDFLARE_STREAM_TOKEN (an API token with Stream:Edit); the account id is the same
@@ -58,6 +59,38 @@ export function createSignedDirectUpload(creatorUid: string, maxSeconds: number,
       meta: { name, purpose: "moment" }, watermark: { uid: watermarkUid },
     }),
   });
+}
+
+// NotesCube videos (lib/cube/studio-server.ts; owner, 2 Dec 2026): long-form, so a file can be far bigger than the 200 MB a form post
+// (basic direct upload) allows. Up to that size the browser gets a basic one-time address (a form post, as Media does); bigger files
+// get a resumable tus address (Stream's direct_user creation: the Location header is where the browser sends the file with a tus
+// client, stream-media-id the video's uid). Public playback like Media: who may watch is decided by our API before it hands out the
+// player address (lib/cube/rules.ts canSee). `meta.purpose` tells them apart in /admin/stream; `meta.videoId` ties it to cubeVideos.
+export type CubeUpload = { uploadURL: string; uid: string; protocol: "basic" | "tus" };
+export async function createCubeUpload(o: { creatorUid: string; maxSeconds: number; size: number; name: string; videoId: string }): Promise<CubeUpload> {
+  const maxDurationSeconds = Math.max(1, Math.min(STREAM_MAX_SECONDS, Math.round(o.maxSeconds)));
+  const meta = { name: o.name, purpose: "cube", videoId: o.videoId };
+  if (o.size <= FORM_POST_MAX) {
+    const r = await cf<{ uploadURL: string; uid: string }>("/direct_upload", {
+      method: "POST",
+      body: JSON.stringify({ maxDurationSeconds, requireSignedURLs: false, creator: o.creatorUid, meta }),
+    });
+    return { ...r, protocol: "basic" };
+  }
+  const b64 = (s: string) => Buffer.from(s).toString("base64");
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream?direct_user=true`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${setting("CLOUDFLARE_STREAM_TOKEN")}`, "Tus-Resumable": "1.0.0", "Upload-Length": String(o.size), "Upload-Creator": o.creatorUid,
+      "Upload-Metadata": [`maxdurationseconds ${b64(String(maxDurationSeconds))}`, `name ${b64(o.name)}`, `purpose ${b64("cube")}`, `videoId ${b64(o.videoId)}`].join(","),
+    },
+  });
+  const uploadURL = res.headers.get("location") || "", uid = res.headers.get("stream-media-id") || "";
+  if (!res.ok || !uploadURL || !uid) {
+    const j = await res.json().catch(() => ({}));
+    throw new StreamError(res.status, j.errors?.[0]?.code, j.errors?.[0]?.message || `upload request failed (${res.status})`);
+  }
+  return { uploadURL, uid, protocol: "tus" };
 }
 
 // ── The NotesApp mark and downloads of Media videos (lib/media-mark.ts) ──

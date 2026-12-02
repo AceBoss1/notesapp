@@ -126,7 +126,9 @@ function route(req: NextRequest, host: string, fam: Family) {
   // belongs to the address it happens on, so a member signs in on cube.<domain> itself); anything else is the main site's.
   if (role === "cube") {
     if (pathname === "/") return NextResponse.rewrite(new URL(`/cube${search}`, req.url));
-    if (pathname === "/cube" || pathname.startsWith("/cube/") || pathname.startsWith("/_next") || pathname.startsWith("/api/") || PUBLIC_FILE.test(pathname)) return NextResponse.next();
+    // Standing alone (owner, 2 Dec 2026): the address bar shows the short paths, so the pages' own /cube/… links land on them.
+    if (pathname === "/cube" || pathname.startsWith("/cube/")) return NextResponse.redirect(new URL(`${pathname.replace(/^\/cube/, "").replace(/\/$/, "") || "/"}${search}`, req.url), 308);
+    if (pathname.startsWith("/_next") || pathname.startsWith("/api/") || PUBLIC_FILE.test(pathname)) return NextResponse.next();
     if (/^\/(login|signup|forgot-password|terms|privacy)(\/|$)/.test(pathname)) return NextResponse.next();
     const at = /^\/@([a-z0-9._-]{2,40})\/?$/i.exec(pathname);
     if (at) return NextResponse.rewrite(new URL(`/cube/channel/${at[1]}${search}`, req.url));
@@ -145,6 +147,12 @@ function route(req: NextRequest, host: string, fam: Family) {
   if (pathname === "/nana-studio" || pathname.startsWith("/nana-studio/")) {
     const nana = familyHost(host, "nana");
     if (nana !== host) return NextResponse.redirect(`https://${nana}${pathname.replace(/^\/nana-studio/, "") || "/"}${search}`, 308);
+  }
+  // The main site and the app send NotesCube to its own address, cube.<domain>, at its short paths (owner, 2 Dec 2026: "NotesCube should
+  // stand alone like arcade and life, it should be cube.naapp.tech"); one host on localhost and previews. /api/cube stays on every host.
+  if (pathname === "/cube" || pathname.startsWith("/cube/")) {
+    const cube = familyHost(host, "cube");
+    if (cube !== host) return NextResponse.redirect(`https://${cube}${pathname.replace(/^\/cube/, "") || "/"}${search}`, 308);
   }
   // The main site and the app send Exam Prep to its own address (in production; one host on localhost and previews).
   if (pathname === "/exam-prep" || pathname.startsWith("/exam-prep/")) {

@@ -1741,6 +1741,25 @@ service cloud.firestore {
     match /songPlays/{id} { allow read, write: if false; }
     match /songTotals/{id} { allow read, write: if false; }
     match /songPlayOnce/{id} { allow read, write: if false; }
+    // NotesCube, #NotesApp's long-form videos (lib/cube/*-server.ts; owner, 2 Dec 2026). Server only, reads too: every read goes through
+    // /api/cube, which decides who sees a private, unlisted or 18+ video, a young creator's channel, and keeps history private to its
+    // member (PRIVATE BY DESIGN). No client ever reads or writes these, not even a channel's owner.
+    match /cubeChannels/{uid} { allow read, write: if false; }
+    match /cubeVideos/{id} {
+      allow read, write: if false;
+      match /{sub=**} { allow read, write: if false; }
+    }
+    match /cubeSubs/{id} { allow read, write: if false; }
+    match /cubeLikes/{id} { allow read, write: if false; }
+    match /cubeHistory/{uid} {
+      allow read, write: if false;
+      match /{sub=**} { allow read, write: if false; }
+    }
+    match /cubeWatchLater/{uid} {
+      allow read, write: if false;
+      match /{sub=**} { allow read, write: if false; }
+    }
+    match /cubeViews/{id} { allow read, write: if false; }
 
   }
 }
