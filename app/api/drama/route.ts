@@ -3,7 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import {
-  DramaError, countView, createSeries, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, saveSeries, setPublished, videoDone, videoStart,
+  DramaError, countView, createSeries, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,9 @@ export const maxDuration = 120;
 // NotesDrama (docs/NOTES_DRAMA.md).
 // GET                      → { series: DramaCard[] } the published feed
 // GET ?mine=1              → { series: DramaCard[] } the signed-in creator's own (drafts too)
-// GET ?id=<id>[&view=1]    → { series } a published series, or the creator's own draft; view=1 counts a watch
+// GET ?id=<id>[&view=1]    → { series, access, parts, paidLive, mine } for watching: locked episodes without their content
+//                            (lib/drama-unlock.ts); view=1 counts a watch
+// GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
 // POST (Authorization: Bearer <ID token>) { action, … }:
 //   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes } → { series, notice? }
 //           (idea: Nana develops it unless assist is "none"; story: laid out as written, then Nana fills/polishes only if asked;
@@ -23,6 +25,8 @@ export const maxDuration = 120;
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish }      → { series, notice? }
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
+//   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
+//   unlock  { id, episode | part }                       → paying to unlock (opens when the owner sets the split)
 //   publish | unpublish | delete { id }
 const NO_STORE = { "Cache-Control": "no-store" };
 const who = (req: NextRequest) => verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
@@ -39,9 +43,14 @@ export async function GET(req: NextRequest) {
     const id = p.get("id");
     if (id) {
       const user = await who(req);
-      const series = await getSeries(db, id, user?.uid);
-      if (p.get("view") === "1" && series.status === "published" && series.ownerUid !== user?.uid) await countView(db, id);
-      return NextResponse.json({ series, mine: !!user && user.uid === series.ownerUid }, { headers: NO_STORE });
+      if (p.get("edit") === "1") {
+        const series = await getSeries(db, id, user?.uid);
+        if (series.ownerUid !== user?.uid) throw new DramaError(404, "That series wasn't found.");
+        return NextResponse.json({ series, mine: true }, { headers: NO_STORE });
+      }
+      const w = await watchSeries(db, id, user?.uid);
+      if (p.get("view") === "1" && w.series.status === "published" && w.series.ownerUid !== user?.uid) await countView(db, id);
+      return NextResponse.json({ ...w, mine: !!user && user.uid === w.series.ownerUid }, { headers: NO_STORE });
     }
     if (p.get("mine")) {
       const user = await who(req);
@@ -85,6 +94,13 @@ export async function POST(req: NextRequest) {
       }
       case "video-done":
         return NextResponse.json({ series: await videoDone(db, user.uid, body.uploadId) }, { headers: NO_STORE });
+      case "ad": {
+        const limited = await rateLimit(req, "drama-ad", user.uid, 600, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await watchedAd(db, user.uid, id, body.episode), { headers: NO_STORE });
+      }
+      case "unlock":
+        return NextResponse.json(await paidUnlock(), { headers: NO_STORE });
       case "publish":
       case "unpublish":
         return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });

@@ -3,6 +3,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { setting } from "@/lib/config";
 import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./nana-server";
 import { memberTier } from "./nana-meter";
+import { DRAMA_PAID_UNLOCKS_LIVE, cleanPrices, cleanUnlocks, episodeAccess, partsOf, partPriceKobo, recordAd, type EpisodeAccess } from "./drama-unlock";
 import {
   DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
@@ -37,7 +38,7 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
     ...story, id, ownerUid: String(d.ownerUid ?? ""), ownerName: String(d.ownerName ?? ""), idea: String(d.idea ?? ""),
     assist: isAssist(d.assist) ? d.assist : "full", status: d.status === "published" ? "published" : "draft", source: isSource(d.source) ? d.source : "idea",
     cover: typeof d.cover === "string" ? d.cover : undefined, createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
-    publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0,
+    publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0, prices: cleanPrices(d.prices),
   };
 }
 async function mine(db: Firestore, uid: string, id: string): Promise<DramaSeries> {
@@ -113,10 +114,11 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
     delete sc.image;
   }));
   const assist = isAssist(r.assist) ? r.assist : s.assist;
+  const prices = r.prices !== undefined ? cleanPrices(r.prices) : s.prices ?? cleanPrices(null);
   const updatedAt = now.toISOString();
   const cover = s.cover && story.episodes.some((e) => e.scenes.some((sc) => sc.image === s.cover)) ? s.cover : firstPicture(story);
-  await db.collection(COL).doc(id).set({ ...story, assist, updatedAt, cover: cover ?? FieldValue.delete() }, { merge: true });
-  return { ...s, ...story, assist, updatedAt, cover };
+  await db.collection(COL).doc(id).set({ ...story, assist, prices, updatedAt, cover: cover ?? FieldValue.delete() }, { merge: true });
+  return { ...s, ...story, assist, prices, updatedAt, cover };
 }
 const firstPicture = (s: DramaStory) => s.episodes.flatMap((e) => e.scenes).find((sc) => sc.image)?.image;
 
@@ -261,4 +263,39 @@ export async function videoDone(db: Firestore, uid: string, uploadId: unknown, n
   await db.collection(COL).doc(s.id).set({ episodes, cover, updatedAt, source: s.source === "idea" && !s.episodes.some((x) => x.scenes.length) ? "video" : s.source }, { merge: true });
   await db.collection("dramaUploads").doc(uploadId).delete();
   return { ...s, episodes, cover, updatedAt };
+}
+
+// ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
+// Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
+const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
+export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean };
+export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
+  const s = await getSeries(db, id, uid);
+  const creator = !!uid && uid === s.ownerUid;
+  const u = uid && !creator ? cleanUnlocks((await unlockRef(db, uid, id).get()).data()) : null;
+  const n = s.episodes.length;
+  const access = s.episodes.map((_, i) => episodeAccess(n, i, u, now, creator));
+  const prices = s.prices ?? cleanPrices(null);
+  const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
+  const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE };
+}
+// One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
+export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {
+  const s = await getSeries(db, id, uid);
+  const e = Number(ep);
+  if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
+  if (s.ownerUid === uid) return watchSeries(db, id, uid, now);
+  const ref = unlockRef(db, uid, id);
+  await db.runTransaction(async (t) => {
+    const u = cleanUnlocks((await t.get(ref)).data());
+    const r = recordAd(s.episodes.length, e, u, now);
+    if ("error" in r) throw new DramaError(409, r.error);
+    t.set(ref, { ...r.unlocks, uid, seriesId: id, updatedAt: now.toISOString() });
+  });
+  return watchSeries(db, id, uid, now);
+}
+// Paying to unlock an episode or a part: waits for the owner's creator/NotesApp split (DRAMA_PAID_UNLOCKS_LIVE).
+export async function paidUnlock(): Promise<never> {
+  throw new DramaError(503, "Paying to unlock opens soon. Meanwhile, episodes unlock with short ads.");
 }

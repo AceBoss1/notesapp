@@ -35,6 +35,7 @@ export type DramaStory = { title: string; logline: string; genre: DramaGenre; la
 export type DramaSeries = DramaStory & {
   id: string; ownerUid: string; ownerName: string; idea: string; assist: DramaAssist; status: DramaStatus; source: DramaSource;
   cover?: string; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
+  prices?: { episodeKobo: number; partKobo?: number }; // paid unlocks (lib/drama-unlock.ts)
 };
 // How the series came in: an idea Nana develops, a finished story the creator pasted, or finished video episodes. Nana can help with all three.
 export const DRAMA_SOURCES = ["idea", "story", "video"] as const;

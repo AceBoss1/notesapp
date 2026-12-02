@@ -30,7 +30,7 @@ export default function DramaEditor({ id }: { id: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}`)
+    if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}&edit=1`)
       .then((j) => (j.mine ? setS(j.series) : setError("Only the series' creator can edit it."))).catch((e: Error) => setError(e.message));
   }, [id, user]);
 
@@ -110,6 +110,21 @@ export default function DramaEditor({ id }: { id: string }) {
             {Object.entries(DRAMA_LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 p-4">
+        <h2 className="font-semibold text-white">Parts and unlocking</h2>
+        <p className="mt-1 text-xs text-white/50">Your episodes are split into 10 parts. Part 1 is free. After that, viewers unlock each episode with short ads (1 in part 2, then 3, 6, 10…, one new part a day), or pay to unlock an episode or a whole part at your prices.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm text-white/70">Price of one episode (₦)
+            <input type="number" min={0} max={5000} step={50} className={input} value={(s.prices?.episodeKobo ?? 10000) / 100}
+              onChange={(e) => edit((x) => ({ ...x, prices: { ...x.prices, episodeKobo: Math.round(Number(e.target.value) || 0) * 100 } }))} />
+          </label>
+          <label className="text-sm text-white/70">Price of a whole part (₦, empty: 20% off its episodes)
+            <input type="number" min={0} max={5000} step={50} className={input} value={s.prices?.partKobo ? s.prices.partKobo / 100 : ""}
+              onChange={(e) => edit((x) => ({ ...x, prices: { episodeKobo: x.prices?.episodeKobo ?? 10000, ...(Number(e.target.value) > 0 ? { partKobo: Math.round(Number(e.target.value)) * 100 } : {}) } }))} />
+          </label>
+        </div>
       </section>
 
       <section>
