@@ -5,7 +5,7 @@ import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries } from "@/lib/drama";
+import { DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries } from "@/lib/drama";
 
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
 // yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI).
@@ -75,11 +75,12 @@ export default function DramaEditor({ id }: { id: string }) {
 
   return (
     <div className="space-y-8 pb-24">
+      {s.nanaAssisted && <p className="rounded-2xl border border-[#d8b45a]/30 bg-[#d8b45a]/10 p-3 text-xs text-white/75"><strong className="text-[#e8cf8a]">Developed with Nana: NotesDrama only.</strong> {NANA_STORY_RULE}</p>}
       <div className="sticky top-16 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0b0505]/95 px-4 py-3 backdrop-blur">
         <button disabled={!!busy || !dirty} onClick={() => run("save", { action: "save", series: s }, false)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black disabled:opacity-40">{busy === "save" ? "Saving…" : dirty ? "Save" : "Saved"}</button>
         <span className="text-xs text-white/40">Ask Nana:</span>
         {NANA_ASKS.map((a) => (
-          <button key={a.level} disabled={!!busy} className={small} onClick={() => (!a.confirm || confirm(a.confirm)) && run(a.level, { action: "develop", level: a.level })}>
+          <button key={a.level} disabled={!!busy} className={small} onClick={() => (!a.confirm || confirm(a.confirm)) && (s.nanaRuleAcceptedAt || confirm(`NotesDrama story rule\n\n${NANA_STORY_RULE}\n\nAgree and ask Nana?`)) && run(a.level, { action: "develop", level: a.level, agree: true })}>
             {busy === a.level ? "Nana is writing…" : a.label}
           </button>
         ))}

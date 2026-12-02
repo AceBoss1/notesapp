@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
+import { WalletError } from "@/lib/wallet-server";
 import {
   DramaError, countView, createSeries, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
@@ -17,21 +18,22 @@ export const maxDuration = 120;
 //                            (lib/drama-unlock.ts); view=1 counts a watch
 // GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
 // POST (Authorization: Bearer <ID token>) { action, … }:
-//   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes } → { series, notice? }
+//   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes, agree } → { series, notice? }
+//           (agree: the NotesDrama story rule, needed whenever Nana helps)
 //           (idea: Nana develops it unless assist is "none"; story: laid out as written, then Nana fills/polishes only if asked;
 //            video: empty episodes to upload into)
 //   video-start { id, episode, durationSec, size, name } → { uploadId, uploadURL }  (the browser posts the file to uploadURL)
 //   video-done  { uploadId }                             → { series }
 //   save    { id, series }                               → { series }
-//   develop { id, level: full|outline|fill|polish }      → { series, notice? }
+//   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
 //   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
-//   unlock  { id, episode | part }                       → paying to unlock (opens when the owner sets the split)
+//   unlock  { id, episode | part }                       → as GET ?id, plus paid: paid from NotesApp Credit / Bonus Credits
 //   publish | unpublish | delete { id }
 const NO_STORE = { "Cache-Control": "no-store" };
 const who = (req: NextRequest) => verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
 const fail = (err: unknown) => {
-  if (err instanceof DramaError) return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
+  if (err instanceof DramaError || err instanceof WalletError) return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
   const f = friendlyMessage(err, "NotesDrama couldn't do that just now. Please try again.");
   return NextResponse.json({ error: f.message }, { status: f.status, headers: NO_STORE });
 };
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
       case "develop": {
         const limited = await rateLimit(req, "drama-develop", user.uid, 20, 3600);
         if (limited) return limited;
-        return NextResponse.json(await develop(db, user.uid, id, body.level), { headers: NO_STORE });
+        return NextResponse.json(await develop(db, user.uid, id, body.level, undefined, undefined, body.agree === true), { headers: NO_STORE });
       }
       case "draw": {
         const limited = await rateLimit(req, "drama-draw", user.uid, 30, 3600);
@@ -99,8 +101,11 @@ export async function POST(req: NextRequest) {
         if (limited) return limited;
         return NextResponse.json(await watchedAd(db, user.uid, id, body.episode), { headers: NO_STORE });
       }
-      case "unlock":
-        return NextResponse.json(await paidUnlock(), { headers: NO_STORE });
+      case "unlock": {
+        const limited = await rateLimit(req, "drama-unlock", user.uid, 60, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await paidUnlock(db, user.uid, id, body), { headers: NO_STORE });
+      }
       case "publish":
       case "unpublish":
         return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });

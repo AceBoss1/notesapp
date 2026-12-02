@@ -1,6 +1,8 @@
 // NotesDrama unlocking (lib/drama-unlock.ts): parts, ads per episode, the one-new-part-a-day rule, prices. Run: npm run test:drama.
 import assert from "node:assert/strict";
-import { adsForPart, cleanPrices, episodeAccess, noUnlocks, partPriceKobo, partsOf, recordAd, type DramaUnlocks } from "../../lib/drama-unlock";
+import {
+  adsForPart, cleanPrices, creatorCut, episodeAccess, noUnlocks, partPriceKobo, partsOf, readTarget, recordAd, recordPaid, referrerCut, unlockQuote, withinReferrerWindow, type DramaUnlocks,
+} from "../../lib/drama-unlock";
 
 // 10 parts as evenly as possible, earlier parts taking the extra episode; fewer than 10 episodes: one a part
 assert.deepEqual(partsOf(23).map((p) => p.length), [3, 3, 3, 2, 2, 2, 2, 2, 2, 2]);
@@ -42,4 +44,29 @@ assert.equal(episodeAccess(20, 19, { ...u, paidParts: [9] }, day2).state, "open"
 assert.deepEqual(cleanPrices({ episodeKobo: 15050 }), { episodeKobo: 15100 });
 assert.deepEqual(cleanPrices(null), { episodeKobo: 10000 });
 assert.equal(partPriceKobo({ episodeKobo: 10000 }, 3), 24000); assert.equal(partPriceKobo({ episodeKobo: 10000, partKobo: 20000 }, 3), 20000);
+// Paying: an episode at the creator's price; a part at its price, or less when some of it is already open; never what's open already.
+{
+  const now = new Date("2026-12-02T10:00:00Z");
+  const prices = cleanPrices({ episodeKobo: 150_00 }); // ₦150
+  const u = noUnlocks();
+  assert.deepEqual(readTarget({ episode: 3 }), { episode: 3 }); assert.deepEqual(readTarget({ part: 2 }), { part: 2 }); assert.equal(readTarget({}), null);
+  const ep = unlockQuote(20, prices, { episode: 4 }, u, now);
+  assert.ok(!("error" in ep) && ep.kobo === 150_00 && ep.part === 2);
+  assert.ok("error" in unlockQuote(20, prices, { episode: 0 }, u, now), "part 1 is free already");
+  assert.ok("error" in unlockQuote(20, prices, { part: 0 }, u, now));
+  const part = unlockQuote(20, prices, { part: 2 }, u, now); // 2 episodes: 80% of ₦300
+  assert.ok(!("error" in part) && part.kobo === 240_00 && part.episodes.length === 2);
+  const half = unlockQuote(20, prices, { part: 2 }, recordPaid(u, { episode: 4 }, 2), now); // one already bought: just the other
+  assert.ok(!("error" in half) && half.kobo === 150_00 && half.episodes.length === 1);
+  const after = recordPaid(u, { part: 2 }, 2);
+  assert.equal(episodeAccess(20, 5, after, now).state, "open");
+  assert.ok("error" in unlockQuote(20, prices, { part: 2 }, after, now), "already unlocked");
+  // Shares: 60% to the creator, credit and bonus apart; the inviter 10% of the creator's credit share, for 12 months.
+  assert.deepEqual(creatorCut({ creditKobo: 100_00, bonusKobo: 50_00 }), { creditKobo: 60_00, bonusKobo: 30_00 });
+  assert.equal(referrerCut(60_00), 6_00);
+  assert.ok(withinReferrerWindow("2026-01-15T00:00:00Z", now));
+  assert.ok(!withinReferrerWindow("2025-11-01T00:00:00Z", now));
+  assert.ok(!withinReferrerWindow(undefined, now));
+}
+
 console.log("DRAMA UNLOCK OK");

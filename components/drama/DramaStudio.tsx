@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
-import { ASSIST_LABEL, DRAMA_ASSIST, DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, type DramaAssist, type DramaCard, type DramaSeries, type DramaSource } from "@/lib/drama";
+import { ASSIST_LABEL, NANA_STORY_RULE, DRAMA_ASSIST, DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, type DramaAssist, type DramaCard, type DramaSeries, type DramaSource } from "@/lib/drama";
 
 // The NotesDrama studio's front: drop an idea, choose how much Nana does, and she builds the series; below it, the creator's own series.
 export default function DramaStudio() {
@@ -16,6 +16,7 @@ export default function DramaStudio() {
   const [genre, setGenre] = useState<string>("family");
   const [language, setLanguage] = useState<string>("en");
   const [assist, setAssist] = useState<DramaAssist>("full");
+  const [agree, setAgree] = useState(false);
   const [episodes, setEpisodes] = useState(5);
   const [source, setSource] = useState<DramaSource>("idea");
   const [script, setScript] = useState("");
@@ -31,10 +32,11 @@ export default function DramaStudio() {
   if (user === undefined) return <p className="text-sm text-white/60">Loading…</p>;
   if (!user) return <p className="text-white/80"><Link href="/login?next=/drama/studio" className="text-[#d8b45a] underline">Sign in</Link> to create a series with Nana.</p>;
 
+  const nanaHelps = source === "idea" ? assist !== "none" : source === "story" && storyHelp !== "none";
   const create = async () => {
     setBusy(true); setError("");
     try {
-      const j = await jobsApi<{ series: DramaSeries; notice?: string }>(user, "/api/drama", { action: "create", source, idea, script, title, genre, language, episodes, assist: source === "story" ? storyHelp : source === "video" ? "none" : assist });
+      const j = await jobsApi<{ series: DramaSeries; notice?: string }>(user, "/api/drama", { action: "create", source, idea, script, title, genre, language, episodes, assist: source === "story" ? storyHelp : source === "video" ? "none" : assist, agree });
       router.push(`/drama/studio/${j.series.id}${j.notice ? `?notice=${encodeURIComponent(j.notice)}` : ""}`);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   };
@@ -106,8 +108,14 @@ export default function DramaStudio() {
             ))}
           </div>
         </fieldset>}
+        {nanaHelps && (
+          <label className="mt-4 flex items-start gap-2 rounded-2xl border border-[#d8b45a]/40 bg-[#d8b45a]/10 p-3 text-sm text-white/85">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
+            <span><strong className="text-[#e8cf8a]">NotesDrama story rule.</strong> {NANA_STORY_RULE} <a href="/terms#notesdrama" target="_blank" className="underline">Terms 5h</a></span>
+          </label>
+        )}
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-        <button onClick={create} disabled={busy || (source === "idea" && !idea.trim() && assist !== "none") || (source === "story" && script.trim().length < 40)}
+        <button onClick={create} disabled={busy || (nanaHelps && !agree) || (source === "idea" && !idea.trim() && assist !== "none") || (source === "story" && script.trim().length < 40)}
           className="mt-5 rounded-full bg-[#9b1b1b] px-6 py-2.5 font-semibold text-white disabled:opacity-50">
           {busy ? (source === "idea" && assist !== "none" ? "Nana is writing… (up to a minute)" : "Creating…")
             : source === "story" ? "Lay out my story" : source === "video" ? "Start my video series" : assist === "none" ? "Start a blank series" : "Develop with Nana"}

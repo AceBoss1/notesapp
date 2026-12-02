@@ -57,7 +57,7 @@ export type ReferralReport = {
   link: string; code: string; referralsUrl: string; affiliatesUrl: string; settingsUrl: string; unsubscribeUrl: string; site: string; company: string; tip: string;
 };
 
-const SOURCE: Record<EarningSource, string> = { plan: "Plan payment", store: "Shop sale", digital: "Download sale", course: "Course sale" };
+const SOURCE: Record<EarningSource, string> = { plan: "Plan payment", store: "Shop sale", digital: "Download sale", course: "Course sale", drama: "NotesDrama earnings" };
 export const earningStatus = (e: Pick<Earning, "status" | "releaseAfter">, now: Date): RowStatus =>
   e.status === "reversed" ? "refunded" : e.status === "withdrawn" ? "paid" : isAvailable(e, now) ? "available" : "pending";
 

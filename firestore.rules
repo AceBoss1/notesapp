@@ -1686,6 +1686,7 @@ service cloud.firestore {
     match /dramaImageCounts/{countId} { allow read, write: if false; }
     match /dramaUploads/{uploadId} { allow read, write: if false; }
     match /dramaUnlocks/{id} { allow read, write: if false; }
+    match /dramaSales/{id} { allow read, write: if false; } // paid unlocks: who paid, the creator's and inviter's shares
 
     // ============================================================
     // AGENT LAYER: NANA'S INBOX AND CONNECTED ASSISTANTS (lib/agents, docs/AGENT_LAYER.md)

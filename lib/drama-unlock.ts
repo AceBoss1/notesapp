@@ -7,12 +7,18 @@
 // - Part 1 is free with no ads. Part n (n ≥ 2) needs n(n-1)/2 ads before each of its episodes: 1, 3, 6, 10, 15, 21, 28, 36, 45.
 // - By ads, parts open in order and a viewer can open at most one new part a day per series (Lagos days); once an episode's ads are
 //   watched it stays unlocked.
-// - Paying unlocks one episode or a whole part at once, at the creator's prices (any order, no daily limit). Paying is switched off until
-//   the owner sets the creator/NotesApp split (DRAMA_PAID_UNLOCKS_LIVE).
+// - Paying unlocks one episode or a whole part at once, at the creator's prices (any order, no daily limit), from NotesApp Credit and
+//   Bonus Credits (owner, 2 Dec 2026: "notes drama could use both notes credit and bonus credits for unlocks"). Bonus Credits go first.
+// - The creator gets DRAMA_CREATOR_SHARE of each unlock in their wallet: the credit part as NotesApp Credit, the Bonus Credits part as
+//   Bonus Credits. Whoever invited the creator (referrals/{creatorUid}) earns DRAMA_REFERRER_SHARE of the creator's credit share as a
+//   referral earning, for DRAMA_REFERRER_MONTHS after the invite, paid out of NotesApp's part (the creator's share isn't cut).
 // - The creator always sees everything. Pure: no Firestore here (lib/drama-server.ts keeps the state in dramaUnlocks/{uid}_{seriesId}).
 
 export const DRAMA_PARTS = 10;
-export const DRAMA_PAID_UNLOCKS_LIVE = false;
+export const DRAMA_PAID_UNLOCKS_LIVE = true;
+export const DRAMA_CREATOR_SHARE = 0.6; // of each paid unlock, to the creator (default until the owner changes it)
+export const DRAMA_REFERRER_SHARE = 0.1; // of the creator's credit share, to whoever invited the creator, on top
+export const DRAMA_REFERRER_MONTHS = 12;
 export const DRAMA_AD_SECONDS = 5; // an ad shows at least this long before it counts
 export const DEFAULT_EPISODE_PRICE_KOBO = 100_00; // ₦100 an episode
 export const PART_DISCOUNT = 0.8; // a whole part costs 80% of its episodes bought one by one
@@ -100,3 +106,47 @@ export function cleanUnlocks(raw: unknown): DramaUnlocks {
     ...(typeof r.lastAdAt === "string" ? { lastAdAt: r.lastAdAt } : {}),
   };
 }
+
+// ---- paying to unlock ----
+
+export type UnlockTarget = { episode: number } | { part: number };
+export function readTarget(body: Record<string, unknown>): UnlockTarget | null {
+  if (body.part !== undefined && body.part !== null) { const p = Number(body.part); return Number.isInteger(p) && p >= 0 ? { part: p } : null; }
+  const e = Number(body.episode);
+  return Number.isInteger(e) && e >= 0 ? { episode: e } : null;
+}
+
+// What unlocking costs, and which episodes it opens. A part costs its price, or less when some of its episodes are already open (never
+// more than buying the locked ones one by one).
+export function unlockQuote(episodes: number, prices: DramaPrices, target: UnlockTarget, u: DramaUnlocks, now: Date):
+  { kobo: number; part: number; episodes: number[]; label: string } | { error: string } {
+  const parts = partsOf(episodes);
+  const isOpen = (e: number) => episodeAccess(episodes, e, u, now).state === "open";
+  if ("episode" in target) {
+    const part = parts.findIndex((p) => p.includes(target.episode));
+    if (part < 0) return { error: "That episode wasn't found." };
+    if (isOpen(target.episode)) return { error: "That episode is already unlocked." };
+    return { kobo: prices.episodeKobo, part, episodes: [target.episode], label: `episode ${target.episode + 1}` };
+  }
+  const eps = parts[target.part];
+  if (!eps || target.part === 0) return { error: "That part wasn't found." };
+  const locked = eps.filter((e) => !isOpen(e));
+  if (!locked.length) return { error: "That part is already unlocked." };
+  return { kobo: Math.min(partPriceKobo(prices, eps.length), prices.episodeKobo * locked.length), part: target.part, episodes: locked, label: `part ${target.part + 1}` };
+}
+export function recordPaid(u: DramaUnlocks, target: UnlockTarget, part: number): DramaUnlocks {
+  return "episode" in target
+    ? { ...u, paidEpisodes: [...new Set([...u.paidEpisodes, target.episode])] }
+    : { ...u, paidParts: [...new Set([...u.paidParts, part])] };
+}
+// The creator's share of what was paid, credit and Bonus Credits apart; and the inviter's share of the creator's credit.
+export const creatorCut = (paid: { creditKobo: number; bonusKobo: number }) => ({
+  creditKobo: Math.floor(paid.creditKobo * DRAMA_CREATOR_SHARE), bonusKobo: Math.floor(paid.bonusKobo * DRAMA_CREATOR_SHARE),
+});
+export const referrerCut = (creatorCreditKobo: number) => Math.floor(creatorCreditKobo * DRAMA_REFERRER_SHARE);
+export const withinReferrerWindow = (referredAt: string | undefined, now: Date) => {
+  const t = Date.parse(String(referredAt ?? ""));
+  if (!Number.isFinite(t)) return false;
+  const end = new Date(t); end.setUTCMonth(end.getUTCMonth() + DRAMA_REFERRER_MONTHS);
+  return now < end;
+};

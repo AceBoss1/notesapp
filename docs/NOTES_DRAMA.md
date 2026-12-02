@@ -67,11 +67,29 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
   Parts open in order.
 - Viewers must be signed in to unlock anything past part 1. The creator always sees everything.
 - **Paying to unlock** an episode or a whole part (no ads, no daily limit) at the creator's prices (whole naira, up to ₦5,000; a part
-  defaults to 80% of its episodes). The buttons show, but payment is off (`DRAMA_PAID_UNLOCKS_LIVE = false`) until the owner sets
-  the creator / NotesApp split.
+  defaults to 80% of its episodes, and never costs more than its still-locked episodes one by one). Paid from **NotesApp Credit and
+  Bonus Credits**, Bonus Credits first (owner, 2 Dec 2026). No card checkout here: members top up their wallet (/profile/wallet).
+- **The creator's share:** `DRAMA_CREATOR_SHARE` (60%) of each unlock, into their wallet at once: the credit part as NotesApp Credit,
+  the Bonus Credits part as Bonus Credits (90 days). Statement lines "NotesDrama earnings: <title>".
+- **Referrals:** whoever invited the creator (`referrals/{creatorUid}`) earns `DRAMA_REFERRER_SHARE` (10%) of the creator's credit share as
+  a `referralEarnings` entry with source `drama` (held 7 days, then cash or credit as usual), for 12 months from the invite. It comes
+  out of NotesApp's 40%, not the creator's 60%. Bonus-Credits payments earn the inviter nothing (no real money came in).
+- Every paid unlock is kept in `dramaSales/{reference}` (buyer, creator, what was paid with what, both shares). Server only.
+- The 60% / 10% are defaults set in `lib/drama-unlock.ts` and stated in the Terms (5h): change both together.
 - Ads come from the `drama` placement in `lib/ads.ts`. The server only sends locked episodes' titles, never their scenes or video.
 - `dramaUnlocks/{uid}_{seriesId}`: `ads{episode: count}`, `partsOpened{part: day}`, `paidEpisodes[]`, `paidParts[]`, `lastAdAt`.
   Server only.
+
+## The story rule (Nana-developed stories stay on NotesApp)
+
+Owner, 2 Dec 2026: stories co-developed with Nana may not be used outside NotesApp, e.g. uploading the story concept to YouTube Shorts or
+other drama-shorts apps. `NANA_STORY_RULE` (lib/drama.ts) is the wording members see; Terms 5h and the content rules carry the full rule.
+- The studio shows the rule with a checkbox whenever Nana will help (idea with any help, or a story with fill/polish); the server refuses
+  to create without `agree`, and `develop` refuses (428) on a series whose creator hasn't agreed yet. The editor asks once per series.
+- The series records `nanaRuleAcceptedAt`, and `nanaAssisted: true` once Nana has written for it (server only). The editor shows
+  "Developed with Nana: NotesDrama only".
+- Enforcement is by report and review for now: unpublish, withhold earnings, suspend (Terms 5h). Stories written without Nana stay the
+  creator's to use anywhere.
 
 ## Data
 
@@ -90,7 +108,8 @@ Limits: 12 episodes, 8 scenes an episode, 10 lines a scene, 8 characters, 50 ser
 4. **Video episodes** use `CLOUDFLARE_STREAM_TOKEN` (already set for courses and Media). Stream storage is billed by minutes stored:
    watch it in /admin/stream. Drama videos aren't watermarked yet and don't count against members' Media video limits (owner's
    decision, 2 Dec 2026).
-5. **Paid unlocks:** set the creator / NotesApp split, then turn on `DRAMA_PAID_UNLOCKS_LIVE` in `lib/drama-unlock.ts` and wire checkout.
+5. **Paid unlocks** are on (`DRAMA_PAID_UNLOCKS_LIVE`), at a 60% creator share by default: change `DRAMA_CREATOR_SHARE` and Terms 5h
+   together if you want another split.
 2. Check the Cloudflare token can run Workers AI image models, and that `NEXT_PUBLIC_R2_PUBLIC_URL` is set (it is for media).
 
 ## Not built yet (next steps)
@@ -98,6 +117,6 @@ Limits: 12 episodes, 8 scenes an episode, 10 lines a scene, 8 characters, 50 ser
 - **Voices** (ElevenLabs, when the credits arrive): a voice per character, audio per line, played in the player.
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
 - Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
-- Paying to unlock: checkout and the creator's share, once the owner sets the split.
+- Paying to unlock by card (today: wallet only). Ad-unlocks don't pay creators yet.
 - Deleting a series doesn't yet delete its Stream videos or R2 pictures.
 - Moving a scene keeps its picture only if it stays at the same place; reordering scenes is not in the editor yet.

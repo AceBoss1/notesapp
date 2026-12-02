@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
 import { DRAMA_LANGUAGES, type DramaSeries } from "@/lib/drama";
-import { DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
+import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
@@ -38,9 +38,11 @@ export default function DramaPlayer({ id }: { id: string }) {
     setAdFor(null); setError("");
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "ad", id, episode: ep })) }); } catch (e) { setError((e as Error).message); }
   };
-  const pay = async (body: Record<string, unknown>) => {
+  // Paying to unlock, from NotesApp Credit and Bonus Credits (Bonus Credits first). Asks first, with the price.
+  const pay = async (body: Record<string, unknown>, what: string, kobo: number) => {
     setError("");
-    try { await jobsApi(user, "/api/drama", { action: "unlock", id, ...body }); } catch (e) { setError((e as Error).message); }
+    if (!window.confirm(`Unlock ${what} for ${naira(kobo)} from your NotesApp Credit? Bonus Credits are used first.`)) return;
+    try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "unlock", id, ...body })) }); } catch (e) { setError((e as Error).message); }
   };
   return (
     <Shell>
@@ -115,7 +117,8 @@ export default function DramaPlayer({ id }: { id: string }) {
         ])}
         {firstLocked >= 0 && (
           <Locked ep={firstLocked} title={series.episodes[firstLocked].title} a={access[firstLocked]} part={parts[access[firstLocked].part]}
-            paidLive={w.paidLive} error={error} signedIn={!!user} onAd={() => setAdFor(firstLocked)} onPay={pay} />
+            paidLive={w.paidLive} error={error} signedIn={!!user} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO}
+            onAd={() => setAdFor(firstLocked)} onPay={pay} />
         )}
         {firstLocked < 0 && <section className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
           <p className="text-lg text-white">That&rsquo;s the series so far.</p>
@@ -128,9 +131,9 @@ export default function DramaPlayer({ id }: { id: string }) {
   );
 }
 // The first locked episode: watch its ads (parts open in order, one new part a day), or pay for it or its part.
-function Locked({ ep, title, a, part, paidLive, error, signedIn, onAd, onPay }: {
-  ep: number; title: string; a: EpisodeAccess; part?: Part; paidLive: boolean; error: string; signedIn: boolean;
-  onAd: () => void; onPay: (b: Record<string, unknown>) => void;
+function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, onAd, onPay }: {
+  ep: number; title: string; a: EpisodeAccess; part?: Part; paidLive: boolean; error: string; signedIn: boolean; episodeKobo: number;
+  onAd: () => void; onPay: (b: Record<string, unknown>, what: string, kobo: number) => void;
 }) {
   const href = useDramaHref();
   const n = a.part + 1;
@@ -154,9 +157,11 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, onAd, onPay }: 
       {signedIn && part && part.priceKobo > 0 && (
         <div className="mt-6 w-full max-w-xs space-y-2">
           <p className="text-xs text-white/50">{a.state === "ads" ? "Or skip the ads:" : "Or unlock now:"}</p>
-          <button onClick={() => onPay({ episode: ep })} className="w-full rounded-full border border-white/25 px-4 py-2 text-sm text-white">Unlock this episode</button>
-          <button onClick={() => onPay({ part: a.part })} className="w-full rounded-full border border-[#d8b45a]/60 px-4 py-2 text-sm text-[#e8cf8a]">Unlock all of part {n} ({part.episodes.length} episode{part.episodes.length === 1 ? "" : "s"}) · {naira(part.priceKobo)}</button>
-          {!paidLive && <p className="text-[11px] text-white/40">Paying to unlock opens soon.</p>}
+          <button onClick={() => onPay({ episode: ep }, `episode ${ep + 1}`, episodeKobo)} className="w-full rounded-full border border-white/25 px-4 py-2 text-sm text-white">Unlock this episode · {naira(episodeKobo)}</button>
+          {part.episodes.length > 1 && <button onClick={() => onPay({ part: a.part }, `all of part ${n}`, part.priceKobo)} className="w-full rounded-full border border-[#d8b45a]/60 px-4 py-2 text-sm text-[#e8cf8a]">Unlock all of part {n} ({part.episodes.length} episodes) · {naira(part.priceKobo)}</button>}
+          {paidLive
+            ? <p className="text-[11px] text-white/50">Paid from your NotesApp Credit; Bonus Credits count. <a href="/profile/wallet" className="underline">Top up</a></p>
+            : <p className="text-[11px] text-white/40">Paying to unlock opens soon.</p>}
         </div>
       )}
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}

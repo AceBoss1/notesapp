@@ -3,10 +3,15 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { setting } from "@/lib/config";
 import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./nana-server";
 import { memberTier } from "./nana-meter";
-import { DRAMA_PAID_UNLOCKS_LIVE, cleanPrices, cleanUnlocks, episodeAccess, partsOf, partPriceKobo, recordAd, type EpisodeAccess } from "./drama-unlock";
+import {
+  DRAMA_PAID_UNLOCKS_LIVE, DRAMA_REFERRER_SHARE, cleanPrices, cleanUnlocks, creatorCut, episodeAccess, partsOf, partPriceKobo, readTarget, recordAd, recordPaid,
+  referrerCut, unlockQuote, withinReferrerWindow, type EpisodeAccess,
+} from "./drama-unlock";
+import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
+import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
-  publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
+  NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
   type DramaAssist, type DramaCard, type DramaSeries, type DramaStory,
 } from "./drama";
 
@@ -39,6 +44,7 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
     assist: isAssist(d.assist) ? d.assist : "full", status: d.status === "published" ? "published" : "draft", source: isSource(d.source) ? d.source : "idea",
     cover: typeof d.cover === "string" ? d.cover : undefined, createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
     publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0, prices: cleanPrices(d.prices),
+    ...(d.nanaAssisted === true ? { nanaAssisted: true } : {}), ...(typeof d.nanaRuleAcceptedAt === "string" ? { nanaRuleAcceptedAt: d.nanaRuleAcceptedAt } : {}),
   };
 }
 async function mine(db: Firestore, uid: string, id: string): Promise<DramaSeries> {
@@ -67,7 +73,7 @@ export async function countView(db: Firestore, id: string): Promise<void> {
   if (/^[\w-]{1,64}$/.test(id)) await db.collection(COL).doc(id).update({ views: FieldValue.increment(1) }).catch(() => undefined);
 }
 
-export type CreateInput = { idea?: unknown; genre?: unknown; language?: unknown; assist?: unknown; episodes?: unknown; source?: unknown; script?: unknown; title?: unknown };
+export type CreateInput = { idea?: unknown; genre?: unknown; language?: unknown; assist?: unknown; episodes?: unknown; source?: unknown; script?: unknown; title?: unknown; agree?: unknown };
 // Three ways in (owner, 2 Dec 2026: "while Nana can help, users can drop finished stories or even finished short video series"):
 //   idea:  Nana develops it at the chosen level (or not at all, with assist "none");
 //   story: the creator's finished story, laid out as written (parseScript); then Nana fills the gaps or polishes it only if asked;
@@ -82,6 +88,7 @@ export async function createSeries(db: Firestore, user: DramaUser, input: Create
   if (script.length > DRAMA_SCRIPT_MAX) throw new DramaError(400, `That story is too long to paste in one go (up to ${DRAMA_SCRIPT_MAX.toLocaleString("en-GB")} characters). Paste the first episodes, then add the rest in the editor.`);
   if (source === "story" && (assist === "full" || assist === "outline")) assist = "fill"; // a finished story is never rewritten from scratch
   if (source === "video") assist = "none";
+  if (assist !== "none" && input.agree !== true) throw new DramaError(400, `Agree to the NotesDrama story rule first: ${NANA_STORY_RULE}`);
   const recent = await db.collection(COL).where("ownerUid", "==", user.uid).limit(60).get();
   if (recent.size >= 50) throw new DramaError(429, "You have 50 series. Delete a draft you don't need to start another.");
   const now = deps.now().toISOString();
@@ -92,13 +99,16 @@ export async function createSeries(db: Firestore, user: DramaUser, input: Create
   if (title) story.title = title;
   if (source === "story") story = parseScript(script, story);
   if (source === "video") story.episodes = Array.from({ length: want }, (_, i) => ({ title: `Episode ${i + 1}`, hook: "", scenes: [] }));
-  const series: DramaSeries = { ...story, id: ref.id, ownerUid: user.uid, ownerName: user.name, idea: source === "story" ? clean(script, DRAMA_LIMITS.idea) : idea, assist, source, status: "draft", createdAt: now, updatedAt: now, views: 0 };
+  const series: DramaSeries = {
+    ...story, id: ref.id, ownerUid: user.uid, ownerName: user.name, idea: source === "story" ? clean(script, DRAMA_LIMITS.idea) : idea, assist, source, status: "draft", createdAt: now, updatedAt: now, views: 0,
+    ...(assist !== "none" ? { nanaRuleAcceptedAt: now } : {}),
+  };
   const { id: _id, ...doc } = series;
   await ref.set(doc);
   if (assist === "none") return { series };
   // A pasted story is saved as written first, so a busy Nana never loses it.
-  if (source === "story") return develop(db, user.uid, ref.id, assist, deps).catch((e) => ({ series, notice: `Your story is saved as you wrote it. Nana couldn't help just now: ${e instanceof Error ? e.message : "try again from the editor"}` }));
-  return develop(db, user.uid, ref.id, assist, deps, want);
+  if (source === "story") return develop(db, user.uid, ref.id, assist, deps, undefined, true).catch((e) => ({ series, notice: `Your story is saved as you wrote it. Nana couldn't help just now: ${e instanceof Error ? e.message : "try again from the editor"}` }));
+  return develop(db, user.uid, ref.id, assist, deps, want, true);
 }
 
 export async function saveSeries(db: Firestore, uid: string, id: string, raw: unknown, now = new Date()): Promise<DramaSeries> {
@@ -123,9 +133,11 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
 const firstPicture = (s: DramaStory) => s.episodes.flatMap((e) => e.scenes).find((sc) => sc.image)?.image;
 
 // Nana develops the series at the chosen level and the result is saved. `episodes`: how many to aim for (the draft's count, else 5).
-export async function develop(db: Firestore, uid: string, id: string, level: unknown, deps: NanaDeps = realDeps(), episodes?: number): Promise<{ series: DramaSeries; notice?: string }> {
+// `agreed`: the creator ticked the NotesDrama story rule (NANA_STORY_RULE) with this request; needed once per series.
+export async function develop(db: Firestore, uid: string, id: string, level: unknown, deps: NanaDeps = realDeps(), episodes?: number, agreed = false): Promise<{ series: DramaSeries; notice?: string }> {
   if (!isAssist(level) || level === "none") throw new DramaError(400, "Pick how Nana should help.");
   const s = await mine(db, uid, id);
+  if (!s.nanaRuleAcceptedAt && !agreed) throw new DramaError(428, `Agree to the NotesDrama story rule first: ${NANA_STORY_RULE}`);
   const want = episodes ?? (s.episodes.length || 5);
   if (level === "polish" && !s.episodes.some((e) => e.scenes.some((sc) => sc.lines.length))) throw new DramaError(400, "There are no lines to polish yet. Ask Nana to fill the gaps, or write a scene first.");
   const now = deps.now();
@@ -145,7 +157,9 @@ export async function develop(db: Firestore, uid: string, id: string, level: unk
   }
   const merged = mergeStory(level, s, story);
   const saved = await saveSeries(db, uid, id, { ...merged, assist: level }, now);
-  return { series: saved, ...(notice ? { notice } : {}) };
+  const mark = { nanaAssisted: true, nanaRuleAcceptedAt: s.nanaRuleAcceptedAt ?? now.toISOString() };
+  await db.collection(COL).doc(id).set(mark, { merge: true });
+  return { series: { ...saved, ...mark }, ...(notice ? { notice } : {}) };
 }
 
 // ── Scene pictures (Cloudflare Workers AI) ──
@@ -295,7 +309,53 @@ export async function watchedAd(db: Firestore, uid: string, id: string, ep: unkn
   });
   return watchSeries(db, id, uid, now);
 }
-// Paying to unlock an episode or a part: waits for the owner's creator/NotesApp split (DRAMA_PAID_UNLOCKS_LIVE).
-export async function paidUnlock(): Promise<never> {
-  throw new DramaError(503, "Paying to unlock opens soon. Meanwhile, episodes unlock with short ads.");
+// Paying to unlock an episode or a part, from NotesApp Credit and Bonus Credits (lib/drama-unlock.ts): in one transaction the viewer
+// pays, the episodes open, the creator's share lands in their wallet, whoever invited the creator gets their referral earning, and
+// the sale is kept in dramaSales/{reference}.
+export async function paidUnlock(db: Firestore, uid: string, id: string, body: Record<string, unknown>, now = new Date()): Promise<Watch & { paid: { kobo: number; creditKobo: number; bonusKobo: number } }> {
+  if (!DRAMA_PAID_UNLOCKS_LIVE) throw new DramaError(503, "Paying to unlock opens soon. Meanwhile, episodes unlock with short ads.");
+  const s = await getSeries(db, id, uid);
+  if (s.status !== "published") throw new DramaError(409, "This series isn't published.");
+  if (s.ownerUid === uid) throw new DramaError(409, "It's your series: you can already watch all of it.");
+  const target = readTarget(body);
+  if (!target) throw new DramaError(400, "Choose an episode or a part to unlock.");
+  // Who invited the creator, if they still earn from it: checked before the transaction (it reads their account).
+  const inv = (await db.doc(`referrals/${s.ownerUid}`).get()).data();
+  let inviter: { uid: string; username: string } | null = null;
+  if (inv?.referredBy && inv.referredBy !== uid && withinReferrerWindow(inv.referredAt, now)) {
+    const u = (await db.doc(`users/${inv.referredBy}`).get()).data();
+    if (u && u.suspended !== true && u.teen !== true && u.kid !== true) inviter = { uid: String(inv.referredBy), username: String(inv.referredByUsername ?? "") };
+  }
+  const reference = `drama_${uid}_${now.getTime()}`;
+  const paid = await db.runTransaction(async (t) => {
+    const ref = unlockRef(db, uid, id);
+    const [us, buyerW, creatorW] = await Promise.all([t.get(ref), t.get(walletDoc(db, uid)), t.get(walletDoc(db, s.ownerUid))]);
+    const u = cleanUnlocks(us.data());
+    const q = unlockQuote(s.episodes.length, s.prices ?? cleanPrices(null), target, u, now);
+    if ("error" in q) throw new DramaError(409, q.error);
+    const label = `NotesDrama: ${s.title}, ${q.label}`;
+    const split = spendInTx(t, db, { uid, walletData: buyerW.data(), kobo: q.kobo, bonusAllowed: true, label, kind: "drama_unlock", reference, now });
+    const cut = creatorCut(split);
+    if (cut.creditKobo + cut.bonusKobo > 0) {
+      earnInTx(t, db, { uid: s.ownerUid, walletData: creatorW.data(), creditKobo: cut.creditKobo, bonusKobo: cut.bonusKobo, label: `NotesDrama earnings: ${s.title}`, kind: "drama_earnings", id: `${reference}_creator`, now });
+    }
+    const invKobo = inviter ? referrerCut(cut.creditKobo) : 0;
+    if (inviter && invKobo > 0) {
+      const at = now.toISOString();
+      const e: Earning = {
+        id: `drama_${reference}`, uid: inviter.uid, source: "drama", paymentReference: reference, buyerUid: uid, sellerUid: s.ownerUid, itemId: id,
+        title: `${s.title} (NotesDrama, by ${s.ownerName})`, baseKobo: cut.creditKobo, percent: Math.round(DRAMA_REFERRER_SHARE * 100), kobo: invKobo, status: "held",
+        releaseAfter: new Date(now.getTime() + HOLD_DAYS.drama * 86_400_000).toISOString(), createdAt: at,
+      };
+      t.set(db.doc(`referralEarnings/${e.id}`), e);
+    }
+    t.set(ref, { ...recordPaid(u, target, q.part), uid, seriesId: id, updatedAt: now.toISOString() });
+    t.set(db.doc(`dramaSales/${reference}`), {
+      reference, seriesId: id, title: s.title, buyerUid: uid, creatorUid: s.ownerUid, target, episodes: q.episodes, kobo: q.kobo,
+      creditKobo: split.creditKobo, bonusKobo: split.bonusKobo, creatorCreditKobo: cut.creditKobo, creatorBonusKobo: cut.bonusKobo,
+      ...(inviter && invKobo > 0 ? { inviterUid: inviter.uid, inviterKobo: invKobo } : {}), at: now.toISOString(),
+    });
+    return { kobo: q.kobo, creditKobo: split.creditKobo, bonusKobo: split.bonusKobo };
+  });
+  return { ...(await watchSeries(db, id, uid, now)), paid };
 }

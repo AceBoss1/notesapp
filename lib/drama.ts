@@ -36,7 +36,13 @@ export type DramaSeries = DramaStory & {
   id: string; ownerUid: string; ownerName: string; idea: string; assist: DramaAssist; status: DramaStatus; source: DramaSource;
   cover?: string; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
   prices?: { episodeKobo: number; partKobo?: number }; // paid unlocks (lib/drama-unlock.ts)
+  // Nana helped develop it (NANA_STORY_RULE), and when the creator agreed to the rule. Set by the server only.
+  nanaAssisted?: boolean; nanaRuleAcceptedAt?: string;
 };
+// The NotesDrama story rule (owner, 2 Dec 2026): a story co-developed with Nana stays on NotesApp. The creator agrees before Nana's first
+// draft for a series; the Terms (section 5h) carry the full wording.
+export const NANA_STORY_RULE =
+  "Stories developed with Nana are for NotesDrama only. You may not publish the story, its concept, plot, characters, script or a video made from it outside NotesApp: not on YouTube Shorts, TikTok, Instagram, Facebook or other short-drama apps. Stories you wrote entirely yourself stay yours to use anywhere.";
 // How the series came in: an idea Nana develops, a finished story the creator pasted, or finished video episodes. Nana can help with all three.
 export const DRAMA_SOURCES = ["idea", "story", "video"] as const;
 export type DramaSource = (typeof DRAMA_SOURCES)[number];
