@@ -85,6 +85,7 @@ export const SETTINGS = {
   AVATAR_IMAGE_PROVIDER: { group: "AI (Nana)", secret: false, about: "Nana's avatar maker (docs/AVATAR_MAKER.md): which image model draws the avatars and Nana AI portraits: openai, gemini, or cloudflare (Workers AI, free within Cloudflare's daily allowance). Unset: the maker says it isn't set up." },
   AVATAR_IMAGE_KEY: { group: "AI (Nana)", secret: true, about: "The API key of AVATAR_IMAGE_PROVIDER's account: an OpenAI API key, a Google AI key, or a Cloudflare API token with the Workers AI permission (the account is CLOUDFLARE_ACCOUNT_ID, else R2_ACCOUNT_ID)." },
   AVATAR_IMAGE_MODEL: { group: "AI (Nana)", secret: false, about: "Only to change the image model (defaults: gpt-image-1 for openai, gemini-2.5-flash-image for gemini, @cf/black-forest-labs/flux-2-klein-4b for cloudflare; lib/avatar-maker.ts)." },
+  DRAMA_IMAGE_MODEL: { group: "AI (Nana)", secret: false, about: "Only to change the Workers AI model that draws NotesDrama scenes (default @cf/black-forest-labs/flux-1-schnell). Scenes use CLOUDFLARE_AI_TOKEN and CLOUDFLARE_ACCOUNT_ID (else R2_ACCOUNT_ID); without them the studio still writes stories, with no pictures." },
   DOJAH_APP_ID: { group: "Identity (Dojah)", secret: false, about: "Dojah identity checks." },
   DOJAH_SECRET_KEY: { group: "Identity (Dojah)", secret: true, about: "Dojah secret key." },
   DOJAH_WEBHOOK_SECRET: { group: "Identity (Dojah)", secret: true, about: "Dojah webhook secret." },

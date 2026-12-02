@@ -1681,6 +1681,10 @@ service cloud.firestore {
     // Nana's avatar maker (lib/avatar-maker-server.ts): the day's count per member. Server only.
     match /avatarCounts/{countId} { allow read, write: if false; }
     match /coverImages/{imageId} { allow read, write: if false; }
+    // NotesDrama (lib/drama-server.ts): series and the day's scene-picture counts. Server only; pages go through /api/drama.
+    match /dramaSeries/{id} { allow read, write: if false; }
+    match /dramaImageCounts/{countId} { allow read, write: if false; }
+    match /dramaUploads/{uploadId} { allow read, write: if false; }
 
     // ============================================================
     // AGENT LAYER: NANA'S INBOX AND CONNECTED ASSISTANTS (lib/agents, docs/AGENT_LAYER.md)

@@ -232,6 +232,17 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     if (/^tournaments(\/[a-z0-9-]{3,64})?$/.test(slug)) return NextResponse.rewrite(new URL(`/arcade/${slug}${req.nextUrl.search}`, req.url));
     return NextResponse.next();
   }
+  if (host === "drama.naapp.tech" || host === "drama.notesapp.name.ng") {
+    // drama.<domain>: NotesDrama standing alone (owner, 2 Dec 2026), like Notes Arcade. The feed at the root, the studio at /studio,
+    // a series at /<id>; /drama/… still works, and the API, pages' files and sign-in pass through.
+    const p = req.nextUrl.pathname.replace(/\/$/, "") || "/";
+    const q = req.nextUrl.search;
+    if (p === "/") return NextResponse.rewrite(new URL(`/drama${q}`, req.url));
+    if (p === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/drama/manifest.webmanifest", req.url));
+    if (p === "/studio" || /^\/studio\/[\w-]{1,64}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
+    if (/^\/[A-Za-z0-9]{20}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url)); // a series id
+    return NextResponse.next();
+  }
   // OAuth discovery for AI assistants connecting to the MCP server (lib/agents/oauth-http.ts), on every host of ours.
   const wk = /^\/\.well-known\/oauth-(authorization-server|protected-resource)(\/.*)?$/.exec(req.nextUrl.pathname);
   if (wk && (ourRoot(host) || isMainHost(host))) return NextResponse.rewrite(new URL(`/api/agents/oauth/metadata?kind=${wk[1] === "protected-resource" ? "resource" : "server"}`, req.url));
