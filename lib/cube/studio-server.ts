@@ -253,7 +253,7 @@ export async function publishVideo(db: Firestore, me: CubeViewer, id: string, de
   // later by a reviewer get publishedAt from `restore` (no bell then: the moment has passed).
   await gateContent(db, {
     uid: me.uid, kind: "cube_video", label: v.title, text: [v.title, v.description, v.tags.join(", ")].filter(Boolean).join("\n"),
-    ...(audio ? { pictures: [v.thumbnail!] } : { videos: [{ streamUid: v.streamUid!, durationSec: v.durationSec }] }), path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
+    ...(audio ? { pictures: /^https?:\/\//.test(v.thumbnail!) ? [v.thumbnail!] : [] } : { videos: [{ streamUid: v.streamUid!, durationSec: v.durationSec }] }), path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
     restore: { update: { status: "ready", publishedAt: at } }, takedown: { update: { status: "failed", failedReason: TAKEN_DOWN } },
   });
   await db.doc(`cubeVideos/${id}`).update({ publishedAt: at, updatedAt: at });

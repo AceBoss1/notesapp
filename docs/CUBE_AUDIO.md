@@ -31,7 +31,7 @@ An audio upload is a `cubeVideos` doc with `kind: "audio"`. It lives in the same
 
 ## Audio lives
 
-A Notes Live can already be voice only: the camera is optional, and the poster is the cover. `LiveCard.audio` (`lib/profile-lives-server.ts`) is true when no camera is up on the stage (`room.videoOn` is empty). The NotesCube **Live now** row and Explore show an **Audio** badge on those.
+A Notes Live can already be voice only: the camera is optional, and the poster is the cover. `LiveCard.audio` (`lib/profile-lives-server.ts`) is true when no camera is up on the stage (`room.videoOn` is empty). The NotesCube **Live now** row and Explore show an **Audio** badge on those. Their replays are saved as private NotesCube audio, not video (see `docs/CUBE_LIVE.md`, "Replays become NotesCube videos").
 
 ## Saved
 

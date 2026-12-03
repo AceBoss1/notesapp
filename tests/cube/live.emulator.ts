@@ -93,7 +93,11 @@ async function main() {
     async mark(_db, host) { return `wm-${host.username}`; },
     async get() { return null; }, async remove() {}, async player(uid) { return uid; },
   };
-  const store = { async signedGet(key: string) { return `https://r2.test/${key}`; } } as unknown as RecordingStore;
+  const published: [string, string, string][] = [];
+  const store = {
+    async signedGet(key: string) { return `https://r2.test/${key}`; },
+    async copyToPublic(key: string, publicKey: string, type: string) { published.push([key, publicKey, type]); return `https://cdn.test/${publicKey}`; },
+  } as unknown as RecordingStore;
   const deps = { store: () => store, stream: () => stream };
   const rec = (id: string, roomId: string, hostUid: string, extra: Partial<RecordingDoc> = {}) => db.doc(`roomRecordings/${id}`).set({
     roomId, cid: "", communityName: "", title: "Kemi on three platforms", hostUid, hostName: "Kemi", status: "ready", startedAt: new Date(t0).toISOString(), readyAt: new Date(t0 + 3_600_000).toISOString(),
@@ -115,12 +119,30 @@ async function main() {
   assert.equal(await replayToCube(db, "recCube01", deps), null);
   assert.equal(copies.length, 1);
 
-  // Never: a live not sent to NotesCube, audio only, a teen on stage, safety only, or a host in teen mode.
+  // Voice only (no camera was ever up): saved as NotesCube audio, its sound copied to the public bucket, ready at once, the poster as cover.
+  await db.doc(`communityRooms/${c.id}`).update({ poster: "https://cdn.test/poster.jpg" });
+  const audioFile = { key: "rec/recAudio1/audio.webm", type: "audio/webm", uploadId: "u", parts: [], pending: [], done: true, size: 4200 };
+  await rec("recAudio1", c.id, "kemi", { hadVideo: false, files: { audio: audioFile } } as unknown as Partial<RecordingDoc>);
+  const aid = await replayToCube(db, "recAudio1", deps, new Date(t0 + 3_700_000));
+  assert.ok(aid);
+  const av = (await db.doc(`cubeVideos/${aid}`).get()).data()!;
+  assert.equal(av.kind, "audio"); assert.equal(av.status, "ready", "no processing wait"); assert.equal(av.visibility, "private");
+  assert.equal(av.streamUid, undefined, "nothing sent to Stream");
+  assert.equal(av.audioUrl, `https://cdn.test/cube/audio/kemi/${aid}.webm`); assert.equal(av.audioKey, `cube/audio/kemi/${aid}.webm`);
+  assert.equal(av.thumbnail, "https://cdn.test/poster.jpg", "the live's poster is the cover");
+  assert.equal(av.durationSec, 3540); assert.equal(av.category, "Podcasts");
+  assert.deepEqual(published, [["rec/recAudio1/audio.webm", `cube/audio/kemi/${aid}.webm`, "audio/webm"]]);
+  assert.equal(copies.length, 1, "no Stream copy for a voice-only live");
+  assert.equal(await replayToCube(db, "recAudio1", deps), null, "once only");
+  // Voice only with no sound file: nothing to save.
+  await rec("recAudio2", c.id, "kemi", { hadVideo: false });
+  assert.equal(await replayToCube(db, "recAudio2", deps), null);
+
+  // Never: a live not sent to NotesCube, a teen on stage, safety only, or a host in teen mode.
   await rec("recPlain1", b.id, "kemi");
-  await rec("recAudio1", c.id, "kemi", { hadVideo: false });
   await rec("recTeen01", c.id, "kemi", { teenOnStage: true });
   await rec("recSafe01", c.id, "kemi", { safetyOnly: true });
-  for (const id of ["recPlain1", "recAudio1", "recTeen01", "recSafe01"]) assert.equal(await replayToCube(db, id, deps), null, id);
+  for (const id of ["recPlain1", "recTeen01", "recSafe01"]) assert.equal(await replayToCube(db, id, deps), null, id);
   await rec("recTeenH1", c.id, "kemi");
   await db.doc("users/kemi").update({ teen: true });
   assert.equal(await replayToCube(db, "recTeenH1", deps), null, "a host in teen mode");

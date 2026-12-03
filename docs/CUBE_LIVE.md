@@ -58,9 +58,15 @@ When a NotesCube live's recording is ready, `replayToCube` (`lib/live-recording-
 2. Creates a **private** `cubeVideos` doc in the host's studio, with status `processing` and `fromLive: { roomId, rid }`.
 3. Stores `cubeVideoId` on the recording. This is claimed in a transaction, so the replay is copied only once. A failed copy releases the claim.
 
+A voice-only live (no camera was ever up, `hadVideo` false) is saved as NotesCube **audio** instead (owner, 3 Dec 2026: "save voice only replays as audio"):
+
+- The recording's sound file is copied from the private bucket to the public one (`RecordingStore.copyToPublic`, an R2 server-side copy), at `cube/audio/<uid>/<id>.webm`.
+- The doc has `kind: "audio"` and is `ready` at once, still private. Nothing goes to Stream.
+- Its cover is the live's poster, else the host's picture, else the NotesCube icon. The host can change it in the studio.
+- A voice-only recording with no sound file is skipped.
+
 It never runs for:
 
-- audio-only lives;
 - paid lives kept for safety only;
 - a live with a teen on stage;
 - a host who is in teen mode, kept off lists or suspended.

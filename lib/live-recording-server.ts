@@ -78,6 +78,9 @@ export type RecordingStore = {
   complete(key: string, uploadId: string, parts: { n: number; etag: string }[]): Promise<void>;
   abort(key: string, uploadId: string): Promise<void>;
   signedGet(key: string, seconds: number, type: string): Promise<string>;
+  // A voice-only NotesCube replay: copies a recording file from the private bucket to the public one (R2 copies it server side) and
+  // gives its public address.
+  copyToPublic?(key: string, publicKey: string, type: string): Promise<string>;
 };
 export type RecorderClient = { start(body: Record<string, unknown>): Promise<void>; stop(rid: string): Promise<void> };
 // mark: the host's Stream watermark profile for a replay's frame (lib/media-mark-server.ts), so a video replay carries the NotesApp mark.
@@ -114,6 +117,12 @@ function r2Store(): RecordingStore {
     async complete(key, uploadId, parts) { const { s3, c, Bucket } = await lib(); await c.send(new s3.CompleteMultipartUploadCommand({ Bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts.map((p) => ({ PartNumber: p.n, ETag: p.etag })) } })); },
     async abort(key, uploadId) { const { s3, c, Bucket } = await lib(); await c.send(new s3.AbortMultipartUploadCommand({ Bucket, Key: key, UploadId: uploadId })).catch(() => {}); },
     async signedGet(key, seconds, type) { const { s3, getSignedUrl, c, Bucket } = await lib(); return getSignedUrl(c, new s3.GetObjectCommand({ Bucket, Key: key, ResponseContentType: type }), { expiresIn: seconds }); },
+    async copyToPublic(key, publicKey, type) {
+      const { s3, c, Bucket } = await lib();
+      const { R2_BUCKET, r2PublicUrl } = await import("./r2");
+      await c.send(new s3.CopyObjectCommand({ Bucket: R2_BUCKET, Key: publicKey, CopySource: `${Bucket}/${key}`, ContentType: type, MetadataDirective: "REPLACE" }));
+      return r2PublicUrl(publicKey);
+    },
   };
 }
 function httpRecorder(): RecorderClient {
@@ -416,18 +425,22 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
 // A video live sent out to NotesCube (Go live → "Where it goes out" → NotesCube; owner, 3 Dec 2026: "replays are saved as NotesCube
 // videos") is saved, once its recording is ready, as a PRIVATE video in the host's NotesCube studio: a public-playback Stream copy with
 // the host's NotesApp mark, status "processing" (the studio moves it on, lib/cube/studio-server.ts refreshVideo). The host publishes it
-// from the studio when they want, and the content checks run then, as for any upload. Never for: an audio-only live, a paid live kept for
-// safety only, a live with a teen on stage, or a host in teen mode, kept off lists or suspended. Made once (recording.cubeVideoId,
-// claimed in a transaction); a failed copy lets it go so the cron can try again.
+// from the studio when they want, and the content checks run then, as for any upload. A voice-only live (no camera was ever up,
+// hadVideo false; owner, 3 Dec 2026: "save voice only replays as audio") is saved as NotesCube AUDIO instead: its sound file copied to
+// the public bucket (cube/audio/<uid>/<id>.webm), "ready" at once, with the live's poster as its cover (else the host's picture, else
+// the NotesCube icon). Never for: a paid live kept for safety only, a live with a teen on stage, or a host in teen mode, kept off lists
+// or suspended. Made once (recording.cubeVideoId, claimed in a transaction); a failed copy lets it go so the cron can try again.
 export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date()): Promise<string | null> {
   const { ref, r } = await readRec(db, rid);
-  if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || r.hadVideo !== true || !r.files.stage?.done) return null;
+  const voiceOnly = r.hadVideo !== true;
+  const src = voiceOnly ? r.files.audio : r.files.stage;
+  if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || !src?.done) return null;
   const room = (await db.doc(`communityRooms/${r.roomId}`).get()).data() as RoomDoc | undefined;
   if (!room?.profile?.cube || room.hostUid !== r.hostUid) return null;
   const host = (await db.doc(`users/${r.hostUid}`).get()).data() ?? {};
   if (host.teen === true || host.keepHidden === true || host.suspended === true) return null;
-  const stream = deps.stream();
-  if (!stream.copyPublic) return null;
+  const stream = deps.stream(), store = deps.store();
+  if (voiceOnly ? !store.copyToPublic : !stream.copyPublic) return null;
   const vref = db.collection("cubeVideos").doc();
   const claimed = await db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data() as RecordingDoc | undefined;
@@ -439,17 +452,25 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
   try {
     const { ensureChannel, videoTerms } = await import("./cube/core-server");
     const { cleanTitle } = await import("./cube/rules");
-    const f = r.files.stage;
+    const f = src;
     const hostUsername = String(host.username ?? "");
     const title = (() => { try { return cleanTitle(r.title); } catch { return "Live replay"; } })();
-    const watermarkUid = hostUsername ? await stream.mark(db, { uid: r.hostUid, username: hostUsername }) : undefined;
-    const streamUid = await stream.copyPublic(await deps.store().signedGet(f.key, 6 * 3600, f.type), r.hostUid, title, watermarkUid);
+    let media: Record<string, unknown>;
+    if (voiceOnly) {
+      const audioKey = `cube/audio/${r.hostUid}/${vref.id}.webm`;
+      const audioUrl = await store.copyToPublic!(f.key, audioKey, "audio/webm");
+      const cover = String(room.poster || host.avatar || "") || "/images/brand/notescube-icon-512.png";
+      media = { kind: "audio", status: "ready", audioUrl, audioKey, thumbnail: cover, contentType: "audio/webm", ...(f.size ? { size: f.size } : {}) };
+    } else {
+      const watermarkUid = hostUsername ? await stream.mark(db, { uid: r.hostUid, username: hostUsername }) : undefined;
+      media = { status: "processing", streamUid: await stream.copyPublic!(await store.signedGet(f.key, 6 * 3600, f.type), r.hostUid, title, watermarkUid) };
+    }
     const channel = await ensureChannel(db, r.hostUid, now);
     const at = now.toISOString();
     const day = new Date(r.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
     await vref.set({
-      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp and NotesCube, ${day}.`, tags: ["live"], category: "Other", visibility: "private",
-      status: "processing", streamUid, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
+      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp and NotesCube, ${day}.`, tags: ["live"], category: voiceOnly ? "Podcasts" : "Other", visibility: "private",
+      ...media, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
       young: !!channel.young, searchTerms: videoTerms({ title, tags: ["live"] }, channel), channelName: channel.name, channelUsername: channel.username,
       fromLive: { roomId: r.roomId, rid: ref.id },
     });
