@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "claude/*": false,
-      "push/*": false
+      "push/*": false,
+      "main": false
     }
   },
   "crons": [
