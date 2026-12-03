@@ -102,6 +102,9 @@ export type RecordingDoc = {
   // A member's paid live (lib/live-tickets.ts): which one, and whether the host chose "safety only" (kept for review, never a replay).
   // Its replay's "community" audience means the live's ticket holders (it has no community).
   liveEventId?: string; safetyOnly?: boolean;
+  // A live sent out to NotesCube (room.profile.cube): the private NotesCube video its replay was saved as (lib/live-recording-server.ts
+  // replayToCube), so it is made once.
+  cubeVideoId?: string;
 };
 
 export const DAY_MS = 86_400_000;

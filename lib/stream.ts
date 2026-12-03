@@ -146,10 +146,11 @@ export async function downloadToken(uid: string, seconds = 3600): Promise<string
 }
 // A video made from a file Cloudflare fetches itself (a replay copied from the private bucket through a short-lived signed link), with
 // the same signed-playback rule as every other video here. `watermarkUid`: the host's watermark profile (a video replay carries the mark).
-export function copyFromUrl(url: string, creator: string, name: string, watermarkUid?: string) {
+// `signed` false: a copy that plays publicly (a NotesCube replay; NotesCube videos play without a token).
+export function copyFromUrl(url: string, creator: string, name: string, watermarkUid?: string, signed = true) {
   return cf<{ uid: string }>("/copy", {
     method: "POST",
-    body: JSON.stringify({ url, requireSignedURLs: true, creator, meta: { name }, ...(watermarkUid ? { watermark: { uid: watermarkUid } } : {}) }),
+    body: JSON.stringify({ url, requireSignedURLs: signed, creator, meta: { name }, ...(watermarkUid ? { watermark: { uid: watermarkUid } } : {}) }),
   });
 }
 

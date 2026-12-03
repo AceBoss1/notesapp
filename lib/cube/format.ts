@@ -121,6 +121,7 @@ export const cubeHref = {
     return s ? `/cube?${s}` : "/cube";
   },
   watch: (id: string) => `/cube/watch/${encodeURIComponent(id)}`,
+  live: (id: string) => `/cube/live/${encodeURIComponent(id)}`,
   channel: (username: string) => `/cube/channel/${encodeURIComponent(username)}`,
   search: (q: string) => `/cube/search?q=${encodeURIComponent(q)}`,
   studioVideo: (id: string) => `/cube/studio/videos/${encodeURIComponent(id)}`,

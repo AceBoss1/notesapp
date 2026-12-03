@@ -4,7 +4,7 @@ import { setting } from "@/lib/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { CommunityError } from "@/lib/community-server";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/recorder-sign";
-import { finalizeRecording, ingestChunk, recorderConfigured, recorderRelay, recorderState, recorderStatus } from "@/lib/live-recording-server";
+import { finalizeRecording, ingestChunk, replayToCube, recorderConfigured, recorderRelay, recorderState, recorderStatus } from "@/lib/live-recording-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -41,7 +41,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await recorderStatus(db, body.rid, body.status, body.why));
       case "finalize":
         if (!signed) return NextResponse.json({ error: "Bad signature." }, { status: 401 });
-        return NextResponse.json(await finalizeRecording(db, body.rid, { hadVideo: body.hadVideo, seconds: body.seconds }));
+      {
+        const out = await finalizeRecording(db, body.rid, { hadVideo: body.hadVideo, seconds: body.seconds });
+        // A live sent to NotesCube: its replay goes to the host's NotesCube studio as a private video (the cron tries again if this fails).
+        if (out.status === "ready") await replayToCube(db, body.rid).catch((e) => console.error("[recording] couldn't save to NotesCube", e));
+        return NextResponse.json(out);
+      }
       case "state": {
         const limited = await rateLimit(req, "recorder-state", clientIp(req), 400, 60);
         if (limited) return limited;

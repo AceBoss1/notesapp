@@ -6,6 +6,8 @@ import { hasStaffPass } from "./staff-pass-server";
 import { keptOffLists } from "./young";
 import { notifyBell } from "./email";
 import { sendPush } from "./push-server";
+import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
+import { linkedinLiveStatus } from "./linkedin-live-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one is for #NotesApp team accounts while the staff test pass is
@@ -21,7 +23,10 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 }
 
 // guests: whether people without an account can watch an Everyone live (docs/GUEST_LIVES.md; on unless the host says no).
-export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown } };
+// destinations: { cube?, linkedin? } (lib/live-destinations.ts): where else it goes out; linkedinPost: the LinkedIn live's post link, for its
+// comments. LinkedIn is honoured only when it's connected (lib/linkedin-live-server.ts), and a LinkedIn live is always recorded (the recorder
+// is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
+export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
   if (!(await mayStartProfileLive(db, uid, now))) throw new CommunityError(403, PROFILE_LIVE_GATE_TEXT);
@@ -36,9 +41,15 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet).
   const src = input.poster?.source;
   const poster = !src || src === "profile" ? String(u.avatar ?? "") : await posterFor(db, uid, src, input.poster?.url);
+  const dest = cleanDestinations(input.destinations, linkedinLiveStatus().stream);
+  if (dest.cube && audience !== "everyone") throw new CommunityError(400, "A live on NotesCube is for everyone: choose Everyone, or leave NotesCube off.");
+  const postUrn = dest.linkedin ? linkedinPostUrn(input.linkedinPost) : null;
   const r = await startProfileRoom(db, uid, {
-    title, poster, record: input.record === true,
-    profile: { audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}) },
+    title, poster, record: input.record === true || dest.linkedin,
+    profile: {
+      audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}),
+      ...(dest.cube ? { cube: true } : {}), ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
+    },
   }, now, deps, { stageMode: isStageMode(input.stageMode) ? input.stageMode : "approve", mods: input.mods });
   let told = 0;
   if (notify) told = await tell(db, { roomId: r.id, hostUid: uid, hostUsername, hostName: String(u.displayName || hostUsername), title, audience }).catch((e) => { console.error("[profile-live] telling followers", e); return 0; });
@@ -66,11 +77,11 @@ export async function tellFollowers(db: Firestore, l: { roomId: string; hostUid:
 
 // ── Finding lives ──
 export type LiveCard = { id: string; title: string; hostUid: string; hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number; startedAt: string; audience: ProfileLiveAudience };
-const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
+export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
 });
-async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
+export async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
   if (!uids.length) return {};
   const docs = await db.getAll(...uids.map((u) => db.doc(`users/${u}`)));
   return Object.fromEntries(docs.map((d) => [d.id, { avatar: String(d.data()?.avatar ?? ""), hidden: keptOffLists((d.data() ?? {}) as Record<string, unknown>) || d.data()?.suspended === true }]));
@@ -121,7 +132,7 @@ export async function profileLiveLobby(db: Firestore, id: string, viewerUid: str
 // ── When it ends: the host's summary (screen 6) ──
 // guests: the most guests at once is not kept, so this is the guests watching when the summary is read; guestJoins and guestSignIns: guests
 // who joined #NotesApp, or signed in, from this live (docs/GUEST_LIVES.md).
-export type LiveSummary = { guests: number; guestJoins: number; guestSignIns: number; id: string; title: string; hostUsername: string; status: "live" | "ended"; minutes: number; joined: number; peak: number; giftKobo: number; gifts: number; topGifters: { name: string; kobo: number }[]; newFollowers: number | null; recorded: boolean };
+export type LiveSummary = { guests: number; guestJoins: number; guestSignIns: number; id: string; title: string; hostUsername: string; status: "live" | "ended"; minutes: number; joined: number; peak: number; giftKobo: number; gifts: number; topGifters: { name: string; kobo: number }[]; newFollowers: number | null; recorded: boolean; cubeVideoId?: string };
 export async function profileLiveSummary(db: Firestore, uid: string, id: string): Promise<LiveSummary> {
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new CommunityError(404, "That live wasn't found.");
   const ref = db.doc(`communityRooms/${id}`);
@@ -144,11 +155,13 @@ export async function profileLiveSummary(db: Firestore, uid: string, id: string)
   // New followers while it was on (follows: username + followedAt; needs the index in firestore.indexes.json, so null until it's deployed).
   const newFollowers = await db.collection("follows").where("username", "==", r.profile.hostUsername).where("followedAt", ">=", r.createdAt).where("followedAt", "<=", end).count().get()
     .then((c) => c.data().count).catch(() => null);
+  // A live sent to NotesCube: the private NotesCube video its replay was saved as, once it is (lib/live-recording-server.ts replayToCube).
+  const cubeVideoId = r.profile.cube && r.recording?.rid ? String((await db.doc(`roomRecordings/${r.recording.rid}`).get()).data()?.cubeVideoId ?? "") : "";
   return {
     id, title: r.title, hostUsername: r.profile.hostUsername, status: r.status, minutes: Math.max(1, Math.round((Date.parse(end) - Date.parse(r.createdAt)) / 60_000)),
     joined: Math.max(people + 1, r.peak ?? 1), peak: r.peak ?? 1, giftKobo, gifts: gifts.size,
     topGifters: [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, kobo]) => ({ name, kobo })),
-    newFollowers, recorded: !!r.recording,
+    newFollowers, recorded: !!r.recording, ...(cubeVideoId ? { cubeVideoId } : {}),
     guests: r.status === "live" ? r.guests ?? 0 : 0, guestJoins: r.guestJoins ?? 0, guestSignIns: r.guestSignIns ?? 0,
   };
 }

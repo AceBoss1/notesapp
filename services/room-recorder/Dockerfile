@@ -3,6 +3,8 @@
 FROM mcr.microsoft.com/playwright:v1.56.1-noble
 WORKDIR /app
 ENV NODE_ENV=production
+# ffmpeg sends a live to LinkedIn Live as it records (docs/CUBE_LIVE.md).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 COPY server.mjs sign.mjs ./

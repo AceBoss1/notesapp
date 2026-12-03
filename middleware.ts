@@ -132,7 +132,7 @@ function route(req: NextRequest, host: string, fam: Family) {
     if (/^\/(login|signup|forgot-password|terms|privacy)(\/|$)/.test(pathname)) return NextResponse.next();
     const at = /^\/@([a-z0-9._-]{2,40})\/?$/i.exec(pathname);
     if (at) return NextResponse.rewrite(new URL(`/cube/channel/${at[1]}${search}`, req.url));
-    if (/^\/(watch|channel|studio)\/[^/]/.test(pathname) || /^\/(search|subscriptions|library|studio|manifest\.webmanifest)\/?$/.test(pathname) || pathname.startsWith("/studio/")) {
+    if (/^\/(watch|live|channel|studio)\/[^/]/.test(pathname) || /^\/(search|subscriptions|library|studio|manifest\.webmanifest)\/?$/.test(pathname) || pathname.startsWith("/studio/")) {
       return NextResponse.rewrite(new URL(`/cube${pathname.replace(/\/$/, "")}${search}`, req.url));
     }
     return NextResponse.redirect(`https://${main}${pathname}${search}`, 307);

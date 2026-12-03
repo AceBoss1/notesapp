@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { linkedinRtmpTarget } from "./linkedin-live-server";
 import { viewsByKind } from "./page-view-buckets";
 import { randomBytes } from "crypto";
 import { setting } from "@/lib/config";
@@ -80,7 +81,8 @@ export type RecordingStore = {
 };
 export type RecorderClient = { start(body: Record<string, unknown>): Promise<void>; stop(rid: string): Promise<void> };
 // mark: the host's Stream watermark profile for a replay's frame (lib/media-mark-server.ts), so a video replay carries the NotesApp mark.
-export type StreamClient = { copy(url: string, creator: string, name: string, watermarkUid?: string): Promise<string>; mark(db: Firestore, host: { uid: string; username: string }): Promise<string>; get(uid: string): Promise<{ ready: boolean; duration?: number } | null>; remove(uid: string): Promise<void>; player(uid: string): Promise<string> };
+// copyPublic: a copy that plays without a token, for NotesCube (its videos play publicly); missing where a test doesn't need it.
+export type StreamClient = { copy(url: string, creator: string, name: string, watermarkUid?: string): Promise<string>; copyPublic?(url: string, creator: string, name: string, watermarkUid?: string): Promise<string>; mark(db: Firestore, host: { uid: string; username: string }): Promise<string>; get(uid: string): Promise<{ ready: boolean; duration?: number } | null>; remove(uid: string): Promise<void>; player(uid: string): Promise<string> };
 export type Transcriber = (audio: Uint8Array, type: string) => Promise<string>;
 export type Summariser = (db: Firestore, uid: string, title: string, transcript: string) => Promise<string | null>;
 export type RecordingDeps = { store: () => RecordingStore; recorder: () => RecorderClient; stream: () => StreamClient; relay: () => RelayClient; transcriber: () => Transcriber | null; summarise: Summariser };
@@ -127,6 +129,7 @@ function httpRecorder(): RecorderClient {
 function cloudflareStream(): StreamClient {
   return {
     async copy(url, creator, name, watermarkUid) { const s = await import("./stream"); if (!s.streamConfigured()) throw fail(503, "Replays need Cloudflare Stream (CLOUDFLARE_STREAM_TOKEN), which isn't set up yet."); return (await s.copyFromUrl(url, creator, name, watermarkUid)).uid; },
+    async copyPublic(url, creator, name, watermarkUid) { const s = await import("./stream"); if (!s.streamConfigured()) throw fail(503, "NotesCube replays need Cloudflare Stream (CLOUDFLARE_STREAM_TOKEN), which isn't set up yet."); return (await s.copyFromUrl(url, creator, name, watermarkUid, false)).uid; },
     // The recorder films the room page at 1280 × 800 (services/room-recorder), so a replay's frame is 16:10.
     async mark(db, host) { const [{ markProfile }, { mediaDeps }] = await Promise.all([import("./media-mark-server"), import("./media-api")]); return markProfile(db, host, "16x10", mediaDeps().stream); },
     async get(uid) { const s = await import("./stream"); const v = await s.getVideo(uid); return v ? { ready: v.readyToStream, duration: v.duration } : null; },
@@ -208,6 +211,8 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
       rid: st.rid, roomId, maxSeconds: hours * 3600, chunkSeconds: 10,
       pageUrl: `${SITE_URL}/rooms/record/${encodeURIComponent(roomId)}?token=${encodeURIComponent(token)}`,
       uploadUrl: `${SITE_URL}/api/rooms/recorder`,
+      // LinkedIn Live (docs/CUBE_LIVE.md): the recorder also sends the room's picture to LinkedIn's stream address, while it records.
+      ...(room.profile?.linkedin ? (() => { const t = linkedinRtmpTarget(); return t ? { restream: t } : {}; })() : {}),
     });
   } catch (e) {
     const why = e instanceof Error ? e.message.slice(0, 200) : "the recorder didn't answer";
@@ -407,6 +412,54 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
   return { status };
 }
 
+// ── NotesCube replays ──
+// A video live sent out to NotesCube (Go live → "Where it goes out" → NotesCube; owner, 3 Dec 2026: "replays are saved as NotesCube
+// videos") is saved, once its recording is ready, as a PRIVATE video in the host's NotesCube studio: a public-playback Stream copy with
+// the host's NotesApp mark, status "processing" (the studio moves it on, lib/cube/studio-server.ts refreshVideo). The host publishes it
+// from the studio when they want, and the content checks run then, as for any upload. Never for: an audio-only live, a paid live kept for
+// safety only, a live with a teen on stage, or a host in teen mode, kept off lists or suspended. Made once (recording.cubeVideoId,
+// claimed in a transaction); a failed copy lets it go so the cron can try again.
+export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date()): Promise<string | null> {
+  const { ref, r } = await readRec(db, rid);
+  if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || r.hadVideo !== true || !r.files.stage?.done) return null;
+  const room = (await db.doc(`communityRooms/${r.roomId}`).get()).data() as RoomDoc | undefined;
+  if (!room?.profile?.cube || room.hostUid !== r.hostUid) return null;
+  const host = (await db.doc(`users/${r.hostUid}`).get()).data() ?? {};
+  if (host.teen === true || host.keepHidden === true || host.suspended === true) return null;
+  const stream = deps.stream();
+  if (!stream.copyPublic) return null;
+  const vref = db.collection("cubeVideos").doc();
+  const claimed = await db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data() as RecordingDoc | undefined;
+    if (!cur || cur.cubeVideoId) return false;
+    t.update(ref, { cubeVideoId: vref.id });
+    return true;
+  });
+  if (!claimed) return null;
+  try {
+    const { ensureChannel, videoTerms } = await import("./cube/core-server");
+    const { cleanTitle } = await import("./cube/rules");
+    const f = r.files.stage;
+    const hostUsername = String(host.username ?? "");
+    const title = (() => { try { return cleanTitle(r.title); } catch { return "Live replay"; } })();
+    const watermarkUid = hostUsername ? await stream.mark(db, { uid: r.hostUid, username: hostUsername }) : undefined;
+    const streamUid = await stream.copyPublic(await deps.store().signedGet(f.key, 6 * 3600, f.type), r.hostUid, title, watermarkUid);
+    const channel = await ensureChannel(db, r.hostUid, now);
+    const at = now.toISOString();
+    const day = new Date(r.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+    await vref.set({
+      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp and NotesCube, ${day}.`, tags: ["live"], category: "Other", visibility: "private",
+      status: "processing", streamUid, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
+      young: !!channel.young, searchTerms: videoTerms({ title, tags: ["live"] }, channel), channelName: channel.name, channelUsername: channel.username,
+      fromLive: { roomId: r.roomId, rid: ref.id },
+    });
+    return vref.id;
+  } catch (e) {
+    await ref.update({ cubeVideoId: FieldValue.delete() }).catch(() => {});
+    throw e;
+  }
+}
+
 // ── Deleting ──
 async function removeFiles(store: RecordingStore, r: RecordingDoc): Promise<void> {
   for (const kind of RECORDING_FILES) {
@@ -439,6 +492,13 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
     const quiet = now.getTime() - Date.parse(r.endedAt ?? r.startedAt) > (r.endedAt ? 2 * 3600_000 : (recordingHoursWithPass(s.maxHours, r.staffPass === true) + 2) * 3600_000);
     if (!quiet) continue;
     await finalizeRecording(db, d.id, {}, deps, now).then(() => finished++).catch((e) => console.error("[recording] couldn't finish", d.id, e));
+  }
+  // NotesCube replays the recorder's own finish didn't get to save (or whose copy failed): ready in the last two days.
+  const ready = await db.collection("roomRecordings").where("status", "==", "ready").where("readyAt", ">=", new Date(now.getTime() - 2 * 86_400_000).toISOString()).limit(100).get().catch(() => null);
+  for (const d of ready?.docs ?? []) {
+    const r = d.data() as RecordingDoc;
+    if (r.cubeVideoId || r.hadVideo !== true) continue;
+    await replayToCube(db, d.id, deps, now).catch((e) => console.error("[recording] couldn't save to NotesCube", d.id, e));
   }
   return { deleted, finished };
 }

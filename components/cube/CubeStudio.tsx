@@ -1,5 +1,6 @@
 "use client";
 
+import CubeGoLive from "./CubeGoLive";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMember } from "@/lib/member-client";
@@ -75,7 +76,8 @@ export default function CubeStudio() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[22px] font-bold text-white">Studio</h1>
         {data?.channel && <Link href={cubeHref.channel(data.channel.username)} className="cube-focus rounded text-[13px] text-[#e8c77d] hover:underline">View your channel</Link>}
-        <Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon ml-auto"><CubeIcon name="upload" size={18} /> Upload</Link>
+        <CubeGoLive className="ml-auto" />
+        <Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon"><CubeIcon name="upload" size={18} /> Upload</Link>
       </div>
 
       {error && !data ? (

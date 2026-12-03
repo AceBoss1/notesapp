@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
-import { formatDate, formatSubscribers } from "@/lib/cube/format";
+import { cubeHref, formatDate, formatSubscribers } from "@/lib/cube/format";
+import { LiveTag, useChannelLive } from "./CubeLive";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { CUBE_CHANNEL_TABS, channelTabHref, type CubeChannelTab } from "@/lib/cube/gifts";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
@@ -97,7 +98,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
         )}
       </div>
       <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-        <Avatar src={c.avatar} alt={c.name} size={88} className="!border-[#2a2a2a] sm:!h-[140px] sm:!w-[140px]" />
+        <ChannelLiveAvatar c={c} />
         <div className="min-w-0 flex-1">
           <h1 className="text-[26px] font-bold leading-tight text-white sm:text-[34px]">{c.name}<ChannelTick verified={c.verified} size={20} /></h1>
           <p className="mt-1 text-[14px] text-[#a3a3a3]"><span className="font-semibold text-[#d6d6d6]">@{c.handle}</span> · {formatSubscribers(c.subscribers)} · {c.videos} {c.videos === 1 ? "video" : "videos"}</p>
@@ -118,6 +119,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
             ) : (
               <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white">Subscribe</button>
             )}
+            <WatchLiveButton username={c.username} />
             {!mine && <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="cube" />}
             <NotesAppProfileLink username={c.username} />
           </div>
@@ -193,4 +195,21 @@ function ChannelSkeleton() {
       <div className="mt-10"><CardSkeletonGrid count={8} /></div>
     </div>
   );
+}
+
+// The channel picture: with the red LIVE ring (and opening the live) while the channel is live on NotesCube (components/cube/CubeLive.tsx).
+function ChannelLiveAvatar({ c }: { c: { username: string; avatar: string; name: string } }) {
+  const live = useChannelLive(c.username);
+  if (!live) return <Avatar src={c.avatar} alt={c.name} size={88} className="!border-[#2a2a2a] sm:!h-[140px] sm:!w-[140px]" />;
+  return (
+    <Link href={cubeHref.live(live.id)} className="cube-focus relative w-fit shrink-0 rounded-full" aria-label={`${c.name} is live: ${live.title}`} data-cube-live>
+      <span className="block rounded-full p-1 ring-[3px] ring-[#e0243a]"><Avatar src={c.avatar} alt="" size={80} className="!border-[#0b0b0b] sm:!h-[130px] sm:!w-[130px]" /></span>
+      <LiveTag className="absolute -bottom-2 left-1/2 -translate-x-1/2" />
+    </Link>
+  );
+}
+function WatchLiveButton({ username }: { username: string }) {
+  const live = useChannelLive(username);
+  if (!live) return null;
+  return <Link href={cubeHref.live(live.id)} className="cube-btn bg-[#e0243a] text-white hover:bg-[#c71f33]"><span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />Watch live</Link>;
 }

@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
       case "chat": {
         const limited = await rateLimit(req, "room-chat", me.uid, 30, 60);
         if (limited) return limited;
-        return NextResponse.json(await sendRoomChat(db, me.uid, body.id, body.text));
+        return NextResponse.json(await sendRoomChat(db, me.uid, body.id, body.text, undefined, body.src));
       }
       // ❤️ Like, ↗ Share, Follow: a line in the chat once per person (lib/rooms-server.ts markRoomEvent).
       case "event": {

@@ -7,6 +7,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { cubeHref, formatDuration, formatSubscribers, viewsAndAge } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
+import { LiveAvatar } from "./CubeLive";
 
 // The pieces every NotesCube page shares (owner, 2 Dec 2026): the wordmark, video cards (grid and row), the channel line, and the
 // loading, empty, error and sign-in states, so each page reads the same and none is left blank while the API answers or fails.
@@ -52,9 +53,7 @@ export function VideoCard({ v, now }: { v: CubeVideoView; now?: Date }) {
         <Thumb v={v} />
       </Link>
       <div className="mt-3 flex gap-3">
-        <Link href={cubeHref.channel(v.channel.username)} className="cube-focus shrink-0 rounded-full" aria-label={v.channel.name} tabIndex={-1}>
-          <Avatar src={v.channel.avatar} alt="" size={36} className="!border-[#2a2a2a]" />
-        </Link>
+        <LiveAvatar username={v.channel.username} src={v.channel.avatar} size={36} fallbackHref={cubeHref.channel(v.channel.username)} label={v.channel.name} />
         <div className="min-w-0">
           <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">
             <Link href={cubeHref.watch(v.id)} className="cube-focus rounded hover:text-[#f0d79a]" tabIndex={-1}>{v.title}</Link>

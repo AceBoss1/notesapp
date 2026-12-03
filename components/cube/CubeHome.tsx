@@ -7,6 +7,7 @@ import { cubeApi } from "@/lib/cube/client";
 import { cubeHref } from "@/lib/cube/format";
 import { CUBE_CATEGORIES, type CubeVideoView } from "@/lib/cube/types";
 import { CardSkeletonGrid, CubeEmpty, CubeError, VideoCard } from "./ui";
+import { LiveNowRow } from "./CubeLive";
 
 // NotesCube Home (owner, 2 Dec 2026): Home / Trending / Latest (?tab=), a row of category chips (?category=), and the grid of video cards
 // from GET /api/cube/feed, with "Load more" following the cursor. The tab and category live in the address, so a chip can be shared and
@@ -85,6 +86,7 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
       <h1 className="sr-only">{tab === "trending" ? "Trending on NotesCube" : tab === "latest" ? "Latest on NotesCube" : "NotesCube"}{category ? `: ${category}` : ""}</h1>
 
       <div className="pt-3">
+        {tab === "home" && !category && <LiveNowRow />}
         {error ? (
           <CubeError message={error} onRetry={load} />
         ) : videos === null ? (

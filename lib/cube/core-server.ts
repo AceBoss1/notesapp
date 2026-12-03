@@ -16,9 +16,11 @@ import { CubeError, channelTerms, searchTerms, viewerFlags, youngOwner, type Cub
 export type CubeVideoStored = CubeVideoDoc & {
   young?: boolean; searchTerms?: string[]; channelName?: string; channelUsername?: string; viewsByDay?: Record<string, number>; lastViewedAt?: string; belled?: boolean;
   size?: number; contentType?: string; failedReason?: string; giftKobo?: number;
+  // Saved from a Notes Live sent out to NotesCube (lib/live-recording-server.ts replayToCube): which room and recording.
+  fromLive?: { roomId: string; rid: string };
 };
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 

@@ -4,7 +4,9 @@
 // ~10-second chunk from the page, signs it and uploads it to the app (/api/rooms/recorder), which writes it to the private bucket with a
 // multipart upload; when the room ends (or the longest length is reached) it finalizes. It never runs on anyone's phone.
 //
-//   POST /start  { rid, roomId, pageUrl, uploadUrl, maxSeconds, chunkSeconds }   (signed)  → 202
+//   POST /start  { rid, roomId, pageUrl, uploadUrl, maxSeconds, chunkSeconds, restream? }   (signed)  → 202
+//   restream (LinkedIn Live, docs/CUBE_LIVE.md): an rtmp(s):// address with its key. The picture-and-sound file ("stage") is also piped,
+//   as it is made, into ffmpeg, which sends it there. Never logged.
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
 //
@@ -12,6 +14,7 @@
 // recorder will open and upload to, e.g. https://www.example.com; without it, pageUrl and uploadUrl must at least share an origin),
 // MAX_RECORDINGS (at once on one instance, default 4).
 import http from "node:http";
+import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { SIGNATURE_HEADER, signBody, verifySignature } from "./sign.mjs";
 
@@ -50,12 +53,25 @@ const appJson = (rec, obj) => toApp(rec.uploadUrl, JSON.stringify(obj), "applica
 async function startRecording(job) {
   const ctx = await (await getBrowser()).newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
-  const rec = { page, context: ctx, uploadUrl: job.uploadUrl, finished: false };
+  const rec = { page, context: ctx, uploadUrl: job.uploadUrl, finished: false, ff: null };
+  // LinkedIn Live: ffmpeg reads the stage file (WebM, as MediaRecorder makes it) and sends H.264/AAC over RTMP. If it stops, the
+  // recording carries on.
+  if (typeof job.restream === "string" && /^rtmps?:\/\/[^\s]+$/i.test(job.restream)) {
+    const ff = spawn("ffmpeg", ["-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+      "-b:v", "2500k", "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-f", "flv", job.restream],
+      { stdio: ["pipe", "ignore", "pipe"] });
+    ff.stderr.on("data", (d) => log("restream", job.rid, String(d).replace(/rtmps?:\/\/\S+/g, "[address]").slice(0, 300)));
+    ff.on("exit", (code) => { log("restream ended", job.rid, code); rec.ff = null; });
+    ff.stdin.on("error", () => { rec.ff = null; });
+    rec.ff = ff;
+    log("restreaming", job.rid);
+  }
   running.set(job.rid, rec);
   const finish = async (info) => {
     if (rec.finished) return;
     rec.finished = true;
     clearTimeout(rec.stopTimer);
+    if (rec.ff) { try { rec.ff.stdin.end(); } catch { /* already gone */ } setTimeout(() => rec.ff?.kill("SIGTERM"), 10_000).unref(); }
     try { await appJson(rec, { action: "finalize", rid: job.rid, hadVideo: !!info?.hadVideo, seconds: Number(info?.seconds) || 0 }); log("finalized", job.rid); }
     catch (e) { log("finalize failed", job.rid, String(e)); }
     running.delete(job.rid);
@@ -64,6 +80,7 @@ async function startRecording(job) {
   rec.finish = finish;
   await page.exposeFunction("recorderChunk", async (file, seq, b64) => {
     const bytes = Buffer.from(b64, "base64");
+    if (file === "stage" && rec.ff?.stdin.writable) rec.ff.stdin.write(bytes);
     const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("file", file); u.searchParams.set("seq", String(seq));
     await toApp(u.toString(), bytes, "application/octet-stream");
   });
