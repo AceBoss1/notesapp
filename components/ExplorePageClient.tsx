@@ -24,15 +24,16 @@ import type { MarketItem } from "@/lib/shop-directory";
 import { EventCard, type Ev } from "@/components/events/Events";
 import ReplayShelf from "@/components/replays/ReplayShelf";
 import JobsTab from "@/components/jobs/JobsTab";
+import ExploreCube from "@/components/explore/ExploreCube";
 import { LiveNowStrip } from "@/components/lives/ProfileLive";
 
 // Explore (/explore, Moda redesign): what used to be the Topics, People and Channels tabs of Journals, now that Journals is the feed,
 // plus Market and Academy: the most looked-at items and courses this week, searchable here, with a way into each. Events: every public,
 // upcoming event (not members-only, not from an invite-only community), soonest first (GET /api/events?explore=1).
-type Tab = "topics" | "people" | "channels" | "communities" | "events" | "replays" | "market" | "academy" | "jobs";
+type Tab = "topics" | "people" | "channels" | "communities" | "events" | "replays" | "cube" | "market" | "academy" | "jobs";
 type CommunityRow = { id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; joinMode: string };
 const TABS: { id: Tab; label: string }[] = [
-  { id: "topics", label: "Topics" }, { id: "people", label: "People" }, { id: "channels", label: "Channels" }, { id: "communities", label: "Communities" }, { id: "events", label: "Events" }, { id: "replays", label: "Replays" }, { id: "market", label: "Market" }, { id: "academy", label: "Academy" }, { id: "jobs", label: "Jobs" },
+  { id: "topics", label: "Topics" }, { id: "people", label: "People" }, { id: "channels", label: "Channels" }, { id: "communities", label: "Communities" }, { id: "events", label: "Events" }, { id: "replays", label: "Replays" }, { id: "cube", label: "NotesCube" }, { id: "market", label: "Market" }, { id: "academy", label: "Academy" }, { id: "jobs", label: "Jobs" },
 ];
 const SHOW = 24;
 
@@ -103,13 +104,13 @@ export default function ExplorePageClient() {
       <TopGiftedShelf className="mt-5" />
       <label className="relative mt-4 block max-w-md">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "jobs" ? "Find jobs, organisations and cities" : tab === "market" ? "Find products and stores" : tab === "academy" ? "Find courses and teachers" : tab === "communities" ? "Find communities" : tab === "events" ? "Find events, cities and hosts" : "Find people and channels"} aria-label="Search Explore"
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "jobs" ? "Find jobs, organisations and cities" : tab === "market" ? "Find products and stores" : tab === "academy" ? "Find courses and teachers" : tab === "communities" ? "Find communities" : tab === "events" ? "Find events, cities and hosts" : tab === "cube" ? "Find NotesCube videos and channels" : "Find people and channels"} aria-label="Search Explore"
         className="w-full rounded-full border border-rule bg-card py-2.5 pl-11 pr-5 text-sm outline-none focus:border-crimson" />
       </label>
       <TabsMore className="mt-5" label="Explore" browse="Browse" tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} active={tab} onSelect={(id) => setTab(id as typeof tab)} />
       <div className="mt-5 empty:hidden"><AdSlot key={tab} placement="explore" offset={TABS.findIndex((t) => t.id === tab)} className="!my-0" /></div>
       <div className="mt-6">
-        {tab === "jobs" ? <JobsTab query={query} /> : notes === null ? <p className="py-16 text-center text-sm text-slate">Loading…</p> : (
+        {tab === "jobs" ? <JobsTab query={query} /> : tab === "cube" ? <ExploreCube query={query} /> : notes === null ? <p className="py-16 text-center text-sm text-slate">Loading…</p> : (
           <>
             {tab === "topics" && (
               <Shelf title="Topics" why={<>Browse by topic. <Link href="/interests" className="text-crimson underline underline-offset-2">Choose your interests</Link> to see your topics first.</>}>

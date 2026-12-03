@@ -14,4 +14,5 @@ regexes = [
   '''^sk-test-123456789$''',             # a made-up OpenAI-style key in tests/nana-jobs/nana-jobs.emulator.ts (refused by the test)
   '''^sk-or-test-123456789wxyz$''',      # a made-up OpenRouter key in the same test
   '''^moniepoint-test-secret-0123456789$''', # a made-up webhook secret in tests/hotel/hotel.emulator.ts
+  '''^abcd1234efgh$''',                  # a made-up LinkedIn stream key in tests/cube/live.emulator.ts (branch claude/beautiful-albattani-crgkzb-cube)
 ]

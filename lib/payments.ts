@@ -17,6 +17,8 @@ import { getBoostPackage } from "./boost-config";
 import { periodEndFrom, cancelBadgeIfCovered, findPaystackSubscription } from "./tier-billing";
 import { tierOf, tierRate, type SubTier } from "./fans";
 import { addFanPoints, getFanSettings } from "./fans-server";
+import { cubeShowVideoId, readCubeGift, writeCubeGift } from "./cube/gifts-server";
+import { cubeWatchHref } from "./cube/rules";
 import { ESCROW_PLACEHOLDER_DAYS, newParcelId, phoneLast4 } from "./orders";
 import { merchParcelDoc } from "./orders-server";
 import { choiceText } from "./merch";
@@ -109,7 +111,7 @@ export type PaymentRecord = {
   // uplift: the premium or VIP gift's extra share of the commission rate, fixed at checkout (commissionRate already includes it).
   // quantity: N of one animated gift sent as one payment (amountKobo is N × the catalogue price); toKind and context: who it was for
   // and where it was sent (gifting everywhere, v0.140.0). Older gifts have none of these (one gift, to the creator).
-  gift?: { username: string; noteId?: string; noteSlug?: string; message: string; anonymous: boolean; senderName: string; animId?: GiftMotif; animName?: string; liveId?: string; uplift?: number; quantity?: number; toKind?: GiftToKind; context?: GiftContext; mediaId?: string; replayId?: string };
+  gift?: { username: string; noteId?: string; noteSlug?: string; message: string; anonymous: boolean; senderName: string; animId?: GiftMotif; animName?: string; liveId?: string; uplift?: number; quantity?: number; toKind?: GiftToKind; context?: GiftContext; mediaId?: string; replayId?: string; cubeVideoId?: string; cubeCommentId?: string };
   // A basket (lib/cart.ts): the payment Paystack charges lists its orders; each order is an ordinary "store" payment carrying cartRef.
   // The basket's own record carries no money of its own in reports (its orders do).
   cart?: { orders: string[] };
@@ -661,6 +663,9 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
       // The weekly boards, the sender's gift points and the receiver's list of received gifts (gifting everywhere), read now too.
       const tally: TallyInput = { toUid: current.publisherUid, fromUid: current.uid, anonymous: current.gift.anonymous, grossKobo: current.amountKobo, quantity: current.gift.quantity ?? 1, ...(current.gift.animId ? { animId: current.gift.animId } : {}), name: current.gift.animName || "", at: now };
       const tallyPrev = await readGiftTallies(t, db, tally);
+      // Sent on a NotesCube video or comment: its gift count and top gifters (lib/cube/gifts-server.ts), read now too.
+      const cubePrev = await readCubeGift(t, db, current.gift);
+      const cubeShow = cubeShowVideoId(cubePrev);
       t.set(db.doc(`gifts/${reference}`), {
         reference,
         toUid: current.publisherUid,
@@ -679,6 +684,8 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         context: current.gift.context ?? (current.gift.liveId ? "live" : current.gift.noteId ? "post" : "profile"),
         ...(current.gift.mediaId ? { mediaId: current.gift.mediaId } : {}),
         ...(current.gift.replayId ? { replayId: current.gift.replayId } : {}),
+        ...(current.gift.cubeVideoId ? { cubeVideoId: current.gift.cubeVideoId } : {}),
+        ...(current.gift.cubeCommentId ? { cubeCommentId: current.gift.cubeCommentId } : {}),
         createdAt: now,
       });
       // Held for the same 7-day dispute window as subscriptions. One entry per
@@ -695,9 +702,10 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
       const netKobo = shares.reduce((n, s, idx) => n + grosses[idx] - Math.round(grosses[idx] * s.rate), 0);
       writeGiftDaily(t, db, dailyPrev, { uid: current.publisherUid, fromUid: current.uid, grossKobo: current.amountKobo, netKobo, at: now, ...(current.gift.liveId ? { liveId: current.gift.liveId } : {}) });
       if (current.gift.animId) {
-        writeGiftShow(t, db, current.publisherUid, { reference, giftId: current.gift.animId, name: current.gift.animName || "", priceKobo: current.amountKobo, senderName: current.gift.anonymous ? "" : current.gift.senderName, at: now, ...((current.gift.quantity ?? 1) > 1 ? { quantity: current.gift.quantity } : {}) });
+        writeGiftShow(t, db, current.publisherUid, { reference, giftId: current.gift.animId, name: current.gift.animName || "", priceKobo: current.amountKobo, senderName: current.gift.anonymous ? "" : current.gift.senderName, at: now, ...((current.gift.quantity ?? 1) > 1 ? { quantity: current.gift.quantity } : {}), ...(cubeShow ? { cubeVideoId: cubeShow } : {}) });
       }
       writeGiftTallies(t, db, tallyPrev, tally);
+      writeCubeGift(t, db, cubePrev, { fromUid: current.uid, toUid: current.publisherUid, anonymous: current.gift.anonymous, grossKobo: current.amountKobo, quantity: current.gift.quantity ?? 1, at: now });
     } else if (current.kind === "subscription" && current.subscription) {
       const { username, planCode } = current.subscription;
       const subRef = db.doc(`subscriptions/${current.uid}_${username}`);
@@ -1145,7 +1153,8 @@ async function notifyGift(p: PaymentRecord) {
       .catch((e) => console.error("[gifts] announcement failed", e));
   }
   const who = p.gift.anonymous ? "Someone" : p.gift.senderName || "A reader";
-  const about = p.gift.noteSlug ? " on one of your posts" : "";
+  const cube = p.gift.cubeVideoId ? (p.gift.cubeCommentId ? " for your comment on NotesCube" : " on your NotesCube video") : p.gift.context === "cube" ? " on NotesCube" : "";
+  const about = p.gift.noteSlug ? " on one of your posts" : cube;
   const qty = p.gift.quantity ?? 1;
   const what = p.gift.animId ? `${qty > 1 ? `${qty} × ${p.gift.animName || "gift"}` : `a ${p.gift.animName || "gift"}`} (${formatNaira(p.amountKobo)})` : `a gift of ${formatNaira(p.amountKobo)}`;
   await db.collection("notifications").add({
@@ -1155,7 +1164,7 @@ async function notifyGift(p: PaymentRecord) {
     ...(p.gift.animId ? { giftAnim: p.gift.animId, ...(qty > 1 ? { giftQty: qty } : {}) } : {}),
     read: false,
     createdAt: new Date().toISOString(),
-    linkHref: p.gift.noteSlug ? `/journals/${p.gift.noteSlug}` : `/u/${p.gift.username}`,
+    linkHref: p.gift.noteSlug ? `/journals/${p.gift.noteSlug}` : p.gift.cubeVideoId ? cubeWatchHref(p.gift.cubeVideoId) : p.gift.context === "cube" ? `/cube/channel/${encodeURIComponent(p.gift.username)}` : `/u/${p.gift.username}`,
   });
   // A bell only, never an email (owner, 7 Nov 2026: "every gift should trigger bell but not email"). The bell above is written for every
   // gift, whatever it is and however it was paid; co-authors get theirs in notifyGiftShares.

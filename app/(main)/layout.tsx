@@ -88,6 +88,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
   { title: "Devices & play", items: [
     { href: "/devices", label: "Notes Smart Devices" }, { href: "/anya", label: "Anya smart glasses" },
     { href: "/life", label: "Want to pass time; try Notes Life" }, { href: "/arcade", label: "Notes Arcade" },
+    { href: "/cube", label: "NotesCube" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
     { href: "/merchstore", label: "Merch Store" }, { href: "/challenge", label: "#1MillionNairaNotes" },
   ] },
   { title: "Company", items: [

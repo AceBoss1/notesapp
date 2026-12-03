@@ -31,6 +31,10 @@ transaction. Moderators' and editors' steps go in the moderators' log.
 | `queue` / `unqueue` | The on-air queue (10 at most) | `onair` |
 | `screen` | "My video track is now my screen" (or no longer is) | Someone on stage |
 
+## NotesCube and LinkedIn
+
+A live can also go out to NotesCube, and to LinkedIn once that is connected. Chat from every destination lands in this one Studio chat, each line marked with where it came from. See docs/CUBE_LIVE.md.
+
 ## Roles
 
 The owner asked for host, editor, guest, moderator and viewer privileges. They sit on the room's existing permissions

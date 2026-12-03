@@ -154,7 +154,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
         video={lead ? videos[lead.uid] : null} poster={v.poster}
         extraVideos={v.stage.filter((s) => s.uid !== lead?.uid && videos[s.uid]).map((s) => ({ key: s.uid, stream: videos[s.uid], label: s.name }))}
         sounds={Object.entries(sounds).map(([uid, st]) => ({ key: uid, stream: st }))}
-        lines={v.chat.map((m) => ({ id: m.id, name: m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}) }))} pinned={v.pinned}
+        lines={v.chat.map((m) => ({ id: m.id, name: m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(m.src ? { src: m.src } : {}) }))} pinned={v.pinned}
         faces={v.stage.map((s, i) => ({ key: s.uid, name: s.name, avatar: s.avatar, badge: i === 0 ? "Host" : "On stage" }))}
         follow={v.host.username ? <FollowPlus username={v.host.username} onGuest={() => setSheet("follow")} /> : null}
         onClose={feed.onClose} onLike={() => { if (!askedOnHeart.current) { askedOnHeart.current = true; setTimeout(() => setSheet("heart"), 700); } }}

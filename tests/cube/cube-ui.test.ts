@@ -1,0 +1,163 @@
+// NotesCube's display helpers (lib/cube/format.ts; owner, 2 Dec 2026): counts, lengths, ages, the upload checks and the links.
+// Run: npm run test:cube-ui
+import assert from "node:assert/strict";
+import {
+  compactCount, cubeHref, formatDuration, formatSubscribers, formatViews, parseTags, timeAgo, titleFromFileName, uploadProblem, viewsAndAge,
+  CUBE_MAX_BYTES,
+} from "../../lib/cube/format";
+import {
+  channelTab, channelTabHref, cubeFanAction, cubeGiftRefusal, cubeGiftTarget, giftsLabel, likeEarns, mayGiftComment, notesAppProfilePath,
+} from "../../lib/cube/gifts";
+import { FAN_ACTIONS } from "../../lib/fans";
+import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
+import { mainSiteUrl } from "../../lib/host";
+
+let checks = 0;
+const ok = (name: string, fn: () => void) => { fn(); checks++; console.log(`  ok  ${name}`); };
+
+ok("counts: whole under 1,000, one decimal under 10 of a unit, rounded down, never .0", () => {
+  assert.equal(compactCount(0), "0");
+  assert.equal(compactCount(950), "950");
+  assert.equal(compactCount(1_000), "1K");
+  assert.equal(compactCount(1_234), "1.2K");
+  assert.equal(compactCount(1_999), "1.9K");
+  assert.equal(compactCount(12_345), "12K");
+  assert.equal(compactCount(999_999), "999K");
+  assert.equal(compactCount(1_250_000), "1.2M");
+  assert.equal(compactCount(3_400_000_000), "3.4B");
+  assert.equal(compactCount(-5), "0");
+  assert.equal(compactCount(NaN), "0");
+});
+
+ok("views and subscribers read as words", () => {
+  assert.equal(formatViews(0), "No views");
+  assert.equal(formatViews(1), "1 view");
+  assert.equal(formatViews(1_234), "1.2K views");
+  assert.equal(formatSubscribers(0), "No subscribers");
+  assert.equal(formatSubscribers(1), "1 subscriber");
+  assert.equal(formatSubscribers(12_000), "12K subscribers");
+});
+
+ok("durations: m:ss, then h:mm:ss", () => {
+  assert.equal(formatDuration(5), "0:05");
+  assert.equal(formatDuration(724), "12:04");
+  assert.equal(formatDuration(3_600), "1:00:00");
+  assert.equal(formatDuration(3_723), "1:02:03");
+  assert.equal(formatDuration(undefined), "0:00");
+  assert.equal(formatDuration(59.9), "0:59");
+});
+
+ok("time ago, from a fixed now", () => {
+  const now = new Date("2026-12-02T12:00:00Z");
+  const ago = (s: number) => new Date(now.getTime() - s * 1000).toISOString();
+  assert.equal(timeAgo(ago(10), now), "just now");
+  assert.equal(timeAgo(ago(-120), now), "just now"); // a clock a little ahead
+  assert.equal(timeAgo(ago(60), now), "1 minute ago");
+  assert.equal(timeAgo(ago(5 * 60), now), "5 minutes ago");
+  assert.equal(timeAgo(ago(3600), now), "1 hour ago");
+  assert.equal(timeAgo(ago(3 * 86400), now), "3 days ago");
+  assert.equal(timeAgo(ago(14 * 86400), now), "2 weeks ago");
+  assert.equal(timeAgo(ago(120 * 86400), now), "4 months ago");
+  assert.equal(timeAgo(ago(400 * 86400), now), "1 year ago");
+  assert.equal(timeAgo("not a date", now), "");
+  assert.equal(timeAgo(undefined, now), "");
+  assert.equal(viewsAndAge({ views: 1_234, createdAt: ago(90 * 86400), publishedAt: ago(3 * 86400) }, now), "1.2K views · 3 days ago");
+});
+
+ok("upload checks: type, size, length", () => {
+  const good = { type: "video/mp4", size: 50_000_000, durationSec: 600 };
+  assert.equal(uploadProblem(good), "");
+  assert.equal(uploadProblem({ ...good, type: "video/quicktime" }), "");
+  assert.match(uploadProblem({ ...good, type: "image/png" }), /isn't a video/);
+  assert.match(uploadProblem({ ...good, size: 0 }), /empty/);
+  assert.match(uploadProblem({ ...good, size: CUBE_MAX_BYTES + 1 }), /30 GB/);
+  assert.match(uploadProblem({ ...good, durationSec: NaN }), /couldn't read/);
+  assert.match(uploadProblem({ ...good, durationSec: 4 * 3600 + 1 }), /longer than 4 hours/);
+  assert.equal(uploadProblem({ ...good, durationSec: 4 * 3600 }), "");
+});
+
+ok("a first title from the file name; tags parsed", () => {
+  assert.equal(titleFromFileName("my_trip-to-calabar.mp4"), "my trip to calabar");
+  assert.equal(titleFromFileName(".mp4"), "Untitled video");
+  assert.deepEqual(parseTags("music, Lagos ,  , #live, MUSIC", 15), ["music", "Lagos", "live"]);
+  assert.deepEqual(parseTags("a,b,c,d", 2), ["a", "b"]);
+});
+
+ok("links are the /cube/… form", () => {
+  assert.equal(cubeHref.home(), "/cube");
+  assert.equal(cubeHref.home("trending"), "/cube?tab=trending");
+  assert.equal(cubeHref.home("home", "Film & animation"), "/cube?category=Film+%26+animation");
+  assert.equal(cubeHref.watch("abc"), "/cube/watch/abc");
+  assert.equal(cubeHref.search("naija music"), "/cube/search?q=naija%20music");
+  assert.equal(cubeHref.channel("ada"), "/cube/channel/ada");
+});
+
+// ── Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile, lastly viewers should be able to gift videos or
+// commenters, borrow fan and fan leaderboard from notes live"): lib/cube/gifts.ts ──
+ok("a gift's NotesCube target: a video, or a comment under one; bad ids are dropped", () => {
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1" }), { cubeVideoId: "v1" });
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1", cubeCommentId: "c9" }), { cubeVideoId: "v1", cubeCommentId: "c9" });
+  assert.deepEqual(cubeGiftTarget({ cubeCommentId: "c9" }), {}, "a comment needs its video");
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "../x" }), {});
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: "v1", cubeCommentId: "a/b" }), { cubeVideoId: "v1" });
+  assert.deepEqual(cubeGiftTarget({ cubeVideoId: 5 }), {});
+  assert.deepEqual(cubeGiftTarget(null), {});
+  assert.ok(isGiftContext("cube") && GIFT_CONTEXTS.includes("cube"), "the gift context the payment keeps");
+});
+
+ok("who a video or comment gift may go to", () => {
+  const v = { channelUid: "alice", status: "ready" as const, publishedAt: "2026-12-01T00:00:00Z" };
+  assert.equal(cubeGiftRefusal({ video: v, wantComment: false, receiverUid: "alice" }), null);
+  assert.equal(cubeGiftRefusal({ video: v, wantComment: false, receiverUid: "bob" })?.status, 404, "a video gift is the creator's");
+  assert.equal(cubeGiftRefusal({ video: null, wantComment: false, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: { ...v, status: "processing" }, wantComment: false, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: { ...v, publishedAt: undefined }, wantComment: false, receiverUid: "alice" })?.status, 404, "never published");
+  assert.match(cubeGiftRefusal({ video: { ...v, madeForKids: true }, wantComment: false, receiverUid: "alice" })!.error, /made for kids/);
+  const c = { uid: "bob" };
+  assert.equal(cubeGiftRefusal({ video: v, comment: c, wantComment: true, receiverUid: "bob" }), null, "a comment gift is its author's");
+  assert.equal(cubeGiftRefusal({ video: v, comment: c, wantComment: true, receiverUid: "alice" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: v, comment: { ...c, removed: true }, wantComment: true, receiverUid: "bob" })?.status, 404);
+  assert.equal(cubeGiftRefusal({ video: v, comment: null, wantComment: true, receiverUid: "bob" })?.status, 404);
+  assert.match(cubeGiftRefusal({ video: { ...v, commentsOff: true }, comment: c, wantComment: true, receiverUid: "bob" })!.error, /Comments are off/);
+});
+
+ok("the gift action on a comment: signed in, not your own, not removed", () => {
+  assert.equal(mayGiftComment({ uid: "bob" }, "carol"), true);
+  assert.equal(mayGiftComment({ uid: "bob" }, "bob"), false);
+  assert.equal(mayGiftComment({ uid: "bob" }, undefined), false);
+  assert.equal(mayGiftComment({ uid: "bob", removed: true }, "carol"), false);
+});
+
+ok("fan points: a like is a reaction, and earns only when it becomes a like", () => {
+  assert.equal(cubeFanAction("like"), "reaction");
+  assert.equal(cubeFanAction("comment"), "comment");
+  assert.equal(cubeFanAction("share"), "share");
+  for (const e of ["like", "comment", "share"] as const) assert.ok(FAN_ACTIONS[cubeFanAction(e)].perDay > 0, "each has a daily cap");
+  assert.equal(likeEarns(0, 1), true);
+  assert.equal(likeEarns(-1, 1), true);
+  assert.equal(likeEarns(1, 1), false);
+  assert.equal(likeEarns(1, 0), false);
+  assert.equal(likeEarns(0, -1), false);
+});
+
+ok("gift counts read as words", () => {
+  assert.equal(giftsLabel(1, compactCount), "1 gift");
+  assert.equal(giftsLabel(12, compactCount), "12 gifts");
+  assert.equal(giftsLabel(1_250, compactCount), "1.2K gifts");
+  assert.equal(giftsLabel(undefined, compactCount), "0 gifts");
+});
+
+ok("the channel's tabs and the #NotesApp profile link", () => {
+  assert.equal(channelTab("fans"), "fans");
+  assert.equal(channelTab("about"), "about");
+  assert.equal(channelTab("nope"), "videos");
+  assert.equal(channelTab(undefined), "videos");
+  assert.equal(channelTabHref("ada", "videos"), "/cube/channel/ada");
+  assert.equal(channelTabHref("ada", "fans"), "/cube/channel/ada?tab=fans");
+  assert.equal(notesAppProfilePath("ada"), "/u/ada");
+  // NotesCube runs on cube.<domain>: the profile is the visitor's own family's main site.
+  assert.equal(mainSiteUrl("cube.naapp.tech", notesAppProfilePath("ada")), "https://www.naapp.tech/u/ada");
+  assert.equal(mainSiteUrl("cube.notesapp.name.ng", notesAppProfilePath("ada")), "https://www.notesapp.name.ng/u/ada");
+});
+
+console.log(`NOTESCUBE UI OK (${checks} groups)`);

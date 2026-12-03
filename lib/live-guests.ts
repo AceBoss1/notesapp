@@ -4,6 +4,7 @@
 //
 // A guest has no account and no name: a random id in a signed, http-only cookie, used only to count them, give them a seat in the
 // relay (receive only) and limit how often they ask. Guests watch, read the chat and share; everything else asks them to join.
+import { chatSourceOf, type ChatSource } from "./live-destinations";
 import type { RoomChat, RoomDoc, RoomSettings } from "./rooms";
 
 export const GUEST_COOKIE = "nl_guest";
@@ -52,9 +53,10 @@ export const openToGuests = (r: Pick<RoomDoc, "profile" | "paid">, s: Pick<RoomS
 // ── What a guest sees of the chat ─────────────────────────────────────────────────────────────────────────────────────────────
 // Teens' own lines are never shown to guests (they are marked when sent, lib/rooms-server.ts sendRoomChat). Joins, shares and the like
 // are shown as they are for everyone; the newest last.
-export type GuestChatLine = { id: string; name: string; text: string; at: string; ev?: RoomChat["ev"] };
-export function guestChat(rows: { id: string; m: RoomChat & { teen?: boolean } }[]): GuestChatLine[] {
-  return rows.filter((x) => !x.m.teen).slice(-GUEST_CHAT_SHOWN).map((x) => ({ id: x.id, name: x.m.name, text: x.m.text, at: x.m.at, ...(x.m.ev ? { ev: x.m.ev } : {}) }));
+export type GuestChatLine = { id: string; name: string; text: string; at: string; ev?: RoomChat["ev"]; src?: ChatSource };
+// marks: the live goes out to more than #NotesApp (lib/live-destinations.ts showsSources), so each message says where it was typed.
+export function guestChat(rows: { id: string; m: RoomChat & { teen?: boolean } }[], marks = false): GuestChatLine[] {
+  return rows.filter((x) => !x.m.teen).slice(-GUEST_CHAT_SHOWN).map((x) => ({ id: x.id, name: x.m.name, text: x.m.text, at: x.m.at, ...(x.m.ev ? { ev: x.m.ev } : marks ? { src: chatSourceOf(x.m) } : {}) }));
 }
 
 // What a link preview says about a live.

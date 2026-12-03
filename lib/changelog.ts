@@ -11,6 +11,26 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.211.0",
+    bump: "minor",
+    date: "2026-12-02",
+    changes: [
+      { kind: "added", text: "NotesCube, #NotesApp's own video platform, at cube.naapp.tech: watch long videos from creators across Africa, with Home, Trending and Latest, categories, search, channels, subscriptions with a bell, likes, comments, Watch later and your history (private, and you can pause or clear it)." },
+      { kind: "added", text: "Upload to NotesCube from Studio: videos up to 4 hours, with a title, description, tags, category, thumbnail and Public, Unlisted or Private. Big files upload in pieces and pick up where they left off. Studio shows your views, likes, dislikes (only you see those) and comments." },
+      { kind: "added", text: "Install NotesCube as its own app with the maroon NotesCube icon. It's always dark, and works on phones with bottom tabs." },
+      { kind: "added", text: "Go live on NotesCube: Go live in NotesCube Studio opens Notes Live. Choose where your live goes out: #NotesApp always, NotesCube too (Everyone lives), and LinkedIn once it's connected. People live on NotesCube show in a Live now row on Home, with a red LIVE ring on their picture and a Watch live button on their channel." },
+      { kind: "added", text: "One chat for every place your live goes out: messages typed on NotesCube are marked NotesCube, and LinkedIn comments come in marked LinkedIn (once LinkedIn is connected)." },
+      { kind: "added", text: "A NotesCube tab in Explore: who's live on NotesCube now and what's trending there, searchable, with a way into NotesCube and to upload." },
+      { kind: "added", text: "NotesCube Analytics in Studio: views, watch time, average view and subscribers gained and lost, each compared with the period before. See each day, where your views come from (Home, Search, Subscriptions, Up next, links from outside and more), members against guests, your best videos, gifts and your lives. Open a video to see how much of it viewers watch, and where they leave." },
+      { kind: "added", text: "Upload audio to NotesCube too: podcasts, sermons, mixes and audiobook chapters in MP3, M4A, WAV, OGG or FLAC, up to 4 hours, with a cover picture. Audio plays with its cover on the watch page and is marked Audio on every card." },
+      { kind: "added", text: "Go live on NotesCube with your voice only: without a camera, your live shows its cover picture and an Audio badge in the Live now row and in Explore. Its replay is saved to your NotesCube studio as an MP3 with that cover, ready to publish, and plays on every phone, older iPhones included." },
+      { kind: "added", text: "Videos and audio you save with Watch later on NotesCube now also show in Saved on #NotesApp and the app, where you can open or remove them." },
+      { kind: "added", text: "Your NotesCube live's replay is saved as a private video in your NotesCube studio, with the NotesApp mark. Add a thumbnail and publish it when you're ready." },
+      { kind: "added", text: "Gifts and fans on NotesCube: a Gift button and a link to the #NotesApp profile on every channel, gifts on a video (with its top gifters) or to someone for their comment, fan points for comments, likes, shares and gifts, fan badges by commenters' names, and a Fans tab with the fan leaderboard." },
+      { kind: "added", text: "NotesCube keeps young members safe like Media does: 18+ videos are hidden from guests, kids and teens; kids can watch and like but not upload or comment; a teen's videos are seen only by people they follow back." },
+    ],
+  },
+  {
     version: "v0.210.0",
     bump: "minor",
     date: "2026-11-26",

@@ -25,6 +25,7 @@
 // slow mode once the room passes the chatSlowAbove setting. Phone-to-phone rooms work as before (everyone in `joined`).
 
 import { hasConsented, type RoomRecordingState } from "./live-recording";
+import type { RoomLinkedIn } from "./live-destinations";
 
 export const ROOM_SPEAKERS_MAX = 4; // on stage besides the host
 export const ROOM_LISTENERS_MAX_P2P = 20;
@@ -40,7 +41,9 @@ export const ROOM_CHAT_MAX = 500;
 // ev: a line about what happened in the live (lib/room-events-server.ts), written by our server with no sender: shown in the chat as a
 // divider, like the day lines in Messages (owner, 7 Nov 2026).
 // teen: sent by a member in teen mode in a live people without an account can watch; never shown to them (lib/live-guests.ts).
-export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean };
+// src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "linkedin" a
+// LinkedIn comment brought in by our server; none is #NotesApp.
+export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "linkedin" };
 export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow"] as const;
 export type RoomEventKind = (typeof ROOM_EVENT_KINDS)[number];
 
@@ -93,7 +96,8 @@ export type RoomDoc = {
   // were sent a bell. Like a paid live, only the moderators the host names moderate.
   // guests: whether people without an account can watch (docs/GUEST_LIVES.md; only for an Everyone live; absent means yes).
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string };
+  // cube / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md).
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; linkedin?: RoomLinkedIn };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;

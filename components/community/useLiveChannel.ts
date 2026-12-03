@@ -1,5 +1,6 @@
 "use client";
 
+import { clientChatSource } from "@/lib/live-destinations";
 import { useEffect, useRef, useState } from "react";
 import { collection, getDocs, limitToLast, orderBy, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -145,7 +146,7 @@ export function useLiveChannel(id: string, me: string, room: RoomDoc | null): Li
   };
   return {
     on, status, count, hands, video, msgs, slow, hostSlow, you, mutedList, err, gone, stageMode, mics, invite,
-    send: (text) => out({ t: "chat", text }),
+    send: (text) => { const src = clientChatSource(); return out({ t: "chat", text, ...(src ? { src } : {}) }); },
     remove: (mid) => out({ t: "del", id: mid }),
     raise: (up) => out({ t: "hand", up }),
     mute: (uid, v) => out({ t: "mute", uid, on: v }),

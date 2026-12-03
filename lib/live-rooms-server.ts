@@ -4,6 +4,7 @@ import { CommunityError, activeRole, memberOf } from "./community-server";
 import { LIVE_TOKEN_TTL_S, signLiveToken, verifyBody } from "./live-token";
 import { cleanLiveText, isLiveChatId, type LiveBatch, type LiveSession } from "./live-rooms";
 import { edgeState, liveConfigFor, liveRoomsOn, liveRoomsSecret, liveRoomsUrl, tellLiveRoom, type EdgeState } from "./live-rooms-edge";
+import { acceptedSource } from "./live-destinations";
 import { EDGE_DOC_COUNT_MS, chatSlowFor, isMemberLive, isRoomMod, listenerPresent, presentIn, roomRole, stageModeOf, stageOf, type RoomChat, type RoomDoc, type RoomPersonDoc } from "./rooms";
 import { NOT_IN_TEXT, getRoomSettings, mayEnterRoom, modPermsMap } from "./rooms-server";
 import { noteListenerSample } from "./rooms-live-server";
@@ -74,7 +75,7 @@ export async function ingestLive(db: Firestore, raw: string, sig: string | null,
     for (const m of (Array.isArray(b.chat) ? b.chat : []).slice(0, 100)) {
       const text = cleanLiveText(m?.text);
       if (!isLiveChatId(m?.id) || !str(m.from, 128) || !text) continue;
-      w.b().set(ref.collection("chat").doc(m.id), { from: str(m.from, 128), name: str(m.name, 80), avatar: str(m.avatar, 500), text, at: str(m.at, 40) || now.toISOString() } satisfies RoomChat);
+      w.b().set(ref.collection("chat").doc(m.id), { from: str(m.from, 128), name: str(m.name, 80), avatar: str(m.avatar, 500), text, at: str(m.at, 40) || now.toISOString(), ...(acceptedSource(m.src, r.profile) ? { src: "cube" as const } : {}) } satisfies RoomChat);
       wrote++;
     }
     for (const mid of (Array.isArray(b.removed) ? b.removed : []).slice(0, 200)) if (isLiveChatId(mid)) { w.b().delete(ref.collection("chat").doc(mid)); removed++; }

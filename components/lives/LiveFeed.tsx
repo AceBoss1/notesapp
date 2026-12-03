@@ -192,7 +192,7 @@ function FeedSlide({ slide, active, near, user, onClose, onNext }: { slide: Slid
 }
 
 // /live/<id> for a live that isn't in Live now (followers or subscribers only, ended, or just started): its lobby decides.
-function StartSlide({ id, me, onClose, onDone }: { id: string; me: string; onClose: () => void; onDone: (message?: string) => void }) {
+export function StartSlide({ id, me, onClose, onDone }: { id: string; me: string; onClose: () => void; onDone: (message?: string) => void }) {
   const [d, setD] = useState<{ live: LiveCard; status: "live" | "ended"; canJoin: boolean; host: boolean } | null>(null);
   const [err, setErr] = useState("");
   const [openOwn, setOpenOwn] = useState(false);

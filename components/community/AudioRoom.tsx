@@ -1,5 +1,7 @@
 "use client";
 
+import { chatSourceOf, clientChatSource, showsSources } from "@/lib/live-destinations";
+import SourceMark from "@/components/lives/SourceMark";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import LiveEntrance from "@/components/fans/LiveEntrance";
@@ -1105,7 +1107,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
   const msgs = live.on ? live.msgs : fsMsgs;
-  const lines: PlayerLine[] = msgs.map((m) => ({ id: m.id, name: m.ev ? "" : m.from === me ? "You" : m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}) }));
+  const lines: PlayerLine[] = msgs.map((m) => ({ id: m.id, name: m.ev ? "" : m.from === me ? "You" : m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(!m.ev && showsSources(room?.profile) ? { src: chatSourceOf(m) } : {}) }));
   const hostUsername = room?.profile?.hostUsername || room?.hostUsername || preview?.hostUsername || "";
   const host = { name: room?.hostName || preview?.hostName || "", username: hostUsername, avatar: (room && room.joined[room.hostUid]?.avatar) || preview?.hostAvatar || "" };
   const main = stage.find((u) => videos[u]);
@@ -1115,7 +1117,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   async function send(t: string): Promise<boolean> {
     // The same three ways as the room's chat panel: the live-rooms socket, the server (relay rooms), or the chat collection.
     if (live.send(t)) return true;
-    if (relay) { try { await capi("/api/community/rooms", { action: "chat", id, text: t }); return true; } catch { return false; } }
+    if (relay) { try { await capi("/api/community/rooms", { action: "chat", id, text: t, src: clientChatSource() }); return true; } catch { return false; } }
     const mine = room?.joined[me];
     if (!mine) return false;
     try { await addDoc(collection(db, "communityRooms", id, "chat"), { from: me, name: mine.name, avatar: mine.avatar, text: t, at: new Date().toISOString() } satisfies RoomChat); return true; }
@@ -1181,6 +1183,15 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
     prevSlow.current = slowOn;
   }, [slowOn]);
   const msgs = [...(live.on ? live.msgs : fsMsgs), ...slowLines].sort((a, b) => a.at.localeCompare(b.at));
+  // LinkedIn Live (docs/CUBE_LIVE.md): the host's chat brings new LinkedIn comments in every 10 seconds (our server reads LinkedIn).
+  const linkedinOn = room.status === "live" && room.hostUid === me && !!room.profile?.linkedin?.postUrn;
+  useEffect(() => {
+    if (!linkedinOn) return;
+    const pull = () => { void capi("/api/lives", { action: "linkedin_sync", id }).catch(() => {}); };
+    pull();
+    const t = window.setInterval(pull, 10_000);
+    return () => window.clearInterval(t);
+  }, [linkedinOn, id]);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -1208,7 +1219,7 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
     // On the live-rooms worker, over the socket (slow mode and limits are held there); through the server while it's reconnecting.
     if (live.send(t.slice(0, ROOM_CHAT_MAX))) return;
     // Relay rooms: through the server, which holds slow mode in big rooms (lib/rooms-server.ts sendRoomChat).
-    if (relay) { try { await capi("/api/community/rooms", { action: "chat", id, text: t.slice(0, ROOM_CHAT_MAX) }); } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't send. Try again."); setText(t); } return; }
+    if (relay) { try { await capi("/api/community/rooms", { action: "chat", id, text: t.slice(0, ROOM_CHAT_MAX), src: clientChatSource() }); } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't send. Try again."); setText(t); } return; }
     if (!mine) return;
     try { await addDoc(collection(db, "communityRooms", id, "chat"), { from: me, name: mine.name, avatar: mine.avatar, text: t.slice(0, ROOM_CHAT_MAX), at: new Date().toISOString() } satisfies RoomChat); }
     catch { setErr("Couldn't send. Try again."); setText(t); }
@@ -1248,7 +1259,7 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
           <div key={m.id} className="group flex gap-2.5">
             <Avatar src={m.avatar} alt="" size={30} className="!h-[30px] !w-[30px] shrink-0 rounded-full" />
             <div className="min-w-0 flex-1">
-              <p className="font-ui text-xs"><span className="font-bold text-white/90">{m.from === me ? "You" : m.name}</span>{m.from !== me && room.profile?.gifts !== false && <span className="ml-1 inline-block align-middle"><PersonActions uid={m.from} name={m.name} toKind={m.from === room.hostUid ? "host" : room.speakers.includes(m.from) ? "speaker" : "commenter"} context="live" liveId={id} where="a live's chat" text={m.text} dark compact /></span>}{badge(m.from) && <span className="ml-1.5 rounded bg-white/10 px-1.5 py-px text-[10px] uppercase tracking-wide text-white/60">{badge(m.from)}</span>}<span className="ml-1.5 text-white/35">{ago(m.at)}</span></p>
+              <p className="font-ui text-xs">{showsSources(room.profile) && <SourceMark src={chatSourceOf(m)} className="mr-1.5" />}<span className="font-bold text-white/90">{m.from === me ? "You" : m.name}</span>{m.from !== me && room.profile?.gifts !== false && !m.from.startsWith("linkedin:") && <span className="ml-1 inline-block align-middle"><PersonActions uid={m.from} name={m.name} toKind={m.from === room.hostUid ? "host" : room.speakers.includes(m.from) ? "speaker" : "commenter"} context="live" liveId={id} where="a live's chat" text={m.text} dark compact /></span>}{badge(m.from) && <span className="ml-1.5 rounded bg-white/10 px-1.5 py-px text-[10px] uppercase tracking-wide text-white/60">{badge(m.from)}</span>}<span className="ml-1.5 text-white/35">{ago(m.at)}</span></p>
               <p className="whitespace-pre-line break-words text-sm text-white/85">{m.text}</p>
             </div>
             {(canPin || canAir || (m.from !== me && over(m.from) && (canRemove || canMute || canBan))) && (

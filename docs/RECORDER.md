@@ -14,7 +14,7 @@ until then the switch is hidden from hosts and nothing is recorded.
    video when there is a video track, the room's poster otherwise, or a title card), and records two files with MediaRecorder:
    `stage` (picture and sound, WebM) and `audio` (sound only, WebM/Opus).
 3. Every ~10 seconds the page hands each file's chunk to the service, which signs it and uploads it to `uploadUrl`
-   (`POST /api/rooms/recorder?rid=&file=stage|audio&seq=n`). The app keeps it in the private R2 bucket (`R2_PRIVATE_BUCKET`), joining
+   (`POST /api/rooms/recorder?rid=&file=stage|audio|mp3&seq=n`; `mp3` only for a live sent to NotesCube, see docs/CUBE_LIVE.md). The app keeps it in the private R2 bucket (`R2_PRIVATE_BUCKET`), joining
    chunks into 5 MiB multipart parts.
 4. When the room ends the app calls `POST {RECORDER_URL}/stop { rid }` (the page also notices the room ended). The page stops, the
    last chunks go, and the service calls `POST /api/rooms/recorder { action: "finalize", rid, hadVideo, seconds }`. At the longest

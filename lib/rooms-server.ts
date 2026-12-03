@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { acceptedSource } from "./live-destinations";
 import { randomBytes } from "crypto";
 import { can } from "./community";
 import { CommunityError, activeRole, memberOf, readCommunity, type Member } from "./community-server";
@@ -734,7 +735,7 @@ export async function roomPeople(db: Firestore, uid: string, id: unknown, after:
 
 // Relay rooms: the chat goes through the server (firestore.rules refuses a browser's own chat write there), so slow mode holds: above the
 // chatSlowAbove setting, each listener waits chatSlowSeconds between messages; the host and speakers never wait.
-export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text: unknown, now = new Date()): Promise<{ ok: true }> {
+export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text: unknown, now = new Date(), srcIn?: unknown): Promise<{ ok: true }> {
   const { ref, r } = await roomOf(db, id);
   if (r.mode !== "relay") throw new CommunityError(409, "This room runs phone to phone.");
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
@@ -747,8 +748,11 @@ export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text
   const edge = (m: RoomChat) => (r.edge ? tellLiveRoom(ref.id, { op: "chat", m: { ...m, id: msg.id } }).then(() => undefined) : Promise.resolve());
   // A teen's lines are marked so people watching without an account never see them (lib/live-guests.ts guestChat).
   const teen = openToGuests(r, await getRoomSettings(db)) && (await isTeen(db, uid));
+  // Typed on NotesCube, in a live that goes out there: marked so the Studio chat shows where it came from (lib/live-destinations.ts).
+  const src = acceptedSource(srcIn, r.profile);
+  const mark = { ...(teen ? { teen: true } : {}), ...(src ? { src } : {}) };
   if (stage) {
-    const m: RoomChat = { from: uid, name: r.joined[uid].name, avatar: r.joined[uid].avatar, text: t, at, ...(teen ? { teen: true } : {}) };
+    const m: RoomChat = { from: uid, name: r.joined[uid].name, avatar: r.joined[uid].avatar, text: t, at, ...mark };
     await msg.set(m);
     await edge(m);
     return { ok: true };
@@ -760,7 +764,7 @@ export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text
     if (!isFresh(p, now.getTime())) throw new CommunityError(409, "Join the room first.");
     const wait = chatWait(p!.chatAt, r.chatSlow ?? 0, now.getTime());
     if (wait > 0) throw new CommunityError(429, `Slow mode is on in this big room: you can send again in ${wait} second${wait === 1 ? "" : "s"}.`);
-    sent = { from: uid, name: p!.name, avatar: p!.avatar, text: t, at, ...(teen ? { teen: true } : {}) };
+    sent = { from: uid, name: p!.name, avatar: p!.avatar, text: t, at, ...mark };
     tx.set(msg, sent);
     tx.update(pref, { chatAt: at });
   });

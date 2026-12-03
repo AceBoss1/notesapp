@@ -44,12 +44,14 @@ const people = [{ uid: "u_boss", name: "Boss", email: "" }, { uid: "u_ada", name
   assert.deepEqual(sent, [], "not twice for the same threshold");
 
   // Monthly: done → open again, due a month on, reminders reset.
-  const { id: m } = await createItem(db, "u_boss", { title: "Monthly check", ownerUids: ["u_boss"], due: "2026-11-02", repeat: "monthly" });
+  // Due today (a fixed date went stale: done after its month had passed, it rolled two months, as it should; red from 2 Dec 2026).
+  const today = lagosDate(), monthOn = addMonths(today, 1);
+  const { id: m } = await createItem(db, "u_boss", { title: "Monthly check", ownerUids: ["u_boss"], due: today, repeat: "monthly" });
   await db.doc(`teamItems/${m}`).update({ remindedDays: [3, 1, 0] });
   const r = await updateItem(db, m, { status: "done" }, "u_boss");
   const after = (await db.doc(`teamItems/${m}`).get()).data()!;
-  assert.equal(after.status, "todo"); assert.equal(after.due, "2026-12-02"); assert.deepEqual(after.remindedDays, []); assert.ok(after.lastDoneAt); assert.equal(after.doneAt, "");
-  assert.equal(r.rolledTo, "2026-12-02");
+  assert.equal(after.status, "todo"); assert.equal(after.due, monthOn); assert.deepEqual(after.remindedDays, []); assert.ok(after.lastDoneAt); assert.equal(after.doneAt, "");
+  assert.equal(r.rolledTo, monthOn);
   // Turning the repeat off lets it close.
   await updateItem(db, m, { repeat: "" }, "u_boss");
   await updateItem(db, m, { status: "done" }, "u_boss");
