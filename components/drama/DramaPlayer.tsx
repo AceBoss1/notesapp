@@ -10,7 +10,7 @@ import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
-type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean };
 const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
 
@@ -83,6 +83,13 @@ export default function DramaPlayer({ id }: { id: string }) {
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "ad", id, episode: ep })) }); } catch (e) { setError((e as Error).message); }
   };
   // Paying to unlock, from NotesApp Credit and Bonus Credits (Bonus Credits first). Asks first, with the price.
+  // My list: keep the series to watch later; it also shows in Saved on #NotesApp and the app.
+  const toggleList = async () => {
+    setError("");
+    const add = !w.inList;
+    setW({ ...w, inList: add });
+    try { await jobsApi(user, "/api/drama", { action: "mylist", id, add }); } catch (e) { setW((cur) => cur && { ...cur, inList: !add }); setError((e as Error).message); }
+  };
   const pay = async (body: Record<string, unknown>, what: string, kobo: number) => {
     setError("");
     if (!window.confirm(`Unlock ${what} for ${naira(kobo)} from your NotesApp Credit? Bonus Credits are used first.`)) return;
@@ -122,9 +129,17 @@ export default function DramaPlayer({ id }: { id: string }) {
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => setSheet(true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" data-episodes-button>☰ Episodes · {series.episodes.length}</button>
               {progress.last !== null && progress.last + 1 < series.episodes.length && <button type="button" onClick={() => goTo(progress.done.includes(progress.last!) ? progress.last! + 1 : progress.last!)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Continue episode {(progress.done.includes(progress.last) ? progress.last + 1 : progress.last) + 1}</button>}
+              {user && !mine && series.status === "published" && (
+                <button type="button" onClick={toggleList} aria-pressed={!!w.inList} data-mylist-button
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${w.inList ? "border border-[#d8b45a]/70 bg-[#d8b45a]/15 text-[#e8cf8a]" : "border border-white/30 text-white"}`}>
+                  {w.inList ? "✓ In My list" : "＋ My list"}
+                </button>
+              )}
+              {user === null && <Link href={`/login?next=${encodeURIComponent(`/drama/${series.id}`)}`} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white">＋ My list</Link>}
               {mine && <Link href={href(`/drama/studio/${series.id}`)} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white">Edit in studio</Link>}
               {mine && <Link href={href(`/drama/studio/${series.id}/analytics`)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Analytics</Link>}
             </div>
+            {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
             <p className="mt-6 animate-pulse text-sm text-white/60">Swipe up to watch ↑</p>
           </div>
         </section>

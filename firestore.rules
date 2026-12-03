@@ -1690,6 +1690,7 @@ service cloud.firestore {
     match /dramaAdViews/{id} { allow read, write: if false; } // finished unlock ads per creator per day, for their ad share
     match /dramaStats/{id} { allow read, write: if false; } // a series' running counts for its creator's analytics
     match /dramaProgress/{id} { allow read, write: if false; } // which episodes a viewer started and finished
+    match /dramaList/{id} { allow read, write: if false; } // a member's My list (server only; lib/drama-server.ts setInList, myList)
 
     // ============================================================
     // AGENT LAYER: NANA'S INBOX AND CONNECTED ASSISTANTS (lib/agents, docs/AGENT_LAYER.md)

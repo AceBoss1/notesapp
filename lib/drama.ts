@@ -53,6 +53,8 @@ export const isStreamId = (v: unknown): v is string => typeof v === "string" && 
 // What the public feed shows of a series.
 export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views"> & { episodes: number; status?: DramaStatus };
 
+/** A series on a member's My list (lib/drama-server.ts myList): the card, when it was added, and how far they got. */
+export type DramaListCard = DramaCard & { addedAt: string; seen: number; done: number; last: number | null };
 export const isGenre = (v: unknown): v is DramaGenre => typeof v === "string" && (DRAMA_GENRES as readonly string[]).includes(v);
 export const isLanguage = (v: unknown): v is DramaLanguage => typeof v === "string" && Object.prototype.hasOwnProperty.call(DRAMA_LANGUAGES, v);
 export const isAssist = (v: unknown): v is DramaAssist => typeof v === "string" && (DRAMA_ASSIST as readonly string[]).includes(v);

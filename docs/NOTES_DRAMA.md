@@ -125,6 +125,17 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
 
 The counts live in `dramaStats/{seriesId}`. They are updated as people watch, unlock and pay (`lib/drama-server.ts`).
 
+## My list and Saved (owner, 3 Dec 2026)
+
+"Both notescube and notesdrama should have saved that favorites and stores in my saved on both the app and notesapp."
+
+- **＋ My list** on a published series (not your own) keeps it: `POST /api/drama { action: "mylist", id, add }` → `setInList`. Signed out, the button opens sign-in.
+- The list is `dramaList/{uid}_{seriesId}` (server only), up to 200 series. `GET /api/drama?id=` says `inList` for a signed-in viewer.
+- `GET /api/drama?list=1` → `myList`: each series with when it was added and how far the member got (from `dramaProgress`). A series unpublished since is left out until it is back.
+- `components/drama/DramaMyList.tsx` shows it two ways:
+  - **NotesDrama:** a My list row above New series, with a progress bar on each poster;
+  - **Saved** (`/saved` on the main site and the app): a NotesDrama section with Remove.
+
 ## The story rule (Nana-developed stories stay on NotesApp)
 
 Owner, 2 Dec 2026: stories co-developed with Nana may not be used outside NotesApp, e.g. uploading the story concept to YouTube Shorts or

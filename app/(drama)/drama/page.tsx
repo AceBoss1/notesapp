@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import DramaFeed from "@/components/drama/DramaFeed";
+import DramaFeed, { DramaMyListRow } from "@/components/drama/DramaFeed";
 
 export const metadata: Metadata = {
   title: { absolute: "NotesDrama" },
@@ -20,6 +20,7 @@ export default function DramaHome() {
         </div>
         <Link href="/drama/studio" className="rounded-full bg-[#9b1b1b] px-5 py-2.5 font-semibold text-white">Create a series</Link>
       </header>
+      <DramaMyListRow />
       <section className="mt-10">
         <h2 className="mb-4 text-lg font-semibold">New series</h2>
         <DramaFeed />

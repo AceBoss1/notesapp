@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, paidUnlock, recordProgress, watchSeries, watchedAd } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, myList, paidUnlock, recordProgress, setInList, watchSeries, watchedAd } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -117,6 +117,23 @@ async function main() {
   assert.deepEqual(an.biggestDrop, { from: 1, to: 2, lost: 1 });
   const ov = await dramaOverview(db, "u_cre", now);
   assert.equal(ov.length, 1); assert.equal(ov[0].people, 2); assert.equal(ov[0].last7[6], 5);
+
+  // ── My list: kept per member, shown with how far they got; also in Saved ──
+  assert.equal((await watchSeries(db, "s1", "u_buy", now)).inList, false);
+  assert.equal((await watchSeries(db, "s1", null, now)).inList, undefined, "nothing for a guest");
+  await rejects(setInList(db, "u_buy", "s1", "yes", now), /add or remove/);
+  await rejects(setInList(db, "u_buy", "nope", true, now), /wasn't found/);
+  assert.deepEqual(await setInList(db, "u_buy", "s1", true, now), { inList: true });
+  assert.deepEqual(await setInList(db, "u_buy", "s1", true, now), { inList: true }, "twice: still once");
+  assert.equal((await watchSeries(db, "s1", "u_buy", now)).inList, true);
+  const ml = await myList(db, "u_buy");
+  assert.deepEqual(ml.map((x) => [x.id, x.seen, x.done, x.last]), [["s1", 2, 1, 2]], "the series with how far they got");
+  assert.deepEqual(await myList(db, "u_ad"), [], "private to each member");
+  await db.collection("dramaSeries").doc("s1").update({ status: "draft" });
+  assert.deepEqual(await myList(db, "u_buy"), [], "unpublished since: kept off the list");
+  await db.collection("dramaSeries").doc("s1").update({ status: "published" });
+  assert.deepEqual(await setInList(db, "u_buy", "s1", false, now), { inList: false });
+  assert.deepEqual(await myList(db, "u_buy"), []);
 
   console.log("DRAMA SERVER OK");
 }

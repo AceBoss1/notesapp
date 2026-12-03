@@ -12,7 +12,7 @@ import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
-  type DramaAssist, type DramaCard, type DramaSeries, type DramaStory,
+  type DramaAssist, type DramaCard, type DramaListCard, type DramaSeries, type DramaStory,
 } from "./drama";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
@@ -343,10 +343,45 @@ export async function videoDone(db: Firestore, uid: string, uploadId: unknown, n
   return { ...s, episodes, cover, updatedAt };
 }
 
+// ── My list (owner, 3 Dec 2026: "both notescube and notesdrama should have saved that favorites and stores in my saved on both the app
+// and notesapp"): series a member keeps to watch, dramaList/{uid}_{seriesId} (server only, private to them). It shows as My list in
+// NotesDrama and in Saved on the main site and the app, each with how far they got.
+const listRef = (db: Firestore, uid: string, id: string) => db.collection("dramaList").doc(`${uid}_${id}`);
+export const DRAMA_LIST_MAX = 200;
+export async function setInList(db: Firestore, uid: string, id: string, add: unknown, now = new Date()): Promise<{ inList: boolean }> {
+  if (typeof add !== "boolean") throw new DramaError(400, "Say whether to add or remove it.");
+  if (!add) { if (/^[\w-]{1,64}$/.test(id)) await listRef(db, uid, id).delete(); return { inList: false }; }
+  const s = await getSeries(db, id, uid);
+  if (s.status !== "published") throw new DramaError(409, "Publish the series first.");
+  const ref = listRef(db, uid, id);
+  if (!(await ref.get()).exists) {
+    const n = (await db.collection("dramaList").where("uid", "==", uid).count().get()).data().count;
+    if (n >= DRAMA_LIST_MAX) throw new DramaError(409, `Your list holds ${DRAMA_LIST_MAX} series. Remove one first.`);
+    await ref.set({ uid, seriesId: id, addedAt: now.toISOString() });
+  }
+  return { inList: true };
+}
+export async function myList(db: Firestore, uid: string): Promise<DramaListCard[]> {
+  const rows = (await db.collection("dramaList").where("uid", "==", uid).limit(DRAMA_LIST_MAX).get()).docs.map((d) => d.data() as { seriesId: string; addedAt: string });
+  if (!rows.length) return [];
+  const [series, progress] = await Promise.all([
+    db.getAll(...rows.map((r) => db.collection(COL).doc(r.seriesId))),
+    db.getAll(...rows.map((r) => progressRef(db, uid, r.seriesId))),
+  ]);
+  const out: DramaListCard[] = [];
+  rows.forEach((r, i) => {
+    const s = read(r.seriesId, series[i].data());
+    if (!s || s.status !== "published") return; // unpublished or deleted since: kept off the list until it's back
+    const p = readProgress(progress[i].data());
+    out.push({ ...toCard(s), addedAt: String(r.addedAt ?? ""), seen: p.seen.length, done: p.done.length, last: p.last });
+  });
+  return out.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+}
+
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
 const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
-export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress };
+export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean };
 export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
   const s = await getSeries(db, id, uid);
   const creator = !!uid && uid === s.ownerUid;
@@ -357,7 +392,8 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
   const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
-  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}) };
+  const inList = uid ? (await listRef(db, uid, id).get()).exists : false;
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}) };
 }
 // One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
 export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {

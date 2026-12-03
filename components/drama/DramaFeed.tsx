@@ -3,8 +3,15 @@ import Link from "next/link";
 import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { DRAMA_LANGUAGES, type DramaCard } from "@/lib/drama";
+import { useAuthUser } from "@/components/jobs/useAuthUser";
+import DramaMyList from "./DramaMyList";
 
 // The NotesDrama feed: published series, newest first, as tall phone cards. Tapping one opens the player (/drama/<id>).
+// Signed in, the member's My list comes first (components/drama/DramaMyList.tsx).
+export function DramaMyListRow() {
+  const user = useAuthUser();
+  return <DramaMyList user={user} variant="drama" />;
+}
 export default function DramaFeed() {
   const href = useDramaHref();
   const [series, setSeries] = useState<DramaCard[] | null>(null);

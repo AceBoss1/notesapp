@@ -4,7 +4,7 @@ import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import {
-  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export const maxDuration = 120;
 // GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
 // GET ?id=<id>&analytics=1[&days=30] → DramaAnalytics, for its creator (lib/drama-server.ts)
 // GET ?analytics=all       → { series: DramaOverviewRow[] } the creator's series side by side
+// GET ?list=1              → { series: DramaListCard[] } the signed-in member's My list, with how far they got (also Saved)
 // POST (Authorization: Bearer <ID token>) { action, … }:
 //   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes, agree } → { series, notice? }
 //           (agree: the NotesDrama story rule, needed whenever Nana helps)
@@ -29,6 +30,7 @@ export const maxDuration = 120;
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
+//   mylist  { id, add: boolean }                         → { inList } add a series to My list, or take it off
 //   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
 //   unlock  { id, episode | part }                       → as GET ?id, plus paid: paid from NotesApp Credit / Bonus Credits
 //   progress { id, episode, done }                       → { progress } an episode started / finished (guests too: plays only)
@@ -65,6 +67,11 @@ export async function GET(req: NextRequest) {
       const user = await who(req);
       if (!user) return NextResponse.json({ error: "Sign in to see your analytics." }, { status: 401, headers: NO_STORE });
       return NextResponse.json({ series: await dramaOverview(db, user.uid) }, { headers: NO_STORE });
+    }
+    if (p.get("list")) {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see your list." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json({ series: await myList(db, user.uid) }, { headers: NO_STORE });
     }
     if (p.get("mine")) {
       const user = await who(req);
@@ -114,6 +121,11 @@ export async function POST(req: NextRequest) {
       }
       case "video-done":
         return NextResponse.json({ series: await videoDone(db, user.uid, body.uploadId) }, { headers: NO_STORE });
+      case "mylist": {
+        const limited = await rateLimit(req, "drama-list", user.uid, 120, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await setInList(db, user.uid, id, body.add), { headers: NO_STORE });
+      }
       case "ad": {
         const limited = await rateLimit(req, "drama-ad", user.uid, 600, 3600);
         if (limited) return limited;
