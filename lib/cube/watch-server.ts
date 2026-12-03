@@ -5,6 +5,7 @@ import { between, ownersOf, snapVideo, toView, type CubeVideoStored } from "./co
 import { cards } from "./feed-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
+import { bumpCube, recordWatch, type CubeSource } from "./analytics-server";
 
 // The watch page and everything a viewer does there (owner, 2 Dec 2026): the video, my state, Up next, views, likes, history (private:
 // PRIVATE BY DESIGN, pausable, clearable), Watch later, and the Library lists.
@@ -68,7 +69,7 @@ async function upNext(db: Firestore, viewer: CubeViewer | null, v: CubeVideoStor
 // expireAt for Firestore's TTL. visitorKey is a salted hash (lib/cube/api.ts visitorKey: the account for a member, IP + browser for a
 // guest, as /api/ads/track does it), so no IP or account id is ever stored. Bots and the creator's own views don't count.
 export async function countView(
-  db: Firestore, viewer: CubeViewer | null, id: string, o: { visitorKey: string; day: string; bot: boolean }, now = new Date(),
+  db: Firestore, viewer: CubeViewer | null, id: string, o: { visitorKey: string; day: string; bot: boolean; source?: CubeSource }, now = new Date(),
 ): Promise<{ counted: boolean }> {
   const { v } = await visibleVideo(db, viewer, id);
   if (!viewCounts({ viewerUid: viewer?.uid ?? null, channelUid: v.channelUid, bot: o.bot }) || v.status !== "ready" || !v.publishedAt) return { counted: false };
@@ -80,6 +81,8 @@ export async function countView(
   const patch: Record<string, unknown> = { views: FieldValue.increment(1), [`viewsByDay.${o.day}`]: FieldValue.increment(1), lastViewedAt: now.toISOString() };
   for (const d of staleViewDays(v.viewsByDay, o.day)) patch[`viewsByDay.${d}`] = FieldValue.delete();
   await db.doc(`cubeVideos/${id}`).update(patch);
+  // The creator's analytics (lib/cube/analytics-server.ts): never fails the view.
+  await bumpCube(db, db, v.channelUid, id, { views: 1, [viewer ? "members" : "guests"]: 1 }, now, o.source ?? "external").catch(() => {});
   return { counted: true };
 }
 
@@ -101,6 +104,8 @@ export async function like(db: Firestore, viewer: CubeViewer, id: string, value:
     if (value === 0) t.delete(lref); else t.set(lref, { uid: viewer.uid, videoId: id, value, at: now.toISOString() });
     if (old !== value) t.update(vref, { likes, dislikes });
     earns = likeEarns(old, value);
+    const dl = (value === 1 ? 1 : 0) - (old === 1 ? 1 : 0);
+    if (dl) bumpCube(t, db, v.channelUid, id, { likes: dl }, now);
     return { likes, like: value as 1 | -1 | 0 };
   });
   // A new like is a reaction: fan points for the creator (lib/fans.ts, 20 a day count; never your own channel).
@@ -114,9 +119,14 @@ export async function like(db: Firestore, viewer: CubeViewer, id: string, value:
 export async function progress(db: Firestore, viewer: CubeViewer, id: string, positionSec: unknown, now = new Date()): Promise<{ ok: true }> {
   const pos = Number(positionSec);
   if (!Number.isFinite(pos) || pos < 0 || pos > CUBE_MAX_SECONDS + 60) throw new CubeError(400, "That isn't a place in the video.");
-  await visibleVideo(db, viewer, id);
-  if ((await db.doc(`cubeHistory/${viewer.uid}`).get()).data()?.paused === true) return { ok: true };
-  await db.doc(`cubeHistory/${viewer.uid}/items/${id}`).set({ videoId: id, watchedAt: now.toISOString(), positionSec: Math.round(pos) });
+  const { v } = await visibleVideo(db, viewer, id);
+  const iref = db.doc(`cubeHistory/${viewer.uid}/items/${id}`);
+  const [h, prev] = await Promise.all([db.doc(`cubeHistory/${viewer.uid}`).get(), iref.get()]);
+  if (h.data()?.paused === true) return { ok: true };
+  // Watch time and retention for the creator's analytics, measured from the last saved place (counts only; never your own video).
+  // Paused history saves no place, so it isn't measured either.
+  if (v.channelUid !== viewer.uid) await recordWatch(db, v, prev.data() as { positionSec?: number; watchedAt?: string } | undefined, pos, now).catch(() => {});
+  await iref.set({ videoId: id, watchedAt: now.toISOString(), positionSec: Math.round(pos) });
   return { ok: true };
 }
 export async function setHistoryPaused(db: Firestore, viewer: CubeViewer, paused: unknown): Promise<{ paused: boolean }> {

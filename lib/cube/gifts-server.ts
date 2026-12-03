@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore, type Transaction } from "firebase-admin/firestore";
+import { bumpCube } from "./analytics-server";
 import { GiftError } from "../gifts-server";
 import { addFanPoints } from "../fans-server";
 import { keptOffLists } from "../young";
@@ -58,6 +59,7 @@ export function writeCubeGift(t: Transaction, db: Firestore, r: CubeGiftRead, g:
     return;
   }
   t.update(db.doc(`cubeVideos/${r.videoId}`), { gifts: FieldValue.increment(g.quantity), giftKobo: FieldValue.increment(g.grossKobo) });
+  bumpCube(t, db, g.toUid, r.videoId, { gifts: g.quantity, giftKobo: g.grossKobo }, new Date(g.at));
   if (!g.anonymous) {
     t.set(db.doc(`cubeGifters/${r.videoId}_${g.fromUid}`), { videoId: r.videoId, fromUid: g.fromUid, kobo: FieldValue.increment(g.grossKobo), count: FieldValue.increment(g.quantity), lastAt: g.at }, { merge: true });
   }

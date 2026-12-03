@@ -198,6 +198,9 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 
 | Setting | Secret | What it does |
 |---|---|---|
+| `LINKEDIN_LIVE_STREAM_URL` | no | LinkedIn Live: the stream address LinkedIn gives your page for a live (rtmps://…), from LinkedIn's live setup (owner, 2 Dec 2026). With LINKEDIN_LIVE_STREAM_KEY, a live can go out to LinkedIn too, through the room recorder (it needs RECORDER_URL and RECORDER_SECRET). Unset: LinkedIn shows as not connected and can't be chosen. |
+| `LINKEDIN_LIVE_STREAM_KEY` | **yes** | LinkedIn Live: the stream key that goes with LINKEDIN_LIVE_STREAM_URL. Never shown anywhere. |
+| `LINKEDIN_LIVE_COMMENTS_TOKEN` | **yes** | LinkedIn Live comments: an access token with comment read access for your page (LinkedIn's Community Management API, r_organization_social), so comments on the LinkedIn live come into the Studio chat marked LinkedIn. Unset: the live still goes out, without LinkedIn comments. |
 | `RECORDER_URL` | no | Address of the room recorder service (services/room-recorder, on Cloud Run: docs/RECORDER.md), like https://room-recorder-xxxx.a.run.app. With RECORDER_SECRET, hosts can switch recording on before a live; without both the switch is hidden. |
 | `RECORDER_SECRET` | **yes** | The secret shared with the room recorder (the same value in its RECORDER_SECRET): signs every request between the app and the recorder and the recorder page's room tokens. Make one with: openssl rand -hex 32. |
 | `REPLAY_TRANSCRIBE` | no | Transcripts for replays: off (the default), nkenne-english or nkenne-swahili (NKENNEAi speech to text, needs NKENNE_API_KEY; only recordings whose sound file is under 25 MB, about an hour and a half). Without it, Share to Journal drafts without a transcript or Nana summary. |

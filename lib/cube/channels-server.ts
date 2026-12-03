@@ -1,4 +1,5 @@
 import { FieldPath, type Firestore } from "firebase-admin/firestore";
+import { bumpCube } from "./analytics-server";
 import type { CubeChannel, CubeVideoView } from "./types";
 import { CUBE_PAGE, CubeError, listable, subscribeRefusal, timeCursor, type CubeViewer } from "./rules";
 import { between, channelFromProfile, ensureChannel, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
@@ -72,12 +73,12 @@ export async function subscribe(
     const [s, c] = await Promise.all([t.get(sref), t.get(cref)]);
     let subscribers = Number(c.data()?.subscribers ?? 0);
     if (!input.subscribed) {
-      if (s.exists) { t.delete(sref); subscribers = Math.max(0, subscribers - 1); if (c.exists) t.update(cref, { subscribers }); }
+      if (s.exists) { t.delete(sref); subscribers = Math.max(0, subscribers - 1); if (c.exists) t.update(cref, { subscribers }); bumpCube(t, db, channel.uid, null, { unsubs: 1 }, now); }
       return { subscribed: false, bell: false, subscribers };
     }
     const bell = typeof input.bell === "boolean" ? input.bell : s.data()?.bell === true;
     t.set(sref, { subscriberUid: viewer.uid, channelUid: channel.uid, at: String(s.data()?.at ?? now.toISOString()), bell });
-    if (!s.exists) { subscribers += 1; t.update(cref, { subscribers }); }
+    if (!s.exists) { subscribers += 1; t.update(cref, { subscribers }); bumpCube(t, db, channel.uid, null, { subs: 1 }, now); }
     return { subscribed: true, bell, subscribers };
   });
 }

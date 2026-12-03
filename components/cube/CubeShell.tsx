@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { noteCubePage } from "@/lib/cube/nav-ref";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
@@ -63,6 +64,7 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
 
   useEffect(() => { try { setCollapsed(localStorage.getItem(RAIL_KEY) === "1"); } catch { /* private mode: open rail */ } }, []);
   useEffect(() => { setDrawer(false); setPhoneSearch(false); }, [path, tab, list]);
+  useEffect(() => { noteCubePage(window.location.href); }, [raw, tab, list, q]);
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };

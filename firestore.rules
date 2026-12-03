@@ -1760,6 +1760,9 @@ service cloud.firestore {
       match /{sub=**} { allow read, write: if false; }
     }
     match /cubeViews/{id} { allow read, write: if false; }
+    // Creator analytics (lib/cube/analytics-server.ts): counts only, server-written, read through /api/cube/studio/analytics.
+    match /cubeStats/{id} { allow read, write: if false; }
+    match /cubeVideoStats/{id} { allow read, write: if false; }
     // A video's top gifters (lib/cube/gifts-server.ts, written with the gift's payment): through /api/cube only.
     match /cubeGifters/{id} { allow read, write: if false; }
 

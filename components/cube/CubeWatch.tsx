@@ -1,5 +1,6 @@
 "use client";
 
+import { cubeReferrer } from "@/lib/cube/nav-ref";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
@@ -49,7 +50,7 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const reportView = useCallback(() => {
     if (viewed.current) return;
     viewed.current = true;
-    cubeApi(`/api/cube/videos/${encodeURIComponent(id)}/view`, { method: "POST", body: {} }).catch(() => { /* a missed view never bothers the viewer */ });
+    cubeApi(`/api/cube/videos/${encodeURIComponent(id)}/view`, { method: "POST", body: { ref: cubeReferrer() } }).catch(() => { /* a missed view never bothers the viewer */ });
   }, [id]);
 
   const historyOn = !!user && !data?.me?.historyPaused;

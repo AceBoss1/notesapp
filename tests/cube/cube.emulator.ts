@@ -15,6 +15,7 @@ import { feed, search } from "../../lib/cube/feed-server";
 import { clearHistory, countView, library, like, progress, setHistoryPaused, watch, watchLater } from "../../lib/cube/watch-server";
 import { addComment, listComments } from "../../lib/cube/comments-server";
 import { getChannel, mySubscriptions, subscribe } from "../../lib/cube/channels-server";
+import { cubeAnalytics, trafficSource, watchDelta } from "../../lib/cube/analytics-server";
 import { GET as feedRoute } from "../../app/api/cube/feed/route";
 import { POST as uploadRoute } from "../../app/api/cube/studio/upload/route";
 import { GET as watchRoute } from "../../app/api/cube/videos/[id]/route";
@@ -409,6 +410,61 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await rejects(watch(db, V.alice, up.videoId), 404);
   assert.ok(!ids((await studio(db, V.alice, deps(), now)).videos).includes(up.videoId));
   assert.ok(!ids((await mySubscriptions(db, V.bob)).videos).includes(up.videoId));
+
+  // ── 10. Analytics (owner, 3 Dec 2026): counts kept as things happen, read back in the studio ──
+  // Sources from the page that sent the viewer: NotesCube's own pages by path (with or without /cube), anything else is outside.
+  assert.equal(trafficSource("https://cube.notesapp.test/search?q=x", "cube.notesapp.test"), "search");
+  assert.equal(trafficSource("https://cube.notesapp.test/?tab=trending", "cube.notesapp.test"), "trending");
+  assert.equal(trafficSource("https://notesapp.test/cube/watch/abc", "notesapp.test"), "upnext");
+  assert.equal(trafficSource("https://notesapp.test/cube/channel/alice", "notesapp.test"), "channel");
+  assert.equal(trafficSource("https://x.com/post/1", "notesapp.test"), "external");
+  assert.equal(trafficSource("", "notesapp.test"), "external");
+  // Watch time is the stretch since the last saved place (2 minutes at most); retention, each new 5% passed.
+  assert.deepEqual(watchDelta(undefined, 30, 200, now), { sec: 30, buckets: [0, 1, 2, 3] });
+  assert.deepEqual(watchDelta({ positionSec: 30, watchedAt: now.toISOString() }, 60, 200, now), { sec: 30, buckets: [4, 5, 6] });
+  assert.equal(watchDelta({ positionSec: 0, watchedAt: now.toISOString() }, 1000, 2000, now).sec, 120, "a jump isn't watching");
+  assert.deepEqual(watchDelta({ positionSec: 60, watchedAt: now.toISOString() }, 20, 200, now), { sec: 0, buckets: [] }, "going back adds nothing");
+  assert.deepEqual(watchDelta({ positionSec: 150, watchedAt: new Date(now.getTime() - 7 * 3_600_000).toISOString() }, 10, 200, now).buckets, [0, 1], "a sitting hours ago starts afresh");
+
+  await seed("ana1", { channelUid: "alice", title: "Analytics one", durationSec: 200 });
+  const at = (s: number) => new Date(now.getTime() + s * 1000);
+  const before = await cubeAnalytics(db, V.alice, { days: 7 }, now);
+  await countView(db, null, "ana1", { visitorKey: "g1", day: today, bot: false, source: "search" }, now);
+  await countView(db, V.bob, "ana1", { visitorKey: "bobKey", day: today, bot: false, source: "home" }, now);
+  await countView(db, V.carol, "ana1", { visitorKey: "carolKey", day: today, bot: false, source: "home" }, now);
+  await countView(db, V.alice, "ana1", { visitorKey: "aliceKey", day: today, bot: false, source: "home" }, now);
+  await progress(db, V.bob, "ana1", 30, at(30));
+  await progress(db, V.bob, "ana1", 60, at(60));
+  await progress(db, V.bob, "ana1", 200, at(90));
+  await progress(db, V.carol, "ana1", 50, at(50));
+  await progress(db, V.alice, "ana1", 200, at(200));
+  await like(db, V.carol, "ana1", 1, now);
+  await like(db, V.carol, "ana1", 1, now);
+  await addComment(db, V.carol, "ana1", { text: "Clear and useful" }, now);
+  await subscribe(db, V.carol, "alice", { subscribed: true }, now);
+  await subscribe(db, V.carol, "alice", { subscribed: false }, now);
+
+  const a = await cubeAnalytics(db, V.alice, { days: 7, video: "ana1" }, now);
+  const v = a.video!;
+  assert.equal(v.views, 3, "the creator's own view doesn't count");
+  assert.equal(v.watchMin, 3.8, "bob 30+30+120 s, carol 50 s; alice's own watching isn't counted");
+  assert.equal(v.likes, 1);
+  assert.equal(v.comments, 1);
+  assert.deepEqual(v.retention.slice(0, 8), [100, 100, 100, 100, 100, 100, 50, 50]);
+  assert.equal(v.retention[19], 50, "bob reached the end");
+  assert.deepEqual(v.sources.map((s) => [s.source, s.views]), [["home", 2], ["search", 1]]);
+  assert.equal(a.totals.views - before.totals.views, 3);
+  assert.equal(a.totals.guests - before.totals.guests, 1);
+  assert.equal(a.totals.members - before.totals.members, 2);
+  assert.equal(a.totals.subsGained - before.totals.subsGained, 1);
+  assert.equal(a.totals.subsLost - before.totals.subsLost, 1);
+  assert.equal(a.period.days, 7);
+  assert.equal(a.days.length, 7);
+  assert.equal(a.days[6].day, today);
+  assert.ok(a.top.some((r) => r.id === "ana1" && r.views === 3 && r.avgSec === 76));
+  await assert.rejects(cubeAnalytics(db, V.bob, { video: "ana1" }, now), (e: Error & { status?: number }) => e.status === 404, "someone else's video");
+  assert.equal((await cubeAnalytics(db, V.bob, {}, now)).totals.views, 0, "your own channel only");
+  assert.equal((await cubeAnalytics(db, V.alice, { days: 3 }, now)).period.days, 28, "unknown periods fall back to 28 days");
 
   console.log("CUBE SERVER OK");
   process.exit(0);

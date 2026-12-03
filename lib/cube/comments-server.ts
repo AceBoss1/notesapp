@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { bumpCube } from "./analytics-server";
 import { gateContent } from "../content-checks-server";
 import type { CubeComment } from "./types";
 import { CUBE_COMMENTS_PAGE, CubeError, cleanComment, commentRefusal, commentsShown, cubeWatchHref, timeCursor, type CubeViewer } from "./rules";
@@ -68,6 +69,7 @@ export async function addComment(db: Firestore, viewer: CubeViewer, id: string, 
   await gateContent(db, { uid: viewer.uid, kind: "cube_comment", label: text, text, path: ref.path, restore: { set: comment }, takedown: { update: { removed: true } }, where: { href } });
   await ref.set(comment);
   await db.doc(`cubeVideos/${id}`).update({ comments: FieldValue.increment(1) });
+  if (viewer.uid !== v.channelUid) await bumpCube(db, db, v.channelUid, id, { comments: 1 }, now).catch(() => {});
   // A comment on a creator's video earns fan points with them (lib/fans.ts, 10 a day count; not on your own channel).
   await cubeFanPoints(db, v.channelUid, viewer.uid, "comment", now);
   const actor = { username: comment.username, name: comment.name, avatar: comment.avatar };

@@ -76,7 +76,8 @@ export default function CubeStudio() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[22px] font-bold text-white">Studio</h1>
         {data?.channel && <Link href={cubeHref.channel(data.channel.username)} className="cube-focus rounded text-[13px] text-[#e8c77d] hover:underline">View your channel</Link>}
-        <CubeGoLive className="ml-auto" />
+        <Link href="/cube/studio/analytics" className="cube-focus ml-auto rounded text-[13px] text-[#e8c77d] hover:underline">Analytics</Link>
+        <CubeGoLive />
         <Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon"><CubeIcon name="upload" size={18} /> Upload</Link>
       </div>
 
