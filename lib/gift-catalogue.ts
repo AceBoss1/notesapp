@@ -289,8 +289,9 @@ export const giftRange = (s: GiftSettings = GIFT_SETTINGS) => {
 export const giftNaira = naira;
 
 // ── Gifting everywhere (owner, 4 Nov 2026; docs/LIVE_ECONOMY.md phase 2) ─────────────────────────────────────────────────────────
-// Who a gift is for and where it was sent, kept on gifts/{ref} for the receiver's list and the analytics.
-export const GIFT_CONTEXTS = ["profile", "post", "live", "comment", "review", "media", "replay"] as const;
+// Who a gift is for and where it was sent, kept on gifts/{ref} for the receiver's list and the analytics. "cube": NotesCube, a channel or
+// (with cubeVideoId) a video; a NotesCube comment is "comment" with cubeVideoId and cubeCommentId (lib/cube/gifts.ts).
+export const GIFT_CONTEXTS = ["profile", "post", "live", "comment", "review", "media", "replay", "cube"] as const;
 export type GiftContext = (typeof GIFT_CONTEXTS)[number];
 export const isGiftContext = (v: unknown): v is GiftContext => typeof v === "string" && (GIFT_CONTEXTS as readonly string[]).includes(v);
 export const GIFT_TO_KINDS = ["creator", "host", "speaker", "commenter", "replayHost"] as const;

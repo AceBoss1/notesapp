@@ -526,7 +526,7 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
     return true;
   });
   // A first view of a post with a NotesApp Sounds song is one play of it (the artist's analytics and royalty).
-  if (fresh && p.songId) await countPlay(db, p.songId, "media", 1, now);
+  if (fresh && p.songId) await countPlay(db, p.songId, "media", 1, now); // `now`: the month the play counts towards (tests pass a fixed date)
 }
 
 // ── Reactions (owner, 5 Nov 2026: on a song's page and the full-screen viewer) ────────────────────────────────────────────────

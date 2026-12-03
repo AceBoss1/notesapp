@@ -2079,3 +2079,36 @@ test("Notes Arcade tournaments are server-only, reads too: the seed and every tr
     }
   }
 });
+
+// Comments live in cubeComments, not comments: the open collection-group rule for journals' comments (match /{path=**}/comments) would
+// otherwise let any browser read comments on private, 18+ or teen videos.
+test("NotesCube is server-only, reads too: channels, videos, comments, subscriptions, likes, history, Watch later and view keys go through /api/cube", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "cubeChannels/alice"), { uid: "alice", username: "alice", name: "Alice", subscribers: 3, videos: 1 });
+    await setDoc(doc(d, "cubeVideos/v1"), { id: "v1", channelUid: "alice", title: "Hello", visibility: "public", status: "ready", views: 1, likes: 0, dislikes: 2 });
+    await setDoc(doc(d, "cubeVideos/v1/cubeComments/c1"), { id: "c1", uid: "bob", text: "nice" });
+    await setDoc(doc(d, "cubeSubs/bob_alice"), { subscriberUid: "bob", channelUid: "alice", bell: true });
+    await setDoc(doc(d, "cubeLikes/bob_v1"), { uid: "bob", videoId: "v1", value: 1 });
+    await setDoc(doc(d, "cubeHistory/bob"), { paused: false });
+    await setDoc(doc(d, "cubeHistory/bob/items/v1"), { videoId: "v1", positionSec: 30 });
+    await setDoc(doc(d, "cubeWatchLater/bob/items/v1"), { videoId: "v1" });
+    await setDoc(doc(d, "cubeViews/v1_abc_20261202"), { videoId: "v1" });
+    await setDoc(doc(d, "cubeGifters/v1_bob"), { videoId: "v1", fromUid: "bob", kobo: 50000, count: 1 });
+  });
+  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
+  for (const db of [as("alice"), as("bob"), as("boss", { admin: true }), anon()]) {
+    for (const p of paths) {
+      await assertFails(getDoc(doc(db, p)));
+      await assertFails(setDoc(doc(db, p), { views: 1000000 }));
+      await assertFails(deleteDoc(doc(db, p)));
+    }
+    await assertFails(getDocs(query(collection(db, "cubeVideos"), where("visibility", "==", "public"))));
+    await assertFails(getDocs(collection(db, "cubeVideos/v1/cubeComments")));
+    await assertFails(getDocs(collection(db, "cubeHistory/bob/items")));
+  }
+  // Not even the owner: Alice can't bump her own counters or publish by hand; Bob can't read or rewrite his own history from a browser.
+  await assertFails(updateDoc(doc(as("alice"), "cubeVideos/v1"), { views: 999 }));
+  await assertFails(addDoc(collection(as("bob"), "cubeVideos/v1/cubeComments"), { uid: "bob", text: "sneaky" }));
+  await assertFails(setDoc(doc(as("bob"), "cubeHistory/bob/items/v2"), { videoId: "v2" }));
+});

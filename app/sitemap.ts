@@ -6,7 +6,7 @@ import { NOTESAPP_POSTS } from "@/lib/notesapp-posts";
 import { SITE } from "@/lib/site";
 import { getAcademy } from "@/lib/courses-server";
 import { ACADEMY_LIVE } from "@/lib/courses";
-import { PREP_URL } from "@/lib/host";
+import { CUBE_URL, PREP_URL } from "@/lib/host";
 import { EXAM_IDS } from "@/lib/exam-prep";
 import { ARCADE_GAMES } from "@/lib/arcade/catalogue";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -57,6 +57,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/arcade`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/arcade/partners`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${SITE.url}/arcade/tournaments`, changeFrequency: "daily", priority: 0.5 },
+    // NotesCube, #NotesApp's own video platform (owner, 2 Dec 2026), at its own address like Exam Prep (owner: "NotesCube should stand
+    // alone like arcade and life, it should be cube.naapp.tech").
+    { url: `${CUBE_URL}/`, changeFrequency: "daily", priority: 0.5 },
     ...ARCADE_GAMES.map((g) => ({ url: `${SITE.url}${g.path}`, changeFrequency: "monthly" as const, priority: 0.4 })),
     { url: `${SITE.url}/advertise`, changeFrequency: "monthly", priority: 0.5 },
 

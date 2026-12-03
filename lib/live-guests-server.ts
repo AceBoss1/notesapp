@@ -1,4 +1,5 @@
 import { createHmac } from "crypto";
+import { showsSources } from "./live-destinations";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { setting } from "@/lib/config";
 import { CommunityError } from "./community-server";
@@ -80,7 +81,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
       video: r.videoOn?.[u] ? `${u}@${r.videoOn[u]}` : null,
     }));
     const snap = await ref.collection("chat").orderBy("at", "desc").limit(60).get();
-    chat = guestChat(snap.docs.reverse().map((d) => ({ id: d.id, m: d.data() as RoomChat & { teen?: boolean } })));
+    chat = guestChat(snap.docs.reverse().map((d) => ({ id: d.id, m: d.data() as RoomChat & { teen?: boolean } })), showsSources(r.profile));
   }
   const v: GuestView = {
     id: key, status: r.status, title: r.title, poster: r.poster ?? "", host, no,

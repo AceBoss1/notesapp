@@ -59,6 +59,9 @@ const m = (n: number, teen = false) => ({ id: `m${n}`, m: { from: `u${n}`, name:
 assert.deepEqual(guestChat([m(1), m(2, true), m(3)]).map((x) => x.id), ["m1", "m3"]);
 assert.ok(!("from" in guestChat([m(1)])[0]), "no account ids are shown to guests");
 assert.equal(guestChat(Array.from({ length: 60 }, (_, i) => m(i))).length, 40);
+// A live sent out to NotesCube or LinkedIn: guests see where each message was typed too, as members do.
+assert.equal(guestChat([m(1)])[0].src, undefined, "a #NotesApp-only live has no marks");
+assert.deepEqual(guestChat([{ id: "a", m: { ...m(1).m, src: "cube" } }, { id: "b", m: { ...m(2).m, src: "linkedin" } }, m(3)], true).map((x) => x.src), ["cube", "linkedin", "notesapp"]);
 
 // ── The link preview ──
 assert.deepEqual(livePreview({ title: "Pricing", hostName: "Ada Obi", status: "live", profile: live().profile }, true), { title: "Ada Obi is live: Pricing", description: "Watch on #NotesApp. No account needed to watch." });

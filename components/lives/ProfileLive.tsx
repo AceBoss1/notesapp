@@ -41,6 +41,14 @@ export function GoLiveNow() {
   const [record, setRecord] = useState(false);
   const [guests, setGuests] = useState(true);
   const [poster, setPoster] = useState<{ source: PosterSource; url?: string; preview?: string }>({ source: "profile" });
+  // Where it goes out (docs/CUBE_LIVE.md): #NotesApp always; NotesCube (ticked when you came from the NotesCube Studio, ?to=cube);
+  // LinkedIn only once it's connected (the server says; it is never shown as connected before that).
+  const [toCube, setToCube] = useState(false);
+  const [toLinkedIn, setToLinkedIn] = useState(false);
+  const [linkedinPost, setLinkedinPost] = useState("");
+  const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("to") === "cube") setToCube(true); }, []);
+  useEffect(() => { capi<{ linkedin: { stream: boolean; comments: boolean } }>("/api/lives?destinations=1").then((r) => setLi(r.linkedin)).catch(() => setLi({ stream: false, comments: false })); }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [room, setRoom] = useState<string | null>(null);
@@ -48,7 +56,10 @@ export function GoLiveNow() {
   const start = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await capi<{ id: string }>("/api/lives", { action: "go_live", title, audience, stageMode, notify, gifts, record, guests, poster: { source: poster.source, url: poster.url } });
+      const r = await capi<{ id: string }>("/api/lives", {
+        action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
+        destinations: { cube: toCube, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}),
+      });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
     finally { setBusy(false); }
@@ -64,12 +75,30 @@ export function GoLiveNow() {
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
         {PROFILE_LIVE_AUDIENCES.map((a) => (
-          <button key={a} type="button" role="radio" aria-checked={audience === a} onClick={() => setAudience(a)}
+          <button key={a} type="button" role="radio" aria-checked={audience === a} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}
       </div>
       <div className="mt-4 rounded-xl bg-ink p-3 text-white"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
       <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>
+      <div className="mt-4 rounded-xl border border-rule p-3" role="group" aria-labelledby="golive-where">
+        <p id="golive-where" className="text-xs font-bold text-ink">Where it goes out</p>
+        <p className="mt-0.5 text-xs text-slate">Comments from every place come into one chat, each marked with where it came from.</p>
+        <label className="mt-2 flex items-center gap-2.5 text-sm text-ink"><input type="checkbox" checked disabled className="h-4 w-4 accent-crimson" /> <b>#NotesApp</b> <span className="text-xs text-slate">always</span></label>
+        <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
+          <input type="checkbox" checked={toCube} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
+          <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
+        </label>
+        <label className={`mt-1.5 flex items-start gap-2.5 text-sm ${li?.stream ? "text-ink" : "text-slate"}`}>
+          <input type="checkbox" checked={toLinkedIn} disabled={!li?.stream} onChange={(e) => setToLinkedIn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="linkedin" />
+          <span><b>LinkedIn</b>{" "}
+            {li === null ? <span className="text-xs">Checking…</span>
+              : !li.stream ? <span className="block text-xs" data-linkedin="off">Not connected. LinkedIn Live switches on once #NotesApp has LinkedIn&apos;s stream key and comment access.</span>
+              : <span className="block text-xs text-slate">Goes out to your LinkedIn page&apos;s live. A LinkedIn live is always recorded (the recorder is what sends it).{li.comments ? " Paste the LinkedIn live's post link to bring its comments in." : " LinkedIn comments aren't connected yet, so they won't show here."}</span>}
+          </span>
+        </label>
+        {toLinkedIn && li?.comments && <input value={linkedinPost} onChange={(e) => setLinkedinPost(e.target.value)} placeholder="LinkedIn live post link (linkedin.com/feed/update/urn:li:…)" aria-label="LinkedIn live post link" className="mt-2 w-full rounded-xl border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson" />}
+      </div>
       <div className="mt-3">
         <Toggle label="🔔 Tell my followers" on={notify} set={setNotify} />
         <Toggle label="🎁 Gifts" on={gifts} set={setGifts} />
@@ -107,6 +136,10 @@ export function Summary({ id }: { id: string }) {
       {s.recorded && (
         <div className="card mt-3 p-4 text-sm"><b>Replay</b><p className="mt-1 text-slate">Recorded. Publish it to your Media (Lives &amp; replays), or keep it private.</p>
           <div className="mt-3 flex flex-wrap gap-2"><Link href="/profile/media?tab=live" className="btn-primary !px-4 !py-2 text-sm">Publish replay</Link><Link href="/lives/start" className="btn-ghost !px-4 !py-2 text-sm">Keep private</Link></div></div>
+      )}
+      {s.cubeVideoId && (
+        <div className="card mt-3 p-4 text-sm"><b>On NotesCube</b><p className="mt-1 text-slate">Your replay is saved as a private video in your NotesCube studio. Add a thumbnail and publish it when you&apos;re ready.</p>
+          <a href={`/cube/studio/videos/${encodeURIComponent(s.cubeVideoId)}`} className="btn-primary mt-3 inline-block !px-4 !py-2 text-sm">Open in NotesCube studio</a></div>
       )}
       {s.giftKobo > 0 && <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-ink">Gifts reach your earnings with the usual hold.{s.topGifters.length ? ` Top gifters: ${s.topGifters.map((g) => `${g.name} (${formatNaira(g.kobo)})`).join(", ")}.` : ""}</p>}
       <Link href={`/u/${s.hostUsername}`} className="btn-ghost mt-4 block w-full text-center">Back to my profile</Link>

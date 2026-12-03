@@ -123,6 +123,7 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   assert.ok(start.signed, "the start call is signed");
   assert.equal(start.body.rid, rid); assert.equal(start.body.roomId, room.id); assert.equal(start.body.maxSeconds, 4 * 3600); assert.equal(start.body.chunkSeconds, 10);
   assert.match(String(start.body.uploadUrl), /\/api\/rooms\/recorder$/);
+  assert.equal(start.body.mp3, undefined, "an MP3 is only made for a live sent to NotesCube");
   const token = new URL(String(start.body.pageUrl)).searchParams.get("token")!;
   assert.match(String(start.body.pageUrl), new RegExp(`/rooms/record/${room.id}\\?token=`));
   assert.deepEqual((await R.liveRooms(db, "l1", c.id)).find((x) => x.id === room.id)?.recorded, true, "the Rooms card says it's recorded");
@@ -179,6 +180,7 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   assert.deepEqual(await S.ingestChunk(db, rid, "stage", 2, bytes(3 * MiB, 2), deps), { ok: true, duplicate: true, parts: 1 });
   await S.ingestChunk(db, rid, "stage", 3, bytes(1024, 3), deps);
   await S.ingestChunk(db, rid, "audio", 1, bytes(100 * 1024, 4), deps);
+  await S.ingestChunk(db, rid, "mp3", 1, bytes(50 * 1024, 5), deps);
   await fails(S.ingestChunk(db, rid, "stage", 4, bytes(4 * MiB + 1), deps), 413);
   await fails(S.ingestChunk(db, rid, "video", 4, bytes(10), deps), 400);
   await fails(S.ingestChunk(db, rid, "stage", 4, bytes(10), deps, new Date(t0.getTime() + 5 * 3600_000)), 413, /longest/);
@@ -197,6 +199,8 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   rec = await recDoc(rid);
   assert.equal(rec.status, "ready"); assert.equal(rec.seconds, 1800);
   assert.equal(objects.get(rec.files.stage!.key)!.byteLength, 6 * MiB + 1024, "the whole stage file, in order");
+  assert.equal(rec.files.mp3!.type, "audio/mpeg"); assert.match(rec.files.mp3!.key, /\/audio\.mp3$/);
+  assert.equal(objects.get(rec.files.mp3!.key)!.byteLength, 50 * 1024, "the recorder's MP3 is kept as its own file");
   assert.equal(objects.get(rec.files.stage!.key)![3 * MiB], 2); assert.equal(objects.get(rec.files.stage!.key)![6 * MiB], 3);
   assert.equal(objects.get(rec.files.audio!.key)!.byteLength, 100 * 1024);
   assert.equal([...objects.keys()].filter((k) => k.includes("/pending/")).length, 0);

@@ -78,8 +78,11 @@ export const shouldRecord = (o: { asked: boolean; s: RecordingSettings; recorder
   o.recorderReady && o.relay && (o.s.forceRecord > 0 || (o.asked && o.planAllows));
 
 // ── The recording (roomRecordings/{rid}, server-only) ──
-export type RecordingFileKind = "stage" | "audio"; // stage: the picture (host video, or the poster / title card) with the mixed sound; audio: sound only
-export const RECORDING_FILES: RecordingFileKind[] = ["stage", "audio"];
+// stage: the picture (host video, or the poster / title card) with the mixed sound; audio: sound only (WebM/Opus); mp3: the same sound as
+// MP3, made by the recorder's ffmpeg while it records, only for a live sent to NotesCube (owner, 3 Dec 2026: "convert voice on older
+// iPhones to MP3"), so a voice-only replay saved as NotesCube audio plays on every phone, older iPhones included.
+export type RecordingFileKind = "stage" | "audio" | "mp3";
+export const RECORDING_FILES: RecordingFileKind[] = ["stage", "audio", "mp3"];
 export type RecordingPart = { n: number; etag: string; size: number };
 export type RecordingPending = { seq: number; size: number; key: string };
 export type RecordingFile = { key: string; type: string; uploadId: string; parts: RecordingPart[]; pending: RecordingPending[]; lastSeq: number; size: number; done: boolean };
@@ -102,6 +105,9 @@ export type RecordingDoc = {
   // A member's paid live (lib/live-tickets.ts): which one, and whether the host chose "safety only" (kept for review, never a replay).
   // Its replay's "community" audience means the live's ticket holders (it has no community).
   liveEventId?: string; safetyOnly?: boolean;
+  // A live sent out to NotesCube (room.profile.cube): the private NotesCube video its replay was saved as (lib/live-recording-server.ts
+  // replayToCube), so it is made once.
+  cubeVideoId?: string;
 };
 
 export const DAY_MS = 86_400_000;

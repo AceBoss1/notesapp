@@ -14,12 +14,13 @@ import { useSavedJournals } from "@/lib/saved-journals-client";
 import { getNoteById, type NoteWithComputed } from "@/lib/firestore-notes";
 import KeptMessages from "@/components/messages/KeptMessages";
 import DramaMyList from "@/components/drama/DramaMyList";
+import SavedCube from "@/components/saved/SavedCube";
 import CourseCard, { courseCardOf } from "@/components/CourseCard";
 import { useSavedCourses } from "@/lib/course-social-client";
 import { useAcademy } from "@/lib/courses-client";
 
 // What the member saved: journals (the bookmark in the feed), courses (the bookmark on a course), NotesDrama's My list
-// (components/drama/DramaMyList.tsx), messages kept from chats and store
+// (components/drama/DramaMyList.tsx), NotesCube's Watch later (components/saved/SavedCube.tsx), messages kept from chats and store
 // items (the heart on an item). They appear in the order
 // they load.
 export default function SavedItemsClient() {
@@ -68,6 +69,7 @@ export default function SavedItemsClient() {
         </section>
       )}
       {user && <DramaMyList user={user} variant="saved" />}
+      {user && <SavedCube user={user} />}
       {user && <KeptMessages user={user} />}
       <h2 className="mt-10 font-display text-2xl text-ink">Store items</h2>
       <p className="mt-1 text-sm text-slate">Items you saved with the ♥ in any store. Tap the heart again to remove one.</p>

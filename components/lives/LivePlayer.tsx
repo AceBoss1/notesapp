@@ -1,5 +1,7 @@
 "use client";
 
+import type { ChatSource } from "@/lib/live-destinations";
+import SourceMark from "./SourceMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -13,7 +15,8 @@ import { useGoLive } from "./useGoLive";
 // AudioRoom.tsx RoomScreen draws this for viewers when it runs inside the feed (skin "feed"), and components/lives/GuestLive.tsx draws it
 // for people watching without an account. The feed that swipes between lives is components/lives/LiveFeed.tsx.
 
-export type PlayerLine = { id: string; name: string; text: string; ev?: string };
+// src: where it was typed, shown only in a live that goes out to more than #NotesApp (lib/live-destinations.ts).
+export type PlayerLine = { id: string; name: string; text: string; ev?: string; src?: ChatSource };
 export type PlayerPerson = { key: string; name: string; avatar: string; badge?: string };
 export type PlayerMore = { label: string; onClick?: () => void; href?: string; pressed?: boolean };
 export type PlayerComment =
@@ -272,7 +275,7 @@ export default function LivePlayer({
                     </span>
                   ) : (
                     <span className="inline-block max-w-full break-words rounded-2xl bg-black/30 px-2.5 py-1 text-[13.5px] leading-snug">
-                      <b className="mr-1 font-ui text-white/70">{m.name}</b>{m.text}
+                      {m.src && <SourceMark src={m.src} className="mr-1" />}<b className="mr-1 font-ui text-white/70">{m.name}</b>{m.text}
                     </span>
                   )}
                 </li>

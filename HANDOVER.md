@@ -1519,6 +1519,27 @@ All of these are on the team hub board with departments and dates (`lib/team-see
     `mayWatchProfileLive`); discount targets `meeting`, `ticket`, `invite_pack`; packs earn referrals. Cron jobs: eventAnnouncements, meetingReminders, inviteJobs. New pages: /events (Discover),
     /events/new, /events/calendar/<u>, /meetings/new, /meetings/<id>; /booking and /pricing#events rewritten. Tests: test:events-discover,
     test:events-discover-server, rules. Deploy rules and indexes.
+173. **NotesCube, our own long-form video platform (v0.211.0; owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not
+    youtube shorts yet)", then "NotesCube should stand alone like arcade and life, it should be cube.naapp.tech"):** contract in
+    `lib/cube/types.ts`; pure rules `lib/cube/rules.ts`; server `lib/cube/*-server.ts` (core, studio, feed, watch, comments, channels);
+    18 routes under `app/api/cube/**`; pages `app/(cube)/cube/**` with `components/cube/**` (CubeShell, Home, Watch, Channel, Lists,
+    Studio, Upload, EditVideo). Videos on Cloudflare Stream (`createCubeUpload` in `lib/stream.ts`: form post up to 200 MB, tus above,
+    resumed in 50 MB pieces by `lib/cube/client.ts`). Firestore `cube*` collections are server-only (comments live in `cubeComments`, not
+    `comments`, so the journals' open `comments` rule never reaches them). Its own address: `HostRole` "cube" (`lib/host.ts`), middleware
+    serves short paths on cube.<domain> (/watch/x, /@handle, /studio…), sends the main site's and the app's /cube… there (308) and turns
+    /cube/… on the cube host into the short path. Brand set in `public/images/brand/notescube-*` (icons 32/48/192/512, maskable, apple,
+    wordmark lockups). Tests: test:cube, test:cube-ui, test:cube-server, rules. **Deploy rules and indexes** (incl. the TTL on
+    `cubeViews.expireAt`); add cube.naapp.tech and cube.notesapp.name.ng to Vercel and to Firebase Auth's authorised domains. Still to
+    do: deleting an account doesn't remove its NotesCube data; private and 18+ videos use public Stream playback (signed playback next);
+    no Stream webhooks (status refreshes when the studio or publish asks); comment likes are shown but not clickable.
+    Added on the same branch before merging: gifts and fans (`lib/cube/gifts*.ts`, `components/cube/CubeGift.tsx`, `CubeFans.tsx`;
+    context "cube" in the gift flow, `checkCubeGift` at checkout, `cubeGifters`; fan points via `addFanPoints`), NotesCube Live
+    through Notes Live Studio (outputs #NotesApp / NotesCube / LinkedIn, chat messages tagged by source, Live now, replays as
+    private NotesCube videos; LinkedIn stays off until its stream key and Live Events API access are set), creator analytics
+    (`lib/cube/analytics-server.ts`, `cubeStats`, `cubeVideoStats`), a NotesCube tab in Explore, audio uploads and audio-only lives,
+    and Watch later in Saved. Tests: also test:cube-fans-server and the live suites. **Vercel:** `vercel.json` has `"main": false`
+    under `git.deploymentEnabled` (owner, 3 Dec 2026: "merge, but make sure it only push to GitHub not vercel for now"), so pushes
+    to main don't deploy. Remove that line to deploy again.
 
 
 ## 3. How the work is done (please keep these)

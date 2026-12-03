@@ -1,0 +1,156 @@
+// NotesCube: #NotesApp's own long-form video platform (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube
+// shorts yet)"). Brand: the NotesCube logo (public/images/brand/notescube-logo.webp, icon notescube-icon-*.png), maroon square, white
+// bow-tie mark, black and gold African pattern; tagline "PREMIUM · PRIVATE BY DESIGN · AFRICAN TECH". Served at /cube and cube.<domain>.
+//
+// This file is the shared contract between the server (lib/cube/*-server.ts, app/api/cube/**) and the pages (app/(cube)/**). Pure types
+// and small constants only. Videos are hosted on Cloudflare Stream like Media videos (lib/stream.ts); a member's NotesCube channel is
+// their #NotesApp account (one account, one channel; organisations too).
+//
+// Firestore (all server-written; firestore.rules deny client writes):
+//   cubeChannels/{uid}                 CubeChannel
+//   cubeVideos/{videoId}               CubeVideoDoc
+//   cubeVideos/{videoId}/cubeComments/{id} CubeComment   (not "comments": firestore.rules lets anyone read every subcollection named
+//                                                         comments, for journals' collection-group queries; server side only, the API is unchanged)
+//   cubeSubs/{subscriberUid}_{channelUid}   { subscriberUid, channelUid, at, bell }
+//   cubeLikes/{uid}_{videoId}               { uid, videoId, value: 1 | -1, at }
+//   cubeHistory/{uid}/items/{videoId}       { videoId, watchedAt, positionSec }   private to the member (PRIVATE BY DESIGN)
+//   cubeWatchLater/{uid}/items/{videoId}    { videoId, addedAt }
+//   cubeViews/{videoId}_{visitorKey}_{day}  view dedupe (salted visitor hash, like ads), never an IP
+//   cubeGifters/{videoId}_{fromUid}         one sender's gifts on one video (kobo, count): the video's top gifters; anonymous gifts
+//                                           only add to the video's count (lib/cube/gifts-server.ts, written in fulfillPayment)
+//
+// Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile, lastly viewers should be able to gift videos or
+// commenters, borrow fan and fan leaderboard from notes live"). No new money path: gifts are the site's gifts (docs/LIVE_ECONOMY.md
+// phase 2; /api/gifts/can, /api/paystack/initialize kind "gift", lib/payments.ts fulfillPayment), to the channel's #NotesApp account,
+// with context "cube" (the channel, or a video with cubeVideoId) or "comment" (cubeVideoId + cubeCommentId, to the comment's author).
+// Fans are the site's fan levels (lib/fans-server.ts): comments, likes ("reaction"), shares and gifts on a creator's videos add fan
+// points for that creator; the channel's Fans tab is /api/fans/board and the creator's weekly Top gifters (/api/gifts/boards).
+
+export const CUBE_NAME = "NotesCube";
+export const CUBE_TAGLINE = "Premium · Private by design · African tech";
+
+export type CubeVisibility = "public" | "unlisted" | "private";
+export type CubeVideoStatus = "uploading" | "processing" | "ready" | "failed" | "removed";
+
+export const CUBE_CATEGORIES = [
+  "Music", "Comedy", "Education", "News", "Tech", "Business", "Faith", "Sports", "Gaming", "Food", "Fashion", "Film & animation",
+  "Travel", "Health & fitness", "Kids & family", "Nollywood", "Podcasts", "Other",
+] as const;
+export type CubeCategory = (typeof CUBE_CATEGORIES)[number];
+
+export const CUBE_TITLE_MAX = 100;
+export const CUBE_DESCRIPTION_MAX = 5_000;
+export const CUBE_TAGS_MAX = 15;
+export const CUBE_COMMENT_MAX = 2_000;
+/** Long-form only for now (Shorts later): up to 4 hours, like Stream's own limit (lib/stream.ts STREAM_MAX_SECONDS). */
+export const CUBE_MAX_SECONDS = 4 * 3600;
+/** Audio uploads: MP3, M4A/AAC, WAV, OGG/Opus and FLAC, up to 4 hours and 1 GB, with a cover picture up to 5 MB. */
+export const CUBE_AUDIO_TYPES: Record<string, string> = {
+  "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "aac",
+  "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/ogg": "ogg", "audio/opus": "opus", "audio/flac": "flac", "audio/x-flac": "flac",
+};
+export const CUBE_AUDIO_MAX_BYTES = 1024 ** 3;
+export const CUBE_COVER_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+export const CUBE_COVER_MAX_BYTES = 5 * 1024 * 1024;
+
+export type CubeChannel = {
+  uid: string; // the #NotesApp account (member or organisation)
+  username: string;
+  name: string;
+  handle: string; // shown as @handle; same as username for now
+  avatar: string;
+  banner?: string; // a picture URL (R2), optional
+  about?: string;
+  links?: { label: string; url: string }[];
+  subscribers: number;
+  videos: number; // public videos
+  verified?: boolean; // mirrors the #NotesApp ✔ / gold
+  createdAt: string;
+};
+
+export type CubeVideoDoc = {
+  id: string;
+  channelUid: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: CubeCategory;
+  visibility: CubeVisibility;
+  status: CubeVideoStatus;
+  streamUid?: string; // Cloudflare Stream video id (videos only)
+  // Audio (owner, 3 Dec 2026: "the NotesCube content ... can also be audio with cover image, must not all be video"): a podcast, a
+  // sermon, a mix, an audiobook chapter. The file and its cover go straight to our R2 bucket (presigned, like Sounds); there is no
+  // Stream copy. An audio upload always has a cover (thumbnail): it is the picture on its card and on the watch page while it plays.
+  kind?: "audio"; // absent = a video
+  audioUrl?: string; // the audio file's public address, once the upload is checked
+  durationSec?: number;
+  thumbnail?: string; // custom thumbnail (R2) or Stream's poster
+  ageRestricted?: boolean; // 18+: hidden from guests, kids and teens
+  madeForKids?: boolean; // comments off, no personalised anything
+  commentsOff?: boolean;
+  views: number;
+  likes: number;
+  dislikes: number; // counted, never shown publicly (only the creator sees it in the studio)
+  comments: number;
+  gifts?: number; // gifts sent to the creator on this video (count; the amounts stay private)
+  createdAt: string;
+  publishedAt?: string;
+  updatedAt: string;
+};
+
+/** Someone on a video's top gifters (the watch page): who sent the creator the most on it. Anonymous gifts never list a name. */
+export type CubeGifter = { uid: string; username: string; name: string; avatar: string };
+export const CUBE_TOP_GIFTERS = 3;
+
+/** What the pages get for a video card or the watch page: the doc plus its channel's public bits. */
+export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
+  channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">;
+  // A video: Stream's player and poster (lib/media-rules streamPlayer/streamPoster). Audio: the file and its cover (no iframe).
+  playback?: { iframe?: string; audio?: string; poster: string };
+  topGifters?: CubeGifter[]; // the watch page only
+};
+
+export type CubeComment = {
+  id: string; videoId: string; uid: string; username: string; name: string; avatar: string;
+  text: string; createdAt: string; parentId?: string; likes: number; pinned?: boolean; byCreator?: boolean; removed?: boolean;
+  gifts?: number; // gifts sent to the comment's author for this comment
+};
+
+/** The watch page's viewer-specific state (signed in): subscribed, bell, my like, saved to Watch later, resume position. */
+export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0; watchLater: boolean; positionSec?: number };
+
+// ---- The API (app/api/cube/**), JSON; a Bearer token where noted ("me" = signed in). Guests may browse public videos.
+//   GET  /api/cube/feed?tab=home|trending|latest&category=…&cursor=…        → { videos: CubeVideoView[], next?: string }
+//   GET  /api/cube/search?q=…&cursor=…                                       → { videos: CubeVideoView[], channels: CubeChannel[], next?: string }
+//   GET  /api/cube/videos/[id]                (Bearer optional)              → { video: CubeVideoView, me?: CubeMyState, upNext: CubeVideoView[] }
+//   POST /api/cube/videos/[id]/view           (Bearer optional)              → { counted: boolean }   once per visitor per day
+//   POST /api/cube/videos/[id]/like           me  { value: 1 | -1 | 0 }      → { likes: number, like: 1 | -1 | 0 }
+//   POST /api/cube/videos/[id]/progress       me  { positionSec }            → { ok: true }   history (private; can be paused/cleared)
+//   POST /api/cube/videos/[id]/watch-later    me  { saved: boolean }         → { saved: boolean }
+//   POST /api/cube/videos/[id]/share          me                             → { counted: boolean }   fan points for the creator (a share)
+//   GET  /api/cube/videos/[id]/comments?cursor=…                            → { comments: CubeComment[], next?: string }
+//   POST /api/cube/videos/[id]/comments       me  { text, parentId? }        → { comment: CubeComment }
+//   GET  /api/cube/channels/[username]?cursor=…                             → { channel: CubeChannel, videos: CubeVideoView[], next?: string, me?: { subscribed, bell } }
+//   POST /api/cube/channels/[username]/subscribe me { subscribed, bell? }    → { subscribed, bell, subscribers }
+//   GET  /api/cube/me/subscriptions           me                             → { channels: CubeChannel[], videos: CubeVideoView[] }  latest from subscriptions
+//   GET  /api/cube/me/library?list=history|liked|watch-later  me             → { videos: CubeVideoView[] }
+//   DELETE /api/cube/me/history               me                             → { cleared: number }
+//   Studio (me, own channel only):
+//   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[] }   incl. private/unlisted, dislikes
+//   POST /api/cube/studio/upload              { title, durationSec, size, contentType } → { videoId, uploadUrl }  Stream direct upload (tus/basic)
+//   POST /api/cube/studio/upload              { kind: "audio", title, durationSec, size, contentType, coverType, coverSize }
+//                                             → { videoId, uploadUrl, coverUrl }  two presigned PUTs (the audio, the cover) to R2
+//   POST /api/cube/studio/videos/[id]/finish  audio only, after both PUTs → { video }  checks the files arrived and the audio is audio
+//   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail? } → { video }
+//   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
+//   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
+//   POST /api/cube/studio/channel             { about?, banner?, links? }    → { channel }
+//   Gifts and fans reuse the site's routes (no NotesCube copies):
+//   GET  /api/gifts/can?uid=…                 (Bearer optional)              → { ok, reason?, message? }   may this viewer gift them
+//   POST /api/paystack/initialize             me  { kind: "gift", username, amountNaira, giftId?, quantity?, message?, anonymous?,
+//        toKind: "creator" | "commenter", context: "cube" | "comment", cubeVideoId?, cubeCommentId?, payWith? } → { authorizationUrl, reference, paid }
+//        (a video gift must be to its creator, a comment gift to its author; not on videos made for kids, comments off, or one the
+//        sender can't see; giftGate as everywhere: never yourself, gifts off, no payouts, a block, a teen only from mutual followers)
+//   GET  /api/fans/board?username=…           (Bearer optional)              → FanBoard   the channel's Fans tab
+//   GET  /api/fans/badges?creator=…&uids=…                                   → { creatorFirstName, badges }   next to commenters' names
+//   GET  /api/gifts/boards?week=this|last&creator=…                          → { gifters, … }   the creator's weekly Top gifters
