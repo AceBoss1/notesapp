@@ -1532,6 +1532,14 @@ All of these are on the team hub board with departments and dates (`lib/team-see
     `cubeViews.expireAt`); add cube.naapp.tech and cube.notesapp.name.ng to Vercel and to Firebase Auth's authorised domains. Still to
     do: deleting an account doesn't remove its NotesCube data; private and 18+ videos use public Stream playback (signed playback next);
     no Stream webhooks (status refreshes when the studio or publish asks); comment likes are shown but not clickable.
+    Added on the same branch before merging: gifts and fans (`lib/cube/gifts*.ts`, `components/cube/CubeGift.tsx`, `CubeFans.tsx`;
+    context "cube" in the gift flow, `checkCubeGift` at checkout, `cubeGifters`; fan points via `addFanPoints`), NotesCube Live
+    through Notes Live Studio (outputs #NotesApp / NotesCube / LinkedIn, chat messages tagged by source, Live now, replays as
+    private NotesCube videos; LinkedIn stays off until its stream key and Live Events API access are set), creator analytics
+    (`lib/cube/analytics-server.ts`, `cubeStats`, `cubeVideoStats`), a NotesCube tab in Explore, audio uploads and audio-only lives,
+    and Watch later in Saved. Tests: also test:cube-fans-server and the live suites. **Vercel:** `vercel.json` has `"main": false`
+    under `git.deploymentEnabled` (owner, 3 Dec 2026: "merge, but make sure it only push to GitHub not vercel for now"), so pushes
+    to main don't deploy. Remove that line to deploy again.
 
 
 ## 3. How the work is done (please keep these)

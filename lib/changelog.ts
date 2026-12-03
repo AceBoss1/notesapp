@@ -26,6 +26,7 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Go live on NotesCube with your voice only: without a camera, your live shows its cover picture and an Audio badge in the Live now row and in Explore. Its replay is saved to your NotesCube studio as an MP3 with that cover, ready to publish, and plays on every phone, older iPhones included." },
       { kind: "added", text: "Videos and audio you save with Watch later on NotesCube now also show in Saved on #NotesApp and the app, where you can open or remove them." },
       { kind: "added", text: "Your NotesCube live's replay is saved as a private video in your NotesCube studio, with the NotesApp mark. Add a thumbnail and publish it when you're ready." },
+      { kind: "added", text: "Gifts and fans on NotesCube: a Gift button and a link to the #NotesApp profile on every channel, gifts on a video (with its top gifters) or to someone for their comment, fan points for comments, likes, shares and gifts, fan badges by commenters' names, and a Fans tab with the fan leaderboard." },
       { kind: "added", text: "NotesCube keeps young members safe like Media does: 18+ videos are hidden from guests, kids and teens; kids can watch and like but not upload or comment; a teen's videos are seen only by people they follow back." },
     ],
   },
