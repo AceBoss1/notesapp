@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, createSeries, dramaAdInviterEarning, develop, paidUnlock, watchedAd } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, paidUnlock, recordProgress, watchSeries, watchedAd } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -81,6 +81,42 @@ async function main() {
   const own = await createSeries(db, me, { source: "idea", idea: "", assist: "none", title: "Mine" });
   assert.equal(own.series.nanaRuleAcceptedAt, undefined);
   await rejects(develop(db, "u_w", own.series.id, "full"), /story rule/);
+
+  // ── Progress and analytics (owner, 3 Dec 2026) ──
+  // Progress: started and finished episodes, once each; locked episodes refused; the creator's own watching never counts.
+  await countView(db, "s1", now); await countView(db, "s1", now);
+  assert.equal(await recordProgress(db, null, "s1", 0, false, now), null, "a guest's play counts, with nothing kept");
+  await rejects(recordProgress(db, null, "s1", 5, false, now), /locked/);
+  let pr = await recordProgress(db, "u_buy", "s1", 0, false, now);
+  assert.deepEqual(pr, { seen: [0], done: [], last: 0 });
+  pr = await recordProgress(db, "u_buy", "s1", 0, true, now);
+  pr = await recordProgress(db, "u_buy", "s1", 0, true, now); // finished again: once
+  pr = await recordProgress(db, "u_buy", "s1", 2, false, now); // paid for above
+  assert.deepEqual(pr, { seen: [0, 2], done: [0], last: 2 });
+  await rejects(recordProgress(db, "u_buy", "s1", 6, false, now), /locked/);
+  await recordProgress(db, "u_ad", "s1", 0, false, now); await recordProgress(db, "u_ad", "s1", 1, false, now);
+  await recordProgress(db, "u_cre", "s1", 0, false, now);
+  const ws = await watchSeries(db, "s1", "u_buy", now);
+  assert.deepEqual(ws.progress, { seen: [0, 2], done: [0], last: 2 }, "the watch page gets what this viewer has watched");
+  assert.equal((await watchSeries(db, "s1", "u_cre", now)).progress, undefined, "none for the creator");
+  await rejects(dramaAnalytics(db, "u_buy", "s1", 30, now), /wasn't found/, "only the creator sees the analytics");
+  const an = await dramaAnalytics(db, "u_cre", "s1", 30, now);
+  assert.equal(an.totals.opens, 2);
+  assert.equal(an.totals.people, 2, "two signed-in viewers");
+  assert.equal(an.totals.plays, 5, "guest play + 4 member starts");
+  assert.equal(an.totals.viewers, 4); assert.equal(an.totals.completes, 1);
+  assert.equal(an.episodes[0].viewers, 2); assert.equal(an.episodes[0].plays, 3); assert.equal(an.episodes[0].completes, 1); assert.equal(an.episodes[0].finish, 50);
+  assert.equal(an.episodes[2].reach, 50);
+  assert.equal(an.totals.paidEpisodes, 1); assert.equal(an.totals.paidParts, 1); assert.equal(an.totals.buyers, 1);
+  assert.equal(an.totals.earnedKobo, 120_00, "60% of ₦100 Bonus + 60% of ₦100 credit");
+  assert.equal(an.episodes[2].paid, 1); assert.equal(an.episodes[3].paid, 1);
+  assert.equal(an.totals.adViews, 2); assert.equal(an.totals.adUnlocks, 2, "both ad-watched episodes opened");
+  assert.deepEqual([an.earnings.creditKobo, an.earnings.bonusKobo, an.earnings.sales], [60_00, 60_00, 2]);
+  assert.equal(an.days.length, 30); assert.equal(an.days[29].opens, 2); assert.equal(an.days[29].earnedKobo, 120_00);
+  assert.equal(an.parts[1].paid, 2); assert.equal(an.parts[1].adUnlocks, 2);
+  assert.deepEqual(an.biggestDrop, { from: 1, to: 2, lost: 1 });
+  const ov = await dramaOverview(db, "u_cre", now);
+  assert.equal(ov.length, 1); assert.equal(ov[0].people, 2); assert.equal(ov[0].last7[6], 5);
 
   console.log("DRAMA SERVER OK");
 }

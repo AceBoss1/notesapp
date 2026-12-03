@@ -123,7 +123,7 @@ export default function DramaStudio() {
       </section>
 
       <section>
-        <h2 className="text-lg font-semibold text-white">Your series</h2>
+        <div className="flex items-baseline justify-between"><h2 className="text-lg font-semibold text-white">Your series</h2><Link href={href("/drama/studio/analytics")} className="text-sm text-[#d8b45a] underline">All analytics</Link></div>
         {!mine ? <p className="mt-2 text-sm text-white/60">Loading…</p> : !mine.length ? <p className="mt-2 text-sm text-white/60">None yet.</p> : (
           <ul className="mt-3 divide-y divide-white/10 rounded-2xl border border-white/10">
             {mine.map((s) => (
@@ -138,6 +138,7 @@ export default function DramaStudio() {
                 </div>
                 <Link href={href(`/drama/studio/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Edit</Link>
                 <Link href={href(`/drama/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Watch</Link>
+                <Link href={href(`/drama/studio/${s.id}/analytics`)} className="rounded-full border border-[#d8b45a]/50 px-3 py-1 text-sm text-[#e8cf8a]">Analytics</Link>
               </li>
             ))}
           </ul>

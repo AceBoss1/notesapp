@@ -15,6 +15,8 @@ export const CHANGELOG: Release[] = [
     bump: "minor",
     date: "2026-12-02",
     changes: [
+      { kind: "added", text: "NotesDrama episode list: see every episode at a glance, marked Watched, Started, Unlocked or Locked (with what opens it), and pick up where you left off." },
+      { kind: "added", text: "NotesDrama analytics for creators: viewers, plays, how many finish, where viewers drop off episode by episode, unlocks by ads and by paying, and what you've earned, day by day." },
       { kind: "added", text: "NotesDrama (first version), at its own address, drama.naapp.tech: short drama series made for your phone. Swipe up through each episode, with the lines as captions and a cliffhanger at the end of every episode. It installs as its own app, with its own icon." },
       { kind: "added", text: "Three ways to make a series, and Nana helps only as much as you want. Drop an idea and choose how much she does: write it all, outline the episodes for you to write the scenes, or fill only what you leave empty. Paste a story or script you've already finished, and it's laid out as you wrote it (episodes, scenes, who says what), with Nana filling gaps or polishing lines only if you ask. Or upload a video series you've already shot, one episode at a time, up to 10 minutes each." },
       { kind: "added", text: "Stories in English, Nigerian Pidgin, Yorùbá, Igbo, Hausa, Kiswahili or French. Nana can draw each scene, keeping every character's look the same from scene to scene. Voices and translations come later." },

@@ -239,7 +239,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     const q = req.nextUrl.search;
     if (p === "/") return NextResponse.rewrite(new URL(`/drama${q}`, req.url));
     if (p === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/drama/manifest.webmanifest", req.url));
-    if (p === "/studio" || /^\/studio\/[\w-]{1,64}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
+    if (p === "/studio" || p === "/studio/analytics" || /^\/studio\/[\w-]{1,64}(\/analytics)?$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
     if (/^\/[A-Za-z0-9]{20}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url)); // a series id
     return NextResponse.next();
   }

@@ -89,6 +89,42 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
 - `dramaUnlocks/{uid}_{seriesId}`: `ads{episode: count}`, `partsOpened{part: day}`, `paidEpisodes[]`, `paidParts[]`, `lastAdAt`.
   Server only.
 
+## Episode list and analytics (owner, 3 Dec 2026)
+
+**Episode list.** "☰ Episodes" on the series cover, and the ☰ button on every panel, open the list. Every episode is a tile marked with its part (P1–P10), and each tile shows where this viewer is with it:
+
+| State | When |
+| --- | --- |
+| Watched (✓) | the viewer reached the episode's end |
+| Started (▶, with a "Now" marker on the last one) | begun but not finished |
+| Free or New | open and not watched yet |
+| Unlocked (🔓) or Paid | opened by ads or by paying, not watched yet |
+| Locked (🔒) | not open yet; the tile says what opens it (N ads, Tomorrow, Sign in) |
+
+- Tapping an open tile jumps to that episode.
+- Tapping a locked tile explains how to open it and offers Unlock now.
+- The cover also shows "▶ Continue episode N".
+
+**What counts as watching.**
+
+- An episode counts as started when its first panel is in view, and as finished when its last panel (the hook) is in view. Each is sent to `POST /api/drama { action: "progress" }`.
+- Signed-in members' progress is kept in `dramaProgress/{uid}_{seriesId}`.
+- A guest's progress stays in their browser, and their plays are counted without saving who they are.
+- The creator's own watching never counts.
+
+**Analytics.** Creators see two pages:
+
+- `/drama/studio/<id>/analytics` covers one series:
+  - viewers, plays, the share who finished, unlocks, paying viewers and earnings;
+  - a daily chart over 7, 30 or 90 days;
+  - where viewers drop off, episode by episode, with the biggest drop called out;
+  - each part's unlocks by ads and by paying;
+  - money: credit and Bonus Credits split, unlock ads and ad share statements;
+  - a table of every episode.
+- `/drama/studio/analytics` shows all of a creator's series side by side.
+
+The counts live in `dramaStats/{seriesId}`. They are updated as people watch, unlock and pay (`lib/drama-server.ts`).
+
 ## The story rule (Nana-developed stories stay on NotesApp)
 
 Owner, 2 Dec 2026: stories co-developed with Nana may not be used outside NotesApp, e.g. uploading the story concept to YouTube Shorts or

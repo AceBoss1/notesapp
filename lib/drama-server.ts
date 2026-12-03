@@ -69,8 +69,72 @@ export async function listPublished(db: Firestore, limit = 30): Promise<DramaCar
   const q = await db.collection(COL).where("status", "==", "published").orderBy("publishedAt", "desc").limit(limit).get();
   return q.docs.map((d) => toCard(read(d.id, d.data())!));
 }
-export async function countView(db: Firestore, id: string): Promise<void> {
-  if (/^[\w-]{1,64}$/.test(id)) await db.collection(COL).doc(id).update({ views: FieldValue.increment(1) }).catch(() => undefined);
+export async function countView(db: Firestore, id: string, now = new Date()): Promise<void> {
+  if (!/^[\w-]{1,64}$/.test(id)) return;
+  await db.collection(COL).doc(id).update({ views: FieldValue.increment(1) }).catch(() => undefined);
+  await bumpStats(db, id, now, { opens: 1 }).catch(() => undefined);
+}
+
+// ── What creators see (owner, 3 Dec 2026: "both needs a comprehensive analytics") ──
+// dramaStats/{seriesId} (server only) keeps running counts, by day (Lagos) and by episode, updated as things happen:
+//   opens       the series opened (its page)                    plays      an episode started (guests too, not unique)
+//   viewers     signed-in viewers who started an episode, once each (dramaProgress keeps who saw what)
+//   completes   signed-in viewers who reached an episode's end, once each
+//   adViews     unlock ads finished                             adUnlocks  episodes opened by ads
+//   paidEpisodes / paidParts  paid unlocks                      earnedKobo the creator's share of paid unlocks (credit + Bonus Credits)
+//   people      unique signed-in viewers of the series          buyers     unique viewers who paid to unlock
+// By episode ("eps.<n>"): plays, viewers, completes, adViews, adUnlocks, paid (episodes opened by paying, a part counting each of its).
+export type DramaStatKey = "opens" | "plays" | "viewers" | "completes" | "adViews" | "adUnlocks" | "paidEpisodes" | "paidParts" | "earnedKobo" | "buyers" | "people";
+type Bump = Partial<Record<DramaStatKey, number>>;
+const statsRef = (db: Firestore, id: string) => db.doc(`dramaStats/${id}`);
+function statsPatch(now: Date, totals: Bump, eps: Record<number, Partial<Record<"plays" | "viewers" | "completes" | "adViews" | "adUnlocks" | "paid", number>>> = {}) {
+  const day = lagosDay(now);
+  const inc = (o: Record<string, number | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v).map(([k, v]) => [k, FieldValue.increment(v!)]));
+  return {
+    ...inc(totals), days: { [day]: inc(totals) },
+    ...(Object.keys(eps).length ? { eps: Object.fromEntries(Object.entries(eps).map(([e, o]) => [e, inc(o)])) } : {}),
+    updatedAt: now.toISOString(),
+  };
+}
+function bumpStats(db: Firestore, id: string, now: Date, totals: Bump, eps?: Parameters<typeof statsPatch>[2]) {
+  return statsRef(db, id).set(statsPatch(now, totals, eps), { merge: true });
+}
+
+// What a signed-in viewer has watched of a series: dramaProgress/{uid}_{seriesId} (server only).
+export type DramaProgress = { seen: number[]; done: number[]; last: number | null };
+const progressRef = (db: Firestore, uid: string, id: string) => db.collection("dramaProgress").doc(`${uid}_${id}`);
+const intList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x >= 0) : []);
+const readProgress = (d: Record<string, unknown> | undefined): DramaProgress => ({ seen: intList(d?.seen), done: intList(d?.done), last: Number.isInteger(d?.last) ? Number(d!.last) : null });
+
+// An episode started (done false) or reached its end (done true). Only an open episode counts. A guest (uid null) adds to plays only.
+// The creator watching their own series doesn't count.
+export async function recordProgress(db: Firestore, uid: string | null, id: string, ep: unknown, done: unknown, now = new Date()): Promise<DramaProgress | null> {
+  const s = await getSeries(db, id, uid);
+  const e = Number(ep);
+  if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
+  if (s.status !== "published" || s.ownerUid === uid) return uid ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
+  const finished = done === true;
+  if (!uid) {
+    if (episodeAccess(s.episodes.length, e, null, now).state !== "open") throw new DramaError(403, "That episode is locked.");
+    if (!finished) await bumpStats(db, id, now, { plays: 1 }, { [e]: { plays: 1 } });
+    return null;
+  }
+  const u = cleanUnlocks((await unlockRef(db, uid, id).get()).data());
+  if (episodeAccess(s.episodes.length, e, u, now).state !== "open") throw new DramaError(403, "That episode is locked.");
+  const ref = progressRef(db, uid, id);
+  return db.runTransaction(async (t) => {
+    const p = readProgress((await t.get(ref)).data());
+    const firstSeen = !p.seen.includes(e);
+    const firstDone = finished && !p.done.includes(e);
+    const next: DramaProgress = { seen: firstSeen ? [...p.seen, e].sort((a, b) => a - b) : p.seen, done: firstDone ? [...p.done, e].sort((a, b) => a - b) : p.done, last: e };
+    t.set(ref, { ...next, uid, seriesId: id, updatedAt: now.toISOString() });
+    const totals: Bump = { ...(finished ? {} : { plays: 1 }), ...(firstSeen ? { viewers: 1 } : {}), ...(firstDone ? { completes: 1 } : {}) };
+    const epStats = { ...(finished ? {} : { plays: 1 }), ...(firstSeen ? { viewers: 1 } : {}), ...(firstDone ? { completes: 1 } : {}) };
+    // people: the series' unique viewers (someone's first episode of it).
+    if (firstSeen && !p.seen.length) totals.people = 1;
+    if (Object.keys(epStats).length) t.set(statsRef(db, id), statsPatch(now, totals, { [e]: epStats }), { merge: true });
+    return next;
+  });
 }
 
 export type CreateInput = { idea?: unknown; genre?: unknown; language?: unknown; assist?: unknown; episodes?: unknown; source?: unknown; script?: unknown; title?: unknown; agree?: unknown };
@@ -282,7 +346,7 @@ export async function videoDone(db: Firestore, uid: string, uploadId: unknown, n
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
 const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
-export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean };
+export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress };
 export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
   const s = await getSeries(db, id, uid);
   const creator = !!uid && uid === s.ownerUid;
@@ -292,7 +356,8 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const prices = s.prices ?? cleanPrices(null);
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
   const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
-  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE };
+  const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}) };
 }
 // One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
 export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {
@@ -310,6 +375,7 @@ export async function watchedAd(db: Firestore, uid: string, id: string, ep: unkn
     if (r.unlocks === u) return; // the episode was already open: nothing watched to count
     const day = lagosDay(now);
     t.set(db.doc(`dramaAdViews/${day}_${s.ownerUid}`), { ownerUid: s.ownerUid, day, month: day.slice(0, 7), views: FieldValue.increment(1), bySeries: { [id]: FieldValue.increment(1) } }, { merge: true });
+    t.set(statsRef(db, id), statsPatch(now, { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) }, { [e]: { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) } }), { merge: true });
   });
   return watchSeries(db, id, uid, now);
 }
@@ -349,6 +415,10 @@ export async function paidUnlock(db: Firestore, uid: string, id: string, body: R
       t.set(db.doc(`referralEarnings/${e.id}`), e);
     }
     t.set(ref, { ...recordPaid(u, target, q.part), uid, seriesId: id, updatedAt: now.toISOString() });
+    const firstBuy = !u.paidEpisodes.length && !u.paidParts.length;
+    t.set(statsRef(db, id), statsPatch(now,
+      { ...("episode" in target ? { paidEpisodes: 1 } : { paidParts: 1 }), earnedKobo: cut.creditKobo + cut.bonusKobo, ...(firstBuy ? { buyers: 1 } : {}) },
+      Object.fromEntries(q.episodes.map((e) => [e, { paid: 1 }]))), { merge: true });
     t.set(db.doc(`dramaSales/${reference}`), {
       reference, seriesId: id, title: s.title, buyerUid: uid, creatorUid: s.ownerUid, target, episodes: q.episodes, kobo: q.kobo,
       creditKobo: split.creditKobo, bonusKobo: split.bonusKobo, creatorCreditKobo: cut.creditKobo, creatorBonusKobo: cut.bonusKobo,
@@ -414,4 +484,88 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     statements++;
   }
   return { statements, views };
+}
+
+// ── Analytics for the creator (/drama/studio/<id>/analytics) ──
+export type DramaDayRow = { day: string; opens: number; plays: number; people: number; completes: number; adViews: number; unlocks: number; earnedKobo: number };
+export type DramaEpisodeRow = { n: number; title: string; part: number; free: boolean; plays: number; viewers: number; completes: number; adViews: number; adUnlocks: number; paid: number; reach: number; finish: number };
+export type DramaPartRow = { part: number; from: number; to: number; ads: number; viewers: number; adUnlocks: number; paid: number; reach: number };
+export type DramaAnalytics = {
+  series: { id: string; title: string; status: DramaSeries["status"]; episodes: number; publishedAt?: string; cover?: string; episodeKobo: number };
+  totals: Record<DramaStatKey, number>;
+  rates: { completion: number; avgEpisodes: number; buyerRate: number; adUnlockShare: number; openToPlay: number };
+  days: DramaDayRow[]; episodes: DramaEpisodeRow[]; parts: DramaPartRow[];
+  earnings: { creditKobo: number; bonusKobo: number; sales: number; adShare: { month: string; shareKobo: number; status: string }[] };
+  biggestDrop: { from: number; to: number; lost: number } | null;
+};
+const STAT_KEYS: DramaStatKey[] = ["opens", "plays", "viewers", "completes", "adViews", "adUnlocks", "paidEpisodes", "paidParts", "earnedKobo", "buyers", "people"];
+const num = (v: unknown) => Number(v) || 0;
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+
+export async function dramaAnalytics(db: Firestore, uid: string, id: string, daysBack = 30, now = new Date()): Promise<DramaAnalytics> {
+  const s = await mine(db, uid, id);
+  const d = (await statsRef(db, id).get()).data() ?? {};
+  const totals = Object.fromEntries(STAT_KEYS.map((k) => [k, num(d[k])])) as Record<DramaStatKey, number>;
+  const dayMap = (d.days ?? {}) as Record<string, Record<string, unknown>>;
+  const span = Math.min(90, Math.max(7, Math.floor(daysBack) || 30));
+  const days: DramaDayRow[] = Array.from({ length: span }, (_, i) => {
+    const day = lagosDay(new Date(now.getTime() - (span - 1 - i) * 86_400_000));
+    const x = dayMap[day] ?? {};
+    return { day, opens: num(x.opens), plays: num(x.plays), people: num(x.people), completes: num(x.completes), adViews: num(x.adViews), unlocks: num(x.adUnlocks) + num(x.paidEpisodes) + num(x.paidParts), earnedKobo: num(x.earnedKobo) };
+  });
+  const epMap = (d.eps ?? {}) as Record<string, Record<string, unknown>>;
+  const parts = partsOf(s.episodes.length);
+  const first = num(epMap["0"]?.viewers);
+  const episodes: DramaEpisodeRow[] = s.episodes.map((e, n) => {
+    const x = epMap[String(n)] ?? {};
+    const viewers = num(x.viewers), completes = num(x.completes);
+    const part = parts.findIndex((p) => p.includes(n));
+    return { n, title: e.title, part, free: part === 0, plays: num(x.plays), viewers, completes, adViews: num(x.adViews), adUnlocks: num(x.adUnlocks), paid: num(x.paid), reach: pct(viewers, first), finish: pct(completes, viewers) };
+  });
+  const partRows: DramaPartRow[] = parts.map((eps, p) => {
+    const rows = eps.map((n) => episodes[n]);
+    return { part: p, from: eps[0] + 1, to: eps[eps.length - 1] + 1, ads: p === 0 ? 0 : (p * (p + 1)) / 2, viewers: rows[0]?.viewers ?? 0, adUnlocks: rows.reduce((a, r) => a + r.adUnlocks, 0), paid: rows.reduce((a, r) => a + r.paid, 0), reach: rows[0]?.reach ?? 0 };
+  });
+  let biggestDrop: DramaAnalytics["biggestDrop"] = null;
+  for (let n = 1; n < episodes.length; n++) {
+    const lost = episodes[n - 1].viewers - episodes[n].viewers;
+    if (lost > 0 && (!biggestDrop || lost > biggestDrop.lost)) biggestDrop = { from: n, to: n + 1, lost };
+  }
+  const last = episodes[episodes.length - 1];
+  const unlocks = totals.adUnlocks + episodes.reduce((a, r) => a + r.paid, 0);
+  const sales = await db.collection("dramaSales").where("seriesId", "==", id).limit(2000).get();
+  let creditKobo = 0, bonusKobo = 0;
+  for (const x of sales.docs) { creditKobo += num(x.data().creatorCreditKobo); bonusKobo += num(x.data().creatorBonusKobo); }
+  const st = await db.collection("adShareStatements").where("uid", "==", uid).limit(60).get().catch(() => null);
+  const adShare = (st?.docs ?? []).map((x) => x.data()).filter((x) => x.kind === "drama").sort((a, b) => String(b.month).localeCompare(String(a.month))).slice(0, 6)
+    .map((x) => ({ month: String(x.month), shareKobo: num(x.shareKobo), status: String(x.status ?? "") }));
+  return {
+    series: { id, title: s.title, status: s.status, episodes: s.episodes.length, publishedAt: s.publishedAt, cover: s.cover, episodeKobo: (s.prices ?? cleanPrices(null)).episodeKobo },
+    totals,
+    rates: {
+      completion: pct(last?.completes ?? 0, totals.people), avgEpisodes: totals.people ? Math.round((totals.viewers / totals.people) * 10) / 10 : 0,
+      buyerRate: pct(totals.buyers, totals.people), adUnlockShare: pct(totals.adUnlocks, unlocks), openToPlay: pct(totals.people, totals.opens),
+    },
+    days, episodes, parts: partRows, earnings: { creditKobo, bonusKobo, sales: sales.size, adShare }, biggestDrop,
+  };
+}
+
+// The creator's series side by side (the studio's Analytics overview).
+export type DramaOverviewRow = { id: string; title: string; status: DramaSeries["status"]; episodes: number; cover?: string; opens: number; people: number; completes: number; adViews: number; unlocks: number; earnedKobo: number; last7: number[] };
+export async function dramaOverview(db: Firestore, uid: string, now = new Date()): Promise<DramaOverviewRow[]> {
+  const q = await db.collection(COL).where("ownerUid", "==", uid).limit(50).get();
+  const series = q.docs.map((x) => read(x.id, x.data())!);
+  if (!series.length) return [];
+  const stats = await db.getAll(...series.map((x) => statsRef(db, x.id)));
+  const week = Array.from({ length: 7 }, (_, i) => lagosDay(new Date(now.getTime() - (6 - i) * 86_400_000)));
+  return series.map((x, i) => {
+    const d = stats[i].data() ?? {};
+    const days = (d.days ?? {}) as Record<string, Record<string, unknown>>;
+    const eps = (d.eps ?? {}) as Record<string, Record<string, unknown>>;
+    const lastEp = eps[String(x.episodes.length - 1)] ?? {};
+    return {
+      id: x.id, title: x.title, status: x.status, episodes: x.episodes.length, cover: x.cover, opens: num(d.opens), people: num(d.people), completes: num(lastEp.completes),
+      adViews: num(d.adViews), unlocks: num(d.adUnlocks) + num(d.paidEpisodes) + num(d.paidParts), earnedKobo: num(d.earnedKobo), last7: week.map((day) => num(days[day]?.plays)),
+    };
+  }).sort((a, b) => b.people - a.people || b.opens - a.opens);
 }
