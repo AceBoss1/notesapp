@@ -35,8 +35,10 @@ export const showsSources = (p: RoomDestinations | undefined | null) => !!p && (
 
 // Where the person typing is: on NotesCube (cube.<domain>, or /cube/… on one host) their messages are marked NotesCube.
 export function clientChatSource(): "cube" | undefined {
-  if (typeof window === "undefined") return undefined;
-  const { hostname, pathname } = window.location;
+  // Read through globalThis: this file is also built into the live-rooms worker, which has no browser types (no window there).
+  const loc = (globalThis as { location?: { hostname: string; pathname: string } }).location;
+  if (!loc) return undefined;
+  const { hostname, pathname } = loc;
   return hostname.startsWith("cube.") || pathname === "/cube" || pathname.startsWith("/cube/") ? "cube" : undefined;
 }
 // What the server accepts from a browser: only "cube", and only in a live that goes out to NotesCube. LinkedIn lines are written by our
