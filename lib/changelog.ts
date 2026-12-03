@@ -15,6 +15,7 @@ export const CHANGELOG: Release[] = [
     bump: "minor",
     date: "2026-12-02",
     changes: [
+      { kind: "added", text: "Explore has more: a strip of the apps on #NotesApp (Notes Live, NotesDrama, Sounds, Arcade, Notes Life, Exam Prep, Nana, Smart Devices), and new Lives, Drama and Sounds tabs." },
       { kind: "added", text: "NotesDrama episode list: see every episode at a glance, marked Watched, Started, Unlocked or Locked (with what opens it), and pick up where you left off." },
       { kind: "added", text: "NotesDrama analytics for creators: viewers, plays, how many finish, where viewers drop off episode by episode, unlocks by ads and by paying, and what you've earned, day by day." },
       { kind: "added", text: "NotesDrama (first version), at its own address, drama.naapp.tech: short drama series made for your phone. Swipe up through each episode, with the lines as captions and a cliffhanger at the end of every episode. It installs as its own app, with its own icon." },
