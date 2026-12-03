@@ -60,7 +60,8 @@ When a NotesCube live's recording is ready, `replayToCube` (`lib/live-recording-
 
 A voice-only live (no camera was ever up, `hadVideo` false) is saved as NotesCube **audio** instead (owner, 3 Dec 2026: "save voice only replays as audio"):
 
-- The recording's sound file is copied from the private bucket to the public one (`RecordingStore.copyToPublic`, an R2 server-side copy), at `cube/audio/<uid>/<id>.webm`.
+- The recording's sound file is copied from the private bucket to the public one (`RecordingStore.copyToPublic`, an R2 server-side copy), at `cube/audio/<uid>/<id>.mp3`.
+- It is an **MP3**, so it plays on every phone, older iPhones included ("convert voice on older iPhones to MP3"). For a live sent to NotesCube the app asks the recorder for `mp3: true`; the recorder pipes the sound-only WebM into a second ffmpeg as it records and uploads the MP3 as its own file (`mp3`, `recordings/<rid>/audio.mp3`), its last chunk before the recording is finalized. If the MP3 is missing (ffmpeg failed), the WebM sound is used instead, at `<id>.webm`.
 - The doc has `kind: "audio"` and is `ready` at once, still private. Nothing goes to Stream.
 - Its cover is the live's poster, else the host's picture, else the NotesCube icon. The host can change it in the studio.
 - A voice-only recording with no sound file is skipped.

@@ -134,6 +134,13 @@ async function main() {
   assert.deepEqual(published, [["rec/recAudio1/audio.webm", `cube/audio/kemi/${aid}.webm`, "audio/webm"]]);
   assert.equal(copies.length, 1, "no Stream copy for a voice-only live");
   assert.equal(await replayToCube(db, "recAudio1", deps), null, "once only");
+  // With the recorder's MP3 (a NotesCube live): the MP3 is used, so it plays on older iPhones too.
+  const mp3File = { key: "rec/recAudio3/audio.mp3", type: "audio/mpeg", uploadId: "u", parts: [], pending: [], done: true, size: 3900 };
+  await rec("recAudio3", c.id, "kemi", { hadVideo: false, files: { audio: { ...audioFile, key: "rec/recAudio3/audio.webm" }, mp3: mp3File } } as unknown as Partial<RecordingDoc>);
+  const mid = await replayToCube(db, "recAudio3", deps, new Date(t0 + 3_700_000));
+  const mv = (await db.doc(`cubeVideos/${mid}`).get()).data()!;
+  assert.equal(mv.audioUrl, `https://cdn.test/cube/audio/kemi/${mid}.mp3`); assert.equal(mv.contentType, "audio/mpeg"); assert.equal(mv.size, 3900);
+  assert.deepEqual(published.at(-1), ["rec/recAudio3/audio.mp3", `cube/audio/kemi/${mid}.mp3`, "audio/mpeg"]);
   // Voice only with no sound file: nothing to save.
   await rec("recAudio2", c.id, "kemi", { hadVideo: false });
   assert.equal(await replayToCube(db, "recAudio2", deps), null);

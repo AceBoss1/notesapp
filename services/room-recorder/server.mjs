@@ -7,6 +7,9 @@
 //   POST /start  { rid, roomId, pageUrl, uploadUrl, maxSeconds, chunkSeconds, restream? }   (signed)  → 202
 //   restream (LinkedIn Live, docs/CUBE_LIVE.md): an rtmp(s):// address with its key. The picture-and-sound file ("stage") is also piped,
 //   as it is made, into ffmpeg, which sends it there. Never logged.
+//   mp3 (a live sent to NotesCube): the sound-only file ("audio", WebM/Opus) is also piped into a second ffmpeg that makes an MP3 as
+//   it records; the MP3 is uploaded as its own file ("mp3", ~1 MB chunks) and its last chunk goes up before the recording is finalized.
+//   A voice-only NotesCube replay is saved from it, so it plays on older iPhones too (docs/CUBE_LIVE.md).
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
 //
@@ -66,12 +69,15 @@ async function startRecording(job) {
     rec.ff = ff;
     log("restreaming", job.rid);
   }
+  if (job.mp3 === true) rec.mp3 = startMp3(job);
   running.set(job.rid, rec);
   const finish = async (info) => {
     if (rec.finished) return;
     rec.finished = true;
     clearTimeout(rec.stopTimer);
     if (rec.ff) { try { rec.ff.stdin.end(); } catch { /* already gone */ } setTimeout(() => rec.ff?.kill("SIGTERM"), 10_000).unref(); }
+    // The MP3's last chunk goes up before the app completes the files (at most a minute; without it the WebM sound is used).
+    if (rec.mp3) await rec.mp3.end();
     try { await appJson(rec, { action: "finalize", rid: job.rid, hadVideo: !!info?.hadVideo, seconds: Number(info?.seconds) || 0 }); log("finalized", job.rid); }
     catch (e) { log("finalize failed", job.rid, String(e)); }
     running.delete(job.rid);
@@ -81,6 +87,7 @@ async function startRecording(job) {
   await page.exposeFunction("recorderChunk", async (file, seq, b64) => {
     const bytes = Buffer.from(b64, "base64");
     if (file === "stage" && rec.ff?.stdin.writable) rec.ff.stdin.write(bytes);
+    if (file === "audio") rec.mp3?.write(bytes);
     const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("file", file); u.searchParams.set("seq", String(seq));
     await toApp(u.toString(), bytes, "application/octet-stream");
   });
@@ -99,6 +106,36 @@ async function startRecording(job) {
   await page.goto(job.pageUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
   log("recording", job.rid, "room", job.roomId);
 }
+// The MP3 of the sound: ffmpeg reads the WebM/Opus chunks as they come and writes MP3 (mono-friendly 96 kbps, 44.1 kHz), which goes up
+// to the app as file "mp3" in ~1 MB chunks, one at a time and in order. If ffmpeg fails the recording carries on without an MP3.
+function startMp3(job) {
+  const CHUNK = 1024 * 1024;
+  const ff = spawn("ffmpeg", ["-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-vn", "-c:a", "libmp3lame", "-b:a", "96k", "-ar", "44100", "-f", "mp3", "pipe:1"],
+    { stdio: ["pipe", "pipe", "pipe"] });
+  let buf = [], size = 0, seq = 0, alive = true, queue = Promise.resolve();
+  const send = (bytes) => {
+    const n = ++seq;
+    queue = queue.then(async () => {
+      const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("file", "mp3"); u.searchParams.set("seq", String(n));
+      await toApp(u.toString(), bytes, "application/octet-stream");
+    }).catch((e) => { log("mp3 chunk failed", job.rid, n, String(e)); });
+  };
+  const flush = () => { if (!size) return; send(Buffer.concat(buf, size)); buf = []; size = 0; };
+  ff.stdout.on("data", (d) => { buf.push(d); size += d.length; if (size >= CHUNK) flush(); });
+  ff.stderr.on("data", (d) => log("mp3", job.rid, String(d).slice(0, 300)));
+  const exited = new Promise((res) => ff.on("close", (code) => { alive = false; flush(); log("mp3 done", job.rid, code); res(); }));
+  ff.stdin.on("error", () => { alive = false; });
+  return {
+    write: (bytes) => { if (alive && ff.stdin.writable) ff.stdin.write(bytes); },
+    end: async () => {
+      try { ff.stdin.end(); } catch { /* already gone */ }
+      const timer = setTimeout(() => ff.kill("SIGTERM"), 60_000);
+      await exited; clearTimeout(timer);
+      await queue;
+    },
+  };
+}
+
 async function stopRecording(rid) {
   const rec = running.get(rid);
   if (!rec || rec.finished) return;

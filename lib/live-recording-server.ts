@@ -178,8 +178,8 @@ async function readRec(db: Firestore, rid: unknown): Promise<{ ref: FirebaseFire
   if (!r) throw fail(404, "That recording wasn't found.");
   return { ref, r };
 }
-const fileKey = (rid: string, kind: RecordingFileKind) => `recordings/${rid}/${kind}.webm`;
-const fileType = (kind: RecordingFileKind) => (kind === "stage" ? "video/webm" : "audio/webm");
+const fileKey = (rid: string, kind: RecordingFileKind) => `recordings/${rid}/${kind === "mp3" ? "audio.mp3" : `${kind}.webm`}`;
+const fileType = (kind: RecordingFileKind) => (kind === "stage" ? "video/webm" : kind === "mp3" ? "audio/mpeg" : "audio/webm");
 
 // ── Starting and stopping (called from lib/rooms-server.ts) ──
 // Whether a room being opened now records, and its first state for the room doc. note: why it doesn't, for the host.
@@ -222,6 +222,8 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
       uploadUrl: `${SITE_URL}/api/rooms/recorder`,
       // LinkedIn Live (docs/CUBE_LIVE.md): the recorder also sends the room's picture to LinkedIn's stream address, while it records.
       ...(room.profile?.linkedin ? (() => { const t = linkedinRtmpTarget(); return t ? { restream: t } : {}; })() : {}),
+      // NotesCube: an MP3 of the sound too, for a voice-only replay saved as NotesCube audio (it plays on older iPhones, WebM may not).
+      ...(room.profile?.cube ? { mp3: true } : {}),
     });
   } catch (e) {
     const why = e instanceof Error ? e.message.slice(0, 200) : "the recorder didn't answer";
@@ -427,13 +429,14 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
 // the host's NotesApp mark, status "processing" (the studio moves it on, lib/cube/studio-server.ts refreshVideo). The host publishes it
 // from the studio when they want, and the content checks run then, as for any upload. A voice-only live (no camera was ever up,
 // hadVideo false; owner, 3 Dec 2026: "save voice only replays as audio") is saved as NotesCube AUDIO instead: its sound file copied to
-// the public bucket (cube/audio/<uid>/<id>.webm), "ready" at once, with the live's poster as its cover (else the host's picture, else
+// the public bucket (cube/audio/<uid>/<id>.mp3: the recorder's MP3, which plays on every phone; the WebM sound only if the MP3 is
+// missing), "ready" at once, with the live's poster as its cover (else the host's picture, else
 // the NotesCube icon). Never for: a paid live kept for safety only, a live with a teen on stage, or a host in teen mode, kept off lists
 // or suspended. Made once (recording.cubeVideoId, claimed in a transaction); a failed copy lets it go so the cron can try again.
 export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date()): Promise<string | null> {
   const { ref, r } = await readRec(db, rid);
   const voiceOnly = r.hadVideo !== true;
-  const src = voiceOnly ? r.files.audio : r.files.stage;
+  const src = voiceOnly ? (r.files.mp3?.done ? r.files.mp3 : r.files.audio) : r.files.stage;
   if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || !src?.done) return null;
   const room = (await db.doc(`communityRooms/${r.roomId}`).get()).data() as RoomDoc | undefined;
   if (!room?.profile?.cube || room.hostUid !== r.hostUid) return null;
@@ -457,10 +460,11 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
     const title = (() => { try { return cleanTitle(r.title); } catch { return "Live replay"; } })();
     let media: Record<string, unknown>;
     if (voiceOnly) {
-      const audioKey = `cube/audio/${r.hostUid}/${vref.id}.webm`;
-      const audioUrl = await store.copyToPublic!(f.key, audioKey, "audio/webm");
+      const mp3 = f.type === "audio/mpeg";
+      const audioKey = `cube/audio/${r.hostUid}/${vref.id}.${mp3 ? "mp3" : "webm"}`;
+      const audioUrl = await store.copyToPublic!(f.key, audioKey, f.type);
       const cover = String(room.poster || host.avatar || "") || "/images/brand/notescube-icon-512.png";
-      media = { kind: "audio", status: "ready", audioUrl, audioKey, thumbnail: cover, contentType: "audio/webm", ...(f.size ? { size: f.size } : {}) };
+      media = { kind: "audio", status: "ready", audioUrl, audioKey, thumbnail: cover, contentType: f.type, ...(f.size ? { size: f.size } : {}) };
     } else {
       const watermarkUid = hostUsername ? await stream.mark(db, { uid: r.hostUid, username: hostUsername }) : undefined;
       media = { status: "processing", streamUid: await stream.copyPublic!(await store.signedGet(f.key, 6 * 3600, f.type), r.hostUid, title, watermarkUid) };

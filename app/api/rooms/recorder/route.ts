@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 // The room recorder's side of live recording (lib/live-recording-server.ts, docs/RECORDER.md).
 // Signed by the recorder service (X-Recorder-Signature over the body, RECORDER_SECRET):
-//   POST ?rid=&file=stage|audio&seq=n   body: the chunk's bytes (under 4 MB)  → { ok, parts }
+//   POST ?rid=&file=stage|audio|mp3&seq=n   body: the chunk's bytes (under 4 MB)  → { ok, parts }
 //   POST { action: "status", rid, status: "recording" | "failed", why? }
 //   POST { action: "finalize", rid, hadVideo, seconds }                         → { status }
 // From the recorder page, with its room token (receive-only; nothing else):
