@@ -151,8 +151,8 @@ export default function AdminAdSharePage() {
               <tbody>
                 {data?.statements.map((s) => (
                   <tr key={s.id} className="border-t border-rule">
-                    <td className="py-1.5 pr-3 text-ink">@{s.username} <span className="text-xs text-slate">{s.kind === "sounds" ? "🎵 song royalty" : `${Math.round(s.rate * 100)}%`}</span></td>
-                    <td>{s.impressions.toLocaleString()}{s.kind === "sounds" ? " plays" : ""}</td>
+                    <td className="py-1.5 pr-3 text-ink">@{s.username} <span className="text-xs text-slate">{s.kind === "sounds" ? "🎵 song royalty" : s.kind === "drama" ? "🎬 NotesDrama 60%" : `${Math.round(s.rate * 100)}%`}</span></td>
+                    <td>{s.impressions.toLocaleString()}{s.kind === "sounds" ? " plays" : s.kind === "drama" ? " unlock ads" : ""}</td>
                     <td>{s.clicks.toLocaleString()}</td>
                     <td>{formatNaira(s.grossKobo)}</td>
                     <td className="font-semibold text-ink">{formatNaira(s.shareKobo)}{s.payableKobo && s.payableKobo !== s.shareKobo ? ` (payable ${formatNaira(s.payableKobo)})` : ""}</td>

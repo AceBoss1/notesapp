@@ -19,6 +19,7 @@ const FAQ = [
   { q: "What is a strike?", a: "Each post that breaks the rules is a strike. Too many in a short time and posting is paused for a while: you can still read and message. A further strike after that closes the account. Strikes clear after a while." },
   { q: "Can I appeal?", a: "Yes, every strike. Tap Ask for a review, or appeal from your account page. A person decides within 48 hours; if they restore your post, it is published and the strike is removed." },
   { q: "When is a community closed?", a: "Only when its owner or moderators keep posting or approving content that breaks the rules. Members are warned first, and the owner can appeal." },
+  { q: "NotesDrama stories made with Nana", a: "A series Nana helped develop is for NotesDrama only: don't post the story, its concept, characters, script or a video of it on YouTube Shorts, TikTok, Instagram, Facebook or other short-drama apps. Doing so can get the series unpublished, its earnings withheld and your account suspended (Terms 5h). Stories you wrote entirely yourself stay yours." },
   { q: "Child safety", a: "Child sexual abuse material closes the account at once and for good, and we report it to the authorities." },
   { q: "What if the check is down?", a: "We don't stop you posting. Your post goes up and is checked as soon as the check is back; if it breaks the rules then, it is taken down." },
 ];

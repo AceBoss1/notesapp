@@ -1,0 +1,381 @@
+"use client";
+import Link from "next/link";
+import { useDramaHref } from "./links";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
+import { streamPlayer } from "@/lib/media-rules";
+import { DRAMA_LANGUAGES, type DramaSeries } from "@/lib/drama";
+import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
+import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+
+type Part = { episodes: number[]; ads: number; priceKobo: number };
+type Progress = { seen: number[]; done: number[]; last: number | null };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean };
+const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
+const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
+
+// Watching a series: one full-height panel per scene, swiped up like Shorts, with the lines as captions. An episode ends on its hook
+// (the cliffhanger) before the next one starts. Voices and translations come later (docs/NOTES_DRAMA.md).
+export default function DramaPlayer({ id }: { id: string }) {
+  const href = useDramaHref();
+  const user = useAuthUser();
+  const [w, setW] = useState<Watch | null>(null);
+  const [error, setError] = useState("");
+  const [adFor, setAdFor] = useState<number | null>(null); // the episode an ad is playing for
+  const counted = useRef(false);
+  const [sheet, setSheet] = useState(false);
+  const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
+  const scroller = useRef<HTMLDivElement>(null);
+  const sent = useRef(new Set<string>());
+  // What this viewer has watched: from the server when signed in, from this browser for a guest.
+  const guestKey = `notesdrama-progress:${id}`;
+  useEffect(() => {
+    if (!w) return;
+    if (w.progress) { setProgress(w.progress); return; }
+    if (user === null) { try { const g = JSON.parse(localStorage.getItem(guestKey) || "null"); if (g && Array.isArray(g.seen)) setProgress(g); } catch { /* none kept */ } }
+  }, [w, user, guestKey]);
+  // An episode coming into view counts as started; its last panel (the hook) as finished. Each once per visit.
+  const report = useCallback((ep: number, done: boolean) => {
+    const k = `${ep}:${done}`;
+    if (sent.current.has(k) || !w || w.mine) return;
+    sent.current.add(k);
+    setProgress((p) => {
+      const next = { seen: p.seen.includes(ep) ? p.seen : [...p.seen, ep].sort((a, b) => a - b), done: !done || p.done.includes(ep) ? p.done : [...p.done, ep].sort((a, b) => a - b), last: ep };
+      if (user === null) { try { localStorage.setItem(guestKey, JSON.stringify(next)); } catch { /* private mode */ } }
+      return next;
+    });
+    jobsApi(user, "/api/drama", { action: "progress", id, episode: ep, done }).catch(() => { /* counting never breaks watching */ });
+  }, [w, user, id, guestKey]);
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root || !w) return;
+    const io = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        const el = en.target as HTMLElement;
+        if (el.dataset.ep) report(Number(el.dataset.ep), false);
+        if (el.dataset.end) report(Number(el.dataset.end), true);
+      }
+    }, { root, threshold: 0.6 });
+    root.querySelectorAll("[data-ep],[data-end]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [w, report]);
+  const goTo = (ep: number) => {
+    setSheet(false);
+    const el = scroller.current?.querySelector(`[data-ep="${ep}"]`) ?? scroller.current?.querySelector("[data-locked]");
+    el?.scrollIntoView({ behavior: "smooth" });
+  };
+  useEffect(() => {
+    if (user === undefined) return;
+    jobsApi<Watch>(user, `/api/drama?id=${encodeURIComponent(id)}${counted.current ? "" : "&view=1"}`)
+      .then((j) => { counted.current = true; setW(j); })
+      .catch((e: Error) => setError(e.message));
+  }, [id, user]);
+
+  if (error && !w) return <Shell><p className="p-6 text-sm text-red-300">{error}</p></Shell>;
+  if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;
+  const { series, access, parts, mine } = w;
+  const speakers = new Set(series.characters.map((c) => c.name));
+  const firstLocked = access.findIndex((a) => a.state !== "open");
+  const shown = firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked);
+  const adDone = async (ep: number) => {
+    setAdFor(null); setError("");
+    try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "ad", id, episode: ep })) }); } catch (e) { setError((e as Error).message); }
+  };
+  // Paying to unlock, from NotesApp Credit and Bonus Credits (Bonus Credits first). Asks first, with the price.
+  // My list: keep the series to watch later; it also shows in Saved on #NotesApp and the app.
+  const toggleList = async () => {
+    setError("");
+    const add = !w.inList;
+    setW({ ...w, inList: add });
+    try { await jobsApi(user, "/api/drama", { action: "mylist", id, add }); } catch (e) { setW((cur) => cur && { ...cur, inList: !add }); setError((e as Error).message); }
+  };
+  const pay = async (body: Record<string, unknown>, what: string, kobo: number) => {
+    setError("");
+    if (!window.confirm(`Unlock ${what} for ${naira(kobo)} from your NotesApp Credit? Bonus Credits are used first.`)) return;
+    try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "unlock", id, ...body })) }); } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <Shell>
+      <div ref={scroller} className="h-[100dvh] snap-y snap-mandatory overflow-y-auto">
+        <section className="relative flex h-full snap-start flex-col justify-end gap-4 overflow-hidden p-6">
+          {/* The poster shown whole (it may carry its own title), over a blurred copy of itself; the details sit under it. */}
+          {series.cover && <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={series.cover} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />
+            <div className="relative flex min-h-0 flex-1 items-center justify-center pt-8">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={series.cover} alt={`${series.title} poster`} className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl" />
+            </div>
+          </>}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black via-black/80 to-transparent" />
+          <div className="relative">
+            <p className="text-xs uppercase tracking-widest text-[#d8b45a]">NotesDrama · {series.genre} · {DRAMA_LANGUAGES[series.language]}</p>
+            <h1 className="mt-2 text-2xl font-bold text-white">{series.title}</h1>
+            <p className="mt-2 text-white/80">{series.logline}</p>
+            <p className="mt-2 text-sm text-white/50">by {series.ownerName} · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
+            {parts.length > 1 && (
+              <div className="mt-4 flex gap-1" aria-label="Parts">
+                {parts.map((p, n) => {
+                  const open = p.episodes.every((e) => access[e]?.state === "open");
+                  return (
+                    <div key={n} title={n === 0 ? "Part 1: free" : `Part ${n + 1}: ${p.ads} ad${p.ads === 1 ? "" : "s"} an episode, or ${naira(p.priceKobo)}`}
+                      className={`h-1.5 flex-1 rounded-full ${open ? "bg-[#d8b45a]" : "bg-white/20"}`} />
+                  );
+                })}
+              </div>
+            )}
+            {parts.length > 1 && <p className="mt-2 text-xs text-white/50">Part 1 is free. Then a few short ads unlock each episode, or unlock straight away.</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setSheet(true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" data-episodes-button>☰ Episodes · {series.episodes.length}</button>
+              {progress.last !== null && progress.last + 1 < series.episodes.length && <button type="button" onClick={() => goTo(progress.done.includes(progress.last!) ? progress.last! + 1 : progress.last!)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Continue episode {(progress.done.includes(progress.last) ? progress.last + 1 : progress.last) + 1}</button>}
+              {user && !mine && series.status === "published" && (
+                <button type="button" onClick={toggleList} aria-pressed={!!w.inList} data-mylist-button
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${w.inList ? "border border-[#d8b45a]/70 bg-[#d8b45a]/15 text-[#e8cf8a]" : "border border-white/30 text-white"}`}>
+                  {w.inList ? "✓ In My list" : "＋ My list"}
+                </button>
+              )}
+              {user === null && <Link href={`/login?next=${encodeURIComponent(`/drama/${series.id}`)}`} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white">＋ My list</Link>}
+              {mine && <Link href={href(`/drama/studio/${series.id}`)} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white">Edit in studio</Link>}
+              {mine && <Link href={href(`/drama/studio/${series.id}/analytics`)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Analytics</Link>}
+            </div>
+            {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+            <p className="mt-6 animate-pulse text-sm text-white/60">Swipe up to watch ↑</p>
+          </div>
+        </section>
+        {shown.map((ep, i) => [
+          ep.video ? (
+            <section key={`${i}-video`} data-ep={i} {...(ep.hook ? {} : { "data-end": i })} className="relative h-full snap-start bg-black">
+              <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
+                allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
+              <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
+            </section>
+          ) : null,
+          ...(ep.video ? [] : ep.scenes).map((sc, j) => (
+            <section key={`${i}-${j}`} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className="relative flex h-full snap-start flex-col justify-end overflow-hidden">
+              {sc.image
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={sc.image} alt={sc.setting} className="absolute inset-0 h-full w-full object-cover" />
+                : <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#5a1010,#0b0505_70%)]" />}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
+              <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""} · {j + 1}/{ep.scenes.length}</p>
+              <div className="relative space-y-2 p-5 pb-8">
+                {sc.setting && <p className="text-xs uppercase tracking-wider text-[#d8b45a]">{sc.setting}</p>}
+                {sc.action && <p className="text-sm italic text-white/75">{sc.action}</p>}
+                {sc.lines.map((l, k) => (
+                  <p key={k} className="text-base text-white drop-shadow">
+                    {l.who && <span className={speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70"}>{l.who}: </span>}{l.text}
+                  </p>
+                ))}
+              </div>
+            </section>
+          )),
+          ep.hook ? (
+            <section key={`${i}-hook`} data-end={i} {...(ep.video || ep.scenes.length ? {} : { "data-ep": i })} className="flex h-full snap-start flex-col items-center justify-center bg-black p-8 text-center">
+              <p className="text-xs uppercase tracking-widest text-[#d8b45a]">End of episode {i + 1}</p>
+              <p className="mt-4 text-2xl font-semibold text-white">{ep.hook}</p>
+              {i + 1 < series.episodes.length && <p className="mt-6 text-sm text-white/60">Episode {i + 2} next ↑</p>}
+              {parts.length > 1 && i + 1 < series.episodes.length && access[i + 1]?.part !== access[i]?.part && <p className="mt-2 text-xs text-[#d8b45a]">Part {(access[i + 1]?.part ?? 0) + 1} starts</p>}
+            </section>
+          ) : null,
+        ])}
+        {firstLocked >= 0 && (
+          <Locked ep={firstLocked} title={series.episodes[firstLocked].title} a={access[firstLocked]} part={parts[access[firstLocked].part]}
+            paidLive={w.paidLive} error={error} signedIn={!!user} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO}
+            onAd={() => setAdFor(firstLocked)} onPay={pay} />
+        )}
+        {firstLocked < 0 && <section className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
+          <p className="text-lg text-white">That&rsquo;s the series so far.</p>
+          <Link href={href("/drama")} className="rounded-full bg-[#9b1b1b] px-5 py-2 text-sm font-semibold text-white">More dramas</Link>
+          <Link href={href("/drama/studio")} className="text-sm text-[#d8b45a] underline">Make your own with Nana</Link>
+        </section>}
+      </div>
+      {adFor !== null && <AdBreak onDone={() => adDone(adFor)} onClose={() => setAdFor(null)} />}
+      <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="absolute right-14 top-3 z-10 grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
+      {sheet && <EpisodeSheet w={w} progress={progress} signedIn={!!user} firstLocked={firstLocked} onClose={() => setSheet(false)} onGo={goTo}
+        onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} />}
+    </Shell>
+  );
+}
+// The first locked episode: watch its ads (parts open in order, one new part a day), or pay for it or its part.
+function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, onAd, onPay }: {
+  ep: number; title: string; a: EpisodeAccess; part?: Part; paidLive: boolean; error: string; signedIn: boolean; episodeKobo: number;
+  onAd: () => void; onPay: (b: Record<string, unknown>, what: string, kobo: number) => void;
+}) {
+  const href = useDramaHref();
+  const n = a.part + 1;
+  const watched = a.state === "ads" ? a.watched : 0;
+  const needed = a.state === "ads" || a.state === "wait" ? a.needed : part?.ads ?? 0;
+  return (
+    <section data-locked className="flex h-full snap-start flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_25%,#4a0d0d,#000_70%)] p-8 text-center">
+      <p className="text-xs uppercase tracking-widest text-[#d8b45a]">Part {n} · Episode {ep + 1}</p>
+      <p className="mt-3 text-2xl font-semibold text-white">{title || `Episode ${ep + 1}`}</p>
+      <div className="mt-2 text-4xl" aria-hidden>🔒</div>
+      {a.state === "signin" && <>
+        <p className="mt-4 text-white/80">Part 1 was free. Sign in to keep watching.</p>
+        <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? href("/drama") : window.location.pathname)}`} className="mt-5 rounded-full bg-[#9b1b1b] px-6 py-2.5 font-semibold text-white">Sign in to continue</Link>
+      </>}
+      {a.state === "ads" && <>
+        <p className="mt-4 text-white/80">Watch {needed} short ad{needed === 1 ? "" : "s"} to unlock this episode.</p>
+        <div className="mt-3 flex gap-1.5">{Array.from({ length: needed }, (_, k) => <span key={k} className={`h-2 w-6 rounded-full ${k < watched ? "bg-[#d8b45a]" : "bg-white/20"}`} />)}</div>
+        <button onClick={onAd} className="mt-5 rounded-full bg-[#9b1b1b] px-6 py-2.5 font-semibold text-white">▶ Watch ad {watched + 1} of {needed}</button>
+      </>}
+      {a.state === "wait" && <p className="mt-4 text-white/80">{a.reason === "daily" ? "You've unlocked a new part with ads today. The next part opens with ads tomorrow." : "Unlock the part before this one first."}</p>}
+      {signedIn && part && part.priceKobo > 0 && (
+        <div className="mt-6 w-full max-w-xs space-y-2">
+          <p className="text-xs text-white/50">{a.state === "ads" ? "Or skip the ads:" : "Or unlock now:"}</p>
+          <button onClick={() => onPay({ episode: ep }, `episode ${ep + 1}`, episodeKobo)} className="w-full rounded-full border border-white/25 px-4 py-2 text-sm text-white">Unlock this episode · {naira(episodeKobo)}</button>
+          {part.episodes.length > 1 && <button onClick={() => onPay({ part: a.part }, `all of part ${n}`, part.priceKobo)} className="w-full rounded-full border border-[#d8b45a]/60 px-4 py-2 text-sm text-[#e8cf8a]">Unlock all of part {n} ({part.episodes.length} episodes) · {naira(part.priceKobo)}</button>}
+          {paidLive
+            ? <p className="text-[11px] text-white/50">Paid from your NotesApp Credit; Bonus Credits count. <a href="/profile/wallet" className="underline">Top up</a></p>
+            : <p className="text-[11px] text-white/40">Paying to unlock opens soon.</p>}
+        </div>
+      )}
+      {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
+    </section>
+  );
+}
+
+// One unlock ad, full screen, at least DRAMA_AD_SECONDS before it can be closed as watched. Uses the NotesDrama advert spot.
+function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const [ad, setAd] = useState<Ad | null | undefined>(undefined);
+  const [left, setLeft] = useState(DRAMA_AD_SECONDS);
+  useEffect(() => { loadAds("drama").then((l) => setAd(weightedOrder(l.ads)[0] ?? null)); }, []);
+  // The view and any click count for the advertiser and the month's ad revenue per view (adStats), like any other ad spot.
+  const track = (event: "impression" | "click", adId: string) => {
+    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "drama" })], { type: "application/json" })); } catch { /* never breaks the player */ }
+  };
+  useEffect(() => { if (ad) track("impression", ad.id); }, [ad]);
+  useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((x) => x - 1), 1000); return () => clearTimeout(t); }, [left]);
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col bg-black">
+      <div className="flex items-center justify-between p-3 text-xs text-white/60">
+        <span>{ad ? "Sponsored: NotesApp Ads" : "Advert"}</span>
+        <button onClick={onClose} className="text-white/60">Cancel</button>
+      </div>
+      <a href={ad?.href || "#"} onClick={() => ad && track("click", ad.id)} target="_blank" rel="noopener sponsored" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+        {ad?.image
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={ad.image} alt="" className="max-h-[60%] w-full rounded-2xl object-contain" />
+          : <div className="grid aspect-[1.91] w-full place-items-center rounded-2xl bg-[#1a0d0d] text-white/40">{ad === undefined ? "Loading advert…" : "NotesApp"}</div>}
+        <p className="text-lg font-semibold text-white">{ad?.title ?? "Thanks for watching: ads keep NotesDrama free."}</p>
+        {ad?.text && <p className="text-sm text-white/70">{ad.text}</p>}
+      </a>
+      <div className="p-4">
+        <button disabled={left > 0} onClick={onDone} className="w-full rounded-full bg-[#9b1b1b] py-3 font-semibold text-white disabled:opacity-50">{left > 0 ? `Continue in ${left}` : "Continue"}</button>
+      </div>
+    </div>
+  );
+}
+
+// Full screen, over the site's header and tab bar, like Shorts; × goes back to the feed.
+function Shell({ children }: { children: React.ReactNode }) {
+  const href = useDramaHref();
+  return (
+  <div className="fixed inset-0 z-[100] bg-black">
+    <div className="relative mx-auto h-full max-w-md">
+      {children}
+      <Link href={href("/drama")} aria-label="Close" className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg text-white">×</Link>
+    </div>
+  </div>
+  );
+}
+
+// The episode list (owner, 3 Dec 2026: "how people view shorts series episode list (show viewed, unviewed, unlocked and locked)"): every
+// episode as a numbered tile, grouped by part, each showing where this viewer is with it. Watched: finished (✓). Started: begun, not
+// finished. Free / Unlocked (by ads or paid) and not yet watched: plain. Locked: 🔒 with what opens it (ads now, tomorrow, the part
+// before first, sign in). Tapping an open episode jumps to it; tapping a locked one says how to open it, with Unlock now.
+type TileState = "watched" | "started" | "open" | "unlocked" | "locked";
+function tileOf(a: EpisodeAccess, n: number, p: Progress): TileState {
+  if (a.state !== "open") return "locked";
+  if (p.done.includes(n)) return "watched";
+  if (p.seen.includes(n)) return "started";
+  return a.why === "ads" || a.why === "paid" ? "unlocked" : "open";
+}
+const TILE: Record<TileState, string> = {
+  watched: "border-white/10 bg-white/[0.06] text-white/45",
+  started: "border-[#d8b45a] bg-[#d8b45a]/10 text-white",
+  open: "border-white/25 bg-white/[0.04] text-white",
+  unlocked: "border-[#d8b45a]/50 bg-[#2a1d08] text-[#f0dca2]",
+  locked: "border-white/10 bg-black text-white/35",
+};
+function lockNote(a: EpisodeAccess, partAds: number): string {
+  if (a.state === "signin") return "Sign in";
+  if (a.state === "ads") return `${a.needed - a.watched} ad${a.needed - a.watched === 1 ? "" : "s"}`;
+  if (a.state === "wait") return a.reason === "daily" ? "Tomorrow" : `${partAds} ads`;
+  return "";
+}
+function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay, episodeKobo }: {
+  w: Watch; progress: Progress; signedIn: boolean; firstLocked: number; onClose: () => void; onGo: (ep: number) => void;
+  onPay: (b: Record<string, unknown>, what: string, kobo: number) => void; episodeKobo: number;
+}) {
+  const { series, access, parts } = w;
+  const [pick, setPick] = useState<number | null>(null);
+  const counts = series.episodes.reduce((c, _, n) => { c[tileOf(access[n], n, progress)]++; return c; }, { watched: 0, started: 0, open: 0, unlocked: 0, locked: 0 } as Record<TileState, number>);
+  const a = pick !== null ? access[pick] : null;
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/60" onClick={onClose} data-episode-sheet>
+      <div className="max-h-[82%] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#120808] px-4 pb-6 pt-3" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold text-white">{series.title}</p>
+            <p className="text-xs text-white/55">{series.episodes.length} episodes · {counts.watched} watched{counts.started ? ` · ${counts.started} started` : ""} · {counts.locked} locked</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close episodes" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">×</button>
+        </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden><div className="h-full rounded-full bg-[#d8b45a]" style={{ width: `${(counts.watched / Math.max(1, series.episodes.length)) * 100}%` }} /></div>
+        <ul className="mt-4 grid grid-cols-4 gap-2" aria-label="Episodes">
+          {series.episodes.map((_, n) => {
+            const t = tileOf(access[n], n, progress);
+            const pi = access[n].part;
+            const now = progress.last === n && t !== "locked";
+            const note = t === "locked" ? lockNote(access[n], parts[pi]?.ads ?? 0) : t === "watched" ? "Watched" : t === "started" ? "Started" : t === "unlocked" ? (access[n].state === "open" && access[n].why === "paid" ? "Paid" : "Unlocked") : pi === 0 ? "Free" : "New";
+            return (
+              <li key={n}>
+                <button type="button" onClick={() => (t === "locked" ? setPick(n) : onGo(n))} data-tile={t}
+                  aria-label={`Episode ${n + 1}, part ${pi + 1}: ${t === "locked" ? `locked, ${note}` : note}${now ? ", where you are" : ""}`}
+                  className={`relative flex aspect-[4/5] w-full flex-col items-center justify-center rounded-xl border ${TILE[t]} ${pick === n ? "ring-2 ring-white" : ""}`}>
+                  <span className="absolute left-1.5 top-1 text-[9px] font-medium opacity-60">P{pi + 1}</span>
+                  <span className="absolute right-1.5 top-0.5 text-[11px]" aria-hidden>{t === "watched" ? <span className="text-[#d8b45a]">✓</span> : t === "unlocked" ? "🔓" : t === "locked" ? "🔒" : t === "started" ? <span className="text-[#d8b45a]">▶</span> : ""}</span>
+                  <span className="text-xl font-bold leading-none">{n + 1}</span>
+                  <span className={`mt-1.5 text-[10px] font-medium ${t === "locked" ? "text-white/45" : t === "watched" ? "text-white/45" : "text-[#e8cf8a]"}`}>{note}</span>
+                  {t === "started" && <span className="absolute inset-x-3 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-white/15" aria-hidden><span className="block h-full w-1/2 bg-[#d8b45a]" /></span>}
+                  {now && <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded bg-[#9b1b1b] px-1.5 text-[8px] font-bold uppercase tracking-wider text-white">Now</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <details className="mt-4 rounded-2xl border border-white/10 px-3 py-2 text-xs text-white/65">
+          <summary className="cursor-pointer py-1 font-semibold text-white/80">How parts unlock</summary>
+          <ul className="mt-1 space-y-1 pb-1">
+            {parts.map((p, pi) => {
+              const open = p.episodes.every((e) => access[e]?.state === "open");
+              return <li key={pi} className="flex justify-between gap-2"><span>Part {pi + 1} · Ep {p.episodes[0] + 1}{p.episodes.length > 1 ? `–${p.episodes[p.episodes.length - 1] + 1}` : ""}</span><span className={open ? "text-[#d8b45a]" : ""}>{pi === 0 ? "Free" : open ? "Unlocked" : `${p.ads} ad${p.ads === 1 ? "" : "s"} an episode · or ${naira(p.priceKobo)}`}</span></li>;
+            })}
+          </ul>
+        </details>
+        <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-white/10 pt-3 text-[11px] text-white/60" aria-label="What the tiles mean">
+          <li><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-white/10 bg-white/[0.06] align-middle" />✓ Watched</li>
+          <li><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-[#d8b45a] bg-[#d8b45a]/10 align-middle" />Started</li>
+          <li><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-white/25 align-middle" />Not watched yet</li>
+          <li><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-[#d8b45a]/50 bg-[#2a1d08] align-middle" />🔓 Unlocked</li>
+          <li><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-white/10 bg-black align-middle" />🔒 Locked</li>
+        </ul>
+        {pick !== null && a && a.state !== "open" && (
+          <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/80" data-locked-pick>
+            <p className="font-semibold text-white">Episode {pick + 1}{series.episodes[pick].title ? `: ${series.episodes[pick].title}` : ""} is locked</p>
+            <p className="mt-1">{a.state === "signin" ? "Part 1 was free. Sign in to keep watching." : a.state === "ads" ? `Watch ${a.needed - a.watched} short ad${a.needed - a.watched === 1 ? "" : "s"} to open it.` : a.reason === "daily" ? "You've opened a new part with ads today. It opens with ads tomorrow." : `It opens with ads after part ${a.part}.`}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {pick === firstLocked && a.state === "ads" && <button type="button" onClick={() => onGo(pick)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Watch the ads</button>}
+              {signedIn && w.paidLive && a.state !== "signin" && <button type="button" onClick={() => onPay({ episode: pick }, `episode ${pick + 1}`, episodeKobo)} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">Unlock now · {naira(episodeKobo)}</button>}
+              {signedIn && w.paidLive && a.state !== "signin" && parts[a.part]?.episodes.length > 1 && <button type="button" onClick={() => onPay({ part: a.part }, `all of part ${a.part + 1}`, parts[a.part].priceKobo)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Part {a.part + 1} · {naira(parts[a.part].priceKobo)}</button>}
+              {!signedIn && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">Sign in</a>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

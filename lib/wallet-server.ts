@@ -101,6 +101,34 @@ export async function creditEarnings(t: Transaction, db: Firestore, uid: string,
   t.set(db.doc(`walletTx/${id}`), { uid, type: "topup", creditKobo, bonusKobo, label: "Referral earnings", reference: id, kind: "referral", at: now.toISOString() } satisfies WalletTx);
 }
 
+// Paying for something inside the caller's transaction (NotesDrama unlocks): takes `kobo` from the wallet read as `walletData` in that
+// transaction (Bonus Credits first when `bonusAllowed`, soonest-ending first, then credit) and writes the history line. The caller has
+// done all its reads. Throws WalletError 402 when the wallet can't cover it.
+export function spendInTx(t: Transaction, db: Firestore, a: { uid: string; walletData: FirebaseFirestore.DocumentData | undefined; kobo: number; bonusAllowed: boolean; label: string; kind: string; reference: string; now: Date }) {
+  const w = walletOf(a.walletData);
+  const split = splitSpend(w, a.kobo, a.bonusAllowed, a.now);
+  if (!split) {
+    const usable = w.creditKobo + (a.bonusAllowed ? bonusBalance(w, a.now) : 0);
+    throw new WalletError(402, `Not enough in your wallet: this costs ${nairaOf(a.kobo)} and you have ${nairaOf(usable)} you can use here. Top up your NotesApp Credit first.`);
+  }
+  expiredLine(t, db, a.uid, w, a.now);
+  t.set(walletDoc(db, a.uid), { ...applySpend(w, split, a.now), updatedAt: a.now.toISOString() });
+  t.set(db.doc(`walletTx/${a.reference}_spend`), {
+    uid: a.uid, type: "spend", creditKobo: -split.creditKobo, bonusKobo: -split.bonusKobo, label: a.label, reference: a.reference, kind: a.kind, at: a.now.toISOString(),
+  } satisfies WalletTx);
+  return split;
+}
+// Adding earnings to a wallet inside the caller's transaction (a NotesDrama creator's share of an unlock): credit as credit, and any
+// Bonus Credits as a new 90-day lot. Pass the wallet as read in that transaction.
+export function earnInTx(t: Transaction, db: Firestore, a: { uid: string; walletData: FirebaseFirestore.DocumentData | undefined; creditKobo: number; bonusKobo: number; label: string; kind: string; id: string; now: Date }) {
+  const w = walletOf(a.walletData);
+  const lots = liveLots(w, a.now);
+  if (a.bonusKobo > 0) lots.push({ id: a.id, kobo: a.bonusKobo, expiresAt: new Date(a.now.getTime() + BONUS_DAYS * 86_400_000).toISOString(), source: "adjust" });
+  expiredLine(t, db, a.uid, w, a.now);
+  t.set(walletDoc(db, a.uid), { creditKobo: w.creditKobo + a.creditKobo, bonusLots: lots, updatedAt: a.now.toISOString() });
+  t.set(db.doc(`walletTx/${a.id}`), { uid: a.uid, type: "topup", creditKobo: a.creditKobo, bonusKobo: a.bonusKobo, label: a.label, reference: a.id, kind: a.kind, at: a.now.toISOString() } satisfies WalletTx);
+}
+
 // A refund of a wallet payment (all of it when amountKobo is left out) goes back to the wallet, the bonus share as a new bonus lot.
 export async function refundToWallet(db: Firestore, reference: string, amountKobo?: number, label?: string, now = new Date()): Promise<number> {
   const payRef = db.doc(`payments/${reference}`);

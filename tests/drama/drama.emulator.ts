@@ -1,0 +1,140 @@
+// NotesDrama against the Firestore emulator: paying to unlock from NotesApp Credit and Bonus Credits (Bonus first), the creator's
+// share into their wallet, the inviter's referral earning, refusals (short wallet, own series, already open), and the Nana story rule
+// (agreeing before Nana writes). Run: npm run test:drama-server → "DRAMA SERVER OK".
+import assert from "node:assert/strict";
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { computeDramaAdShares, countView, createSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, myList, paidUnlock, recordProgress, setInList, watchSeries, watchedAd } from "../../lib/drama-server";
+
+initializeApp({ projectId: "demo-notesapp" });
+const db = getFirestore();
+const rejects = (p: Promise<unknown>, re: RegExp, why?: string) => assert.rejects(p, (e: Error) => re.test(e.message), why);
+const now = new Date("2026-12-02T10:00:00Z");
+const later = new Date("2027-06-01T00:00:00Z").toISOString();
+
+async function main() {
+  await db.doc("users/u_inv").set({ username: "inviter" });
+  await db.doc("referrals/u_cre").set({ uid: "u_cre", referredBy: "u_inv", referredByUsername: "inviter", referredAt: "2026-11-20T00:00:00Z" });
+  await db.doc("wallets/u_buy").set({ creditKobo: 500_00, bonusLots: [{ id: "lot1", kobo: 100_00, expiresAt: later, source: "topup" }] });
+  const episodes = Array.from({ length: 12 }, (_, i) => ({ title: `Ep ${i + 1}`, hook: "Then.", scenes: [{ setting: "Lagos", action: "Rain.", lines: [{ who: "KEMI", text: "Who is there?" }] }] }));
+  await db.doc("dramaSeries/s1").set({
+    title: "Jollof Wars", logline: "Two caterers.", genre: "comedy", language: "en", characters: [], episodes, ownerUid: "u_cre", ownerName: "Tobi",
+    idea: "", assist: "none", status: "published", source: "story", createdAt: now.toISOString(), updatedAt: now.toISOString(), publishedAt: now.toISOString(),
+  });
+
+  // Episode 3 (part 2), ₦100 by default: all from the ₦100 of Bonus Credits.
+  const a = await paidUnlock(db, "u_buy", "s1", { episode: 2 }, now);
+  assert.deepEqual(a.paid, { kobo: 100_00, creditKobo: 0, bonusKobo: 100_00 });
+  assert.equal(a.access[2].state, "open"); assert.equal(a.series.episodes[2].scenes.length, 1, "the unlocked episode comes with its scenes");
+  let buyer = (await db.doc("wallets/u_buy").get()).data()!;
+  assert.equal(buyer.creditKobo, 500_00); assert.equal(buyer.bonusLots.length, 0);
+  let creator = (await db.doc("wallets/u_cre").get()).data()!;
+  assert.equal(creator.creditKobo, 0); assert.equal(creator.bonusLots[0].kobo, 60_00, "a Bonus Credits payment pays the creator in Bonus Credits");
+  assert.equal((await db.collection("referralEarnings").where("uid", "==", "u_inv").get()).size, 0, "nothing for the inviter from Bonus Credits");
+
+  // The rest of part 2 (episode 4 only now): ₦100 of credit → ₦60 credit to the creator, ₦6 held for the inviter.
+  const b = await paidUnlock(db, "u_buy", "s1", { part: 1 }, new Date(now.getTime() + 1000));
+  assert.deepEqual(b.paid, { kobo: 100_00, creditKobo: 100_00, bonusKobo: 0 });
+  assert.equal(b.access[3].state, "open");
+  buyer = (await db.doc("wallets/u_buy").get()).data()!; assert.equal(buyer.creditKobo, 400_00);
+  creator = (await db.doc("wallets/u_cre").get()).data()!; assert.equal(creator.creditKobo, 60_00);
+  const earned = (await db.collection("referralEarnings").where("uid", "==", "u_inv").get()).docs.map((d) => d.data());
+  assert.equal(earned.length, 1); assert.equal(earned[0].kobo, 6_00); assert.equal(earned[0].source, "drama"); assert.equal(earned[0].status, "held");
+  assert.equal((await db.collection("dramaSales").where("seriesId", "==", "s1").get()).size, 2);
+  assert.equal((await db.collection("walletTx").where("uid", "==", "u_cre").get()).size, 2, "the creator's statement shows both");
+
+  // Refusals.
+  await rejects(paidUnlock(db, "u_buy", "s1", { part: 1 }, now), /already unlocked/);
+  await rejects(paidUnlock(db, "u_cre", "s1", { episode: 5 }, now), /your series/);
+  await rejects(paidUnlock(db, "u_poor", "s1", { episode: 5 }, now), /Not enough in your wallet/);
+  await rejects(paidUnlock(db, "u_buy", "s1", {}, now), /Choose an episode/);
+  assert.equal((await db.doc("wallets/u_cre").get()).data()!.creditKobo, 60_00, "a refused unlock pays nobody");
+
+  // Ad-unlocks: each finished unlock ad counts for the creator; the month's ad share gives them 60% at the month's revenue per view.
+  await db.doc("users/u_cre").set({ username: "tobi" }, { merge: true });
+  const w1 = await watchedAd(db, "u_ad", "s1", 2, now);
+  assert.equal(w1.access[2].state, "open", "one ad opens a part 2 episode");
+  await watchedAd(db, "u_ad", "s1", 3, new Date(now.getTime() + 10_000));
+  await watchedAd(db, "u_ad", "s1", 3, new Date(now.getTime() + 20_000)); // already open: not counted again
+  const views = (await db.collection("dramaAdViews").where("ownerUid", "==", "u_cre").get()).docs.map((d) => d.data());
+  assert.equal(views.length, 1); assert.equal(views[0].month, "2026-12");
+  const counted = Number(views[0].views);
+  assert.equal(counted, 2, "two finished unlock ads, the repeat not counted");
+  assert.equal(views[0].bySeries.s1, 2);
+  const r = await computeDramaAdShares(db, "2026-12", 50, now.toISOString()); // ₦0.50 a view
+  assert.equal(r.statements, 1);
+  const st = (await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!;
+  assert.equal(st.kind, "drama"); assert.equal(st.rate, 0.6); assert.equal(st.impressions, counted);
+  assert.equal(st.shareKobo, Math.floor(Math.floor(counted * 50) * 0.6)); assert.equal(st.status, "pending_review");
+  // The inviter gets 10% of the creator's share, on top of it (NotesApp's part), once the statement is approved.
+  assert.equal(st.inviterUid, "u_inv"); assert.equal(st.inviterKobo, Math.floor(st.shareKobo * 0.1));
+  const ie = dramaAdInviterEarning(st as Parameters<typeof dramaAdInviterEarning>[0], now)!;
+  assert.equal(ie.id, "dramaad_2026-12_u_cre_drama"); assert.equal(ie.kobo, st.inviterKobo); assert.equal(ie.uid, "u_inv"); assert.equal(ie.status, "held");
+  assert.equal(dramaAdInviterEarning({ ...st, inviterUid: undefined } as Parameters<typeof dramaAdInviterEarning>[0], now), null);
+  await db.doc("adShareStatements/2026-12_u_cre_drama").update({ status: "approved" });
+  await computeDramaAdShares(db, "2026-12", 80, now.toISOString());
+  assert.equal((await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!.rpmKobo, 50, "a decided statement isn't redone");
+
+  // The Nana story rule: agreed before Nana writes, once per series.
+  const me = { uid: "u_w", name: "Writer" };
+  await rejects(createSeries(db, me, { source: "idea", idea: "A bus that never arrives", assist: "full" }), /story rule/);
+  const own = await createSeries(db, me, { source: "idea", idea: "", assist: "none", title: "Mine" });
+  assert.equal(own.series.nanaRuleAcceptedAt, undefined);
+  await rejects(develop(db, "u_w", own.series.id, "full"), /story rule/);
+
+  // ── Progress and analytics (owner, 3 Dec 2026) ──
+  // Progress: started and finished episodes, once each; locked episodes refused; the creator's own watching never counts.
+  await countView(db, "s1", now); await countView(db, "s1", now);
+  assert.equal(await recordProgress(db, null, "s1", 0, false, now), null, "a guest's play counts, with nothing kept");
+  await rejects(recordProgress(db, null, "s1", 5, false, now), /locked/);
+  let pr = await recordProgress(db, "u_buy", "s1", 0, false, now);
+  assert.deepEqual(pr, { seen: [0], done: [], last: 0 });
+  pr = await recordProgress(db, "u_buy", "s1", 0, true, now);
+  pr = await recordProgress(db, "u_buy", "s1", 0, true, now); // finished again: once
+  pr = await recordProgress(db, "u_buy", "s1", 2, false, now); // paid for above
+  assert.deepEqual(pr, { seen: [0, 2], done: [0], last: 2 });
+  await rejects(recordProgress(db, "u_buy", "s1", 6, false, now), /locked/);
+  await recordProgress(db, "u_ad", "s1", 0, false, now); await recordProgress(db, "u_ad", "s1", 1, false, now);
+  await recordProgress(db, "u_cre", "s1", 0, false, now);
+  const ws = await watchSeries(db, "s1", "u_buy", now);
+  assert.deepEqual(ws.progress, { seen: [0, 2], done: [0], last: 2 }, "the watch page gets what this viewer has watched");
+  assert.equal((await watchSeries(db, "s1", "u_cre", now)).progress, undefined, "none for the creator");
+  await rejects(dramaAnalytics(db, "u_buy", "s1", 30, now), /wasn't found/, "only the creator sees the analytics");
+  const an = await dramaAnalytics(db, "u_cre", "s1", 30, now);
+  assert.equal(an.totals.opens, 2);
+  assert.equal(an.totals.people, 2, "two signed-in viewers");
+  assert.equal(an.totals.plays, 5, "guest play + 4 member starts");
+  assert.equal(an.totals.viewers, 4); assert.equal(an.totals.completes, 1);
+  assert.equal(an.episodes[0].viewers, 2); assert.equal(an.episodes[0].plays, 3); assert.equal(an.episodes[0].completes, 1); assert.equal(an.episodes[0].finish, 50);
+  assert.equal(an.episodes[2].reach, 50);
+  assert.equal(an.totals.paidEpisodes, 1); assert.equal(an.totals.paidParts, 1); assert.equal(an.totals.buyers, 1);
+  assert.equal(an.totals.earnedKobo, 120_00, "60% of ₦100 Bonus + 60% of ₦100 credit");
+  assert.equal(an.episodes[2].paid, 1); assert.equal(an.episodes[3].paid, 1);
+  assert.equal(an.totals.adViews, 2); assert.equal(an.totals.adUnlocks, 2, "both ad-watched episodes opened");
+  assert.deepEqual([an.earnings.creditKobo, an.earnings.bonusKobo, an.earnings.sales], [60_00, 60_00, 2]);
+  assert.equal(an.days.length, 30); assert.equal(an.days[29].opens, 2); assert.equal(an.days[29].earnedKobo, 120_00);
+  assert.equal(an.parts[1].paid, 2); assert.equal(an.parts[1].adUnlocks, 2);
+  assert.deepEqual(an.biggestDrop, { from: 1, to: 2, lost: 1 });
+  const ov = await dramaOverview(db, "u_cre", now);
+  assert.equal(ov.length, 1); assert.equal(ov[0].people, 2); assert.equal(ov[0].last7[6], 5);
+
+  // ── My list: kept per member, shown with how far they got; also in Saved ──
+  assert.equal((await watchSeries(db, "s1", "u_buy", now)).inList, false);
+  assert.equal((await watchSeries(db, "s1", null, now)).inList, undefined, "nothing for a guest");
+  await rejects(setInList(db, "u_buy", "s1", "yes", now), /add or remove/);
+  await rejects(setInList(db, "u_buy", "nope", true, now), /wasn't found/);
+  assert.deepEqual(await setInList(db, "u_buy", "s1", true, now), { inList: true });
+  assert.deepEqual(await setInList(db, "u_buy", "s1", true, now), { inList: true }, "twice: still once");
+  assert.equal((await watchSeries(db, "s1", "u_buy", now)).inList, true);
+  const ml = await myList(db, "u_buy");
+  assert.deepEqual(ml.map((x) => [x.id, x.seen, x.done, x.last]), [["s1", 2, 1, 2]], "the series with how far they got");
+  assert.deepEqual(await myList(db, "u_ad"), [], "private to each member");
+  await db.collection("dramaSeries").doc("s1").update({ status: "draft" });
+  assert.deepEqual(await myList(db, "u_buy"), [], "unpublished since: kept off the list");
+  await db.collection("dramaSeries").doc("s1").update({ status: "published" });
+  assert.deepEqual(await setInList(db, "u_buy", "s1", false, now), { inList: false });
+  assert.deepEqual(await myList(db, "u_buy"), []);
+
+  console.log("DRAMA SERVER OK");
+}
+main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

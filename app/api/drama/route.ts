@@ -1,0 +1,149 @@
+import { NextRequest, NextResponse } from "next/server";
+import { friendlyMessage } from "@/lib/api-errors";
+import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { WalletError } from "@/lib/wallet-server";
+import {
+  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, listMine, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
+} from "@/lib/drama-server";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+// NotesDrama (docs/NOTES_DRAMA.md).
+// GET                      → { series: DramaCard[] } the published feed
+// GET ?mine=1              → { series: DramaCard[] } the signed-in creator's own (drafts too)
+// GET ?id=<id>[&view=1]    → { series, access, parts, paidLive, mine } for watching: locked episodes without their content
+//                            (lib/drama-unlock.ts); view=1 counts a watch
+// GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
+// GET ?id=<id>&analytics=1[&days=30] → DramaAnalytics, for its creator (lib/drama-server.ts)
+// GET ?analytics=all       → { series: DramaOverviewRow[] } the creator's series side by side
+// GET ?list=1              → { series: DramaListCard[] } the signed-in member's My list, with how far they got (also Saved)
+// POST (Authorization: Bearer <ID token>) { action, … }:
+//   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes, agree } → { series, notice? }
+//           (agree: the NotesDrama story rule, needed whenever Nana helps)
+//           (idea: Nana develops it unless assist is "none"; story: laid out as written, then Nana fills/polishes only if asked;
+//            video: empty episodes to upload into)
+//   video-start { id, episode, durationSec, size, name } → { uploadId, uploadURL }  (the browser posts the file to uploadURL)
+//   video-done  { uploadId }                             → { series }
+//   save    { id, series }                               → { series }
+//   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
+//   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
+//   mylist  { id, add: boolean }                         → { inList } add a series to My list, or take it off
+//   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
+//   unlock  { id, episode | part }                       → as GET ?id, plus paid: paid from NotesApp Credit / Bonus Credits
+//   progress { id, episode, done }                       → { progress } an episode started / finished (guests too: plays only)
+//   publish | unpublish | delete { id }
+const NO_STORE = { "Cache-Control": "no-store" };
+const who = (req: NextRequest) => verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
+const fail = (err: unknown) => {
+  if (err instanceof DramaError || err instanceof WalletError) return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
+  const f = friendlyMessage(err, "NotesDrama couldn't do that just now. Please try again.");
+  return NextResponse.json({ error: f.message }, { status: f.status, headers: NO_STORE });
+};
+
+export async function GET(req: NextRequest) {
+  try {
+    const db = getAdminDb();
+    const p = req.nextUrl.searchParams;
+    const id = p.get("id");
+    if (id) {
+      const user = await who(req);
+      if (p.get("analytics") === "1") {
+        if (!user) return NextResponse.json({ error: "Sign in to see your analytics." }, { status: 401, headers: NO_STORE });
+        return NextResponse.json(await dramaAnalytics(db, user.uid, id, Number(p.get("days")) || 30), { headers: NO_STORE });
+      }
+      if (p.get("edit") === "1") {
+        const series = await getSeries(db, id, user?.uid);
+        if (series.ownerUid !== user?.uid) throw new DramaError(404, "That series wasn't found.");
+        return NextResponse.json({ series, mine: true }, { headers: NO_STORE });
+      }
+      const w = await watchSeries(db, id, user?.uid);
+      if (p.get("view") === "1" && w.series.status === "published" && w.series.ownerUid !== user?.uid) await countView(db, id);
+      return NextResponse.json({ ...w, mine: !!user && user.uid === w.series.ownerUid }, { headers: NO_STORE });
+    }
+    if (p.get("analytics") === "all") {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see your analytics." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json({ series: await dramaOverview(db, user.uid) }, { headers: NO_STORE });
+    }
+    if (p.get("list")) {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see your list." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json({ series: await myList(db, user.uid) }, { headers: NO_STORE });
+    }
+    if (p.get("mine")) {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see your series." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json({ series: await listMine(db, user.uid) }, { headers: NO_STORE });
+    }
+    return NextResponse.json({ series: await listPublished(db) }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+  } catch (err) { return fail(err); }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await who(req);
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const db = getAdminDb();
+    const id = String(body.id ?? "");
+    // An episode started or finished, for the episode list (watched / not yet) and the creator's analytics. Guests count as plays only.
+    if (body.action === "progress") {
+      const limited = await rateLimit(req, "drama-progress", user?.uid ?? clientIp(req), 600, 3600);
+      if (limited) return limited;
+      return NextResponse.json({ progress: await recordProgress(db, user?.uid ?? null, id, body.episode, body.done) }, { headers: NO_STORE });
+    }
+    if (!user) return NextResponse.json({ error: "Sign in to create on NotesDrama." }, { status: 401, headers: NO_STORE });
+    switch (body.action) {
+      case "create": {
+        if (!user.emailVerified) throw new DramaError(403, "Verify your NotesApp email before creating a series.");
+        const limited = await rateLimit(req, "drama-create", user.uid, 10, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await createSeries(db, { uid: user.uid, name: await memberName(db, user.uid) }, body), { headers: NO_STORE });
+      }
+      case "save":
+        return NextResponse.json({ series: await saveSeries(db, user.uid, id, body.series) }, { headers: NO_STORE });
+      case "develop": {
+        const limited = await rateLimit(req, "drama-develop", user.uid, 20, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await develop(db, user.uid, id, body.level, undefined, undefined, body.agree === true), { headers: NO_STORE });
+      }
+      case "draw": {
+        const limited = await rateLimit(req, "drama-draw", user.uid, 30, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await drawScene(db, user.uid, id, body.episode, body.scene), { headers: NO_STORE });
+      }
+      case "video-start": {
+        const limited = await rateLimit(req, "drama-video", user.uid, 30, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await videoStart(db, user.uid, id, body.episode, body), { headers: NO_STORE });
+      }
+      case "video-done":
+        return NextResponse.json({ series: await videoDone(db, user.uid, body.uploadId) }, { headers: NO_STORE });
+      case "mylist": {
+        const limited = await rateLimit(req, "drama-list", user.uid, 120, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await setInList(db, user.uid, id, body.add), { headers: NO_STORE });
+      }
+      case "ad": {
+        const limited = await rateLimit(req, "drama-ad", user.uid, 600, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await watchedAd(db, user.uid, id, body.episode), { headers: NO_STORE });
+      }
+      case "unlock": {
+        const limited = await rateLimit(req, "drama-unlock", user.uid, 60, 3600);
+        if (limited) return limited;
+        return NextResponse.json(await paidUnlock(db, user.uid, id, body), { headers: NO_STORE });
+      }
+      case "publish":
+      case "unpublish":
+        return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });
+      case "delete":
+        await deleteSeries(db, user.uid, id);
+        return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      default:
+        throw new DramaError(400, "Unknown action.");
+    }
+  } catch (err) { return fail(err); }
+}

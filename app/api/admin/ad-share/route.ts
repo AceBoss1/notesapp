@@ -3,6 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminRequest } from "@/lib/firebase-admin";
 import { adShareFor } from "@/lib/tiers";
 import { computeSoundRoyalties } from "@/lib/sounds-server";
+import { computeDramaAdShares, dramaAdInviterEarning } from "@/lib/drama-server";
 import { ensurePricing } from "@/lib/pricing-server";
 import { AD_SHARE_HOLD_DAYS, AD_SHARE_MIN_KOBO, AdRevenueEntry, AdShareStatement, adFlags, isMonth } from "@/lib/ad-share";
 
@@ -83,6 +84,8 @@ export async function POST(req: NextRequest) {
       const sounds = await computeSoundRoyalties(db, month, revenueKobo, now);
       if (totalImpressions <= 0) return NextResponse.json({ error: `No ad impressions were counted in that month.${sounds.statements ? ` ${sounds.statements} song royalty statement(s) were made.` : ""}` }, { status: 409 });
       const rpmKobo = revenueKobo / totalImpressions;
+      // NotesDrama creators: DRAMA_AD_SHARE of their series' finished unlock ads at this month's revenue per view.
+      const drama = await computeDramaAdShares(db, month, rpmKobo, now);
 
       const byPub = new Map<string, { impressions: number; clicks: number; days: Set<string> }>();
       for (const d of pubStats.docs) {
@@ -116,7 +119,7 @@ export async function POST(req: NextRequest) {
         await ref.set(statement);
         created++;
       }
-      return NextResponse.json({ ok: true, statements: created, rpmKobo, sounds });
+      return NextResponse.json({ ok: true, statements: created, rpmKobo, sounds, drama });
     }
 
     // ------------------------------------------------------------- decisions
@@ -143,6 +146,9 @@ export async function POST(req: NextRequest) {
         const payable = s.shareKobo + carry;
         const batch = db.batch();
         carryDocs.forEach((d) => batch.update(d.ref, { status: "rolled_forward" }));
+        // NotesDrama: whoever invited the creator gets their 10% of the creator's share now (from NotesApp's part).
+        const inv = s.kind === "drama" ? dramaAdInviterEarning(s, new Date()) : null;
+        if (inv) batch.set(db.doc(`referralEarnings/${inv.id}`), inv);
         if (payable < AD_SHARE_MIN_KOBO) {
           batch.update(ref, { status: "rolled_over", payableKobo: payable, decidedAt: now });
         } else {
