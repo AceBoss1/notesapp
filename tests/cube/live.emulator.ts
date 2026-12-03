@@ -44,6 +44,9 @@ async function main() {
   const lives = await cubeLiveNow(db);
   assert.deepEqual(lives.map((l) => l.id), [a.id], "only lives sent out to NotesCube are on NotesCube's Live now");
   assert.equal(lives[0].hostUsername, "emma");
+  assert.equal(lives[0].audio, true, "no camera up: an audio live, shown with its cover and an Audio badge");
+  await db.doc(`communityRooms/${a.id}`).update({ "videoOn.emma": new Date().toISOString() }); resetCubeLiveCache();
+  assert.equal((await cubeLiveNow(db))[0].audio, false, "the host's camera is up: a video live");
   // A host kept off lists drops off the list.
   await db.doc("users/emma").update({ suspended: true }); resetCubeLiveCache();
   assert.deepEqual(await cubeLiveNow(db), []);

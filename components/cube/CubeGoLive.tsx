@@ -11,6 +11,6 @@ export default function CubeGoLive({ className = "" }: { className?: string }) {
   const href = useMainSiteUrl("/lives/start?to=cube");
   if (allowed === null) return null;
   if (!allowed) return <span className={`cube-btn cube-btn-ghost cursor-default opacity-60 ${className}`} title="Going live opens to everyone soon" aria-disabled="true"><LiveDot /> Go live · soon</span>;
-  return <a href={href} className={`cube-btn cube-btn-ghost ${className}`} data-cube-golive><LiveDot /> Go live</a>;
+  return <a href={href} className={`cube-btn cube-btn-ghost ${className}`} data-cube-golive title="With your camera, or voice only with a cover picture"><LiveDot /> Go live</a>;
 }
 const LiveDot = () => <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-[#e5484d] shadow-[0_0_0_3px_rgba(229,72,77,0.25)]" />;

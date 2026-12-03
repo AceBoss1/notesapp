@@ -7,6 +7,8 @@ import {
   queryWords, rankHome, rankLatest, rankTrending, recentViews, searchScore, searchTerms, staleViewDays, subscribeRefusal, timeCursor, uploadRefusal, viewCounts,
   viewKey, viewerFlags, youngOwner, CUBE_UPLOAD_MAX_BYTES, type CubeViewer, type SeeInput,
 } from "../../lib/cube/rules";
+import { audioProblem, coverProblem, isAudioFile, playbackOf, uploadProblem as uploadProblemA } from "../../lib/cube/format";
+import { sniffAudio } from "../../lib/cube/rules";
 import { CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX } from "../../lib/cube/types";
 
 const throws = (f: () => unknown, re: RegExp) => assert.throws(f, (e: Error) => e instanceof CubeError && re.test(e.message));
@@ -169,5 +171,31 @@ assert.ok(searchScore(sv, ch, ["lagos", "way"]) > searchScore({ ...sv, title: "T
 assert.ok(searchScore({ ...sv, views: 1000 }, ch, ["jollof"]) > searchScore(sv, ch, ["jollof"]), "popularity breaks ties");
 assert.ok(channelScore({ name: "Chef Tolu", username: "tolu", subscribers: 5 }, ["tolu"]) > 0);
 assert.equal(channelScore({ name: "Chef Tolu", username: "tolu" }, ["ada"]), 0);
+
+// ── Audio with a cover (owner, 3 Dec 2026) ──
+{
+  const b = (...xs: (number | string)[]) => { const out: number[] = []; for (const x of xs) typeof x === "string" ? out.push(...[...x].map((c) => c.charCodeAt(0))) : out.push(x); while (out.length < 16) out.push(0); return new Uint8Array(out); };
+  assert.ok(sniffAudio(b("ID3")), "MP3 with tags");
+  assert.ok(sniffAudio(b(0xff, 0xfb)), "an MP3 frame");
+  assert.ok(sniffAudio(b(0xff, 0xf1)), "AAC (ADTS)");
+  assert.ok(sniffAudio(b(0, 0, 0, 0x20, "ftypM4A ")), "M4A");
+  assert.ok(sniffAudio(b("RIFF", 0, 0, 0, 0, "WAVE")), "WAV");
+  assert.ok(sniffAudio(b("OggS")), "OGG");
+  assert.ok(sniffAudio(b("fLaC")), "FLAC");
+  assert.ok(!sniffAudio(b(0x89, "PNG")), "a picture is not audio");
+  assert.ok(!sniffAudio(new Uint8Array(4)), "too short to tell");
+  assert.ok(isAudioFile("audio/mpeg") && !isAudioFile("video/mp4"));
+  assert.equal(uploadProblemA({ type: "audio/mpeg", size: 1000, durationSec: 60 }), "", "audio goes through the same picker");
+  assert.match(audioProblem({ type: "audio/mpeg", size: 2 * 1024 ** 3, durationSec: 60 }), /1 GB/);
+  assert.match(audioProblem({ type: "audio/mpeg", size: 1000, durationSec: NaN }), /how long/);
+  assert.match(audioProblem({ type: "audio/mpeg", size: 1000, durationSec: 5 * 3600 }), /4 hours/);
+  assert.match(coverProblem(null), /cover picture/);
+  assert.match(coverProblem({ type: "image/gif", size: 10 }), /JPEG, PNG or WebP/);
+  assert.match(coverProblem({ type: "image/png", size: 6 * 1024 * 1024 }), /5 MB/);
+  assert.equal(coverProblem({ type: "image/png", size: 1000 }), "");
+  assert.deepEqual(playbackOf({ status: "ready", kind: "audio", audioUrl: "https://cdn.test/a.mp3", thumbnail: "https://cdn.test/c.jpg" }), { playback: { audio: "https://cdn.test/a.mp3", poster: "https://cdn.test/c.jpg" } });
+  assert.deepEqual(playbackOf({ status: "uploading", kind: "audio", thumbnail: "https://cdn.test/c.jpg" }), {}, "nothing plays until checked");
+  assert.equal(playbackOf({ status: "ready", streamUid: "s1" }).playback?.iframe, "https://iframe.videodelivery.net/s1");
+}
 
 console.log("CUBE OK");

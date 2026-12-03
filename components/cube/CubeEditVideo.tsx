@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cubeHref } from "@/lib/cube/format";
-import { streamPlayer, streamPoster } from "@/lib/media-rules";
+import { cubeHref, playbackOf } from "@/lib/cube/format";
 import { CubeIcon } from "./icons";
 import { CubeEmpty, CubeError, CubeSignIn } from "./ui";
 import CubePlayer from "./CubePlayer";
@@ -28,7 +27,7 @@ export default function CubeEditVideo({ id }: { id: string }) {
         {v.publishedAt && v.status === "ready" && <Link href={cubeHref.watch(v.id)} className="cube-btn cube-btn-ghost"><CubeIcon name="play" size={18} /> Watch</Link>}
       </div>
       <div className="mb-6 grid gap-4 md:grid-cols-[minmax(0,420px)_1fr] md:items-start">
-        <CubePlayer video={{ ...v, channel: { uid: data.channel.uid, username: data.channel.username, name: data.channel.name, handle: data.channel.handle, avatar: data.channel.avatar, verified: data.channel.verified, subscribers: data.channel.subscribers }, playback: v.streamUid && v.status === "ready" ? { iframe: streamPlayer(v.streamUid), poster: streamPoster(v.streamUid) } : undefined }} />
+        <CubePlayer video={{ ...v, channel: { uid: data.channel.uid, username: data.channel.username, name: data.channel.name, handle: data.channel.handle, avatar: data.channel.avatar, verified: data.channel.verified, subscribers: data.channel.subscribers }, ...playbackOf(v), ...(v.thumbnail ? { thumbnail: v.thumbnail } : {}) }} />
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([["Views", v.views], ["Likes", v.likes], ["Dislikes", v.dislikes], ["Comments", v.comments]] as const).map(([k, n]) => (
             <div key={k} className="cube-card p-3"><dt className="text-[12px] text-[#8f8f8f]">{k}</dt><dd className="text-[20px] font-bold tabular-nums text-white">{n.toLocaleString("en-NG")}</dd></div>

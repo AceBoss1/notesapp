@@ -92,6 +92,18 @@ export function cleanContentType(v: unknown): string {
   if (!/^video\/[a-z0-9.+-]{1,40}$/.test(s)) throw new CubeError(415, "Choose a video file.");
   return s;
 }
+// The first bytes of an uploaded audio file (R2 range read): MP3 (ID3 or a frame sync, which also covers AAC's ADTS), MP4/M4A (ftyp),
+// WAV (RIFF…WAVE), OGG/Opus (OggS) or FLAC (fLaC). A picture or a video renamed .mp3 is refused before anyone can play it.
+export function sniffAudio(b: Uint8Array): boolean {
+  if (b.length < 12) return false;
+  const at = (i: number, n: number) => String.fromCharCode(...b.slice(i, i + n));
+  if (at(0, 3) === "ID3") return true;
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return true;
+  if (at(4, 4) === "ftyp") return true;
+  if (at(0, 4) === "RIFF" && at(8, 4) === "WAVE") return true;
+  return at(0, 4) === "OggS" || at(0, 4) === "fLaC";
+}
+
 // A picture we host (the thumbnail, the banner): only our own bucket's addresses, so a page never loads a stranger's server.
 export function cleanPicture(v: unknown, base: string, what: string): string {
   const s = String(v ?? "").trim();

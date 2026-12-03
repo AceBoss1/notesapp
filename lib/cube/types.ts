@@ -44,6 +44,14 @@ export const CUBE_TAGS_MAX = 15;
 export const CUBE_COMMENT_MAX = 2_000;
 /** Long-form only for now (Shorts later): up to 4 hours, like Stream's own limit (lib/stream.ts STREAM_MAX_SECONDS). */
 export const CUBE_MAX_SECONDS = 4 * 3600;
+/** Audio uploads: MP3, M4A/AAC, WAV, OGG/Opus and FLAC, up to 4 hours and 1 GB, with a cover picture up to 5 MB. */
+export const CUBE_AUDIO_TYPES: Record<string, string> = {
+  "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "aac",
+  "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/ogg": "ogg", "audio/opus": "opus", "audio/flac": "flac", "audio/x-flac": "flac",
+};
+export const CUBE_AUDIO_MAX_BYTES = 1024 ** 3;
+export const CUBE_COVER_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+export const CUBE_COVER_MAX_BYTES = 5 * 1024 * 1024;
 
 export type CubeChannel = {
   uid: string; // the #NotesApp account (member or organisation)
@@ -69,7 +77,12 @@ export type CubeVideoDoc = {
   category: CubeCategory;
   visibility: CubeVisibility;
   status: CubeVideoStatus;
-  streamUid?: string; // Cloudflare Stream video id
+  streamUid?: string; // Cloudflare Stream video id (videos only)
+  // Audio (owner, 3 Dec 2026: "the NotesCube content ... can also be audio with cover image, must not all be video"): a podcast, a
+  // sermon, a mix, an audiobook chapter. The file and its cover go straight to our R2 bucket (presigned, like Sounds); there is no
+  // Stream copy. An audio upload always has a cover (thumbnail): it is the picture on its card and on the watch page while it plays.
+  kind?: "audio"; // absent = a video
+  audioUrl?: string; // the audio file's public address, once the upload is checked
   durationSec?: number;
   thumbnail?: string; // custom thumbnail (R2) or Stream's poster
   ageRestricted?: boolean; // 18+: hidden from guests, kids and teens
@@ -92,7 +105,8 @@ export const CUBE_TOP_GIFTERS = 3;
 /** What the pages get for a video card or the watch page: the doc plus its channel's public bits. */
 export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
   channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">;
-  playback?: { iframe: string; poster: string }; // from lib/media-rules streamPlayer/streamPoster
+  // A video: Stream's player and poster (lib/media-rules streamPlayer/streamPoster). Audio: the file and its cover (no iframe).
+  playback?: { iframe?: string; audio?: string; poster: string };
   topGifters?: CubeGifter[]; // the watch page only
 };
 
@@ -124,6 +138,9 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   Studio (me, own channel only):
 //   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[] }   incl. private/unlisted, dislikes
 //   POST /api/cube/studio/upload              { title, durationSec, size, contentType } → { videoId, uploadUrl }  Stream direct upload (tus/basic)
+//   POST /api/cube/studio/upload              { kind: "audio", title, durationSec, size, contentType, coverType, coverSize }
+//                                             → { videoId, uploadUrl, coverUrl }  two presigned PUTs (the audio, the cover) to R2
+//   POST /api/cube/studio/videos/[id]/finish  audio only, after both PUTs → { video }  checks the files arrived and the audio is audio
 //   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail? } → { video }
 //   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }

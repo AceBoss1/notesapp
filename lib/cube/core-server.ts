@@ -1,6 +1,6 @@
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { badgeLevel, type UserProfile } from "../users";
-import { streamPlayer, streamPoster } from "../media-rules";
+import { playbackOf } from "./format";
 import type { CubeChannel, CubeVideoDoc, CubeVideoView } from "./types";
 import { CubeError, channelTerms, searchTerms, viewerFlags, youngOwner, type CubeViewer } from "./rules";
 
@@ -18,9 +18,11 @@ export type CubeVideoStored = CubeVideoDoc & {
   size?: number; contentType?: string; failedReason?: string; giftKobo?: number;
   // Saved from a Notes Live sent out to NotesCube (lib/live-recording-server.ts replayToCube): which room and recording.
   fromLive?: { roomId: string; rid: string };
+  // Audio uploads: where the file and its cover are in R2 (removed with the upload).
+  audioKey?: string; coverKey?: string; coverSize?: number;
 };
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "audioKey", "coverKey", "coverSize"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 
@@ -126,14 +128,9 @@ export function toVideoDoc(v: CubeVideoStored): CubeVideoDoc {
 export function toView(v: CubeVideoStored, channel: ChannelBits, viewerUid: string | null): CubeVideoView {
   const { dislikes: _d, ...doc } = toVideoDoc(v);
   const mine = viewerUid === v.channelUid;
-  const ready = v.status === "ready" && !!v.streamUid;
-  const out: CubeVideoView = {
-    ...doc, channel,
-    ...(ready ? { playback: { iframe: streamPlayer(v.streamUid!), poster: streamPoster(v.streamUid!) } } : {}),
-    ...(v.thumbnail ? {} : ready ? { thumbnail: streamPoster(v.streamUid!) } : {}),
-  };
+  const out: CubeVideoView = { ...doc, channel, ...playbackOf(v) };
   // failedReason (why Stream or a check refused it) is extra to the contract's CubeVideoDoc: the studio shows it, nobody else gets it.
-  if (!mine) { delete out.streamUid; delete (out as { failedReason?: string }).failedReason; }
+  if (!mine) { delete out.streamUid; if (out.status !== "ready") delete out.audioUrl; delete (out as { failedReason?: string }).failedReason; }
   return out;
 }
 export const snapVideo = (d: FirebaseFirestore.DocumentSnapshot) => (d.exists ? ({ ...(d.data() as CubeVideoStored), id: d.id }) : null);

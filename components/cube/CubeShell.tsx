@@ -102,10 +102,10 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
             <span className="md:hidden"><button type="button" className="cube-iconbtn" aria-label="Search" aria-expanded={phoneSearch} onClick={() => setPhoneSearch((s) => !s)}>
               <CubeIcon name="search" />
             </button></span>
-            <span className="hidden sm:inline-flex"><Link href="/cube/studio/upload" className="cube-btn cube-btn-ghost !py-1.5" aria-label="Upload a video">
+            <span className="hidden sm:inline-flex"><Link href="/cube/studio/upload" className="cube-btn cube-btn-ghost !py-1.5" aria-label="Upload a video or audio">
               <CubeIcon name="upload" size={20} /> <span>Upload</span>
             </Link></span>
-            <span className="sm:hidden"><Link href="/cube/studio/upload" className="cube-iconbtn" aria-label="Upload a video"><CubeIcon name="upload" /></Link></span>
+            <span className="sm:hidden"><Link href="/cube/studio/upload" className="cube-iconbtn" aria-label="Upload a video or audio"><CubeIcon name="upload" /></Link></span>
             <MemberButton user={user} profile={profile} channelHref={channelHref} />
           </div>
         </div>

@@ -9,6 +9,7 @@ import { FeedGate } from "@/components/lives/LivePlayer";
 import { StartSlide } from "@/components/lives/LiveFeed";
 import { useMember } from "@/lib/member-client";
 import { cubeHref } from "@/lib/cube/format";
+import { CubeIcon } from "./icons";
 import type { LiveCard } from "@/lib/profile-lives-server";
 
 // Notes Live on NotesCube (owner, 3 Dec 2026: "build the Live features on that branch"). A host who ticks NotesCube under "Where it goes
@@ -79,13 +80,14 @@ export function LiveNowRow() {
       <ul className="cube-scroll-x flex gap-4">
         {lives.map((l) => (
           <li key={l.id} className="w-[280px] shrink-0 sm:w-[320px]">
-            <Link href={cubeHref.live(l.id)} className="cube-focus group block rounded-xl" aria-label={`${l.title}, ${l.hostName} is live, ${l.watching} watching`}>
+            <Link href={cubeHref.live(l.id)} className="cube-focus group block rounded-xl" aria-label={`${l.title}, ${l.hostName} is live${l.audio ? " (audio)" : ""}, ${l.watching} watching`}>
               <span className="relative block aspect-video overflow-hidden rounded-xl bg-[#1a1a1a]">
                 {(l.poster || l.hostAvatar)
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={l.poster || l.hostAvatar} alt="" className={`absolute inset-0 h-full w-full object-cover transition group-hover:scale-105 ${l.poster ? "" : "scale-110 blur-md brightness-75"}`} />
                   : <span className="cube-pattern absolute inset-0" />}
                 <LiveTag className="absolute left-2 top-2" />
+                {l.audio && <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#d4a64a]"><CubeIcon name="headphones" size={12} />Audio</span>}
                 <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold text-white">{l.watching.toLocaleString("en-GB")} watching</span>
               </span>
               <span className="mt-2.5 flex gap-2.5">

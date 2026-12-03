@@ -28,13 +28,63 @@ function loadSdk(): Promise<StreamFn> {
 
 export const PROGRESS_EVERY_MS = 15_000;
 
-export default function CubePlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk }: {
+type PlayerProps = {
   video: CubeVideoView;
   startAt?: number;
   onFirstPlay?: () => void;
   onProgress?: (positionSec: number) => void; // every ~15 s while playing, and on pause / end
   onNoSdk?: () => void;
-}) {
+};
+
+// Audio (owner, 3 Dec 2026) plays in the page's own <audio> with its cover; videos in Stream's player.
+export default function CubePlayer(props: PlayerProps) {
+  return props.video.playback?.audio ? <AudioPlayer {...props} /> : <VideoPlayer {...props} />;
+}
+
+// The cover, large and square on a blurred copy of itself, with the title and the browser's own audio controls (keyboard and screen
+// readers know them; on phones they also show on the lock screen). The same view and progress reports as a video.
+function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress }: PlayerProps) {
+  const el = useRef<HTMLAudioElement>(null);
+  const cbs = useRef({ onFirstPlay, onProgress });
+  cbs.current = { onFirstPlay, onProgress };
+  const src = video.playback!.audio!;
+  const cover = video.thumbnail || video.playback?.poster || "";
+
+  useEffect(() => {
+    const a = el.current;
+    if (!a) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let played = false;
+    const report = () => { if (a.currentTime > 0) cbs.current.onProgress?.(Math.floor(a.currentTime)); };
+    const onPlay = () => {
+      if (!played) { played = true; cbs.current.onFirstPlay?.(); }
+      if (!timer) timer = setInterval(() => { if (!a.paused) report(); }, PROGRESS_EVERY_MS);
+    };
+    const onStop = () => { report(); if (timer) { clearInterval(timer); timer = null; } };
+    const onMeta = () => { if (startAt > 3 && startAt < (a.duration || Infinity) - 3) a.currentTime = startAt; };
+    a.addEventListener("play", onPlay); a.addEventListener("pause", onStop); a.addEventListener("ended", onStop); a.addEventListener("loadedmetadata", onMeta);
+    return () => {
+      if (timer) clearInterval(timer);
+      a.removeEventListener("play", onPlay); a.removeEventListener("pause", onStop); a.removeEventListener("ended", onStop); a.removeEventListener("loadedmetadata", onMeta);
+    };
+  }, [src, startAt]);
+
+  return (
+    <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {cover ? <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" /> : <div className="cube-pattern absolute inset-0" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 sm:gap-5 sm:p-8">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {cover ? <img src={cover} alt={`Cover of ${video.title}`} className="aspect-square h-[46%] rounded-xl object-cover shadow-2xl ring-1 ring-white/10 sm:h-[52%]" /> : null}
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d4a64a]"><CubeIcon name="headphones" size={14} />Audio</p>
+        <audio ref={el} src={src} controls preload="metadata" className="w-full max-w-xl" aria-label={`Play ${video.title}`} />
+      </div>
+    </div>
+  );
+}
+
+function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk });
   cbs.current = { onFirstPlay, onProgress, onNoSdk };

@@ -1,7 +1,8 @@
 // NotesCube's small display helpers (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts yet)").
 // Pure, no browser or server imports, so the pages, the server and tests/cube/cube-ui.test.ts share one way of writing a count, a
 // length or an age. The data model is lib/cube/types.ts.
-import { CUBE_MAX_SECONDS, CUBE_TITLE_MAX } from "./types";
+import { CUBE_MAX_SECONDS, CUBE_TITLE_MAX, CUBE_AUDIO_TYPES, CUBE_AUDIO_MAX_BYTES, CUBE_COVER_TYPES, CUBE_COVER_MAX_BYTES, type CubeVideoDoc, type CubeVideoView } from "./types";
+import { streamPlayer, streamPoster } from "../media-rules";
 
 // 950 → "950", 1_234 → "1.2K", 12_345 → "12K", 1_250_000 → "1.2M". One decimal only under 10 of a unit, rounded down like YouTube, so a card
 // never grows a long number. Never "1.0K": a whole number drops its ".0".
@@ -81,6 +82,7 @@ export const CUBE_MAX_BYTES = 30 * 1024 ** 3;
 // The reason a picked file can't be uploaded, or "" when it can. `durationSec` is what the browser read from the file (NaN / 0 when it
 // couldn't). Plain words a member can act on.
 export function uploadProblem(f: { type: string; size: number; durationSec?: number }): string {
+  if (isAudioFile(f.type)) return audioProblem(f);
   if (!(CUBE_VIDEO_TYPES as readonly string[]).includes(f.type)) return "That file isn't a video NotesCube can take. Use MP4, MOV, WebM or MKV.";
   if (!(f.size > 0)) return "That file is empty.";
   if (f.size > CUBE_MAX_BYTES) return "That file is over 30 GB. Export it smaller and try again.";
@@ -88,6 +90,29 @@ export function uploadProblem(f: { type: string; size: number; durationSec?: num
   if (!Number.isFinite(d) || d <= 0) return "We couldn't read how long that video is. Try exporting it as an MP4.";
   if (d < 1) return "That video is too short.";
   if (d > CUBE_MAX_SECONDS) return `That video is longer than ${CUBE_MAX_SECONDS / 3600} hours, NotesCube's limit for one video.`;
+  return "";
+}
+
+// Audio (a podcast, a sermon, a mix): the same length limit as a video, up to 1 GB, and a cover picture (coverProblem).
+export const CUBE_AUDIO_ACCEPT = Object.keys(CUBE_AUDIO_TYPES).join(",");
+export const CUBE_UPLOAD_ACCEPT = `${CUBE_VIDEO_ACCEPT},${CUBE_AUDIO_ACCEPT},.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac`;
+export const CUBE_COVER_ACCEPT = Object.keys(CUBE_COVER_TYPES).join(",");
+export const isAudioFile = (type: string) => type in CUBE_AUDIO_TYPES;
+export function audioProblem(f: { type: string; size: number; durationSec?: number }): string {
+  if (!isAudioFile(f.type)) return "That file isn't audio NotesCube can take. Use MP3, M4A, WAV, OGG or FLAC.";
+  if (!(f.size > 0)) return "That file is empty.";
+  if (f.size > CUBE_AUDIO_MAX_BYTES) return "That audio is over 1 GB. Export it as an MP3 or M4A and try again.";
+  const d = f.durationSec ?? 0;
+  if (!Number.isFinite(d) || d <= 0) return "We couldn't read how long that audio is. Try exporting it as an MP3.";
+  if (d < 1) return "That audio is too short.";
+  if (d > CUBE_MAX_SECONDS) return `That audio is longer than ${CUBE_MAX_SECONDS / 3600} hours, NotesCube's limit for one upload.`;
+  return "";
+}
+export function coverProblem(f: { type: string; size: number } | null | undefined): string {
+  if (!f) return "Add a cover picture: it shows on the card and while the audio plays.";
+  if (!(f.type in CUBE_COVER_TYPES)) return "Use a JPEG, PNG or WebP picture for the cover.";
+  if (!(f.size > 0)) return "That picture is empty.";
+  if (f.size > CUBE_COVER_MAX_BYTES) return "The cover can be up to 5 MB.";
   return "";
 }
 
@@ -126,3 +151,10 @@ export const cubeHref = {
   search: (q: string) => `/cube/search?q=${encodeURIComponent(q)}`,
   studioVideo: (id: string) => `/cube/studio/videos/${encodeURIComponent(id)}`,
 };
+
+// How a ready video or audio plays, and its picture when the creator chose none (a video's Stream poster; audio always has its cover).
+export function playbackOf(v: Pick<CubeVideoDoc, "status" | "streamUid" | "kind" | "audioUrl" | "thumbnail">): Pick<CubeVideoView, "playback" | "thumbnail"> {
+  if (v.kind === "audio") return v.status === "ready" && v.audioUrl ? { playback: { audio: v.audioUrl, poster: v.thumbnail ?? "" } } : {};
+  if (v.status !== "ready" || !v.streamUid) return {};
+  return { playback: { iframe: streamPlayer(v.streamUid), poster: streamPoster(v.streamUid) }, ...(v.thumbnail ? {} : { thumbnail: streamPoster(v.streamUid) }) };
+}

@@ -130,7 +130,7 @@ export type LibraryList = "history" | "liked" | "watch-later";
 const LISTS: { id: LibraryList; label: string; icon: "history" | "like" | "clock"; empty: string }[] = [
   { id: "history", label: "History", icon: "history", empty: "Videos you watch show here. Only you can see your history." },
   { id: "liked", label: "Liked videos", icon: "like", empty: "Videos you like show here." },
-  { id: "watch-later", label: "Watch later", icon: "clock", empty: "Press Save under a video to keep it for later." },
+  { id: "watch-later", label: "Watch later", icon: "clock", empty: "Press Save under a video to keep it for later. Saved videos also show in Saved on #NotesApp." },
 ];
 
 export function CubeLibrary({ list }: { list: LibraryList | null }) {

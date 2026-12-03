@@ -41,6 +41,7 @@ export default function ExploreCube({ query }: { query: string }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {(l.poster || l.hostAvatar) && <img src={l.poster || l.hostAvatar} alt="" className="h-full w-full object-cover transition group-hover:scale-105" />}
                     <span className="absolute left-2 top-2 rounded bg-[#cc0000] px-1.5 py-px text-[10px] font-bold text-white">LIVE</span>
+                    {l.audio && <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-px text-[10px] font-bold uppercase text-white">Audio</span>}
                     <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-px text-[11px] text-white">{compactCount(l.watching ?? 0)} watching</span>
                   </span>
                   <span className="mt-1.5 line-clamp-2 block font-ui text-sm font-semibold text-ink">{l.title}</span>

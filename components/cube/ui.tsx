@@ -40,6 +40,7 @@ function Thumb({ v, className = "" }: { v: CubeVideoView; className?: string }) 
         <span className="cube-pattern flex h-full w-full items-center justify-center text-[#d4a64a]"><CubeIcon name="play" size={34} /></span>
       )}
       {v.durationSec ? <span className="absolute bottom-1.5 right-1.5 rounded bg-black/85 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">{formatDuration(v.durationSec)}</span> : null}
+      {v.kind === "audio" ? <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#d4a64a]"><CubeIcon name="headphones" size={12} />Audio</span> : null}
       {v.ageRestricted ? <span className="absolute left-1.5 top-1.5 rounded bg-[#7A0328] px-1.5 py-0.5 text-[10px] font-bold text-white">18+</span> : null}
     </span>
   );
@@ -49,7 +50,7 @@ function Thumb({ v, className = "" }: { v: CubeVideoView; className?: string }) 
 export function VideoCard({ v, now }: { v: CubeVideoView; now?: Date }) {
   return (
     <article className="group min-w-0">
-      <Link href={cubeHref.watch(v.id)} className="cube-focus block rounded-xl" aria-label={`${v.title}, by ${v.channel.name}${v.durationSec ? `, ${formatDuration(v.durationSec)}` : ""}`}>
+      <Link href={cubeHref.watch(v.id)} className="cube-focus block rounded-xl" aria-label={`${v.kind === "audio" ? "Audio: " : ""}${v.title}, by ${v.channel.name}${v.durationSec ? `, ${formatDuration(v.durationSec)}` : ""}`}>
         <Thumb v={v} />
       </Link>
       <div className="mt-3 flex gap-3">
@@ -73,7 +74,7 @@ export function VideoCard({ v, now }: { v: CubeVideoView; now?: Date }) {
 export function VideoRow({ v, compact = false, now, action }: { v: CubeVideoView; compact?: boolean; now?: Date; action?: React.ReactNode }) {
   return (
     <article className="group flex min-w-0 gap-3">
-      <Link href={cubeHref.watch(v.id)} className={`cube-focus block shrink-0 rounded-xl ${compact ? "w-40" : "w-[44%] max-w-[360px] sm:w-72"}`} aria-label={`${v.title}, by ${v.channel.name}`}>
+      <Link href={cubeHref.watch(v.id)} className={`cube-focus block shrink-0 rounded-xl ${compact ? "w-40" : "w-[44%] max-w-[360px] sm:w-72"}`} aria-label={`${v.kind === "audio" ? "Audio: " : ""}${v.title}, by ${v.channel.name}`}>
         <Thumb v={v} className={compact ? "!rounded-lg" : ""} />
       </Link>
       <div className="min-w-0 flex-1">

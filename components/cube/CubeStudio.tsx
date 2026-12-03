@@ -91,7 +91,7 @@ export default function CubeStudio() {
             <h2 id="cube-studio-videos" className="mb-3 text-[16px] font-semibold text-white">Your videos <span className="text-[13px] font-normal text-[#8f8f8f]">{data.videos.length}</span></h2>
             {delErr && <p role="alert" className="mb-3 text-[13px] text-[#e7a3b3]">{delErr}</p>}
             {data.videos.length === 0 ? (
-              <CubeEmpty icon="upload" title="No videos yet" action={<Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon">Upload a video</Link>}>Upload your first video. Long videos are welcome, up to 4 hours.</CubeEmpty>
+              <CubeEmpty icon="upload" title="No videos yet" action={<Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon">Upload</Link>}>Upload your first video or audio (a podcast, a sermon, a mix). Up to 4 hours long.</CubeEmpty>
             ) : (
               <>
                 {/* Computer: the table. */}
@@ -174,6 +174,7 @@ function StudioThumb({ v }: { v: CubeVideoDoc }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {v.thumbnail ? <img src={v.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="cube-pattern block h-full w-full" />}
       {v.durationSec ? <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1 font-mono text-[10px] text-white">{formatDuration(v.durationSec)}</span> : null}
+      {v.kind === "audio" ? <span className="absolute left-1 top-1 flex items-center rounded bg-black/85 p-0.5 text-[#d4a64a]" title="Audio"><CubeIcon name="headphones" size={12} /><span className="sr-only">Audio</span></span> : null}
     </span>
   );
 }

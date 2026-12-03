@@ -7,9 +7,12 @@ import { friendlyMessage } from "../api-errors";
 import { reportError } from "../monitoring";
 import { clientIp } from "../rate-limit";
 import { setting } from "../config";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { getR2Client, R2_BUCKET, r2PublicUrl } from "../r2";
 import { CubeError, type CubeViewer } from "./rules";
 import { viewerOf } from "./core-server";
-import type { CubeDeps } from "./studio-server";
+import type { CubeDeps, CubeFileDeps } from "./studio-server";
 
 // Shared by the NotesCube routes (app/api/cube/**; owner, 2 Dec 2026), the way lib/media-api.ts serves /api/media: the real Cloudflare
 // Stream, who is calling (from the Bearer token and users/{uid}, never from the body), and our errors as responses.
@@ -25,6 +28,21 @@ export function cubeDeps(): CubeDeps {
       remove: deleteVideo,
     },
     mediaBase: setting("NEXT_PUBLIC_R2_PUBLIC_URL") ?? "",
+    files: cubeFiles(),
+  };
+}
+
+// Audio files and their covers in our R2 bucket, the way Sounds stores songs (lib/sounds-api.ts). Undefined when R2 isn't set up here
+// (local, CI): the audio upload then says it isn't switched on, and everything else still works.
+function cubeFiles(): CubeFileDeps | undefined {
+  let r2: ReturnType<typeof getR2Client>;
+  try { r2 = getR2Client(); } catch { return undefined; }
+  return {
+    publicUrl: r2PublicUrl,
+    presign: (key, contentType, size) => getSignedUrl(r2, new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: 3600 }),
+    head: async (key) => { try { return { size: Number((await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }))).ContentLength || 0) }; } catch { return null; } },
+    readStart: async (key) => (await (await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key, Range: "bytes=0-31" }))).Body?.transformToByteArray()) ?? new Uint8Array(),
+    remove: async (key) => { await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key })); },
   };
 }
 

@@ -76,10 +76,14 @@ export async function tellFollowers(db: Firestore, l: { roomId: string; hostUid:
 }
 
 // ── Finding lives ──
-export type LiveCard = { id: string; title: string; hostUid: string; hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number; startedAt: string; audience: ProfileLiveAudience };
+export type LiveCard = { id: string; title: string; hostUid: string; hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number; startedAt: string; audience: ProfileLiveAudience;
+  // Voice only right now: no camera is up on the stage (videoOn is empty), so it shows its poster (cover) with an "Audio" badge (owner,
+  // 3 Dec 2026: "the NotesCube content and LIVE can also be audio with cover image").
+  audio: boolean };
 export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
+  audio: Object.keys(r.videoOn ?? {}).length === 0,
 });
 export async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
   if (!uids.length) return {};

@@ -99,3 +99,38 @@ export function readVideoLength(file: File): Promise<number> {
     v.src = url;
   });
 }
+
+// An audio file's length in seconds (the same way, with an <audio> element).
+export function readAudioLength(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const a = document.createElement("audio");
+    a.preload = "metadata";
+    const url = URL.createObjectURL(file);
+    const finish = (d: number) => { URL.revokeObjectURL(url); resolve(d); };
+    a.onloadedmetadata = () => finish(Number.isFinite(a.duration) ? a.duration : NaN);
+    a.onerror = () => finish(NaN);
+    a.src = url;
+  });
+}
+
+// Some phones and desktops leave an audio file's type blank (or say application/octet-stream): read it from the name instead.
+const AUDIO_BY_EXT: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/opus", flac: "audio/flac" };
+export function audioTypeOf(file: File): string {
+  if (file.type.startsWith("audio/")) return file.type === "audio/x-m4a" || file.type === "audio/m4a" ? "audio/mp4" : file.type;
+  return AUDIO_BY_EXT[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
+}
+
+// A presigned PUT straight to our storage (an audio file, its cover), with progress. The Content-Type must match what was signed.
+export function putFile(url: string, file: Blob, contentType: string, onProgress?: (fraction: number) => void): { done: Promise<void>; cancel: () => void } {
+  const x = new XMLHttpRequest();
+  const done = new Promise<void>((resolve, reject) => {
+    x.open("PUT", url);
+    x.setRequestHeader("Content-Type", contentType);
+    if (onProgress) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("The upload failed. Try again.")));
+    x.onerror = () => reject(new Error("The upload failed. Check your connection and try again."));
+    x.onabort = () => reject(new Error("Upload cancelled."));
+    x.send(file);
+  });
+  return { done, cancel: () => x.abort() };
+}

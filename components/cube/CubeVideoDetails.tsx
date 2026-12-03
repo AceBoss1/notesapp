@@ -31,7 +31,7 @@ const VISIBILITY: { id: CubeVisibility; label: string; note: string; icon: "glob
 
 export default function CubeVideoDetails({ videoId, video, initial, uploading, onSaved }: {
   videoId: string | null; // null while the upload is still being set up: the form fills in, Save waits
-  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility"> & { thumbnail?: string } | null;
+  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility" | "kind"> & { thumbnail?: string } | null;
   initial: DetailsValue;
   uploading?: boolean; // the file is still on its way to Stream
   onSaved?: (v: CubeVideoDoc | null, published: boolean) => void;
@@ -83,7 +83,10 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
     }
   }
 
+  const audio = video?.kind === "audio";
   const statusLine = uploading ? "Uploading… you can fill in the details meanwhile."
+    : audio && video?.status === "ready" ? `Uploaded and checked${video.durationSec ? ` · ${formatDuration(video.durationSec)}` : ""}`
+    : audio && video?.status === "failed" ? "This audio couldn't be used. Try uploading it again."
     : !video ? "Getting ready…"
     : video.status === "ready" ? `Processing done${video.durationSec ? ` · ${formatDuration(video.durationSec)}` : ""}`
     : video.status === "failed" ? "Stream couldn't process this video. Try uploading it again."
@@ -118,18 +121,18 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
         </div>
 
         <fieldset>
-          <legend className="cube-label">Thumbnail</legend>
+          <legend className="cube-label">{audio ? "Cover picture" : "Thumbnail"}</legend>
           <div className="flex flex-wrap items-center gap-4">
-            <span className="relative block aspect-video w-48 overflow-hidden rounded-lg bg-[#1d1d1d]">
+            <span className={`relative block overflow-hidden rounded-lg bg-[#1d1d1d] ${audio ? "aspect-square w-32" : "aspect-video w-48"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {d.thumbnail || video?.thumbnail ? <img src={d.thumbnail || video?.thumbnail} alt="Thumbnail" className="h-full w-full object-cover" /> : <span className="cube-pattern flex h-full w-full items-center justify-center text-[11px] text-[#d4a64a]">Stream picks one</span>}
             </span>
             <label className="cube-btn cube-btn-ghost cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-[#d4a64a]">
-              {busy === "thumb" ? "Uploading…" : "Upload a thumbnail"}
+              {busy === "thumb" ? "Uploading…" : audio ? "Change the cover" : "Upload a thumbnail"}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy === "thumb"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickThumb(f); }} />
             </label>
           </div>
-          <p className="mt-1 text-[11px] text-[#7d7d7d]">A 16:9 picture, 1280×720 is ideal. Without one, a frame from the video is used.</p>
+          <p className="mt-1 text-[11px] text-[#7d7d7d]">{audio ? "Shown on the card and while the audio plays. A square picture works best." : "A 16:9 picture, 1280×720 is ideal. Without one, a frame from the video is used."}</p>
         </fieldset>
 
         <fieldset className="space-y-3">

@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 import { setContentCheckDeps } from "../../lib/content-checks-server";
 import { lagosDay, viewerOf, type CubeVideoStored } from "../../lib/cube/core-server";
 import { searchTerms, youngOwner, type CubeViewer } from "../../lib/cube/rules";
-import { publishVideo, refreshVideo, removeVideo, saveChannel, saveVideo, startUpload, studio, type CubeDeps } from "../../lib/cube/studio-server";
+import { finishAudioUpload, publishVideo, refreshVideo, removeVideo, saveChannel, saveVideo, startAudioUpload, startUpload, studio, type CubeDeps } from "../../lib/cube/studio-server";
 import { feed, search } from "../../lib/cube/feed-server";
 import { clearHistory, countView, library, like, progress, setHistoryPaused, watch, watchLater } from "../../lib/cube/watch-server";
 import { addComment, listComments } from "../../lib/cube/comments-server";
@@ -465,6 +465,65 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await assert.rejects(cubeAnalytics(db, V.bob, { video: "ana1" }, now), (e: Error & { status?: number }) => e.status === 404, "someone else's video");
   assert.equal((await cubeAnalytics(db, V.bob, {}, now)).totals.views, 0, "your own channel only");
   assert.equal((await cubeAnalytics(db, V.alice, { days: 3 }, now)).period.days, 28, "unknown periods fall back to 28 days");
+
+  // ── Audio with a cover (owner, 3 Dec 2026): two presigned PUTs to R2, finish checks them, publish checks words and the cover ──
+  const files = new Map<string, Uint8Array>(), presigned: string[] = [], filesRemoved: string[] = [];
+  const adeps = (): CubeDeps => ({
+    ...deps(),
+    files: {
+      publicUrl: (k) => `https://cdn.test/${k}`,
+      presign: async (k) => { presigned.push(k); return `https://r2.test/put/${k}`; },
+      head: async (k) => (files.has(k) ? { size: files.get(k)!.length } : null),
+      readStart: async (k) => files.get(k)!.slice(0, 32),
+      remove: async (k) => { filesRemoved.push(k); files.delete(k); },
+    },
+  });
+  const mp3 = (n: number) => { const b = new Uint8Array(n); b.set([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0]); return b; };
+  const ain = { title: "Sunday sermon", durationSec: 1800.2, size: 4000, contentType: "audio/mpeg", coverType: "image/jpeg", coverSize: 500 };
+  await rejects(startAudioUpload(db, V.eve, ain, deps(), now), 503, /storage/);
+  await rejects(startAudioUpload(db, V.eve, { ...ain, contentType: "video/mp4" }, adeps(), now), 415, /audio file/);
+  await rejects(startAudioUpload(db, V.eve, { ...ain, coverType: "" }, adeps(), now), 400, /cover/);
+  await rejects(startAudioUpload(db, V.eve, { ...ain, coverSize: 6 * 1024 * 1024 }, adeps(), now), 413, /5 MB/);
+  await rejects(startAudioUpload(db, V.eve, { ...ain, durationSec: 5 * 3600 }, adeps(), now), 413, /4 hours/);
+  await rejects(startAudioUpload(db, V.kid_k1, ain, adeps(), now), 403, /child profile/);
+  const au = await startAudioUpload(db, V.eve, ain, adeps(), now);
+  assert.match(au.uploadUrl, new RegExp(`cube/audio/eve/${au.videoId}\\.mp3$`));
+  assert.match(au.coverUrl, new RegExp(`cube/covers/eve/${au.videoId}\\.jpg$`));
+  const ad0 = (await db.doc(`cubeVideos/${au.videoId}`).get()).data() as CubeVideoStored;
+  assert.equal(ad0.kind, "audio");
+  assert.equal(ad0.status, "uploading");
+  assert.equal(ad0.streamUid, undefined, "audio never goes to Stream");
+  assert.equal(ad0.thumbnail, `https://cdn.test/cube/covers/eve/${au.videoId}.jpg`, "the cover is its picture");
+  assert.equal((await watch(db, V.eve, au.videoId)).video.playback, undefined, "nothing plays before the files are checked");
+  await rejects(finishAudioUpload(db, V.eve, au.videoId, adeps(), now), 409, /hasn't finished/);
+  await rejects(finishAudioUpload(db, V.bob, au.videoId, adeps(), now), 404);
+  await rejects(publishVideo(db, V.eve, au.videoId, adeps(), now), 409, /audio hasn't finished/);
+  files.set(ad0.audioKey!, mp3(4000)); files.set(ad0.coverKey!, new Uint8Array(500));
+  const fin = await finishAudioUpload(db, V.eve, au.videoId, adeps(), now);
+  assert.equal(fin.video.status, "ready");
+  assert.equal(fin.video.audioUrl, `https://cdn.test/cube/audio/eve/${au.videoId}.mp3`);
+  assert.equal((fin.video as unknown as Record<string, unknown>).audioKey, undefined, "storage keys stay on the server");
+  await rejects(saveVideo(db, V.eve, au.videoId, { thumbnail: "" }, adeps(), now), 400, /cover/);
+  await saveVideo(db, V.eve, au.videoId, { visibility: "public", category: "Faith" }, adeps(), now);
+  const apub = await publishVideo(db, V.eve, au.videoId, adeps(), now);
+  assert.ok(apub.video.publishedAt);
+  const aw = await watch(db, V.bob, au.videoId);
+  assert.deepEqual(aw.video.playback, { audio: `https://cdn.test/cube/audio/eve/${au.videoId}.mp3`, poster: ad0.thumbnail }, "the audio and its cover, no iframe");
+  assert.equal(aw.video.kind, "audio");
+  // A picture renamed .mp3 is refused at finish, and both files are removed.
+  const bad = await startAudioUpload(db, V.eve, { ...ain, title: "Not audio" }, adeps(), now);
+  const bd = (await db.doc(`cubeVideos/${bad.videoId}`).get()).data() as CubeVideoStored;
+  files.set(bd.audioKey!, new Uint8Array(4000).fill(0x89)); files.set(bd.coverKey!, new Uint8Array(500));
+  await rejects(finishAudioUpload(db, V.eve, bad.videoId, adeps(), now), 400, /doesn't look like audio/);
+  assert.equal((await db.doc(`cubeVideos/${bad.videoId}`).get()).data()!.status, "failed");
+  assert.ok(filesRemoved.includes(bd.audioKey!) && filesRemoved.includes(bd.coverKey!));
+  // Abandoned for a day: failed, and its files removed.
+  const late = await startAudioUpload(db, V.eve, { ...ain, title: "Never sent" }, adeps(), now);
+  const lateDoc = (await refreshVideo(db, late.videoId, adeps(), new Date(now.getTime() + 25 * 3_600_000)))!;
+  assert.equal(lateDoc.status, "failed");
+  // Deleting audio removes its files.
+  await removeVideo(db, V.eve, au.videoId, adeps(), now);
+  assert.ok(filesRemoved.includes(ad0.audioKey!) && filesRemoved.includes(ad0.coverKey!));
 
   console.log("CUBE SERVER OK");
   process.exit(0);

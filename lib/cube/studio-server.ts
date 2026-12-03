@@ -1,9 +1,9 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { gateContent } from "../content-checks-server";
-import { CUBE_MAX_SECONDS, type CubeChannel, type CubeVideoDoc } from "./types";
+import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, type CubeChannel, type CubeVideoDoc } from "./types";
 import {
   CUBE_BELL_FANOUT_MAX, CUBE_PENDING_UPLOADS_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
-  cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, uploadRefusal, type CubeViewer,
+  cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, sniffAudio, uploadRefusal, type CubeViewer,
 } from "./rules";
 import { bell, ensureChannel, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
 
@@ -18,6 +18,8 @@ import { bell, ensureChannel, recountVideos, snapVideo, toChannel, toVideoDoc, v
 //                count is recounted and subscribers with the bell on are told (bounded: CUBE_BELL_FANOUT_MAX).
 //   4. delete  → the Stream video is deleted and the doc kept as status "removed" (comments and counters stay for the record, nothing
 //                is shown anywhere).
+// Audio skips Stream: 1. upload → two presigned PUTs (the file, its cover) to R2; 1b. finish → both arrived at the sizes promised and the
+// file starts like audio → "ready"; publish checks the words and the cover; delete removes both files. Nothing finished within a day fails.
 // Stream is passed in (CubeDeps), so the emulator tests run without it; app/api/cube uses lib/cube/api.ts cubeDeps().
 export type CubeStreamDeps = {
   configured: boolean;
@@ -25,7 +27,15 @@ export type CubeStreamDeps = {
   get: (uid: string) => Promise<{ readyToStream: boolean; duration?: number; size?: number; state?: string } | null>;
   remove: (uid: string) => Promise<void>;
 };
-export type CubeDeps = { stream: CubeStreamDeps; mediaBase: string };
+// Audio uploads (and their covers) go to our R2 bucket with presigned PUTs, as Sounds songs do (lib/sounds-api.ts soundDeps).
+export type CubeFileDeps = {
+  publicUrl: (key: string) => string;
+  presign: (key: string, contentType: string, size: number) => Promise<string>;
+  head: (key: string) => Promise<{ size: number } | null>;
+  readStart: (key: string) => Promise<Uint8Array>;
+  remove: (key: string) => Promise<void>;
+};
+export type CubeDeps = { stream: CubeStreamDeps; mediaBase: string; files?: CubeFileDeps };
 
 const DAY = 86_400_000;
 const TAKEN_DOWN = "Taken down: our content check found something that breaks the rules. See your account page to ask for a review.";
@@ -80,10 +90,80 @@ export async function startUpload(
   return { videoId: ref.id, uploadUrl: up.uploadURL, protocol: up.protocol };
 }
 
+// ── 1 (audio). Upload an audio file with its cover ────────────────────────────────────────────────────────────────────────────
+export async function startAudioUpload(
+  db: Firestore, me: CubeViewer,
+  input: { title?: unknown; durationSec?: unknown; size?: unknown; contentType?: unknown; coverType?: unknown; coverSize?: unknown },
+  deps: CubeDeps, now = new Date(),
+): Promise<{ videoId: string; uploadUrl: string; coverUrl: string }> {
+  const why = uploadRefusal(me);
+  if (why) throw new CubeError(403, why);
+  if (!deps.files) throw new CubeError(503, "Audio uploads aren't switched on yet: our file storage isn't set up on this server.");
+  const title = cleanTitle(input.title);
+  const contentType = String(input.contentType ?? "").trim().toLowerCase(), ext = CUBE_AUDIO_TYPES[contentType];
+  if (!ext) throw new CubeError(415, "Choose an audio file: MP3, M4A, WAV, OGG or FLAC.");
+  const durationSec = Number(input.durationSec);
+  if (!Number.isFinite(durationSec) || durationSec <= 0) throw new CubeError(400, "We couldn't read the audio's length.");
+  if (durationSec > CUBE_MAX_SECONDS + 1) throw new CubeError(413, `Audio can be up to ${CUBE_MAX_SECONDS / 3600} hours long.`);
+  const size = Number(input.size);
+  if (!Number.isInteger(size) || size <= 0) throw new CubeError(400, "That file looks empty.");
+  if (size > CUBE_AUDIO_MAX_BYTES) throw new CubeError(413, "Audio can be up to 1 GB. Export it as an MP3 or M4A.");
+  const coverType = String(input.coverType ?? "").trim().toLowerCase(), cext = CUBE_COVER_TYPES[coverType], coverSize = Number(input.coverSize);
+  if (!cext) throw new CubeError(400, "Add a cover picture (JPEG, PNG or WebP): it shows while the audio plays.");
+  if (!Number.isInteger(coverSize) || coverSize <= 0 || coverSize > CUBE_COVER_MAX_BYTES) throw new CubeError(413, "The cover can be up to 5 MB.");
+  const pending = (await db.collection("cubeVideos").where("channelUid", "==", me.uid).where("status", "==", "uploading").count().get()).data().count;
+  if (pending >= CUBE_PENDING_UPLOADS_MAX) throw new CubeError(429, `You have ${pending} uploads that haven't finished. Let them finish (or delete them in the studio) before starting another.`);
+  const channel = await ensureChannel(db, me.uid, now);
+  const ref = db.collection("cubeVideos").doc();
+  const audioKey = `cube/audio/${me.uid}/${ref.id}.${ext}`, coverKey = `cube/covers/${me.uid}/${ref.id}.${cext}`;
+  const [uploadUrl, coverUrl] = await Promise.all([deps.files.presign(audioKey, contentType, size), deps.files.presign(coverKey, coverType, coverSize)]);
+  const at = now.toISOString();
+  const doc: CubeVideoStored = {
+    id: ref.id, channelUid: me.uid, kind: "audio", title, description: "", tags: [], category: "Podcasts", visibility: "private", status: "uploading",
+    durationSec: Math.ceil(durationSec), thumbnail: deps.files.publicUrl(coverKey), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
+    young: !!channel.young, searchTerms: videoTerms({ title, tags: [] }, channel), channelName: channel.name, channelUsername: channel.username,
+    size, contentType, audioKey, coverKey, coverSize,
+  };
+  await ref.set(doc);
+  return { videoId: ref.id, uploadUrl, coverUrl };
+}
+
+// ── 1b (audio). Both PUTs are done: the files are there, at the sizes promised, and the audio starts like audio ───────────────────
+export async function finishAudioUpload(db: Firestore, me: CubeViewer, id: string, deps: CubeDeps, now = new Date()): Promise<{ video: CubeVideoDoc }> {
+  const v = await ownVideo(db, me.uid, id);
+  if (v.kind !== "audio") throw new CubeError(400, "Only audio uploads are finished this way.");
+  if (v.status !== "uploading") return { video: toVideoDoc(v) };
+  if (!deps.files) throw new CubeError(503, "Audio uploads aren't switched on yet: our file storage isn't set up on this server.");
+  const ref = db.doc(`cubeVideos/${id}`);
+  const fail = async (why: string): Promise<never> => {
+    await dropAudioFiles(v, deps.files);
+    await ref.update({ status: "failed", failedReason: why, updatedAt: now.toISOString() });
+    throw new CubeError(400, why);
+  };
+  const [h, c] = await Promise.all([deps.files.head(v.audioKey!), deps.files.head(v.coverKey!)]);
+  if (!h || !c) throw new CubeError(409, "The upload hasn't finished yet.");
+  if (h.size !== v.size || c.size !== v.coverSize) return fail("The uploaded files didn't match what was picked. Upload it again.");
+  if (!sniffAudio(await deps.files.readStart(v.audioKey!))) return fail("That file doesn't look like audio. Export it as an MP3 or M4A and upload it again.");
+  const patch = { status: "ready" as const, audioUrl: deps.files.publicUrl(v.audioKey!), updatedAt: now.toISOString() };
+  await ref.update(patch);
+  return { video: toVideoDoc({ ...v, ...patch }) };
+}
+
+async function dropAudioFiles(v: CubeVideoStored, files?: CubeFileDeps): Promise<void> {
+  if (!files) return;
+  await Promise.all([v.audioKey, v.coverKey].filter((k): k is string => !!k).map((k) => files.remove(k).catch(() => {})));
+}
+
 // ── 2. Where Stream is with it ─────────────────────────────────────────────────────────────────────────────────────────────────
-export async function refreshVideo(db: Firestore, id: string, deps: Pick<CubeDeps, "stream">, now = new Date()): Promise<CubeVideoStored | null> {
+export async function refreshVideo(db: Firestore, id: string, deps: Pick<CubeDeps, "stream" | "files">, now = new Date()): Promise<CubeVideoStored | null> {
   const ref = db.doc(`cubeVideos/${id}`);
   const v = snapVideo(await ref.get());
+  if (v?.kind === "audio" && v.status === "uploading" && now.getTime() - Date.parse(v.createdAt) > DAY) {
+    await dropAudioFiles(v, deps.files);
+    const patch = { status: "failed" as const, failedReason: "The audio never finished uploading. Upload it again.", updatedAt: now.toISOString() };
+    await ref.update(patch);
+    return { ...v, ...patch };
+  }
   if (!v || (v.status !== "uploading" && v.status !== "processing") || !v.streamUid) return v;
   const fail = async (why: string): Promise<CubeVideoStored> => {
     await deps.stream.remove(v.streamUid!).catch(() => {});
@@ -128,6 +208,7 @@ export async function saveVideo(db: Firestore, me: CubeViewer, id: string, input
   if (input.madeForKids !== undefined) patch.madeForKids = bool(input.madeForKids, "Made for kids");
   if (input.commentsOff !== undefined) patch.commentsOff = bool(input.commentsOff, "Comments off");
   if (input.thumbnail !== undefined) patch.thumbnail = cleanPicture(input.thumbnail, deps.mediaBase, "thumbnail");
+  if (v.kind === "audio" && patch.thumbnail === "") throw new CubeError(400, "Audio needs a cover picture: choose another one instead.");
   const next = { ...v, ...patch };
   const teenWhy = ageRestrictRefusal(me, !!next.ageRestricted && patch.ageRestricted === true);
   if (teenWhy) throw new CubeError(403, teenWhy);
@@ -163,14 +244,16 @@ export async function publishVideo(db: Firestore, me: CubeViewer, id: string, de
   if (isPublished(v)) return { video: toVideoDoc(v) };
   v = (await refreshVideo(db, id, deps, now)) ?? v;
   if (v.status === "failed") throw new CubeError(409, v.failedReason || "This video couldn't be processed. Upload it again.");
-  if (v.status !== "ready" || !v.streamUid) throw new CubeError(409, "Still processing. You can publish as soon as it's ready.");
+  const audio = v.kind === "audio";
+  if (v.status !== "ready" || (audio ? !v.audioUrl : !v.streamUid)) throw new CubeError(409, audio ? "The audio hasn't finished uploading yet." : "Still processing. You can publish as soon as it's ready.");
+  if (audio && !v.thumbnail) throw new CubeError(400, "Add a cover picture before you publish.");
   if (v.ageRestricted && me.teen) throw new CubeError(403, "Members under 18 can't publish an 18+ video.");
   const at = now.toISOString();
   // Blocked or held: gateContent throws (the route answers with what was found); the video stays unpublished. Held videos published
   // later by a reviewer get publishedAt from `restore` (no bell then: the moment has passed).
   await gateContent(db, {
     uid: me.uid, kind: "cube_video", label: v.title, text: [v.title, v.description, v.tags.join(", ")].filter(Boolean).join("\n"),
-    videos: [{ streamUid: v.streamUid, durationSec: v.durationSec }], path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
+    ...(audio ? { pictures: [v.thumbnail!] } : { videos: [{ streamUid: v.streamUid!, durationSec: v.durationSec }] }), path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
     restore: { update: { status: "ready", publishedAt: at } }, takedown: { update: { status: "failed", failedReason: TAKEN_DOWN } },
   });
   await db.doc(`cubeVideos/${id}`).update({ publishedAt: at, updatedAt: at });
@@ -225,6 +308,7 @@ export async function ringBell(db: Firestore, v: CubeVideoStored, now = new Date
 export async function removeVideo(db: Firestore, me: CubeViewer, id: string, deps: CubeDeps, now = new Date()): Promise<{ removed: true }> {
   const v = await ownVideo(db, me.uid, id);
   if (v.streamUid) await deps.stream.remove(v.streamUid).catch(() => {});
+  if (v.kind === "audio") await dropAudioFiles(v, deps.files);
   await db.doc(`cubeVideos/${id}`).update({ status: "removed", updatedAt: now.toISOString() });
   if (isPublished(v)) await recountVideos(db, me.uid);
   return { removed: true };
