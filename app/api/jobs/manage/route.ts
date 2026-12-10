@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { saveOffer, sendOffer, withdrawOffer } from "@/lib/job-offers-server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { closeJob, deleteJob, firmBoard, inviteToApply, postJob, scoreApplication, setApplicationStatus, suggestedCandidates, updateJob } from "@/lib/jobs-server";
 import { JobsError } from "@/lib/jobs";
@@ -49,6 +50,9 @@ export async function POST(req: NextRequest) {
       case "delete": return NextResponse.json({ ok: true, ...(await deleteJob(db, me, b.id)) });
       case "appStatus": return NextResponse.json({ ok: true, ...(await setApplicationStatus(db, me, b.id, b.status)) });
       case "score": return NextResponse.json({ score: await scoreApplication(db, me, b.id, b.score ?? {}) });
+      case "offerSave": return NextResponse.json({ offer: await saveOffer(db, me, b.id, b.offer ?? {}) });
+      case "offerSend": return NextResponse.json({ offer: await sendOffer(db, me, b.id) });
+      case "offerWithdraw": await withdrawOffer(db, me, b.id); return NextResponse.json({ ok: true });
       case "suggested": return NextResponse.json({ candidates: await suggestedCandidates(db, me, b.id) });
       case "invite": await inviteToApply(db, me, b.id, b.uid); return NextResponse.json({ ok: true });
       default: throw new JobsError("Unknown action.");

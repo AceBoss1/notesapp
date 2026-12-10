@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.214.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Offer letters and contracts on Notes Jobs: write an offer of employment or a contract for services for an applicant from Your jobs (title, start date, pay, hours, where, who they report to, probation, notice, duties, benefits and any other terms), read exactly what they'll get, then send it. Anything you leave out says \"to be agreed\"; nothing is made up." },
+      { kind: "added", text: "Applicants read the offer on Your job search and accept it by typing their full name, or decline it with a reason if they like. Accepting marks them Hired and invites them to your team. Both sides can print it or save it as a PDF, and the accepted copy shows who accepted it and when." },
+      { kind: "added", text: "Withdraw an offer you sent before it's answered (the applicant is told), change it and send it again. An offer lapses after the last day to accept you set." },
+    ],
+  },
+  {
     version: "v0.213.0",
     bump: "minor",
     date: "2026-12-10",

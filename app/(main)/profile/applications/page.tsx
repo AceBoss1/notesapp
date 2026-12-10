@@ -5,6 +5,8 @@ import Link from "next/link";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { JOBS_BRAND, JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";
+import type { JobOffer } from "@/lib/job-offers";
+import { OfferAnswer } from "@/components/jobs/OfferAnswer";
 import { APP_STATUS_LABEL, type AppStatus } from "@/lib/careers";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import JobsSubTabs from "@/components/jobs/JobsSubTabs";
@@ -15,13 +17,13 @@ export default function MyApplicationsPage() {
   const user = useAuthUser();
   const [seeker, setSeeker] = useState<{ openToWork: boolean; city: string } | null>(null);
   const [city, setCity] = useState("");
-  const [apps, setApps] = useState<JobApplication[] | null>(null);
+  const [apps, setApps] = useState<(JobApplication & { offer?: JobOffer })[] | null>(null);
   const [ours, setOurs] = useState<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string }[]>([]);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!user) return;
     jobsApi<{ openToWork: boolean; city: string }>(user, "/api/account/job-seeker").then((s) => { setSeeker(s); setCity(s.city); }).catch(() => setSeeker({ openToWork: false, city: "" }));
-    jobsApi<{ applications: JobApplication[] }>(user, "/api/jobs/apply").then((d) => setApps(d.applications)).catch(() => setApps([]));
+    jobsApi<{ applications: (JobApplication & { offer?: JobOffer })[] }>(user, "/api/jobs/apply").then((d) => setApps(d.applications)).catch(() => setApps([]));
     jobsApi<{ applications: typeof ours }>(user, "/api/careers/apply").then((d) => setOurs(d.applications)).catch(() => setOurs([]));
   }, [user]);
   async function save(b: Record<string, unknown>, done: string) {
@@ -62,7 +64,16 @@ export default function MyApplicationsPage() {
               <li key={a.id} className="card p-4 text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
                 <div><Link href={`/jobs/${a.jobId}`} className="font-semibold text-crimson">{a.jobTitle}</Link><p className="text-xs text-slate">Applied {new Date(a.createdAt).toLocaleDateString("en-GB")} · {JOB_APP_STATUS_LABEL[a.status]}</p></div>
                 {a.status !== "withdrawn" && a.status !== "hired" && a.status !== "declined" && <button className="text-xs text-slate underline" onClick={async () => { if (!confirm("Withdraw this application?")) return; try { await jobsApi(user, "/api/jobs/apply", { withdraw: a.id }); setApps(apps.map((x) => (x.id === a.id ? { ...x, status: "withdrawn" } : x))); } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't withdraw"); } }}>Withdraw</button>}
-              </div><ApplicationThread kind="job" applicationId={a.id} /></li>))}</ul>
+              </div>
+              {a.offer && <OfferAnswer offer={a.offer} onAnswer={async (b) => {
+                try {
+                  const r = await jobsApi<{ status: string; hire?: { team: string } }>(user, "/api/jobs/apply", { offer: a.id, ...b });
+                  const d = await jobsApi<{ applications: (JobApplication & { offer?: JobOffer })[] }>(user, "/api/jobs/apply"); setApps(d.applications);
+                  setMsg(r.status === "accepted" ? `You accepted the offer for ${a.jobTitle}. Congratulations!${r.hire?.team === "invited" ? " Your invitation to join their team on #NotesApp is on Invitations." : ""}` : "You declined the offer.");
+                  return true;
+                } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't send your answer"); return false; }
+              }} />}
+              <ApplicationThread kind="job" applicationId={a.id} /></li>))}</ul>
           )}
         </section>
         {ours.length > 0 && (

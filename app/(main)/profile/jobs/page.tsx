@@ -7,6 +7,8 @@ import Link from "next/link";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { Scorecards } from "@/components/jobs/Scorecards";
+import { OfferEditor } from "@/components/jobs/OfferEditor";
+import type { JobOffer } from "@/lib/job-offers";
 import { INDUSTRIES } from "@/lib/profile-work";
 import { TOPICS } from "@/lib/topics";
 import {
@@ -16,7 +18,7 @@ import {
 } from "@/lib/jobs";
 
 type Firm = { uid: string; name: string; username: string; verified: boolean; role: "owner" | "hr" };
-type App = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary };
+type App = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary; offer?: JobOffer };
 type Board = { jobs: Job[]; applications: App[]; matching: boolean; canManage: boolean };
 type Candidate = { uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean };
 
@@ -187,6 +189,10 @@ export default function FirmJobsPage() {
                                   )}
                                   {user && <Scorecards key={`${a.id}-${a.scores.length}`} requirements={j.requirements} scores={a.scores} summary={a.scoreSummary} myUid={user.uid} onSave={(score) => act({ action: "score", id: a.id, score }, "Scores saved.")}
                                     nanaScore={a.nanaScore} onNanaScore={async () => { try { const r = await api<{ nanaScore: NanaScore }>("/api/applications/replies", { body: { action: "nanaScore", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, nanaScore: r.nanaScore } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't score that."); } }} />}
+                                  {board.canManage && ["new", "reviewing", "shortlisted", "interview", "offer", "hired"].includes(a.status) && (a.status !== "hired" || a.offer) && (
+                                    <OfferEditor key={`${a.id}-${a.offer?.status ?? "none"}-${a.offer?.updatedAt ?? ""}`} job={j} candidateName={a.name || a.username} offer={a.offer} orgName={j.orgName}
+                                      call={(action, extra) => act({ action, id: a.id, ...extra }, action === "offerSend" ? `Offer sent to ${a.name || a.username}.` : action === "offerWithdraw" ? "Offer withdrawn." : "Offer saved as a draft. Read it, then send it.")} />
+                                  )}
                                   <ApplicationThread kind="job" applicationId={a.id} />
                                 </li>))}</ul>
                             )}
