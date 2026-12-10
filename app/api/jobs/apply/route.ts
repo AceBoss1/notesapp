@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { applyToJob, myApplications, withdrawApplication } from "@/lib/jobs-server";
+import { respondToOffer } from "@/lib/job-offers-server";
 import { jobsFail, signedIn } from "@/lib/jobs-api";
 import { rateLimit } from "@/lib/rate-limit";
 import { firstValue } from "@/lib/growth-server";
 
 export const dynamic = "force-dynamic";
 
-// GET: my job applications. POST { jobId, coverNote, links?, phone?, city?, consent: true } applies; { withdraw: <applicationId> } withdraws.
+// GET: my job applications. POST { jobId, coverNote, links?, phone?, city?, consent: true } applies; { withdraw: <applicationId> } withdraws;
+// { offer: <applicationId>, accept: true, name } accepts an offer (name typed in full), { offer, accept: false, reason? } declines it.
 export async function GET(req: NextRequest) {
   try {
     const me = await signedIn(req, false);
@@ -20,6 +22,7 @@ export async function POST(req: NextRequest) {
   try {
     const me = await signedIn(req);
     const b = await req.json().catch(() => ({}));
+    if (b.offer) return NextResponse.json(await respondToOffer(getAdminDb(), me.uid, b.offer, b));
     if (b.withdraw) { await withdrawApplication(getAdminDb(), me.uid, b.withdraw); return NextResponse.json({ ok: true }); }
     const limited = await rateLimit(req, "jobs-apply", me.uid, 20, 86400);
     if (limited) return limited;

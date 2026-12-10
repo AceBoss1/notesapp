@@ -267,11 +267,12 @@ gcloud firestore fields ttls update expireAt --collection-group=agentEvents    -
 **How to check it worked:** the TTL page lists all three with state **Serving** (it can show "Creating" for a while first). Records
 are removed within about a day after their date.
 
-**Notes Jobs interview scorecards (v0.213.0):** add one more the same way, `jobScores` / `purgeAt`, so scorecards go 6 months after the
-job closes, with their applications:
+**Notes Jobs interview scorecards and offers (v0.213.0, v0.214.0):** add two more the same way, `jobScores` / `purgeAt` and
+`jobOffers` / `purgeAt`, so scorecards and offers go 6 months after the job closes, with their applications (an accepted offer is kept):
 
 ```sh
 gcloud firestore fields ttls update purgeAt  --collection-group=jobScores --enable-ttl --database='(default)' --project=notesapp-a1402
+gcloud firestore fields ttls update purgeAt  --collection-group=jobOffers --enable-ttl --database='(default)' --project=notesapp-a1402
 ```
 
 ---

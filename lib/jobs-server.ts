@@ -12,6 +12,7 @@ import {
 } from "./jobs";
 import type { CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
+import type { JobOffer } from "./job-offers";
 
 // Notes Jobs on the server (lib/jobs.ts has the rules). Collections, all server-only (firestore.rules):
 //   jobs/{id}                      a job; status open | closed | removed (removed = taken down after a report)
@@ -20,8 +21,9 @@ import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 //   jobInvites/{jobId}_{uid}       a firm's invitation to apply, so a member is invited to a job once
 //   jobBells/{uid}_{day}           how many match bells a member got that day (BELLS_PER_DAY)
 //   jobScores/{applicationId}_{uid} one hiring-team member's interview scorecard for an application; TTL on purgeAt, as its application
+//   jobOffers/{applicationId}      the offer letter or contract for an application (lib/job-offers-server.ts); TTL on purgeAt unless accepted
 
-const JOBS = "jobs", APPS = "jobApplications", SEEKERS = "jobSeekers", INVITES = "jobInvites", BELLS = "jobBells", SCORES = "jobScores";
+const JOBS = "jobs", APPS = "jobApplications", SEEKERS = "jobSeekers", INVITES = "jobInvites", BELLS = "jobBells", SCORES = "jobScores", OFFERS = "jobOffers";
 type Me = { uid: string };
 const toJob = (id: string, d: FirebaseFirestore.DocumentData) => ({ ...(d as Omit<Job, "id">), id }) as Job;
 const toApp = (id: string, d: FirebaseFirestore.DocumentData) => { const { purgeAt: _p, ...rest } = d; return { ...(rest as Omit<JobApplication, "id">), id } as JobApplication; };
@@ -114,6 +116,8 @@ async function startPurge(db: Firestore, jobId: string, now: Date) {
     await a.ref.update({ purgeAt });
     const scores = await db.collection(SCORES).where("applicationId", "==", a.id).get();
     for (const sc of scores.docs) await sc.ref.update({ purgeAt });
+    const offer = db.doc(`${OFFERS}/${a.id}`);
+    if ((await offer.get()).exists) await offer.update({ purgeAt });
   }
 }
 export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<{ removed: number }> {
@@ -131,6 +135,7 @@ export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<
     }
     await a.ref.delete();
     for (const sc of (await db.collection(SCORES).where("applicationId", "==", a.id).get()).docs) await sc.ref.delete();
+    await db.doc(`${OFFERS}/${a.id}`).delete();
     await (await import("./app-replies-server")).deleteRepliesFor(db, "job", [a.id]); // loaded here: app-replies-server imports this file
     removed++;
   }
@@ -183,10 +188,18 @@ export async function applyToJob(db: Firestore, me: { uid: string }, jobId: unkn
   return { id };
 }
 
-export async function myApplications(db: Firestore, uid: string): Promise<JobApplication[]> {
-  const snap = await db.collection(APPS).where("uid", "==", uid).get();
+const toOffer = (id: string, d: FirebaseFirestore.DocumentData) => { const { purgeAt: _p, ...rest } = d; return { ...(rest as Omit<JobOffer, "id">), id } as JobOffer; };
+export type MyApplication = JobApplication & { offer?: JobOffer };
+export async function myApplications(db: Firestore, uid: string): Promise<MyApplication[]> {
+  const [snap, offers] = await Promise.all([db.collection(APPS).where("uid", "==", uid).get(), db.collection(OFFERS).where("uid", "==", uid).get()]);
+  // The applicant sees an offer once it's sent (never a draft), without who on the hiring team wrote or sent it.
+  const offerFor = new Map(offers.docs.map((d) => toOffer(d.id, d.data())).filter((o) => o.status !== "draft").map(({ updatedBy: _u, sentBy: _s, ...o }) => [o.applicationId, o as JobOffer]));
   // The applicant's own list: without the hiring team's Nana-HR summary and scores or its read stamp (#Nana-HR inbox).
-  return snap.docs.map((d) => { const { summary: _s, nanaScore: _n, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string }; return a as JobApplication; }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return snap.docs.map((d) => {
+    const { summary: _s, nanaScore: _n, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string };
+    const offer = offerFor.get(d.id);
+    return (offer ? { ...a, offer } : a) as MyApplication;
+  }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
 export async function withdrawApplication(db: Firestore, uid: string, appId: unknown, now = new Date()): Promise<void> {
@@ -198,12 +211,14 @@ export async function withdrawApplication(db: Firestore, uid: string, appId: unk
 
 // ---- the firm's side ----
 
-export type BoardApplication = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary };
+export type BoardApplication = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary; offer?: JobOffer };
 export async function firmBoard(db: Firestore, me: Me, orgUid: unknown): Promise<{ jobs: Job[]; applications: BoardApplication[]; matching: boolean; canManage: boolean }> {
   const { orgUid: id, org } = await hiringTeamFor(db, me, orgUid);
-  const [jobs, apps, scoreDocs] = await Promise.all([
+  const [jobs, apps, scoreDocs, offerDocs] = await Promise.all([
     db.collection(JOBS).where("orgUid", "==", id).get(), db.collection(APPS).where("orgUid", "==", id).get(), db.collection(SCORES).where("orgUid", "==", id).get(),
+    db.collection(OFFERS).where("orgUid", "==", id).get(),
   ]);
+  const offers = new Map(offerDocs.docs.map((d) => [d.id, toOffer(d.id, d.data())]));
   const byApp = new Map<string, JobScore[]>();
   for (const d of scoreDocs.docs) {
     const { purgeAt: _p, ...sc } = d.data();
@@ -215,7 +230,8 @@ export async function firmBoard(db: Firestore, me: Me, orgUid: unknown): Promise
     const a = toApp(d.id, d.data());
     const p = (await db.doc(`users/${a.uid}`).get()).data() ?? {};
     const scores = (byApp.get(a.id) ?? []).sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1));
-    return { ...a, headline: headline(p), avatar: String(p.avatar ?? ""), scores, scoreSummary: scoreSummary(scores) };
+    const offer = offers.get(a.id);
+    return { ...a, headline: headline(p), avatar: String(p.avatar ?? ""), scores, scoreSummary: scoreSummary(scores), ...(offer ? { offer } : {}) };
   }));
   return {
     jobs: jobs.docs.map((d) => toJob(d.id, d.data())).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
@@ -253,7 +269,7 @@ export async function setApplicationStatus(db: Firestore, me: Me, appId: unknown
 
 // Hired → an invitation to join the organisation's team as staff (lib/org.ts): on the team, but not publishing; the owner then gives
 // them what their job needs (store, HR, books) on the team page. The invitation follows the team page's rules (lib/org-invites-server.ts).
-async function addHireToTeam(db: Firestore, me: Me, applicationId: string, a: FirebaseFirestore.DocumentData, now: Date): Promise<HireTeamResult> {
+export async function addHireToTeam(db: Firestore, me: Me, applicationId: string, a: FirebaseFirestore.DocumentData, now: Date): Promise<HireTeamResult> {
   const name = String(a.name || a.username || "They");
   try {
     await inviteToTeam(db, { orgUid: String(a.orgUid), inviteeUid: String(a.uid), role: "staff", invitedByUid: me.uid, now, fromJob: { jobId: String(a.jobId), jobTitle: String(a.jobTitle), applicationId } });

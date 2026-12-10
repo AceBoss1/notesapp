@@ -3535,3 +3535,17 @@ the cover note and never the interview. She still never recommends hiring or rej
 about protected characteristics; the applicant never sees it (`myApplications` strips it). Offer letters and
 contracts for organisations are batch 2. Tests: `test:jobs` (statuses, scorecards, the hire invitation, a firm without a team plan),
 `test:rules` (`jobScores` closed).
+
+**Offer letters and contracts on Notes Jobs (v0.214.0, 10 Dec 2026)** — batch 2 of the "support every claim" work: the pitch says firms
+can "send offers, offer letters and contracts", and before this an Offer was only a status with a bell saying the firm would "be in
+touch". The only letter templates (`lib/hr-drafts.ts`) were #NotesApp's own, for its own hires, so they weren't reused: a firm's offer is
+written from the terms the hiring team enters (`lib/job-offers.ts offerDocument`) in plain words, with "to be agreed" for anything not
+given, the organisation's CAC number when it has one, and nothing made up; the form says it isn't legal advice. Two kinds: an offer of
+employment (probation, notice) and a contract for services (independent contractor, own taxes, an optional end date); contract and
+volunteer jobs start as the second. The offer lives in a server-only `jobOffers/{applicationId}`. The team drafts and previews it, sends
+it (the application moves to Offer, the document is frozen on the offer so what's accepted is what was sent), and can withdraw it before
+it's answered. The applicant sees it only once sent (`myApplications`, without who on the team sent it), and accepts by typing their full
+name and ticking that they accept: the name and time are kept, the application becomes Hired and the staff invitation goes the same way as
+marking Hired by hand (`addHireToTeam`). An offer lapses after its last day to accept (Lagos date). Offers follow the application's 6-month
+clock, except an accepted one, which is kept with the hired application as the record. Tests: `test:jobs` (`offers.test.ts`,
+`offers.emulator.ts`), `test:rules` (`jobOffers` closed).
