@@ -3510,3 +3510,28 @@ came up while building: publisher settings are publicly readable, so a session's
 document and reach a client on their booking; and an event's online link is hidden from people who aren't in once the event has tickets
 or approval (older free events keep their public links, as before). Online meetings use the host's link for now: #NotesApp group calls
 hold 4–6 people.
+
+**Hiring on Notes Jobs: shortlist, interview scorecards, hired joins the team (v0.213.0, 10 Dec 2026)** — the owner sent a pitch
+paragraph for #NotesApp as an all-in-one tool ("post jobs, receive applications, shortlist, interview, score, send offers...") and asked
+to find every gap and build so the product backs each claim, one pull request per batch, nothing deployed until approved. This is batch 1,
+the hiring part. Notes Jobs already had posting, applying, statuses, Nana-HR's check against the requirements and scheduled interviews;
+three claims weren't true. **Shortlist**: a `shortlisted` status between Reviewing and Interview (`lib/jobs.ts`), with a bell to the
+applicant, counted as still in the running (`IN_THE_RUNNING`), and scheduling an interview moves it on like Reviewing does. **Score**:
+interview scorecards in a server-only `jobScores` collection, one per person per application (`{applicationId}_{uid}`), on the
+job's requirements (1 to 5 each, any may be left blank), an overall score, a recommendation and a note; only the hiring team
+(`hiringTeamFor`) reads or writes them, through `/api/jobs/manage` action `score`, and `firmBoard` returns them with a summary
+(`scoreSummary`). Nana-HR still never scores: scores come only from people, which keeps the promise in the help article. Scorecards get
+the application's `purgeAt` and are deleted with the application or the job. **Hired**: marking an applicant Hired invites them to
+the organisation's team with a new `staff` role (`lib/org.ts`): on the team, not publishing. Publishing checks (`firestore.rules`
+`orgRole`, courses, content, books, store) all look for `writer`/`admin` or explicit flags, so staff gets nothing by default; the
+owner gives store, HR or books on the team page. The invitation logic moved out of `/api/org/team` into `lib/org-invites-server.ts`
+(`inviteToTeam`) so both use the same plan, seat and duplicate checks; when there's no seat or no team plan the hire still stands and
+Your jobs says why no invitation went. The team page now lets owners and admins change a member's role. Then the owner
+added "Nana HR scores should come in handy too": Nana-HR now scores the written application on request (`nanaScoreJobApplication`,
+`NANA_SCORE_SYSTEM` in `lib/app-replies-server.ts`), as JSON read by `parseNanaScore` (`lib/jobs.ts`): only the job's own criteria,
+pulled into 1 to 5, with the quoted words each score rests on; an answer that can't be read shows nothing rather than half a score. It
+sits on the application as `nanaScore`, shown beside the team's scorecards and kept out of their averages, because she reads only
+the cover note and never the interview. She still never recommends hiring or rejecting, never compares applicants, and gets nothing
+about protected characteristics; the applicant never sees it (`myApplications` strips it). Offer letters and
+contracts for organisations are batch 2. Tests: `test:jobs` (statuses, scorecards, the hire invitation, a firm without a team plan),
+`test:rules` (`jobScores` closed).

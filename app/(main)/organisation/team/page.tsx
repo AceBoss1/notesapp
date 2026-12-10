@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import type { OrgInvite, OrgMember } from "@/lib/org";
+import { TEAM_ROLES, TEAM_ROLE_LABEL, type OrgInvite, type OrgMember, type TeamRole } from "@/lib/org";
 
 type Team = { role: "owner" | "admin"; accountTier: string; teamEnabled: boolean; seatLimit: number | null; seatsUsed: number; members: OrgMember[]; invites: OrgInvite[] };
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
@@ -18,7 +18,7 @@ export default function TeamPage() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [identifier, setIdentifier] = useState("");
-  const [role, setRole] = useState<"writer" | "admin">("writer");
+  const [role, setRole] = useState<TeamRole>("writer");
   const [busy, setBusy] = useState(false);
   const [orgs, setOrgs] = useState<{ uid: string; displayName: string; role: string }[]>([]);
 
@@ -79,6 +79,8 @@ export default function TeamPage() {
         Writers publish under the organisation&apos;s name (shown as &ldquo;by @person for #YourOrg&rdquo;) and everything their posts earn goes to the
         organisation&apos;s payout account — set by the owner under <Link href="/profile/publishing" className="text-crimson underline">Rates &amp; payouts</Link>.
         Admins can also edit and delete the organisation&apos;s posts and invite writers; only the owner adds admins.
+        Staff are on the team without publishing: someone you hire who doesn&apos;t write for your channel. Give each person only what their job
+        needs with the switches beside their name. People you mark Hired on <Link href="/profile/jobs" className="text-crimson underline">Your jobs</Link> are invited here as staff.
       </p>
       {orgs.length > 0 && (
         <label className="mt-4 block text-xs text-slate">Organisation
@@ -114,9 +116,8 @@ export default function TeamPage() {
               <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} className={field} placeholder="@ada or ada@example.com" />
             </label>
             <label className="text-xs text-slate">Role
-              <select value={role} onChange={(e) => setRole(e.target.value as "writer" | "admin")} className={field}>
-                <option value="writer">Writer</option>
-                {team.role === "owner" && <option value="admin">Admin</option>}
+              <select value={role} onChange={(e) => setRole(e.target.value as TeamRole)} className={field}>
+                {TEAM_ROLES.filter((r) => r !== "admin" || team.role === "owner").map((r) => <option key={r} value={r}>{TEAM_ROLE_LABEL[r]}</option>)}
               </select>
             </label>
             <button disabled={busy || !identifier.trim() || !team.teamEnabled} className="btn-primary self-end !px-4 !py-2 text-xs">Invite</button>
@@ -131,8 +132,8 @@ export default function TeamPage() {
                   <span className="flex gap-4 text-xs font-semibold">
                     {team.role === "owner" && <label className="flex items-center gap-1 font-normal text-slate"><input type="checkbox" checked={m.store === true} onChange={(e) => act({ action: "set_store_access", memberUid: m.memberUid, enabled: e.target.checked }, e.target.checked ? "They can now run the store and orders." : "Store access removed.")} /> runs orders &amp; money too</label>}
                     {team.role === "owner" && <label className="flex items-center gap-1 font-normal text-slate"><input type="checkbox" checked={m.hr === true} onChange={(e) => act({ action: "set_hr_access", memberUid: m.memberUid, enabled: e.target.checked }, e.target.checked ? "They can now post jobs and handle applications, with Nana-HR." : "HR access removed.")} /> HR: jobs &amp; applicants</label>}
-                    {team.role === "owner" && <button onClick={() => act({ action: "set_role", memberUid: m.memberUid, role: m.role === "admin" ? "writer" : "admin" }, "Role updated.")} className="text-crimson">Make {m.role === "admin" ? "writer" : "admin"}</button>}
-                    {(team.role === "owner" || m.role === "writer") && <button onClick={() => confirm(`Remove @${m.memberUsername}? Their posts stay with the organisation.`) && act({ action: "remove", memberUid: m.memberUid }, "Removed.")} className="text-slate hover:text-crimson">Remove</button>}
+                    {team.role === "owner" && <select aria-label={`Role for @${m.memberUsername}`} value={m.role} onChange={(e) => act({ action: "set_role", memberUid: m.memberUid, role: e.target.value }, "Role updated.")} className="border border-rule bg-card px-1 py-0.5 font-normal text-ink">{TEAM_ROLES.map((r) => <option key={r} value={r}>{TEAM_ROLE_LABEL[r]}</option>)}</select>}
+                    {(team.role === "owner" || m.role !== "admin") && <button onClick={() => confirm(`Remove @${m.memberUsername}? Their posts stay with the organisation.`) && act({ action: "remove", memberUid: m.memberUid }, "Removed.")} className="text-slate hover:text-crimson">Remove</button>}
                   </span>
                 </li>
               ))}
@@ -146,7 +147,7 @@ export default function TeamPage() {
                 {team.invites.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2 py-3">
                     <span className="text-ink">@{i.inviteeUsername} <span className="font-mono text-xs text-slate">· {i.role}</span></span>
-                    {(team.role === "owner" || i.role === "writer") && <button onClick={() => act({ action: "revoke", inviteId: i.id }, "Invitation withdrawn.")} className="text-xs font-semibold text-slate hover:text-crimson">Withdraw</button>}
+                    {(team.role === "owner" || i.role !== "admin") && <button onClick={() => act({ action: "revoke", inviteId: i.id }, "Invitation withdrawn.")} className="text-xs font-semibold text-slate hover:text-crimson">Withdraw</button>}
                   </li>
                 ))}
               </ul>

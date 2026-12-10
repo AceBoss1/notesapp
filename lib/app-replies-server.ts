@@ -5,6 +5,7 @@ import { notifyBell } from "./email";
 import { gemModel, realDeps, runAi, type NanaDeps } from "./nana-server";
 import { memberTier, type Meter } from "./nana-meter";
 import { hiringTeamFor } from "./jobs-server";
+import { parseNanaScore, scoreCriteria, type NanaScore } from "./jobs";
 import { SCREEN_SYSTEM } from "./careers-server";
 import {
   INTENT_MAX, REPLIES_MAX, REPLY_DRAFT_SYSTEM, cleanReplyText, draftPrompt, sendAsAllowed, senderLabel,
@@ -175,6 +176,39 @@ export async function deleteRepliesFor(db: Firestore, kind: AppKind, appIds: str
     for (const d of ivs.docs) if (d.data().kind === kind) await d.ref.delete();
   }
   return n;
+}
+
+// Nana-HR's scores on a Notes Jobs application (lib/jobs.ts parseNanaScore): 1 to 5 on each requirement with the words they rest on, and
+// overall, from the written application only. For the firm's hiring team, beside its own scorecards; never shown to the applicant.
+export const NANA_SCORE_SYSTEM = `You are Nana-HR, the hiring helper on #NotesApp. You score ONE written job application against the job's requirements, as a starting point for the people who decide. Rules you never break:
+- Score each requirement listed from 1 (nothing in the application shows it) to 5 (the application shows it clearly and strongly). Use only what the applicant wrote. Where the application says nothing about a requirement, score it 1 and say "nothing in the application".
+- For each score, give the evidence: the applicant's own words in quotation marks, at most 25 words.
+- Give an overall score from 1 to 5 for how well the written application shows the requirements as a whole.
+- Never recommend hiring or rejecting, never compare with other applicants, never guess beyond the text.
+- Never mention, use or infer ethnic group, state of origin, religion, sex, age, disability, marital status, family or appearance.
+- Answer with JSON only, no other text: {"ratings":[{"criterion":"<the requirement, exactly as listed>","score":<1-5>,"evidence":"<quote>"}],"overall":<1-5>}`;
+
+export async function nanaScoreJobApplication(db: Firestore, v: Viewer, appId: unknown, deps: NanaDeps = realDeps()): Promise<NanaScore> {
+  if (!safeId(appId)) throw new RepliesError("Which application?");
+  const ref = db.doc(`jobApplications/${appId}`);
+  const a = (await ref.get()).data();
+  if (!a) throw new RepliesError("That application isn't there any more.", 404);
+  await hiringTeamFor(db, { uid: v.uid }, a.orgUid).catch(() => { throw new RepliesError("Only the organisation's hiring team can do that.", 403); });
+  const job = (await db.doc(`jobs/${a.jobId}`).get()).data();
+  if (!job) throw new RepliesError("That job isn't there any more.", 404);
+  const criteria = scoreCriteria((job.requirements as string[]) ?? []);
+  if (!criteria.length) throw new RepliesError("Add what you're looking for to the job first: Nana-HR scores against it.", 409);
+  const user = `ROLE: ${job.title}\nREQUIREMENTS:\n${criteria.map((r) => `- ${r}`).join("\n")}\n\nAPPLICATION (from the applicant, as written):\nCity: ${a.city || "not given"}\nLinks: ${((a.links as string[]) ?? []).join(", ") || "none"}\nWhy this job and what they'd bring:\n${a.coverNote}`;
+  const now = deps.now();
+  const meter: Meter = { uid: v.uid, tier: await memberTier(db, v.uid), gem: "pearl", effort: "low" };
+  const ran = await runAi(db, deps, now, v.uid, { system: [{ type: "text", text: NANA_SCORE_SYSTEM }], messages: [{ role: "user", content: user }], maxTokens: 900, model: gemModel("pearl"), effort: "low" }, 200, meter);
+  let score: NanaScore | null = null;
+  if (ran.completion && !ran.completion.refused && ran.completion.text.trim()) score = parseNanaScore(ran.completion.text, criteria, now.toISOString());
+  else if (!ran.completion && standInAllowed() && !ran.notice) score = { ratings: criteria.map((c) => ({ criterion: c, score: 3, evidence: "stand-in score: no AI key here" })), overall: 3, at: now.toISOString() };
+  else throw new RepliesError(ran.notice ?? "Nana-HR couldn't score this just now. Try again later.", 503);
+  if (!score) throw new RepliesError("Nana-HR's answer couldn't be read as scores. Try again.", 503);
+  await ref.update({ nanaScore: score });
+  return score;
 }
 
 // Nana-HR's screening summary of a Notes Jobs application, for the firm's hiring team (the team hub has the same for #NotesApp's own

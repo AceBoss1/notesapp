@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminAccess, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
-import { RepliesError, draftReply, listReplies, sendReply, summariseJobApplication, type Viewer } from "@/lib/app-replies-server";
+import { RepliesError, draftReply, listReplies, nanaScoreJobApplication, sendReply, summariseJobApplication, type Viewer } from "@/lib/app-replies-server";
 import { JobsError } from "@/lib/jobs";
 import { InterviewError } from "@/lib/interviews";
 import { cancelInterview, scheduleInterview } from "@/lib/interviews-server";
@@ -29,6 +29,7 @@ async function viewer(req: NextRequest): Promise<Viewer> {
 // POST { action: "interview", kind, id, date, time, minutes, mode, interviewers?, note? } → { interview }: book an interview with its
 //   NotesApp room (lib/interviews-server.ts); { action: "cancelInterview", interviewId } cancels it.
 // POST { action: "summarise", id } → { summary }: Nana-HR's screening summary of a Notes Jobs application, for the firm's hiring team.
+// POST { action: "nanaScore", id } → { nanaScore }: Nana-HR's scores on that application's requirements, for the firm's hiring team.
 export async function GET(req: NextRequest) {
   try {
     const v = await viewer(req);
@@ -47,6 +48,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ interview: await scheduleInterview(getAdminDb(), v, b) });
     }
     if (b.action === "cancelInterview") { await cancelInterview(getAdminDb(), v, b.interviewId); return NextResponse.json({ ok: true }); }
+    if (b.action === "nanaScore") {
+      const limited = await rateLimit(req, "app-summarise", v.uid, 60, 3600);
+      if (limited) return limited;
+      return NextResponse.json({ nanaScore: await nanaScoreJobApplication(getAdminDb(), v, b.id) });
+    }
     if (b.action === "summarise") {
       const limited = await rateLimit(req, "app-summarise", v.uid, 60, 3600);
       if (limited) return limited;

@@ -14,7 +14,7 @@ const db = getFirestore();
   const { cleanJob, JobsError } = await import("../../lib/jobs");
   const refused = async (p: Promise<unknown>, status: number) => assert.rejects(p, (e: unknown) => (e instanceof R.RepliesError || e instanceof JobsError) && (e as { status: number }).status === status);
   let prompt = "";
-  const deps = { now: () => new Date("2026-11-09T10:00:00Z"), complete: async (a: { system: { text: string }[]; messages: { content: string }[] }) => { prompt = a.system.map((b) => b.text).join("\n") + "\n" + a.messages[0].content; return { text: prompt.includes("screening summary") ? "Requirement A: Met" : "Hello Bola, can you do a call on Tuesday at 10am?", refused: false }; } };
+  const deps = { now: () => new Date("2026-11-09T10:00:00Z"), complete: async (a: { system: { text: string }[]; messages: { content: string }[] }) => { prompt = a.system.map((b) => b.text).join("\n") + "\n" + a.messages[0].content; return { text: prompt.includes("screening summary") ? "Requirement A: Met" : prompt.includes("You score ONE written job application") ? 'Here: {"ratings":[{"criterion":"2 years WITH communities","score":7,"evidence":"a church of 2,000 people"},{"criterion":"Not asked","score":5}],"overall":4}' : "Hello Bola, can you do a call on Tuesday at 10am?", refused: false }; } };
   const bells = async (uid: string) => (await db.collection("notifications").where("recipientUid", "==", uid).get()).docs.map((d) => String(d.data().message));
 
   const verified = { accountKind: "organisation", org: { rcStatus: "verified" }, accountTier: "business" };
@@ -69,6 +69,17 @@ const db = getFirestore();
   await refused(R.summariseJobApplication(db, { uid: "bola" }, app.id, deps as never), 403);
   assert.ok(!("summary" in (await J.myApplications(db, "bola"))[0]));
   assert.equal((await J.firmBoard(db, { uid: "adm" }, "org")).applications[0].summary?.text, "Requirement A: Met");
+
+  // Nana-HR's scores on the written application: only the job's requirements, pulled into 1 to 5, with the words they rest on;
+  // for the hiring team only, never in the applicant's own list
+  const ns = await R.nanaScoreJobApplication(db, { uid: "wri" }, app.id, deps as never);
+  assert.deepEqual(ns.ratings, [{ criterion: "2 years with communities", score: 5, evidence: "a church of 2,000 people" }]);
+  assert.equal(ns.overall, 4);
+  assert.ok(prompt.includes("Never recommend hiring or rejecting") && prompt.includes("- 2 years with communities"));
+  await refused(R.nanaScoreJobApplication(db, { uid: "bola" }, app.id, deps as never), 403);
+  await refused(R.nanaScoreJobApplication(db, { uid: "str" }, app.id, deps as never), 403);
+  assert.ok(!("nanaScore" in (await J.myApplications(db, "bola"))[0]));
+  assert.equal((await J.firmBoard(db, { uid: "adm" }, "org")).applications[0].nanaScore?.overall, 4);
 
   // #NotesApp's own roles: the hiring team (canReviewHiring: super admins, the Chief of Staff and People & HR) and the applicant
   await db.doc("careerApplications/r1_bola").set({ roleId: "r1", roleTitle: "Campus Ambassador", uid: "bola", name: "Bola", status: "new", createdAt: "2026-11-09T09:00:00Z" });

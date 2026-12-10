@@ -70,7 +70,7 @@ export async function scheduleInterview(
   await ref.set(doc);
   // The application moves to Interview (if it was earlier), and the conversation carries the booking and its link.
   const appRef = db.doc(`${c.kind === "career" ? "careerApplications" : "jobApplications"}/${c.appId}`);
-  if (c.status === "new" || c.status === "reviewing") await appRef.update({ status: "interview", updatedAt: createdAt });
+  if (c.status === "new" || c.status === "reviewing" || c.status === "shortlisted") await appRef.update({ status: "interview", updatedAt: createdAt });
   await sendReply(db, v, { kind: c.kind, id: c.appId, as: "hr", text: interviewMessage(clean, roomLink(roomId)) }, now);
   for (const u of uids.filter((x) => x !== v.uid)) {
     await notifyBell({ uid: u, type: c.bellType, linkHref: `/messages/${roomId}`, message: `You're interviewing ${c.applicantName || "an applicant"} for ${c.title}: ${interviewWhen(clean)}.` }).catch(() => {});

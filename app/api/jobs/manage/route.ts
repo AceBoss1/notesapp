@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { closeJob, deleteJob, firmBoard, inviteToApply, postJob, setApplicationStatus, suggestedCandidates, updateJob } from "@/lib/jobs-server";
+import { closeJob, deleteJob, firmBoard, inviteToApply, postJob, scoreApplication, setApplicationStatus, suggestedCandidates, updateJob } from "@/lib/jobs-server";
 import { JobsError } from "@/lib/jobs";
 import { jobsFail, signedIn } from "@/lib/jobs-api";
 import { rateLimit } from "@/lib/rate-limit";
@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST { action: "post" | "update" | "close" | "delete" | "appStatus" | "suggested" | "invite", … }
+// POST { action: "post" | "update" | "close" | "delete" | "appStatus" | "score" | "suggested" | "invite", … }
+// appStatus answers { hire } when the applicant was marked Hired (the team invitation: lib/jobs-server.ts HireTeamResult).
 export async function POST(req: NextRequest) {
   try {
     const me = await signedIn(req);
@@ -46,7 +47,8 @@ export async function POST(req: NextRequest) {
       case "update": return NextResponse.json({ job: await updateJob(db, me, b.id, b.job ?? {}) });
       case "close": await closeJob(db, me, b.id); return NextResponse.json({ ok: true });
       case "delete": return NextResponse.json({ ok: true, ...(await deleteJob(db, me, b.id)) });
-      case "appStatus": await setApplicationStatus(db, me, b.id, b.status); return NextResponse.json({ ok: true });
+      case "appStatus": return NextResponse.json({ ok: true, ...(await setApplicationStatus(db, me, b.id, b.status)) });
+      case "score": return NextResponse.json({ score: await scoreApplication(db, me, b.id, b.score ?? {}) });
       case "suggested": return NextResponse.json({ candidates: await suggestedCandidates(db, me, b.id) });
       case "invite": await inviteToApply(db, me, b.id, b.uid); return NextResponse.json({ ok: true });
       default: throw new JobsError("Unknown action.");

@@ -39,18 +39,112 @@ export type Job = {
   // as itself or with a Nana-HR draft (lib/app-replies.ts). Off: the job links to the firm's own page (applyUrl) and takes no applications here.
   applyWithNotesApp?: boolean; applyUrl?: string;
 };
-export type JobAppStatus = "new" | "reviewing" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
+export type JobAppStatus = "new" | "reviewing" | "shortlisted" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
 export const JOB_APP_STATUS_LABEL: Record<JobAppStatus, string> = {
-  new: "New", reviewing: "Reviewing", interview: "Interview", offer: "Offer", hired: "Hired", declined: "Not taken forward", withdrawn: "Withdrawn",
+  new: "New", reviewing: "Reviewing", shortlisted: "Shortlisted", interview: "Interview", offer: "Offer", hired: "Hired", declined: "Not taken forward", withdrawn: "Withdrawn",
 };
+// Still in the running: told if the job is withdrawn, and moved to Interview when one is scheduled from New, Reviewing or Shortlisted.
+export const IN_THE_RUNNING: JobAppStatus[] = ["new", "reviewing", "shortlisted", "interview", "offer"];
 export const isJobAppStatus = (s: unknown): s is JobAppStatus => typeof s === "string" && s in JOB_APP_STATUS_LABEL;
 export type JobApplication = {
   id: string; jobId: string; jobTitle: string; orgUid: string; uid: string; name: string; username: string;
   phone: string; city: string; coverNote: string; links: string[]; consentAt: string; status: JobAppStatus;
   createdAt: string; updatedAt: string; purgeAt?: string;
   summary?: { text: string; at: string }; // Nana-HR's screening summary, for the firm's hiring team only (never sent to the applicant)
+  nanaScore?: NanaScore; // Nana-HR's scores on the written application, for the firm's hiring team only (never sent to the applicant)
 };
 export type Seeker = { industry?: string; jobTitle?: string; interests?: string[]; city?: string };
+
+// ---- Interview scorecards ----
+// Each person on the hiring team scores an applicant once (and can change it): 1 to 5 on each thing the job asks for ("What you're
+// looking for"), 1 to 5 overall, a recommendation and a private note. The whole hiring team sees every scorecard and the averages; the
+// applicant never does. People score: Nana-HR never ranks, scores or rejects anyone.
+export const SCORE_MIN = 1, SCORE_MAX = 5;
+export const SCORE_NOTE_MAX = 1000;
+export const MAX_CRITERIA = 12;
+export const RECOMMENDATIONS = ["strong_yes", "yes", "no", "strong_no"] as const;
+export type Recommendation = (typeof RECOMMENDATIONS)[number];
+export const RECOMMENDATION_LABEL: Record<Recommendation, string> = { strong_yes: "Strong yes", yes: "Yes", no: "No", strong_no: "Strong no" };
+export type CriterionScore = { criterion: string; score: number };
+export type JobScore = {
+  id: string; applicationId: string; jobId: string; orgUid: string; byUid: string; byName: string;
+  ratings: CriterionScore[]; overall: number; recommendation: Recommendation; note: string; createdAt: string; updatedAt: string;
+};
+export type ScoreSummary = {
+  count: number; overall: number | null; // the average overall score, to one decimal place
+  recommendations: Record<Recommendation, number>;
+  criteria: { criterion: string; average: number; count: number }[];
+};
+
+const validScore = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= SCORE_MIN && n <= SCORE_MAX;
+// The criteria a job is scored on: its requirements, in order, trimmed and without repeats, at most MAX_CRITERIA.
+export function scoreCriteria(requirements: string[]): string[] {
+  const out: string[] = [];
+  for (const r of requirements) {
+    const t = String(r ?? "").trim().slice(0, 200);
+    if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (out.length >= MAX_CRITERIA) break;
+  }
+  return out;
+}
+export function cleanScore(b: Record<string, unknown>, requirements: string[]): Pick<JobScore, "ratings" | "overall" | "recommendation" | "note"> {
+  const criteria = scoreCriteria(requirements);
+  const given = Array.isArray(b.ratings) ? (b.ratings as unknown[]) : [];
+  const ratings: CriterionScore[] = [];
+  for (const c of criteria) {
+    const g = given.find((x) => x && typeof x === "object" && String((x as CriterionScore).criterion ?? "").trim().toLowerCase() === c.toLowerCase()) as CriterionScore | undefined;
+    if (!g) continue; // a requirement can be left unscored (say, not covered in the interview)
+    if (!validScore(g.score)) throw new JobsError(`Score "${c}" from ${SCORE_MIN} to ${SCORE_MAX}.`);
+    ratings.push({ criterion: c, score: g.score });
+  }
+  if (!validScore(b.overall)) throw new JobsError(`Give an overall score from ${SCORE_MIN} to ${SCORE_MAX}.`);
+  if (!RECOMMENDATIONS.includes(b.recommendation as Recommendation)) throw new JobsError("Choose a recommendation: strong yes, yes, no or strong no.");
+  const note = typeof b.note === "string" ? b.note.replace(/\r\n/g, "\n").trim().slice(0, SCORE_NOTE_MAX) : "";
+  return { ratings, overall: b.overall as number, recommendation: b.recommendation as Recommendation, note };
+}
+const oneDp = (n: number) => Math.round(n * 10) / 10;
+export function scoreSummary(scores: Pick<JobScore, "ratings" | "overall" | "recommendation">[]): ScoreSummary {
+  const recommendations = { strong_yes: 0, yes: 0, no: 0, strong_no: 0 } as Record<Recommendation, number>;
+  const per = new Map<string, { sum: number; count: number }>();
+  let sum = 0;
+  for (const s of scores) {
+    sum += s.overall;
+    recommendations[s.recommendation] += 1;
+    for (const r of s.ratings) { const p = per.get(r.criterion) ?? { sum: 0, count: 0 }; p.sum += r.score; p.count += 1; per.set(r.criterion, p); }
+  }
+  return {
+    count: scores.length, overall: scores.length ? oneDp(sum / scores.length) : null, recommendations,
+    criteria: [...per.entries()].map(([criterion, p]) => ({ criterion, average: oneDp(p.sum / p.count), count: p.count })),
+  };
+}
+
+// ---- Nana-HR's scores (owner, 10 Dec 2026: "Nana HR scores should come in handy too") ----
+// On request, Nana-HR scores the written application (cover note, links, city) 1 to 5 on each thing the job asks for, with the words
+// from the application that the score rests on, and 1 to 5 overall. It's a starting point beside the team's own scorecards, marked as
+// Nana-HR's, and not counted in the team's averages: she reads only what the applicant wrote, never the interview, and makes no
+// recommendation. A person decides. She is never given, and never infers, anything about protected characteristics.
+export type NanaScore = { ratings: { criterion: string; score: number; evidence: string }[]; overall: number; at: string };
+const clampScore = (n: unknown) => { const v = Math.round(Number(n)); return Number.isFinite(v) ? Math.min(SCORE_MAX, Math.max(SCORE_MIN, v)) : null; };
+// Reads Nana-HR's JSON answer ({"ratings":[{"criterion","score","evidence"}],"overall"}). Only the job's own criteria are kept, scores are
+// pulled into 1–5, and an answer with no overall score is refused (null), so nothing half-read is shown as a score.
+export function parseNanaScore(text: string, requirements: string[], at: string): NanaScore | null {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let raw: { ratings?: unknown; overall?: unknown };
+  try { raw = JSON.parse(m[0]); } catch { return null; }
+  const overall = clampScore(raw.overall);
+  if (overall == null) return null;
+  const byKey = new Map(scoreCriteria(requirements).map((c) => [c.toLowerCase(), c]));
+  const ratings: NanaScore["ratings"] = [];
+  for (const r of Array.isArray(raw.ratings) ? raw.ratings : []) {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const criterion = byKey.get(String(o.criterion ?? "").trim().toLowerCase());
+    const score = clampScore(o.score);
+    if (!criterion || score == null || ratings.some((x) => x.criterion === criterion)) continue;
+    ratings.push({ criterion, score, evidence: String(o.evidence ?? "").replace(/\s+/g, " ").trim().slice(0, 300) });
+  }
+  return { ratings, overall, at };
+}
 
 export class JobsError extends Error {
   constructor(message: string, public status = 400) { super(message); }

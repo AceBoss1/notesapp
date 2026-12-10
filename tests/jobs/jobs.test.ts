@@ -1,7 +1,7 @@
 // Notes Jobs rules (lib/jobs.ts): what a job and an application must hold, and how a job is matched to a member.
 // Run: npm run test:jobs → "ALL OK".
 import assert from "node:assert/strict";
-import { JobsError, cleanJob, cleanJobApplication, jobIntent, jobsForQuestion, matchScore, matchingTier, payText, placeText, STRONG_MATCH } from "../../lib/jobs";
+import { JOB_APP_STATUS_LABEL, IN_THE_RUNNING, JobsError, cleanJob, cleanScore, parseNanaScore, scoreCriteria, scoreSummary, cleanJobApplication, jobIntent, jobsForQuestion, matchScore, matchingTier, payText, placeText, STRONG_MATCH } from "../../lib/jobs";
 
 const base = { title: "Community manager", summary: "Grow our members' communities across Lagos", requirements: "2 years with communities\nWarm and organised", type: "full_time", mode: "onsite", city: "Lagos", industry: "media", topics: ["marketing", "socialmedia", "business"] };
 const j = cleanJob(base);
@@ -48,4 +48,33 @@ assert.deepEqual(fit, ["a", "b"], "customer service = support = care; remote ran
 assert.deepEqual(jobsForQuestion("any remote jobs?", open).map((j) => j.id).sort(), ["a", "d"], "remote alone");
 assert.deepEqual(jobsForQuestion("any jobs in Lagos?", open).length, 4, "a city alone");
 assert.deepEqual(jobsForQuestion("pilot jobs", open), [], "nothing fits");
+// Shortlisted sits between Reviewing and Interview, and counts as still in the running
+assert.deepEqual(Object.keys(JOB_APP_STATUS_LABEL).slice(0, 4), ["new", "reviewing", "shortlisted", "interview"]);
+assert.ok(IN_THE_RUNNING.includes("shortlisted") && !IN_THE_RUNNING.includes("hired") && !IN_THE_RUNNING.includes("declined"));
+
+// Interview scorecards: scored on what the job asks for (no repeats, at most 12), 1 to 5, an overall score and a recommendation
+const reqs = ["2 years with communities", "Warm and organised", "2 YEARS WITH COMMUNITIES", ""];
+assert.deepEqual(scoreCriteria(reqs), ["2 years with communities", "Warm and organised"]);
+assert.equal(scoreCriteria(Array.from({ length: 20 }, (_, i) => `Skill ${i}`)).length, 12);
+const sc = cleanScore({ ratings: [{ criterion: "warm and organised", score: 4 }, { criterion: "Not a requirement", score: 5 }], overall: 4, recommendation: "yes", note: "  Strong on events\r\n " }, reqs);
+assert.deepEqual(sc.ratings, [{ criterion: "Warm and organised", score: 4 }], "matched case-insensitively; an unasked criterion is dropped; one can be left blank");
+assert.equal(sc.note, "Strong on events");
+assert.throws(() => cleanScore({ ratings: [{ criterion: "Warm and organised", score: 6 }], overall: 4, recommendation: "yes" }, reqs), JobsError, "1 to 5 only");
+assert.throws(() => cleanScore({ ratings: [{ criterion: "Warm and organised", score: 2.5 }], overall: 4, recommendation: "yes" }, reqs), JobsError, "whole numbers");
+assert.throws(() => cleanScore({ overall: 0, recommendation: "yes" }, reqs), JobsError, "an overall score is needed");
+assert.throws(() => cleanScore({ overall: 3, recommendation: "maybe" }, reqs), JobsError, "a known recommendation");
+const sum = scoreSummary([
+  { ratings: [{ criterion: "A", score: 4 }, { criterion: "B", score: 2 }], overall: 4, recommendation: "yes" },
+  { ratings: [{ criterion: "A", score: 5 }], overall: 5, recommendation: "strong_yes" },
+  { ratings: [], overall: 2, recommendation: "no" },
+]);
+assert.equal(sum.count, 3); assert.equal(sum.overall, 3.7);
+assert.deepEqual(sum.recommendations, { strong_yes: 1, yes: 1, no: 1, strong_no: 0 });
+assert.deepEqual(sum.criteria, [{ criterion: "A", average: 4.5, count: 2 }, { criterion: "B", average: 2, count: 1 }]);
+assert.equal(scoreSummary([]).overall, null);
+// Nana-HR's scores: only the job's criteria, 1 to 5, and nothing shown when her answer can't be read
+const ns = parseNanaScore('```json\n{"ratings":[{"criterion":"warm AND organised","score":0,"evidence":"  I plan  events "},{"criterion":"Made up","score":5},{"criterion":"Warm and organised","score":5}],"overall":"4"}\n```', reqs, "t");
+assert.deepEqual(ns, { ratings: [{ criterion: "Warm and organised", score: 1, evidence: "I plan events" }], overall: 4, at: "t" });
+assert.equal(parseNanaScore("I can't score this.", reqs, "t"), null);
+assert.equal(parseNanaScore('{"ratings":[]}', reqs, "t"), null, "no overall score, no scores");
 console.log("ALL OK");

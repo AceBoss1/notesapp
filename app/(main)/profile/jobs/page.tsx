@@ -6,15 +6,17 @@ import { api } from "@/lib/moments-client";
 import Link from "next/link";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
+import { Scorecards } from "@/components/jobs/Scorecards";
 import { INDUSTRIES } from "@/lib/profile-work";
 import { TOPICS } from "@/lib/topics";
 import {
   JOBS_BRAND, JOB_APP_STATUS_LABEL, JOB_TYPES, JOB_TYPE_LABEL, MAX_TOPICS, OPEN_DAYS_DEFAULT, OPEN_DAYS_MAX, PAY_PERIODS, PAY_PERIOD_LABEL, WORK_MODES,
-  WORK_MODE_LABEL, payText, placeText, type Job, type JobApplication,
+  WORK_MODE_LABEL, payText, placeText, type Job, type JobApplication, type JobScore, type ScoreSummary,
+  type NanaScore,
 } from "@/lib/jobs";
 
 type Firm = { uid: string; name: string; username: string; verified: boolean; role: "owner" | "hr" };
-type App = JobApplication & { headline: string; avatar: string };
+type App = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary };
 type Board = { jobs: Job[]; applications: App[]; matching: boolean; canManage: boolean };
 type Candidate = { uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean };
 
@@ -66,6 +68,16 @@ export default function FirmJobsPage() {
     setBusy(true); setMsg("");
     try { await jobsApi(user, "/api/jobs/manage", body); setMsg(done); await load(); return true; }
     catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't do that"); return false; }
+    finally { setBusy(false); }
+  }
+  // Moving an application on; marking someone Hired also invites them to the organisation's team as staff, and says how that went.
+  async function setStatus(id: string, status: string) {
+    setBusy(true); setMsg("");
+    try {
+      const r = await jobsApi<{ hire?: { team: string; message: string } }>(user, "/api/jobs/manage", { action: "appStatus", id, status });
+      setMsg(r.hire?.message ?? "Application updated.");
+      await load();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't do that"); }
     finally { setBusy(false); }
   }
   async function save(e: React.FormEvent) {
@@ -163,16 +175,18 @@ export default function FirmJobsPage() {
                                 <li key={a.id} id={`app-${a.id}`} className="rounded-lg border border-rule p-4 text-sm">
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div><Link href={`/u/${a.username}`} className="font-semibold text-crimson">{a.name}</Link> <span className="text-slate">@{a.username}</span>{a.headline && <p className="text-xs text-ink">{a.headline}</p>}<p className="text-xs text-slate">{[a.city, a.phone].filter(Boolean).join(" · ")} · applied {new Date(a.createdAt).toLocaleDateString("en-GB")}</p></div>
-                                    <select value={a.status} disabled={busy || a.status === "withdrawn" || !board.canManage} onChange={(e) => void act({ action: "appStatus", id: a.id, status: e.target.value }, "Application updated.")} className="rounded-lg border border-rule bg-card px-2 py-1 text-xs">{Object.entries(JOB_APP_STATUS_LABEL).filter(([k]) => k !== "withdrawn").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                                    <select value={a.status} disabled={busy || a.status === "withdrawn" || !board.canManage} onChange={(e) => { if (e.target.value === "hired" && !confirm(`Mark ${a.name} as Hired? They're told, and invited to join your team as staff.`)) return; void setStatus(a.id, e.target.value); }} className="rounded-lg border border-rule bg-card px-2 py-1 text-xs">{Object.entries(JOB_APP_STATUS_LABEL).filter(([k]) => k !== "withdrawn").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                                   </div>
                                   <p className="mt-2 whitespace-pre-wrap text-ink">{a.coverNote}</p>
                                   {a.links.length > 0 && <p className="mt-2 text-xs">{a.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="mr-3 text-crimson underline">{l.replace(/^https:\/\//, "").slice(0, 40)}</a>)}</p>}
-                                  <p className="mt-2 text-xs text-slate">Reply below as HR, as {firm.name} or with a Nana-HR draft (the applicant never sees which of you sent it); moving it to Interview, Offer or Not taken forward tells them too. Their profile: <Link href={`/u/${a.username}`} className="underline">@{a.username}</Link></p>
+                                  <p className="mt-2 text-xs text-slate">Reply below as HR, as {firm.name} or with a Nana-HR draft (the applicant never sees which of you sent it); moving it to Shortlisted, Interview, Offer, Hired or Not taken forward tells them too, and Hired invites them to your team. Their profile: <Link href={`/u/${a.username}`} className="underline">@{a.username}</Link></p>
                                   {a.summary ? (
-                                    <div className="mt-3 rounded bg-paper p-3"><p className="eyebrow">Nana-HR summary · {new Date(a.summary.at).toLocaleDateString("en-GB")}</p><p className="mt-1 whitespace-pre-wrap text-xs text-ink">{a.summary.text}</p><p className="mt-1 text-[11px] text-slate">Checked against your stated requirements only. A person decides: Nana-HR never ranks or rejects anyone.</p></div>
+                                    <div className="mt-3 rounded bg-paper p-3"><p className="eyebrow">Nana-HR summary · {new Date(a.summary.at).toLocaleDateString("en-GB")}</p><p className="mt-1 whitespace-pre-wrap text-xs text-ink">{a.summary.text}</p><p className="mt-1 text-[11px] text-slate">Checked against your stated requirements only. A person decides: Nana-HR never recommends hiring or rejecting anyone.</p></div>
                                   ) : (
                                     <button disabled={busy} className="mt-3 rounded-full border border-rule px-3 py-1.5 text-xs font-semibold" onClick={async () => { setBusy(true); try { const r = await api<{ summary: { text: string; at: string } }>("/api/applications/replies", { body: { action: "summarise", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, summary: r.summary } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't summarise that."); } finally { setBusy(false); } }}>Nana-HR: check against the requirements</button>
                                   )}
+                                  {user && <Scorecards key={`${a.id}-${a.scores.length}`} requirements={j.requirements} scores={a.scores} summary={a.scoreSummary} myUid={user.uid} onSave={(score) => act({ action: "score", id: a.id, score }, "Scores saved.")}
+                                    nanaScore={a.nanaScore} onNanaScore={async () => { try { const r = await api<{ nanaScore: NanaScore }>("/api/applications/replies", { body: { action: "nanaScore", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, nanaScore: r.nanaScore } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't score that."); } }} />}
                                   <ApplicationThread kind="job" applicationId={a.id} />
                                 </li>))}</ul>
                             )}
