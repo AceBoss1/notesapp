@@ -11,6 +11,7 @@ import { accessLabel, accessOf, invitePath } from "@/lib/invite-terms";
 import { getUserByUid, UserProfile } from "@/lib/users";
 import { useMemberships } from "@/lib/useMemberships";
 import PageHero from "@/components/PageHero";
+import { teamRoleWithArticle } from "@/lib/org";
 
 // Co-author invitations addressed to the signed-in member. Each opens the accept screen (/invites/journal/<id>) with the terms; an
 // accepted one opens the draft (when they can see it) and can be left before the post is published.
@@ -111,7 +112,7 @@ export default function InvitesPage() {
           <p className="font-ui font-bold text-ink">Organisation teams</p>
           {teamInvites.map((t) => (
             <div key={t.id} className="mt-3 border-t border-rule pt-3">
-              <p className="text-ink">{t.orgName} invited you to join as {t.role === "admin" ? "an admin" : "a writer"}.</p>
+              <p className="text-ink">{t.fromJob ? <>{t.orgName} hired you as {t.fromJob.jobTitle} and invited you to join their team as {teamRoleWithArticle(t.role)}.</> : <>{t.orgName} invited you to join as {teamRoleWithArticle(t.role)}.</>}</p>
               <p className="mt-1 text-xs text-slate">Posts you write for them are published under their name, and what those posts earn goes to the organisation.</p>
               {teamDone[t.id] ? <p className="mt-2 text-xs text-slate">{teamDone[t.id]}</p> : (
                 <p className="mt-2 flex gap-4 text-xs font-semibold">
@@ -123,7 +124,7 @@ export default function InvitesPage() {
           ))}
           {(orgs || []).map((o) => (
             <p key={o.uid} className="mt-3 flex items-center justify-between border-t border-rule pt-3 text-xs text-slate">
-              <span>You write for <strong className="text-ink">{o.displayName}</strong> as {o.role}.</span>
+              <span>{o.role === "staff" ? <>You&apos;re on <strong className="text-ink">{o.displayName}</strong>&apos;s team as staff.</> : <>You write for <strong className="text-ink">{o.displayName}</strong> as {o.role}.</>}</span>
               {teamDone[`left_${o.uid}`] ? <span>Left.</span> : <button onClick={() => confirm(`Leave ${o.displayName}?`) && respondTeam({ action: "leave", orgUid: o.uid }, `left_${o.uid}`, "Left.")} className="font-semibold hover:text-crimson">Leave</button>}
             </p>
           ))}

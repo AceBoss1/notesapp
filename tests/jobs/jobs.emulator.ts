@@ -92,7 +92,7 @@ const db = getFirestore();
   await refused(S.applyToJob(db, { uid: "org_biz" }, j1.id, { coverNote: note, consent: true }), 400);
   const a = await S.applyToJob(db, { uid: "u_bola" }, j1.id, { coverNote: note, consent: true, phone: "0803", city: "Lagos" });
   await refused(S.applyToJob(db, { uid: "u_bola" }, j1.id, { coverNote: note, consent: true }), 409);
-  await S.applyToJob(db, { uid: "u_dayo" }, j1.id, { coverNote: note, consent: true });
+  const d = await S.applyToJob(db, { uid: "u_dayo" }, j1.id, { coverNote: note, consent: true });
   assert.deepEqual(await S.suggestedCandidates(db, { uid: "u_admin" }, j1.id), [], "an applicant moves from suggested to the applications");
   await refused(S.inviteToApply(db, { uid: "u_admin" }, j1.id, "u_bola"), 409);
   assert.ok((await bells("org_biz")).some((m) => m.includes("New application for Community manager")));
@@ -106,6 +106,39 @@ const db = getFirestore();
   await refused(S.setApplicationStatus(db, { uid: "org_free" }, a.id, "offer"), 403);
   assert.deepEqual((await S.myApplications(db, "u_bola")).map((x) => x.status), ["interview"]);
 
+  // shortlisting tells the applicant; interview scorecards are for the hiring team only, one per person, kept up to date
+  await S.setApplicationStatus(db, { uid: "u_admin" }, d.id, "shortlisted");
+  assert.ok((await bells("u_dayo")).some((m) => m.includes("has shortlisted you for Community manager")));
+  const myScore = { ratings: [{ criterion: "2 years with communities", score: 4 }], overall: 4, recommendation: "yes", note: "Ran a big community" };
+  await refused(S.scoreApplication(db, { uid: "u_writer" }, a.id, myScore), 403);
+  await refused(S.scoreApplication(db, { uid: "u_bola" }, a.id, myScore), 403);
+  await refused(S.scoreApplication(db, { uid: "u_admin" }, a.id, { ...myScore, overall: 9 }), 400);
+  await refused(S.scoreApplication(db, { uid: "u_admin" }, "nope", myScore), 404);
+  const s1 = await S.scoreApplication(db, { uid: "u_admin" }, a.id, myScore);
+  await S.scoreApplication(db, { uid: "u_admin" }, a.id, { ...myScore, overall: 3 }); // a second save updates the same scorecard
+  await S.scoreApplication(db, { uid: "org_biz" }, a.id, { overall: 5, recommendation: "strong_yes" });
+  const scored = (await S.firmBoard(db, { uid: "u_admin" }, "org_biz")).applications.find((x) => x.id === a.id)!;
+  assert.equal(scored.scores.length, 2);
+  assert.equal(scored.scores.find((x) => x.byUid === "u_admin")!.overall, 3);
+  assert.equal(scored.scores.find((x) => x.byUid === "u_admin")!.createdAt, s1.createdAt);
+  assert.equal(scored.scoreSummary.overall, 4); assert.equal(scored.scoreSummary.count, 2);
+  assert.ok(!JSON.stringify(await S.myApplications(db, "u_bola")).includes("Ran a big community"), "an applicant never sees the scorecards");
+
+  // hired: the person is invited to the organisation's team as staff (on the team, not publishing)
+  assert.equal((await db.doc("orgInvites/org_biz_u_dayo").get()).exists, false);
+  const hired = await S.setApplicationStatus(db, { uid: "u_admin" }, d.id, "hired");
+  assert.equal(hired.hire?.team, "invited");
+  const inv = (await db.doc("orgInvites/org_biz_u_dayo").get()).data()!;
+  assert.equal(inv.role, "staff"); assert.equal(inv.status, "pending"); assert.equal(inv.fromJob.jobTitle, "Community manager");
+  assert.ok((await bells("u_dayo")).some((m) => m.includes("has hired you as Community manager")));
+  // a firm without a team plan still marks the hire, and hears why there's no team invitation
+  const j3 = await S.postJob(db, { uid: "org_free" }, "org_free", { ...job, title: "Cashier" });
+  const c = await S.applyToJob(db, { uid: "u_chi" }, j3.id, { coverNote: note, consent: true });
+  const smallHire = await S.setApplicationStatus(db, { uid: "org_free" }, c.id, "hired");
+  assert.equal(smallHire.hire?.team, "plan");
+  assert.equal((await db.doc("orgInvites/org_free_u_chi").get()).exists, false);
+  assert.equal((await db.doc(`jobApplications/${c.id}`).get()).data()!.status, "hired");
+
   // a report taken down by Trust & safety: the job is removed, the firm is told, it leaves the list
   const rep = await createReport(db, "u_dayo", { kind: "job", targetId: j2.id, reason: "scam", note: "Asked me to pay a fee" });
   await resolveReport(db, "admin", rep.id, "actioned", "Asked applicants for money", { remove: async () => {}, publicUrl: () => "" } as never);
@@ -118,9 +151,11 @@ const db = getFirestore();
   await S.closeJob(db, { uid: "org_biz" }, j1.id);
   assert.ok((await db.doc(`jobApplications/${a.id}`).get()).data()!.purgeAt, "the 6-month clock starts");
   await refused(S.applyToJob(db, { uid: "u_chi" }, j1.id, { coverNote: note, consent: true }), 404);
-  assert.deepEqual(await S.deleteJob(db, { uid: "org_biz" }, j1.id), { removed: 2 });
+  assert.deepEqual(await S.deleteJob(db, { uid: "org_biz" }, j1.id), { removed: 1 }, "the hired application stays as the record of the hire");
   assert.ok((await bells("u_bola")).some((m) => m.includes("has withdrawn the Community manager job")));
   assert.equal((await db.doc(`jobs/${j1.id}`).get()).exists, false);
+  assert.equal((await db.collection("jobScores").where("jobId", "==", j1.id).get()).size, 0, "scorecards go with the job");
+  assert.equal((await db.doc(`jobApplications/${d.id}`).get()).data()!.status, "hired");
 
   console.log("ALL OK");
   process.exit(0);

@@ -1691,6 +1691,7 @@ test("Notes Jobs collections are server-only, even for the member they're about 
     // with the firm's #Nana-HR inbox read stamp, which stays with the firm (the applicant, alice, can't read it either)
     await setDoc(doc(db, "jobApplications/j1_alice"), { uid: "alice", jobId: "j1", orgUid: "org", hrReadAt: "2026-11-26T12:00:00Z", hrReadBy: "org" });
     await setDoc(doc(db, "jobSeekers/alice"), { openToWork: true, city: "Lagos" });
+    await setDoc(doc(db, "jobScores/j1_alice_org"), { applicationId: "j1_alice", orgUid: "org", byUid: "org", overall: 4, recommendation: "yes" });
   });
   for (const db of [as("alice"), as("org"), as("staff", { admin: true, adminRole: "super" }), anon()]) {
     await assertFails(getDoc(doc(db, "jobs/j1")));
@@ -1701,6 +1702,9 @@ test("Notes Jobs collections are server-only, even for the member they're about 
     await assertFails(setDoc(doc(db, "jobSeekers/alice"), { openToWork: false }));
     await assertFails(setDoc(doc(db, "jobInvites/j1_alice"), { uid: "alice" }));
     await assertFails(setDoc(doc(db, "jobBells/alice_2026-11-05"), { n: 0 }));
+    // interview scorecards: never the applicant's (alice) to read, and written only by the server
+    await assertFails(getDoc(doc(db, "jobScores/j1_alice_org")));
+    await assertFails(setDoc(doc(db, "jobScores/j1_alice_org"), { overall: 5 }));
   }
 });
 

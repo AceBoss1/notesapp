@@ -42,9 +42,17 @@ export const UNVERIFIED_ORG_NOTICE =
 // ---- Team (phase 2) ----
 // orgMembers/{orgUid}_{memberUid}: an ACTIVE member (the owner is the organisation
 // account itself and has no row). orgInvites/{id}: pending/closed invitations.
-// Both are server-written (/api/org/team). Team publishing needs Business/Enterprise.
-export type OrgRole = "owner" | "admin" | "writer";
-export type OrgMember = { orgUid: string; memberUid: string; memberUsername: string; memberName: string; role: "admin" | "writer"; joinedAt: string; store?: boolean;
+// Both are server-written (/api/org/team, lib/org-invites-server.ts). Team publishing needs Business/Enterprise.
+// Roles: "admin" and "writer" publish under the organisation's name (firestore.rules orgRole); "staff" is on the team without
+// publishing (someone hired through Notes Jobs who doesn't write for the channel): the owner gives them only what their job needs,
+// with the store, HR and Business books switches, as for anyone else on the team.
+export type OrgRole = "owner" | "admin" | "writer" | "staff";
+export type TeamRole = "admin" | "writer" | "staff";
+export const TEAM_ROLES: TeamRole[] = ["staff", "writer", "admin"];
+export const TEAM_ROLE_LABEL: Record<TeamRole, string> = { admin: "Admin", writer: "Writer", staff: "Staff" };
+export const isTeamRole = (v: unknown): v is TeamRole => v === "admin" || v === "writer" || v === "staff";
+export const teamRoleWithArticle = (r: string) => (r === "admin" ? "an admin" : r === "staff" ? "a member of staff" : "a writer");
+export type OrgMember = { orgUid: string; memberUid: string; memberUsername: string; memberName: string; role: TeamRole; joinedAt: string; store?: boolean;
   hr?: boolean; // the HR area (the owner, 9 Nov 2026): Notes Jobs hiring, applications, replies and Nana-HR (lib/jobs-server.ts hiringTeamFor)
 };
 export type OrgInvite = {
@@ -54,7 +62,9 @@ export type OrgInvite = {
   orgName: string;
   inviteeUid: string;
   inviteeUsername: string;
-  role: "admin" | "writer";
+  role: TeamRole;
+  // Set when the invitation came from marking a Notes Jobs applicant Hired (lib/jobs-server.ts setApplicationStatus).
+  fromJob?: { jobId: string; jobTitle: string; applicationId: string };
   status: "pending" | "accepted" | "declined" | "revoked";
   invitedByUid: string;
   createdAt: string;

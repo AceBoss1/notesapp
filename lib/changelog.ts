@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.213.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Notes Jobs: shortlist applicants. Shortlisted sits between Reviewing and Interview, and the applicant gets a bell that they're on the shortlist." },
+      { kind: "added", text: "Interview scorecards on Notes Jobs: everyone on your hiring team scores an applicant 1 to 5 on each thing the job asks for, gives an overall score and a recommendation (strong yes to strong no) with a note. You see the average and each person's scorecard. Applicants never see them, and they're deleted with the application." },
+      { kind: "added", text: "Nana-HR scores too: ask her to score a written application 1 to 5 on each thing the job asks for, with the applicant's own words each score rests on, and overall. Her scores show beside your team's, marked as hers and kept out of your averages; she reads only what the applicant wrote, and never recommends hiring or rejecting anyone." },
+      { kind: "added", text: "Hired joins your team: marking an applicant Hired invites them to your organisation's team as Staff, on Business and Enterprise when a seat is free. Once they accept, give them what their job needs (store, HR, books) on the team page." },
+      { kind: "added", text: "A Staff role on organisation teams, for people who work with you but don't publish under your name. Owners and admins can now change a member's role on the team page." },
+    ],
+  },
+  {
     version: "v0.212.0",
     bump: "minor",
     date: "2026-12-03",

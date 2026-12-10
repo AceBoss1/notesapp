@@ -6,10 +6,12 @@ import { effectiveTier } from "./effective-tier";
 import { headline } from "./profile-work";
 import type { UserProfile } from "./users";
 import {
-  BELLS_PER_DAY, BELLS_PER_JOB, JOBS_BRAND, JOB_APP_STATUS_LABEL, JobsError, KEEP_DAYS, STRONG_MATCH, SUGGESTED_MAX, cleanJob, cleanJobApplication,
+  BELLS_PER_DAY, BELLS_PER_JOB, IN_THE_RUNNING, JOBS_BRAND, JOB_APP_STATUS_LABEL, JobsError, KEEP_DAYS, STRONG_MATCH, SUGGESTED_MAX, cleanJob, cleanJobApplication,
+  cleanScore, scoreSummary, type JobScore, type ScoreSummary,
   isJobAppStatus, jobsForQuestion, matchScore, openingOfJob, type Opening, type WorkMode, matchingTier, type Job, type JobApplication, type Seeker,
 } from "./jobs";
 import type { CareerRole } from "./careers";
+import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 
 // Notes Jobs on the server (lib/jobs.ts has the rules). Collections, all server-only (firestore.rules):
 //   jobs/{id}                      a job; status open | closed | removed (removed = taken down after a report)
@@ -17,8 +19,9 @@ import type { CareerRole } from "./careers";
 //   jobSeekers/{uid}               the member's private job settings: "I need a job" (openToWork) and their city
 //   jobInvites/{jobId}_{uid}       a firm's invitation to apply, so a member is invited to a job once
 //   jobBells/{uid}_{day}           how many match bells a member got that day (BELLS_PER_DAY)
+//   jobScores/{applicationId}_{uid} one hiring-team member's interview scorecard for an application; TTL on purgeAt, as its application
 
-const JOBS = "jobs", APPS = "jobApplications", SEEKERS = "jobSeekers", INVITES = "jobInvites", BELLS = "jobBells";
+const JOBS = "jobs", APPS = "jobApplications", SEEKERS = "jobSeekers", INVITES = "jobInvites", BELLS = "jobBells", SCORES = "jobScores";
 type Me = { uid: string };
 const toJob = (id: string, d: FirebaseFirestore.DocumentData) => ({ ...(d as Omit<Job, "id">), id }) as Job;
 const toApp = (id: string, d: FirebaseFirestore.DocumentData) => { const { purgeAt: _p, ...rest } = d; return { ...(rest as Omit<JobApplication, "id">), id } as JobApplication; };
@@ -106,7 +109,12 @@ export async function closeJob(db: Firestore, me: Me, jobId: unknown, now = new 
 async function startPurge(db: Firestore, jobId: string, now: Date) {
   const purgeAt = new Date(now.getTime() + KEEP_DAYS * 86_400_000);
   const apps = await db.collection(APPS).where("jobId", "==", jobId).get();
-  for (const a of apps.docs) if (a.data().status !== "hired") await a.ref.update({ purgeAt });
+  for (const a of apps.docs) {
+    if (a.data().status === "hired") continue;
+    await a.ref.update({ purgeAt });
+    const scores = await db.collection(SCORES).where("applicationId", "==", a.id).get();
+    for (const sc of scores.docs) await sc.ref.update({ purgeAt });
+  }
 }
 export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<{ removed: number }> {
   const ref = db.doc(`${JOBS}/${String(jobId ?? "")}`);
@@ -118,10 +126,11 @@ export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<
   for (const a of apps.docs) {
     const d = a.data();
     if (d.status === "hired") continue;
-    if (["new", "reviewing", "interview", "offer"].includes(String(d.status))) {
+    if ((IN_THE_RUNNING as string[]).includes(String(d.status))) {
       await notifyBell({ uid: String(d.uid), type: "job", linkHref: "/explore?tab=jobs", message: `${cur.orgName} has withdrawn the ${cur.title} job, so your application has closed. See ${JOBS_BRAND} for other jobs.` }).catch(() => {});
     }
     await a.ref.delete();
+    for (const sc of (await db.collection(SCORES).where("applicationId", "==", a.id).get()).docs) await sc.ref.delete();
     await (await import("./app-replies-server")).deleteRepliesFor(db, "job", [a.id]); // loaded here: app-replies-server imports this file
     removed++;
   }
@@ -176,8 +185,8 @@ export async function applyToJob(db: Firestore, me: { uid: string }, jobId: unkn
 
 export async function myApplications(db: Firestore, uid: string): Promise<JobApplication[]> {
   const snap = await db.collection(APPS).where("uid", "==", uid).get();
-  // The applicant's own list: without the hiring team's Nana-HR summary or its read stamp (#Nana-HR inbox).
-  return snap.docs.map((d) => { const { summary: _s, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string }; return a as JobApplication; }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  // The applicant's own list: without the hiring team's Nana-HR summary and scores or its read stamp (#Nana-HR inbox).
+  return snap.docs.map((d) => { const { summary: _s, nanaScore: _n, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string }; return a as JobApplication; }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
 export async function withdrawApplication(db: Firestore, uid: string, appId: unknown, now = new Date()): Promise<void> {
@@ -189,13 +198,24 @@ export async function withdrawApplication(db: Firestore, uid: string, appId: unk
 
 // ---- the firm's side ----
 
-export async function firmBoard(db: Firestore, me: Me, orgUid: unknown): Promise<{ jobs: Job[]; applications: (JobApplication & { headline: string; avatar: string })[]; matching: boolean; canManage: boolean }> {
+export type BoardApplication = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary };
+export async function firmBoard(db: Firestore, me: Me, orgUid: unknown): Promise<{ jobs: Job[]; applications: BoardApplication[]; matching: boolean; canManage: boolean }> {
   const { orgUid: id, org } = await hiringTeamFor(db, me, orgUid);
-  const [jobs, apps] = await Promise.all([db.collection(JOBS).where("orgUid", "==", id).get(), db.collection(APPS).where("orgUid", "==", id).get()]);
+  const [jobs, apps, scoreDocs] = await Promise.all([
+    db.collection(JOBS).where("orgUid", "==", id).get(), db.collection(APPS).where("orgUid", "==", id).get(), db.collection(SCORES).where("orgUid", "==", id).get(),
+  ]);
+  const byApp = new Map<string, JobScore[]>();
+  for (const d of scoreDocs.docs) {
+    const { purgeAt: _p, ...sc } = d.data();
+    const list = byApp.get(String(sc.applicationId)) ?? [];
+    list.push({ ...(sc as Omit<JobScore, "id">), id: d.id });
+    byApp.set(String(sc.applicationId), list);
+  }
   const applications = await Promise.all(apps.docs.map(async (d) => {
     const a = toApp(d.id, d.data());
     const p = (await db.doc(`users/${a.uid}`).get()).data() ?? {};
-    return { ...a, headline: headline(p), avatar: String(p.avatar ?? "") };
+    const scores = (byApp.get(a.id) ?? []).sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1));
+    return { ...a, headline: headline(p), avatar: String(p.avatar ?? ""), scores, scoreSummary: scoreSummary(scores) };
   }));
   return {
     jobs: jobs.docs.map((d) => toJob(d.id, d.data())).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
@@ -206,21 +226,65 @@ export async function firmBoard(db: Firestore, me: Me, orgUid: unknown): Promise
 }
 
 const TELL: Partial<Record<keyof typeof JOB_APP_STATUS_LABEL, (job: string, org: string) => string>> = {
+  shortlisted: (j, o) => `Good news: ${o} has shortlisted you for ${j}. They'll be in touch about the next step.`,
   interview: (j, o) => `Good news: ${o} would like to talk to you about ${j}. They'll message you on NotesApp to agree a time.`,
   offer: (j, o) => `${o} would like to offer you ${j}. They'll be in touch with the details.`,
+  hired: (j, o) => `Congratulations: ${o} has hired you as ${j}.`,
   declined: (j, o) => `Thank you for applying for ${j} at ${o}. They won't be taking your application forward this time.`,
 };
-export async function setApplicationStatus(db: Firestore, me: Me, appId: unknown, status: unknown, now = new Date()): Promise<void> {
+// What marking someone Hired did about the organisation's team: "invited" (an invitation to join as staff, on /invites), "member" (already
+// on the team), "pending" (already invited), "plan" (the plan has no team: Business or Enterprise), "seats" (every seat is in use), or
+// "failed". The hiring team is told which, so they can free a seat or upgrade and invite them from the team page.
+export type HireTeamResult = { team: "invited" | "member" | "pending" | "plan" | "seats" | "failed"; message: string };
+export async function setApplicationStatus(db: Firestore, me: Me, appId: unknown, status: unknown, now = new Date()): Promise<{ hire?: HireTeamResult }> {
   if (!isJobAppStatus(status) || status === "withdrawn") throw new JobsError("Choose a status.");
   const ref = db.doc(`${APPS}/${String(appId ?? "")}`);
   const a = (await ref.get()).data();
   if (!a) throw new JobsError("That application isn't there any more.", 404);
   const { org } = await actingFor(db, me, a.orgUid);
   if (a.status === "withdrawn") throw new JobsError("The applicant withdrew this application.", 409);
-  if (a.status === status) return;
+  if (a.status === status) return {};
   await ref.update({ status, updatedAt: now.toISOString() });
   const tell = TELL[status];
   if (tell) await notifyBell({ uid: String(a.uid), type: "job", linkHref: "/profile/applications", message: tell(String(a.jobTitle), String(org.displayName || org.username)) }).catch(() => {});
+  if (status !== "hired") return {};
+  return { hire: await addHireToTeam(db, me, ref.id, a, now) };
+}
+
+// Hired → an invitation to join the organisation's team as staff (lib/org.ts): on the team, but not publishing; the owner then gives
+// them what their job needs (store, HR, books) on the team page. The invitation follows the team page's rules (lib/org-invites-server.ts).
+async function addHireToTeam(db: Firestore, me: Me, applicationId: string, a: FirebaseFirestore.DocumentData, now: Date): Promise<HireTeamResult> {
+  const name = String(a.name || a.username || "They");
+  try {
+    await inviteToTeam(db, { orgUid: String(a.orgUid), inviteeUid: String(a.uid), role: "staff", invitedByUid: me.uid, now, fromJob: { jobId: String(a.jobId), jobTitle: String(a.jobTitle), applicationId } });
+    return { team: "invited", message: `${name} is invited to join your team as staff. Once they accept, give them what their job needs on the team page.` };
+  } catch (e) {
+    if (!(e instanceof OrgInviteError)) return { team: "failed", message: `${name} is marked Hired, but we couldn't send the team invitation. Invite them from the team page.` };
+    if (e.code === "member") return { team: "member", message: `${name} is already on your team.` };
+    if (e.code === "pending") return { team: "pending", message: `${name} already has an invitation to your team.` };
+    if (e.code === "plan") return { team: "plan", message: `${name} is marked Hired. A team needs the Business or Enterprise plan: upgrade, then invite them from the team page.` };
+    if (e.code === "seats") return { team: "seats", message: `${name} is marked Hired, but every seat on your plan is in use. Free one, then invite them from the team page.` };
+    return { team: "failed", message: `${name} is marked Hired, but they can't join the team: ${e.message}` };
+  }
+}
+
+// Interview scorecards (lib/jobs.ts cleanScore): anyone on the hiring team scores an application once and can change their scores.
+export async function scoreApplication(db: Firestore, me: Me, appId: unknown, body: Record<string, unknown>, now = new Date()): Promise<JobScore> {
+  const id = String(appId ?? "");
+  if (!/^[A-Za-z0-9_-]{1,260}$/.test(id)) throw new JobsError("That application isn't there any more.", 404);
+  const a = (await db.doc(`${APPS}/${id}`).get()).data();
+  if (!a) throw new JobsError("That application isn't there any more.", 404);
+  await hiringTeamFor(db, me, a.orgUid);
+  if (a.status === "withdrawn") throw new JobsError("The applicant withdrew this application.", 409);
+  const job = await getJob(db, String(a.jobId));
+  const clean = cleanScore(body, job?.requirements ?? []);
+  const ref = db.doc(`${SCORES}/${id}_${me.uid}`);
+  const cur = (await ref.get()).data();
+  const byName = String((await db.doc(`users/${me.uid}`).get()).data()?.displayName || "Hiring team");
+  const at = now.toISOString();
+  const doc: Omit<JobScore, "id"> = { applicationId: id, jobId: String(a.jobId), orgUid: String(a.orgUid), byUid: me.uid, byName, ...clean, createdAt: String(cur?.createdAt ?? at), updatedAt: at };
+  await ref.set({ ...doc, ...(a.purgeAt ? { purgeAt: a.purgeAt } : {}) });
+  return { ...doc, id: ref.id };
 }
 
 // Business and Enterprise: members who switched on "I need a job" and fit the job well, with why. Only public profile details are
