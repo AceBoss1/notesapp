@@ -72,7 +72,7 @@ export default function RecordSale({ api, today, onClose, onSaved }: { api: Api;
     try {
       const body = {
         action: "sale", clientId, method, owes, paidKobo: paid, dueOn: owes ? dueOn : "",
-        ...(owes ? (who === "new" ? { party: { name: newName, phone: newPhone, username: newUser } } : { partyId: who, partyName: customer?.name ?? "" }) : {}),
+        ...(who === "new" && newName.trim() ? { party: { name: newName, phone: newPhone, username: newUser } } : who && who !== "new" ? { partyId: who, partyName: customer?.name ?? "" } : {}),
         lines: lines.map((l) => ({ ...(l.ref ? { ref: l.ref } : { title: l.title }), qty: l.qty, unitKobo: nairaInput(l.price) ?? 0 })),
       };
       const r = await saveOrQueue(outbox, () => api<Saved>("", body), "sale", body, `Sale · ${whatOf(lines)}${owes && whoName ? ` · ${firstName(whoName)} owes` : ""}`, total);
@@ -137,6 +137,25 @@ export default function RecordSale({ api, today, onClose, onSaved }: { api: Api;
         {SALE_METHODS.map((m) => <button key={m.id} onClick={() => setMethod(m.id)} className={`rounded-xl border px-2 py-3 font-ui text-sm font-semibold ${method === m.id && !(owes && paid === 0) ? "border-crimson bg-crimson/10 text-crimson" : "border-rule text-ink"}`}>{m.label}</button>)}
         <button onClick={() => { setOwes(true); setPaidNow("0"); }} className={`rounded-xl border px-2 py-3 font-ui text-sm font-semibold ${owes ? "border-crimson bg-crimson/10 text-crimson" : "border-rule text-ink"}`}>Credit</button>
       </div>
+
+      {!owes && (
+        <div className="mt-4 space-y-2">
+          <label className="block text-sm font-semibold text-ink">Who bought <span className="font-normal text-slate">(optional, so it shows on their page in Customers)</span>
+            <select value={who} onChange={(e) => setWho(e.target.value)} className={`${field} mt-1`}>
+              <option value="">A walk-in customer</option>
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="new">＋ A new customer</option>
+            </select>
+          </label>
+          {who === "new" && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" aria-label="Customer's name" className={field} />
+              <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="WhatsApp number (for receipts)" aria-label="Customer's WhatsApp number" inputMode="tel" className={field} />
+              <input value={newUser} onChange={(e) => setNewUser(e.target.value)} placeholder="@username, if on #NotesApp" aria-label="Customer's #NotesApp username" className={`${field} sm:col-span-2`} />
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 rounded-2xl border border-rule p-4">
         <div className="flex items-start justify-between gap-3">

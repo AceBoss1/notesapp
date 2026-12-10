@@ -314,7 +314,7 @@ export const ROLE_LABEL: Record<BooksRole, string> = { owner: "Owner", admin: "A
 export type BooksAct =
   | "home" | "pnl" | "sales" | "expenses" | "owed" | "customers" | "catalog" | "costs" | "imports" | "export" | "staffView"
   | "sale" | "payment" | "expense" | "purchase" | "void" | "party" | "supplier" | "remind" | "receipt" | "photo" | "import" | "nana" | "sync"
-  | "settings" | "staff" | "invoices";
+  | "settings" | "staff" | "invoices" | "crm";
 const CASHIER: BooksAct[] = ["home", "sales", "customers", "catalog", "sale", "payment", "party", "receipt", "void", "nana", "sync"];
 export function can(role: BooksRole, act: BooksAct): boolean {
   if (role === "owner" || role === "admin") return true;

@@ -15,6 +15,7 @@ import { EntriesTab, StockTab } from "./Lists";
 import TellNana from "./TellNana";
 import Staff from "./Staff";
 import Invoices from "./Invoices";
+import Customers from "./Customers";
 import CashierHome, { type CashierData } from "./CashierHome";
 import { OutboxProvider, SyncBadge, isOfflineError, kvGet, kvSet } from "./outbox";
 import { ROLE_LABEL, can, type BooksAct, type BooksRole } from "@/lib/books";
@@ -28,7 +29,7 @@ import SelectBox from "@/components/ui/SelectBox";
 // but Staff. With no connection, the last copy kept on the phone shows and new entries wait in the outbox (components/books/outbox.tsx).
 const TABS = [
   { id: "today", label: "Today", icon: "home", act: "home" }, { id: "sales", label: "Sales", icon: "bag", act: "sales" }, { id: "expenses", label: "Expenses", icon: "card", act: "expenses" },
-  { id: "stock", label: "Stock", icon: "box", act: "costs" }, { id: "owed", label: "Money owed", icon: "people", act: "owed" }, { id: "invoices", label: "Invoices", icon: "file", act: "invoices" }, { id: "pnl", label: "Profit and loss", icon: "chart", act: "pnl" },
+  { id: "stock", label: "Stock", icon: "box", act: "costs" }, { id: "customers", label: "Customers", icon: "people", act: "crm" }, { id: "owed", label: "Money owed", icon: "card", act: "owed" }, { id: "invoices", label: "Invoices", icon: "file", act: "invoices" }, { id: "pnl", label: "Profit and loss", icon: "chart", act: "pnl" },
   { id: "import", label: "Import and export", icon: "download", act: "import" }, { id: "staff", label: "Staff", icon: "lock", act: "staff" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -139,6 +140,7 @@ export default function BooksApp() {
               {cur === "sales" && <EntriesTab api={api} kind="sale" monthOk={(home as HomeData).access.monthPnl} categories={(home as HomeData).categories} onChanged={load} onAdd={() => setSheet("sale")} />}
               {cur === "expenses" && <EntriesTab api={api} kind="expense" monthOk={(home as HomeData).access.monthPnl} categories={(home as HomeData).categories} onChanged={load} onAdd={() => setSheet("expense")} />}
               {cur === "stock" && <StockTab api={api} inventory={home.inventory} />}
+              {cur === "customers" && <Customers api={api} onChanged={load} goInvoices={() => go("invoices")} />}
               {cur === "owed" && <MoneyOwed api={api} onChanged={load} />}
               {cur === "invoices" && <Invoices api={api} onChanged={load} />}
               {cur === "pnl" && <ProfitLoss api={api} monthOk={(home as HomeData).access.monthPnl} shop={home.shop.name} start={pnlStart} />}

@@ -556,3 +556,25 @@ invoices in `lib/invoices.ts` are the Team hub's time-tracking invoices to clien
 
 `bookInvoices/{id}` is server-only in `firestore.rules`. Tests: `test:books` (`invoices.test.ts`), `test:books-server`
 (`invoices.emulator.ts`), `test:rules`.
+
+## 12. Customers (v0.217.0, 10 Dec 2026)
+
+The pitch promises "customer relationships". A seller's books knew customers only as people who owe; the store's buyers and session
+clients were elsewhere. The **Customers** tab brings them together (`lib/books-crm.ts` pure, `lib/books-crm-server.ts`, `/api/books`
+`view=crm`, `view=customer&key=`, actions `crmTags`, `crmNote`, `crmNoteDelete`, `crmAdd`; act `crm`: owners, admins and managers).
+
+- **Who is a customer:** a books customer (`bookParties`, kind customer), keyed `p:<id>`; and a member who bought from the store
+  (`storeOrders`, not refunded) or booked a session (`bookings`, confirmed or completed), keyed `m:<uid>`. A member is folded into the books
+  customer linked to them (by username, or the email an import kept).
+- **The row:** spent (sales less refunds, orders, sessions), visits, first and last day, what they owe (the party's balance, never below
+  0), where they buy (shop, online, sessions), tags and the count of notes. "Not seen lately": 3 visits or more, the last over 60 days ago.
+- **The page:** the history (sales with what's still owed, refunds, orders with their status, sessions, invoices and proformas), tags (up to
+  10, 24 characters, each once) and notes (up to 1,000 characters, the last 100 kept, with who wrote them). Stored in
+  `bookCrm/{owner}_{key}`, server-only. Members' emails are never shown; their public name and username are.
+- **Add to my books customers** (`crmAdd`): a member becomes a books customer (`saveParty` with their username), and their tags and notes
+  move with them.
+- **Recording a sale:** paid in full, it can now name who bought (an existing customer or a new one); the balance doesn't change. Before,
+  only a sale on credit kept the customer.
+- **Download list:** a CSV, with any cell that starts like a formula quoted.
+
+Tests: `test:books` (`crm.test.ts`), `test:books-server` (`crm.emulator.ts`), `test:rules` (`bookCrm` closed).

@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.217.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Customers in Business books: a new Customers tab with everyone who buys from you in one list, whether they bought in your shop, from your online store, or booked a session with you. See what each has spent, how often they come, when they last did and what they owe. Search by name, @username, phone or tag, sort by last visit, spent or owed, and download the list." },
+      { kind: "added", text: "Each customer has their own page: everything they bought and booked, their invoices and quotes, tags you choose (VIP, wholesale, a neighbourhood) and private notes only you and your staff see. A member who bought online can be added to your books customers in one tap, to sell on credit or send an invoice. Regulars you haven't seen in 60 days are marked." },
+      { kind: "changed", text: "Recording a sale paid in full can now name who bought, so it shows on their page in Customers. Leave it as a walk-in customer if you'd rather not." },
+    ],
+  },
+  {
     version: "v0.216.0",
     bump: "minor",
     date: "2026-12-10",

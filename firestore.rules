@@ -927,6 +927,8 @@ service cloud.firestore {
     match /bookSettings/{uid} { allow read, write: if false; }
     // Invoices and proformas (lib/books-invoices-server.ts): server-only; the customer's copy is the public page /bill/<code>.
     match /bookInvoices/{id} { allow read, write: if false; }
+    // Customers in Business books: the seller's tags and private notes on a customer (lib/books-crm-server.ts). Server-only.
+    match /bookCrm/{id} { allow read, write: if false; }
     // Staff on a seller's books (lib/books-staff-server.ts): cashiers and managers, and the invitations to them. Server-only, so nobody can
     // give themselves a role from the browser; every Books API action checks the role on the server (lib/books.ts can).
     match /bookStaff/{id} { allow read, write: if false; }

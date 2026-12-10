@@ -244,6 +244,13 @@ export async function recordSale(c: Ctx, raw: SaleInput): Promise<{ entry: Entry
     const already = !!party && (party.balanceKobo || 0) > 0;
     if (!canAddDebtor(c.access, c.caps, owing.length, already)) throw new BooksError(402, `Free Basic keeps up to ${c.caps.freeCustomers} customers owing at once. Record a payment from one, or move to Pro for no limit.`, "customers_cap");
     if (!party) party = await saveParty(c, { ...(raw.party as Record<string, unknown>), kind: "customer" });
+  } else if (typeof raw.partyId === "string" && raw.partyId) {
+    // Paid in full, for a named customer: the sale shows on their page in Customers (lib/books-crm.ts); their balance doesn't change.
+    const s = await db.doc(`bookParties/${raw.partyId}`).get();
+    if (!s.exists || s.data()?.ownerUid !== owner || s.data()?.kind !== "customer") throw new BooksError(404, "Customer not found.");
+    party = partyOf(s);
+  } else if (raw.party && typeof raw.party === "object" && cleanName((raw.party as Record<string, unknown>).name)) {
+    party = await saveParty(c, { ...(raw.party as Record<string, unknown>), kind: "customer" });
   }
 
   const clientId = cleanClientId(raw.clientId);

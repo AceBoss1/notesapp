@@ -1555,11 +1555,12 @@ test("business books: entries, customers, receipts, imports and settings are pri
     await setDoc(doc(f, "bookReceipts/ABCDEFGHJK"), { ownerUid: "pub", shopName: "Pub", totalKobo: 4500000 });
     await setDoc(doc(f, "bookSettings/pub"), { usage: { month: "2026-11", entries: 3 } });
     await setDoc(doc(f, "bookInvoices/v1"), { ownerUid: "pub", kind: "invoice", status: "sent", code: "ABCDEFGHJK", totalKobo: 4500000 });
+    await setDoc(doc(f, "bookCrm/pub_p-p1"), { ownerUid: "pub", key: "p:p1", tags: ["VIP"], notes: [{ id: "n1", text: "private" }] });
   });
   const owner = as("pub");
   // Even the seller goes through /api/books (which checks the owner and the organisation's admins), so no one can change a balance
   // or the month's count from the browser.
-  for (const path of ["bookEntries/e1", "bookParties/p1", "bookReceipts/ABCDEFGHJK", "bookSettings/pub", "bookInvoices/v1"]) {
+  for (const path of ["bookEntries/e1", "bookParties/p1", "bookReceipts/ABCDEFGHJK", "bookSettings/pub", "bookInvoices/v1", "bookCrm/pub_p-p1"]) {
     await assertFails(getDoc(doc(owner, path)));
     await assertFails(getDoc(doc(as("alice"), path)));
     await assertFails(getDoc(doc(anon(), path)));
@@ -1572,6 +1573,7 @@ test("business books: entries, customers, receipts, imports and settings are pri
   await assertFails(setDoc(doc(owner, "bookImports/i1"), { ownerUid: "pub", status: "done" }));
   await assertFails(setDoc(doc(owner, "bookInvoices/v2"), { ownerUid: "pub", kind: "invoice", status: "draft" }));
   await assertFails(updateDoc(doc(owner, "bookInvoices/v1"), { status: "void" }));
+  await assertFails(setDoc(doc(owner, "bookCrm/pub_m-x"), { ownerUid: "pub", key: "m:x", tags: [] }));
   await assertFails(getDocs(query(collection(owner, "bookEntries"), where("ownerUid", "==", "pub"))));
   // Staff roles are written by the server only: nobody can make themselves a cashier or a manager, or accept an invitation, from the
   // browser; nor read or write the monthly summary's markers.
