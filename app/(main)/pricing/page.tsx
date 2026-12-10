@@ -56,7 +56,7 @@ function courseRow(t: (typeof TIERS)[number], L: LimitTable): string {
   return `${kinds}; ${caps.join(", ")}${extra}`;
 }
 // No setting holds the certificate minimum yet (docs/COURSES.md, decision 3), so it is written here once.
-const TEAM_HUB_NOTE = "Organisations get the Team hub: duties, SOPs and policies, attendance, reviews and compliance";
+const TEAM_HUB_NOTE = "Organisations get the Team hub: duties, SOPs and policies, attendance, reviews, payroll and compliance";
 const YOUR_SITE = "Your site: every kit, the Clean, Legacy, Aurora or Maroon look with your colours, your sections, Journals, Shop, Courses and Track, and About and Contact pages.";
 // Giving's charges, like a bank transfer: "₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above" (lib/giving.ts).
 // Event tickets carry the same bands per ticket (lib/tickets.ts).
@@ -483,7 +483,7 @@ export default async function PricingPage() {
         <p id="add-ons" className="font-ui text-sm font-bold text-ink">Coming as paid add-ons for Business and Enterprise after internal testing</p>
         <p className="mt-2 text-sm text-slate">Our own team is using these now. Once our internal testing is done, Business and Enterprise accounts can add them for a fee. No prices yet.</p>
         <ul className="mt-3 grid grid-cols-1 gap-2 text-sm text-slate sm:grid-cols-2">
-          <li><Link href="/teams" className="font-semibold text-ink underline decoration-rule underline-offset-4 hover:text-crimson">Team hub</Link>: a work board, meetings, a money ledger, payroll, a staff library and team messages.</li>
+          <li><Link href="/teams" className="font-semibold text-ink underline decoration-rule underline-offset-4 hover:text-crimson">More for the Team hub</Link>: a work board, meetings, a money ledger, a staff library and team messages.</li>
           <li><strong className="text-ink">Company finance tools</strong>: a runway calculator, acquisition cost, burn and revenue analytics, and a cap table with vesting.</li>
           <li><strong className="text-ink">Investor and partner data room</strong>: private, watermarked documents and live figures for the people you let in.</li>
           <li><strong className="text-ink">Advertise on LinkedIn from #NotesApp</strong>: boost a post on LinkedIn from your own ad account, with the campaign stats here.</li>

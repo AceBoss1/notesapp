@@ -2151,3 +2151,24 @@ test("team hub for organisations: duties, policies, attendance, reviews and comp
   await assertFails(updateDoc(doc(as("bob"), "orgHubDocs/d1"), { "acks.bob": { version: 1 } }));
   await assertFails(getDocs(query(collection(as("alice"), "orgHubReviews"), where("orgUid", "==", "acme"))));
 });
+
+test("payroll on the team hub: pay setups and monthly runs are server-only, even for the organisation and the person paid", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, "users/acme"), { username: "acme", accountKind: "organisation", accountTier: "business" });
+    await setDoc(doc(f, "orgMembers/acme_bob"), { orgUid: "acme", memberUid: "bob", role: "staff" });
+    await setDoc(doc(f, "orgPaySetups/acme_bob"), { orgUid: "acme", memberUid: "bob", basicKobo: 20000000, pension: true });
+    await setDoc(doc(f, "orgPayRuns/acme_2026-11"), { orgUid: "acme", period: "2026-11", status: "approved", lines: [{ memberUid: "bob", netKobo: 18000000 }] });
+  });
+  for (const db of [as("acme"), as("bob"), as("eve"), anon()]) {
+    for (const p of ["orgPaySetups/acme_bob", "orgPayRuns/acme_2026-11"]) {
+      await assertFails(getDoc(doc(db, p)));
+      await assertFails(setDoc(doc(db, p), { orgUid: "acme" }));
+      await assertFails(deleteDoc(doc(db, p)));
+    }
+  }
+  // Bob can't raise his own pay or mark his own line paid from the browser.
+  await assertFails(updateDoc(doc(as("bob"), "orgPaySetups/acme_bob"), { basicKobo: 99900000 }));
+  await assertFails(updateDoc(doc(as("bob"), "orgPayRuns/acme_2026-11"), { lines: [{ memberUid: "bob", status: "paid" }] }));
+  await assertFails(getDocs(query(collection(as("acme"), "orgPayRuns"), where("orgUid", "==", "acme"))));
+});
