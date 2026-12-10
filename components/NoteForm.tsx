@@ -14,6 +14,7 @@ import Image from "next/image";
 import { Note, slugify, createNote, updateNote, slugTaken, getNoteById } from "@/lib/firestore-notes";
 import { reportValue } from "@/lib/growth-client";
 import { deleteField } from "firebase/firestore";
+import { cleanPublishAt, toLocalInput, SCHEDULE_MIN_MINUTES } from "@/lib/scheduled-posts";
 import VideoUploader, { VideoValue, videoFromNote } from "@/components/VideoUploader";
 import { uploadMarked } from "@/lib/upload";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";
@@ -104,6 +105,9 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
   const [status, setStatus] = useState<"draft" | "published">(
     initial?.status || "draft"
   );
+  // "Publish later": the journal is saved as a draft with a time, and the server publishes it then (lib/scheduled-posts-server.ts).
+  const [later, setLater] = useState(initial?.status !== "published" && !!initial?.publishAt);
+  const [laterAt, setLaterAt] = useState(toLocalInput(initial?.publishAt));
   // Who can read it (lib/fans.ts): everyone, or subscribers from a tier up. premium stays true for any subscriber tier, for older readers.
   const [audience, setAudience] = useState<Audience>(noteAudience(initial ?? {}));
   const premium = audience !== "everyone";
@@ -160,6 +164,12 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
       ? { name: self.displayName, role: selfRoleLabel(self), avatar: self.avatar }
       : AUTHORS.find((a) => a.name === authorName) || AUTHORS[0];
     const finalSlug = slug || slugify(title);
+    let publishAt = "";
+    if (later && status === "draft") {
+      const at = cleanPublishAt(laterAt);
+      if (!at.ok) { setError(at.error); setSaving(false); return null; }
+      publishAt = at.at;
+    }
     try {
       if (await slugTaken(finalSlug, noteId)) {
         setError("Another entry already uses that URL — change the slug.");
@@ -193,6 +203,8 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
           // display name), so renaming never loses it; the backfill script adds the account id (scripts/backfill-author-uids.ts)
           resolveAuthorUsername(author.name) ? { authorUsername: resolveAuthorUsername(author.name)! } : {}),
       status: forceDraft || checkFirst ? ("draft" as const) : status,
+      ...(publishAt ? { publishAt } : initial?.publishAt ? { publishAt: deleteField() } : {}),
+      ...(initial?.scheduleError ? { scheduleError: deleteField() } : {}),
       premium,
       ...(premium ? { minTier: audience } : initial?.minTier ? { minTier: deleteField() } : {}),
       offerSwahili: offerSwahili && !premium,
@@ -371,14 +383,39 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
       <label className="block">
         <span className="eyebrow">Status</span>
         <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as "draft" | "published")}
+          value={later && status === "draft" ? "later" : status}
+          onChange={(e) => {
+            const v = e.target.value;
+            setLater(v === "later");
+            setStatus(v === "published" ? "published" : "draft");
+          }}
           className="mt-2 w-full border border-rule bg-card px-4 py-3 font-body focus:border-crimson outline-none"
         >
           <option value="draft">Draft</option>
           <option value="published">Published</option>
+          {self && <option value="later">Publish later</option>}
         </select>
       </label>
+
+      {initial?.scheduleError && !later && (
+        <p className="text-sm text-crimson">This journal wasn't published at its scheduled time: {initial.scheduleError} It's still a draft.</p>
+      )}
+
+      {later && status === "draft" && (
+        <label className="block">
+          <span className="font-ui text-sm font-semibold text-ink">Publish on</span>
+          <input
+            type="datetime-local"
+            value={laterAt}
+            min={toLocalInput(new Date(Date.now() + SCHEDULE_MIN_MINUTES * 60_000).toISOString())}
+            onChange={(e) => setLaterAt(e.target.value)}
+            className="mt-1 block w-full max-w-xs rounded-xl border border-rule bg-card px-3 py-2 text-sm"
+          />
+          <span className="mt-1 block text-xs text-slate">
+            It stays a draft until then. At that time it goes through the same content check as Publish now, then your followers are told. It may go out up to 15 minutes after the time you pick.
+          </span>
+        </label>
+      )}
 
       {status === "published" && (
         <label className="flex items-start gap-3 text-sm text-ink">
@@ -439,7 +476,7 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
           disabled={saving || uploading || videoBusy}
           className="bg-crimson text-paper font-ui font-semibold px-6 py-3 hover:bg-crimson-deep hover:text-paper transition-colors disabled:opacity-50"
         >
-          {saving ? "Saving…" : noteId ? "Save Changes" : "Publish / Save Draft"}
+          {saving ? "Saving…" : later && status === "draft" ? "Schedule" : noteId ? "Save Changes" : "Publish / Save Draft"}
         </button>
       </div>
     </form>

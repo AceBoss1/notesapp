@@ -78,6 +78,9 @@ export type Note = {
   replayId?: string;
   // AI content checks: the pass the server gave when it checked this journal (firestore.rules ask for one to publish; lib/content-checks-server.ts).
   checkPass?: string;
+  // "Publish later" (lib/scheduled-posts.ts): a draft with an ISO time is published by the server then; scheduleError says why it wasn't.
+  publishAt?: string;
+  scheduleError?: string;
 };
 
 export type NoteWithComputed = Note & {

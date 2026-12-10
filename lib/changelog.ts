@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.216.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Schedule a journal: in the editor, set Status to Publish later and choose the day and time. It stays a draft until then, and is published within about 15 minutes of that time, with today's date, after the same content check as Publish now. Your followers and anyone you @mention are told then, and you get a bell when it's out." },
+      { kind: "added", text: "Your entries on Write show \"Scheduled for\" and the time. Change the time, publish it now or set it back to Draft from the editor whenever you like. If the content check stops it, it stays a draft, you get a bell saying why, and the editor shows the reason." },
+    ],
+  },
+  {
     version: "v0.215.0",
     bump: "minor",
     date: "2026-12-10",

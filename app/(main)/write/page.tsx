@@ -8,6 +8,7 @@ import { useSelfPublisher } from "@/lib/useSelfPublisher";
 import { useMemberships } from "@/lib/useMemberships";
 import BecomePublisher from "@/components/BecomePublisher";
 import { toMillis } from "@/lib/dates";
+import { scheduleLabel } from "@/lib/scheduled-posts";
 
 // A publishing member's own journal: their entries (drafts + published),
 // with write / edit / boost / delete.
@@ -67,7 +68,7 @@ export default function MyJournalPage() {
               <div className="min-w-0">
                 <p className="truncate font-ui text-sm font-bold text-ink">{n.title}</p>
                 <p className="font-mono text-xs text-slate">
-                  {n.writerUid && n.authorUid !== user?.uid ? `For ${n.author} · ` : ""}{n.status === "published" ? "Published" : "Draft"} · {toMillis(n.date) ? new Date(toMillis(n.date)).toLocaleDateString() : "—"} · 👁 {n.viewCount || 0}
+                  {n.writerUid && n.authorUid !== user?.uid ? `For ${n.author} · ` : ""}{n.status === "published" ? "Published" : n.publishAt ? `Scheduled for ${scheduleLabel(n.publishAt)}` : n.scheduleError ? "Draft (not published at its time)" : "Draft"} · {toMillis(n.date) ? new Date(toMillis(n.date)).toLocaleDateString() : "—"} · 👁 {n.viewCount || 0}
                 </p>
               </div>
               <div className="flex shrink-0 gap-4 text-sm font-semibold">
