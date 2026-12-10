@@ -17,6 +17,7 @@ import { cashierHome, catalogFor, inviteStaff, keepers, removeStaff, revokeInvit
 import { nanaEntries } from "@/lib/books-nana-server";
 import { syncOutbox } from "@/lib/books-sync-server";
 import { firstValue } from "@/lib/growth-server";
+import { convertProforma, deleteInvoice, invoicesView, saveInvoice, sendInvoice, shareInvoice, voidInvoice } from "@/lib/books-invoices-server";
 
 // Business books (lib/books-server.ts). Only the seller, an organisation's admins and the staff the seller invited may read or write a
 // seller's books: every call is checked here, first who they are (context → booksRoleOf) and then what their role allows for that view or
@@ -34,7 +35,7 @@ const period = (v: string | null) => (v === "week" || v === "month" ? v : "day")
 const need = (c: Ctx, act: BooksAct) => { if (!can(c.role, act)) throw new BooksError(403, roleRefusal(c.role), "role"); };
 
 // GET ?view=home | pnl&period=day|week|month&back=n | entries&kind=sale|expense|all&period=&back=[&by=uid] | owed | customers | catalog | imports
-//     | export[&from&to] | staff | keepers
+//     | export[&from&to] | staff | keepers | invoices
 //     | template&kind=stock|sales|expenses|customers ; ?photo=<entryId>&i=<n> → a short-lived link to one receipt photo.
 export async function GET(req: NextRequest) {
   try {
@@ -87,6 +88,7 @@ export async function GET(req: NextRequest) {
     if (view === "imports") { need(c, "imports"); return NextResponse.json({ imports: await importsView(c), access: c.access, inventory: c.inventory }, noStore); }
     if (view === "export") { need(c, "export"); return NextResponse.json({ files: await exportAll(c, sp.get("from") ?? undefined, sp.get("to") ?? undefined) }, noStore); }
     if (view === "staff") { need(c, "staff"); return NextResponse.json({ ...(await staffView(c)), keepers: await keepers(c) }, noStore); }
+    if (view === "invoices") { need(c, "invoices"); return NextResponse.json(await invoicesView(c), noStore); }
     if (view === "keepers") { need(c, "sales"); return NextResponse.json({ keepers: await keepers(c) }, noStore); }
     return NextResponse.json({ error: "Unknown view." }, { status: 400 });
   } catch (err) {
@@ -105,6 +107,9 @@ export async function GET(req: NextRequest) {
 //   purchase { clientId, lines: [{ ref } | { title }] + qty, unitKobo, method, updateCost?, note? }   (a restock: stock up, an expense under Stock purchases)
 //   nana { text } → { drafts }: Nana reads a sentence into draft entries; nothing is saved (lib/books-nana-server.ts)
 //   sync { items: [{ clientId, action, at, body }] } → { results }: entries made offline (lib/books-sync-server.ts)
+//   invoiceSave { id?, kind: invoice|proforma, partyId | party { name, phone?, username? }, lines: [{ ref?, title, qty, unitKobo }], dueOn | validUntil, note? }
+//   invoiceDelete { id } (drafts) | invoiceSend { id } | invoiceShare { id, channel: email|whatsapp, phone? } | invoiceConvert { id } | invoiceVoid { id, reason }
+//     (lib/books-invoices-server.ts: sending an invoice books it as a sale on credit)
 //   staffInvite { identifier, role } | staffRevoke { inviteId } | staffRole { uid, role } | staffRemove { uid }   (the owner and admins)
 export async function POST(req: NextRequest) {
   try {
@@ -121,6 +126,7 @@ export async function POST(req: NextRequest) {
       sale: "sale", expense: "expense", purchase: "purchase", payment: "payment", void: "void", party: b.kind === "supplier" || b.id ? "supplier" : "party", supplierPaid: "supplier",
       remind: "remind", receipt: "receipt", settings: "settings", photoStart: "photo", photoAttach: "photo", importPlan: "import", importApply: "import", importUndo: "import",
       nana: "nana", sync: "sync", staffInvite: "staff", staffRevoke: "staff", staffRole: "staff", staffRemove: "staff",
+      invoiceSave: "invoices", invoiceDelete: "invoices", invoiceSend: "invoices", invoiceShare: "invoices", invoiceConvert: "invoices", invoiceVoid: "invoices",
     };
     if (ACT[b.action]) need(c, ACT[b.action]);
     switch (b.action) {
@@ -156,6 +162,16 @@ export async function POST(req: NextRequest) {
         if (l) return l;
         return NextResponse.json(await shareReceipt(c, String(b.entryId ?? ""), b.channel === "email" ? "email" : "whatsapp", b.phone));
       }
+      case "invoiceSave": return NextResponse.json({ invoice: await saveInvoice(c, b) });
+      case "invoiceDelete": await deleteInvoice(c, String(b.id ?? "")); return NextResponse.json({ ok: true });
+      case "invoiceSend": return NextResponse.json(await sendInvoice(c, String(b.id ?? "")));
+      case "invoiceShare": {
+        const l = await rateLimit(req, "books-receipt", me.uid, 120, 3600);
+        if (l) return l;
+        return NextResponse.json(await shareInvoice(c, String(b.id ?? ""), b.channel === "email" ? "email" : "whatsapp", b.phone));
+      }
+      case "invoiceConvert": return NextResponse.json({ invoice: await convertProforma(c, String(b.id ?? "")) });
+      case "invoiceVoid": return NextResponse.json({ invoice: await voidInvoice(c, String(b.id ?? ""), b.reason) });
       case "settings": return NextResponse.json({ settings: await saveSettings(c, b) });
       case "photoStart":
         if (!privateFilesConfigured()) throw new BooksError(503, "Receipt photos need file storage, which isn't set up yet. The expense is saved without them.");

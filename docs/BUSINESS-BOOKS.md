@@ -529,3 +529,30 @@ come from Tell Nana and offline for now); any-range P&L; paper-ledger photos and
 on the #NotesApp line (open question 10); running totals; SMS when Send-Na is live. (The `/books` page now says it's open: see the
 note at the top.)
 
+
+## 11. Invoices and proformas (v0.215.0, 10 Dec 2026)
+
+Built because the all-in-one pitch says #NotesApp does "invoices, receipts, proformas" for a business, and Books had receipts only (the
+invoices in `lib/invoices.ts` are the Team hub's time-tracking invoices to clients, not a seller's). `lib/books-invoices.ts` (pure) and
+`lib/books-invoices-server.ts`; the Invoices tab (`components/books/Invoices.tsx`); `/api/books` view `invoices` and actions `invoiceSave`,
+`invoiceDelete`, `invoiceSend`, `invoiceShare`, `invoiceConvert`, `invoiceVoid` (act `invoices`: owner, admins, managers; not cashiers).
+
+- **Proforma**: a quote (customer, lines from the seller's items or typed, valid until a date within a year, a note). Nothing is booked.
+  Once the customer agrees, **make it an invoice** creates a draft invoice with the same customer, lines and note (due in 7 days, to
+  change), once only.
+- **Invoice**: the bill, with a due date. **Sending** books it through `recordSale` as a sale on credit (owes it all, due on the due date,
+  `clientId inv_<id>` so a retry never books twice; the stock moves as for any sale; it counts toward Free Basic's monthly entries and
+  customers-owing caps like any sale). So Money owed, reminders, the statement and Pay now all work unchanged. Payments recorded the usual
+  way show on the invoice as Part paid, then Paid (read from its sale). Overdue after the due date.
+- Numbers are given at send, one series per kind in `bookSettings/{uid}.invoiceSeq`: INV-0001, PF-0001. Drafts have none, so a deleted
+  draft leaves no gap.
+- A sent document can't be changed. **Void** (with a reason) voids a proforma, or an invoice and its sale (`voidEntry`, refused once any of
+  it is paid back). Voiding the sale from the Sales tab shows the invoice as Void too.
+- **The customer's copy**: `/bill/<code>` (`/invoice/<id>` is the Team hub's), an unguessable code like receipts; shop, number, who it's
+  for, dates, lines, total, paid and still to pay, the note, a QR, Save as PDF, and for an invoice with money owed a link to the
+  customer's statement to pay. No phone numbers or emails. Shared by WhatsApp (opened on the seller's phone with the #NotesApp line) or
+  email and the bell for members, logged in `bookReminders` (kind `invoice`).
+- Not in this step: VAT and discount lines (prices are entered as charged), and the invoice's own Pay now (the statement's is used).
+
+`bookInvoices/{id}` is server-only in `firestore.rules`. Tests: `test:books` (`invoices.test.ts`), `test:books-server`
+(`invoices.emulator.ts`), `test:rules`.

@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.215.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Invoices and proformas in Business books: a new Invoices tab. Make a proforma (a quote with your prices, valid until a date) or an invoice (the bill, with a due date) for a customer, from your items or typed in, with a note for terms or your account details. Save a draft, or send it: each gets its number (INV-0001, PF-0001) and a link for your customer, with a PDF and WhatsApp or email." },
+      { kind: "added", text: "Sending an invoice books it as a sale on credit, so it's in Money owed to you with reminders, the stock goes down, and the customer can pay online from their link. Payments you record show on the invoice as Part paid, then Paid." },
+      { kind: "added", text: "A proforma the customer agrees to becomes an invoice in one tap. A sent invoice can be voided with a reason, which voids its sale too (not once part of it is paid)." },
+    ],
+  },
+  {
     version: "v0.214.0",
     bump: "minor",
     date: "2026-12-10",
