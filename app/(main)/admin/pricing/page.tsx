@@ -170,6 +170,16 @@ export default function PricingPage() {
           </section>
 
           <section className="card mt-6 p-5">
+            <h2 className="font-display text-2xl text-ink">Team seat packs</h2>
+            <p className="mt-1 text-xs text-slate">Extra team seats for organisations, sold as packs, never per person (lib/seat-packs.ts). Free Basic and Pro can add the small pack; Business any of the three; Enterprise agrees its seats with us. A year costs 10 months. Each pack also adds the same number of Business books staff seats.</p>
+            <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-3"><span>Small, 3 seats, a month</span>{input(["seatPacks", "smallMonthlyKobo"], "₦", "Price of the small seat pack, a month")}</div>
+              <div className="flex items-center justify-between gap-3"><span>Medium, 5 seats, a month</span>{input(["seatPacks", "mediumMonthlyKobo"], "₦", "Price of the medium seat pack, a month")}</div>
+              <div className="flex items-center justify-between gap-3"><span>Large, 9 seats, a month</span>{input(["seatPacks", "largeMonthlyKobo"], "₦", "Price of the large seat pack, a month")}</div>
+            </div>
+          </section>
+
+          <section className="card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Hotel kit</h2>
             <p className="mt-1 text-xs text-slate">The hotel&apos;s website, rooms, orders, staff board, kitchen screen and tills (/profile/hotel). Starter rides on Pro, Standard on Business, Grand on Enterprise: no extra subscription. The add-ons are monthly, on any tier. Help pages never print these figures.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">

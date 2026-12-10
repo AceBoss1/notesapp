@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
+import { nairaText, seatPacksConfig } from "@/lib/pricing";
+import { loadLivePricing } from "@/lib/pricing-server";
 
 export const metadata: Metadata = {
   title: "Team hub for organisations",
@@ -30,7 +32,11 @@ const INSIDE = [
   { title: "Roles that fit the job", body: "People see what their job needs. Someone in customer care does not need to see payments, and finance does not need to see the support inbox." },
 ];
 
-export default function TeamsPage() {
+export const revalidate = 60;
+
+export default async function TeamsPage() {
+  await loadLivePricing(); // seat pack prices as saved in Admin → Pricing
+  const sp = seatPacksConfig();
   return (
     <>
       <PageHero eyebrow="Every plan for organisations · On your plan's seats" title={<>Team hub for organisations</>}>
@@ -43,6 +49,11 @@ export default function TeamsPage() {
         <p className="mt-2 text-sm text-slate">
           It comes with every plan for organisations, with no charge per person, on the seats your plan has: the owner alone on Free Basic and Pro, four on
           Business (the owner and three team members) and as many as you agree with us on Enterprise. Open it from <Link href="/organisation/hub" className="text-crimson underline underline-offset-2">Organisation → Team hub</Link>.
+        </p>
+        <p className="mt-2 text-sm text-slate">
+          Need more people? Add a seat pack on <Link href="/organisation/team" className="text-crimson underline underline-offset-2">Team</Link>, one price for the pack and never a charge per person:
+          3 seats for {nairaText(sp.smallMonthlyKobo)}, 5 for {nairaText(sp.mediumMonthlyKobo)} or 9 for {nairaText(sp.largeMonthlyKobo)} a month, and a year costs 10 months. Business can add any of them, for 7, 9 or 13 seats in all;
+          Free Basic and Pro can add the 3-seat pack, which also gives them a team of staff and admins. A pack adds the same number of staff seats to your Business books. <Link href="/help/team-seat-packs" className="text-crimson underline underline-offset-2">How seat packs work</Link>.
         </p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {LIVE.map((i) => (

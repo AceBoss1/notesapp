@@ -1,3 +1,4 @@
+import { orgCanHaveTeam, packStaffSeats } from "./seat-packs";
 import { randomBytes } from "crypto";
 import type { DocumentSnapshot, Firestore, Query } from "firebase-admin/firestore";
 import { effectiveTier } from "./effective-tier";
@@ -32,7 +33,7 @@ import {
 //   bookStaff/{owner}_{uid}  a cashier or manager on the seller's books (lib/books-staff-server.ts), and bookStaffInvites/{owner}_{uid}
 export class BooksError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
-type Profile = { uid?: string; username?: string; displayName?: string; avatar?: string; role?: string; accountTier?: string; suspended?: boolean; inventoryAccount?: InventoryAccount };
+type Profile = { uid?: string; username?: string; displayName?: string; avatar?: string; role?: string; accountTier?: string; suspended?: boolean; inventoryAccount?: InventoryAccount; seatPack?: unknown };
 export type Settings = { floatKobo?: number; categories?: { id: string; label: string }[]; usage?: Usage; onlineSyncedAt?: string; mappings?: Record<string, Mapping> };
 export type Ctx = { db: Firestore; actor: string; owner: string; role: BooksRole; profile: Profile; tier: string; caps: Caps; access: Extract<BooksAccess, { ok: true }>; inventory: boolean; settings: Settings; now: Date; today: string };
 
@@ -57,8 +58,8 @@ export async function booksRoleOf(db: Firestore, actor: string, owner: string): 
   if (!isAdmin && !staff) return null;
   const org = (await db.doc(`users/${owner}`).get()).data();
   if (!org || org.suspended === true) return null;
-  if (isAdmin && TEAM_PLANS.includes(org.accountTier)) return "admin";
-  if (staff && (staff.role === "manager" || staff.role === "cashier") && staffSeats(planOf(org), booksCaps()) !== 0) return staff.role;
+  if (isAdmin && (TEAM_PLANS.includes(org.accountTier) || orgCanHaveTeam(org.accountTier, org.seatPack))) return "admin";
+  if (staff && (staff.role === "manager" || staff.role === "cashier") && staffSeats(planOf(org), booksCaps(), packStaffSeats(org.seatPack)) !== 0) return staff.role;
   return null;
 }
 export async function canUseBooks(db: Firestore, actor: string, owner: string): Promise<boolean> {
@@ -76,7 +77,7 @@ export async function booksAccounts(db: Firestore, uid: string): Promise<{ uid: 
   for (const st of (staffOf?.docs ?? []).map((d) => d.data())) if (!want.has(String(st.ownerUid))) want.set(String(st.ownerUid), st.role === "manager" ? "manager" : "cashier");
   const ids = [...want.keys()];
   const names = ids.length ? await db.getAll(...ids.map((u) => db.doc(`users/${u}`))) : [];
-  return [{ uid, name: "My books" }, ...names.filter((d) => d.exists && d.data()?.suspended !== true && (want.get(d.id) === "admin" ? TEAM_PLANS.includes(d.data()?.accountTier) : staffSeats(planOf(d.data()), booksCaps()) !== 0)).map((d) => ({ uid: d.id, name: String(d.data()?.displayName ?? d.id), role: want.get(d.id) }))];
+  return [{ uid, name: "My books" }, ...names.filter((d) => d.exists && d.data()?.suspended !== true && (want.get(d.id) === "admin" ? (TEAM_PLANS.includes(d.data()?.accountTier) || orgCanHaveTeam(d.data()?.accountTier, d.data()?.seatPack)) : staffSeats(planOf(d.data()), booksCaps(), packStaffSeats(d.data()?.seatPack)) !== 0)).map((d) => ({ uid: d.id, name: String(d.data()?.displayName ?? d.id), role: want.get(d.id) }))];
 }
 
 export async function context(db: Firestore, actor: string, owner: string, now = new Date()): Promise<Ctx> {

@@ -85,6 +85,7 @@ jobs:
       - run: npm run test:scheduled-posts
       - run: npm run test:org-hub
       - run: npm run test:org-payroll
+      - run: npm run test:seat-packs
       - run: npm run test:calendar
       - run: npm run test:my-calendar
       - run: npm run test:planner
@@ -160,6 +161,7 @@ jobs:
       - run: npm run test:scheduled-posts-server
       - run: npm run test:org-hub-server
       - run: npm run test:org-payroll-server
+      - run: npm run test:seat-packs-server
       - run: npm run test:community-server
       - run: npm run test:content-checks-server
       # audio rooms against the emulator: the relay and Live mode (video on/off, the budget) with a stand-in Cloudflare

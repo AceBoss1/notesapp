@@ -6,8 +6,16 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { TEAM_ROLES, TEAM_ROLE_LABEL, type OrgInvite, type OrgMember, type TeamRole } from "@/lib/org";
+import { formatNaira } from "@/lib/booking-time";
+import { startCheckout } from "@/lib/checkout";
+import DiscountCodeField from "@/components/DiscountCodeField";
 
-type Team = { role: "owner" | "admin"; accountTier: string; teamEnabled: boolean; seatLimit: number | null; seatsUsed: number; members: OrgMember[]; invites: OrgInvite[] };
+type Pack = { id: "small" | "medium" | "large"; name: string; seats: number; monthlyKobo: number; yearlyKobo: number };
+type Team = {
+  role: "owner" | "admin"; accountTier: string; teamEnabled: boolean; seatLimit: number | null; seatsUsed: number; members: OrgMember[]; invites: OrgInvite[];
+  seatPack?: { pack: string; seats: number; until: string } | null; packs?: Pack[];
+};
+const lowTier = (t: string) => t === "basic" || t === "pro"; // a seat pack on Free Basic and Pro brings staff and admins; writers need Business
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
 
 export default function TeamPage() {
@@ -101,15 +109,16 @@ export default function TeamPage() {
           </p>
           {!team.teamEnabled && (
             <p className="mt-3 border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-ink">
-              Team members need the Business or Enterprise plan. <Link href="/organisation" className="text-crimson underline">Start the free trial</Link> or <Link href="/pricing" className="text-crimson underline">upgrade</Link>.
+              Team members need Business or Enterprise, or a seat pack on Free Basic and Pro (below). <Link href="/organisation" className="text-crimson underline">Start the free trial</Link> or <Link href="/pricing" className="text-crimson underline">upgrade</Link>.
               If the plan ends, team members can&apos;t publish until it returns.
             </p>
           )}
+          <SeatPacks team={team} user={user} canBuy={orgUid === null && team.role === "owner"} />
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              act({ action: "invite", identifier, role }, "Invitation sent.");
+              act({ action: "invite", identifier, role: role === "writer" && lowTier(team.accountTier) ? "staff" : role }, "Invitation sent.");
             }}
             className="card mt-6 grid gap-3 p-5 sm:grid-cols-[1fr_auto_auto]"
           >
@@ -117,8 +126,8 @@ export default function TeamPage() {
               <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} className={field} placeholder="@ada or ada@example.com" />
             </label>
             <label className="text-xs text-slate">Role
-              <select value={role} onChange={(e) => setRole(e.target.value as TeamRole)} className={field}>
-                {TEAM_ROLES.filter((r) => r !== "admin" || team.role === "owner").map((r) => <option key={r} value={r}>{TEAM_ROLE_LABEL[r]}</option>)}
+              <select value={role === "writer" && lowTier(team.accountTier) ? "staff" : role} onChange={(e) => setRole(e.target.value as TeamRole)} className={field}>
+                {TEAM_ROLES.filter((r) => (r !== "admin" || team.role === "owner") && (r !== "writer" || !lowTier(team.accountTier))).map((r) => <option key={r} value={r}>{TEAM_ROLE_LABEL[r]}</option>)}
               </select>
             </label>
             <button disabled={busy || !identifier.trim() || !team.teamEnabled} className="btn-primary self-end !px-4 !py-2 text-xs">Invite</button>
@@ -155,6 +164,62 @@ export default function TeamPage() {
             </>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+// Extra seats as packs (lib/seat-packs.ts), never per person. Only the organisation's own account buys them; an admin is told to ask.
+function SeatPacks({ team, user, canBuy }: { team: Team; user: User | null; canBuy: boolean }) {
+  const [pick, setPick] = useState<string>("");
+  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [disc, setDisc] = useState<{ code: string; discountKobo: number } | null>(null);
+  const packs = team.packs ?? [];
+  const held = team.seatPack;
+  if (!packs.length && !held) return null;
+  const chosen = packs.find((p) => p.id === pick);
+  const price = chosen ? (period === "yearly" ? chosen.yearlyKobo : chosen.monthlyKobo) : 0;
+  const cantPick = (p: Pack) => !!held && p.seats < held.seats; // a smaller pack waits until the current one ends
+  return (
+    <section className="card mt-6 p-5">
+      <h2 className="font-ui text-sm font-bold text-ink">Extra seats</h2>
+      {held ? (
+        <p className="mt-1 text-sm text-ink">Your seat pack adds {held.seats} seats until {new Date(held.until).toDateString()}. When it ends nobody is removed, but new invitations wait until the team fits your seats.</p>
+      ) : (
+        <p className="mt-1 text-sm text-slate">Add seats as a pack: one price for the pack, not a charge per person. A pack also adds the same number of staff seats to your Business books.</p>
+      )}
+      {packs.length > 0 && (
+        canBuy ? (
+          <>
+            <ul className="mt-3 space-y-2 text-sm">
+              {packs.map((p) => (
+                <li key={p.id}>
+                  <label className={`flex items-center justify-between gap-3 ${cantPick(p) ? "opacity-50" : "cursor-pointer"}`}>
+                    <span><input type="radio" name="seat-pack" disabled={cantPick(p)} checked={pick === p.id} onChange={() => { setPick(p.id); setDisc(null); }} className="mr-2" />{p.name}: {p.seats} more seats ({formatNaira(Math.round(p.monthlyKobo / p.seats))} a seat)</span>
+                    <b className="text-ink">{formatNaira(p.monthlyKobo)} a month</b>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {chosen && (
+              <div className="mt-3 space-y-2 text-sm">
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-1"><input type="radio" name="seat-period" checked={period === "monthly"} onChange={() => { setPeriod("monthly"); setDisc(null); }} /> A month, {formatNaira(chosen.monthlyKobo)}</label>
+                  <label className="flex items-center gap-1"><input type="radio" name="seat-period" checked={period === "yearly"} onChange={() => { setPeriod("yearly"); setDisc(null); }} /> A year, {formatNaira(chosen.yearlyKobo)}</label>
+                </div>
+                <DiscountCodeField key={`${pick}-${period}`} target="seat_pack" subtotalKobo={price} onChange={setDisc} />
+                <button className="btn-primary !px-3 !py-1.5 text-xs" disabled={!user} onClick={() => user && startCheckout(user, { kind: "seat_pack", pack: chosen.id, period, ...(disc ? { code: disc.code } : {}) }, { payWith: "card" }).catch((e) => alert(e.message))}>
+                  Pay {formatNaira(Math.max(0, price - (disc?.discountKobo ?? 0)))}
+                </button>
+                {held && held.pack === chosen.id && <p className="text-xs text-slate">This adds to the time left on your pack.</p>}
+                {held && held.pack !== chosen.id && <p className="text-xs text-slate">The bigger pack starts now, and the days left on your current pack carry over at their value.</p>}
+              </div>
+            )}
+            {lowTier(team.accountTier) && <p className="mt-3 text-xs text-slate">Free Basic and Pro can add the small pack. Business can add 3, 5 or 9 seats. <Link href="/pricing" className="text-crimson underline">See plans</Link></p>}
+          </>
+        ) : (
+          <p className="mt-2 text-xs text-slate">Only the organisation&apos;s own account can add a seat pack. Ask the owner.</p>
+        )
       )}
     </section>
   );

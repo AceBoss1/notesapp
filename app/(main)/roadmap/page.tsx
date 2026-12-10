@@ -89,7 +89,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     tag: "Teams · Live",
     body: "Live for organisations on every plan, on the seats the plan has (v0.218.0): each person's duties and who they report to, SOPs and policies everyone acknowledges (and reads again when the wording changes), clock in and clock out with a monthly register, performance reviews shared with the person and acknowledged by them, a compliance list of filings and renewals with reminders a week before and when late, and payroll (v0.219.0) with PAYE on the 2026 tax bands, pension, NHF, payslips and remittances on the compliance list. Our own team runs #NotesApp on a fuller version (a work board, milestones, meetings, a money ledger and team messages); those parts come to organisations next.",
     detail:
-      "Seats: the owner alone on Free Basic and Pro, four on Business, as many as you agree on Enterprise. Extra seats are coming as an optional add-on, priced per pack and never per person. Team messaging builds on group chats, which are already live.",
+      "Seats: the owner alone on Free Basic and Pro, four on Business, as many as you agree on Enterprise. Extra seats come as packs of 3, 5 or 9 (v0.220.0), priced per pack and never per person: Business can run 7, 9 or 13 seats, and Free Basic and Pro can add 3. Team messaging builds on group chats, which are already live.",
     link: { href: "/teams", label: "See the team hub page →" },
   },
   {
@@ -355,7 +355,7 @@ export default async function RoadmapPage() {
               <li>iOS and Android apps (being prepared, with NotesApp Inc)</li>
               <li>My Calendar, next: writing straight into the phone&apos;s calendar from the #NotesApp app, My Cycle&apos;s predicted period (only ever as &quot;Private&quot;), and two-way sync with Google or Outlook so busy times block your booking slots</li>
               <li>Payments across Africa: Paylony for bank transfers and Tap2Pay, Flutterwave for Kenya (M-Pesa) first, then Ghana, mobile money and other currencies; Paystack keeps cards and subscriptions</li>
-              <li><strong className="text-ink">Paid add-ons for Business and Enterprise, after our internal testing:</strong> the <Link href="/teams" className="text-crimson underline">Team hub</Link> and team messages, company finance tools (runway, acquisition cost, burn, cap table), the investor and partner data room, and advertising on LinkedIn from #NotesApp</li>
+              <li><strong className="text-ink">Paid add-ons for Business and Enterprise, after our internal testing:</strong> more for the <Link href="/teams" className="text-crimson underline">Team hub</Link> (a work board, meetings, a money ledger, a staff library) and team messages, company finance tools (runway, acquisition cost, burn, cap table), the investor and partner data room, and advertising on LinkedIn from #NotesApp</li>
               <li>Nana Jobs, phase 2: forward your LinkedIn job-alert emails to your own Nana Jobs address and they&apos;re read too</li>
               <li>AI notetaker; Nana's jobs, phase 2: voice notes turned into journal drafts, restock and pricing suggestions, standing permissions</li>
               <li>Voice: Listen to a journal, Nana that speaks, voice transcripts</li>

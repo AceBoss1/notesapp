@@ -105,6 +105,8 @@ export type UserProfile = {
   // admin grant with no expiry. Written only by the server.
   goldUntil?: string;
   accountTier: AccountTier;
+  // Extra team seats for an organisation (lib/seat-packs.ts HeldPack). Written only by the server, when a seat pack is paid.
+  seatPack?: { pack: string; seats: number; until: string; period?: string; reference?: string };
   tierRequest?: TierRequest;
   // Precheks built its own suspend feature independently, on the same
   // shared `users` collection, using a flat boolean — not the

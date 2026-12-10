@@ -3,7 +3,9 @@ import { getAuth } from "firebase-admin/auth";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminApp, getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
-import { canHaveTeam, isTeamRole, seatLimit, OrgInvite, OrgMember, OrgRole, type TeamRole } from "@/lib/org";
+import { canHaveTeam, isTeamRole, OrgInvite, OrgMember, OrgRole, type TeamRole } from "@/lib/org";
+import { SEAT_PACKS, activePack, orgCanHaveTeam, orgSeatLimit, packsFor, priceOf } from "@/lib/seat-packs";
+import { seatPacksConfig } from "@/lib/pricing";
 import { inviteToTeam, OrgInviteError, seatsUsed as countSeats } from "@/lib/org-invites-server";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +59,12 @@ export async function GET(req: NextRequest) {
     if (role !== "owner" && role !== "admin") return NextResponse.json({ error: "Only the owner and admins can see the team." }, { status: 403 });
     const org = (await db.doc(`users/${orgUid}`).get()).data();
     const { members, invites, used } = await seatsUsed(orgUid);
-    return NextResponse.json({ role, accountTier: org?.accountTier, teamEnabled: canHaveTeam(org?.accountTier), seatLimit: seatLimit(org?.accountTier), seatsUsed: used, members, invites });
+    const prices = seatPacksConfig(), can = packsFor(org?.accountTier);
+    const packs = SEAT_PACKS.filter((p) => can.includes(p.id)).map((p) => ({ id: p.id, name: p.name, seats: p.seats, monthlyKobo: priceOf(p.id, "monthly", prices), yearlyKobo: priceOf(p.id, "yearly", prices) }));
+    return NextResponse.json({
+      role, accountTier: org?.accountTier, teamEnabled: orgCanHaveTeam(org?.accountTier, org?.seatPack), seatLimit: orgSeatLimit(org?.accountTier, org?.seatPack), seatsUsed: used, members, invites,
+      seatPack: activePack(org?.seatPack), packs,
+    });
   } catch (err) {
     const f = friendlyMessage(err, "Couldn't load the team");
     return NextResponse.json({ error: f.message }, { status: f.status });
@@ -111,7 +118,7 @@ export async function POST(req: NextRequest) {
     if (action === "invite") {
       const wantRole: TeamRole = isTeamRole(body.role) ? body.role : "writer";
       if (wantRole === "admin" && role !== "owner") throw new Fail("Only the owner can add admins.", 403);
-      if (!canHaveTeam(org.accountTier)) throw new Fail("Team members need the Business or Enterprise plan. Start the free trial or upgrade first.", 403);
+      if (!orgCanHaveTeam(org.accountTier, org.seatPack)) throw new Fail("Team members need Business or Enterprise, or a seat pack on Free Basic and Pro.", 403);
       const idf = String(body.identifier || "").trim().replace(/^@/, "").toLowerCase();
       if (!idf) throw new Fail("Enter a @username or email address.");
       let uid: string | null = null;
@@ -158,8 +165,10 @@ export async function POST(req: NextRequest) {
       const m = (await mref.get()).data() as OrgMember | undefined;
       if (!m) throw new Fail("They're not on the team.", 404);
       if (role !== "owner" && (m.role === "admin" || action === "set_role")) throw new Fail("Only the owner can change or remove admins.", 403);
+      const next = isTeamRole(body.role) ? body.role : "writer";
+      if (action === "set_role" && next === "writer" && !canHaveTeam(org.accountTier)) throw new Fail("Writers publish for the organisation, which needs Business or Enterprise.", 403);
       if (action === "remove") await mref.delete();
-      else await mref.update({ role: isTeamRole(body.role) ? body.role : "writer" });
+      else await mref.update({ role: next });
       return NextResponse.json({ ok: true });
     }
 

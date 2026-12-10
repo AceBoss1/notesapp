@@ -2,11 +2,13 @@ import type { Firestore } from "firebase-admin/firestore";
 import { getUserEmail } from "./firebase-admin";
 import { notifyBell, sendEmail } from "./email";
 import { SITE_URL } from "./host";
-import { canHaveTeam, seatLimit, teamRoleWithArticle, type OrgInvite, type OrgMember, type TeamRole } from "./org";
+import { teamRoleWithArticle, type OrgInvite, type OrgMember, type TeamRole } from "./org";
+import { orgCanHaveTeam, orgSeatLimit } from "./seat-packs";
 
 // Inviting someone onto an organisation's team, shared by the team page (/api/org/team, "invite") and Notes Jobs (marking an applicant
 // Hired sends them the invitation: lib/jobs-server.ts setApplicationStatus). The rules are the team page's: a team needs Business or
-// Enterprise, every seat counts (the owner is one, pending invitations too), organisation accounts and suspended accounts can't join,
+// Enterprise, or a seat pack on Free Basic and Pro (lib/seat-packs.ts; staff and admins only there, as publishing for the organisation
+// stays with Business and Enterprise), every seat counts (the owner is one, pending invitations too), organisation accounts and suspended accounts can't join,
 // and one pending invitation at a time. The invitee accepts or declines on /invites.
 
 export class OrgInviteError extends Error {
@@ -39,7 +41,8 @@ export async function inviteToTeam(db: Firestore, a: {
   const now = (a.now ?? new Date()).toISOString();
   const org = (await db.doc(`users/${a.orgUid}`).get()).data();
   if (!org) throw new OrgInviteError("Organisation not found.", 404);
-  if (!canHaveTeam(org.accountTier)) throw new OrgInviteError("Team members need the Business or Enterprise plan. Start the free trial or upgrade first.", 403, "plan");
+  if (!orgCanHaveTeam(org.accountTier, org.seatPack)) throw new OrgInviteError("Team members need Business or Enterprise, or a seat pack on Free Basic and Pro. Add one on the team page.", 403, "plan");
+  if (a.role === "writer" && (org.accountTier === "basic" || org.accountTier === "pro")) throw new OrgInviteError("Writers publish for the organisation, which needs Business or Enterprise. Invite them as staff or an admin instead.", 403, "plan");
   if (a.inviteeUid === a.orgUid) throw new OrgInviteError("That's the organisation itself.");
   const invitee = (await db.doc(`users/${a.inviteeUid}`).get()).data();
   if (!invitee) throw new OrgInviteError("We couldn't find a #NotesApp account for that.", 404);
@@ -50,8 +53,8 @@ export async function inviteToTeam(db: Firestore, a: {
   const existing = (await db.doc(`orgInvites/${invId}`).get()).data();
   if (existing?.status === "pending") throw new OrgInviteError("They already have a pending invitation.", 409, "pending");
   const { used } = await seatsUsed(db, a.orgUid);
-  const limit = seatLimit(org.accountTier);
-  if (limit !== null && used >= limit) throw new OrgInviteError(`All ${limit} seats on your plan are in use (the owner counts as one, pending invitations too). Remove someone, or ask us about Enterprise.`, 409, "seats");
+  const limit = orgSeatLimit(org.accountTier, org.seatPack);
+  if (limit !== null && used >= limit) throw new OrgInviteError(`All ${limit} seats are in use (the owner counts as one, pending invitations too). Remove someone, or add a seat pack on the team page.`, 409, "seats");
   const invite: OrgInvite = {
     id: invId, orgUid: a.orgUid, orgUsername: String(org.username ?? ""), orgName: String(org.displayName || org.username || ""), inviteeUid: a.inviteeUid,
     inviteeUsername: String(invitee.username ?? ""), role: a.role, status: "pending", invitedByUid: a.invitedByUid, createdAt: now,

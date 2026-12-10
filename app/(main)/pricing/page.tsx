@@ -18,7 +18,7 @@ import { getLimitTable } from "@/lib/limits-server";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
 import { MEDIA_LIVE, secondsText } from "@/lib/media-rules";
 import { WALLET_LIVE } from "@/lib/wallet";
-import { academyApiFrom, certificateMin, enterpriseCoursesPrice, enterpriseFrom, logisticsAddonPrice, logisticsTrialDays, planPrice, planRate, pct, breakEven , inventoryAddonPrice, inventoryTrialDays, booksCaps, coversPerDay, nanaResetText, yearlyFreeText, COMMISSION_ROW_LABEL, commissionCell, mergeCells } from "@/lib/pricing";
+import { academyApiFrom, certificateMin, enterpriseCoursesPrice, enterpriseFrom, logisticsAddonPrice, logisticsTrialDays, planPrice, planRate, pct, breakEven , inventoryAddonPrice, inventoryTrialDays, booksCaps, seatPacksConfig, nairaText, coversPerDay, nanaResetText, yearlyFreeText, COMMISSION_ROW_LABEL, commissionCell, mergeCells } from "@/lib/pricing";
 import { loadLivePricing } from "@/lib/pricing-server";
 import { getFanSettings } from "@/lib/fans-server";
 import { FAN_LIVE, tierRangeKobo, type SubTier } from "@/lib/fans";
@@ -57,6 +57,13 @@ function courseRow(t: (typeof TIERS)[number], L: LimitTable): string {
 }
 // No setting holds the certificate minimum yet (docs/COURSES.md, decision 3), so it is written here once.
 const TEAM_HUB_NOTE = "Organisations get the Team hub: duties, SOPs and policies, attendance, reviews, payroll and compliance";
+// Extra team seats as packs (lib/seat-packs.ts), quoted from Admin → Pricing when the page renders.
+const seatPackNote = (tier: string) => {
+  const p = seatPacksConfig();
+  return tier === "business"
+    ? `Need more? Add a pack: 3 seats for ${nairaText(p.smallMonthlyKobo)}, 5 for ${nairaText(p.mediumMonthlyKobo)} or 9 for ${nairaText(p.largeMonthlyKobo)} a month, never a charge per person.`
+    : `Organisations can add 3 seats for ${nairaText(p.smallMonthlyKobo)} a month, which also lets them have a team.`;
+};
 const YOUR_SITE = "Your site: every kit, the Clean, Legacy, Aurora or Maroon look with your colours, your sections, Journals, Shop, Courses and Track, and About and Contact pages.";
 // Giving's charges, like a bank transfer: "₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above" (lib/giving.ts).
 // Event tickets carry the same bands per ticket (lib/tickets.ts).
@@ -191,7 +198,7 @@ const ROWS: Row[] = [
   {
     label: "Team seats",
     href: "/organisations",
-    render: (t) => (!t.canPublish ? "—" : t.tier === "business" ? `4 — the owner plus 3 team members (clerk, rider, supervisor). ${TEAM_HUB_NOTE}` : t.tier === "enterprise" ? `As many as you need, agreed with us. ${TEAM_HUB_NOTE}` : `1 — the owner. ${TEAM_HUB_NOTE}`),
+    render: (t) => (!t.canPublish ? "—" : t.tier === "business" ? `4 — the owner plus 3 team members (clerk, rider, supervisor). ${seatPackNote("business")} ${TEAM_HUB_NOTE}` : t.tier === "enterprise" ? `As many as you need, agreed with us. ${TEAM_HUB_NOTE}` : `1 — the owner. ${seatPackNote(t.tier)} ${TEAM_HUB_NOTE}`),
   },
   {
     label: "Parcel tracking & escrow",

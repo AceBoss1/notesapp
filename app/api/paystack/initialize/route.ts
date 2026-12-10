@@ -57,6 +57,8 @@ import { giftQuantity, giftUplift, isGiftContext, isGiftToKind, upliftedRate } f
 import { CommunityError } from "@/lib/community-server";
 import { MeetingError, meetingCheckout } from "@/lib/meetings-server";
 import { packOf } from "@/lib/event-invites";
+import { canBuy as canBuySeats, isPeriod as isSeatPeriod, packOf as seatPackOf, priceOf as seatPriceOf } from "@/lib/seat-packs";
+import { isOrganisation } from "@/lib/org";
 import { cardChargeKobo } from "@/lib/giving";
 import { ticketCheckout } from "@/lib/tickets-server";
 import { LiveEventError, liveTicketCheckout } from "@/lib/live-tickets-server";
@@ -360,6 +362,29 @@ export async function POST(req: NextRequest) {
       const record: PaymentRecord = {
         reference, kind: "invite_pack", uid: user.uid, email: user.email, amountKobo: amount, status: "pending",
         publisherUid: user.uid, publisherUsername: "", commissionRate: 0, invitePack: { pack: pack.id, sends: pack.sends }, ...(code ? { discount: paymentDiscount(code, full) } : {}), createdAt: new Date().toISOString(),
+      };
+      await savePayment(record);
+      return NextResponse.json({ authorizationUrl: tx.authorization_url, reference, paid: payWith === "wallet" });
+    }
+
+    if (kind === "seat_pack") {
+      // Extra team seats for an organisation, as a pack (lib/seat-packs.ts): a month or a year; the prices are set in Admin → Pricing.
+      const pack = seatPackOf(body.pack);
+      const period = isSeatPeriod(body.period) ? body.period : "monthly";
+      if (!pack) return NextResponse.json({ error: "Choose a seat pack." }, { status: 400 });
+      const me = (await db.doc(`users/${user.uid}`).get()).data();
+      if (!isOrganisation(me as { accountKind?: string })) return NextResponse.json({ error: "Seat packs are for organisation accounts." }, { status: 403 });
+      const ok = canBuySeats(String(me?.accountTier ?? ""), me?.seatPack, pack.id);
+      if (!ok.ok) return NextResponse.json({ error: ok.error }, { status: 409 });
+      const full = seatPriceOf(pack.id, period, currentPricing().seatPacks);
+      const code = await codeFor(NOTESAPP_OWNER, "seat_pack", full);
+      const amount = full - (code?.discountKobo ?? 0);
+      const reference = newReference();
+      const origin = await callbackOrigin(req);
+      const tx = await initTx({ email: user.email, amountKobo: amount, reference, callbackUrl: `${origin}/booking/confirm`, metadata: { kind, uid: user.uid, pack: pack.id, period } });
+      const record: PaymentRecord = {
+        reference, kind: "seat_pack", uid: user.uid, email: user.email, amountKobo: amount, status: "pending",
+        publisherUid: user.uid, publisherUsername: "", commissionRate: 0, seatPack: { pack: pack.id, period, seats: pack.seats }, ...(code ? { discount: paymentDiscount(code, full) } : {}), createdAt: new Date().toISOString(),
       };
       await savePayment(record);
       return NextResponse.json({ authorizationUrl: tx.authorization_url, reference, paid: payWith === "wallet" });

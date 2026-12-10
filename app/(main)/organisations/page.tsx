@@ -5,7 +5,7 @@ import { GOLD_PRICING } from "@/lib/gold";
 import { formatNaira } from "@/lib/booking-time";
 import { getTierConfig } from "@/lib/tiers";
 import PageHero from "@/components/PageHero";
-import { academyApiFrom, enterpriseCoursesPrice, enterpriseFrom, planPrice, planRate, pct } from "@/lib/pricing";
+import { academyApiFrom, enterpriseCoursesPrice, enterpriseFrom, nairaText, planPrice, planRate, pct, seatPacksConfig } from "@/lib/pricing";
 import { loadLivePricing } from "@/lib/pricing-server";
 
 export const metadata: Metadata = {
@@ -121,11 +121,12 @@ export default async function OrganisationsPage() {
 
       <h2 className="mt-12 font-display text-2xl text-ink">Plans and seats</h2>
       <p className="mt-3 text-sm text-slate">
-        Organisations start on Business ({ORG_SEATS.business} seats: the owner plus three team members, counting pending invitations) or Enterprise (seats and commission agreed with us). Team publishing needs one of these plans; if the plan ends, the team can&apos;t publish until it returns, and everything already published stays.{" "}
+        Organisations start on Business ({ORG_SEATS.business} seats: the owner plus three team members, counting pending invitations) or Enterprise (seats and commission agreed with us). Team publishing needs one of these plans; if the plan ends, the team can&apos;t publish until it returns, and everything already published stays.
+        Need more seats? Add a pack, never a charge per person: 3 seats for {nairaText(seatPacksConfig().smallMonthlyKobo)}, 5 for {nairaText(seatPacksConfig().mediumMonthlyKobo)} or 9 for {nairaText(seatPacksConfig().largeMonthlyKobo)} a month (a year costs 10 months), so Business can run 7, 9 or 13 seats. On Free Basic and Pro the 3-seat pack gives you a team of staff and admins too.{" "}
         <Link href="/pricing" className="text-crimson underline">See pricing</Link> · <Link href="/contact" className="text-crimson underline">Talk to us about Enterprise</Link>
       </p>
       <p className="mt-3 text-sm text-slate">
-        The <Link href="/teams" className="text-crimson underline">Team hub</Link> (work board, meetings, money ledger, payroll, staff library and team messages), company finance tools, an investor and partner data room, and advertising on LinkedIn from #NotesApp are being tested by our own team. Once that testing is done, they will be offered as paid add-ons for Business and Enterprise.
+        The <Link href="/teams" className="text-crimson underline">Team hub</Link> (duties, SOPs and policies, attendance, reviews, payroll and compliance) comes with every plan. More for the Team hub (work board, meetings, money ledger, staff library and team messages), company finance tools, an investor and partner data room, and advertising on LinkedIn from #NotesApp are being tested by our own team. Once that testing is done, they will be offered as paid add-ons for Business and Enterprise.
       </p>
     </div>
     </>

@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.220.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Extra team seats for organisations, as packs and never a charge per person: 3, 5 or 9 more seats a month, or a year for 10 months' price. Add one on Organisation → Team. Business can add any of the three, for 7, 9 or 13 seats in all; Free Basic and Pro can add 3 seats, which also gives them a team of staff and admins." },
+      { kind: "added", text: "A seat pack adds the same number of staff seats to the organisation's Business books. Paying again for the same pack adds to its time; a bigger pack starts at once and carries the days left over at their value. When a pack ends nobody is removed, but new invitations wait until the team fits the seats." },
+      { kind: "changed", text: "The pricing, organisations, team hub and help pages now say the Team hub comes with every plan for organisations, with extra seats as packs; the other tools stay paid add-ons after our testing." },
+    ],
+  },
+  {
     version: "v0.219.0",
     bump: "minor",
     date: "2026-12-10",

@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { notifyBell } from "./email";
-import { seatLimit } from "./org";
+import { orgSeatLimit } from "./seat-packs";
 import {
   HubError, canManage, cleanProfile, cleanDoc, ackSummary, ackedCurrent, attendanceId, clockOut, lagosDay, monthTotals, cleanReview, reviewVisible,
   cleanCompliance, nextDue, dueState, daysUntil,
@@ -75,7 +75,7 @@ export async function hubView(db: Firestore, orgUid: string, viewer: string, now
   return {
     role, manage, today, month,
     org: { uid: orgUid, name: String(org.displayName || org.username || ""), tier: String(org.accountTier ?? "basic") },
-    seats: { limit: seatLimit(String(org.accountTier ?? "")), used: people.length },
+    seats: { limit: orgSeatLimit(String(org.accountTier ?? ""), org.seatPack, now.getTime()), used: people.length },
     people,
     profiles: profiles.docs.map((d) => d.data() as HubProfile),
     docs: docList,
