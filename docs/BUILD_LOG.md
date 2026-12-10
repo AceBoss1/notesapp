@@ -3549,3 +3549,12 @@ name and ticking that they accept: the name and time are kept, the application b
 marking Hired by hand (`addHireToTeam`). An offer lapses after its last day to accept (Lagos date). Offers follow the application's 6-month
 clock, except an accepted one, which is kept with the hired application as the record. Tests: `test:jobs` (`offers.test.ts`,
 `offers.emulator.ts`), `test:rules` (`jobOffers` closed).
+
+**Invoices and proformas in Business books (v0.215.0, 10 Dec 2026)** — batch 3 of the "support every claim" work: the pitch lists
+"invoices, receipts, proformas", and a seller's books had only receipts. A new Invoices tab makes proformas (a quote, valid until a date)
+and invoices (the bill, with a due date) for a customer from the seller's items or typed lines, with a note. Sending numbers them (INV-0001,
+PF-0001; drafts have none) and gives the customer a link at `/bill/<code>` (PDF, QR, WhatsApp or email). Sending an invoice books it as a
+sale on credit through `recordSale`, once (clientId `inv_<id>`), so Money owed, reminders, statements and Pay now carry it with no new
+paths; Part paid and Paid come from that sale. A proforma becomes a draft invoice in one tap. Void works on a sent document (an invoice's
+sale is voided with it, not once part is paid). Owners, admins and managers only. Details: docs/BUSINESS-BOOKS.md §11. Tests: `test:books`,
+`test:books-server`, `test:rules`.
