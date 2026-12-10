@@ -865,6 +865,20 @@
       ]
     },
     {
+      "collectionGroup": "dramaSeries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "publishedAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "cubeVideos",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1335,6 +1349,12 @@
     },
     {
       "collectionGroup": "contentPasses",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dramaUploads",
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []

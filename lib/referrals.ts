@@ -15,14 +15,15 @@ export const MIN_CASH_KOBO = 2_000 * 100;
 export const CREDIT_BONUS = 0.1;
 export const MAX_AFFILIATE_PERCENT = 50;
 // How long an earning waits before it can be taken: long enough for the payment to clear and the refund window to pass.
-export const HOLD_DAYS = { plan: 7, digital: 7, course: 7, store: 14 } as const;
+export const HOLD_DAYS = { plan: 7, digital: 7, course: 7, store: 14, drama: 7 } as const;
 // A card check for a free first month: charged, then given back once the card is saved for the plan.
 export const CARD_CHECK_KOBO = 100 * 100;
 // Admin alerts: a referrer whose earnings this week pass ALERT_MIN_KOBO and are ALERT_FACTOR times their usual week.
 export const ALERT_MIN_KOBO = 50_000 * 100;
 export const ALERT_FACTOR = 3;
 
-export type EarningSource = "plan" | "store" | "digital" | "course";
+// drama: a share of what a NotesDrama creator you invited earns from paid unlocks (lib/drama-unlock.ts).
+export type EarningSource = "plan" | "store" | "digital" | "course" | "drama";
 export type EarningStatus = "held" | "withdrawn" | "reversed";
 export type Earning = {
   id: string; // plan_<reference> or prod_<reference>

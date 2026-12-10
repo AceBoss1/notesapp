@@ -521,7 +521,7 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
   const vref = db.doc(`mediaPosts/${id}/views/${viewer.uid}`);
   const fresh = await db.runTransaction(async (t) => {
     if ((await t.get(vref)).exists) return false;
-    t.set(vref, { uid: viewer.uid, at: new Date().toISOString() });
+    t.set(vref, { uid: viewer.uid, at: now.toISOString() });
     t.update(db.doc(`mediaPosts/${id}`), { viewCount: FieldValue.increment(1) });
     return true;
   });

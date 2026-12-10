@@ -48,7 +48,7 @@ const people = [{ uid: "u_boss", name: "Boss", email: "" }, { uid: "u_ada", name
   const today = lagosDate(), monthOn = addMonths(today, 1);
   const { id: m } = await createItem(db, "u_boss", { title: "Monthly check", ownerUids: ["u_boss"], due: today, repeat: "monthly" });
   await db.doc(`teamItems/${m}`).update({ remindedDays: [3, 1, 0] });
-  const r = await updateItem(db, m, { status: "done" }, "u_boss");
+  const r = await updateItem(db, m, { status: "done" }, "u_boss", new Date("2026-11-10T09:00:00Z")); // done in November, before the next date
   const after = (await db.doc(`teamItems/${m}`).get()).data()!;
   assert.equal(after.status, "todo"); assert.equal(after.due, monthOn); assert.deepEqual(after.remindedDays, []); assert.ok(after.lastDoneAt); assert.equal(after.doneAt, "");
   assert.equal(r.rolledTo, monthOn);

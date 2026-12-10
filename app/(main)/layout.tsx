@@ -78,7 +78,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
     { href: "/explore", label: "Explore" }, { href: "/trending", label: "Trending" },
   ] },
   { title: "For you", items: [
-    { href: "/nana", label: "Nana AI" }, { href: "/nana-studio", label: "Nana AI portrait studio" }, { href: "/nana-jobs", label: "Nana Jobs" },
+    { href: "/nana", label: "Nana AI" }, { href: "/nana-studio", label: "Nana AI portrait studio" }, { href: "/drama", label: "NotesDrama" }, { href: "/nana-jobs", label: "Nana Jobs" },
     { href: "/my-cycle", label: "My Cycle" }, { href: "/my-calendar", label: "My Calendar" }, { href: "/tickets", label: "My tickets" },
     { href: "/giving", label: "My giving" }, { href: "/profile/coupons", label: "My coupons" }, { href: "/track", label: "Track a Parcel" },
     { href: "/certificates", label: "Check a certificate" }, { href: "/saved", label: "Saved" },

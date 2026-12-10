@@ -26,14 +26,15 @@ import ReplayShelf from "@/components/replays/ReplayShelf";
 import JobsTab from "@/components/jobs/JobsTab";
 import ExploreCube from "@/components/explore/ExploreCube";
 import { LiveNowStrip } from "@/components/lives/ProfileLive";
+import { AppsStrip, DramaTab, LivesTab, SoundsTab } from "@/components/explore/ExploreNew";
 
 // Explore (/explore, Moda redesign): what used to be the Topics, People and Channels tabs of Journals, now that Journals is the feed,
 // plus Market and Academy: the most looked-at items and courses this week, searchable here, with a way into each. Events: every public,
 // upcoming event (not members-only, not from an invite-only community), soonest first (GET /api/events?explore=1).
-type Tab = "topics" | "people" | "channels" | "communities" | "events" | "replays" | "cube" | "market" | "academy" | "jobs";
+type Tab = "topics" | "people" | "channels" | "communities" | "events" | "lives" | "drama" | "sounds" | "replays" | "cube" | "market" | "academy" | "jobs";
 type CommunityRow = { id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; joinMode: string };
 const TABS: { id: Tab; label: string }[] = [
-  { id: "topics", label: "Topics" }, { id: "people", label: "People" }, { id: "channels", label: "Channels" }, { id: "communities", label: "Communities" }, { id: "events", label: "Events" }, { id: "replays", label: "Replays" }, { id: "cube", label: "NotesCube" }, { id: "market", label: "Market" }, { id: "academy", label: "Academy" }, { id: "jobs", label: "Jobs" },
+  { id: "topics", label: "Topics" }, { id: "people", label: "People" }, { id: "channels", label: "Channels" }, { id: "communities", label: "Communities" }, { id: "events", label: "Events" }, { id: "lives", label: "Lives" }, { id: "drama", label: "Drama" }, { id: "sounds", label: "Sounds" }, { id: "replays", label: "Replays" }, { id: "cube", label: "NotesCube" }, { id: "market", label: "Market" }, { id: "academy", label: "Academy" }, { id: "jobs", label: "Jobs" },
 ];
 const SHOW = 24;
 
@@ -100,11 +101,12 @@ export default function ExplorePageClient() {
     <div className="px-4 py-6 lg:px-0">
       <h1 className="font-display text-4xl text-ink">Explore</h1>
       <LiveNowStrip className="mt-4" />
-      <p className="mt-1 text-sm text-slate">Topics, people, channels, communities, events, things to buy, courses and jobs on #NotesApp.</p>
+      <p className="mt-1 text-sm text-slate">Topics, people, channels, communities, events, lives, drama, sounds, things to buy, courses and jobs on #NotesApp.</p>
+      <AppsStrip className="mt-5" />
       <TopGiftedShelf className="mt-5" />
       <label className="relative mt-4 block max-w-md">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "jobs" ? "Find jobs, organisations and cities" : tab === "market" ? "Find products and stores" : tab === "academy" ? "Find courses and teachers" : tab === "communities" ? "Find communities" : tab === "events" ? "Find events, cities and hosts" : tab === "cube" ? "Find NotesCube videos and channels" : "Find people and channels"} aria-label="Search Explore"
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "jobs" ? "Find jobs, organisations and cities" : tab === "market" ? "Find products and stores" : tab === "academy" ? "Find courses and teachers" : tab === "communities" ? "Find communities" : tab === "events" ? "Find events, cities and hosts" : tab === "lives" ? "Find lives and hosts" : tab === "drama" ? "Find series, genres and creators" : tab === "sounds" ? "Find songs and artists" : tab === "cube" ? "Find NotesCube videos and channels" : "Find people and channels"} aria-label="Search Explore"
         className="w-full rounded-full border border-rule bg-card py-2.5 pl-11 pr-5 text-sm outline-none focus:border-crimson" />
       </label>
       <TabsMore className="mt-5" label="Explore" browse="Browse" tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} active={tab} onSelect={(id) => setTab(id as typeof tab)} />
@@ -152,6 +154,9 @@ export default function ExplorePageClient() {
                   : <p className="py-10 text-center text-sm text-slate">{q ? "No events match that search." : <>No upcoming events yet. <Link href="/events" className="font-semibold text-crimson">Add one</Link>.</>}</p>}
               </Shelf>
             )}
+            {tab === "lives" && <LivesTab q={q} />}
+            {tab === "drama" && <DramaTab q={q} />}
+            {tab === "sounds" && <SoundsTab q={q} />}
             {tab === "replays" && (
               <Shelf title="Replays" why={<>Recorded lives their hosts chose to publish, newest first. <Link href="/trending?tab=replays" className="font-semibold text-crimson">Trending replays →</Link></>}>
                 <ReplayShelf sort="new" q={query} />
