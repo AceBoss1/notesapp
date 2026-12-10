@@ -284,7 +284,7 @@ export default async function RoadmapPage() {
           <div>
             <p className="font-ui text-sm font-bold text-ink">✓ Live today</p>
             <ul className="mt-3 space-y-2 text-sm text-slate">
-              <li>Journals — real published notes, with a rich-text composer, up to 3 topics each and your own hashtags</li>
+              <li>Journals — real published notes, with a rich-text composer, up to 3 topics each and your own hashtags, and Publish later to schedule one for a day and time</li>
               <li>The journal feed: For you (your <Link href="/interests" className="text-crimson underline">interests</Link> first), Following, Latest and Top · 7d, with Most read and Who to follow; <Link href="/explore" className="text-crimson underline">Explore</Link> for topics, people and channels, with Market and Academy tabs; and <Link href="/saved" className="text-crimson underline">Saved</Link> for journals, store items, courses and messages kept from chats</li>
               <li>A new look on phones: one light header, and a tab bar along the bottom (Feed, Explore, Market, Academy, Messages, Profile); profiles with Notes, Store and Courses tabs and Follow, Book a session, Conversation and Gift me</li>
               <li><Link href="/shop" className="text-crimson underline">Notes Market</Link>: every #NotesApp store in one place, For you first, then the most viewed and the newest</li>

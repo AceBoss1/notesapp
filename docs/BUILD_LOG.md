@@ -3558,3 +3558,12 @@ sale on credit through `recordSale`, once (clientId `inv_<id>`), so Money owed, 
 paths; Part paid and Paid come from that sale. A proforma becomes a draft invoice in one tap. Void works on a sent document (an invoice's
 sale is voided with it, not once part is paid). Owners, admins and managers only. Details: docs/BUSINESS-BOOKS.md §11. Tests: `test:books`,
 `test:books-server`, `test:rules`.
+
+**Scheduled journals (v0.216.0, 10 Dec 2026)** — batch 4 of the "support every claim" work: the pitch says "planning your journals", and
+the editor could only publish now or keep a draft. The Status menu gains **Publish later** with a day and time (5 minutes to a year ahead,
+`cleanPublishAt`). The journal is saved as a draft with `publishAt`; the reminders cron calls `publishScheduledNotes`, which claims each due
+draft in a transaction (`publishingAt`, so two runs never publish twice), runs `gateJournal` as the writer (an org post's team member), and
+publishes it with the date set to the run's time, then the followers' bell (`notifyNewPostServer`, which already sends once), @mentions
+and the `post.published` webhook, and a bell to the writer. A post the check stops stays a draft with `scheduleError` and its time cleared;
+a checker that can't answer leaves it for the next run. Write lists "Scheduled for" with the Lagos time. No rules change. Tests:
+`test:scheduled-posts`, `test:scheduled-posts-server`.

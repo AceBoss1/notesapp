@@ -518,6 +518,8 @@ Once you have a publishing account (Free Basic or above), write from [Write](/wr
 
 You can add one video per post (MP4 or WebM, up to ${VIDEO_MAX_SECONDS / 60} minutes), played in our own player. How many videos you can upload a week depends on your plan.
 
+**Publish later:** set **Status** to **Publish later**, choose the day and time and tap **Schedule**. The journal stays a draft (only you see it) and is published within about 15 minutes of that time, dated that day, after the same content check as publishing now; your followers and anyone you @mention are told then, and you get a bell when it's out. On [Write](/write) it shows "Scheduled for" and the time. To change it, open it and pick another time, choose **Published** to publish it now, or **Draft** to cancel the schedule. If the check stops it, it stays a draft and you're told why.
+
 Pick up to 3 topics for each journal (and add your own hashtags), so readers who chose those topics see it first in their feed and their weekly digest; see [Choosing your interests and topics](/help/interests-and-topics).
 
 **Share to Journals:** on a journal, a course, a shop item, a service, a public event, a certificate, a coupon or a public community post, tap **Share** and choose **Share to Journals**. A new draft opens with it quoted at the top: its title as a link, its cover and "Shared from @name", crediting whoever made it. Add a title and your thoughts, then save the draft or publish it when you're ready: nothing is published for you. You need a publishing account to write, and to be signed in (visitors are asked to sign in and come back to finish).
