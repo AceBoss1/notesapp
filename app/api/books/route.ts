@@ -17,6 +17,7 @@ import { cashierHome, catalogFor, inviteStaff, keepers, removeStaff, revokeInvit
 import { nanaEntries } from "@/lib/books-nana-server";
 import { syncOutbox } from "@/lib/books-sync-server";
 import { firstValue } from "@/lib/growth-server";
+import { addCustomerNote, addMemberAsCustomer, customerDetail, customersView, deleteCustomerNote, setCustomerTags } from "@/lib/books-crm-server";
 import { convertProforma, deleteInvoice, invoicesView, saveInvoice, sendInvoice, shareInvoice, voidInvoice } from "@/lib/books-invoices-server";
 
 // Business books (lib/books-server.ts). Only the seller, an organisation's admins and the staff the seller invited may read or write a
@@ -35,7 +36,7 @@ const period = (v: string | null) => (v === "week" || v === "month" ? v : "day")
 const need = (c: Ctx, act: BooksAct) => { if (!can(c.role, act)) throw new BooksError(403, roleRefusal(c.role), "role"); };
 
 // GET ?view=home | pnl&period=day|week|month&back=n | entries&kind=sale|expense|all&period=&back=[&by=uid] | owed | customers | catalog | imports
-//     | export[&from&to] | staff | keepers | invoices
+//     | export[&from&to] | staff | keepers | invoices | crm | customer&key=p:<partyId>|m:<uid>
 //     | template&kind=stock|sales|expenses|customers ; ?photo=<entryId>&i=<n> → a short-lived link to one receipt photo.
 export async function GET(req: NextRequest) {
   try {
@@ -89,6 +90,8 @@ export async function GET(req: NextRequest) {
     if (view === "export") { need(c, "export"); return NextResponse.json({ files: await exportAll(c, sp.get("from") ?? undefined, sp.get("to") ?? undefined) }, noStore); }
     if (view === "staff") { need(c, "staff"); return NextResponse.json({ ...(await staffView(c)), keepers: await keepers(c) }, noStore); }
     if (view === "invoices") { need(c, "invoices"); return NextResponse.json(await invoicesView(c), noStore); }
+    if (view === "crm") { need(c, "crm"); return NextResponse.json(await customersView(c), noStore); }
+    if (view === "customer") { need(c, "crm"); return NextResponse.json(await customerDetail(c, sp.get("key")), noStore); }
     if (view === "keepers") { need(c, "sales"); return NextResponse.json({ keepers: await keepers(c) }, noStore); }
     return NextResponse.json({ error: "Unknown view." }, { status: 400 });
   } catch (err) {
@@ -110,6 +113,7 @@ export async function GET(req: NextRequest) {
 //   invoiceSave { id?, kind: invoice|proforma, partyId | party { name, phone?, username? }, lines: [{ ref?, title, qty, unitKobo }], dueOn | validUntil, note? }
 //   invoiceDelete { id } (drafts) | invoiceSend { id } | invoiceShare { id, channel: email|whatsapp, phone? } | invoiceConvert { id } | invoiceVoid { id, reason }
 //     (lib/books-invoices-server.ts: sending an invoice books it as a sale on credit)
+//   crmTags { key, tags } | crmNote { key, text } | crmNoteDelete { key, noteId } | crmAdd { key }   (customers: lib/books-crm-server.ts; key p:<partyId> | m:<uid>)
 //   staffInvite { identifier, role } | staffRevoke { inviteId } | staffRole { uid, role } | staffRemove { uid }   (the owner and admins)
 export async function POST(req: NextRequest) {
   try {
@@ -127,6 +131,7 @@ export async function POST(req: NextRequest) {
       remind: "remind", receipt: "receipt", settings: "settings", photoStart: "photo", photoAttach: "photo", importPlan: "import", importApply: "import", importUndo: "import",
       nana: "nana", sync: "sync", staffInvite: "staff", staffRevoke: "staff", staffRole: "staff", staffRemove: "staff",
       invoiceSave: "invoices", invoiceDelete: "invoices", invoiceSend: "invoices", invoiceShare: "invoices", invoiceConvert: "invoices", invoiceVoid: "invoices",
+      crmTags: "crm", crmNote: "crm", crmNoteDelete: "crm", crmAdd: "crm",
     };
     if (ACT[b.action]) need(c, ACT[b.action]);
     switch (b.action) {
@@ -172,6 +177,10 @@ export async function POST(req: NextRequest) {
       }
       case "invoiceConvert": return NextResponse.json({ invoice: await convertProforma(c, String(b.id ?? "")) });
       case "invoiceVoid": return NextResponse.json({ invoice: await voidInvoice(c, String(b.id ?? ""), b.reason) });
+      case "crmTags": return NextResponse.json(await setCustomerTags(c, b.key, b.tags));
+      case "crmNote": return NextResponse.json(await addCustomerNote(c, b.key, b.text));
+      case "crmNoteDelete": return NextResponse.json(await deleteCustomerNote(c, b.key, b.noteId));
+      case "crmAdd": return NextResponse.json(await addMemberAsCustomer(c, b.key));
       case "settings": return NextResponse.json({ settings: await saveSettings(c, b) });
       case "photoStart":
         if (!privateFilesConfigured()) throw new BooksError(503, "Receipt photos need file storage, which isn't set up yet. The expense is saved without them.");

@@ -3567,3 +3567,9 @@ publishes it with the date set to the run's time, then the followers' bell (`not
 and the `post.published` webhook, and a bell to the writer. A post the check stops stays a draft with `scheduleError` and its time cleared;
 a checker that can't answer leaves it for the next run. Write lists "Scheduled for" with the Lagos time. No rules change. Tests:
 `test:scheduled-posts`, `test:scheduled-posts-server`.
+
+**Customers in Business books (v0.217.0, 10 Dec 2026)** — batch 4b of the "support every claim" work ("setting up ... customer
+relationships"). A Customers tab joins books customers, store buyers and session clients into one list with spent, visits, last visit,
+owed, tags and private notes (`bookCrm`), one page per customer with their whole history, "Not seen lately" for lapsed regulars, a CSV,
+and Add to my books customers for a member who bought online. A sale paid in full can now name its customer. Owners, admins and
+managers. Details: docs/BUSINESS-BOOKS.md §12. Tests: `test:books`, `test:books-server`, `test:rules`.
