@@ -81,6 +81,7 @@ export default function TeamPage() {
         Admins can also edit and delete the organisation&apos;s posts and invite writers; only the owner adds admins.
         Staff are on the team without publishing: someone you hire who doesn&apos;t write for your channel. Give each person only what their job
         needs with the switches beside their name. People you mark Hired on <Link href="/profile/jobs" className="text-crimson underline">Your jobs</Link> are invited here as staff.
+        Duties, SOPs and policies, attendance, reviews and compliance are in the <Link href="/organisation/hub" className="text-crimson underline">Team hub</Link>.
       </p>
       {orgs.length > 0 && (
         <label className="mt-4 block text-xs text-slate">Organisation

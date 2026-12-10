@@ -56,7 +56,7 @@ function courseRow(t: (typeof TIERS)[number], L: LimitTable): string {
   return `${kinds}; ${caps.join(", ")}${extra}`;
 }
 // No setting holds the certificate minimum yet (docs/COURSES.md, decision 3), so it is written here once.
-const TEAM_HUB_NOTE = "The Team hub and team messages are coming as a paid add-on for Business and Enterprise after our internal testing";
+const TEAM_HUB_NOTE = "Organisations get the Team hub: duties, SOPs and policies, attendance, reviews and compliance";
 const YOUR_SITE = "Your site: every kit, the Clean, Legacy, Aurora or Maroon look with your colours, your sections, Journals, Shop, Courses and Track, and About and Contact pages.";
 // Giving's charges, like a bank transfer: "₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above" (lib/giving.ts).
 // Event tickets carry the same bands per ticket (lib/tickets.ts).
@@ -191,7 +191,7 @@ const ROWS: Row[] = [
   {
     label: "Team seats",
     href: "/organisations",
-    render: (t) => (!t.canPublish ? "—" : t.tier === "business" ? `4 — the owner plus 3 team members (clerk, rider, supervisor). ${TEAM_HUB_NOTE}` : t.tier === "enterprise" ? `As many as you need, agreed with us. ${TEAM_HUB_NOTE}` : "1 — the owner"),
+    render: (t) => (!t.canPublish ? "—" : t.tier === "business" ? `4 — the owner plus 3 team members (clerk, rider, supervisor). ${TEAM_HUB_NOTE}` : t.tier === "enterprise" ? `As many as you need, agreed with us. ${TEAM_HUB_NOTE}` : `1 — the owner. ${TEAM_HUB_NOTE}`),
   },
   {
     label: "Parcel tracking & escrow",

@@ -50,6 +50,7 @@ import { liveDeps as nanaJobsDeps } from "@/lib/nana-jobs-api";
 import { withReturn } from "@/lib/growth";
 import { calendarBells, weekAheadEmails } from "@/lib/my-calendar-server";
 import { plannerBells } from "@/lib/planner-server";
+import { complianceReminders } from "@/lib/org-hub-server";
 
 // Run every ~15 minutes by an external scheduler with
 //   Authorization: Bearer $CRON_SECRET
@@ -140,6 +141,7 @@ async function run() {
   await job("liftExpiredSuspensions", () => liftExpiredSuspensions(db));
   await job("contentRechecks", () => recheckQueued(db)); // AI content checks: posts published while the checker couldn't answer
   await job("scheduledPosts", async () => { const r = await publishScheduledNotes(db); return r.published + r.stopped; }); // "Publish later" journals that are due (lib/scheduled-posts-server.ts)
+  await job("orgCompliance", () => complianceReminders(db)); // Team hub compliance items 7 days away or overdue (lib/org-hub-server.ts)
   await job("reportsDigest", async () => ((await sendReportsDigest(db)) ? 1 : 0));
   // From 07:00 Lagos time, once a day: the team's morning summary (their day, decisions, blockers, queues, milestones, meetings).
   await job("teamMorningSummary", () => sendMorningSummaries(db));

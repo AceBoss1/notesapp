@@ -3,10 +3,19 @@ import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 
 export const metadata: Metadata = {
-  title: "Team hub and team messaging",
+  title: "Team hub for organisations",
   description:
-    "A paid add-on for Business and Enterprise after our internal testing: a shared workspace for your team with a work board, meetings, a money ledger, payroll, a staff library and team messages. Our own team is testing it now.",
+    "Included in every plan for organisations, on your plan's seats: each person's duties, your SOPs and policies with who has read them, attendance, performance reviews and a compliance list with reminders.",
 };
+
+const LIVE = [
+  { title: "Responsibilities", body: "Each person's job title, their duties and who they report to, written down where the whole team can see them." },
+  { title: "SOPs and policies", body: "Write how a task is done and the rules you keep. Everyone reads and acknowledges them, and reads them again when you change the wording. You see who hasn't yet." },
+  { title: "Attendance", body: "Clock in and clock out each day, with a note. You see who is in today and each person's days and hours for the month." },
+  { title: "Performance reviews", body: "Rate each goal from 1 to 5 and write a summary. Share it when it's ready; the person reads it, acknowledges it and can reply." },
+  { title: "Compliance", body: "Filings and renewals with a date, such as the CAC annual return or a remittance, that can repeat every month, quarter or year. The owner and the person looking after it get a bell a week before and if it's late." },
+  { title: "Permissions", body: "The owner and admins run the hub. Everyone else sees the team, the SOPs and policies, and only their own attendance and reviews. Publishing, the store, HR and Business books are switched on person by person on Team." },
+];
 
 const INSIDE = [
   { title: "A work board", body: "Every task in one place: what is moving, what is stuck, and what is waiting on a decision. A plan for today and for the week, with the overdue work first." },
@@ -23,21 +32,30 @@ const INSIDE = [
 export default function TeamsPage() {
   return (
     <>
-      <PageHero eyebrow="Paid add-on · Business and Enterprise · After internal testing" title={<>Team hub and team messaging</>}>
-        <p>A shared workspace for the people who run your channel with you: who is doing what, what needs a decision, and a place to talk about it, all next to the journals, bookings and store you already run on #NotesApp.</p>
+      <PageHero eyebrow="Every plan for organisations · On your plan's seats" title={<>Team hub for organisations</>}>
+        <p>Who does what, how it's done, who came in today, how each person is doing and what your organisation must file next, all next to the journals, bookings, store and books you already run on #NotesApp.</p>
       </PageHero>
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
 
-      <section className="card mt-10 p-7" aria-labelledby="status">
-        <h2 id="status" className="font-display text-2xl text-ink">Where it stands</h2>
+      <section className="mt-2" aria-labelledby="live">
+        <h2 id="live" className="font-display text-2xl text-ink">What you get today</h2>
         <p className="mt-2 text-sm text-slate">
-          Our own team is using it now, every day, to run #NotesApp. We want to find what gets in the way before anyone else relies on it. Once our internal testing is done, it will be offered as a <strong className="text-ink">paid add-on for Business and Enterprise</strong>. There is no price or date yet. Nothing on this page can be switched on today, and what you get may change a little from what we use ourselves.
+          It comes with every plan for organisations, with no charge per person, on the seats your plan has: the owner alone on Free Basic and Pro, four on
+          Business (the owner and three team members) and as many as you agree with us on Enterprise. Open it from <Link href="/organisation/hub" className="text-crimson underline underline-offset-2">Organisation → Team hub</Link>.
         </p>
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {LIVE.map((i) => (
+            <div key={i.title} className="card p-6">
+              <p className="font-ui text-base font-bold text-ink">{i.title}</p>
+              <p className="mt-2 text-sm text-slate">{i.body}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="mt-12" aria-labelledby="inside">
-        <h2 id="inside" className="font-display text-2xl text-ink">What is in it</h2>
-        <p className="mt-2 text-sm text-slate">This is what our team uses today. The version for your team will be shaped by what we learn.</p>
+        <h2 id="inside" className="font-display text-2xl text-ink">Still coming</h2>
+        <p className="mt-2 text-sm text-slate">Our own team runs #NotesApp on a fuller version of the hub. These parts come to organisations next, payroll first; until then they are for our staff only.</p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {INSIDE.map((i) => (
             <div key={i.title} className="card p-6">
@@ -49,17 +67,17 @@ export default function TeamsPage() {
       </section>
 
       <section className="mt-12" aria-labelledby="who">
-        <h2 id="who" className="font-display text-2xl text-ink">Who will get it</h2>
+        <h2 id="who" className="font-display text-2xl text-ink">Seats and what's next</h2>
         <p className="mt-2 text-sm text-slate">
-          Business and Enterprise accounts that add it, for their team seats: four on Business (the owner and three team members), and as many as you need on Enterprise. Group chats, which anyone on #NotesApp can start, are already live, and team messaging builds on them.
+          Need more people than your plan's seats? Extra seats are coming as an optional add-on, priced per pack and never per person. Group chats, which anyone on #NotesApp can start, are already live, and team messaging builds on them.
         </p>
         <p className="mt-3 text-sm text-slate">
-          Coming the same way, as paid add-ons for Business and Enterprise after internal testing: company finance tools (runway, acquisition cost, burn and revenue analytics, a cap table with vesting), an investor and partner data room, and advertising on LinkedIn from #NotesApp. See the <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link>.
+          Coming as paid add-ons for Business and Enterprise after internal testing: company finance tools (runway, acquisition cost, burn and revenue analytics, a cap table with vesting), an investor and partner data room, and advertising on LinkedIn from #NotesApp. See the <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link>.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/pricing" className="btn-primary">See plans and team seats</Link>
           <Link href="/roadmap" className="btn-ghost">Back to the roadmap</Link>
-          <Link href="/contact" className="btn-ghost">Ask to hear first</Link>
+          <Link href="/organisation/hub" className="btn-ghost">Open the Team hub</Link>
         </div>
       </section>
     </div>

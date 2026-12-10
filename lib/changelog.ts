@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.218.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "The Team hub for organisations, at Organisation → Team hub, on every plan and the seats your plan has: each person's job title, duties and who they report to; your SOPs and policies, which everyone reads and acknowledges (and reads again when you change the wording); clock in and clock out with a monthly register; performance reviews you draft, share and the person acknowledges with a reply; and a compliance list of filings and renewals with due dates that repeat." },
+      { kind: "added", text: "Compliance reminders: the owner and the person looking after an item get a bell a week before it's due and again if it's late. Marking a repeating item done moves it to its next date." },
+      { kind: "changed", text: "Who sees what: the owner and admins manage the hub. Everyone else on the team sees the people list and the SOPs and policies, and only their own attendance and the reviews shared with them." },
+    ],
+  },
+  {
     version: "v0.217.0",
     bump: "minor",
     date: "2026-12-10",
