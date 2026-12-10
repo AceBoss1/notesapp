@@ -76,7 +76,7 @@ switched on yet.
 
 | Time | On screen | Say (in your own words; this is the shape) |
 |---|---|---|
-| 0:00–0:20 | Face, full screen | "I'm Emmanuel Adams, founder of NotesApp, building from Nigeria. With me are Emmanuela Emmanuel, our Chief Legal Officer; Ifenyinwa Akujobi, Chief Compliance Officer; and Ezurukam Ijeoma Pearl, who runs our community." (A two-second clip or photo of each co-founder, if they can.) |
+| 0:00–0:20 | Face, full screen | "I'm Emmanuel Adams, founder of NotesApp, building from Nigeria. With me are Emmanuela Emmanuel, our Chief Legal Officer; Ifeyinwa Akujobi, Chief Compliance Officer; and Ezurukam Ijeoma Pearl, who runs our community." (A two-second clip or photo of each co-founder, if they can.) |
 | 0:20–0:45 | Face, or a phone showing WhatsApp, a booking link and a bank-transfer screenshot | "A tutor in Abuja, a hair stylist in Lagos, a coach in Nairobi: they earn from what they know, but they run it across WhatsApp, a booking link, a blog and bank transfers. They lose bookings and trust in the gaps, and global tools want dollars and cards." |
 | 0:45–1:05 | naapp.tech home, then a member's public profile | "NotesApp is one home for all of it. This is a member's page on naapp.tech: what they write, what they sell, and when you can book them." |
 | 1:05–1:30 | Book a session: pick a time, pay in naira (test mode, or a real ₦ payment) | "A client books and pays in naira in under a minute. The money is held until the session happens, then paid out to the member's bank." |

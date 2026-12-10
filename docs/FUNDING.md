@@ -405,7 +405,7 @@ layer so outside AI assistants can work on a member's account with permission. K
 2,150+ WAEC and NECO practice questions in 18 subjects; Special Recognition at the Build With NKENNEAi Hackathon (October 2026).
 
 **Team:** Emmanuel Adams, co-founder, CEO and CTO (Adams Consults), built the whole platform; Emmanuela Emmanuel, co-founder and
-Chief Legal Officer; Ifenyinwa Akujobi, co-founder and Chief Compliance Officer; Ezurukam Ijeoma Pearl, co-founder and Head of Customer Service and
+Chief Legal Officer; Ifeyinwa Akujobi, co-founder and Chief Compliance Officer; Ezurukam Ijeoma Pearl, co-founder and Head of Customer Service and
 Community. `[background]`
 
 **Funding so far:** bootstrapped; no institutional money. Startup perks from Claude for Startups, Moda and Granola (credits).
@@ -754,7 +754,7 @@ at the Build With NKENNEAi Hackathon (October 2026) for our Kiswahili translatio
 badges (recurring); boosts and adverts; paid add-ons for businesses (team hub, finance tools). `[Revenue split from the books.]`
 
 **Team:** Emmanuel Adams, founder, CEO and CTO (built the platform end to end; runs Adams Consults), with
-Emmanuela Emmanuel, co-founder and Chief Legal Officer, Ifenyinwa Akujobi, co-founder and Chief Compliance Officer, Ezurukam Ijeoma Pearl,
+Emmanuela Emmanuel, co-founder and Chief Legal Officer, Ifeyinwa Akujobi, co-founder and Chief Compliance Officer, Ezurukam Ijeoma Pearl,
 co-founder and Head of Customer Service and Community, and staff across Nigeria.
 
 **Funding:** bootstrapped; no institutional money yet (perks and credits only). Raising a pre-seed round `[amount, if the owner wants
@@ -965,7 +965,7 @@ the export or a screenshot with the date as evidence, and use the figure for the
 ready for change break through limiting beliefs, unlock their potential and turn their passion into profit, through coaching and
 courses (on NotesApp as @emmanuela, Gold-verified, and @lwb). She owns our legal work: the company, contracts, our Terms and
 privacy and data protection.
-**Emmanuel Adams**, co-founder, CEO and CTO, built the platform end to end. **Ifenyinwa Akujobi**, co-founder and Chief Compliance Officer: payments and
+**Emmanuel Adams**, co-founder, CEO and CTO, built the platform end to end. **Ifeyinwa Akujobi**, co-founder and Chief Compliance Officer: payments and
 the Central Bank of Nigeria's rules, know-your-customer checks on sellers and organisations, and the licensed partners we work with.
 **Ezurukam Ijeoma Pearl**, co-founder and Head of Customer Service and Community: the first voice our members hear, and the one
 who runs our communities.
@@ -1024,7 +1024,7 @@ seamless experience. More time for the work that truly matters: transformation."
 
 **Why she leads this application:** she is the founder whose own business showed us the problem (above), and as Chief Legal
 Officer she keeps a platform that holds members' money and data trustworthy: our Terms, payouts held until delivery, and every
-member's right to export or delete their data. With Ifenyinwa on compliance (licensed payment partners only, and our crypto rules
+member's right to export or delete their data. With Ifeyinwa on compliance (licensed payment partners only, and our crypto rules
 after the CBN's November 2026 framework), women who build on NotesApp can trust it with their income.
 
 **In her words (Emmanuela Emmanuel, 8 November 2026):**
@@ -1799,7 +1799,7 @@ speech work.
 **Business model:** ₦1,000 per exam for 12 months; schools by the term (the pilot is free); Notes Academy commission on paid courses.
 
 **Team:** Emmanuel Adams (founder and CEO; built the platform end to end; CTO at Aider); Emmanuela Emmanuel (co-founder, Chief Legal
-Officer: child safety and content rules); Ifenyinwa Akujobi (co-founder, Chief Compliance Officer); Ezurukam Ijeoma Pearl (co-founder,
+Officer: child safety and content rules); Ifeyinwa Akujobi (co-founder, Chief Compliance Officer); Ezurukam Ijeoma Pearl (co-founder,
 Head of Customer Service and Community); reviewers who check every question. Full time: `[who]`.
 
 **What you want from the incubation:** school partnerships and a measured pilot (practice time and score gains) in `[n]` schools,
