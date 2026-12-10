@@ -929,6 +929,13 @@ service cloud.firestore {
     match /bookInvoices/{id} { allow read, write: if false; }
     // Customers in Business books: the seller's tags and private notes on a customer (lib/books-crm-server.ts). Server-only.
     match /bookCrm/{id} { allow read, write: if false; }
+    // The Team hub for organisations (lib/org-hub-server.ts): duties, SOPs and policies, attendance, reviews and compliance. Server-only, so
+    // a member can't clock someone else in, read another person's review or acknowledge a policy for them; /api/org/hub checks the role.
+    match /orgHubProfiles/{id} { allow read, write: if false; }
+    match /orgHubDocs/{id} { allow read, write: if false; }
+    match /orgHubAttendance/{id} { allow read, write: if false; }
+    match /orgHubReviews/{id} { allow read, write: if false; }
+    match /orgHubCompliance/{id} { allow read, write: if false; }
     // Staff on a seller's books (lib/books-staff-server.ts): cashiers and managers, and the invitations to them. Server-only, so nobody can
     // give themselves a role from the browser; every Books API action checks the role on the server (lib/books.ts can).
     match /bookStaff/{id} { allow read, write: if false; }

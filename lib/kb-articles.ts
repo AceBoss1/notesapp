@@ -1656,6 +1656,20 @@ Companies, NGOs, churches, schools and clubs can run a verified channel. Sign up
 Already have a personal account? You do not need a new one: open [Make an organisation](/organisation), enter the CAC number, and the same account (with its username, posts and followers) becomes an organisation. If the account is more than a day old, an admin approves the change first.
 
 You can invite writers and admins by username or email; they publish under your channel's name and earnings go to one payout account. **Staff** are on your team without publishing: people you hired through Notes Jobs join as staff, and you give them what their job needs (store, HR, books). The owner and admins can change a member's role on the team page. They can also teach on [Notes Academy](/academy) as the organisation (**Teach as**), free or paid, with certificates in your academy's name and logo. Your organisation's admins can also add and edit items in the organisation's store to help you; deleting items, orders and money stay with the owner and anyone given store access. Business includes four seats (the owner plus three); Enterprise has as many as you need. See [Organisations](/organisations).`),
+    A("team-hub", "The Team hub for organisations", "Teams and organisations", `
+The **Team hub** comes with every plan for organisations, with no charge per person, on the seats your plan has: the owner alone on Free Basic and Pro, four on Business (the owner and three team members) and as many as you agree with us on Enterprise. Open it from [Organisation → Team hub](/organisation/hub); people on more than one team pick the organisation at the top. Add people on [Team](/organisation/team) ([Organisation accounts](/help/organisation-accounts)).
+
+**People & duties:** each person's job title, their duties (one per line, up to 12) and who they report to. What each person can open (publishing, the store, HR and Business books) is still set with the switches on Team.
+
+**SOPs and policies:** write how a task is done (an SOP) or a rule you keep (a policy). Leave "Everyone must read and acknowledge it" ticked and everyone else on the team gets a bell to read it and tap **I've read and understood it**. Change the title or the wording and it becomes a new version that everyone reads again; you see who hasn't yet.
+
+**Attendance:** tap **Clock in** when you start and **Clock out** when you finish, with a note if you like. Days run on Lagos time. You see your own days and hours for the month; the owner and admins see everyone, who is in today and who forgot to clock out.
+
+**Reviews:** the owner or an admin rates each goal from 1 (below what we need) to 5 (far above) and writes a summary. It stays a draft, unseen by the person, until you tap **Share**. They get a bell, read it, and tap **Acknowledge**, with a reply if they want; you get a bell back. Nobody reviews themselves, and a shared review can't be deleted.
+
+**Compliance:** filings and renewals with a date, such as the CAC annual return, PAYE, pension or NHF remittances, a licence or a permit. Set it to repeat every month, quarter or year, and pick who looks after it. The owner and that person get a bell a week before it's due and again if it's late. **Mark done** moves a repeating item to its next date and keeps the day it was last done; a one-off item is cleared.
+
+**Who sees what:** the owner and admins manage everything. Writers and staff see the people list and the SOPs and policies, and only their own attendance and the reviews shared with them.`),
     A("notes-jobs", "Notes Jobs: finding a job and posting one", "Teams and organisations", `
 **Notes Jobs** is the job board on #NotesApp. Open [Explore → Jobs](/explore?tab=jobs) to see every open job; tap one to read it and apply with your #NotesApp account. Our own open roles at #NotesApp are featured at the top under **Work at #NotesApp**; they open on [Careers](/careers), where you apply.
 

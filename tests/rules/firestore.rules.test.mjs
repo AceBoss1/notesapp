@@ -2124,3 +2124,30 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
   await assertFails(addDoc(collection(as("bob"), "cubeVideos/v1/cubeComments"), { uid: "bob", text: "sneaky" }));
   await assertFails(setDoc(doc(as("bob"), "cubeHistory/bob/items/v2"), { videoId: "v2" }));
 });
+
+test("team hub for organisations: duties, policies, attendance, reviews and compliance are server-only, even for the organisation", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, "users/acme"), { username: "acme", accountKind: "organisation", accountTier: "business" });
+    await setDoc(doc(f, "orgMembers/acme_alice"), { orgUid: "acme", memberUid: "alice", role: "admin" });
+    await setDoc(doc(f, "orgMembers/acme_bob"), { orgUid: "acme", memberUid: "bob", role: "staff" });
+    await setDoc(doc(f, "orgHubProfiles/acme_bob"), { orgUid: "acme", memberUid: "bob", title: "Rider", duties: ["Deliveries"] });
+    await setDoc(doc(f, "orgHubDocs/d1"), { orgUid: "acme", kind: "policy", title: "Leave", body: "Ask a week ahead.", version: 1, acks: {} });
+    await setDoc(doc(f, "orgHubAttendance/acme_bob_2026-12-10"), { orgUid: "acme", memberUid: "bob", day: "2026-12-10", inAt: "2026-12-10T08:00:00.000Z" });
+    await setDoc(doc(f, "orgHubReviews/r1"), { orgUid: "acme", memberUid: "bob", status: "draft", goals: [{ text: "On time", rating: 2 }] });
+    await setDoc(doc(f, "orgHubCompliance/c1"), { orgUid: "acme", title: "CAC annual return", dueOn: "2026-12-31", repeat: "yearly" });
+  });
+  const paths = ["orgHubProfiles/acme_bob", "orgHubDocs/d1", "orgHubAttendance/acme_bob_2026-12-10", "orgHubReviews/r1", "orgHubCompliance/c1"];
+  for (const db of [as("acme"), as("alice"), as("bob"), as("eve"), anon()]) {
+    for (const p of paths) {
+      await assertFails(getDoc(doc(db, p)));
+      await assertFails(setDoc(doc(db, p), { orgUid: "acme" }));
+      await assertFails(deleteDoc(doc(db, p)));
+    }
+  }
+  // Bob can't clock himself in from the browser, mark his own draft review acknowledged, or acknowledge a policy for himself.
+  await assertFails(setDoc(doc(as("bob"), "orgHubAttendance/acme_bob_2026-12-11"), { orgUid: "acme", memberUid: "bob", day: "2026-12-11", inAt: "2026-12-11T08:00:00.000Z" }));
+  await assertFails(updateDoc(doc(as("bob"), "orgHubReviews/r1"), { status: "acknowledged" }));
+  await assertFails(updateDoc(doc(as("bob"), "orgHubDocs/d1"), { "acks.bob": { version: 1 } }));
+  await assertFails(getDocs(query(collection(as("alice"), "orgHubReviews"), where("orgUid", "==", "acme"))));
+});

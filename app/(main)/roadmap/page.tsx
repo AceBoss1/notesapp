@@ -14,11 +14,10 @@ import { loadLivePricing } from "@/lib/pricing-server";
 export const metadata: Metadata = {
   title: "Roadmap",
   description:
-    "What's live and what's next for #NotesApp — the journal feed, Explore, Notes Market, free and paid courses with quizzes and certificates in Notes Academy, Your site, the Weekly Digest, messages, free calls, Nana AI, the MCP server, publishing to LinkedIn and X, discount codes and coupons, referrals and affiliates, and giving and event tickets in communities are live; the Enterprise course packages, full white label, Paylony payments and more are next, and the Team hub, company finance tools, the data room and LinkedIn advertising come as paid add-ons for Business and Enterprise after internal testing.",
+    "What's live and what's next for #NotesApp — the journal feed, Explore, Notes Market, free and paid courses with quizzes and certificates in Notes Academy, Your site, the Weekly Digest, messages, free calls, Nana AI, the MCP server, publishing to LinkedIn and X, discount codes and coupons, referrals and affiliates, and giving and event tickets in communities are live; the Enterprise course packages, full white label, Paylony payments and more are next, the Team hub is live for organisations on every plan, and company finance tools, the data room and LinkedIn advertising come as paid add-ons for Business and Enterprise after internal testing.",
 };
 
 // The four tools our own team is testing before Business and Enterprise can add them for a fee.
-const ADD_ON = "It will be offered as a paid add-on for Business and Enterprise once our internal testing is done.";
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
@@ -86,11 +85,11 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
       "The sharing menu on every post (WhatsApp, X, Facebook, LinkedIn, copy link) works without connecting anything. Connected posting: LinkedIn (a link card with the post's picture) and X (the text and link). Facebook only lets apps post to Pages and reviews every app, Instagram needs a professional account linked to a Page, TikTok is mostly video and keeps posts private until it has audited the app, and WhatsApp has no posting service. LinkedIn connections last about 60 days before you reconnect.",
   },
   {
-    title: "Team hub and team messaging for Business and Enterprise",
-    tag: "Teams · Paid add-on",
-    body: `A shared workspace for your team: a work board with what is moving, stuck or waiting on a decision, milestones, a morning summary and weekly review, and a team room for meetings and chat. Our own team is testing it now (work board with items by department, meetings, a money ledger, payroll, staff roles including legal and engineering, a staff library, team messages, and an Ask Nana panel that knows your open items). ${ADD_ON}`,
+    title: "Team hub for organisations: live on every plan",
+    tag: "Teams · Live",
+    body: "Live for organisations on every plan, on the seats the plan has (v0.218.0): each person's duties and who they report to, SOPs and policies everyone acknowledges (and reads again when the wording changes), clock in and clock out with a monthly register, performance reviews shared with the person and acknowledged by them, and a compliance list of filings and renewals with reminders a week before and when late. Our own team runs #NotesApp on a fuller version (a work board, milestones, meetings, a money ledger, payroll and team messages); those parts come to organisations next, payroll first.",
     detail:
-      "We are running it ourselves before anyone else relies on it, so we can fix what gets in the way. Business and Enterprise accounts will be able to add it for their team seats (four on Business, as many as you need on Enterprise), with the people on your team seeing only what their role needs. It builds on group chats, which are already live. No price or date yet; we will announce both on this page, the pricing page, the changelog and by email.",
+      "Seats: the owner alone on Free Basic and Pro, four on Business, as many as you agree on Enterprise. Extra seats are coming as an optional add-on, priced per pack and never per person. Team messaging builds on group chats, which are already live.",
     link: { href: "/teams", label: "See the team hub page →" },
   },
   {
@@ -179,7 +178,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "More for the team hub: tasks, payments, payroll and a staff library",
     tag: "Teams · Paid add-on",
-    body: `In internal testing with our own team: payments to be made with who must make them and by when; payroll under Accounts; a message hub; and a staff library for the handbook, SOPs and staff materials, where you upload files and see who has opened and who has confirmed each document (👁). Work items have owners, due dates and reminders, and can be given to departments, such as engineering and product. These come with the Team hub: ${ADD_ON.charAt(0).toLowerCase()}${ADD_ON.slice(1)}`,
+    body: `In internal testing with our own team: payments to be made with who must make them and by when; payroll under Accounts; a message hub; and a staff library for the handbook, SOPs and staff materials, where you upload files and see who has opened and who has confirmed each document (👁). Work items have owners, due dates and reminders, and can be given to departments, such as engineering and product. The duties, SOPs and policies, attendance, reviews and compliance parts are live for organisations; the rest comes to them after our internal testing, payroll first.`,
     detail:
       "Our own team uses it first, as with the rest of the hub. Messages stay in the hub, and the ones marked for email are sent by email too. Policies can ask staff to confirm they have read them. Payroll stays visible only to finance and the owner. The legal team can now be given access and maintains the library with care and product.",
   },

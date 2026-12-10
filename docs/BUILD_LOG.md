@@ -3573,3 +3573,12 @@ relationships"). A Customers tab joins books customers, store buyers and session
 owed, tags and private notes (`bookCrm`), one page per customer with their whole history, "Not seen lately" for lapsed regulars, a CSV,
 and Add to my books customers for a member who bought online. A sale paid in full can now name its customer. Owners, admins and
 managers. Details: docs/BUSINESS-BOOKS.md §12. Tests: `test:books`, `test:books-server`, `test:rules`.
+
+**Team hub for organisations (v0.218.0, 10 Dec 2026)** — batch 5 of the "support every claim" work ("the Team Hub, with
+responsibilities, permissions, SOPs and policies, plus attendance, performance, compliance"). The owner decided the hub comes with every
+plan on the seats each plan already has. `/organisation/hub` has five tabs: People & duties (`orgHubProfiles`), SOPs & policies with
+versioned acknowledgements (`orgHubDocs`; an edit to the title or wording raises the version and asks everyone again), Attendance
+(`orgHubAttendance`, one row per person per Lagos day, queried by `orgMonth`), Reviews (`orgHubReviews`: draft, shared, acknowledged
+with a reply) and Compliance (`orgHubCompliance`, repeating due dates; `complianceReminders` in the reminders cron bells the owner and
+the person looking after it 7 days before and once late). Owner and admins manage; writers and staff see the people list, the
+documents and only their own rows. Payroll for organisations is next. Tests: `test:org-hub`, `test:org-hub-server`, `test:rules`.
