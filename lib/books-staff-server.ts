@@ -6,6 +6,7 @@ import { effectiveTier } from "./effective-tier";
 import { booksCaps } from "./pricing";
 import { SITE_URL } from "./host";
 import { BooksError, catalog, publicEntry, type Ctx } from "./books-server";
+import { packStaffSeats } from "./seat-packs";
 import { ROLE_LABEL, isStaffRole, staffSeats, type Entry, type StaffRole } from "./books";
 
 // Staff on a seller's Business books (docs/BUSINESS-BOOKS.md, step 10; the rules are lib/books.ts can and staffSeats).
@@ -29,7 +30,7 @@ export async function staffView(c: Ctx) {
     c.db.collection("bookStaff").where("ownerUid", "==", c.owner).get(),
     c.db.collection("bookStaffInvites").where("ownerUid", "==", c.owner).where("status", "==", "pending").get(),
   ]);
-  const seats = staffSeats(c.tier, booksCaps());
+  const seats = staffSeats(c.tier, booksCaps(), packStaffSeats(c.profile.seatPack));
   const staff = st.docs.map((d) => d.data() as StaffRow).sort((a, b) => a.name.localeCompare(b.name));
   const invites = inv.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StaffInviteRow, "id">) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { seats, used: staff.length + invites.length, staff, invites, tier: c.tier };
@@ -38,8 +39,8 @@ export async function staffView(c: Ctx) {
 export async function inviteStaff(c: Ctx, raw: { identifier?: unknown; role?: unknown }, send = sendEmail) {
   const { db, owner } = c;
   if (!isStaffRole(raw.role)) throw new BooksError(400, "Choose Cashier or Manager.");
-  const seats = staffSeats(c.tier, booksCaps());
-  if (seats === 0) throw new BooksError(402, "Staff on your books come with Business and Enterprise. Move up to invite a cashier or a manager.", "staff_plan");
+  const seats = staffSeats(c.tier, booksCaps(), packStaffSeats(c.profile.seatPack));
+  if (seats === 0) throw new BooksError(402, "Staff on your books come with Business and Enterprise, or with an organisation's team seat pack. Move up to invite a cashier or a manager.", "staff_plan");
   const idf = String(raw.identifier ?? "").trim().replace(/^@/, "").toLowerCase();
   if (!idf) throw new BooksError(400, "Enter their @username or email address.");
   let uid: string | null = null;
@@ -107,7 +108,7 @@ export async function answerStaffInvite(db: Firestore, uid: string, inviteId: st
   const [me, owner] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`users/${inv.ownerUid}`).get()]);
   if (me.data()?.suspended === true) throw new BooksError(403, "This account is suspended.");
   if (!owner.exists || owner.data()?.suspended === true) throw new BooksError(409, "This shop isn't available.");
-  if (staffSeats(tierOf(owner.data()), booksCaps()) === 0) throw new BooksError(409, `${inv.ownerName}'s plan doesn't have staff seats at the moment. Ask them to check their plan.`);
+  if (staffSeats(tierOf(owner.data()), booksCaps(), packStaffSeats(owner.data()?.seatPack)) === 0) throw new BooksError(409, `${inv.ownerName}'s plan doesn't have staff seats at the moment. Ask them to check their plan.`);
   const batch = db.batch();
   batch.set(db.doc(`bookStaff/${inviteId}`), { ownerUid: inv.ownerUid, uid, username: String(me.data()?.username ?? inv.inviteeUsername ?? ""), name: nameOf(me.data(), inv.inviteeName), role: inv.role, addedAt: now.toISOString(), addedBy: inv.invitedBy });
   batch.update(ref, { status: "accepted", resolvedAt: now.toISOString() });

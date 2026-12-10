@@ -3595,3 +3595,17 @@ tax are kept) or deleted; approving fixes it, bells each person their payslip an
 one-off item, which `markRemitted` deletes once a reference is recorded. Owner and admins only; others see their own approved
 payslips. The internal staff payroll at `/admin/team/payroll` is separate and unchanged. Tests: `test:org-payroll`,
 `test:org-payroll-server`, `test:rules`.
+
+**Team seat packs (v0.220.0, 10 Dec 2026)** — the owner's answer on extra seats for the Team hub: included on every plan, with extra
+seats as packs, never per person, and no seat above ₦1,500. `lib/seat-packs.ts` holds the sizes (small 3, medium 5, large 9), who may
+buy which (`packsFor`: Free Basic and Pro small only, Business all three, Enterprise none), the price a month or a year (10 months),
+`activePack`, `orgSeatLimit` (plan seats plus a running pack), `orgCanHaveTeam` (Business and Enterprise, or Free Basic and Pro with a
+pack; writers still need Business, since publishing for the organisation does), `canBuy` (no smaller pack while a bigger one runs) and
+`applyPack` (the same pack runs on from its end; a bigger one starts now with the old pack's unused time converted at the price ratio).
+Prices live in Admin → Pricing (`seatPacks`: ₦4,500, ₦6,000, ₦9,000 a month, so ₦1,500, ₦1,200 and ₦1,000 a seat). Payment kind
+`seat_pack` (initialize: organisation accounts only, `canBuy`, discount target `seat_pack`; fulfil writes `users/{uid}.seatPack` in the
+transaction; referral earning like a plan; revenue stream "plans"). Invitations (`inviteToTeam`, the team route), the hub's seat count
+and the organisation page read the pack; Business books staff seats add `packStaffSeats` (`staffSeats(tier, caps, extra)`), and an
+admin of a Free Basic or Pro organisation with a pack gets admin on its books. A lapsed pack removes nobody but blocks new invitations.
+Also corrected the organisations, about, roadmap and help wording that still called the Team hub a future paid add-on. Tests:
+`test:seat-packs`, `test:seat-packs-server`, `test:rules`.

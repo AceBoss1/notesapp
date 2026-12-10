@@ -2172,3 +2172,13 @@ test("payroll on the team hub: pay setups and monthly runs are server-only, even
   await assertFails(updateDoc(doc(as("bob"), "orgPayRuns/acme_2026-11"), { lines: [{ memberUid: "bob", status: "paid" }] }));
   await assertFails(getDocs(query(collection(as("acme"), "orgPayRuns"), where("orgUid", "==", "acme"))));
 });
+
+test("team seat packs: an organisation can't give itself a pack or stretch its end date from the browser", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "users/tiny"), { username: "tiny", accountKind: "organisation", accountTier: "basic", seatPack: { pack: "small", seats: 3, until: "2026-12-01T00:00:00.000Z" } });
+  });
+  await assertFails(updateDoc(doc(as("tiny"), "users/tiny"), { seatPack: { pack: "large", seats: 9, until: "2030-01-01T00:00:00.000Z" } }));
+  await assertFails(updateDoc(doc(as("tiny"), "users/tiny"), { "seatPack.until": "2030-01-01T00:00:00.000Z" }));
+  await assertFails(setDoc(doc(as("newco"), "users/newco"), { uid: "newco", username: "newco", role: "reader", accountTier: "standard", suspended: false, seatPack: { pack: "large", seats: 9, until: "2030-01-01T00:00:00.000Z" } }));
+  await assertSucceeds(updateDoc(doc(as("tiny"), "users/tiny"), { bio: "We make small things." }));
+});

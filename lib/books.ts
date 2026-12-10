@@ -324,12 +324,13 @@ export function can(role: BooksRole, act: BooksAct): boolean {
 export const roleRefusal = (role: BooksRole) =>
   role === "cashier" ? "Cashiers record sales and payments received. Ask the owner for anything else." : "Only the owner changes settings and staff.";
 // Staff seats on the books by the OWNER's plan (lib/pricing.ts books.staffSeatsPro and staffSeatsBusiness): Business and Enterprise; Pro only when the admin
-// sets seats for it (open question 4, unanswered: 0 by default); Free Basic never. null means no fixed limit.
-export function staffSeats(tier: string, seats: { staffSeatsPro: number; staffSeatsBusiness: number }): number | null {
+// sets seats for it (open question 4, unanswered: 0 by default); Free Basic never. null means no fixed limit. `extra` is a running team
+// seat pack's seats (lib/seat-packs.ts packStaffSeats), which add the same number here, on any plan but Enterprise.
+export function staffSeats(tier: string, seats: { staffSeatsPro: number; staffSeatsBusiness: number }, extra = 0): number | null {
   if (tier === "enterprise") return null;
-  if (tier === "business") return seats.staffSeatsBusiness;
-  if (tier === "pro") return seats.staffSeatsPro;
-  return 0;
+  if (tier === "business") return seats.staffSeatsBusiness + extra;
+  if (tier === "pro") return seats.staffSeatsPro + extra;
+  return extra;
 }
 
 // ---- Paying a debt online (payment kind "debt", docs/BUSINESS-BOOKS.md open question 5) ----

@@ -245,7 +245,7 @@ export default async function AboutPage() {
           <Link href="/community" className="text-crimson underline underline-offset-2">communities</Link>, Day, Night or Auto for the whole app, and emoji packs with Afro culture drawings and flags.
           Still to come: player-to-player games and tournaments in Notes Arcade, the Enterprise course packages, WhatsApp reminders, Send-Na (email, WhatsApp and SMS for builders, priced in Naira), iOS and Android apps, sharing
           to more social networks (LinkedIn and X are live), and Google and Meta ads
-          alongside our own. The Team hub, company finance tools, an investor data room and advertising on LinkedIn
+          alongside our own. The Team hub, with payroll, now comes with every plan for organisations. More for the Team hub, company finance tools, an investor data room and advertising on LinkedIn
           are being tested by our own team and will be paid add-ons for Business and Enterprise once that testing is done — see the{" "}
           <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link>.
         </p>

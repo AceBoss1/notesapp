@@ -65,6 +65,8 @@ export type PricingConfig = {
   // order turns late. Help pages never print these figures.
   // Event invitations (docs/EVENTS_DISCOVER.md, v0.210.0): invitations and newsletters a week to people not yet registered, by plan, and
   // the monthly add-on packs. Messages to an event's own guests are always unlimited.
+  // Extra team seats for organisations (lib/seat-packs.ts; owner, 10 Dec 2026): a pack's monthly price; a year is 10 months.
+  seatPacks: { smallMonthlyKobo: number; mediumMonthlyKobo: number; largeMonthlyKobo: number };
   invites: { perWeekBasic: number; perWeekPro: number; perWeekBusiness: number; perWeekEnterprise: number; pack10kKobo: number; pack25kKobo: number; pack50kKobo: number };
   hotel: { whatsappMonthlyKobo: number; accountMonthlyKobo: number; cardMachineMonthlyKobo: number; housekeepingMonthlyKobo: number; setupFromKobo: number; departmentsMax: number; branchesMax: number; holdMinutes: number; lateMinutes: number };
   // Course covers made with Nana (lib/covers.ts): how many a member makes a day on each plan (new designs and edits count 1 each).
@@ -107,6 +109,7 @@ export function currentPricing(): PricingConfig {
     books: { ...BOOKS },
     hotel: { ...HOTEL },
     invites: { ...INVITES },
+    seatPacks: { ...SEAT_PACKS },
     academyCovers: { ...ACADEMY_COVERS },
     nana: { budgets: { ...NANA.budgets }, topUps: NANA.topUps.map((t) => ({ ...t })), siteCeilingKobo: NANA.siteCeilingKobo, resetEvery: NANA.resetEvery, allowanceGems: NANA.allowanceGems, usdKobo: NANA.usdKobo, rates: { pearl: { ...NANA.rates.pearl }, emerald: { ...NANA.rates.emerald }, ruby: { ...NANA.rates.ruby } } },
     badgeKobo: BADGE_PRICE_KOBO,
@@ -143,6 +146,8 @@ const INVENTORY: PricingConfig["inventory"] = { addonMonthlyKobo: 1_500 * 100, t
 const BOOKS: PricingConfig["books"] = { freeEntries: 150, freeCustomers: 20, freeImportRows: 500, staffSeatsPro: 0, staffSeatsBusiness: 4, debtCommission: "store", debtHoldDays: 7 };
 // Event invitations (owner approved 26 Nov 2026): 500 / 2,000 / 5,000 a week, agreed on Enterprise (20,000 to start); packs ₦10,000 /
 // ₦25,000 / ₦45,000 a month for 10,000 / 25,000 / 50,000 more a week.
+// Seat packs (owner, 10 Dec 2026): 3 seats at ₦1,500 a seat, 5 at ₦1,200 and 9 at ₦1,000.
+const SEAT_PACKS: PricingConfig["seatPacks"] = { smallMonthlyKobo: 4_500 * 100, mediumMonthlyKobo: 6_000 * 100, largeMonthlyKobo: 9_000 * 100 };
 const INVITES: PricingConfig["invites"] = { perWeekBasic: 500, perWeekPro: 2_000, perWeekBusiness: 5_000, perWeekEnterprise: 20_000, pack10kKobo: 10_000 * 100, pack25kKobo: 25_000 * 100, pack50kKobo: 45_000 * 100 };
 // The Hotel kit's defaults (12 Nov 2026), until the owner sets them in Admin → Pricing.
 const HOTEL: PricingConfig["hotel"] = { whatsappMonthlyKobo: 10_000 * 100, accountMonthlyKobo: 5_000 * 100, cardMachineMonthlyKobo: 5_000 * 100, housekeepingMonthlyKobo: 3_000 * 100, setupFromKobo: 50_000 * 100, departmentsMax: 6, branchesMax: 10, holdMinutes: 30, lateMinutes: 20 };
@@ -205,6 +210,7 @@ export function applyPricing(c: PricingConfig): void {
   Object.assign(BOOKS, c.books);
   if (c.hotel) Object.assign(HOTEL, c.hotel);
   if (c.invites) Object.assign(INVITES, c.invites);
+  if (c.seatPacks) Object.assign(SEAT_PACKS, c.seatPacks);
   Object.assign(ACADEMY_COVERS, c.academyCovers);
   Object.assign(NANA.budgets, c.nana.budgets); NANA.siteCeilingKobo = c.nana.siteCeilingKobo;
   NANA.resetEvery = c.nana.resetEvery; NANA.allowanceGems = c.nana.allowanceGems; NANA.usdKobo = c.nana.usdKobo;
@@ -303,6 +309,10 @@ export function cleanPricing(input: unknown): PricingConfig {
     pack10kKobo: ik("pack10kKobo", "10,000 more invitations a week, monthly price"), pack25kKobo: ik("pack25kKobo", "25,000 more invitations a week, monthly price"),
     pack50kKobo: ik("pack50kKobo", "50,000 more invitations a week, monthly price"),
   };
+  // Seat packs (v0.220.0): a config saved before keeps the defaults, field by field.
+  const sp = i.seatPacks === undefined ? d.seatPacks : rec(i.seatPacks);
+  const sk = (k: keyof PricingConfig["seatPacks"], what: string) => (sp[k] === undefined ? d.seatPacks[k] : kobo(sp[k], what, 100 * 100));
+  const seatPacks = { smallMonthlyKobo: sk("smallMonthlyKobo", "Small seat pack (3 seats), monthly price"), mediumMonthlyKobo: sk("mediumMonthlyKobo", "Medium seat pack (5 seats), monthly price"), largeMonthlyKobo: sk("largeMonthlyKobo", "Large seat pack (9 seats), monthly price") };
   // Added later too: a config without it keeps the default.
   const ac = i.academyCovers === undefined ? d.academyCovers : rec(i.academyCovers);
   const daily = (k: keyof CoverLimits, name: string) => {
@@ -355,7 +365,7 @@ export function cleanPricing(input: unknown): PricingConfig {
   return {
     basic: r(i.basic, "Free Basic"), pro: paid(i.pro, "Pro"), business: paid(i.business, "Business"),
     enterprise: { fromMonthlyKobo, fromYearlyKobo, adShare: frac(e.adShare, "Enterprise ad share", 1), floorSession: frac(e.floorSession, "Enterprise session floor", 0.5), floorPhysical: frac(e.floorPhysical, "Enterprise physical floor", 0.5), floorDigital: frac(e.floorDigital, "Enterprise digital floor", 0.5) },
-    coursePackages, certificateLate, logistics, inventory, books, hotel, invites, academyCovers, nana,
+    coursePackages, certificateLate, logistics, inventory, books, hotel, invites, seatPacks, academyCovers, nana,
     badgeKobo: kobo(i.badgeKobo, "Verified badge price", 100 * 100),
     gold: { personal: gold(g.personal, "Personal"), corporate: gold(g.corporate, "Organisation") },
     boosts: list(i.boosts, d.boosts, "Boost"), ads: list(i.ads, d.ads, "Ad package"),
@@ -441,3 +451,5 @@ export function mergeCells(cells: string[]): { text: string; span: number; from:
 
 // Event invitations: the live allowances and add-on packs (Admin → Pricing).
 export const invitesConfig = (): PricingConfig["invites"] => ({ ...INVITES });
+// Seat packs for organisations: the live monthly prices (Admin → Pricing).
+export const seatPacksConfig = (): PricingConfig["seatPacks"] => ({ ...SEAT_PACKS });

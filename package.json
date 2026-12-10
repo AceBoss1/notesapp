@@ -153,6 +153,8 @@
     "test:org-hub-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/org-hub/hub.emulator.ts\"",
     "test:org-payroll": "npx -y tsx tests/org-payroll/payroll.test.ts",
     "test:org-payroll-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/org-payroll/payroll.emulator.ts\"",
+    "test:seat-packs": "npx -y tsx tests/seat-packs/seat-packs.test.ts",
+    "test:seat-packs-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore,auth --project demo-notesapp \"npx -y tsx tests/seat-packs/seat-packs.emulator.ts\"",
     "test:content-checks-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/content-checks/content-checks.emulator.ts\"",
     "test:community": "npx -y tsx tests/community/community.test.ts && npx -y tsx tests/community/rooms.test.ts",
     "test:studio": "npx -y tsx tests/studio/studio.test.ts",

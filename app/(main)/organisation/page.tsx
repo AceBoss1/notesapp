@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, reload, sendEmailVerification, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { getUserByUid, UserProfile } from "@/lib/users";
-import { CAC_SEARCH_URL, ORG_SEATS, ORG_TRIAL_DAYS, isOrganisation } from "@/lib/org";
+import { CAC_SEARCH_URL, ORG_TRIAL_DAYS, isOrganisation } from "@/lib/org";
 import { trialHistory } from "@/lib/trials";
+import { activePack, orgSeatLimit, packsFor } from "@/lib/seat-packs";
 
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
 
@@ -154,7 +155,8 @@ export default function OrganisationPage() {
           Endorsed or identity-checked by #NotesApp. <Link href="/badges" className="text-crimson underline">Apply</Link>
         </Step>
         <Step done={false} title="Invite your team">
-          Seats: {ORG_SEATS[profile.accountTier] ?? (profile.accountTier === "enterprise" ? "agreed with us" : "none until you're on Business")} on your plan. <Link href="/organisation/team" className="text-crimson underline">Manage team</Link> · <Link href="/organisation/hub" className="text-crimson underline">Team hub</Link>
+          Seats: {profile.accountTier === "enterprise" ? "agreed with us" : orgSeatLimit(profile.accountTier, profile.seatPack)} in all{activePack(profile.seatPack) ? `, with ${activePack(profile.seatPack)!.seats} from your seat pack` : ""}.{" "}
+          {packsFor(profile.accountTier).length > 0 && !activePack(profile.seatPack) && <>Need more? Add a seat pack on the team page{profile.accountTier === "business" ? " (3, 5 or 9 seats)" : " (3 seats, which also lets you have a team)"}. </>}<Link href="/organisation/team" className="text-crimson underline">Manage team</Link> · <Link href="/organisation/hub" className="text-crimson underline">Team hub</Link>
           <span className="mt-1 block text-xs">Payouts: the organisation has one payout account, set by the owner under <Link href="/profile/publishing" className="text-crimson underline">Rates &amp; payouts</Link>.</span>
         </Step>
       </ol>

@@ -37,6 +37,7 @@ const KIND_TO_STREAM: Record<string, StreamId> = {
   merch: "merch",
   logistics_addon: "plans", // the logistics add-on: a monthly fee, like a plan
   inventory_addon: "plans", // inventory on Free Basic: a monthly fee, like a plan
+  seat_pack: "plans", // extra team seats for an organisation: a monthly or yearly fee, like a plan
 };
 
 export type PaymentLite = { reference: string; kind: string; status: string; amountKobo: number; paidAt?: string; createdAt?: string };
