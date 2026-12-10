@@ -936,6 +936,9 @@ service cloud.firestore {
     match /orgHubAttendance/{id} { allow read, write: if false; }
     match /orgHubReviews/{id} { allow read, write: if false; }
     match /orgHubCompliance/{id} { allow read, write: if false; }
+    // Payroll on the Team hub (lib/org-payroll-server.ts): pay and payslips are read and written by the server only.
+    match /orgPaySetups/{id} { allow read, write: if false; }
+    match /orgPayRuns/{id} { allow read, write: if false; }
     // Staff on a seller's books (lib/books-staff-server.ts): cashiers and managers, and the invitations to them. Server-only, so nobody can
     // give themselves a role from the browser; every Books API action checks the role on the server (lib/books.ts can).
     match /bookStaff/{id} { allow read, write: if false; }

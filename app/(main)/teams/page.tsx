@@ -5,7 +5,7 @@ import PageHero from "@/components/PageHero";
 export const metadata: Metadata = {
   title: "Team hub for organisations",
   description:
-    "Included in every plan for organisations, on your plan's seats: each person's duties, your SOPs and policies with who has read them, attendance, performance reviews and a compliance list with reminders.",
+    "Included in every plan for organisations, on your plan's seats: each person's duties, your SOPs and policies with who has read them, attendance, performance reviews, payroll with PAYE, pension and NHF, and a compliance list with reminders.",
 };
 
 const LIVE = [
@@ -14,7 +14,8 @@ const LIVE = [
   { title: "Attendance", body: "Clock in and clock out each day, with a note. You see who is in today and each person's days and hours for the month." },
   { title: "Performance reviews", body: "Rate each goal from 1 to 5 and write a summary. Share it when it's ready; the person reads it, acknowledges it and can reply." },
   { title: "Compliance", body: "Filings and renewals with a date, such as the CAC annual return or a remittance, that can repeat every month, quarter or year. The owner and the person looking after it get a bell a week before and if it's late." },
-  { title: "Permissions", body: "The owner and admins run the hub. Everyone else sees the team, the SOPs and policies, and only their own attendance and reviews. Publishing, the store, HR and Business books are switched on person by person on Team." },
+  { title: "Payroll and remittances", body: "Set each person's pay once. Each month PAYE, pension and NHF are worked out on the 2026 tax bands, payslips go to everyone on approval, and the remittances land on Compliance with their due dates." },
+  { title: "Permissions", body: "The owner and admins run the hub. Everyone else sees the team, the SOPs and policies, and only their own attendance, reviews and payslips. Publishing, the store, HR and Business books are switched on person by person on Team." },
 ];
 
 const INSIDE = [
@@ -24,7 +25,7 @@ const INSIDE = [
   { title: "A weekly review", body: "The week in numbers and in work, with a place to write what went well, what you learned and what next week is about. The focus lines can turn into next week's tasks." },
   { title: "Comments on every item", body: "Talk about a task where the task is, so the decision and the reason stay together." },
   { title: "Meetings and a team room", body: "Schedule a meeting, give it its own chat room, record the decisions and turn actions into tasks. A team room keeps the everyday conversation in one place." },
-  { title: "Money, payroll and a staff library", body: "A money ledger with receipts, bills and renewals with who pays them and by when, a payroll run each month, and a library for the handbook, SOPs and policies that shows who has read what." },
+  { title: "Money and a staff library", body: "A money ledger with receipts, and bills and renewals with who pays them and by when, and a library for the handbook and staff files that shows who has read what." },
   { title: "Team messages", body: "A message hub for staff, with To, Cc, files and an optional email copy, next to the everyday team room." },
   { title: "Roles that fit the job", body: "People see what their job needs. Someone in customer care does not need to see payments, and finance does not need to see the support inbox." },
 ];
@@ -33,7 +34,7 @@ export default function TeamsPage() {
   return (
     <>
       <PageHero eyebrow="Every plan for organisations · On your plan's seats" title={<>Team hub for organisations</>}>
-        <p>Who does what, how it's done, who came in today, how each person is doing and what your organisation must file next, all next to the journals, bookings, store and books you already run on #NotesApp.</p>
+        <p>Who does what, how it's done, who came in today, how each person is doing, what everyone is paid and what your organisation must file next, all next to the journals, bookings, store and books you already run on #NotesApp.</p>
       </PageHero>
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
 
@@ -55,7 +56,7 @@ export default function TeamsPage() {
 
       <section className="mt-12" aria-labelledby="inside">
         <h2 id="inside" className="font-display text-2xl text-ink">Still coming</h2>
-        <p className="mt-2 text-sm text-slate">Our own team runs #NotesApp on a fuller version of the hub. These parts come to organisations next, payroll first; until then they are for our staff only.</p>
+        <p className="mt-2 text-sm text-slate">Our own team runs #NotesApp on a fuller version of the hub. These parts come to organisations next; until then they are for our staff only.</p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {INSIDE.map((i) => (
             <div key={i.title} className="card p-6">

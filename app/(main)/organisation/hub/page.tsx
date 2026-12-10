@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import PayrollTab from "./payroll-tab";
 import { DOC_KIND_LABEL, RATING_LABEL, REPEAT_LABEL, hoursText, type Attendance, type DocKind, type Goal, type HubCompliance, type HubDoc, type HubProfile, type HubReview, type Repeat } from "@/lib/org-hub";
 
-// The Team hub for organisations (lib/org-hub.ts): responsibilities, SOPs and policies, attendance, performance reviews and compliance.
+// The Team hub for organisations (lib/org-hub.ts): responsibilities, SOPs and policies, attendance, performance reviews, compliance and
+// payroll (payroll-tab.tsx, lib/org-payroll.ts).
 type Person = { uid: string; name: string; username: string; role: string };
 type Doc = HubDoc & { mine: boolean; summary: { done: number; waiting: string[] } | null };
 type Hub = {
@@ -23,6 +25,7 @@ const TABS = [
   { id: "attendance", label: "Attendance" },
   { id: "reviews", label: "Reviews" },
   { id: "compliance", label: "Compliance" },
+  { id: "payroll", label: "Payroll" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
@@ -84,7 +87,7 @@ function Hub() {
       <span className="eyebrow">Organisation</span>
       <h1 className="mt-3 font-display text-3xl text-ink">Team hub</h1>
       <p className="mt-2 text-sm text-slate">
-        Everyone&apos;s duties, your SOPs and policies, attendance, performance reviews and the filings you can&apos;t miss, in one place. It comes with every plan, on
+        Everyone&apos;s duties, your SOPs and policies, attendance, performance reviews, payroll and the filings you can&apos;t miss, in one place. It comes with every plan, on
         the seats your plan has. Add people on <Link href="/organisation/team" className="text-crimson underline">Team</Link>.
       </p>
       {orgs.length > 0 && (
@@ -112,6 +115,7 @@ function Hub() {
           {tab === "attendance" && <AttendanceTab hub={hub} busy={busy} act={act} name={name} me={user?.uid ?? ""} />}
           {tab === "reviews" && <Reviews hub={hub} busy={busy} act={act} name={name} me={user?.uid ?? ""} />}
           {tab === "compliance" && <Compliance hub={hub} busy={busy} act={act} name={name} me={user?.uid ?? ""} />}
+          {tab === "payroll" && <PayrollTab user={user} org={hub.org.uid} />}
         </>
       )}
     </section>

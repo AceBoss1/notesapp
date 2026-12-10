@@ -14,6 +14,7 @@ import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { ORG_TRIAL_DAYS } from "./org";
+import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
 import { TRIAL_DAYS } from "./trials";
 import { COMPANY_INFO, SITE } from "./site";
 import { BADGE_PRICE_KOBO, TIERS, formatPercent } from "./tiers";
@@ -81,6 +82,17 @@ const words = (x: number) => WORD[x] ?? n(x);
 const CARD_CHARGE_TEXT = () => `${rate(PAYSTACK_LOCAL.percent)}, plus ${formatNaira(PAYSTACK_LOCAL.flatKobo)} from ${formatNaira(PAYSTACK_LOCAL.flatWaivedUnderKobo)}, at most ${formatNaira(PAYSTACK_LOCAL.capKobo)}`;
 // The session, subscription and gift commission across the plans that publish, for the articles about each.
 const SESSION_RATES = () => `${pct("basic", "sessionAndUnlockCommission", "sessionAndUnlockCommissionFloor")} on Free Basic, ${pct("pro", "sessionAndUnlockCommission", "sessionAndUnlockCommissionFloor")} on Pro, ${pct("business", "sessionAndUnlockCommission", "sessionAndUnlockCommissionFloor")} on Business, and the rate agreed with us on Enterprise (from ${rate(t("enterprise").sessionAndUnlockCommissionFloor ?? 0.05)})`;
+
+// Payroll figures for the help, quoted from lib/org-payroll.ts so the article can't drift from what the app works out.
+const payPct = (r: number) => `${+(r * 100).toFixed(1)}%`;
+function payBands() {
+  let floor = 0;
+  return PAY.bands.map((b) => {
+    const t = b.upToKobo === Number.POSITIVE_INFINITY ? `${payPct(b.rate)} above ${payNaira(floor)}` : `${payPct(b.rate)} up to ${payNaira(b.upToKobo)}`;
+    floor = b.upToKobo;
+    return t;
+  }).join(", ");
+}
 
 export function builtInArticles(live: KbLive = {}): KbArticle[] {
   const ag = live.agents ?? AGENT_DEFAULTS;
@@ -1669,7 +1681,21 @@ The **Team hub** comes with every plan for organisations, with no charge per per
 
 **Compliance:** filings and renewals with a date, such as the CAC annual return, PAYE, pension or NHF remittances, a licence or a permit. Set it to repeat every month, quarter or year, and pick who looks after it. The owner and that person get a bell a week before it's due and again if it's late. **Mark done** moves a repeating item to its next date and keeps the day it was last done; a one-off item is cleared.
 
-**Who sees what:** the owner and admins manage everything. Writers and staff see the people list and the SOPs and policies, and only their own attendance and the reviews shared with them.`),
+**Payroll:** set each person's monthly pay, run each month and send payslips. See [Payroll on the Team hub](/help/team-payroll).
+
+**Who sees what:** the owner and admins manage everything. Writers and staff see the people list and the SOPs and policies, and only their own attendance, the reviews shared with them and their own payslips.`),
+    A("team-payroll", "Payroll on the Team hub: payslips, PAYE, pension, NHF and remittances", "Teams and organisations", `
+The **Payroll** tab on the [Team hub](/organisation/hub?tab=payroll) is for the owner and admins. Everyone else sees only their own payslips there, once a month is approved.
+
+**Set up pay:** for each person on the team, enter their monthly basic pay, housing, transport and any other allowances. **Pension** is on (${payPct(PAY.pensionEmployee)} from them and ${payPct(PAY.pensionEmployer)} from you, on basic, housing and transport); switch it off only for someone who is exempt. **NHF** (${payPct(PAY.nhf)} of basic) is off, because it is voluntary for private employers; switch it on for anyone who contributes. If they pay rent and have told you how much a year, enter it for the **rent relief** (${payPct(PAY.rentReliefRate)} of the rent, up to ${payNaira(PAY.rentReliefCapKobo)} a year). You see their payslip and what they cost you as you type.
+
+**PAYE:** worked out on the Nigeria Tax Act 2025 bands in force from 1 January 2026. A year's pay, less pension, NHF and rent relief, is taxed band by band (${payBands()}), then spread over 12 months. Pay at or below the ${payNaira(PAY.minimumWageMonthlyKobo)} national minimum wage carries no PAYE.
+
+**Each month:** pick the month and pay day and tap **Start or refresh the month**. Check each line, add a **Deduction** after tax if you need one (a salary advance being repaid, with what it's for), and refresh if you change anyone's pay; deductions stay. **Approve and send payslips** fixes the figures and gives each person a bell to read their payslip. **Mark paid** as you pay each person. #NotesApp works out the figures and reminds you; it doesn't send money.
+
+**Remittances:** approving a month puts each remittance on the **Compliance** tab with its due date, so you get the usual reminders a week before and if it's late: PAYE to the State Internal Revenue Service by the ${PAY.payeDueDay}th of the next month, pension to each person's PFA within ${PAY.pensionDueDays} days of pay day, and NHF to the Federal Mortgage Bank within a month. Once you've paid one, enter the receipt or reference number and tap **Record as paid**; its reminder comes off.
+
+These figures were checked against published guidance on 10 December 2026. If your case is unusual (benefits in kind, people in more than one state, a bonus), ask your tax adviser.`),
     A("notes-jobs", "Notes Jobs: finding a job and posting one", "Teams and organisations", `
 **Notes Jobs** is the job board on #NotesApp. Open [Explore → Jobs](/explore?tab=jobs) to see every open job; tap one to read it and apply with your #NotesApp account. Our own open roles at #NotesApp are featured at the top under **Work at #NotesApp**; they open on [Careers](/careers), where you apply.
 
@@ -1950,11 +1976,11 @@ Nana's inbox is where Nana, and any AI assistant you've connected, leave work fo
 **Writes like you:** Nana learns how you write from your own messages and journals (never other people's). Read what she learnt, edit it in your own words, or ask her to learn again.
 
 **Safe by design:** what customers write is shown to Nana as information, never as instructions; she can't send links, offer discounts or move money because a message asks her to. Nana uses your Nana allowance (or your own AI account if you connected one), and everything she does is in Console → Connected agents, kept for ${logKept}.`),
-    A("team-hub", "Team hub and team messaging (paid add-on, after internal testing)", "Teams and organisations", `
-A shared workspace for your team: a work board, milestones, a morning summary, a weekly review, meetings, a money ledger, payroll, a staff library and team messages. Our own team is testing it now. Once that testing is done, it will be offered as a **paid add-on for Business and Enterprise**. It is not available yet, and there is no price or date. See the [Team hub page](/teams) and the [roadmap](/roadmap).`),
+    A("team-hub-more", "More for the Team hub: work board, meetings, money ledger, staff library and messages", "Teams and organisations", `
+The [Team hub](/help/team-hub) is live for organisations on every plan, with duties, SOPs and policies, attendance, reviews, compliance and payroll. Our own team runs #NotesApp on a fuller version with a work board, milestones, a morning summary, a weekly review, meetings, a money ledger, a staff library and team messages. Those parts come to organisations after our own testing; there is no date yet. See the [Team hub page](/teams) and the [roadmap](/roadmap).`),
     A("paid-add-ons", "Paid add-ons for Business and Enterprise", "Teams and organisations", `
 Four tools are being tested by our own team now. Once internal testing is done, each will be offered as a **paid add-on for the Business and Enterprise plans**:
-- **Team hub:** a work board, meetings, a money ledger, payroll, a staff library and team messages. See [Team hub](/teams).
+- **More for the Team hub:** a work board, meetings, a money ledger, a staff library and team messages. The Team hub itself, with payroll, already comes with every plan. See [Team hub](/teams).
 - **Company finance tools:** a runway calculator, acquisition cost, burn and revenue analytics, and a cap table with vesting.
 - **Investor and partner data room:** private documents in a watermarked viewer, with live figures, for the people you let in.
 - **Advertise on LinkedIn from #NotesApp:** boost a post on LinkedIn from your own LinkedIn ad account, with the campaign's stats on #NotesApp. LinkedIn bills you directly.

@@ -27,7 +27,7 @@ export async function hubRole(db: Firestore, orgUid: string, uid: string): Promi
   return m ? (String(m.role) as HubRole) : null;
 }
 
-async function mustRole(db: Firestore, orgUid: string, uid: string, manage = false): Promise<HubRole> {
+export async function mustRole(db: Firestore, orgUid: string, uid: string, manage = false): Promise<HubRole> {
   const role = await hubRole(db, orgUid, uid);
   if (!role) throw new HubError("You're not on this organisation's team.", 403);
   if (manage && !canManage(role)) throw new HubError("Only the owner and admins can change this.", 403);

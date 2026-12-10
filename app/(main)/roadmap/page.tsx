@@ -87,7 +87,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Team hub for organisations: live on every plan",
     tag: "Teams · Live",
-    body: "Live for organisations on every plan, on the seats the plan has (v0.218.0): each person's duties and who they report to, SOPs and policies everyone acknowledges (and reads again when the wording changes), clock in and clock out with a monthly register, performance reviews shared with the person and acknowledged by them, and a compliance list of filings and renewals with reminders a week before and when late. Our own team runs #NotesApp on a fuller version (a work board, milestones, meetings, a money ledger, payroll and team messages); those parts come to organisations next, payroll first.",
+    body: "Live for organisations on every plan, on the seats the plan has (v0.218.0): each person's duties and who they report to, SOPs and policies everyone acknowledges (and reads again when the wording changes), clock in and clock out with a monthly register, performance reviews shared with the person and acknowledged by them, a compliance list of filings and renewals with reminders a week before and when late, and payroll (v0.219.0) with PAYE on the 2026 tax bands, pension, NHF, payslips and remittances on the compliance list. Our own team runs #NotesApp on a fuller version (a work board, milestones, meetings, a money ledger and team messages); those parts come to organisations next.",
     detail:
       "Seats: the owner alone on Free Basic and Pro, four on Business, as many as you agree on Enterprise. Extra seats are coming as an optional add-on, priced per pack and never per person. Team messaging builds on group chats, which are already live.",
     link: { href: "/teams", label: "See the team hub page →" },
@@ -176,9 +176,9 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
       "Nana already helps with drafts, posts for LinkedIn and X, and messages. This adds replies, using your own past posts to match how you write. As with the rest of Nana, your text is sent to the AI only when you press the button, and you can connect your own AI account on the Nana page.",
   },
   {
-    title: "More for the team hub: tasks, payments, payroll and a staff library",
+    title: "More for the team hub: tasks, payments, messages and a staff library",
     tag: "Teams · Paid add-on",
-    body: `In internal testing with our own team: payments to be made with who must make them and by when; payroll under Accounts; a message hub; and a staff library for the handbook, SOPs and staff materials, where you upload files and see who has opened and who has confirmed each document (👁). Work items have owners, due dates and reminders, and can be given to departments, such as engineering and product. The duties, SOPs and policies, attendance, reviews and compliance parts are live for organisations; the rest comes to them after our internal testing, payroll first.`,
+    body: `In internal testing with our own team: payments to be made with who must make them and by when; payroll under Accounts; a message hub; and a staff library for the handbook, SOPs and staff materials, where you upload files and see who has opened and who has confirmed each document (👁). Work items have owners, due dates and reminders, and can be given to departments, such as engineering and product. The duties, SOPs and policies, attendance, reviews, compliance and payroll parts are live for organisations; the rest comes to them after our internal testing.`,
     detail:
       "Our own team uses it first, as with the rest of the hub. Messages stay in the hub, and the ones marked for email are sent by email too. Policies can ask staff to confirm they have read them. Payroll stays visible only to finance and the owner. The legal team can now be given access and maintains the library with care and product.",
   },

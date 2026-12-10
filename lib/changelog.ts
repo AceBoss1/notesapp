@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.219.0",
+    bump: "minor",
+    date: "2026-12-10",
+    changes: [
+      { kind: "added", text: "Payroll on the Team hub for organisations: set each person's basic pay and allowances, run each month, add a deduction after tax, approve, and everyone gets a bell to read their payslip. Mark each person paid as you pay them." },
+      { kind: "added", text: "PAYE, pension and NHF worked out for you on the Nigeria Tax Act 2025 bands in force from 1 January 2026, with pension at 8% and 10%, NHF at 2.5% of basic where it applies, rent relief up to ₦500,000 and no PAYE at or below the minimum wage." },
+      { kind: "added", text: "Remittances: approving a month puts PAYE, pension and NHF on the Compliance list with their due dates and reminders. Record each one as paid with its receipt number and the reminder comes off." },
+    ],
+  },
+  {
     version: "v0.218.0",
     bump: "minor",
     date: "2026-12-10",

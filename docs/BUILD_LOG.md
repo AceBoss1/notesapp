@@ -3581,4 +3581,17 @@ versioned acknowledgements (`orgHubDocs`; an edit to the title or wording raises
 (`orgHubAttendance`, one row per person per Lagos day, queried by `orgMonth`), Reviews (`orgHubReviews`: draft, shared, acknowledged
 with a reply) and Compliance (`orgHubCompliance`, repeating due dates; `complianceReminders` in the reminders cron bells the owner and
 the person looking after it 7 days before and once late). Owner and admins manage; writers and staff see the people list, the
-documents and only their own rows. Payroll for organisations is next. Tests: `test:org-hub`, `test:org-hub-server`, `test:rules`.
+documents and only their own rows. Tests: `test:org-hub`, `test:org-hub-server`, `test:rules`.
+
+**Payroll on the Team hub (v0.219.0, 10 Dec 2026)** — batch 6 of the "support every claim" work ("payroll and remittances"). A Payroll
+tab on `/organisation/hub` (`payroll-tab.tsx`, `lib/org-payroll.ts`, `lib/org-payroll-server.ts`, `/api/org/payroll`). Each person's
+pay is set once (`orgPaySetups`: basic, housing, transport, other, pension on by default, NHF off by default because it is voluntary
+for private employers, yearly rent for the rent relief). A month's run (`orgPayRuns/{org}_{YYYY-MM}`) snapshots everyone's payslip:
+PAYE is the year's tax on 12 × (gross − pension − NHF) − rent relief on the Nigeria Tax Act 2025 bands (0% to ₦800k, then 15/18/21/
+23/25%), divided by 12, and nil at or below the ₦70,000 minimum wage; pension 8% + 10% of basic, housing and transport; NHF 2.5% of
+basic. Figures checked on 10 Dec 2026 against PwC's Worldwide Tax Summaries, Forvis Mazars (rent relief) and PenCom (pension due
+within 7 days of pay day); PAYE is due by the 10th of the next month, NHF within a month. A draft can be refreshed (deductions after
+tax are kept) or deleted; approving fixes it, bells each person their payslip and adds each remittance to `orgHubCompliance` as a
+one-off item, which `markRemitted` deletes once a reference is recorded. Owner and admins only; others see their own approved
+payslips. The internal staff payroll at `/admin/team/payroll` is separate and unchanged. Tests: `test:org-payroll`,
+`test:org-payroll-server`, `test:rules`.
