@@ -1,0 +1,286 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { followJournal } from "@/lib/follows";
+import LinkedText from "@/components/LinkedText";
+import ShareIcon from "@/components/share/ShareIcon";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
+import PersonActions from "@/components/gifts/PersonActions";
+import { SongPlayer, SongTag } from "@/components/media/SongPicker";
+import { compact } from "@/lib/media-rules";
+import {
+  CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, type ClockitFeed as Feed,
+} from "@/lib/clockit";
+import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
+import { countComplete, countView, devicePrefs, loadFeed, notInterested, react, saveDevicePrefs } from "@/lib/clockit-client";
+import MediaComments from "@/components/media/MediaComments";
+import SwipePlayer from "./SwipePlayer";
+import ClockitVideo from "./ClockitVideo";
+
+// 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
+// sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
+// Sound starts off (browsers only play sound after a tap); one tap on 🔇 turns it on for the rest of the feed.
+type Props = { feed: Feed; username?: string | null; start?: string | null; days?: number };
+const TABS: Feed[] = ["foryou", "following", "trending"];
+
+export default function ClockitFeed({ feed: initialFeed, username, start, days: initialDays = 7 }: Props) {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  const [feed, setFeed] = useState<Feed>(username ? "creator" : initialFeed);
+  const [days, setDays] = useState(initialDays);
+  const [items, setItems] = useState<ClockitItem[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [owner, setOwner] = useState<ClockitOwner | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState("");
+  const [index, setIndex] = useState(0);
+  const [prefs, setPrefs] = useState({ sound: false, autoNext: true });
+  const [paused, setPaused] = useState(false);
+  const loadingMore = useRef(false);
+  const opening = useRef(start ?? null); // the video to open on: used by the first load only, not when the tab changes
+  useEffect(() => setPrefs(devicePrefs()), []);
+  const setPref = (p: Partial<typeof prefs>) => setPrefs((cur) => { const n = { ...cur, ...p }; saveDevicePrefs(n); return n; });
+
+  // A fresh feed whenever the tab, the period or the sign-in changes (Following needs it; For you leaves out your own videos).
+  useEffect(() => {
+    if (user === undefined) return;
+    if (feed === "following" && !user) { setItems([]); setNext(null); setState("ready"); return; }
+    let live = true;
+    setState("loading"); setItems([]); setIndex(0); setNext(null);
+    const first = opening.current;
+    loadFeed({ feed, username: feed === "creator" ? username : null, start: first, days: feed === "trending" ? days : undefined })
+      .then((p) => { if (!live) return; opening.current = null; setItems(p.items); setNext(p.next); setOwner(p.owner ?? null); setState("ready"); })
+      .catch((e) => { if (!live) return; setError(e instanceof Error ? e.message : "Couldn't load ClockIt-Na."); setState("error"); });
+    return () => { live = false; };
+  }, [feed, days, user, username]);
+
+  const more = useCallback(() => {
+    if (!next || loadingMore.current) return;
+    loadingMore.current = true;
+    loadFeed({ feed, username: feed === "creator" ? username : null, cursor: next, days: feed === "trending" ? days : undefined })
+      .then((p) => { setItems((cur) => { const have = new Set(cur.map((x) => x.post.id)); return [...cur, ...p.items.filter((x) => !have.has(x.post.id))]; }); setNext(p.next); })
+      .catch(() => {})
+      .finally(() => { loadingMore.current = false; });
+  }, [next, feed, username, days]);
+
+  // The address follows the video on screen, so a copied link opens on it.
+  useEffect(() => {
+    const it = items[index];
+    if (!it) return;
+    const href = clockitHref({ feed, username: feed === "creator" ? username ?? undefined : undefined, start: it.post.id, days });
+    window.history.replaceState(window.history.state, "", href);
+  }, [index, items, feed, username, days]);
+
+  const ended = useCallback(() => {
+    const it = items[index];
+    if (it) void countComplete(it.post.id);
+    if (prefs.autoNext && index < items.length - 1) setIndex(index + 1);
+  }, [items, index, prefs.autoNext]);
+
+  const drop = (id: string) => setItems((cur) => cur.filter((x) => x.post.id !== id));
+  const close = () => (window.history.length > 1 ? router.back() : router.push("/explore"));
+
+  const title = feed === "creator" && owner ? `@${owner.username}` : `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
+  return (
+    <div className="fixed inset-0 z-[90] flex justify-center bg-black text-white" data-clockit>
+      <div className="relative h-full w-full max-w-[520px]">
+        {/* The top bar: close, the tabs (or the creator's name), sound and create. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button type="button" onClick={close} aria-label="Close ClockIt-Na" className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-lg backdrop-blur hover:bg-white/25">‹</button>
+            {feed === "creator" ? (
+              <p className="min-w-0 flex-1 truncate text-center font-ui text-[15px] font-bold">{title}<span className="ml-1.5 font-normal text-white/70">on {CLOCKIT_NAME}</span></p>
+            ) : (
+              <nav className="flex min-w-0 flex-1 justify-center gap-4" role="tablist" aria-label={CLOCKIT_NAME}>
+                {TABS.map((t) => (
+                  <button key={t} type="button" role="tab" aria-selected={feed === t} onClick={() => setFeed(t)}
+                    className={`relative py-1 font-ui text-[15px] font-bold ${feed === t ? "text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-[3px] after:rounded after:bg-white" : "text-white/60 hover:text-white/90"}`}>{FEED_LABEL[t]}</button>
+                ))}
+              </nav>
+            )}
+            <button type="button" onClick={() => setPref({ sound: !prefs.sound })} aria-pressed={prefs.sound} aria-label={prefs.sound ? "Turn sound off" : "Turn sound on"}
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/15 backdrop-blur hover:bg-white/25">{prefs.sound ? "🔊" : "🔇"}</button>
+            <Link href={CLOCKIT_CREATE_PATH} aria-label="Make a ClockIt" className="grid h-9 w-9 place-items-center rounded-full bg-crimson font-ui text-xl font-bold hover:bg-crimson-bright">+</Link>
+          </div>
+          {feed === "trending" && (
+            <div className="pointer-events-auto mt-2 flex justify-center gap-1.5">
+              {TRENDING_DAYS.map((d) => (
+                <button key={d} type="button" onClick={() => setDays(d)} aria-pressed={days === d}
+                  className={`rounded-full px-3 py-1 font-ui text-xs font-bold ${days === d ? "bg-white text-black" : "bg-white/15 text-white hover:bg-white/25"}`}>{d === 1 ? "Today" : d === 7 ? "This week" : "This month"}</button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {state === "loading" ? <Centre>Loading…</Centre>
+          : state === "error" ? <Centre>{error}</Centre>
+          : feed === "following" && !user ? <Centre><Link href={`/login?next=${encodeURIComponent("/clockit?feed=following")}`} className="font-bold underline">Sign in</Link> to see videos from people you follow.</Centre>
+          : items.length === 0 ? (
+            <Centre>
+              <p>{feed === "following" ? "No videos from people you follow yet." : feed === "creator" ? "No videos here yet." : "No videos yet."}</p>
+              <Link href={CLOCKIT_CREATE_PATH} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2.5 font-ui text-sm font-bold">Make the first one</Link>
+            </Centre>
+          ) : (
+            <SwipePlayer count={items.length} index={index} onIndex={(i) => { setIndex(i); setPaused(false); }} onNearEnd={more} label={`${CLOCKIT_NAME} videos`}
+              renderItem={(i, { active }) => (
+                <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
+                  onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
+                  autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} />
+              )} />
+          )}
+      </div>
+    </div>
+  );
+}
+
+function Centre({ children }: { children: React.ReactNode }) {
+  return <div className="flex h-full items-center justify-center px-8 text-center font-ui text-sm text-white/80"><div>{children}</div></div>;
+}
+
+type SlideProps = {
+  item: ClockitItem; active: boolean; paused: boolean; muted: boolean; signedIn: boolean; uid: string | null;
+  onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
+};
+
+function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound }: SlideProps) {
+  const { post, owner } = item;
+  const [mine, setMine] = useState<string | null>(null);
+  const [likes, setLikes] = useState(post.reactionsCount);
+  const [following, setFollowing] = useState(item.following);
+  const [sharing, setSharing] = useState(false);
+  const [comments, setComments] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(post.commentsCount);
+  const [menu, setMenu] = useState(false);
+  const [note, setNote] = useState("");
+  const [moreCaption, setMoreCaption] = useState(false);
+  const viewed = useRef(false);
+  const href = `/u/${owner.username}`;
+  const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
+  const login = (then: string) => `/login?next=${encodeURIComponent(then)}`;
+
+  // Counted once it starts playing on screen (signed-in members, once each; never your own): the view, and your reaction back.
+  const started = () => {
+    if (viewed.current) return;
+    viewed.current = true;
+    countView(post.id).then((r) => { setMine(r.reaction ?? null); if (r.reactions) setLikes(Object.values(r.reactions).reduce((n, x) => n + x, 0)); }).catch(() => {});
+  };
+  const like = async () => {
+    if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
+    try { const r = await react(post.id, "❤️"); setMine(r.reaction); setLikes(r.reactionsCount); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't like it."); }
+  };
+  const follow = async () => {
+    if (!uid) { window.location.href = login(clockitHref({ start: post.id })); return; }
+    try { await followJournal(uid, owner.username); setFollowing(true); } catch { setNote("Couldn't follow just now."); }
+  };
+  const hide = async () => {
+    setMenu(false);
+    if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
+    try { await notInterested(post.id); onHidden(); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); }
+  };
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
+
+  const video = post.video!;
+  return (
+    <>
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments}
+        onEnded={onEnded} onStarted={started} />
+      {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
+      {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
+      {/* Tap anywhere on the video to pause or play. */}
+      <button type="button" onClick={onTap} aria-label={paused ? "Play" : "Pause"} className="absolute inset-0 z-10 cursor-default">
+        {paused && active && <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-3xl">▶</span>}
+      </button>
+      {active && muted && (
+        <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
+      )}
+
+      {/* The rail on the right: the creator (tap + to follow), Like, Comments, Remix, Share and ⋯ (the same rail as Media posts). */}
+      <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-4" role="group" aria-label="Actions">
+        <div className="relative mb-1">
+          <Link href={href} aria-label={`@${owner.username}'s profile`} className="block h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-crimson">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {owner.avatar ? <img src={owner.avatar} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center font-ui font-bold">{owner.username.slice(0, 1).toUpperCase()}</span>}
+          </Link>
+          {!following && !post.mine && (
+            <button type="button" onClick={() => void follow()} aria-label={`Follow @${owner.username}`} className="absolute -bottom-2 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full bg-crimson text-sm font-bold leading-none">+</button>
+          )}
+        </div>
+        <Rail label={compact(likes)} onClick={() => void like()} aria={mine === "❤️" ? "Take back your like" : "Like"} on={mine === "❤️"}>
+          <svg viewBox="0 0 24 24" className="h-8 w-8" fill={mine === "❤️" ? "#ef4444" : "none"} stroke={mine === "❤️" ? "#ef4444" : "currentColor"} strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z" /></svg>
+        </Rail>
+        {(post.allowComments || post.mine) && (
+          <Rail label={commentsCount ? compact(commentsCount) : "Comment"} onClick={() => setComments(true)} aria="Comments">
+            <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" /></svg>
+          </Rail>
+        )}
+        {post.remixable && !post.mine && (
+          <Rail label={post.remixCount ? compact(post.remixCount) : "Remix"} href={signedIn ? `${CLOCKIT_CREATE_PATH}?remix=${post.id}` : login(`${CLOCKIT_CREATE_PATH}?remix=${post.id}`)} aria="Remix this video"><RemixIcon /></Rail>
+        )}
+        {(post.allowShares || post.mine) && <Rail label={post.sharesCount ? compact(post.sharesCount) : "Share"} onClick={() => setSharing(true)} aria="Share"><ShareIcon className="h-8 w-8" /></Rail>}
+        <Rail label="More" onClick={() => setMenu(true)} aria="More"><span className="text-3xl leading-none" aria-hidden>⋯</span></Rail>
+      </div>
+
+      {/* Who, why, the caption and the sound, bottom left. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pr-20 pt-16">
+        <div className="pointer-events-auto space-y-1.5">
+          <p className="font-ui text-[15px] font-bold"><Link href={href} className="hover:underline">@{owner.username}</Link>{owner.displayName && owner.displayName !== owner.username ? <span className="ml-1.5 font-normal text-white/70">{owner.displayName}</span> : null}</p>
+          {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
+          {post.remixOf && <p className="text-xs text-white/75">🔁 Remix of <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link></p>}
+          {post.caption && (
+            <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`}>
+              <LinkedText text={post.caption} linkClass="font-semibold text-white underline underline-offset-2" />
+            </button>
+          )}
+          <p className="flex min-w-0 items-center gap-2 font-ui text-xs font-semibold text-white/80">{post.songId ? <SongTag songId={post.songId} fallback={post.sound} /> : <span className="truncate">♫ {post.sound} · @{owner.username}</span>}</p>
+        </div>
+      </div>
+
+      {note && <p role="status" className="absolute left-1/2 top-1/3 z-40 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 font-ui text-xs">{note}</p>}
+      {sharing && (
+        <div className="absolute inset-0 z-50 flex items-end bg-black/40 text-ink" onClick={(e) => { if (e.target === e.currentTarget) setSharing(false); }}>
+          <div className="w-full"><ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={link} title={post.caption.split("\n")[0] || `@${owner.username} on ${CLOCKIT_NAME}`} onClose={() => setSharing(false)} /></div>
+        </div>
+      )}
+      {comments && <MediaComments postId={post.id} title={`@${owner.username}'s video`} onClose={() => setComments(false)} onCount={setCommentsCount} />}
+      {menu && (
+        <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
+          <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
+            {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
+            <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
+            <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
+            <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>
+            {!post.mine && <div className="flex items-center justify-between rounded-xl px-4 py-3 font-ui text-sm font-semibold"><span>Gift, block or report @{owner.username}</span>
+              <PersonActions uid={owner.uid} username={owner.username} name={owner.displayName || owner.username} toKind="creator" context="media" mediaId={post.id} where="a ClockIt-Na video" text={post.caption} compact /></div>}
+            <MenuRow onClick={() => setMenu(false)}>Close</MenuRow>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function MenuRow({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return <button type="button" role="menuitem" onClick={onClick} className="block w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper">{children}</button>;
+}
+
+function Rail({ children, label, onClick, href, aria, on }: { children: React.ReactNode; label: React.ReactNode; onClick?: () => void; href?: string; aria: string; on?: boolean }) {
+  const cls = "flex w-14 flex-col items-center gap-1 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)] hover:opacity-90";
+  const inner = <>{children}<span className="font-ui text-[12px] font-bold leading-none">{label}</span></>;
+  if (href) return <Link href={href} aria-label={aria} className={cls}>{inner}</Link>;
+  return <button type="button" onClick={onClick} aria-label={aria} aria-pressed={on} className={cls}>{inner}</button>;
+}
+
+// The same remix mark as Media posts (components/media/MediaViewer.tsx).
+export function RemixIcon({ className = "h-8 w-8" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 20v-4h-4" />
+      <path d="M12 9.5v5M9.5 12h5" />
+    </svg>
+  );
+}

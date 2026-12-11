@@ -224,7 +224,14 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     if (streamConfigured()) await dropMarkProfiles(db, uid, { dropWatermark: deleteWatermarkProfile }).catch(() => {});
     await db.doc(`mediaWatermarks/${uid}`).delete().catch(() => {});
   }
-  await deleteAll(db, ["mediaUsage", "mediaSettings"].map((c) => db.doc(`${c}/${uid}`)));
+  // Their comments on other people's Media posts and ClockIt-Na videos (lib/media-comments-server.ts), and each post's count.
+  const mediaComments = await db.collectionGroup("mediaComments").where("uid", "==", uid).get();
+  for (const c of mediaComments.docs) {
+    const post = c.ref.parent.parent;
+    if (post && c.data().removed !== true) await post.update({ commentsCount: FieldValue.increment(-1) }).catch(() => {});
+  }
+  await deleteAll(db, mediaComments.docs.map((d) => d.ref));
+  await deleteAll(db, ["mediaUsage", "mediaSettings", "clockitPrefs"].map((c) => db.doc(`${c}/${uid}`)));
   counts.media = media.size;
   // Passkeys: the account's sign-in keys go with it (lib/passkeys-server.ts).
   const passkeys = await db.collection("passkeys").where("uid", "==", uid).get();
