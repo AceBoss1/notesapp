@@ -6,14 +6,18 @@ import type { ProfilePicture } from "@/lib/profile-pictures";
 import { notePictureChange, picturesOf, removeOldPicture } from "@/lib/profile-pictures-client";
 import { updateProfile } from "@/lib/users";
 import Avatar from "@/components/Avatar";
+import PictureReactions from "@/components/PictureReactions";
+import { DEFAULT_AVATAR } from "@/lib/admin";
+import { currentPictureRef } from "@/lib/picture-reactions";
 
 const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" }) : "");
 
 // A member's profile pictures, newest first, like Facebook's: full screen, swipe on a phone, ‹ › (or the arrow keys) on a
 // computer, the date and "2 of 5". The owner gets ⋮ on each picture: make an old one their profile picture again, save it,
 // change it for a new one, or take an old one out of their history. `onAvatarChanged` tells the page that opened it; without
-// one, the page reloads on close so the new picture shows.
-export default function PictureViewer({ uid, name, current, isOwn = false, onClose, onAvatarChanged }: { uid: string; name: string; current: string; isOwn?: boolean; onClose: () => void; onAvatarChanged?: (url: string) => void }) {
+// one, the page reloads on close so the new picture shows. Under each picture: like it and comment (components/PictureReactions.tsx;
+// owner, 11 Dec 2026). `startId` opens at one picture; `startComments` with its comments open (a bell's link, /u/<username>?picture=<id>).
+export default function PictureViewer({ uid, name, current, isOwn = false, onClose, onAvatarChanged, startId, startComments = false }: { uid: string; name: string; current: string; isOwn?: boolean; onClose: () => void; onAvatarChanged?: (url: string) => void; startId?: string; startComments?: boolean }) {
   const [pics, setPics] = useState<ProfilePicture[] | null>(null);
   const [cur, setCur] = useState(current); // the picture in use, which the owner can change from here
   const [more, setMore] = useState(false);
@@ -24,7 +28,13 @@ export default function PictureViewer({ uid, name, current, isOwn = false, onClo
   const [error, setError] = useState("");
   const start = useRef<number | null>(null);
   const moved = useRef(0); // the drag so far, read when the finger lifts (state may not have re-rendered yet)
-  useEffect(() => { picturesOf(uid, current).then(setPics); }, [uid, current]);
+  useEffect(() => {
+    picturesOf(uid, current).then((list) => {
+      setPics(list);
+      const k = startId ? list.findIndex((q) => q.id === startId) : -1;
+      if (k > 0) setI(k);
+    });
+  }, [uid, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { if (cur !== current && !onAvatarChanged) window.location.reload(); else onClose(); };
   const n = pics?.length ?? 0;
   const go = (d: number) => setI((x) => Math.min(Math.max(x + d, 0), Math.max(n - 1, 0)));
@@ -125,6 +135,9 @@ export default function PictureViewer({ uid, name, current, isOwn = false, onClo
           </>
         )}
       </div>
+      {/* Like and comment on the picture shown (the one in use now may never have been recorded: the server records it). */}
+      {pics !== null && (p ? <PictureReactions key={p.id || p.url} pictureRef={p.id || currentPictureRef(uid)} ownerName={name} openComments={startComments && !!startId && p.id === startId} />
+        : current && current !== DEFAULT_AVATAR ? <PictureReactions pictureRef={currentPictureRef(uid)} ownerName={name} /> : null)}
       {n > 1 && (
         <div className="flex justify-center gap-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {pics!.map((q, k) => <button key={q.id || q.url} type="button" onClick={() => setI(k)} aria-label={`Picture ${k + 1}`} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-white" : "w-1.5 bg-white/40"}`} />)}

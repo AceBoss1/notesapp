@@ -30,13 +30,19 @@ export default function MomentRing({ username, uid, name, isOwn, children, avata
   const [composing, setComposing] = useState(false);
 
   useEffect(() => (MOMENTS_LIVE ? onAuthStateChanged(auth, setUser) : undefined), []);
+  // A bell about a like or comment on a profile picture links to /u/<username>?picture=<id>: open that picture with its comments.
+  const [startId, setStartId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let id = ""; try { id = new URLSearchParams(window.location.search).get("picture") ?? ""; } catch { /* no query */ }
+    if (/^[A-Za-z0-9_-]{1,128}$/.test(id)) { setStartId(id); setPictures(true); }
+  }, []);
   const load = useCallback(() => {
     if (!user) return;
     api<{ moments: MomentView[] }>(`/api/moments?username=${encodeURIComponent(username)}`).then((r) => setMoments(r.moments)).catch(() => setMoments([]));
   }, [user, username]);
   useEffect(() => { load(); }, [load]);
 
-  const viewer = pictures && <PictureViewer uid={uid} name={name} current={avatar} isOwn={isOwn} onClose={() => setPictures(false)} />;
+  const viewer = pictures && <PictureViewer uid={uid} name={name} current={avatar} isOwn={isOwn} startId={startId} startComments onClose={() => { setPictures(false); setStartId(undefined); }} />;
   if (!MOMENTS_LIVE || !user) {
     return (
       <>

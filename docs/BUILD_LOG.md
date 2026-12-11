@@ -3616,3 +3616,26 @@ dashboard from menu, make it possible for logged in staff to be able to add admi
 holding the Admin dashboard (`/admin`, open to any staff member) with an Add to shortcuts button, and it comes first in Edit → Add a
 shortcut. Everyone else never sees it, and a pin left in the browser is dropped once the account isn't staff (`shortcutsFrom` keeps only
 places in the menu). UI only: `/admin` and its API check the claims. Test: `test:menus`.
+
+**Swiping profile videos and reacting to profile pictures (v0.223.0, 11 Dec 2026)** — the owner asked for profile videos to slide
+"same way" as the new ClockIt-Na feed (play to the end, then the next) and for profile pictures to take likes and comments. Videos:
+`components/media/SwipeFeed.tsx` is a full-screen scroll-snap list of a creator's ready videos in grid order (pinned first), opened by
+a video tile or a `?post=` link; picture posts still open `MediaViewer`. Only the slide on screen mounts the Stream iframe
+(`?autoplay=true&preload=auto`, no loop); the others show the poster. `lib/stream-sdk.ts` loads Stream's player SDK for "ended", play
+and pause; if autoplay with sound is refused it falls back to muted with a "Tap for sound" button, and without the SDK a timer of the
+video's length plus two seconds moves on (`lib/swipe-feed.ts`: `activeSlide`, `afterEnd`, `fallbackMs`). A transparent layer over the
+video, stopping above Stream's control bar, lets a swipe scroll the list and a tap pause. `MediaViewer` was split so the feed reuses
+`MediaPanel` (rail, caption, likes and comments) with its own video slot; ClockIt-Na can reuse both. Pictures: likes and comments live
+under `profilePictures/{id}/pictureLikes` and `pictureComments` (not `comments`, which an open collection-group rule matches), both
+closed to clients and served by `/api/media/pictures/[id]` (`lib/picture-reactions.ts`, `lib/picture-reactions-server.ts`). The
+current picture is reacted to as `u:<uid>`, which records it in the album first. Rules: signed in, not a kid or suspended, not
+blocked either way, the owner's `mediaSettings.pictureReactions` on (default on, switch in the Media studio), a teen owner hears only
+from people they follow and their comments are read only by mutual followers, and commenting needs a verified email and passes the
+content checks (`picture_comment`). Replies are one level deep; the author or the picture's owner can remove a comment. Bells: one
+"like" per person, plus comment and reply. Photos (asked the same evening: "photos can swipe left or right while videos swipe up and down"): picture posts and site pictures
+open in `components/media/PhotoFeed.tsx`, a sideways scroll-snap list of every picture of every ready picture post in grid order, then
+the site's pictures, then a closing card (`photoSlides`, `photoStart` in `lib/swipe-feed.ts`). The slide on screen is `MediaPanel` told
+which picture to show (`pictureAt`, which also turns off its own ‹ › and arrow keys); the others are plain pictures. The profile
+picture album already swiped sideways in `PictureViewer`. The album opens from Media tiles and the profile picture, and `?picture=<id>` opens a
+picture with its comments (the bell link). Tests: `test:media`, `test:picture-reactions-server`, `test:media-server`, `test:rules`,
+`test:help`. Not tried on a phone or against Stream from here.

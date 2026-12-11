@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.223.0",
+    bump: "minor",
+    date: "2026-12-11",
+    changes: [
+      { kind: "added", text: "Videos on a profile now play one after another, full screen: tap a video on someone's Media, it plays to its end and the next one starts. Swipe up for the next one sooner or down to go back; on a computer, scroll or use the arrow buttons or keys. Tap the video to pause it." },
+      { kind: "added", text: "Photos on a profile swipe sideways: tap a picture on someone's Media and swipe left or right through all their photos, picture by picture and post by post, with the site's own pictures at the end. On a computer, scroll sideways or use the arrow buttons or keys." },
+      { kind: "added", text: "Likes and comments on profile pictures: tap the heart under a profile picture to like it, or the speech bubble to read and add comments, with replies. You can remove your own comments and any comment on your pictures, and you get a bell for likes, comments and replies." },
+      { kind: "added", text: "A switch in your Media studio, \"Likes and comments on my profile pictures\", turns them off on your pictures. Members in teen mode hear only from people they follow, and child profiles can't like or comment." },
+    ],
+  },
+  {
     version: "v0.222.0",
     bump: "minor",
     date: "2026-12-11",

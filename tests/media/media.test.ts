@@ -68,7 +68,8 @@ const adult = { teen: false }, teen = { teen: true }, kept = { keepRepliesFollow
   assert.equal(sitePicturesOf({ ...site, blocks: { ...site.blocks, services: { on: true, items: site.blocks.services.items } } }).length, 4, "services when that section is on");
   assert.deepEqual(sitePicturesOf(null), []);
   assert.deepEqual(cleanMediaSettings(undefined), DEFAULT_MEDIA_SETTINGS, "defaults: site pictures shown, album on");
-  assert.deepEqual(cleanMediaSettings({ hideAllSite: true, hiddenSite: [pics[0].id, pics[0].id, "nope", 7], showAlbum: false }), { hideAllSite: true, hiddenSite: [pics[0].id], showAlbum: false });
+  assert.deepEqual(cleanMediaSettings({ hideAllSite: true, hiddenSite: [pics[0].id, pics[0].id, "nope", 7], showAlbum: false }), { hideAllSite: true, hiddenSite: [pics[0].id], showAlbum: false, pictureReactions: true });
+  assert.equal(cleanMediaSettings({ pictureReactions: false }).pictureReactions, false, "likes and comments on profile pictures can be switched off");
 
   // ── Uploads: our own folder only, and real pictures ──
   assert.equal(isOwnMediaKey("media/u1/1700-a.webp", "u1"), true);
@@ -216,6 +217,61 @@ const adult = { teen: false }, teen = { teen: true }, kept = { keepRepliesFollow
     assert.ok(!/at capacity/.test(f.message), "not shown as our capacity");
     assert.match(friendlyMessage(new Error("8 RESOURCE_EXHAUSTED: Quota exceeded."), "x").message, /at capacity/, "Firestore's quota still is");
   }
+  // ── The swipe feed of a creator's videos (owner, 11 Dec 2026) ──
+  {
+    const { activeSlide, afterEnd, fallbackMs } = await import("../../lib/swipe-feed");
+    assert.equal(activeSlide(0, 800, 4), 0);
+    assert.equal(activeSlide(790, 800, 4), 1, "nearly a whole slide down: the next one");
+    assert.equal(activeSlide(380, 800, 4), 0, "less than half way: still the first");
+    assert.equal(activeSlide(99_999, 800, 4), 3, "never past the last slide");
+    assert.equal(activeSlide(-50, 800, 4), 0, "bouncing above the top");
+    assert.equal(activeSlide(500, 0, 4), 0, "before the list has a height");
+    assert.equal(afterEnd(0, 3), 1, "a video ends: the next one");
+    assert.equal(afterEnd(2, 3), 3, "the last ends: the closing card");
+    assert.equal(afterEnd(3, 3), 3, "the closing card stays");
+    assert.equal(fallbackMs(30), 32_000, "without the player SDK: its length and a little grace");
+    assert.equal(fallbackMs(0), 3_000, "never sooner than 3 seconds");
+    assert.equal(fallbackMs(Number.NaN), 3_000);
+    assert.equal(fallbackMs(99_999), 660_000, "never later than 11 minutes");
+    // Photos swipe sideways: every picture of every post in order, then the site's pictures.
+    const { photoSlides, photoStart } = await import("../../lib/swipe-feed");
+    const slides = photoSlides([{ id: "a", pictures: ["a1", "a2", "a3"] }, { id: "b", pictures: ["b1"] }], [{ id: "s1", url: "s1" }]);
+    assert.deepEqual(slides.map((x) => x.url), ["a1", "a2", "a3", "b1", "s1"], "a post's pictures in a row, then the next post, then the site");
+    assert.deepEqual(slides.map((x) => x.key), ["a:0", "a:1", "a:2", "b:0", "site:s1"]);
+    assert.deepEqual([slides[1].post, slides[1].at, slides[1].of], [0, 1, 3]);
+    assert.deepEqual([slides[4].post, slides[4].site], [null, 0]);
+    assert.equal(photoStart(slides, { post: 1 }), 3, "tapping a post opens at its first picture");
+    assert.equal(photoStart(slides, { site: 0 }), 4, "tapping a site picture opens at it");
+    assert.equal(photoStart(slides, { post: 9 }), 0, "not found: the first photo");
+    assert.deepEqual(photoSlides([], []), []);
+  }
+
+  // ── Likes and comments on profile pictures: who may (owner, 11 Dec 2026) ──
+  {
+    const { pictureRefusal, cleanPictureComment, isPictureRef, commentCursor, currentPictureRef } = await import("../../lib/picture-reactions");
+    const bob = { uid: "bob", kid: false, suspended: false, emailVerified: true };
+    const base = { viewer: bob, ownerUid: "alice", open: true, blocked: false, ownerYoung: false, ownerFollowsViewer: false };
+    assert.equal(pictureRefusal(base), null, "anyone signed in may like");
+    assert.equal(pictureRefusal({ ...base, comment: true }), null, "and comment");
+    assert.match(pictureRefusal({ ...base, viewer: null })!, /Sign in/);
+    assert.match(pictureRefusal({ ...base, viewer: { ...bob, kid: true } })!, /child profile/);
+    assert.match(pictureRefusal({ ...base, viewer: { ...bob, suspended: true } })!, /can't/);
+    assert.match(pictureRefusal({ ...base, blocked: true })!, /can't react/);
+    assert.match(pictureRefusal({ ...base, open: false })!, /off/, "the owner switched them off");
+    assert.match(pictureRefusal({ ...base, ownerYoung: true })!, /follows/, "a teen hears only from people they follow");
+    assert.equal(pictureRefusal({ ...base, ownerYoung: true, ownerFollowsViewer: true }), null);
+    assert.equal(pictureRefusal({ ...base, viewer: { ...bob, emailVerified: false } }), null, "a like needs no verified email");
+    assert.match(pictureRefusal({ ...base, viewer: { ...bob, emailVerified: false }, comment: true })!, /Verify your email/, "a comment does");
+    assert.equal(pictureRefusal({ ...base, viewer: { ...bob, uid: "alice" }, open: false, blocked: false, comment: true }), null, "the owner always can");
+    assert.equal(cleanPictureComment("  lovely\r\n\n\n\nphoto "), "lovely\n\nphoto");
+    assert.throws(() => cleanPictureComment("   "), /Write something/);
+    assert.throws(() => cleanPictureComment("x".repeat(501)), /under 500/);
+    assert.ok(isPictureRef("AbC_12-x") && isPictureRef(currentPictureRef("uid123")) && !isPictureRef("a/b") && !isPictureRef("") && !isPictureRef(7));
+    assert.deepEqual(commentCursor("t:2026-12-11T10:00:00.000Z|c1"), { at: "2026-12-11T10:00:00.000Z", id: "c1" });
+    assert.equal(commentCursor("t:nope|c1"), null);
+    assert.equal(commentCursor("c1"), null);
+  }
+
   console.log("ALL OK");
 })().catch((e) => {
   console.error(e);

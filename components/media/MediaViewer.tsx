@@ -14,14 +14,38 @@ import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import PersonActions from "@/components/gifts/PersonActions";
 
 // One item on a creator's Media, full screen: a post (pictures you swipe through with ‹ ›, or a video on Cloudflare Stream's player), a
-// site picture, or the profile picture album. The vertical feed with comments, reactions and gifts is phase M2 (docs/MEDIA.md).
+// site picture, or the profile picture album. A creator's videos open in the swipe feed instead (components/media/SwipeFeed.tsx).
 export type ViewerItem =
   | { type: "post"; post: MediaPostView }
   | { type: "pictures"; title: string; note: string; urls: string[]; start?: number };
 
 export default function MediaViewer({ item, username, ownerUid, ownerName, onClose }: { item: ViewerItem; username: string; ownerUid?: string; ownerName?: string; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  const post = item.type === "post" ? item.post : null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#12060a]/95 p-0 sm:p-6" role="dialog" aria-modal="true" aria-label={post ? "Media post" : item.type === "pictures" ? item.title : "Media"}>
+      <button type="button" onClick={onClose} className="absolute right-3 top-3 z-20 rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold text-white backdrop-blur hover:bg-white/25" aria-label="Close">✕</button>
+      <div className="relative flex h-full w-full max-w-[460px] flex-col overflow-hidden bg-black sm:h-[88vh] sm:rounded-[22px]">
+        <MediaPanel item={item} username={username} ownerUid={ownerUid} ownerName={ownerName} />
+      </div>
+    </div>
+  );
+}
+
+// The inside of one item: the picture or video, the action rail (Like, Share, Remix, Save), and the caption, reactions and gifts underneath.
+// Shared by the single viewer above, the swipe feed of a creator's videos (components/media/SwipeFeed.tsx), which passes its own player
+// as `videoSlot` (one that says when the video ends, so the next one starts), and the photo feed (components/media/PhotoFeed.tsx), which
+// says which picture shows with `pictureAt`.
+export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot, pictureAt }: { item: ViewerItem; username: string; ownerUid?: string; ownerName?: string; videoSlot?: React.ReactNode; pictureAt?: number }) {
   const urls = item.type === "post" ? item.post.pictures : item.urls;
-  const [i, setI] = useState(item.type === "pictures" ? item.start ?? 0 : 0);
+  const [own, setI] = useState(item.type === "pictures" ? item.start ?? 0 : 0);
+  // In the photo feed (components/media/PhotoFeed.tsx) the feed says which picture is showing and a swipe moves it, so no ‹ › or keys here.
+  const steered = pictureAt !== undefined;
+  const i = steered ? Math.min(Math.max(pictureAt, 0), Math.max(urls.length - 1, 0)) : own;
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -39,7 +63,7 @@ export default function MediaViewer({ item, username, ownerUid, ownerName, onClo
     if (post) mediaApi<{ reaction?: string | null; reactions?: Record<string, number> }>(`/api/media/posts/${post.id}`, { body: { action: "view" } })
       .then((r) => { setMine(r.reaction ?? null); setReactions(r.reactions ?? {}); }).catch(() => {});
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (steered || urls.length < 2) return;
       if (e.key === "ArrowRight") setI((x) => Math.min(urls.length - 1, x + 1));
       if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
     };
@@ -60,14 +84,12 @@ export default function MediaViewer({ item, username, ownerUid, ownerName, onClo
 
   const video = post?.kind === "video" ? post.video : undefined;
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#12060a]/95 p-0 sm:p-6" role="dialog" aria-modal="true" aria-label={post ? "Media post" : item.type === "pictures" ? item.title : "Media"}>
-      <button type="button" onClick={onClose} className="absolute right-3 top-3 z-20 rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold text-white backdrop-blur hover:bg-white/25" aria-label="Close">✕</button>
-      <div className="relative flex h-full w-full max-w-[460px] flex-col overflow-hidden bg-black sm:h-[88vh] sm:rounded-[22px]">
+    <>
         <div className="relative flex-1">
           {/* A NotesApp Sounds song on the post: plays while it's open (softly under a video's own sound). */}
           {post?.songId && post.status === "ready" && <SongPlayer songId={post.songId} under={!!video} />}
           {video ? (
-            post?.status === "ready" ? (
+            post?.status === "ready" ? (videoSlot ??
               <iframe src={`${video.player}?autoplay=true&loop=true`} title="Video" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
             ) : (
               <div className="absolute inset-0"><Pattern /><p className="absolute inset-x-0 top-1/2 text-center font-ui text-sm font-bold text-crimson">{post?.status === "rejected" ? post.rejectedReason || "This video was rejected." : "Processing… it shows here when Cloudflare has it ready."}</p></div>
@@ -96,8 +118,8 @@ export default function MediaViewer({ item, username, ownerUid, ownerName, onClo
           {urls.length > 1 && (
             <>
               <div className="absolute inset-x-3 top-3 z-10 flex gap-1">{urls.map((_, k) => <span key={k} className={`h-[3px] flex-1 rounded-full ${k === i ? "bg-white" : "bg-white/35"}`} />)}</div>
-              {i > 0 && <button type="button" onClick={() => setI(i - 1)} aria-label="Previous picture" className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">‹</button>}
-              {i < urls.length - 1 && <button type="button" onClick={() => setI(i + 1)} aria-label="Next picture" className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">›</button>}
+              {!steered && i > 0 && <button type="button" onClick={() => setI(i - 1)} aria-label="Previous picture" className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">‹</button>}
+              {!steered && i < urls.length - 1 && <button type="button" onClick={() => setI(i + 1)} aria-label="Next picture" className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">›</button>}
               <span className="absolute right-3 top-7 z-10 rounded-full border border-white/20 bg-black/40 px-2 py-0.5 font-mono text-[11px] text-white">{i + 1}/{urls.length}</span>
             </>
           )}
@@ -136,8 +158,7 @@ export default function MediaViewer({ item, username, ownerUid, ownerName, onClo
           ) : null}
           {note && <p className="text-xs text-amber-300" role="status">{note}</p>}
         </div>
-      </div>
-    </div>
+    </>
   );
 }
 
