@@ -39,6 +39,7 @@ jobs:
       - run: npm run test:chat
       - run: npm run test:uploads
       - run: npm run test:media
+      - run: npm run test:clockit
       - run: npm run test:sounds
       - run: npm run test:ventures
       - run: npm run test:partners
@@ -133,6 +134,7 @@ jobs:
       - run: npm run test:young-server
       - run: npm run test:media-server
       - run: npm run test:picture-reactions-server
+      - run: npm run test:media-comments
       - run: npm run test:marks-server
       - run: npm run test:moments-server
       - run: npm run test:prep-schools-server

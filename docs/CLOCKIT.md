@@ -1,0 +1,88 @@
+# 👌 ClockIt-Na
+
+Asked for by Adams on 11 Dec 2026: "a tiktok version with FYP that scrolls with playing to end of sliding the screen to play next ... should
+have remix, should have a creation studio like new moments but better ... should be viewed from trending/explore/my profile".
+
+ClockIt-Na is a way of watching and making **Media videos** (`docs/MEDIA.md`), not a new kind of post. Every ClockIt is a `mediaPosts`
+video, so the NotesApp mark, plan limits (videos a week, longest video), audiences, teen rules, likes, remix, shares, gifts, downloads,
+blocks and reports all work exactly as they do on Media. This is Media's planned phase M2 (the vertical feed), with comments on videos (Adams, 11 Dec 2026: "include now").
+
+## Watching (`/clockit`)
+
+- `app/(main)/clockit/page.tsx` → `components/clockit/ClockitFeed.tsx`: a full-screen overlay (520 px wide on a computer), one video at
+  a time. Each video plays to its end and the next one comes up by itself (switch off in More: "Play the next video by itself", kept on
+  the device with the sound setting, `clockit:prefs` in localStorage). Swipe or ↑ ↓ / j k / Page Up / Page Down to move.
+- `components/clockit/SwipePlayer.tsx` is the reusable vertical pager (scroll snap, tells its parent which item is on screen, draws
+  only the items near it). It is meant to be shared with the profile-videos swiping that is a separate task.
+- `components/clockit/ClockitVideo.tsx`: Stream's iframe player driven by its SDK (play, pause, `ended`), with a progress bar and a
+  fallback timer when the SDK can't load.
+- Query: `?feed=foryou|following|trending`, `?days=1|7|30` (Trending), `?u=<username>` (one creator's videos, from their profile),
+  `?v=<post>` (open on that video). The address follows the video on screen, so it can be shared.
+- Rail: the creator (with + to follow), Like (the ❤️ Media reaction), Comments (the sheet below; hidden when the creator turned
+  comments off), Remix (`/clockit/create?remix=<post>`), Share (the Media share
+  menu), More (Not interested, auto-next, Copy link, the creator's Media, gifts, block and report).
+
+## The feeds (`lib/clockit.ts`, `lib/clockit-server.ts`, `GET /api/clockit`)
+
+- **For you**: the newest 400 ready videos for Everyone (`POOL_SIZE`), minus your own, teens' and the ones you marked Not interested,
+  ranked by `forYouScore`: engagement per view (watched to the end 3, gift 3, remix 2.5, share 2, comment 1.5, reaction 1) × a 48-hour
+  half-life × 2.5 for people you follow, then at most 2 in a row from one creator (`spreadCreators`). Each video says why it was picked.
+- **Trending**: the same pool within 1, 7 or 30 days, by engagement with a small boost for reach (`trendingScore`).
+- **Following**: videos by people you follow (any audience you may see), newest first. Needs sign-in.
+- **Creator** (`?u=`): one member's videos you may see, newest first.
+- Pages of 8 (`?cursor=`), visibility checked per video with `relationOf` and `mediaVisible` (blocks, followers/subscribers, teen mode).
+- `GET /api/clockit/shelf?days=` gives up to 12 trending tiles for Explore and Trending (`components/clockit/ClockitShelf.tsx`).
+- **Watched to the end:** `POST /api/media/posts/<id>` `{action:"complete"}` (`completeMediaPost`) counts once per signed-in viewer
+  (not the owner) in `mediaPosts/<id>/views/<uid>.completed` and `completeCount` on the post.
+- **Not interested:** `POST /api/clockit` `{action:"not-interested", id, on}` keeps up to 500 post ids in `clockitPrefs/<uid>.hidden`
+  (server only; deleted with the account).
+
+## Making (`/clockit/create`, `components/clockit/ClockitStudio.tsx`)
+
+- **Record:** camera (front or back) and microphone (kept separately, so flipping keeps the sound; Mic off mutes it) drawn onto a
+  720×1280 canvas at 30 fps with the look (`LOOKS`, a canvas filter) and a line of words (`TEXT_STYLES`, top / middle / bottom) on every
+  frame; `MediaRecorder` records the canvas. Tap to record, tap to pause: clips add up to the plan's longest video (`recordLimit`), then
+  it stops. Timer 0 / 3 / 10 seconds. A chosen NotesApp Sound plays while recording (headphones advised).
+- **Upload:** an MP4, WebM or MOV up to the plan's length. With no look and no words it is sent as it is; otherwise it is played
+  through once onto the canvas (sound through an `AudioContext`) and that recording is sent.
+- **Review, then details:** caption, NotesApp Sound, remix card ("Not a remix"), who can see it, and the Comments / shares and
+  remixes / gifts / downloads switches. Posting uses the usual Media video route (`/api/media/video`, Stream, `/api/media/posts`);
+  recordings say 720×1280 so Stream lays the 9:16 mark.
+- Signed out → sign in; a plan without videos, a used-up week or Stream switched off → a short note and See plans.
+
+## Ways in
+
+Explore (a ClockIt-Na tab, and the card under Apps on #NotesApp), Trending (a ClockIt-Na tab that follows the period), and every
+Media tab with ready videos (Watch in ClockIt-Na → `?u=<username>`; the owner also gets Make a ClockIt), and a 👌 ClockIt-Na tab in the
+phone's bottom bar, between Explore and Market (Adams, 11 Dec 2026: "Bottom bar"; with seven tabs the labels drop to 10px). This
+replaces the 3 Nov 2026 decision in `docs/MEDIA.md` not to change the tab bar. Not in the left menu on a computer.
+
+## Comments (`lib/media-comments.ts`, `lib/media-comments-server.ts`, `/api/media/posts/[id]/comments`)
+
+- A comment is `mediaPosts/{id}/mediaComments/{cid}` (server only, like the rest of `mediaPosts`), and the post's `commentsCount`
+  (which the For you ranking already counts at 1.5) goes up and down with it. Every comment goes through the AI content checks
+  (kind `media_comment`) before anyone sees it.
+- Who may comment (`mediaCommentRefusal`): signed in, not a child profile, not suspended, email verified, not across a block, the
+  creator's Comments switch on, and a teen creator hears only from people they follow. The creator can always comment and remove
+  any comment on their post; anyone can remove their own. Replies are one level deep and reach the person replied to (blocks and
+  teen rules apply there too). The creator gets a bell for a comment, the person replied to for a reply.
+- Only people who may see the post see its comments, and people you blocked (or who blocked you) are left out of what you see.
+- For now comments are on videos only, shown in ClockIt-Na; Media's picture posts and the profile Media viewer get them later.
+- The sheet (`components/media/MediaComments.tsx`) works like the profile-picture comments sheet (PR #416), so the two can
+  become one comments system later.
+- Erasing an account deletes its comments on other people's posts (a collection-group query on `mediaComments.uid`, which needs the
+  field override in `firestore.indexes.json`).
+
+## To deploy (in this order)
+
+1. `firebase deploy --only firestore` for the new composite index `mediaPosts (kind, status, createdAt desc)`, the
+   `mediaComments.uid` collection-group field override and the `clockitPrefs` rule. The For you and Trending feeds fail until the index has finished building.
+2. Then the app.
+
+## Not in this release
+
+- Comments on Media picture posts and in the profile Media viewer (videos in ClockIt-Na have them).
+- Swiping through videos on a profile and likes/comments on profile pictures, and the admin shortcut in the menu: a separate task.
+- Duets and stitches (side by side, or cutting in), trimming clips, speed, and more than one line of words.
+
+Tests: `npm run test:clockit` (ranking, spreading, links, studio helpers; no emulator).

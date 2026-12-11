@@ -142,7 +142,7 @@ export async function relationOf(db: Firestore, viewer: Person | null, owner: Pe
 }
 
 // ── Views of a post ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function toView(id: string, p: MediaPostDoc, viewerUid: string | null, deps: Pick<MediaDeps, "publicUrl">): MediaPostView {
+export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, deps: Pick<MediaDeps, "publicUrl">): MediaPostView {
   // Never a clean upload: a picture waiting for its mark isn't shown, even to its creator.
   const pictures = (p.pictures ?? []).filter((x) => x.marked !== false).map((x) => deps.publicUrl(x.key));
   const video = p.video ? { streamUid: p.video.streamUid, durationSec: p.video.durationSec, poster: streamPoster(p.video.streamUid), player: streamPlayer(p.video.streamUid) } : undefined;
@@ -527,6 +527,26 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
   });
   // A first view of a post with a NotesApp Sounds song is one play of it (the artist's analytics and royalty).
   if (fresh && p.songId) await countPlay(db, p.songId, "media", 1, now); // `now`: the month the play counts towards (tests pass a fixed date)
+}
+
+// A video watched to its end (👌 ClockIt-Na, lib/clockit.ts): counted once per signed-in member, never the owner. It is what the For
+// you ranking weighs most. A view is counted with it when the view call hadn't landed yet.
+export async function completeMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date()): Promise<boolean> {
+  if (!viewer) return false;
+  const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
+  if (!p || p.ownerUid === viewer.uid || p.kind !== "video") return false;
+  const ownerDoc = (await db.doc(`users/${p.ownerUid}`).get()).data();
+  if (!mediaVisible({ owner: ownerDoc, audience: p.audience, status: p.status, rel: await relationOf(db, viewer, { uid: p.ownerUid, username: p.ownerUsername }) })) return false;
+  const vref = db.doc(`mediaPosts/${id}/views/${viewer.uid}`);
+  const counted = await db.runTransaction(async (t) => {
+    const v = await t.get(vref);
+    if (v.exists && v.data()?.completed === true) return false;
+    t.set(vref, { uid: viewer.uid, ...(v.exists ? {} : { at: now.toISOString() }), completed: true, completedAt: now.toISOString() }, { merge: true });
+    t.update(db.doc(`mediaPosts/${id}`), { completeCount: FieldValue.increment(1), ...(v.exists ? {} : { viewCount: FieldValue.increment(1) }) });
+    return !v.exists ? "view" : true;
+  });
+  if (counted === "view" && p.songId) await countPlay(db, p.songId, "media", 1, now);
+  return counted !== false;
 }
 
 // ── Reactions (owner, 5 Nov 2026: on a song's page and the full-screen viewer) ────────────────────────────────────────────────

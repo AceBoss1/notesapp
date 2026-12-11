@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.222.0",
+    version: "v0.223.0",
     bump: "minor",
     date: "2026-12-11",
     changes: [
@@ -19,6 +19,17 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Photos on a profile swipe sideways: tap a picture on someone's Media and swipe left or right through all their photos, picture by picture and post by post, with the site's own pictures at the end. On a computer, scroll sideways or use the arrow buttons or keys." },
       { kind: "added", text: "Likes and comments on profile pictures: tap the heart under a profile picture to like it, or the speech bubble to read and add comments, with replies. You can remove your own comments and any comment on your pictures, and you get a bell for likes, comments and replies." },
       { kind: "added", text: "A switch in your Media studio, \"Likes and comments on my profile pictures\", turns them off on your pictures. Members in teen mode hear only from people they follow, and child profiles can't like or comment." },
+    ],
+  },
+  {
+    version: "v0.222.0",
+    bump: "minor",
+    date: "2026-12-11",
+    changes: [
+      { kind: "added", text: "👌 ClockIt-Na: short videos full screen, one at a time. Each plays to its end and the next comes up; swipe for more. For you, Following and Trending (today, this week, this month), with like, remix, share, follow, gifts and Not interested on every video." },
+      { kind: "added", text: "The ClockIt-Na studio: record in clips with a timer, the front or back camera, looks and words on your video, or upload one, then add a NotesApp Sound and post. It goes on your Media too, with the NotesApp mark." },
+      { kind: "added", text: "Comments on ClockIt-Na videos: reply to a comment, remove your own, and creators can remove any comment on their video or turn comments off. Every comment is checked before it shows." },
+      { kind: "added", text: "ClockIt-Na in the bar along the bottom of your phone, and tabs on Explore and Trending, a ClockIt-Na card under Apps on #NotesApp, and Watch in ClockIt-Na on every Media tab that has videos." },
     ],
   },
   {

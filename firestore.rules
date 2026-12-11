@@ -1048,6 +1048,7 @@ service cloud.firestore {
     match /mediaUploads/{id} { allow read, write: if false; }
     match /mediaUsage/{uid} { allow read, write: if false; }
     match /mediaSettings/{uid} { allow read, write: if false; }
+    match /clockitPrefs/{uid} { allow read, write: if false; } // 👌 ClockIt-Na: videos a member marked Not interested (lib/clockit-server.ts)
     match /mediaWatermarks/{uid} { allow read, write: if false; } // a creator's NotesApp mark profiles on Cloudflare Stream (lib/media-mark-server.ts)
     match /markedFiles/{id} { allow read, write: if false; } // pictures the re-marking job marked: old key → marked key (lib/mark-uploads-server.ts)
     match /momentUsage/{id} { allow read, write: if false; }

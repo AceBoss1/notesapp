@@ -1,0 +1,168 @@
+import type { Firestore } from "firebase-admin/firestore";
+import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
+import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
+import { hearsOnlyFromFollowed } from "./young";
+import {
+  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, rankForYou, rankTrending, startWith, withHidden,
+  type ClockitFeed, type RankInput,
+} from "./clockit";
+
+// 👌 ClockIt-Na on the server (lib/clockit.ts has the rules, docs/CLOCKIT.md the plan). Every video is a Media video post
+// (mediaPosts), read here with the same checks as the rest of Media: the post's audience, teen mode (a teen's videos never reach
+// For you or Trending, only mutual followers), blocks either way, suspended creators, and processing or rejected videos.
+type Person = { uid: string; username: string };
+export type ClockitOwner = { uid: string; username: string; displayName: string; avatar: string };
+export type ClockitItem = { post: MediaPostView; owner: ClockitOwner; why: string; following: boolean };
+export type ClockitPage = { items: ClockitItem[]; next: string | null; feed: ClockitFeed; owner?: ClockitOwner };
+
+type Row = RankInput & { ownerUsername: string; doc: MediaPostDoc };
+const rowOf = (id: string, p: MediaPostDoc): Row => ({
+  id, ownerUid: p.ownerUid, ownerUsername: p.ownerUsername, createdAt: p.createdAt, doc: p,
+  viewCount: p.viewCount ?? 0, completeCount: p.completeCount ?? 0, reactionsCount: p.reactionsCount ?? 0, sharesCount: p.sharesCount ?? 0,
+  remixCount: p.remixCount ?? 0, commentsCount: p.commentsCount ?? 0, giftsCount: p.giftsCount ?? 0,
+});
+const isClockit = (p: MediaPostDoc | undefined): p is MediaPostDoc => !!p && p.kind === "video" && p.status === "ready" && !!p.video;
+
+// The creators a member follows (follows/{followerUid}_{username}), as usernames. At most 500: the Following feed is built from them.
+async function followedUsernames(db: Firestore, uid: string): Promise<string[]> {
+  const snap = await db.collection("follows").where("followerUid", "==", uid).limit(500).get();
+  return snap.docs.map((d) => String(d.data().username ?? "")).filter(Boolean);
+}
+export async function hiddenFor(db: Firestore, uid: string | null): Promise<Set<string>> {
+  if (!uid) return new Set();
+  const d = (await db.doc(`clockitPrefs/${uid}`).get()).data();
+  return new Set(Array.isArray(d?.hidden) ? d!.hidden.map(String) : []);
+}
+
+// Looks up creators once per request, and their relation to the viewer once each.
+function people(db: Firestore, viewer: Person | null, now: Date) {
+  const users = new Map<string, Record<string, unknown> | null>();
+  const rels = new Map<string, Relation>();
+  return {
+    async load(uids: string[]) {
+      const need = Array.from(new Set(uids.filter((u) => !users.has(u))));
+      for (let i = 0; i < need.length; i += 100) {
+        const snaps = await db.getAll(...need.slice(i, i + 100).map((u) => db.doc(`users/${u}`)));
+        snaps.forEach((s) => users.set(s.id, (s.data() as Record<string, unknown> | undefined) ?? null));
+      }
+    },
+    user: (uid: string) => users.get(uid) ?? null,
+    async rel(owner: Person) {
+      if (!rels.has(owner.uid)) rels.set(owner.uid, await relationOf(db, viewer, owner, now));
+      return rels.get(owner.uid)!;
+    },
+  };
+}
+const ownerOf = (uid: string, u: Record<string, unknown>, username: string): ClockitOwner => ({
+  uid, username: String(u.username ?? username), displayName: String(u.displayName ?? u.username ?? username), avatar: String(u.avatar ?? ""),
+});
+
+export type FeedInput = { feed: ClockitFeed; cursor?: unknown; start?: unknown; username?: unknown; days?: number };
+
+export async function clockitFeed(db: Firestore, viewer: Person | null, input: FeedInput, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitPage> {
+  const offset = offsetOf(input.cursor);
+  const start = offset === 0 && isPostId(input.start) ? input.start : null;
+  const who = people(db, viewer, now);
+  const hidden = await hiddenFor(db, viewer?.uid ?? null);
+  let rows: (Row & { why: string })[] = [];
+  let feedOwner: ClockitOwner | undefined;
+  // Public feeds (For you, Trending) never show a teen's videos or a post for followers or subscribers only, even to someone who could
+  // see it on the creator's page: those stay on the creator's page and in Following.
+  let publicOnly = false;
+  let followingSet = new Set<string>();
+
+  if (input.feed === "following") {
+    if (!viewer) throw new MediaError(401, "Sign in to see videos from people you follow.");
+    const names = await followedUsernames(db, viewer.uid);
+    followingSet = new Set(names);
+    const docs: Row[] = [];
+    for (let i = 0; i < names.length; i += 30) {
+      const snap = await db.collection("mediaPosts").where("ownerUsername", "in", names.slice(i, i + 30)).limit(POOL_SIZE).get();
+      snap.docs.forEach((d) => { const p = d.data() as MediaPostDoc; if (isClockit(p)) docs.push(rowOf(d.id, p)); });
+    }
+    rows = docs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => ({ ...r, why: `You follow @${r.ownerUsername}` }));
+  } else if (input.feed === "creator") {
+    const name = String(input.username ?? "").replace(/^@/, "").toLowerCase();
+    if (!/^[a-z0-9._-]{1,40}$/.test(name)) throw new MediaError(404, "Profile not found.");
+    const uid = String((await db.doc(`usernames/${name}`).get()).data()?.uid ?? "");
+    await who.load(uid ? [uid] : []);
+    const u = uid ? who.user(uid) : null;
+    if (!u || u.suspended === true) throw new MediaError(404, "Profile not found.");
+    feedOwner = ownerOf(uid, u, name);
+    const rel = await who.rel(feedOwner);
+    if (!mediaPageVisible(u, rel)) return { items: [], next: null, feed: input.feed, owner: feedOwner };
+    const snap = await db.collection("mediaPosts").where("ownerUid", "==", uid).get();
+    rows = snap.docs.map((d) => ({ id: d.id, p: d.data() as MediaPostDoc })).filter((x) => isClockit(x.p))
+      .map((x) => rowOf(x.id, x.p)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => ({ ...r, why: `@${feedOwner!.username}'s videos` }));
+  } else {
+    publicOnly = true;
+    const snap = await db.collection("mediaPosts").where("kind", "==", "video").where("status", "==", "ready").orderBy("createdAt", "desc").limit(POOL_SIZE).get();
+    const pool = snap.docs.map((d) => rowOf(d.id, d.data() as MediaPostDoc)).filter((r) => r.doc.audience === "everyone" && !!r.doc.video && r.ownerUid !== viewer?.uid);
+    if (input.feed === "trending") rows = rankTrending(pool, now, input.days ?? 7);
+    else {
+      const names = viewer ? await followedUsernames(db, viewer.uid) : [];
+      followingSet = new Set(names);
+      const followedUids = new Set(pool.filter((r) => followingSet.has(r.ownerUsername)).map((r) => r.ownerUid));
+      rows = rankForYou(pool, now, followedUids);
+    }
+  }
+
+  // Not interested: gone from every feed but the creator's own page.
+  if (input.feed !== "creator") rows = rows.filter((r) => !hidden.has(r.id));
+
+  // The video to open on: first, if this viewer may see it (any audience they're allowed, in any feed).
+  let first: (Row & { why: string }) | null = null;
+  if (start) {
+    const s = (await db.doc(`mediaPosts/${start}`).get()).data() as MediaPostDoc | undefined;
+    if (isClockit(s)) first = { ...rowOf(start, s), why: rows.find((r) => r.id === start)?.why ?? "" };
+  }
+  const ordered = startWith(rows, start, first);
+
+  // Fill the page, checking each creator once: suspended, blocked either way, teen rules and the post's audience.
+  const items: ClockitItem[] = [];
+  let i = offset;
+  for (; i < ordered.length && items.length < PAGE_SIZE; ) {
+    const batch = ordered.slice(i, i + PAGE_SIZE * 2);
+    await who.load(batch.map((r) => r.ownerUid));
+    for (const r of batch) {
+      i++;
+      const u = who.user(r.ownerUid);
+      if (!u || u.suspended === true) continue;
+      const owner = { uid: r.ownerUid, username: r.ownerUsername };
+      const isStart = r.id === start && i === 1;
+      if (publicOnly && !isStart && hearsOnlyFromFollowed(u)) continue;
+      const rel = await who.rel(owner);
+      if (!mediaPageVisible(u, rel) || !mediaVisible({ owner: u, audience: r.doc.audience, status: r.doc.status, rel })) continue;
+      items.push({ post: toView(r.id, r.doc, viewer?.uid ?? null, deps), owner: ownerOf(r.ownerUid, u, r.ownerUsername), why: r.why, following: rel.viewerFollows && !rel.self });
+      if (items.length >= PAGE_SIZE) break;
+    }
+  }
+  return { items, next: i < ordered.length ? cursorOf(i) : null, feed: input.feed, ...(feedOwner ? { owner: feedOwner } : {}) };
+}
+
+// "Not interested": the post leaves this member's feeds (not the creator's own page). Undo takes it back.
+export async function setNotInterested(db: Firestore, viewer: Person, id: unknown, on: boolean, now = new Date()): Promise<{ hidden: boolean }> {
+  if (!isPostId(id)) throw new MediaError(400, "That video wasn't found.");
+  const ref = db.doc(`clockitPrefs/${viewer.uid}`);
+  await db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data();
+    const list = on ? withHidden(cur?.hidden, id) : (Array.isArray(cur?.hidden) ? cur!.hidden.filter((x: unknown) => x !== id) : []);
+    t.set(ref, { uid: viewer.uid, hidden: list, updatedAt: now.toISOString() }, { merge: true });
+  });
+  return { hidden: on };
+}
+
+// Explore's and Trending's shelf: the first few trending videos, as tiles (no player needed).
+export type ClockitTile = { id: string; cover: string; durationSec: number; viewCount: number; caption: string; username: string; avatar: string };
+export async function clockitShelf(db: Firestore, viewer: Person | null, days: number, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitTile[]> {
+  const out: ClockitTile[] = [];
+  let cursor: string | null = null;
+  for (let pages = 0; pages < 3 && out.length < 12; pages++) {
+    const page: ClockitPage = await clockitFeed(db, viewer, { feed: "trending", days, cursor }, deps, now);
+    for (const it of page.items) out.push({ id: it.post.id, cover: it.post.cover, durationSec: it.post.video?.durationSec ?? 0, viewCount: it.post.viewCount, caption: it.post.caption.slice(0, 120), username: it.owner.username, avatar: it.owner.avatar });
+    if (!page.next) break;
+    cursor = page.next;
+  }
+  return out.slice(0, 12);
+}
+// Account deletion removes clockitPrefs/{uid} with the rest of Media (lib/account-server.ts).

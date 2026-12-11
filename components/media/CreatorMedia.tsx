@@ -14,6 +14,7 @@ import PhotoFeed from "./PhotoFeed";
 import { photoSlides, photoStart } from "@/lib/swipe-feed";
 import PictureViewer from "@/components/PictureViewer";
 import { useGoLive } from "@/components/lives/useGoLive";
+import { CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, clockitHref } from "@/lib/clockit";
 
 // A creator's Media (the Media tab on /u/{username}, and /u/{username}/media): pinned Moments at the top, then All · Videos · Pictures ·
 // Profile pictures · Lives & replays over a grid of 9:16 tiles, as in the approved mockups (media-creator-*.png). Pinned posts come first
@@ -120,7 +121,14 @@ export default function CreatorMedia({ data, isOwn, onChanged }: { data: Data | 
         </section>
       )}
 
-      <div className={`-mx-4 flex gap-5 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0 ${data.pinnedMoments.length ? "mt-5" : ""}`} role="tablist" aria-label="Media">
+      {/* 👌 ClockIt-Na from a profile (Adams, 11 Dec 2026): this creator's videos, full screen, one after another. */}
+      {(videos.some((p) => p.status === "ready") || isOwn) && (
+        <p className={`flex flex-wrap items-center gap-2 ${data.pinnedMoments.length ? "mt-5" : ""}`}>
+          {videos.some((p) => p.status === "ready") && <Link href={clockitHref({ username })} className="rounded-full bg-[#14060a] px-4 py-1.5 font-ui text-sm font-bold text-white hover:bg-black">{CLOCKIT_EMOJI} Watch in {CLOCKIT_NAME}</Link>}
+          {isOwn && <Link href={CLOCKIT_CREATE_PATH} className="rounded-full border border-rule px-4 py-1.5 font-ui text-sm font-bold text-ink hover:border-crimson">Make a ClockIt</Link>}
+        </p>
+      )}
+      <div className={`-mx-4 flex gap-5 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0 ${data.pinnedMoments.length || videos.length || isOwn ? "mt-5" : ""}`} role="tablist" aria-label="Media">
         {tab("all", "All")}
         {tab("videos", "Videos", c.videos)}
         {tab("pictures", "Pictures", c.pictures)}

@@ -3617,7 +3617,7 @@ holding the Admin dashboard (`/admin`, open to any staff member) with an Add to 
 shortcut. Everyone else never sees it, and a pin left in the browser is dropped once the account isn't staff (`shortcutsFrom` keeps only
 places in the menu). UI only: `/admin` and its API check the claims. Test: `test:menus`.
 
-**Swiping profile videos and reacting to profile pictures (v0.222.0, 11 Dec 2026)** — the owner asked for profile videos to slide
+**Swiping profile videos and reacting to profile pictures (v0.223.0, 11 Dec 2026)** — the owner asked for profile videos to slide
 "same way" as the new ClockIt-Na feed (play to the end, then the next) and for profile pictures to take likes and comments. Videos:
 `components/media/SwipeFeed.tsx` is a full-screen scroll-snap list of a creator's ready videos in grid order (pinned first), opened by
 a video tile or a `?post=` link; picture posts still open `MediaViewer`. Only the slide on screen mounts the Stream iframe

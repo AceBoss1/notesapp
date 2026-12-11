@@ -1,0 +1,168 @@
+// 👌 ClockIt-Na (owner, 11 Dec 2026): NotesApp's full-screen feed of short videos. Each video plays to its end and the next one comes
+// up; swiping (or the arrow keys, or the mouse wheel) moves on sooner. It shows Media videos (lib/media-rules.ts, docs/MEDIA.md): a
+// ClockIt is a Media video post, so remix, likes, shares, gifts, downloads, the NotesApp mark and plan limits all stay as they are.
+// This file holds the pure parts: the name, the feeds, the ranking (docs/MEDIA.md "Feed ranking v1"), the studio's looks and the
+// recording limits. The server side is lib/clockit-server.ts; the pages are app/(main)/clockit and components/clockit. docs/CLOCKIT.md.
+
+export const CLOCKIT_NAME = "ClockIt-Na";
+export const CLOCKIT_EMOJI = "👌";
+export const CLOCKIT_TITLE = `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
+export const CLOCKIT_PATH = "/clockit";
+export const CLOCKIT_CREATE_PATH = "/clockit/create";
+
+// The feeds. For you: everyone's public videos, ranked. Following: the people you follow, newest first. Trending: the period's most
+// watched. A creator's: one member's videos, newest first (opened from their profile).
+export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator"] as const;
+export type ClockitFeed = (typeof CLOCKIT_FEEDS)[number];
+export const isClockitFeed = (v: unknown): v is ClockitFeed => CLOCKIT_FEEDS.includes(v as ClockitFeed);
+export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos" };
+export const TRENDING_DAYS = [1, 7, 30] as const;
+export const cleanDays = (v: unknown) => (TRENDING_DAYS as readonly number[]).includes(Number(v)) ? Number(v) : 7;
+
+export const PAGE_SIZE = 8; // videos per page of the feed
+export const POOL_SIZE = 400; // the newest ready videos the For you and Trending rankings choose from
+export const HIDDEN_MAX = 500; // "Not interested" posts remembered per member (the oldest drop off)
+
+// A feed's address. start: a video to open on (it plays first); u: the creator, for their own feed.
+export function clockitHref(o: { feed?: ClockitFeed; start?: string; username?: string; days?: number } = {}): string {
+  const q = new URLSearchParams();
+  if (o.username) q.set("u", o.username);
+  else if (o.feed && o.feed !== "foryou") q.set("feed", o.feed);
+  if (o.feed === "trending" && o.days && o.days !== 7) q.set("days", String(o.days));
+  if (o.start) q.set("v", o.start);
+  const s = q.toString();
+  return s ? `${CLOCKIT_PATH}?${s}` : CLOCKIT_PATH;
+}
+
+// The cursor between pages: how many ranked items have been handed out. Ranking is recomputed per page, so the client also drops any
+// video it already has.
+export const cursorOf = (n: number) => (n > 0 ? String(n) : null);
+export const offsetOf = (cursor: unknown) => {
+  const n = Number(cursor);
+  return Number.isInteger(n) && n > 0 && n < 10_000 ? n : 0;
+};
+
+// ── Ranking ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// docs/MEDIA.md "Feed ranking v1": follows boost, recency decays (half-life about 2 days), engagement per view with completion counting
+// most, and at most 2 in a row from the same creator. No personal model: every part can be said in a line ("why").
+export type RankInput = {
+  id: string; ownerUid: string; createdAt: string;
+  viewCount: number; completeCount: number; reactionsCount: number; sharesCount: number; remixCount: number; commentsCount: number; giftsCount: number;
+};
+export const HALF_LIFE_HOURS = 48;
+export const FOLLOW_BOOST = 2.5;
+const WEIGHT = { complete: 3, reaction: 1, share: 2, remix: 2.5, comment: 1.5, gift: 3 };
+
+// What a video has earned, per view. Fewer than 10 views count as 10, so one view and one like isn't a hit.
+export function engagement(p: RankInput): number {
+  const earned = WEIGHT.complete * (p.completeCount || 0) + WEIGHT.reaction * (p.reactionsCount || 0) + WEIGHT.share * (p.sharesCount || 0)
+    + WEIGHT.remix * (p.remixCount || 0) + WEIGHT.comment * (p.commentsCount || 0) + WEIGHT.gift * (p.giftsCount || 0);
+  return earned / Math.max(10, p.viewCount || 0);
+}
+export const decay = (createdAt: string, now: Date) => {
+  const hours = Math.max(0, (now.getTime() - new Date(createdAt).getTime()) / 3_600_000);
+  return Number.isFinite(hours) ? Math.pow(0.5, hours / HALF_LIFE_HOURS) : 0;
+};
+
+// For you: a score per video. Popularity adds a little (log of views) so a well-watched video isn't buried by a new one with 2 likes.
+export function forYouScore(p: RankInput, now: Date, followed: boolean): number {
+  const base = 1 + engagement(p) + 0.15 * Math.log10(1 + (p.viewCount || 0));
+  return base * decay(p.createdAt, now) * (followed ? FOLLOW_BOOST : 1);
+}
+// Trending: what the period's viewers watched and finished, without the follow boost and without the decay (the period is the window).
+export function trendingScore(p: RankInput): number {
+  return (p.viewCount || 0) + 3 * (p.completeCount || 0) + 2 * (p.reactionsCount || 0) + 3 * (p.sharesCount || 0) + 4 * (p.remixCount || 0) + 5 * (p.giftsCount || 0);
+}
+
+// At most `max` in a row from the same creator: a run that would be too long takes the next item from someone else, and the held one
+// follows as soon as it may. Order is otherwise kept.
+export function spreadCreators<T extends { ownerUid: string }>(items: T[], max = 2): T[] {
+  const rest = items.slice();
+  const out: T[] = [];
+  while (rest.length) {
+    const tail = out.slice(-max);
+    const blocked = tail.length === max && tail.every((x) => x.ownerUid === tail[0].ownerUid) ? tail[0].ownerUid : null;
+    const k = blocked ? rest.findIndex((x) => x.ownerUid !== blocked) : 0;
+    out.push(rest.splice(k === -1 ? 0 : k, 1)[0]);
+  }
+  return out;
+}
+
+export type Ranked<T> = T & { score: number; why: string };
+// The For you order. followedUids: creators the viewer follows. The "why" line is shown on the video ("You follow @x").
+export function rankForYou<T extends RankInput & { ownerUsername: string }>(items: T[], now: Date, followedUids: Set<string>): Ranked<T>[] {
+  const scored = items.map((p) => {
+    const followed = followedUids.has(p.ownerUid);
+    const ageH = (now.getTime() - new Date(p.createdAt).getTime()) / 3_600_000;
+    const why = followed ? `You follow @${p.ownerUsername}` : engagement(p) >= 0.5 && (p.viewCount || 0) >= 20 ? "Popular on ClockIt-Na this week" : ageH < 24 ? "New on ClockIt-Na" : "Picked for you";
+    return { ...p, score: forYouScore(p, now, followed), why };
+  });
+  scored.sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  return spreadCreators(scored);
+}
+export function rankTrending<T extends RankInput>(items: T[], now: Date, days: number): Ranked<T>[] {
+  const from = now.getTime() - days * 86_400_000;
+  const label = days === 1 ? "Trending today" : `Trending this ${days === 7 ? "week" : "month"}`;
+  return items.filter((p) => new Date(p.createdAt).getTime() >= from)
+    .map((p) => ({ ...p, score: trendingScore(p), why: label }))
+    .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+}
+
+// The video to open on goes first; the rest keep their order without it.
+export function startWith<T extends { id: string }>(items: T[], start: string | null | undefined, first?: T | null): T[] {
+  if (!start) return items;
+  const head = first ?? items.find((x) => x.id === start);
+  return head ? [head, ...items.filter((x) => x.id !== start)] : items;
+}
+
+// "Not interested": the post ids a member hid, newest kept, at most HIDDEN_MAX.
+export function withHidden(list: unknown, id: string): string[] {
+  const prev = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  return [...prev.filter((x) => x !== id), id].slice(-HIDDEN_MAX);
+}
+export const isPostId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9]{6,40}$/.test(v);
+
+// ── The studio (/clockit/create) ───────────────────────────────────────────────────────────────────────────────────────────────
+// Looks are drawn on every frame while recording (a canvas filter), so the posted video carries them; nothing is added afterwards.
+export const LOOKS = [
+  { id: "none", label: "Normal", filter: "none" },
+  { id: "warm", label: "Warm", filter: "sepia(0.25) saturate(1.3) contrast(1.05)" },
+  { id: "cool", label: "Cool", filter: "hue-rotate(-12deg) saturate(1.1) brightness(1.03)" },
+  { id: "vivid", label: "Vivid", filter: "saturate(1.6) contrast(1.12)" },
+  { id: "fade", label: "Fade", filter: "contrast(0.85) brightness(1.08) saturate(0.8)" },
+  { id: "mono", label: "Mono", filter: "grayscale(1) contrast(1.1)" },
+  { id: "noir", label: "Noir", filter: "grayscale(1) contrast(1.45) brightness(0.9)" },
+  { id: "lagos", label: "Lagos sun", filter: "sepia(0.35) saturate(1.5) hue-rotate(-8deg) brightness(1.05)" },
+] as const;
+export type LookId = (typeof LOOKS)[number]["id"];
+export const lookFilter = (id: string) => LOOKS.find((l) => l.id === id)?.filter ?? "none";
+
+// Words on the video: one short line, placed top, middle or bottom, drawn into every frame with the look.
+export const TEXT_MAX = 80;
+export const TEXT_PLACES = ["top", "middle", "bottom"] as const;
+export type TextPlace = (typeof TEXT_PLACES)[number];
+export const TEXT_STYLES = [
+  { id: "classic", label: "Classic", color: "#ffffff", box: "" },
+  { id: "label", label: "Label", color: "#ffffff", box: "rgba(122,16,34,0.92)" },
+  { id: "paper", label: "Paper", color: "#1a0b10", box: "rgba(255,250,244,0.95)" },
+  { id: "gold", label: "Gold", color: "#f5c451", box: "" },
+] as const;
+export type TextStyleId = (typeof TEXT_STYLES)[number]["id"];
+export const cleanText = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, TEXT_MAX) : "");
+// Where a line of words sits on a frame of the given height (its centre).
+export const textY = (place: TextPlace, height: number) => (place === "top" ? height * 0.16 : place === "middle" ? height * 0.5 : height * 0.78);
+
+// The recording frame: 9:16, sized for phones and slow networks. The NotesApp mark is added by Stream on upload (9x16 profile).
+export const FRAME = { width: 720, height: 1280, fps: 30 } as const;
+export const TIMERS = [0, 3, 10] as const; // seconds of countdown before recording starts
+export const MIN_SECONDS = 1;
+
+// The length a recording may reach: the plan's longest Media video, never more than 10 minutes, and 0 when the plan has no videos.
+export const recordLimit = (maxVideoSeconds: number, videosPerWeek: number) => (videosPerWeek > 0 ? Math.max(0, Math.min(600, Math.floor(maxVideoSeconds))) : 0);
+// Clips recorded one after another (hold to record, let go to pause): their total, and whether another may start.
+export const clipsTotal = (clips: number[]) => clips.reduce((n, c) => n + Math.max(0, c), 0);
+export const roomLeft = (clips: number[], limit: number) => Math.max(0, limit - clipsTotal(clips));
+
+// The recorder's file type: the first the browser can make. MP4 where it can (Safari, newer Chrome), else WebM, which Stream takes too.
+export const RECORDER_TYPES = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] as const;
+export const extensionOf = (mime: string) => (mime.startsWith("video/mp4") ? "mp4" : "webm");
