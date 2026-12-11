@@ -1,0 +1,30 @@
+"use client";
+
+import { mediaApi } from "./media-client";
+import type { ClockitPage, ClockitTile } from "./clockit-server";
+import type { ClockitFeed } from "./clockit";
+
+// 👌 ClockIt-Na from the browser (lib/clockit.ts). Every call goes through /api/clockit and /api/media, as whoever is signed in.
+export function loadFeed(o: { feed: ClockitFeed; cursor?: string | null; start?: string | null; username?: string | null; days?: number }): Promise<ClockitPage> {
+  const q = new URLSearchParams();
+  if (o.username) q.set("u", o.username); else q.set("feed", o.feed);
+  if (o.cursor) q.set("cursor", o.cursor);
+  if (o.start) q.set("v", o.start);
+  if (o.days) q.set("days", String(o.days));
+  return mediaApi<ClockitPage>(`/api/clockit?${q.toString()}`);
+}
+export const loadShelf = (days = 7) => mediaApi<{ videos: ClockitTile[] }>(`/api/clockit/shelf?days=${days}`).then((r) => r.videos);
+export const countView = (id: string) => mediaApi<{ reaction?: string | null; reactions?: Record<string, number> }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "view" } });
+export const countComplete = (id: string) => mediaApi<{ counted: boolean }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "complete" } }).catch(() => ({ counted: false }));
+export const react = (id: string, emoji: string) =>
+  mediaApi<{ reaction: string | null; reactions: Record<string, number>; reactionsCount: number }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "react", emoji }, signedIn: true });
+export const notInterested = (id: string, on = true) => mediaApi<{ hidden: boolean }>("/api/clockit", { body: { action: "not-interested", id, on }, signedIn: true });
+
+// The viewer's own settings on this device: sound on or off, and whether the next video comes up by itself.
+const KEY = "clockit:prefs";
+export type DevicePrefs = { sound: boolean; autoNext: boolean };
+export function devicePrefs(): DevicePrefs {
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? "{}"); return { sound: v.sound === true, autoNext: v.autoNext !== false }; }
+  catch { return { sound: false, autoNext: true }; }
+}
+export function saveDevicePrefs(p: DevicePrefs) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode */ } }

@@ -66,6 +66,7 @@ export type MediaPostDoc = {
   remark?: RemarkState; remarkPending?: boolean; // the re-marking job's steps for an older video (lib/media-mark-backfill.ts)
   // Counters. M1 fills viewCount and downloadCount; M2 (feed, comments, reactions, gifts) fills the rest.
   viewCount: number; downloadCount: number; sharesCount: number;
+  completeCount?: number; // watched to the end (👌 ClockIt-Na: lib/clockit.ts ranks by it), once per member
   commentsCount: number; reactions: Record<string, number>; reactionsCount: number; giftsTotal: number; giftsCount: number;
   // Remix (owner, 12 Nov 2026): a post made from another one (its sound, credited and linked), and how many remixes a post has.
   remixOf?: { id: string; ownerUid: string; ownerUsername: string }; remixCount?: number;

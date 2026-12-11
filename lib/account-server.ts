@@ -224,7 +224,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     if (streamConfigured()) await dropMarkProfiles(db, uid, { dropWatermark: deleteWatermarkProfile }).catch(() => {});
     await db.doc(`mediaWatermarks/${uid}`).delete().catch(() => {});
   }
-  await deleteAll(db, ["mediaUsage", "mediaSettings"].map((c) => db.doc(`${c}/${uid}`)));
+  await deleteAll(db, ["mediaUsage", "mediaSettings", "clockitPrefs"].map((c) => db.doc(`${c}/${uid}`)));
   counts.media = media.size;
   // Passkeys: the account's sign-in keys go with it (lib/passkeys-server.ts).
   const passkeys = await db.collection("passkeys").where("uid", "==", uid).get();

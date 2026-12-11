@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
-import { deleteMediaPost, myMediaReaction, reactMediaPost, updateMediaPost, viewMediaPost } from "@/lib/media-server";
+import { completeMediaPost, deleteMediaPost, myMediaReaction, reactMediaPost, updateMediaPost, viewMediaPost } from "@/lib/media-server";
 import { mediaCaller, mediaDeps, mediaFail, mediaViewer } from "@/lib/media-api";
 
 export const dynamic = "force-dynamic";
 
 // POST { action: "view" } → counts a view (signed-in viewers, once each), and says the viewer's reaction and the counts.
+// POST { action: "complete" } → a video watched to its end (👌 ClockIt-Na ranks by it): { counted }, once per signed-in member.
 // POST { action: "react", emoji } → one reaction per member (the same one again takes it back): { reaction, reactions, reactionsCount }
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -18,6 +19,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const limited = await rateLimit(req, "media-react", viewer.uid, 120, 600);
       if (limited) return limited;
       return NextResponse.json(await reactMediaPost(db, viewer, params.id, body.emoji));
+    }
+    if (body.action === "complete") {
+      if (!viewer) return NextResponse.json({ counted: false });
+      const limited = await rateLimit(req, "media-complete", viewer.uid, 300, 600);
+      if (limited) return limited;
+      return NextResponse.json({ counted: await completeMediaPost(db, viewer, params.id) });
     }
     const limited = await rateLimit(req, "media-view", viewer?.uid ?? clientIp(req), 300, 600);
     if (limited) return limited;

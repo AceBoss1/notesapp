@@ -174,6 +174,19 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Sharing:** the **Share** button on a Media post offers Moments and Journals first, then other apps and the link.
 `),
+    A("clockit-na", "👌 ClockIt-Na: short videos, full screen", "Publishing and earning", `
+**ClockIt-Na** ([/clockit](/clockit)) shows short videos one at a time, full screen. Each video plays to its end and the next one comes up by itself; swipe up (or press ↓) for the next, down for the one before. Tap a video to pause it, and tap **Tap for sound** or the speaker to hear it.
+
+**Where to find it:** the **ClockIt-Na** tab on **Explore** and on **Trending**, the ClockIt-Na card under Apps on #NotesApp, and **Watch in ClockIt-Na** on anyone's Media tab, which plays that member's videos one after another.
+
+**The tabs:** **For you** mixes videos from people you follow with popular and new videos from everyone, so you don't see the same creator more than twice in a row. **Following** is only people you follow (sign in first). **Trending** is the most watched, liked, shared and remixed videos today, this week or this month. Videos that are watched to the end count most.
+
+**On each video:** like it, **Remix** it (make your own take, which links back to theirs), share it, follow the creator, or open **More** for Not interested (that video stops showing for you), Copy link, gifts, block and report. Turn off **Play the next video by itself** in More if you'd rather swipe yourself.
+
+**Making a ClockIt:** press **+ Create**, or **Make a ClockIt** on Explore or your Media. Record in clips (tap to record, tap again to pause), with the front or back camera, a 3 or 10 second timer, a look (Warm, Vivid, Mono, Lagos sun and more) and a line of words on your video. Or upload a video and give it a look and words too. Pick a NotesApp Sound, write a caption, choose who can see it, then post. Every ClockIt is also a video on your Media, with the NotesApp mark, and counts toward your plan's Media videos for the week.
+
+**Who sees what:** only videos for **Everyone** can be picked for For you and Trending. Videos for followers or subscribers show to them from your profile and Following. Videos by members in teen mode never show in For you or Trending.
+`),
     A("referrals", "Referrals and affiliates", "Publishing and earning", `
 **Your link:** go to **Account → Referrals** ([/profile/referrals](/profile/referrals)) and copy your link (it looks like \`/r/yourname\`). Verify your email first: links only earn for verified members.
 

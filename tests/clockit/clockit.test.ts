@@ -1,0 +1,114 @@
+// 👌 ClockIt-Na, the pure parts (lib/clockit.ts): links, cursors, ranking, creator spreading, Not interested, studio helpers. Run: npm run test:clockit → "ALL OK".
+import assert from "node:assert/strict";
+import {
+  CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
+  extensionOf, forYouScore, isClockitFeed, isPostId, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
+  textY, withHidden, type RankInput,
+} from "../../lib/clockit";
+
+const now = new Date("2026-12-11T12:00:00Z");
+const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+let n = 0;
+const vid = (o: Partial<RankInput & { ownerUsername: string }> = {}) => ({
+  id: `v${++n}xxxxx`, ownerUid: "a", ownerUsername: "ada", createdAt: hoursAgo(1),
+  viewCount: 0, completeCount: 0, reactionsCount: 0, sharesCount: 0, remixCount: 0, commentsCount: 0, giftsCount: 0, ...o,
+});
+
+// ── Links ──
+assert.equal(clockitHref(), CLOCKIT_PATH);
+assert.equal(clockitHref({ feed: "foryou" }), "/clockit");
+assert.equal(clockitHref({ feed: "following" }), "/clockit?feed=following");
+assert.equal(clockitHref({ feed: "trending", days: 7, start: "abc123" }), "/clockit?feed=trending&v=abc123", "7 days is the default, left out");
+assert.equal(clockitHref({ feed: "trending", days: 30 }), "/clockit?feed=trending&days=30");
+assert.equal(clockitHref({ username: "ada", start: "abc123" }), "/clockit?u=ada&v=abc123", "a creator's videos");
+assert.equal(clockitHref({ username: "a b&c" }), "/clockit?u=a+b%26c", "escaped");
+assert.ok(isClockitFeed("trending") && !isClockitFeed("media") && !isClockitFeed(undefined));
+assert.equal(cleanDays("30"), 30); assert.equal(cleanDays(2), 7); assert.equal(cleanDays(undefined), 7);
+
+// ── Cursors ──
+assert.equal(cursorOf(0), null); assert.equal(cursorOf(8), "8");
+assert.equal(offsetOf("16"), 16); assert.equal(offsetOf("-1"), 0); assert.equal(offsetOf("1.5"), 0); assert.equal(offsetOf("x"), 0); assert.equal(offsetOf("99999"), 0);
+assert.ok(isPostId("AbC123xyz") && !isPostId("../x") && !isPostId("abc") && !isPostId(42));
+
+// ── Engagement and decay ──
+assert.equal(engagement(vid({ viewCount: 1, reactionsCount: 1 })), 0.1, "fewer than 10 views count as 10");
+assert.equal(engagement(vid({ viewCount: 100, completeCount: 50 })), 1.5, "watched to the end: 3 each");
+assert.ok(engagement(vid({ viewCount: 100, completeCount: 10 })) > engagement(vid({ viewCount: 100, reactionsCount: 10 })), "completion counts more than a like");
+assert.equal(decay(hoursAgo(0), now), 1);
+assert.ok(Math.abs(decay(hoursAgo(48), now) - 0.5) < 1e-9, "half-life 48 hours");
+assert.equal(decay(hoursAgo(-5), now), 1, "a future date doesn't grow");
+assert.equal(decay("not a date", now), 0);
+const p = vid({ viewCount: 50, completeCount: 20 });
+assert.ok(Math.abs(forYouScore(p, now, true) / forYouScore(p, now, false) - FOLLOW_BOOST) < 1e-9, "follow boost");
+
+// ── Spreading creators: at most 2 in a row ──
+const run = ["a", "a", "a", "a", "b", "c"].map((u, i) => ({ ownerUid: u, i }));
+const spread = spreadCreators(run);
+assert.deepEqual(spread.map((x) => x.ownerUid), ["a", "a", "b", "a", "a", "c"]);
+assert.equal(spread.length, run.length, "nothing lost");
+assert.deepEqual(spreadCreators([{ ownerUid: "a" }, { ownerUid: "a" }, { ownerUid: "a" }]).length, 3, "only one creator: all still shown");
+for (let k = 2; k < spread.length; k++) {
+  const three = spread.slice(k - 2, k + 1);
+  if (three.every((x) => x.ownerUid === three[0].ownerUid)) assert.fail("three in a row");
+}
+
+// ── For you ──
+const fresh = vid({ ownerUid: "b", ownerUsername: "bola", createdAt: hoursAgo(2) });
+const old = vid({ ownerUid: "c", ownerUsername: "chi", createdAt: hoursAgo(24 * 10), viewCount: 100, completeCount: 60 });
+const followed = vid({ ownerUid: "d", ownerUsername: "dayo", createdAt: hoursAgo(30) });
+const popular = vid({ ownerUid: "e", ownerUsername: "efe", createdAt: hoursAgo(30), viewCount: 200, completeCount: 120, reactionsCount: 40 });
+const ranked = rankForYou([old, fresh, followed, popular], now, new Set(["d"]));
+assert.equal(ranked[0].id, popular.id, "a well-finished video comes first");
+assert.equal(ranked.find((x) => x.id === followed.id)?.why, "You follow @dayo");
+assert.equal(ranked.find((x) => x.id === popular.id)?.why, "Popular on ClockIt-Na this week");
+assert.equal(ranked.find((x) => x.id === fresh.id)?.why, "New on ClockIt-Na");
+assert.equal(ranked.find((x) => x.id === old.id)?.why, "Popular on ClockIt-Na this week");
+assert.equal(ranked[ranked.length - 1].id, old.id, "ten days old sinks");
+assert.ok(ranked.findIndex((x) => x.id === followed.id) < ranked.findIndex((x) => x.id === fresh.id), "followed beats new from a stranger here");
+const many = Array.from({ length: 6 }, () => vid({ ownerUid: "z", ownerUsername: "zee", viewCount: 100, completeCount: 90 })).concat([vid({ ownerUid: "y" })]);
+const r2 = rankForYou(many, now, new Set());
+assert.equal(r2[2].ownerUid, "y", "the third is someone else");
+
+// ── Trending ──
+const t1 = vid({ createdAt: hoursAgo(5), viewCount: 10 });
+const t2 = vid({ createdAt: hoursAgo(30), viewCount: 100, remixCount: 5 });
+const t3 = vid({ createdAt: hoursAgo(24 * 20), viewCount: 1000 });
+assert.deepEqual(rankTrending([t1, t2, t3], now, 1).map((x) => x.id), [t1.id], "today only");
+assert.deepEqual(rankTrending([t1, t2, t3], now, 7).map((x) => x.id), [t2.id, t1.id]);
+assert.deepEqual(rankTrending([t1, t2, t3], now, 30).map((x) => x.id), [t3.id, t2.id, t1.id]);
+assert.equal(rankTrending([t1], now, 1)[0].why, "Trending today");
+assert.equal(rankTrending([t2], now, 7)[0].why, "Trending this week");
+assert.equal(rankTrending([t3], now, 30)[0].why, "Trending this month");
+
+// ── Opening on a video ──
+const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
+assert.deepEqual(startWith(list, "b").map((x) => x.id), ["b", "a", "c"]);
+assert.deepEqual(startWith(list, null).map((x) => x.id), ["a", "b", "c"]);
+assert.deepEqual(startWith(list, "z", { id: "z" }).map((x) => x.id), ["z", "a", "b", "c"], "a video from outside the pool");
+assert.deepEqual(startWith(list, "z").map((x) => x.id), ["a", "b", "c"], "unknown and not given: unchanged");
+
+// ── Not interested ──
+assert.deepEqual(withHidden(undefined, "p1"), ["p1"]);
+assert.deepEqual(withHidden(["p1", 3, null], "p2"), ["p1", "p2"], "junk dropped");
+assert.deepEqual(withHidden(["p1", "p2"], "p1"), ["p2", "p1"], "no duplicates, newest last");
+const full = Array.from({ length: HIDDEN_MAX }, (_, i) => `h${i}`);
+const after = withHidden(full, "new");
+assert.equal(after.length, HIDDEN_MAX); assert.equal(after[after.length - 1], "new"); assert.ok(!after.includes("h0"), "the oldest drops off");
+
+// ── Studio helpers ──
+assert.equal(recordLimit(60, 2), 60);
+assert.equal(recordLimit(600, 30), 600);
+assert.equal(recordLimit(900, 30), 600, "never more than 10 minutes");
+assert.equal(recordLimit(60, 0), 0, "no videos on the plan");
+assert.equal(clipsTotal([1.5, 2, -1]), 3.5);
+assert.equal(roomLeft([30, 25], 60), 5); assert.equal(roomLeft([70], 60), 0);
+assert.equal(lookFilter("mono"), "grayscale(1) contrast(1.1)"); assert.equal(lookFilter("nope"), "none");
+assert.ok(LOOKS.every((l) => l.id && l.label && l.filter), "every look is complete");
+assert.equal(new Set(LOOKS.map((l) => l.id)).size, LOOKS.length, "look ids unique");
+assert.equal(cleanText("  hello\n  world  "), "hello world");
+assert.equal(cleanText("x".repeat(200)).length, TEXT_MAX); assert.equal(cleanText(5), "");
+assert.equal(textY("middle", 1280), 640); assert.ok(textY("top", 1280) < textY("bottom", 1280));
+assert.equal(extensionOf("video/mp4;codecs=avc1"), "mp4"); assert.equal(extensionOf("video/webm;codecs=vp9"), "webm");
+assert.ok(RECORDER_TYPES[0].startsWith("video/mp4"), "MP4 first where the browser can");
+
+console.log("ALL OK");
