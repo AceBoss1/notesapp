@@ -254,7 +254,7 @@ The owner's answer: "Yes, emphasis on TRANSPARENT watermark." Code: `lib/media-v
 
 ### Left for M2 and later
 
-**11 Dec 2026:** the vertical feed shipped as 👌 ClockIt-Na (`/clockit`, `docs/CLOCKIT.md`), with For you, Following and Trending, likes, remix, shares and gifts on each video, and its own studio. Comments and Live now are still to come.
+**11 Dec 2026:** the vertical feed shipped as 👌 ClockIt-Na (`/clockit`, `docs/CLOCKIT.md`), with For you, Following and Trending, likes, comments, remix, shares and gifts on each video, its own studio, and a tab in the phone's bottom bar (Adams, 11 Dec 2026, which replaces the 3 Nov decision above). Comments on picture posts and Live now are still to come.
 
 The `/media` vertical feed (For you, Following, Live now) and ranking; comments (with `mayCommentOnMedia` for teens), reactions, gifts and
 their UI; sharing a Media post to Moments, Journals and chats (`lib/share-targets.ts` gets a `media` kind); reports on Media posts and the

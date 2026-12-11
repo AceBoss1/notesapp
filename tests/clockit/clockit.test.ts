@@ -5,6 +5,7 @@ import {
   extensionOf, forYouScore, isClockitFeed, isPostId, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
   textY, withHidden, type RankInput,
 } from "../../lib/clockit";
+import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
 
 const now = new Date("2026-12-11T12:00:00Z");
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
@@ -110,5 +111,29 @@ assert.equal(cleanText("x".repeat(200)).length, TEXT_MAX); assert.equal(cleanTex
 assert.equal(textY("middle", 1280), 640); assert.ok(textY("top", 1280) < textY("bottom", 1280));
 assert.equal(extensionOf("video/mp4;codecs=avc1"), "mp4"); assert.equal(extensionOf("video/webm;codecs=vp9"), "webm");
 assert.ok(RECORDER_TYPES[0].startsWith("video/mp4"), "MP4 first where the browser can");
+
+// ── Comments on videos (lib/media-comments.ts) ──
+assert.equal(cleanMediaComment("  hi there\r\n\n\n\nyou "), "hi there\n\nyou");
+assert.equal(cleanMediaComment("x".repeat(MEDIA_COMMENT_MAX)).length, MEDIA_COMMENT_MAX);
+assert.throws(() => cleanMediaComment("x".repeat(MEDIA_COMMENT_MAX + 1)), MediaCommentError, "too long");
+assert.throws(() => cleanMediaComment("   "), MediaCommentError, "an empty comment");
+const member = { uid: "b", kid: false, suspended: false, emailVerified: true };
+const base = { viewer: member, ownerUid: "a", allowComments: true, blocked: false, ownerYoung: false, ownerFollowsViewer: false };
+assert.equal(mediaCommentRefusal(base), null, "a member may comment");
+assert.equal(mediaCommentRefusal({ ...base, viewer: null }), "Sign in to comment.");
+assert.ok(mediaCommentRefusal({ ...base, viewer: { ...member, kid: true } }), "kids' accounts can't");
+assert.ok(mediaCommentRefusal({ ...base, viewer: { ...member, suspended: true } }));
+assert.ok(mediaCommentRefusal({ ...base, viewer: { ...member, emailVerified: false } }), "a confirmed email first");
+assert.ok(mediaCommentRefusal({ ...base, blocked: true }));
+assert.equal(mediaCommentRefusal({ ...base, allowComments: false }), "Comments are off on this post.");
+assert.equal(mediaCommentRefusal({ ...base, allowComments: false, viewer: { ...member, uid: "a" } }), null, "the creator always can");
+assert.ok(mediaCommentRefusal({ ...base, ownerYoung: true }), "a teen hears only from people they follow");
+assert.equal(mediaCommentRefusal({ ...base, ownerYoung: true, ownerFollowsViewer: true }), null);
+assert.deepEqual(mediaCommentCursor("t:2026-12-11T10:00:00.000Z|abc"), { at: "2026-12-11T10:00:00.000Z", id: "abc" });
+assert.equal(mediaCommentCursor("t:nope|abc"), null); assert.equal(mediaCommentCursor("t:2026-12-11T10:00:00.000Z|../x"), null); assert.equal(mediaCommentCursor(5), null);
+const cm = (id: string, at: string, parentId?: string): MediaComment => ({ id, postId: "p", uid: "u", username: "u", name: "U", avatar: "", text: id, createdAt: at, ...(parentId ? { parentId } : {}) });
+const order = threadOrder([cm("c3", "2026-12-11T03:00:00Z"), cm("r2", "2026-12-11T02:30:00Z", "c1"), cm("r1", "2026-12-11T02:00:00Z", "c1"), cm("c1", "2026-12-11T01:00:00Z"), cm("o", "2026-12-11T04:00:00Z", "gone")]);
+assert.deepEqual(order.map((g) => g.top.id), ["c3", "c1", "o"], "newest first; a reply whose comment isn't loaded stands alone");
+assert.deepEqual(order[1].replies.map((r) => r.id), ["r1", "r2"], "replies oldest first under their comment");
 
 console.log("ALL OK");

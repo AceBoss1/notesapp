@@ -876,9 +876,10 @@ test("Media is API-only: posts, uploads, usage and settings are never read or wr
     await setDoc(doc(d, "mediaUsage/pub"), { uid: "pub", videos: 1, bytes: 10 });
     await setDoc(doc(d, "mediaSettings/pub"), { uid: "pub", hideAllSite: false, hiddenSite: [] });
     await setDoc(doc(d, "clockitPrefs/pub"), { uid: "pub", hidden: ["p1"] });
+    await setDoc(doc(d, "mediaPosts/p1/mediaComments/c1"), { uid: "alice", postId: "p1", text: "hi" });
   });
   for (const ctx of [as("pub"), as("alice"), anon()]) {
-    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub"]) await assertFails(getDoc(doc(ctx, path)));
+    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub", "mediaPosts/p1/mediaComments/c1"]) await assertFails(getDoc(doc(ctx, path)));
     await assertFails(getDocs(query(collection(ctx, "mediaPosts"), where("ownerUid", "==", "pub"))));
   }
   await assertFails(setDoc(doc(as("pub"), "mediaPosts/p2"), { ownerUid: "pub", kind: "pictures", audience: "everyone", status: "ready" }));
@@ -888,6 +889,8 @@ test("Media is API-only: posts, uploads, usage and settings are never read or wr
   await assertFails(setDoc(doc(as("pub"), "markedFiles/abc"), { from: "journals/x.webp", to: "journals/x-na.webp" })); // the re-marking record: server only
   await assertFails(setDoc(doc(as("pub"), "mediaSettings/pub"), { hideAllSite: true }));
   await assertFails(setDoc(doc(as("pub"), "clockitPrefs/pub"), { hidden: [] })); // 👌 ClockIt-Na's Not interested list: server only
+  await assertFails(setDoc(doc(as("alice"), "mediaPosts/p1/mediaComments/c2"), { uid: "alice", postId: "p1", text: "hi" })); // comments: server only (content checks)
+  await assertFails(updateDoc(doc(as("pub"), "mediaPosts/p1/mediaComments/c1"), { removed: true }));
   await assertFails(updateDoc(doc(as("pub"), "mediaUploads/u1"), { used: false }));
 });
 

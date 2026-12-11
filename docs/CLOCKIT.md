@@ -5,7 +5,7 @@ have remix, should have a creation studio like new moments but better ... should
 
 ClockIt-Na is a way of watching and making **Media videos** (`docs/MEDIA.md`), not a new kind of post. Every ClockIt is a `mediaPosts`
 video, so the NotesApp mark, plan limits (videos a week, longest video), audiences, teen rules, likes, remix, shares, gifts, downloads,
-blocks and reports all work exactly as they do on Media. This is Media's planned phase M2 (the vertical feed), without comments.
+blocks and reports all work exactly as they do on Media. This is Media's planned phase M2 (the vertical feed), with comments on videos (Adams, 11 Dec 2026: "include now").
 
 ## Watching (`/clockit`)
 
@@ -18,7 +18,8 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
   fallback timer when the SDK can't load.
 - Query: `?feed=foryou|following|trending`, `?days=1|7|30` (Trending), `?u=<username>` (one creator's videos, from their profile),
   `?v=<post>` (open on that video). The address follows the video on screen, so it can be shared.
-- Rail: the creator (with + to follow), Like (the ❤️ Media reaction), Remix (`/clockit/create?remix=<post>`), Share (the Media share
+- Rail: the creator (with + to follow), Like (the ❤️ Media reaction), Comments (the sheet below; hidden when the creator turned
+  comments off), Remix (`/clockit/create?remix=<post>`), Share (the Media share
   menu), More (Not interested, auto-next, Copy link, the creator's Media, gifts, block and report).
 
 ## The feeds (`lib/clockit.ts`, `lib/clockit-server.ts`, `GET /api/clockit`)
@@ -52,18 +53,35 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
 ## Ways in
 
 Explore (a ClockIt-Na tab, and the card under Apps on #NotesApp), Trending (a ClockIt-Na tab that follows the period), and every
-Media tab with ready videos (Watch in ClockIt-Na → `?u=<username>`; the owner also gets Make a ClockIt). Not yet in the main menu or
-the bottom bar: that is for Adams to decide.
+Media tab with ready videos (Watch in ClockIt-Na → `?u=<username>`; the owner also gets Make a ClockIt), and a 👌 ClockIt-Na tab in the
+phone's bottom bar, between Explore and Market (Adams, 11 Dec 2026: "Bottom bar"; with seven tabs the labels drop to 10px). This
+replaces the 3 Nov 2026 decision in `docs/MEDIA.md` not to change the tab bar. Not in the left menu on a computer.
+
+## Comments (`lib/media-comments.ts`, `lib/media-comments-server.ts`, `/api/media/posts/[id]/comments`)
+
+- A comment is `mediaPosts/{id}/mediaComments/{cid}` (server only, like the rest of `mediaPosts`), and the post's `commentsCount`
+  (which the For you ranking already counts at 1.5) goes up and down with it. Every comment goes through the AI content checks
+  (kind `media_comment`) before anyone sees it.
+- Who may comment (`mediaCommentRefusal`): signed in, not a child profile, not suspended, email verified, not across a block, the
+  creator's Comments switch on, and a teen creator hears only from people they follow. The creator can always comment and remove
+  any comment on their post; anyone can remove their own. Replies are one level deep and reach the person replied to (blocks and
+  teen rules apply there too). The creator gets a bell for a comment, the person replied to for a reply.
+- Only people who may see the post see its comments, and people you blocked (or who blocked you) are left out of what you see.
+- For now comments are on videos only, shown in ClockIt-Na; Media's picture posts and the profile Media viewer get them later.
+- The sheet (`components/media/MediaComments.tsx`) works like the profile-picture comments sheet (PR #416), so the two can
+  become one comments system later.
+- Erasing an account deletes its comments on other people's posts (a collection-group query on `mediaComments.uid`, which needs the
+  field override in `firestore.indexes.json`).
 
 ## To deploy (in this order)
 
-1. `firebase deploy --only firestore` for the new composite index `mediaPosts (kind, status, createdAt desc)` and the `clockitPrefs`
-   rule. The For you and Trending feeds fail until the index has finished building.
+1. `firebase deploy --only firestore` for the new composite index `mediaPosts (kind, status, createdAt desc)`, the
+   `mediaComments.uid` collection-group field override and the `clockitPrefs` rule. The For you and Trending feeds fail until the index has finished building.
 2. Then the app.
 
 ## Not in this release
 
-- Comments (Media's comments were never built; the switch is kept and saved).
+- Comments on Media picture posts and in the profile Media viewer (videos in ClockIt-Na have them).
 - Swiping through videos on a profile and likes/comments on profile pictures, and the admin shortcut in the menu: a separate task.
 - Duets and stitches (side by side, or cutting in), trimming clips, speed, and more than one line of words.
 

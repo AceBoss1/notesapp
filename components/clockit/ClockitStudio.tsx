@@ -476,7 +476,7 @@ export default function ClockitStudio() {
           {s.teen && <p className="mt-2 text-xs text-white/60">Teen mode: your videos are shown only to people who follow each other with you, and stay out of For you and Trending. Shares, gifts and downloads stay off.</p>}
 
           <div className="mt-3">
-            <Row title="Comments" sub="Comments open with the Media comments update."><Switch label="Comments" on={sw.allowComments} onChange={(v) => setSw({ ...sw, allowComments: v })} /></Row>
+            <Row title="Comments" sub="People who can see it can comment. Every comment is checked first."><Switch label="Comments" on={sw.allowComments} onChange={(v) => setSw({ ...sw, allowComments: v })} /></Row>
             <Row title="Allow shares and remixes" sub="Others can share it and make their own take"><Switch label="Allow shares and remixes" disabled={s.teen} on={sw.allowShares && !s.teen} onChange={(v) => setSw({ ...sw, allowShares: v })} /></Row>
             <Row title="Gifts" sub="Paid to you after a 7-day hold"><Switch label="Gifts" disabled={s.teen} on={sw.allowGifts && !s.teen} onChange={(v) => setSw({ ...sw, allowGifts: v })} /></Row>
             <Row title="Allow downloads" sub={`Off unless you turn it on. ${DOWNLOADS_NOTE}`}><Switch label="Allow downloads" disabled={s.teen} on={sw.allowDownloads && !s.teen} onChange={(v) => setSw({ ...sw, allowDownloads: v })} /></Row>

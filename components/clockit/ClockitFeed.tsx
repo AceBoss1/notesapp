@@ -17,6 +17,7 @@ import {
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, notInterested, react, saveDevicePrefs } from "@/lib/clockit-client";
+import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
 
@@ -152,6 +153,8 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
   const [likes, setLikes] = useState(post.reactionsCount);
   const [following, setFollowing] = useState(item.following);
   const [sharing, setSharing] = useState(false);
+  const [comments, setComments] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(post.commentsCount);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");
   const [moreCaption, setMoreCaption] = useState(false);
@@ -184,7 +187,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
   const video = post.video!;
   return (
     <>
-      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu}
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments}
         onEnded={onEnded} onStarted={started} />
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
       {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
@@ -196,7 +199,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
         <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
       )}
 
-      {/* The rail on the right: the creator (tap + to follow), Like, Remix, Share and ⋯ (the same rail as Media posts). */}
+      {/* The rail on the right: the creator (tap + to follow), Like, Comments, Remix, Share and ⋯ (the same rail as Media posts). */}
       <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-4" role="group" aria-label="Actions">
         <div className="relative mb-1">
           <Link href={href} aria-label={`@${owner.username}'s profile`} className="block h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-crimson">
@@ -210,6 +213,11 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
         <Rail label={compact(likes)} onClick={() => void like()} aria={mine === "❤️" ? "Take back your like" : "Like"} on={mine === "❤️"}>
           <svg viewBox="0 0 24 24" className="h-8 w-8" fill={mine === "❤️" ? "#ef4444" : "none"} stroke={mine === "❤️" ? "#ef4444" : "currentColor"} strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z" /></svg>
         </Rail>
+        {(post.allowComments || post.mine) && (
+          <Rail label={commentsCount ? compact(commentsCount) : "Comment"} onClick={() => setComments(true)} aria="Comments">
+            <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" /></svg>
+          </Rail>
+        )}
         {post.remixable && !post.mine && (
           <Rail label={post.remixCount ? compact(post.remixCount) : "Remix"} href={signedIn ? `${CLOCKIT_CREATE_PATH}?remix=${post.id}` : login(`${CLOCKIT_CREATE_PATH}?remix=${post.id}`)} aria="Remix this video"><RemixIcon /></Rail>
         )}
@@ -238,6 +246,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
           <div className="w-full"><ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={link} title={post.caption.split("\n")[0] || `@${owner.username} on ${CLOCKIT_NAME}`} onClose={() => setSharing(false)} /></div>
         </div>
       )}
+      {comments && <MediaComments postId={post.id} title={`@${owner.username}'s video`} onClose={() => setComments(false)} onCount={setCommentsCount} />}
       {menu && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
