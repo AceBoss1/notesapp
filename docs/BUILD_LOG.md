@@ -3609,3 +3609,10 @@ and the organisation page read the pack; Business books staff seats add `packSta
 admin of a Free Basic or Pro organisation with a pack gets admin on its books. A lapsed pack removes nobody but blocks new invitations.
 Also corrected the organisations, about, roadmap and help wording that still called the Team hub a future paid add-on. Tests:
 `test:seat-packs`, `test:seat-packs-server`, `test:rules`.
+
+**Admin dashboard in the account menu for staff (v0.221.0, 11 Dec 2026)** — the owner: "there is no easy way for NotesApp staff to access
+dashboard from menu, make it possible for logged in staff to be able to add admin dashboard to shortcuts in the menu". `accountMenu` takes
+`staff` (the `admin` claim, read with `adminAccess` in `components/shell/AccountMenu.tsx`); staff get a "#NotesApp staff" section first,
+holding the Admin dashboard (`/admin`, open to any staff member) with an Add to shortcuts button, and it comes first in Edit → Add a
+shortcut. Everyone else never sees it, and a pin left in the browser is dropped once the account isn't staff (`shortcutsFrom` keeps only
+places in the menu). UI only: `/admin` and its API check the claims. Test: `test:menus`.

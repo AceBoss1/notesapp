@@ -7,6 +7,9 @@
 // Every page of your own is somewhere here (owner, 22 Nov 2026: "I didn't see my sounds… make sure we accommodate everything"); the
 // test (tests/account/account-menu.test.ts) checks each My account page (lib/account-nav.ts) is in the menu.
 //   5. Sign out
+// #NotesApp staff (admin claim, lib/admin-access.ts) also get "#NotesApp staff" first among the sections, with the Admin dashboard, so they
+// can open it or pin it to their shortcuts (owner, 11 Dec 2026: "make it possible for logged in staff to be able to add admin dashboard to
+// shortcuts in the menu"). The browser only hides it from everyone else; /admin and its API check the claims themselves.
 // Icons are keys into components/shell/menuIcons.tsx: one line-icon set, no emoji.
 
 export type IconKey =
@@ -14,10 +17,10 @@ export type IconKey =
   | "invites" | "cycle" | "interests" | "family" | "profile" | "account" | "payouts" | "org" | "plans" | "badge" | "boost" | "stats"
   | "ads" | "nana" | "help" | "contact" | "terms" | "privacy" | "arcade" | "life" | "academy" | "ventures" | "market" | "explore"
   | "trending" | "exam" | "community" | "link" | "jobs" | "studio" | "sounds" | "media" | "books" | "inventory" | "hotel" | "site"
-  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks";
+  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin";
 
 export type MenuItem = { href: string; label: string; icon: IconKey; badge?: number; note?: string };
-export type MenuSection = { key: "settings" | "business" | "upgrades" | "help" | "apps"; label: string; icon: "settings" | "business" | "upgrades" | "help" | "apps"; items: MenuItem[] };
+export type MenuSection = { key: "staff" | "settings" | "business" | "upgrades" | "help" | "apps"; label: string; icon: "admin" | "settings" | "business" | "upgrades" | "help" | "apps"; items: MenuItem[] };
 export type MenuCtx = {
   username: string | null; // null: not signed in
   canPublish: boolean;
@@ -29,6 +32,7 @@ export type MenuCtx = {
   messages: boolean;
   unreadDms: number;
   media?: boolean; // Media on profiles is on (lib/media-rules.ts MEDIA_LIVE)
+  staff?: boolean; // a #NotesApp staff member (the admin claim); shows the Admin dashboard
 };
 export type AccountMenu = { tiles: MenuItem[]; more: MenuItem[]; sections: MenuSection[] };
 
@@ -65,6 +69,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
     tiles: places.slice(0, TILE_COUNT),
     more: places.slice(TILE_COUNT),
     sections: [
+      ...(c.staff ? [staff()] : []),
       {
         key: "settings", label: "Settings and privacy", icon: "settings", items: [
           { href: "/profile/edit", label: "Edit profile", icon: "profile" },
@@ -105,6 +110,14 @@ export function accountMenu(c: MenuCtx): AccountMenu {
     ],
   };
 }
+
+// #NotesApp staff only: the Admin dashboard, which any staff member may open (lib/admin-access.ts, "/admin" need "all").
+export const ADMIN_DASHBOARD = "/admin";
+const staff = (): MenuSection => ({
+  key: "staff", label: "#NotesApp staff", icon: "admin", items: [
+    { href: ADMIN_DASHBOARD, label: "Admin dashboard", icon: "admin" },
+  ],
+});
 
 const help = (): MenuSection => ({
   key: "help", label: "Help and support", icon: "help", items: [
@@ -148,10 +161,11 @@ export function pushRecent(list: string[], href: string): string[] {
 export const pin = (pinned: string[], href: string): string[] => (pinned.includes(href) ? pinned : [...pinned, href].slice(-PINNED_MAX));
 export const unpin = (pinned: string[], href: string): string[] => pinned.filter((h) => h !== href);
 export const forget = (recent: string[], href: string): string[] => recent.filter((h) => h !== href);
-// Every place in the menu once (tiles, See more, the sections), for the "Add a shortcut" list.
+// Every place in the menu once, for the "Add a shortcut" list: staff see the Admin dashboard first, then the tiles, See more and the sections.
 export function allPlaces(menu: AccountMenu): MenuItem[] {
   const seen = new Set<string>();
-  return [...menu.tiles, ...menu.more, ...menu.sections.flatMap((s) => s.items)].filter((i) => (seen.has(i.href) ? false : (seen.add(i.href), true)));
+  const staffItems = menu.sections.filter((s) => s.key === "staff").flatMap((s) => s.items);
+  return [...staffItems, ...menu.tiles, ...menu.more, ...menu.sections.flatMap((s) => s.items)].filter((i) => (seen.has(i.href) ? false : (seen.add(i.href), true)));
 }
 export type Shortcut = MenuItem & { pinned: boolean };
 // The shortcuts to show: pins first (any place, tiles included), then recent ones that aren't a tile or a pin; only places still in the menu.

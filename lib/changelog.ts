@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.221.0",
+    bump: "minor",
+    date: "2026-12-11",
+    changes: [
+      { kind: "added", text: "#NotesApp staff now see the Admin dashboard in the account menu, with one tap to add it to their shortcuts. Nobody else sees it." },
+    ],
+  },
+  {
     version: "v0.220.0",
     bump: "minor",
     date: "2026-12-10",

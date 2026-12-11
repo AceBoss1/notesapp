@@ -10,6 +10,7 @@ import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { WALLET_LIVE } from "@/lib/wallet";
 import { MEDIA_LIVE } from "@/lib/media-rules";
 import { useCycleMenu } from "@/lib/cycle-client";
+import { adminAccess } from "@/lib/admin-claims";
 import { useCalendarToday } from "@/components/calendar/useCalendarToday";
 import { useGoLive } from "@/components/lives/useGoLive";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
@@ -36,6 +37,14 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
   const goLive = useGoLive();
   const cycle = useCycleMenu(user ?? null, profile?.accountKind === "organisation");
   const calToday = useCalendarToday(user ?? null);
+  // #NotesApp staff (the admin claim) get the Admin dashboard in the menu, to open or pin. UI only: /admin checks the claims itself.
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    let on = true;
+    if (!user) { setStaff(false); return; }
+    adminAccess(user).then((a) => { if (on) setStaff(!!a); });
+    return () => { on = false; };
+  }, [user]);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [switcher, setSwitcher] = useState(false);
@@ -63,13 +72,13 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
   const menu = useMemo(() => {
     const m = accountMenu({
       username: profile?.username ?? null, canPublish: !!profile && canPublish(profile), isOrg: profile?.accountKind === "organisation",
-      goLive: !!goLive, cycle: !!cycle, calToday: calToday ?? 0, wallet: WALLET_LIVE, messages: MESSAGES_LIVE, unreadDms, media: MEDIA_LIVE,
+      goLive: !!goLive, cycle: !!cycle, calToday: calToday ?? 0, wallet: WALLET_LIVE, messages: MESSAGES_LIVE, unreadDms, media: MEDIA_LIVE, staff,
     });
     // The site's own links (Journals, Pricing, About…) join "More from #NotesApp" where they aren't there already.
     const apps = m.sections.find((s) => s.key === "apps");
     if (apps) for (const l of siteLinks) if (![...m.tiles, ...m.more, ...m.sections.flatMap((s) => s.items)].some((i) => i.href === l.href)) apps.items.push({ href: l.href, label: l.label, icon: "link" });
     return m;
-  }, [profile, goLive, cycle, calToday, unreadDms, siteLinks]);
+  }, [profile, goLive, cycle, calToday, unreadDms, siteLinks, staff]);
   const shortcuts = shortcutsFrom(recent, menu, pinned);
   const addable = allPlaces(menu).filter((i) => !pinned.includes(i.href));
 
@@ -111,7 +120,14 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
       </button>
       {open === s.key && (
         <div className="px-2 pb-3">
-          {s.items.map(row)}
+          {s.key === "staff" ? s.items.map((i) => (
+            <div key={i.href} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{row(i)}</div>
+              {pinned.includes(i.href)
+                ? <span className="shrink-0 rounded-full bg-paper px-3 py-1.5 font-ui text-[12px] font-semibold text-slate">In your shortcuts</span>
+                : <button type="button" onClick={() => setPins(pin(pinned, i.href))} aria-label={`Add ${i.label} to your shortcuts`} className="flex shrink-0 items-center gap-1 rounded-full bg-crimson/10 px-3 py-1.5 font-ui text-[12px] font-semibold text-crimson hover:bg-crimson/20"><MenuGlyph name="plus" className="h-3.5 w-3.5" />Add to shortcuts</button>}
+            </div>
+          )) : s.items.map(row)}
           {s.key === "settings" && <div className="px-3 pt-2"><p className="mb-1.5 font-mono text-[11px] uppercase tracking-eyebrow text-slate">Day or night</p><ThemeSwitch compact /></div>}
         </div>
       )}
