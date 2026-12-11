@@ -11,13 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.221.0",
+    version: "v0.222.0",
     bump: "minor",
     date: "2026-12-11",
     changes: [
       { kind: "added", text: "👌 ClockIt-Na: short videos full screen, one at a time. Each plays to its end and the next comes up; swipe for more. For you, Following and Trending (today, this week, this month), with like, remix, share, follow, gifts and Not interested on every video." },
       { kind: "added", text: "The ClockIt-Na studio: record in clips with a timer, the front or back camera, looks and words on your video, or upload one, then add a NotesApp Sound and post. It goes on your Media too, with the NotesApp mark." },
       { kind: "added", text: "ClockIt-Na tabs on Explore and Trending, a ClockIt-Na card under Apps on #NotesApp, and Watch in ClockIt-Na on every Media tab that has videos." },
+    ],
+  },
+  {
+    version: "v0.221.0",
+    bump: "minor",
+    date: "2026-12-11",
+    changes: [
+      { kind: "added", text: "#NotesApp staff now see the Admin dashboard in the account menu, with one tap to add it to their shortcuts. Nobody else sees it." },
     ],
   },
   {
