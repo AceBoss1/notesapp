@@ -2,7 +2,7 @@
 // order, what drops out when it doesn't apply, the signed-out menu, and shortcuts from what was opened lately. Run: npm run test:menus
 import assert from "node:assert/strict";
 import { accountPages } from "../../lib/account-nav";
-import { PINNED_MAX, RECENT_MAX, TILE_COUNT, accountMenu, allPlaces, forget, pin, pushRecent, shortcutsFrom, unpin, type MenuCtx } from "../../lib/account-menu";
+import { ADMIN_DASHBOARD, PINNED_MAX, RECENT_MAX, TILE_COUNT, accountMenu, allPlaces, forget, pin, pushRecent, shortcutsFrom, unpin, type MenuCtx } from "../../lib/account-menu";
 
 const base: MenuCtx = { username: "ada", canPublish: true, isOrg: false, goLive: true, cycle: true, calToday: 2, wallet: true, messages: true, unreadDms: 3 };
 const m = accountMenu(base);
@@ -69,5 +69,21 @@ assert.equal(many.length, PINNED_MAX);
 const places = allPlaces(m).map((i) => i.href);
 assert.equal(new Set(places).size, places.length);
 assert.ok(places.includes("/studio") && places.includes("/write") && places.includes("/badges"));
+
+// #NotesApp staff (owner, 11 Dec 2026): the Admin dashboard, first among the sections and first in the Add list, so staff can pin it.
+{
+  const everyone = [...m.tiles, ...m.more, ...m.sections.flatMap((s) => s.items)].map((i) => i.href);
+  assert.ok(!everyone.includes(ADMIN_DASHBOARD), "only staff see the Admin dashboard");
+  assert.ok(!m.sections.some((s) => s.key === "staff"));
+  assert.deepEqual(shortcutsFrom([], m, [ADMIN_DASHBOARD]), [], "a pinned Admin dashboard is dropped for someone who isn't staff");
+  const st = accountMenu({ ...base, staff: true });
+  assert.equal(st.sections[0].key, "staff");
+  assert.deepEqual(st.sections[0].items.map((i) => [i.href, i.label]), [[ADMIN_DASHBOARD, "Admin dashboard"]]);
+  assert.equal(allPlaces(st)[0].href, ADMIN_DASHBOARD, "staff see it first in the Add a shortcut list");
+  assert.deepEqual(st.tiles, m.tiles, "the tiles don't change for staff");
+  assert.deepEqual(shortcutsFrom([], st, pin([], ADMIN_DASHBOARD)).map((s) => [s.label, s.pinned]), [["Admin dashboard", true]]);
+  assert.deepEqual(shortcutsFrom([ADMIN_DASHBOARD], st).map((s) => s.href), [ADMIN_DASHBOARD], "opened lately counts too");
+  assert.deepEqual(accountMenu({ ...base, username: null, staff: true }).sections.map((s) => s.key), ["help", "apps"], "never when signed out");
+}
 
 console.log("ACCOUNT MENU (new) OK");

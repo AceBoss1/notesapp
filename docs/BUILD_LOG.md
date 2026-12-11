@@ -3610,7 +3610,14 @@ admin of a Free Basic or Pro organisation with a pack gets admin on its books. A
 Also corrected the organisations, about, roadmap and help wording that still called the Team hub a future paid add-on. Tests:
 `test:seat-packs`, `test:seat-packs-server`, `test:rules`.
 
-**Swiping profile videos and reacting to profile pictures (v0.221.0, 11 Dec 2026)** — the owner asked for profile videos to slide
+**Admin dashboard in the account menu for staff (v0.221.0, 11 Dec 2026)** — the owner: "there is no easy way for NotesApp staff to access
+dashboard from menu, make it possible for logged in staff to be able to add admin dashboard to shortcuts in the menu". `accountMenu` takes
+`staff` (the `admin` claim, read with `adminAccess` in `components/shell/AccountMenu.tsx`); staff get a "#NotesApp staff" section first,
+holding the Admin dashboard (`/admin`, open to any staff member) with an Add to shortcuts button, and it comes first in Edit → Add a
+shortcut. Everyone else never sees it, and a pin left in the browser is dropped once the account isn't staff (`shortcutsFrom` keeps only
+places in the menu). UI only: `/admin` and its API check the claims. Test: `test:menus`.
+
+**Swiping profile videos and reacting to profile pictures (v0.222.0, 11 Dec 2026)** — the owner asked for profile videos to slide
 "same way" as the new ClockIt-Na feed (play to the end, then the next) and for profile pictures to take likes and comments. Videos:
 `components/media/SwipeFeed.tsx` is a full-screen scroll-snap list of a creator's ready videos in grid order (pinned first), opened by
 a video tile or a `?post=` link; picture posts still open `MediaViewer`. Only the slide on screen mounts the Stream iframe
