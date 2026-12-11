@@ -37,11 +37,15 @@ export default function MediaViewer({ item, username, ownerUid, ownerName, onClo
 }
 
 // The inside of one item: the picture or video, the action rail (Like, Share, Remix, Save), and the caption, reactions and gifts underneath.
-// Shared by the single viewer above and the swipe feed of a creator's videos (components/media/SwipeFeed.tsx), which passes its own
-// player as `videoSlot` (one that says when the video ends, so the next one starts).
-export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot }: { item: ViewerItem; username: string; ownerUid?: string; ownerName?: string; videoSlot?: React.ReactNode }) {
+// Shared by the single viewer above, the swipe feed of a creator's videos (components/media/SwipeFeed.tsx), which passes its own player
+// as `videoSlot` (one that says when the video ends, so the next one starts), and the photo feed (components/media/PhotoFeed.tsx), which
+// says which picture shows with `pictureAt`.
+export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot, pictureAt }: { item: ViewerItem; username: string; ownerUid?: string; ownerName?: string; videoSlot?: React.ReactNode; pictureAt?: number }) {
   const urls = item.type === "post" ? item.post.pictures : item.urls;
-  const [i, setI] = useState(item.type === "pictures" ? item.start ?? 0 : 0);
+  const [own, setI] = useState(item.type === "pictures" ? item.start ?? 0 : 0);
+  // In the photo feed (components/media/PhotoFeed.tsx) the feed says which picture is showing and a swipe moves it, so no ‹ › or keys here.
+  const steered = pictureAt !== undefined;
+  const i = steered ? Math.min(Math.max(pictureAt, 0), Math.max(urls.length - 1, 0)) : own;
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -59,7 +63,7 @@ export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot }: {
     if (post) mediaApi<{ reaction?: string | null; reactions?: Record<string, number> }>(`/api/media/posts/${post.id}`, { body: { action: "view" } })
       .then((r) => { setMine(r.reaction ?? null); setReactions(r.reactions ?? {}); }).catch(() => {});
     const key = (e: KeyboardEvent) => {
-      if (urls.length < 2) return;
+      if (steered || urls.length < 2) return;
       if (e.key === "ArrowRight") setI((x) => Math.min(urls.length - 1, x + 1));
       if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
     };
@@ -114,8 +118,8 @@ export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot }: {
           {urls.length > 1 && (
             <>
               <div className="absolute inset-x-3 top-3 z-10 flex gap-1">{urls.map((_, k) => <span key={k} className={`h-[3px] flex-1 rounded-full ${k === i ? "bg-white" : "bg-white/35"}`} />)}</div>
-              {i > 0 && <button type="button" onClick={() => setI(i - 1)} aria-label="Previous picture" className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">‹</button>}
-              {i < urls.length - 1 && <button type="button" onClick={() => setI(i + 1)} aria-label="Next picture" className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">›</button>}
+              {!steered && i > 0 && <button type="button" onClick={() => setI(i - 1)} aria-label="Previous picture" className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">‹</button>}
+              {!steered && i < urls.length - 1 && <button type="button" onClick={() => setI(i + 1)} aria-label="Next picture" className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 px-3 py-2 text-xl text-white">›</button>}
               <span className="absolute right-3 top-7 z-10 rounded-full border border-white/20 bg-black/40 px-2 py-0.5 font-mono text-[11px] text-white">{i + 1}/{urls.length}</span>
             </>
           )}

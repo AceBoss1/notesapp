@@ -3632,6 +3632,10 @@ current picture is reacted to as `u:<uid>`, which records it in the album first.
 blocked either way, the owner's `mediaSettings.pictureReactions` on (default on, switch in the Media studio), a teen owner hears only
 from people they follow and their comments are read only by mutual followers, and commenting needs a verified email and passes the
 content checks (`picture_comment`). Replies are one level deep; the author or the picture's owner can remove a comment. Bells: one
-"like" per person, plus comment and reply. The album opens from Media tiles and the profile picture, and `?picture=<id>` opens a
+"like" per person, plus comment and reply. Photos (asked the same evening: "photos can swipe left or right while videos swipe up and down"): picture posts and site pictures
+open in `components/media/PhotoFeed.tsx`, a sideways scroll-snap list of every picture of every ready picture post in grid order, then
+the site's pictures, then a closing card (`photoSlides`, `photoStart` in `lib/swipe-feed.ts`). The slide on screen is `MediaPanel` told
+which picture to show (`pictureAt`, which also turns off its own ‹ › and arrow keys); the others are plain pictures. The profile
+picture album already swiped sideways in `PictureViewer`. The album opens from Media tiles and the profile picture, and `?picture=<id>` opens a
 picture with its comments (the bell link). Tests: `test:media`, `test:picture-reactions-server`, `test:media-server`, `test:rules`,
 `test:help`. Not tried on a phone or against Stream from here.

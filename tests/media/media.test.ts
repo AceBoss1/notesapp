@@ -233,6 +233,17 @@ const adult = { teen: false }, teen = { teen: true }, kept = { keepRepliesFollow
     assert.equal(fallbackMs(0), 3_000, "never sooner than 3 seconds");
     assert.equal(fallbackMs(Number.NaN), 3_000);
     assert.equal(fallbackMs(99_999), 660_000, "never later than 11 minutes");
+    // Photos swipe sideways: every picture of every post in order, then the site's pictures.
+    const { photoSlides, photoStart } = await import("../../lib/swipe-feed");
+    const slides = photoSlides([{ id: "a", pictures: ["a1", "a2", "a3"] }, { id: "b", pictures: ["b1"] }], [{ id: "s1", url: "s1" }]);
+    assert.deepEqual(slides.map((x) => x.url), ["a1", "a2", "a3", "b1", "s1"], "a post's pictures in a row, then the next post, then the site");
+    assert.deepEqual(slides.map((x) => x.key), ["a:0", "a:1", "a:2", "b:0", "site:s1"]);
+    assert.deepEqual([slides[1].post, slides[1].at, slides[1].of], [0, 1, 3]);
+    assert.deepEqual([slides[4].post, slides[4].site], [null, 0]);
+    assert.equal(photoStart(slides, { post: 1 }), 3, "tapping a post opens at its first picture");
+    assert.equal(photoStart(slides, { site: 0 }), 4, "tapping a site picture opens at it");
+    assert.equal(photoStart(slides, { post: 9 }), 0, "not found: the first photo");
+    assert.deepEqual(photoSlides([], []), []);
   }
 
   // ── Likes and comments on profile pictures: who may (owner, 11 Dec 2026) ──

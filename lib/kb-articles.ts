@@ -1212,6 +1212,8 @@ A **NotesApp chapter** is a campus club, student society, creator community or c
 
 **Watching videos:** tap a video on someone's Media and their videos play one after another, full screen: each plays to its end and the next one starts. Swipe up for the next one sooner, or down to go back (on a computer, scroll, use the **↑ ↓** buttons or the arrow keys). Tap the video to pause it. If your browser starts it without sound, tap **Tap for sound**. Only the video on screen loads, so it's light on data.
 
+**Looking at photos:** tap a picture on someone's Media and swipe left or right through their photos: a post with several pictures goes picture by picture, then on to the next post, and the pictures from their site come last. On a computer, scroll sideways, use the **‹ ›** buttons or the arrow keys. Videos swipe up and down; photos swipe sideways.
+
 **Posting:** open your [Media studio](/profile/media) (Profile → Media), choose a video or pictures, and add a caption. Pictures are made WebP before they're sent, like everywhere on #NotesApp. Videos go to Cloudflare Stream, which plays them at the right quality for your connection, and they show on your Media within about a minute. You need a verified email to post.
 
 **Who can see each post:** **Everyone**, **Followers**, or **Subscribers** (people who subscribe to your journal). You can change it later from **⋯** on the post. You can also choose whether to allow comments, shares and gifts. With gifts on, anyone signed in can send you a gift from the post itself (see [Gifts](/help/gifts)); comments and reactions arrive with the Media feed.

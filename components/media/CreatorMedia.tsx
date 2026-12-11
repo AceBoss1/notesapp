@@ -10,6 +10,8 @@ import MomentViewer from "@/components/moments/MomentViewer";
 import MediaTile, { Icon, Pattern } from "./MediaTile";
 import MediaViewer, { type ViewerItem } from "./MediaViewer";
 import SwipeFeed from "./SwipeFeed";
+import PhotoFeed from "./PhotoFeed";
+import { photoSlides, photoStart } from "@/lib/swipe-feed";
 import PictureViewer from "@/components/PictureViewer";
 import { useGoLive } from "@/components/lives/useGoLive";
 
@@ -24,15 +26,23 @@ export default function CreatorMedia({ data, isOwn, onChanged }: { data: Data | 
   const [open, setOpen] = useState<ViewerItem | null>(null);
   const [moments, setMoments] = useState<MomentView[] | null>(null);
   const [feedAt, setFeedAt] = useState<number | null>(null); // the swipe feed of videos, open at this one
+  const [photoAt, setPhotoAt] = useState<number | null>(null); // the sideways feed of photos, open at this slide
   const [album, setAlbum] = useState<string | null>(null); // the profile pictures viewer, open at this picture ("" the newest)
 
   const posts = useMemo(() => (data ? [...data.posts].sort((a, b) => Number(b.pinned) - Number(a.pinned)) : []), [data]);
   // The videos, in the grid's order (pinned first), that the swipe feed plays one after another (owner, 11 Dec 2026: "videos in my
   // profile should be sliding" like ClockIt-Na: each plays to the end, then the next; a swipe moves on sooner).
   const feed = useMemo(() => posts.filter((p) => p.kind === "video" && p.status === "ready" && p.video), [posts]);
+  // The photos, in the grid's order, then the site's pictures, swiped sideways (owner, 11 Dec 2026: "photos can swipe left or right
+  // while videos swipe up and down").
+  const photos = useMemo(() => posts.filter((p) => p.kind === "pictures" && p.status === "ready" && p.pictures.length > 0), [posts]);
+  const site = useMemo(() => data?.sitePictures ?? [], [data]);
   const openPost = (p: MediaPostView) => {
     const k = feed.findIndex((x) => x.id === p.id);
-    if (k >= 0) setFeedAt(k); else setOpen({ type: "post", post: p });
+    if (k >= 0) return setFeedAt(k);
+    const j = photos.findIndex((x) => x.id === p.id);
+    if (j >= 0) return setPhotoAt(photoStart(photoSlides(photos, site), { post: j }));
+    setOpen({ type: "post", post: p });
   };
   // A shared link (/u/<username>/media?post=<id>, lib/share-targets.ts mediaCard) opens that post once the grid has loaded.
   const [deepDone, setDeepDone] = useState(false);
@@ -75,7 +85,7 @@ export default function CreatorMedia({ data, isOwn, onChanged }: { data: Data | 
   );
   const siteTiles = data.sitePictures.map((s, k) => (
     <MediaTile key={s.id} image={s.url} alt={s.caption || SITE_SOURCE_LABEL[s.source]} kind="image" figure={{ icon: "image", text: SITE_SOURCE_LABEL[s.source] }}
-      onClick={() => setOpen({ type: "pictures", title: "From the site", note: "", urls: data.sitePictures.map((x) => x.url), start: k })} />
+      onClick={() => setPhotoAt(photoStart(photoSlides(photos, site), { site: k }))} />
   ));
   const replayTiles = data.replays.map((r) => (
     <Link key={r.id} href={r.href} className="block"><MediaTile image={r.poster} alt={r.title} label={{ text: r.live ? "LIVE" : "REPLAY", tone: "live" }} figure={{ icon: r.live ? "head" : "play", text: mediaDuration(r.durationSec) }} /></Link>
@@ -131,6 +141,7 @@ export default function CreatorMedia({ data, isOwn, onChanged }: { data: Data | 
 
       {isOwn && <p className="mt-5 flex flex-wrap items-center justify-end gap-4">{goLive && <Link href="/lives/start" className="rounded-full bg-crimson px-4 py-1.5 font-ui text-sm font-bold text-white hover:bg-crimson-bright">🔴 Go live</Link>}<Link href="/profile/media" className="font-ui text-sm font-semibold text-crimson">Open your Media studio →</Link></p>}
       {open && <MediaViewer item={open} username={username} ownerUid={data.owner.uid} ownerName={data.owner.displayName} onClose={() => { setOpen(null); onChanged?.(); }} />}
+      {photoAt !== null && <PhotoFeed posts={photos} site={site} start={photoAt} owner={{ uid: data.owner.uid, username, name: data.owner.displayName }} onClose={() => { setPhotoAt(null); onChanged?.(); }} />}
       {feedAt !== null && <SwipeFeed posts={feed} start={feedAt} owner={{ uid: data.owner.uid, username, name: data.owner.displayName }} onClose={() => { setFeedAt(null); onChanged?.(); }} />}
       {album !== null && <PictureViewer uid={data.owner.uid} name={data.owner.displayName} current={data.owner.avatar} isOwn={isOwn} startId={album || undefined} onClose={() => setAlbum(null)} onAvatarChanged={() => onChanged?.()} />}
       {moments && <MomentViewer moments={moments} onClose={() => setMoments(null)} onChanged={onChanged} />}
