@@ -3609,3 +3609,22 @@ and the organisation page read the pack; Business books staff seats add `packSta
 admin of a Free Basic or Pro organisation with a pack gets admin on its books. A lapsed pack removes nobody but blocks new invitations.
 Also corrected the organisations, about, roadmap and help wording that still called the Team hub a future paid add-on. Tests:
 `test:seat-packs`, `test:seat-packs-server`, `test:rules`.
+
+**Swiping profile videos and reacting to profile pictures (v0.221.0, 11 Dec 2026)** — the owner asked for profile videos to slide
+"same way" as the new ClockIt-Na feed (play to the end, then the next) and for profile pictures to take likes and comments. Videos:
+`components/media/SwipeFeed.tsx` is a full-screen scroll-snap list of a creator's ready videos in grid order (pinned first), opened by
+a video tile or a `?post=` link; picture posts still open `MediaViewer`. Only the slide on screen mounts the Stream iframe
+(`?autoplay=true&preload=auto`, no loop); the others show the poster. `lib/stream-sdk.ts` loads Stream's player SDK for "ended", play
+and pause; if autoplay with sound is refused it falls back to muted with a "Tap for sound" button, and without the SDK a timer of the
+video's length plus two seconds moves on (`lib/swipe-feed.ts`: `activeSlide`, `afterEnd`, `fallbackMs`). A transparent layer over the
+video, stopping above Stream's control bar, lets a swipe scroll the list and a tap pause. `MediaViewer` was split so the feed reuses
+`MediaPanel` (rail, caption, likes and comments) with its own video slot; ClockIt-Na can reuse both. Pictures: likes and comments live
+under `profilePictures/{id}/pictureLikes` and `pictureComments` (not `comments`, which an open collection-group rule matches), both
+closed to clients and served by `/api/media/pictures/[id]` (`lib/picture-reactions.ts`, `lib/picture-reactions-server.ts`). The
+current picture is reacted to as `u:<uid>`, which records it in the album first. Rules: signed in, not a kid or suspended, not
+blocked either way, the owner's `mediaSettings.pictureReactions` on (default on, switch in the Media studio), a teen owner hears only
+from people they follow and their comments are read only by mutual followers, and commenting needs a verified email and passes the
+content checks (`picture_comment`). Replies are one level deep; the author or the picture's owner can remove a comment. Bells: one
+"like" per person, plus comment and reply. The album opens from Media tiles and the profile picture, and `?picture=<id>` opens a
+picture with its comments (the bell link). Tests: `test:media`, `test:picture-reactions-server`, `test:media-server`, `test:rules`,
+`test:help`. Not tried on a phone or against Stream from here.

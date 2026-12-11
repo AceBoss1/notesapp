@@ -163,12 +163,13 @@ export function sitePicturesOf(site: SiteLike | null | undefined, hidden: Iterab
 }
 
 // Studio settings (mediaSettings/{uid}). Site pictures show by default (owner, 3 Nov 2026); each can be hidden, or all at once.
-export type MediaSettings = { hideAllSite: boolean; hiddenSite: string[]; showAlbum: boolean };
-export const DEFAULT_MEDIA_SETTINGS: MediaSettings = { hideAllSite: false, hiddenSite: [], showAlbum: true };
+// pictureReactions: others may like and comment on my profile pictures (owner, 11 Dec 2026; on unless switched off, lib/picture-reactions.ts).
+export type MediaSettings = { hideAllSite: boolean; hiddenSite: string[]; showAlbum: boolean; pictureReactions: boolean };
+export const DEFAULT_MEDIA_SETTINGS: MediaSettings = { hideAllSite: false, hiddenSite: [], showAlbum: true, pictureReactions: true };
 export function cleanMediaSettings(v: unknown): MediaSettings {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const ids = Array.isArray(o.hiddenSite) ? o.hiddenSite.filter((x): x is string => typeof x === "string" && /^s[0-9a-f]{16}$/.test(x)) : [];
-  return { hideAllSite: o.hideAllSite === true, hiddenSite: Array.from(new Set(ids)).slice(0, 200), showAlbum: o.showAlbum !== false };
+  return { hideAllSite: o.hideAllSite === true, hiddenSite: Array.from(new Set(ids)).slice(0, 200), showAlbum: o.showAlbum !== false, pictureReactions: o.pictureReactions !== false };
 }
 
 // ── Lives & Replays ────────────────────────────────────────────────────────────────────────────────────────────────────────────

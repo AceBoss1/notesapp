@@ -1035,6 +1035,8 @@ A conversation or a call fills the whole screen on a phone; go back with the arr
 
 **Past pictures:** tap anyone's profile picture to see their pictures, newest first. Swipe left or right on a phone, or use **‹ ›** (or the arrow keys) on a computer; each shows the date it became their picture. Your pictures are kept from your next change on (the picture you're replacing is kept too), and the one you use now is recorded on our side as well. They also show as an album on your [Media](/help/media). To take an old one out of your history, open your pictures and tap **Remove from history**; the one you're using now can't be removed until you change it. If someone also has a moment up, tapping their picture asks which you'd like to see.
 
+**Likes and comments on profile pictures:** under each picture, tap the heart to like it and the speech bubble to read the comments and add yours (you need a verified email to comment). Replies sit under the comment they answer. You can remove your own comments, and any comment on your pictures. You get a bell when someone likes or comments on one of your pictures, and when someone replies to you. To switch likes and comments off on your pictures, turn off **Likes and comments on my profile pictures** in your [Media studio](/profile/media). Members in teen mode hear only from people they follow, and their comments are seen only by people they follow back; child profiles can't like or comment.
+
 **Social links:** on [Edit profile](/profile/edit), paste the address or just your @handle (X, Instagram, TikTok), linkedin.com/in/yourname, or for WhatsApp your phone number (0803… is fine). They show as icons under your name on your profile and your own site. If a link can't be read, Edit profile tells you which one.
 `),
     ...(MOMENTS_LIVE ? [A("post-a-moment", "Posting a moment (status or story)", "Getting started", `
@@ -1207,6 +1209,8 @@ A **NotesApp chapter** is a campus club, student society, creator community or c
 - **Pictures from your site:** the cover, top banner, gallery and service pictures on [your site](/help/your-site) show in your Media straight away. In your studio you can hide any of them, or turn them all off.
 - **Profile pictures:** your past profile pictures, as an album, newest first. You can turn the album off.
 - **Lives & replays:** your published replays, which carry the NotesApp mark like your videos.
+
+**Watching videos:** tap a video on someone's Media and their videos play one after another, full screen: each plays to its end and the next one starts. Swipe up for the next one sooner, or down to go back (on a computer, scroll, use the **↑ ↓** buttons or the arrow keys). Tap the video to pause it. If your browser starts it without sound, tap **Tap for sound**. Only the video on screen loads, so it's light on data.
 
 **Posting:** open your [Media studio](/profile/media) (Profile → Media), choose a video or pictures, and add a caption. Pictures are made WebP before they're sent, like everywhere on #NotesApp. Videos go to Cloudflare Stream, which plays them at the right quality for your connection, and they show on your Media within about a minute. You need a verified email to post.
 

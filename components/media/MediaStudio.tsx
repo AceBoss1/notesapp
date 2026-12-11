@@ -365,6 +365,7 @@ function FromYourSite({ s, onChanged, settingsOnly }: { s: Studio; onChanged: (s
       <div className="mt-3">
         <Row title="Site pictures in my Media" sub={`${s.sitePictures.length} from ${sources || "your site"} · ${s.sitePictures.length - shown} hidden`}><Switch label="Site pictures in my Media" on={!s.settings.hideAllSite} onChange={(v) => save({ hideAllSite: !v })} /></Row>
         <Row title="Past profile pictures as an album" sub={`${s.albumCount} picture${s.albumCount === 1 ? "" : "s"} · newest first`}><Switch label="Past profile pictures as an album" on={s.settings.showAlbum} onChange={(v) => save({ showAlbum: v })} /></Row>
+        <Row title="Likes and comments on my profile pictures" sub="People who can see your pictures can like them and leave a comment. You can remove any comment."><Switch label="Likes and comments on my profile pictures" on={s.settings.pictureReactions !== false} onChange={(v) => save({ pictureReactions: v })} /></Row>
       </div>
       {err && <p className="mt-2 text-sm text-red-700" role="status">{err}</p>}
     </section>

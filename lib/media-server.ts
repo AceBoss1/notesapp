@@ -587,11 +587,12 @@ export async function mediaWithSong(db: Firestore, viewer: Person | null, songId
 export async function getMediaSettings(db: Firestore, uid: string): Promise<MediaSettings> {
   return cleanMediaSettings((await db.doc(`mediaSettings/${uid}`).get()).data());
 }
-export async function setMediaSettings(db: Firestore, uid: string, input: { hideAllSite?: unknown; showAlbum?: unknown; hide?: unknown }, now = new Date()): Promise<MediaSettings> {
+export async function setMediaSettings(db: Firestore, uid: string, input: { hideAllSite?: unknown; showAlbum?: unknown; pictureReactions?: unknown; hide?: unknown }, now = new Date()): Promise<MediaSettings> {
   const cur = await getMediaSettings(db, uid);
   const next = { ...cur };
   if (typeof input.hideAllSite === "boolean") next.hideAllSite = input.hideAllSite;
   if (typeof input.showAlbum === "boolean") next.showAlbum = input.showAlbum;
+  if (typeof input.pictureReactions === "boolean") next.pictureReactions = input.pictureReactions;
   if (input.hide && typeof input.hide === "object") {
     const h = input.hide as { id?: unknown; hidden?: unknown };
     const id = String(h.id ?? "");

@@ -2182,3 +2182,23 @@ test("team seat packs: an organisation can't give itself a pack or stretch its e
   await assertFails(setDoc(doc(as("newco"), "users/newco"), { uid: "newco", username: "newco", role: "reader", accountTier: "standard", suspended: false, seatPack: { pack: "large", seats: 9, until: "2030-01-01T00:00:00.000Z" } }));
   await assertSucceeds(updateDoc(doc(as("tiny"), "users/tiny"), { bio: "We make small things." }));
 });
+
+// Likes and comments on profile pictures go through /api/media/pictures (teen, block and owner's-switch rules), so browsers can't read or
+// write them, and can't bump a picture's counters.
+test("profile picture likes and comments are server-only; nobody can change a picture's counters from the browser", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "profilePictures/pp1"), { uid: "alice", url: "/images/headshots/a.jpg", createdAt: "2026-12-11T00:00:00Z", likes: 1, commentsCount: 1 });
+    await setDoc(doc(d, "profilePictures/pp1/pictureLikes/bob"), { uid: "bob", createdAt: "2026-12-11T00:00:00Z" });
+    await setDoc(doc(d, "profilePictures/pp1/pictureComments/c1"), { id: "c1", uid: "bob", text: "lovely" });
+  });
+  for (const db of [as("alice"), as("bob"), anon()]) {
+    await assertFails(getDoc(doc(db, "profilePictures/pp1/pictureLikes/bob")));
+    await assertFails(getDoc(doc(db, "profilePictures/pp1/pictureComments/c1")));
+    await assertFails(getDocs(collection(db, "profilePictures/pp1/pictureComments")));
+    await assertFails(setDoc(doc(db, "profilePictures/pp1/pictureLikes/bob"), { uid: "bob" }));
+    await assertFails(addDoc(collection(db, "profilePictures/pp1/pictureComments"), { uid: "bob", text: "sneaky" }));
+    await assertFails(updateDoc(doc(db, "profilePictures/pp1"), { likes: 999 }));
+  }
+  await assertSucceeds(getDoc(doc(anon(), "profilePictures/pp1"))); // the picture and its counts stay public, as before
+});

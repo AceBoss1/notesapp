@@ -28,11 +28,13 @@ export type Finding = { category: FoundCategory; confidence: number; item: strin
 
 export type ContentKind =
   | "journal" | "journal_comment" | "community" | "community_post" | "community_comment" | "moment" | "media" | "store_item" | "event" | "profile"
-  | "cube_video" | "cube_comment"; // NotesCube (lib/cube/studio-server.ts, comments-server.ts; owner, 2 Dec 2026)
+  | "cube_video" | "cube_comment" // NotesCube (lib/cube/studio-server.ts, comments-server.ts; owner, 2 Dec 2026)
+  | "picture_comment"; // comments on profile pictures (lib/picture-reactions-server.ts; owner, 11 Dec 2026)
 export const KIND_LABEL: Record<ContentKind, string> = {
   journal: "journal", journal_comment: "comment on a journal", community: "community page", community_post: "community post",
   community_comment: "community comment", moment: "Moment", media: "Media post", store_item: "shop item", event: "event", profile: "profile",
   cube_video: "NotesCube video", cube_comment: "comment on a NotesCube video",
+  picture_comment: "comment on a profile picture",
 };
 
 // ── Settings (Admin → Reports → Content checks) ─────────────────────────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@ import { mediaCaller, mediaFail } from "@/lib/media-api";
 
 export const dynamic = "force-dynamic";
 
-// POST { hideAllSite? , showAlbum?, hide?: { id, hidden } } → { settings }
+// POST { hideAllSite? , showAlbum?, pictureReactions?, hide?: { id, hidden } } → { settings }
 export async function POST(req: NextRequest) {
   try {
     const me = await mediaCaller(req);

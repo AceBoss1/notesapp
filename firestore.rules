@@ -963,6 +963,10 @@ service cloud.firestore {
     match /profilePictures/{id} {
       allow read: if true;
       allow write: if false;
+      // Likes and comments on a profile picture (lib/picture-reactions-server.ts): read and written only through /api/media/pictures,
+      // which applies the teen, block and owner's-switch rules. Named pictureComments, never comments (see the collection-group rule).
+      match /pictureLikes/{uid} { allow read, write: if false; }
+      match /pictureComments/{cid} { allow read, write: if false; }
     }
     // Bookmarked journals (Saved): private like saved items; only the server writes them (POST /api/journals/save).
     match /savedJournals/{id} {
