@@ -96,7 +96,7 @@ export default function DramaSeedsCard({ user }: { user: User }) {
   if (hidden) return null;
   return (
     <div className="card mt-8 p-4 sm:p-5" data-testid="drama-seeds">
-      <p className="mt-1 text-sm text-slate">Load a long drama as one show in seasons: every season&apos;s episodes word for word, a cover for each season, and the seasons linked so viewers move from one to the next.</p>
+      <h2 className="font-display text-2xl">Seeds</h2>
       <p className="mt-1 text-sm text-slate">Long dramas by Emmanuel Adams, each loaded as one show in seasons, with a cover for each season. Pick the season files and covers, or one zip of them. Seeding again rewrites the same seasons; it never makes a copy.</p>
       {error && <p className="mt-3 text-sm text-crimson" role="alert">{error}</p>}
       {!plans && !error && <p className="mt-3 text-sm text-slate">Checking…</p>}
