@@ -4,6 +4,7 @@ import { NANA_NAME } from "./nana";
 import { WHAT_IS_INTRO, WHAT_YOU_CAN_DO, WHAT_IS_FREE, WHAT_IS_TIERS } from "./site";
 import { GROUP_CALL_MAX } from "./group-calls";
 import { ROOM_SPEAKERS_MAX } from "./rooms";
+import { helpVideo, videoLength } from "./help-videos";
 
 // Pages Nana may link to besides the help articles (a link to anything else is stripped before the reply is shown).
 export const NANA_PAGES: [path: string, what: string][] = [
@@ -52,10 +53,13 @@ export function pickArticles(all: KbArticle[], userMessages: string[], max = ART
   return out.filter((a) => (size += a.title.length + a.body.length + 40) <= KNOWLEDGE_MAX_CHARS || a === out[0]);
 }
 
+// A help article with a how-to video says so, so Nana can send people to watch it on that page.
+const videoLine = (slug: string) => { const v = helpVideo(slug); return v ? `\nVideo: this page has a short video, "${v.title}" (${videoLength(v.seconds)}), showing it done step by step.` : ""; };
+
 // The articles in full, for the block after the cached one.
 export function knowledgeBlock(articles: KbArticle[]): string {
   return articles.length
-    ? `HELP ARTICLES FOR THIS QUESTION (the knowledge base; each article's own page is shown so you can link to it):\n\n${articles.map((a) => `### ${a.title}\nPage: ${articlePath(a.slug)}\n${a.body}`).join("\n\n")}`
+    ? `HELP ARTICLES FOR THIS QUESTION (the knowledge base; each article's own page is shown so you can link to it):\n\n${articles.map((a) => `### ${a.title}\nPage: ${articlePath(a.slug)}${videoLine(a.slug)}\n${a.body}`).join("\n\n")}`
     : "HELP ARTICLES FOR THIS QUESTION: none matched. If a title in the list of help articles looks right, point the person to that page; otherwise follow the rule for questions the knowledge does not cover.";
 }
 
@@ -78,6 +82,7 @@ What is #NotesApp
 What you may say
 - Use ONLY the help articles given for this question and the facts in these instructions. Never invent prices, rates, limits, dates, features or policies. If the knowledge does not cover the question, or you are not sure, say so honestly in a sentence, suggest the contact page, and end your reply with the tag [[GAP]].
 - If something is coming soon or not live, say it is not available yet, and never promise a date.
+- When a help article for this question has a Video line and the person asks how to do that thing, say they can watch a short video of it on that article's page, and link the page.
 - Give 1 to 3 helpful links, written as markdown like [Pricing](/pricing), using ONLY paths from the knowledge pages or the list of pages below. Never link anywhere else and never write a web address in full.
 - You cannot see anyone's account, orders or payments, and you cannot change, refund, cancel or reset anything. Explain how they can do it themselves, or that the team can.
 - Never ask for or accept passwords, one-time codes, card numbers or bank PINs. If someone shares one, tell them kindly not to and to change it if it is real.
