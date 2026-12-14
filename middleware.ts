@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ARCADE_SLUGS } from "@/lib/arcade/catalogue";
-import { APP_HOST, APP_SHORT_DOMAINS, CUBE_HOST, DEVICES_HOST, KNOWN_ROOTS, LIFE_HOST, MAIN_HOST, NANA_HOST, PREP_HOST, ROOT_DOMAIN, familyHost, familyOf, isMainHost, ourRoot, roleOf, type Family } from "@/lib/host";
+import { APP_HOST, APP_SHORT_DOMAINS, CUBE_HOST, CUBE_OWN_ADDRESS, DEVICES_HOST, KNOWN_ROOTS, LIFE_HOST, MAIN_HOST, NANA_HOST, PREP_HOST, ROOT_DOMAIN, familyHost, familyOf, isMainHost, ourRoot, roleOf, type Family } from "@/lib/host";
 import { FIRST_TOUCH_COOKIE, FIRST_TOUCH_DAYS, PING_COOKIE, classifyTouch, cleanDetail, encodeTouch } from "@/lib/growth";
 import { REFERRAL_COOKIE, REFERRAL_COOKIE_DAYS } from "@/lib/referrals";
 
@@ -150,9 +150,12 @@ function route(req: NextRequest, host: string, fam: Family) {
   }
   // The main site and the app send NotesCube to its own address, cube.<domain>, at its short paths (owner, 2 Dec 2026: "NotesCube should
   // stand alone like arcade and life, it should be cube.naapp.tech"); one host on localhost and previews. /api/cube stays on every host.
-  if (pathname === "/cube" || pathname.startsWith("/cube/")) {
+  // Only once that address exists (NEXT_PUBLIC_CUBE_OWN_ADDRESS on; owner, 14 Dec 2026: "notesapp.name.ng/cube or naapp.tech/cube should
+  // also be opening the platform even if vercel subdomain is not created yet"): until then /cube opens NotesCube right here, on every
+  // domain. A temporary redirect (307), so a browser that saw it doesn't keep going to cube.<domain> if the setting is turned off again.
+  if (CUBE_OWN_ADDRESS && (pathname === "/cube" || pathname.startsWith("/cube/"))) {
     const cube = familyHost(host, "cube");
-    if (cube !== host) return NextResponse.redirect(`https://${cube}${pathname.replace(/^\/cube/, "") || "/"}${search}`, 308);
+    if (cube !== host) return NextResponse.redirect(`https://${cube}${pathname.replace(/^\/cube/, "") || "/"}${search}`, 307);
   }
   // The main site and the app send Exam Prep to its own address (in production; one host on localhost and previews).
   if (pathname === "/exam-prep" || pathname.startsWith("/exam-prep/")) {
