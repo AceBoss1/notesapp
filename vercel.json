@@ -3,7 +3,7 @@
     "deploymentEnabled": {
       "claude/*": false,
       "push/*": false,
-      "main": false
+      "main": true
     }
   },
   "crons": [
