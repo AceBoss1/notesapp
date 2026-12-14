@@ -96,11 +96,18 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/team/grants", label: "Grants & subscriptions", need: ["finance", "product"], group: "Workspace" },
   { href: "/admin/journals", label: "Journals", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/notes", label: "Notes", need: ["content", "moderation"], group: "Content" },
+  // One page per content product, each with its numbers (Admin → Content → <product>) and the settings that apply to it (v0.236.0). Editing
+  // those settings stays with Product & tech, as on Admin → Limits; the others see them read-only.
+  { href: "/admin/clockit", label: "ClockIt-Na", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/cube", label: "NotesCube", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/lives", label: "Notes Live", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/events", label: "Events", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/market", label: "Notes Market", need: ["content", "moderation", "product", "support"], group: "Content" },
   { href: "/admin/academy", label: "Academy", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/exam-prep", label: "Naija Exam Prep", need: ["content", "finance", "product"], group: "Content" },
   { href: "/admin/topics", label: "Topics", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/sounds", label: "Sounds", need: ["content", "moderation", "finance"], group: "Content" },
-  { href: "/admin/drama", label: "NotesDrama", need: "super", group: "Content" }, // NotesDrama in admin; first section: Seeds, long dramas loaded as shows in seasons (lib/drama-seeds.ts)
+  { href: "/admin/drama", label: "NotesDrama", need: ["content", "moderation", "product"], group: "Content" }, // NotesDrama in admin: Analytics and Settings (v0.236.0); Seeds, long dramas loaded as shows in seasons (lib/drama-seeds.ts)
   { href: "/admin/users", label: "Users", need: ["support", "moderation", "finance", "legal"], group: "People & Trust" },
   { href: "/admin/throwaway-emails", label: "Throwaway emails", need: ["support", "moderation"], group: "People & Trust" },
   { href: "/admin/organisations", label: "Organisations", need: ["support", "growth"], group: "People & Trust" },

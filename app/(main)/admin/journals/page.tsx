@@ -6,9 +6,11 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { getAllNotes, deleteNote, NoteWithComputed } from "@/lib/firestore-notes";
+import ProductOverview from "@/components/admin/ProductOverview";
+import ProductSettings from "@/components/admin/ProductSettings";
 
 export default function AdminJournalsPage() {
-  const { user, loading } = useAdminAuth();
+  const { user, access, loading } = useAdminAuth();
   const [notes, setNotes] = useState<NoteWithComputed[] | null>(null);
   const [error, setError] = useState("");
 
@@ -64,6 +66,17 @@ export default function AdminJournalsPage() {
         </div>
       </div>
 
+      {/* Admin → Content → Journals: the numbers and settings for journals (v0.236.0), then every entry below */}
+      <ProductOverview user={user} product="journals" />
+      <ProductSettings user={user} access={access}
+        none="Journals have no admin switches. Who reads a premium entry is set on the entry itself, when you write or edit it."
+        elsewhere={[
+          { href: "/admin/topics", label: "Topics", note: "subtopics members created from Nana's suggestions, to rename or remove" },
+          { href: "/admin/content-checks", label: "Content checks", note: "AI checks on new journals, and the review queue (Trust & safety)" },
+          { href: "/admin/digest", label: "Weekly digest", note: "the Sunday email that sends members the week's journals (super admins)" },
+        ]} />
+
+      <h2 className="mt-12 font-display text-2xl">Every entry</h2>
       {error && <p className="mt-6 text-sm text-red-700">{error}</p>}
 
       {!notes ? (
