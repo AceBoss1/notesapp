@@ -6,6 +6,13 @@ import { compactCount, cubeHref, formatDuration, timeAgo } from "@/lib/cube/form
 import type { CubeVideoView } from "@/lib/cube/types";
 import type { LiveCard } from "@/lib/profile-lives-server";
 
+// NotesCube's colours and patterns, as on NotesCube itself (components/cube/CubeShell.tsx: .cube-pattern and .cube-band), for the banner.
+const CUBE_PANEL = {
+  backgroundColor: "#0b0b0b",
+  backgroundImage: "repeating-linear-gradient(45deg, rgba(212,166,74,.07) 0 1.5px, transparent 1.5px 12px), repeating-linear-gradient(-45deg, rgba(155,16,53,.28) 0 1.5px, transparent 1.5px 12px)",
+} as const;
+const CUBE_BAND = { background: "repeating-linear-gradient(90deg, #7A0328 0 28px, #d4a64a 28px 34px, #0b0b0b 34px 40px, #9b1035 40px 64px, #d4a64a 64px 68px, #0b0b0b 68px 76px)" } as const;
+
 // Explore's NotesCube tab (owner, 3 Dec 2026: "there are plenty new things built that /explore should have"): who is live on NotesCube now
 // and what's trending there, with a way in. Same lists as NotesCube's own Home (GET /api/cube/live, GET /api/cube/feed?tab=trending).
 export default function ExploreCube({ query }: { query: string }) {
@@ -19,16 +26,24 @@ export default function ExploreCube({ query }: { query: string }) {
   const list = (videos ?? []).filter((v) => !q || v.title.toLowerCase().includes(q) || v.channel.name.toLowerCase().includes(q));
   return (
     <div className="space-y-8" data-explore-cube>
-      <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#0f0f0f] p-5 text-white">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#7a1022] text-xl font-bold" aria-hidden>▶</span>
-        <div className="min-w-0 flex-1">
-          <p className="font-ui text-lg font-bold">NotesCube</p>
-          <p className="text-sm text-white/65">#NotesApp&apos;s video platform: long videos and lives from creators across Africa. Your #NotesApp account is your channel.</p>
+      {/* NotesCube's own brand (owner, 14 Dec 2026: "Cube logo and colors should be used instead of ▶ logo that looks like YouTube"): its
+          app icon (public/images/brand/notescube-icon-192.png), white "Notes" and gold "Cube" as on the logo, and the colours of NotesCube
+          itself (components/cube/CubeShell.tsx .cube-root: near-black #0b0b0b, maroon #7A0328, gold #d4a64a), with its woven pattern and
+          the kente-like band under its top bar. */}
+      <section className="overflow-hidden rounded-2xl text-white" style={CUBE_PANEL} data-explore-cube-banner>
+        <div className="flex flex-wrap items-center gap-4 p-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/brand/notescube-icon-192.png" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl shadow-[0_2px_10px_rgba(122,3,40,.55)]" />
+          <div className="min-w-0 flex-1">
+            <p className="font-ui text-lg font-bold">Notes<span className="text-[#d4a64a]">Cube</span></p>
+            <p className="text-sm text-white/70">#NotesApp&apos;s video platform: long videos and lives from creators across Africa. Your #NotesApp account is your channel.</p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/cube" className="rounded-full bg-[#d4a64a] px-4 py-2 font-ui text-sm font-bold text-[#0b0b0b] hover:bg-[#e2b95f]">Open NotesCube</Link>
+            <Link href="/cube/studio/upload" className="rounded-full border border-[#d4a64a]/50 px-4 py-2 font-ui text-sm font-bold text-[#f0d79a] hover:border-[#d4a64a]">Upload</Link>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Link href="/cube" className="rounded-full bg-white px-4 py-2 font-ui text-sm font-bold text-black">Open NotesCube</Link>
-          <Link href="/cube/studio/upload" className="rounded-full border border-white/25 px-4 py-2 font-ui text-sm font-bold">Upload</Link>
-        </div>
+        <div aria-hidden className="h-[3px] opacity-90" style={CUBE_BAND} />
       </section>
       {lives.length > 0 && (
         <section>
@@ -40,7 +55,7 @@ export default function ExploreCube({ query }: { query: string }) {
                   <span className="relative block aspect-video overflow-hidden rounded-xl bg-[#1a1a1a]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {(l.poster || l.hostAvatar) && <img src={l.poster || l.hostAvatar} alt="" className="h-full w-full object-cover transition group-hover:scale-105" />}
-                    <span className="absolute left-2 top-2 rounded bg-[#cc0000] px-1.5 py-px text-[10px] font-bold text-white">LIVE</span>
+                    <span className="absolute left-2 top-2 rounded bg-[#7A0328] px-1.5 py-px text-[10px] font-bold text-white">LIVE</span>
                     {l.audio && <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-px text-[10px] font-bold uppercase text-white">Audio</span>}
                     <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-px text-[11px] text-white">{compactCount(l.watching ?? 0)} watching</span>
                   </span>
