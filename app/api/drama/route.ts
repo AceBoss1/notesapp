@@ -4,7 +4,7 @@ import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import {
-  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, dramaAuthor, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,7 @@ export const maxDuration = 120;
 // NotesDrama (docs/NOTES_DRAMA.md).
 // GET                      → { series: DramaCard[] } the published feed
 // GET ?mine=1              → { series: DramaCard[] } the signed-in creator's own (drafts too)
+// GET ?author=<ownerUid>   → { author: DramaAuthor } the creator's card: name, @username, picture, short bio and their published dramas
 // GET ?id=<id>[&view=1]    → { series, access, parts, paidLive, mine } for watching: locked episodes without their content
 //                            (lib/drama-unlock.ts); view=1 counts a watch
 // GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
@@ -33,6 +34,7 @@ export const maxDuration = 120;
 //   image-done  { uploadId }                             → { series }
 //   media-remove { id, target: { kind: "cover" | "image" | "scene-video" | "episode-video", episode?, scene? } } → { series }
 //                (takes it off the series and deletes the file)
+//   season { id, of, season } → { series }  (Season `season` (2–20) of the creator's series `of`; of "" makes it a drama of its own again)
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
@@ -85,6 +87,11 @@ export async function GET(req: NextRequest) {
       const user = await who(req);
       if (!user) return NextResponse.json({ error: "Sign in to see your list." }, { status: 401, headers: NO_STORE });
       return NextResponse.json({ series: await myList(db, user.uid) }, { headers: NO_STORE });
+    }
+    const author = p.get("author");
+    if (author) {
+      const user = await who(req);
+      return NextResponse.json({ author: await dramaAuthor(db, author, user?.uid) }, { headers: NO_STORE });
     }
     if (p.get("mine")) {
       const user = await who(req);
@@ -170,6 +177,8 @@ export async function POST(req: NextRequest) {
         if (limited) return limited;
         return NextResponse.json(await paidUnlock(db, user.uid, id, body), { headers: NO_STORE });
       }
+      case "season":
+        return NextResponse.json({ series: await setSeason(db, user.uid, id, body.of, body.season) }, { headers: NO_STORE });
       case "publish":
       case "unpublish":
         return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });

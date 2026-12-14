@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -208,6 +208,50 @@ async function main() {
   await deleteSeries(db, "u_w", sid, deps);
   assert.ok(gone.includes(key3));
   assert.equal((await db.doc(`dramaSeries/${sid}`).get()).exists, false);
+
+  // Seasons (owner, 14 Dec 2026: "Make them in seasons"): later seasons point at Season 1, show under it, and never on the feed.
+  const base = { logline: "Runaways.", genre: "romance", language: "en", characters: [], ownerUid: "u_sea", ownerName: "Ada", idea: "", assist: "none", source: "story",
+    createdAt: now.toISOString(), updatedAt: now.toISOString(), episodes: [{ title: "E", hook: "", scenes: [{ setting: "", action: "Go.", lines: [{ who: "A", text: "Hi." }] }] }] };
+  for (const [sid2, title, status] of [["r1", "Runaway", "published"], ["r2", "Runaway S2", "published"], ["r3", "Runaway S3", "draft"], ["x1", "Other", "draft"]] as const)
+    await db.doc(`dramaSeries/${sid2}`).set({ ...base, title, status, ...(status === "published" ? { publishedAt: now.toISOString() } : {}) });
+  await db.doc("dramaSeries/not_mine").set({ ...base, title: "Theirs", ownerUid: "u_other", status: "published", publishedAt: now.toISOString() });
+  const s2 = await setSeason(db, "u_sea", "r2", "r1", 2, now);
+  assert.equal(s2.seasonOf, "r1"); assert.equal(s2.season, 2);
+  await setSeason(db, "u_sea", "r3", "r1", 3, now);
+  await rejects(setSeason(db, "u_sea", "x1", "r1", 2, now), /already Season 2/, "two series can't be the same season");
+  await rejects(setSeason(db, "u_sea", "x1", "r2", 4, now), /itself Season 2/, "a season points at Season 1, not a later season");
+  await rejects(setSeason(db, "u_sea", "r1", "x1", 2, now), /already has later seasons/, "Season 1 of a show can't become a season of another");
+  await rejects(setSeason(db, "u_sea", "x1", "not_mine", 2, now), /your own series/, "only the creator's own series");
+  await rejects(setSeason(db, "u_sea", "x1", "r1", 1, now), /from 2 to/);
+  const viewer = await watchSeries(db, "r2", "u_view", now);
+  assert.deepEqual(viewer.seasons?.map((x) => [x.id, x.season]), [["r1", 1], ["r2", 2]], "viewers see published seasons only, in order");
+  const owner = await watchSeries(db, "r1", "u_sea", now);
+  assert.deepEqual(owner.seasons?.map((x) => x.season), [1, 2, 3], "the creator sees drafts too");
+  assert.equal((await watchSeries(db, "x1", "u_sea", now)).seasons, undefined, "a drama without seasons has no picker");
+  const feed = await listPublished(db, 50);
+  assert.ok(feed.some((c) => c.id === "r1") && !feed.some((c) => c.id === "r2"), "the feed shows Season 1 only");
+  assert.equal((await listMine(db, "u_sea")).find((c) => c.id === "r3")?.season, 3);
+  // The author card (owner, 14 Dec 2026): the public profile's name, picture and bio, and their published dramas, Season 1s only.
+  await db.doc("users/u_sea").set({ username: "ada_writes", displayName: "Ada Obi", avatar: "javascript:alert(1)", bio: "Writes dramas.", email: "ada@example.com" });
+  const card = await dramaAuthor(db, "u_sea", "u_view");
+  assert.deepEqual([card.name, card.username, card.avatar, card.bio], ["Ada Obi", "ada_writes", null, "Writes dramas."], "a picture address that isn't https is left out");
+  assert.deepEqual(card.series.map((c) => c.id), ["r1"], "published Season 1s only: no later seasons, no drafts");
+  assert.equal(JSON.stringify(card).includes("ada@example.com"), false, "nothing private");
+  await db.doc("users/u_sea").set({ avatar: "https://img.example/ada.png", suspended: true }, { merge: true });
+  const held = await dramaAuthor(db, "u_sea", null);
+  assert.deepEqual([held.username, held.avatar, held.bio], [null, null, ""], "a suspended account shows its name and dramas only");
+  await rejects(dramaAuthor(db, "u_nobody", "u_view"), /wasn't found/, "no card for someone with no published drama");
+  await db.doc("dramaSeries/d_only").set({ ...base, title: "Draft only", ownerUid: "u_draft", status: "draft" });
+  await rejects(dramaAuthor(db, "u_draft", "u_view"), /wasn't found/);
+  assert.deepEqual((await dramaAuthor(db, "u_draft", "u_draft")).series, [], "the creator can open their own card");
+  await rejects(dramaAuthor(db, "../users", null), /wasn't found/);
+  // Saving a season's story keeps it a season; clearing makes it a drama of its own; deleting Season 1 frees the rest.
+  await saveSeries(db, "u_sea", "r2", { ...base, title: "Runaway S2 edited" }, now);
+  assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, "r1");
+  const cleared = await setSeason(db, "u_sea", "r3", "", null, now);
+  assert.equal(cleared.seasonOf, undefined); assert.equal((await db.doc("dramaSeries/r3").get()).data()!.season, undefined);
+  await deleteSeries(db, "u_sea", "r1", deps);
+  assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, undefined, "a later season stays, as a drama of its own");
 
   console.log("DRAMA SERVER OK");
 }

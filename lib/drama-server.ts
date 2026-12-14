@@ -10,9 +10,9 @@ import {
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
 import {
-  DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
+  DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
-  type DramaAssist, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeries, type DramaStory, storyChars, storyBytes,
+  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
 } from "./drama";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
@@ -45,6 +45,7 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
     cover: typeof d.cover === "string" ? d.cover : undefined, ...(d.coverMine === true && typeof d.cover === "string" ? { coverMine: true } : {}), createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
     publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0, prices: cleanPrices(d.prices),
     ...(d.nanaAssisted === true ? { nanaAssisted: true } : {}), ...(typeof d.nanaRuleAcceptedAt === "string" ? { nanaRuleAcceptedAt: d.nanaRuleAcceptedAt } : {}),
+    ...(typeof d.seasonOf === "string" && /^[\w-]{1,64}$/.test(d.seasonOf) && isSeasonNo(d.season) ? { seasonOf: d.seasonOf, season: d.season } : {}),
   };
 }
 async function mine(db: Firestore, uid: string, id: string): Promise<DramaSeries> {
@@ -67,7 +68,70 @@ export async function listMine(db: Firestore, uid: string): Promise<DramaCard[]>
 }
 export async function listPublished(db: Firestore, limit = 30): Promise<DramaCard[]> {
   const q = await db.collection(COL).where("status", "==", "published").orderBy("publishedAt", "desc").limit(limit).get();
-  return q.docs.map((d) => toCard(read(d.id, d.data())!));
+  // A later season shows under its Season 1 (the player's season picker), not as a drama of its own.
+  return q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf).map(toCard);
+}
+
+// ── The author card (owner, 14 Dec 2026: "Clicking author's name on the notes drama should open a short profile and link to NotesApp
+// profile as well as show author's avatar and badges while listing other series by the author") ──
+// Only what the public profile at /u/<username> already shows: name, @username, picture and a short bio, and their published dramas
+// (Season 1s; later seasons sit under them). The badges come from the same public lookup every name uses (components/PersonName.tsx).
+// Nothing for a creator with no published drama unless it's the creator asking, so this is no way to look up members by id.
+const DRAMA_AUTHOR_SERIES = 20;
+export async function dramaAuthor(db: Firestore, ownerUid: string, viewerUid?: string | null): Promise<DramaAuthor> {
+  if (!/^[\w-]{1,128}$/.test(ownerUid)) throw new DramaError(404, "That creator wasn't found.");
+  const [u, q] = await Promise.all([db.doc(`users/${ownerUid}`).get(), db.collection(COL).where("ownerUid", "==", ownerUid).limit(60).get()]);
+  const all = q.docs.map((d) => read(d.id, d.data())).filter((s): s is DramaSeries => !!s && s.ownerUid === ownerUid);
+  const series = all.filter((s) => s.status === "published" && !s.seasonOf)
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")).slice(0, DRAMA_AUTHOR_SERIES).map(toCard);
+  if (!series.length && viewerUid !== ownerUid) throw new DramaError(404, "That creator wasn't found.");
+  const d = (u.data() ?? {}) as Record<string, unknown>;
+  const shown = d.suspended !== true;
+  const username = shown && typeof d.username === "string" && /^[a-z0-9_-]{2,30}$/i.test(d.username) ? d.username : null;
+  const avatar = shown && typeof d.avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(d.avatar) ? d.avatar : null;
+  const name = clean(d.displayName || d.name || d.username, 60) || all[0]?.ownerName || "A NotesApp creator";
+  return { uid: ownerUid, name, username, avatar, bio: shown ? clean(d.bio, 160) : "", series };
+}
+
+// ── Seasons (owner, 14 Dec 2026: "Make them in seasons… runaway has 7 seasons and beggars has 5 seasons") ──
+// A series holds up to 12 episodes in one document, so a long drama is a show of seasons: Season 1 is a series like any other, and each
+// later season is a series of the same creator's that points at it (seasonOf) with its number. Viewers see one drama with a season
+// picker; the feed shows Season 1 only.
+export async function seasonsOf(db: Firestore, s: DramaSeries, uid?: string | null): Promise<DramaSeason[]> {
+  const rootId = s.seasonOf ?? s.id;
+  const owner = !!uid && uid === s.ownerUid;
+  const root = s.seasonOf ? read(rootId, (await db.collection(COL).doc(rootId).get()).data()) : s;
+  const q = await db.collection(COL).where("seasonOf", "==", rootId).limit(DRAMA_SEASONS_LIMIT).get();
+  const later = q.docs.map((d) => read(d.id, d.data())).filter((x): x is DramaSeries => !!x && x.seasonOf === rootId && x.ownerUid === s.ownerUid);
+  if (!later.length) return [];
+  const all = [...(root && root.ownerUid === s.ownerUid ? [root] : []), ...later].filter((x) => owner || x.status === "published");
+  return all.map((x) => ({ id: x.id, season: x.seasonOf ? x.season ?? 1 : 1, title: x.title, episodes: x.episodes.length, status: x.status }))
+    .sort((a, b) => a.season - b.season);
+}
+const DRAMA_SEASONS_LIMIT = 25;
+// Makes a series Season n of another series of the creator's (`of`), or a drama of its own again (`of` empty).
+export async function setSeason(db: Firestore, uid: string, id: string, rawOf: unknown, rawN: unknown, now = new Date()): Promise<DramaSeries> {
+  const s = await mine(db, uid, id);
+  const ref = db.collection(COL).doc(id);
+  if (rawOf === null || rawOf === undefined || rawOf === "") {
+    await ref.set({ seasonOf: FieldValue.delete(), season: FieldValue.delete(), updatedAt: now.toISOString() }, { merge: true });
+    const { seasonOf: _o, season: _n, ...rest } = s;
+    return rest;
+  }
+  const n = Number(rawN);
+  if (!isSeasonNo(n)) throw new DramaError(400, `Pick a season number from 2 to ${DRAMA_SEASONS_MAX}. Season 1 is the series it belongs to.`);
+  const of = String(rawOf);
+  if (of === id) throw new DramaError(400, "A series can't be a season of itself.");
+  const root = await mine(db, uid, of).catch(() => { throw new DramaError(404, "Pick Season 1 from your own series."); });
+  if (root.seasonOf) throw new DramaError(400, `"${root.title}" is itself Season ${root.season} of another series. Pick its Season 1.`);
+  const own = await db.collection(COL).where("seasonOf", "==", id).limit(1).get();
+  if (!own.empty) throw new DramaError(400, "This series already has later seasons of its own, so it stays Season 1.");
+  const sibs = await db.collection(COL).where("seasonOf", "==", of).limit(DRAMA_SEASONS_LIMIT).get();
+  const taken = sibs.docs.find((d) => d.id !== id && Number(d.data().season) === n);
+  if (taken) throw new DramaError(400, `"${String(taken.data().title ?? "Another series")}" is already Season ${n}. Pick another number.`);
+  if (sibs.docs.filter((d) => d.id !== id).length >= DRAMA_SEASONS_MAX - 1) throw new DramaError(400, `A drama can have up to ${DRAMA_SEASONS_MAX} seasons.`);
+  await ref.set({ seasonOf: of, season: n, updatedAt: now.toISOString() }, { merge: true });
+  return { ...s, seasonOf: of, season: n };
 }
 export async function countView(db: Firestore, id: string, now = new Date()): Promise<void> {
   if (!/^[\w-]{1,64}$/.test(id)) return;
@@ -362,6 +426,9 @@ export async function setPublished(db: Firestore, uid: string, id: string, publi
 export async function deleteSeries(db: Firestore, uid: string, id: string, deps: MediaDeps = realMediaDeps()): Promise<void> {
   const s = await mine(db, uid, id);
   await db.collection(COL).doc(id).delete();
+  // Its later seasons become dramas of their own again (they're never deleted with it).
+  const later = await db.collection(COL).where("seasonOf", "==", id).limit(DRAMA_SEASONS_LIMIT).get();
+  await Promise.all(later.docs.map((d) => d.ref.set({ seasonOf: FieldValue.delete(), season: FieldValue.delete() }, { merge: true })));
   // Its pictures and videos go too (best effort: a file that can't be deleted now is only storage, never shown again).
   const m = mediaOf(s);
   const keys = [...m.images, ...(s.coverMine && s.cover ? [s.cover] : [])].map((u) => ownKey(id, u, deps)).filter((k): k is string => !!k);
@@ -593,7 +660,7 @@ export async function myList(db: Firestore, uid: string): Promise<DramaListCard[
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
 const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
-export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean };
+export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean; seasons?: DramaSeason[] };
 export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
   const s = await getSeries(db, id, uid);
   const creator = !!uid && uid === s.ownerUid;
@@ -605,7 +672,8 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const inList = uid ? (await listRef(db, uid, id).get()).exists : false;
-  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}) };
+  const seasons = await seasonsOf(db, s, uid);
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
 }
 // One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
 export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {

@@ -197,6 +197,12 @@ a scene is read, then on to the next scene.
   takes to read, then Listen mode scrolls on to the next panel. Still for anyone whose device asks for less motion.
 - **Watermark:** a see-through "NotesDrama" across the middle of every panel, videos included; it never takes a tap.
 - A panel with a video (an episode or a scene clip) plays the video's own sound; Listen mode waits there until the viewer swipes on.
+- **Sound on by default** (owner, 14 Dec 2026: "Series with audio should play audio automatically on default, except listener mutes then
+  it can suggest a prompt to try non audio version"). A drama with scenes starts in Listen mode. Browsers only let a tap start sound, so:
+  a viewer who tapped their way to the drama (the feed, a link inside NotesApp) hears it at once on most phones and computers; where the
+  browser still holds sound back (a fresh tab, a link from WhatsApp, iPhones), a "Tap to listen" button shows and the first tap anywhere
+  on the drama starts it (a swipe alone doesn't). Turning sound off with the 🔊 button offers "Read without sound" (captions only, kept
+  in that browser as `notesdrama-sound = read`) or "Turn sound back on". Turning Listen on again clears that choice.
 - **Studio voices later:** ElevenLabs could replace the device voices line by line behind the same choices (stored audio per line, made
   once by the creator). Not turned on: it costs money per character read (see the owner steps).
 
@@ -258,6 +264,39 @@ scene picture, scene clip or episode video off and deletes the file. Replaced fi
 pictures and videos. Saving can't point a scene at any picture the series didn't already have. The cover is the creator's own
 (`coverMine`) until they delete it, else the first scene picture or episode video's first frame.
 
+## Seasons (owner, 14 Dec 2026)
+
+"Make them in seasons… runaway has 7 seasons and beggars has 5 seasons." A series is one Firestore document (12 episodes, about 900 KB),
+so a long drama is a show of seasons. Season 1 is an ordinary series; each later season is another series of the same creator's with
+`seasonOf` (Season 1's id) and `season` (2–20), set in the editor's Season box (`setSeason`, POST `action: "season"`).
+- Viewers: the player shows Season 1, 2, 3… chips (published seasons only; the creator also sees drafts) and, after a season's last
+  episode, a link to the next season (`seasonsOf` in `watchSeries`).
+- The feed and the published list show Season 1 only (`listPublished`, `lib/feed-mix-server.ts`).
+- Each season keeps its own parts and unlocks (its first part is free), its own cover, views and analytics.
+- Deleting Season 1 leaves the later seasons as dramas of their own.
+
+### Seeding a show (Admin → Content → NotesDrama → Seeds)
+
+"Make the seed happen from admin dashboard when I login @emmanuel" (owner, 14 Dec 2026). `lib/drama-seeds.ts` lists the shows
+(Beggars Would Ride, 5 seasons; The Runaway Arrangement, 7), their writer (@emmanuel), genre, logline and background music. The words
+are never in this public repository: on `/admin/drama` a super admin picks the season files (`<show>-season-01.txt`, one season of
+"Episode N: Title" episodes each) and season covers (`<show>-cover-season-1.jpg`), or one zip of them; the page reads a zip itself.
+`POST /api/admin/drama-seeds` (`lib/drama-seeds-server.ts`) then, per season in order: lays the text out word for word (refused if under
+97% of its words land, or it's over a series' size), writes `dramaSeries/<show>-s<n>` owned by the writer with `seedKey`, links Season 2
+onward to `<show>-s1`, and publishes it if ticked; then the cover goes up like the editor's (`imageStart`/`imageDone`), skipped when the
+same picture (`seedCover`, its SHA-256) is already there. Seeding again rewrites the same seasons, keeping views, prices, publish date
+and any voice, role, look or age the writer set for a character. The writer's older series with the show's title (not seeded) are
+listed, and deleted after seeding only when the admin ticks the box.
+
+## The author card (owner, 14 Dec 2026)
+
+"Clicking author's name on the notes drama should open a short profile and link to NotesApp profile as well as show author's avatar
+and badges while listing other series by the author." In the player, "by <name>" is a button that opens a sheet
+(`components/drama/DramaAuthorCard.tsx`): the creator's picture, name, the same badges NotesApp shows beside every name (looked up by
+@username through `/api/public/badges`), a short bio, **View NotesApp profile** (`/u/<username>`) and their other published dramas,
+Season 1s only. Data: `GET /api/drama?author=<ownerUid>` → `dramaAuthor` in `lib/drama-server.ts`. It returns only what the public
+profile shows; a suspended account shows its name and dramas only; a creator with no published drama has no card except for themselves.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
@@ -284,6 +323,8 @@ member. `dramaUploads/{id}` also holds picture uploads (`kind: "image"`), with t
 ## Not built yet (next steps)
 
 - **Studio voices** (ElevenLabs, when the credits arrive): recorded audio per line in place of the device's voices (Listen mode is built).
+- **Writing a drama together (planned for 2027, owner, 14 Dec 2026):** co-writers invited to a series, credited on it and its
+  author card, with a share of what it earns, like journal co-authors (`lib/coauthors-server.ts`). Also on `/roadmap`. Today a series has one creator.
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
 - Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
 - Paying to unlock by card (today: wallet only).

@@ -72,6 +72,7 @@ async function dramas(db: Firestore, b: string | null): Promise<MixSource> {
   for (const { id, x } of r.docs) {
     const o = who.get(String(x.ownerUid ?? ""));
     if (!o || o.hidden || !x.publishedAt) continue;
+    if (typeof x.seasonOf === "string" && x.seasonOf) continue; // a later season shows under its Season 1 (lib/drama-server.ts seasonsOf)
     const eps = Array.isArray(x.episodes) ? x.episodes.length : 0;
     items.push({
       id: `drama:${id}`, kind: "drama", at: String(x.publishedAt), title: String(x.title ?? ""), text: String(x.logline ?? ""), cover: String(x.cover ?? ""),

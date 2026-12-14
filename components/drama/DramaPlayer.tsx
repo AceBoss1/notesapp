@@ -4,17 +4,24 @@ import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_LANGUAGES, type DramaScene, type DramaSeries } from "@/lib/drama";
+import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
 import { panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
+import DramaAuthorCard from "./DramaAuthorCard";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
-type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[] };
 const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
+// Sound is the default (owner, 14 Dec 2026: "Series with audio should play audio automatically on default, except listener mutes then
+// it can suggest a prompt to try non audio version"). A viewer who picks the read version keeps it, in this browser, until they turn
+// Listen on again.
+const SOUND_PREF = "notesdrama-sound";
+const readPref = () => { try { return localStorage.getItem(SOUND_PREF) === "read"; } catch { return false; } };
+const writePref = (read: boolean) => { try { if (read) localStorage.setItem(SOUND_PREF, "read"); else localStorage.removeItem(SOUND_PREF); } catch { /* private mode */ } };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
 
 // Watching a series: one full-height panel per scene, swiped up like Shorts, with the lines as captions. An episode ends on its hook
@@ -30,6 +37,7 @@ export default function DramaPlayer({ id }: { id: string }) {
   const [adFor, setAdFor] = useState<number | null>(null); // the episode an ad is playing for
   const counted = useRef(false);
   const [sheet, setSheet] = useState(false);
+  const [authorOpen, setAuthorOpen] = useState(false);
   const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(new Set<string>());
@@ -37,6 +45,9 @@ export default function DramaPlayer({ id }: { id: string }) {
   const [listening, setListening] = useState(false);
   const [said, setSaid] = useState<{ panel: number; line: number | null } | null>(null);
   const audio = useRef<DramaAudio | null>(null);
+  const [soundWait, setSoundWait] = useState(false); // sound is on by default, waiting for the viewer's first tap on this page
+  const [muteAsk, setMuteAsk] = useState(false); // the viewer turned sound off: offer the read version
+  const autoTried = useRef(false);
   // What this viewer has watched: from the server when signed in, from this browser for a guest.
   const guestKey = `notesdrama-progress:${id}`;
   useEffect(() => {
@@ -121,6 +132,7 @@ export default function DramaPlayer({ id }: { id: string }) {
   }, []);
   // Must run inside the tap: phones only allow sound that a tap started.
   const listen = (on: boolean, from?: number) => {
+    setSoundWait(false); setMuteAsk(false);
     if (on) {
       audio.current ??= new DramaAudio();
       audio.current.start();
@@ -131,6 +143,41 @@ export default function DramaPlayer({ id }: { id: string }) {
       if (from !== undefined) scroller.current?.querySelector(`[data-panel="${from}"]`)?.scrollIntoView({ behavior: "smooth" });
     } else audio.current?.stop();
     setListening(on);
+  };
+  // Sound starts by itself where the browser allows it: a viewer who tapped their way here (the feed, a link inside NotesApp) has
+  // already touched the page, so most phones play at once. Where the phone still holds sound back (a fresh tab, a link from another
+  // app, iPhones), the first tap anywhere on the drama starts it, and a "Tap to listen" button says so. A swipe alone doesn't count:
+  // phones only let a tap start sound.
+  const hasVoices = panels.some((p) => p.kind !== "video");
+  const autoStart = () => {
+    listen(true);
+    setTimeout(() => { if (audio.current?.blocked) { audio.current.stop(); setListening(false); setSoundWait(true); } }, 500);
+  };
+  useEffect(() => {
+    if (!w || autoTried.current || !hasVoices) return;
+    autoTried.current = true;
+    if (readPref()) return;
+    const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean } };
+    if (nav.userActivation?.hasBeenActive) autoStart(); else setSoundWait(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w, hasVoices]);
+  useEffect(() => {
+    if (!soundWait) return;
+    const go = (e: Event) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.("[data-listen-button],[data-listen-start],[data-sound-choice]")) return; // those buttons decide for themselves
+      autoStart();
+    };
+    const opts = { capture: true };
+    for (const ev of ["pointerup", "touchend", "keydown"]) document.addEventListener(ev, go, opts);
+    return () => { for (const ev of ["pointerup", "touchend", "keydown"]) document.removeEventListener(ev, go, opts); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soundWait]);
+  useEffect(() => { if (!muteAsk) return; const t = setTimeout(() => setMuteAsk(false), 12000); return () => clearTimeout(t); }, [muteAsk]);
+  // Turning sound off offers the read version; turning it on undoes that choice.
+  const toggleSound = () => {
+    if (listening) { listen(false); if (!readPref()) setMuteAsk(true); }
+    else { writePref(false); listen(true); }
   };
   const goTo = (ep: number) => {
     setSheet(false);
@@ -147,6 +194,9 @@ export default function DramaPlayer({ id }: { id: string }) {
   if (error && !w) return <Shell><p className="p-6 text-sm text-red-300">{error}</p></Shell>;
   if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;
   const { series, access, parts, mine } = w;
+  const seasons = w.seasons ?? [];
+  const seasonNo = series.seasonOf ? series.season ?? 1 : 1;
+  const nextSeason = seasons.find((x) => x.season > seasonNo);
   const speakers = new Set(series.characters.map((c) => c.name));
   const panelAt = (kind: Panel["kind"], ep: number, sc?: number) => panels.findIndex((p) => p.kind === kind && p.ep === ep && p.sc === sc);
   const active = (k: number) => (k === current ? { "data-active": "" } : {});
@@ -186,8 +236,15 @@ export default function DramaPlayer({ id }: { id: string }) {
           <div className="relative">
             <p className="text-xs uppercase tracking-widest text-[#d8b45a]">NotesDrama · {series.genre} · {DRAMA_LANGUAGES[series.language]}</p>
             <h1 className="mt-2 text-2xl font-bold text-white">{series.title}</h1>
+            {seasons.length > 1 && (
+              <nav className="mt-3 flex flex-wrap gap-2" aria-label="Seasons">
+                {seasons.map((x) => x.id === series.id
+                  ? <span key={x.id} aria-current="page" className="rounded-full bg-[#d8b45a] px-3 py-1 text-xs font-semibold text-black">Season {x.season}</span>
+                  : <Link key={x.id} href={href(`/drama/${x.id}`)} className="rounded-full border border-white/30 px-3 py-1 text-xs text-white">Season {x.season}{x.status === "draft" ? " · draft" : ""}</Link>)}
+              </nav>
+            )}
             <p className="mt-2 text-white/80">{series.logline}</p>
-            <p className="mt-2 text-sm text-white/50">by {series.ownerName} · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
+            <p className="mt-2 text-sm text-white/50">by <button type="button" onClick={() => setAuthorOpen(true)} data-author-button className="font-semibold text-white/85 underline decoration-white/30 underline-offset-2">{series.ownerName}</button> · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
             {parts.length > 1 && (
               <div className="mt-4 flex gap-1" aria-label="Parts">
                 {parts.map((p, n) => {
@@ -214,7 +271,7 @@ export default function DramaPlayer({ id }: { id: string }) {
               {mine && <Link href={href(`/drama/studio/${series.id}/analytics`)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Analytics</Link>}
             </div>
             {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
-            {panels.length > 0 && <button type="button" onClick={() => listen(true, 0)} data-listen-start className="mt-4 rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm font-semibold text-[#e8cf8a]">🔊 Watch with voices</button>}
+            {panels.length > 0 && <button type="button" onClick={() => { writePref(false); listen(true, 0); }} data-listen-start className="mt-4 rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm font-semibold text-[#e8cf8a]">🔊 Watch with voices</button>}
             {panels.length > 0 && series.music?.title && <p className="mt-2 text-[11px] text-white/50">Music: <Link href={soundPath(series.music.song)} className="underline">{series.music.title}</Link>{series.music.artist ? ` · ${series.music.artist}` : ""}</p>}
             <p className="mt-6 animate-pulse text-sm text-white/60">Swipe up to watch ↑</p>
           </div>
@@ -276,7 +333,11 @@ export default function DramaPlayer({ id }: { id: string }) {
             onAd={() => setAdFor(firstLocked)} onPay={pay} />
         )}
         {firstLocked < 0 && <section className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
-          <p className="text-lg text-white">That&rsquo;s the series so far.</p>
+          {nextSeason && <>
+            <p className="text-xs uppercase tracking-widest text-[#d8b45a]">End of Season {seasonNo}</p>
+            <Link href={href(`/drama/${nextSeason.id}`)} className="rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black">▶ Season {nextSeason.season}</Link>
+          </>}
+          {!nextSeason && <p className="text-lg text-white">That&rsquo;s the series so far.</p>}
           <Credits series={series} />
           <Link href={href("/drama")} className="rounded-full bg-[#9b1b1b] px-5 py-2 text-sm font-semibold text-white">More dramas</Link>
           <Link href={href("/drama/studio")} className="text-sm text-[#d8b45a] underline">Make your own with Nana</Link>
@@ -284,10 +345,24 @@ export default function DramaPlayer({ id }: { id: string }) {
       </div>
       {adFor !== null && <AdBreak onDone={() => adDone(adFor)} onClose={() => setAdFor(null)} />}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
-        {panels.length > 0 && <button type="button" onClick={() => listen(!listening)} aria-pressed={listening} aria-label={listening ? "Stop voices" : "Listen with voices"} data-listen-button
+        {panels.length > 0 && <button type="button" onClick={toggleSound} aria-pressed={listening} aria-label={listening ? "Stop voices" : "Listen with voices"} data-listen-button
           className={`grid h-9 place-items-center rounded-full px-3 text-sm ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "🔊 On" : "🔈 Listen"}</button>}
         <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
       </div>
+      {soundWait && !listening && adFor === null && (
+        <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
+      )}
+      {muteAsk && !listening && (
+        <div role="status" data-mute-ask className="absolute inset-x-4 bottom-24 z-20 rounded-2xl border border-white/15 bg-[#120808]/95 p-4 text-sm text-white shadow-xl">
+          <p className="font-semibold">Sound is off.</p>
+          <p className="mt-1 text-white/70">Prefer to read? The read version shows every line as captions, with no sound.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" data-sound-choice="read" onClick={() => { writePref(true); setMuteAsk(false); }} className="rounded-full bg-white px-4 py-1.5 font-semibold text-black">Read without sound</button>
+            <button type="button" data-sound-choice="listen" onClick={() => { writePref(false); listen(true); }} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-[#e8cf8a]">Turn sound back on</button>
+          </div>
+        </div>
+      )}
+      {authorOpen && <DramaAuthorCard user={user} ownerUid={series.ownerUid} ownerName={series.ownerName} current={series.seasonOf ?? series.id} onClose={() => setAuthorOpen(false)} />}
       {sheet && <EpisodeSheet w={w} progress={progress} signedIn={!!user} firstLocked={firstLocked} onClose={() => setSheet(false)} onGo={goTo}
         onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} />}
     </Shell>
