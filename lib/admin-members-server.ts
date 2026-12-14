@@ -6,15 +6,19 @@
 //                admins, Legal) · notes and history (everyone)
 //   notes        adminMemberNotes: anyone who opens Users adds; the author (or a super admin) deletes
 //   history      adminMemberHistory: every change made on the page, stamped here with who and when
-//   actions      notify (one or many, Customer care and Trust & safety), resend the confirmation email and send a password reset link
+//   badges       who gave each badge they hold and the badge log (lib/badge-log.ts): everyone
+//   actions      gold badge on or off (Customer care, Trust & safety; saved with its log line), notify (one or many, Customer care and Trust & safety), resend the confirmation email and send a password reset link
 //                (Customer care), export their data (Legal, super admins; logged), mark two accounts as not duplicates (Customer care,
 //                Trust & safety)
 // Server-only collections: firestore.rules lets no one in directly.
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { Auth, UserRecord } from "firebase-admin/auth";
 import { hasAnyDept, hasDept, isSuper, type Access, type Dept } from "./admin-access";
-import { revealReason } from "./pii";
+import { maskEmail, revealReason } from "./pii";
 import { viewLog } from "./pii-server";
+import { logBadgeIn, badgePicture } from "./badge-log-server";
+import type { BadgeProfile } from "./badge-log";
+import { socialHref } from "./social-links";
 
 export class MemberError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -26,9 +30,25 @@ const need = (s: Staff, depts: readonly Dept[], what: string) => { if (!hasAnyDe
 const uidOk = (u: unknown): u is string => typeof u === "string" && /^[\w-]{1,128}$/.test(u);
 const mustUid = (u: unknown) => { if (!uidOk(u)) throw new MemberError("Which member?"); return u; };
 
-export type Signal = { verified: boolean; providers: string[]; lastSignIn?: string; created?: string; lastSeen?: string; disabled?: boolean; notDuplicateOf?: string[] };
+// `noSignIn`: a profile with no Firebase sign-in record, so no email ("child" for a Family child profile, which never has its own).
+export type Signal = { verified: boolean; providers: string[]; lastSignIn?: string; created?: string; lastSeen?: string; disabled?: boolean; notDuplicateOf?: string[]; noSignIn?: "child" | "none" };
 
-const providersOf = (u: UserRecord) => Array.from(new Set(u.providerData.map((p) => (p.providerId === "password" ? "email" : p.providerId.replace(/\.com$/, "").replace(/^oidc\./, "")))));
+// LinkedIn isn't a Firebase provider (it's our own sign-in, lib/social-auth-server.ts), so it comes from authLinks, not providerData.
+const providersOf = (u: UserRecord, linkedin = false) => Array.from(new Set([
+  ...u.providerData.map((p) => (p.providerId === "password" ? "email" : p.providerId.replace(/\.com$/, "").replace(/^oidc\./, ""))),
+  ...(linkedin ? ["linkedin"] : []),
+]));
+const isChild = (uid: string) => uid.startsWith("kid_");
+
+// Which of these accounts have LinkedIn linked: authLinks by uid, 30 at a time (Firestore's "in" limit).
+async function linkedinUids(db: Firestore, uids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < uids.length; i += 30) {
+    const snap = await db.collection("authLinks").where("uid", "in", uids.slice(i, i + 30)).get();
+    snap.docs.forEach((d) => { if (d.data().provider === "linkedin") out.add(String(d.data().uid)); });
+  }
+  return out;
+}
 
 // What the list shows beside each member. Nothing personal: whether the email is confirmed, how they sign in, when they last signed in
 // and were last seen.
@@ -37,13 +57,16 @@ export async function signals(db: Firestore, auth: Pick<Auth, "getUsers">, uids:
   const out: Record<string, Signal> = {};
   for (let i = 0; i < uids.length; i += 100) {
     const batch = uids.slice(i, i + 100) as string[];
-    const [res, pres, flags] = await Promise.all([
+    const [res, pres, flags, li] = await Promise.all([
       auth.getUsers(batch.map((uid) => ({ uid }))),
       db.getAll(...batch.map((u) => db.doc(`presence/${u}`))),
       db.getAll(...batch.map((u) => db.doc(`adminUserFlags/${u}`))),
+      linkedinUids(db, batch).catch(() => new Set<string>()),
     ]);
+    const found = new Set(res.users.map((u) => u.uid));
+    for (const uid of batch) if (!found.has(uid)) out[uid] = { verified: false, providers: [], noSignIn: isChild(uid) ? "child" : "none" };
     for (const u of res.users) {
-      out[u.uid] = { verified: u.emailVerified, providers: providersOf(u), lastSignIn: u.metadata.lastSignInTime ? new Date(u.metadata.lastSignInTime).toISOString() : undefined, created: u.metadata.creationTime ? new Date(u.metadata.creationTime).toISOString() : undefined, ...(u.disabled ? { disabled: true } : {}) };
+      out[u.uid] = { verified: u.emailVerified, providers: providersOf(u, li.has(u.uid)), ...(isChild(u.uid) ? { noSignIn: "child" as const } : {}), lastSignIn: u.metadata.lastSignInTime ? new Date(u.metadata.lastSignInTime).toISOString() : undefined, created: u.metadata.creationTime ? new Date(u.metadata.creationTime).toISOString() : undefined, ...(u.disabled ? { disabled: true } : {}) };
     }
     pres.forEach((p, j) => {
       const ts = p.data()?.lastSeen;
@@ -65,17 +88,24 @@ const newest = <T extends Record<string, unknown>>(rows: T[], key: string, n: nu
 export async function detail(db: Firestore, auth: Pick<Auth, "getUser">, s: Staff, uid: unknown, deps: { wallet?: (uid: string) => Promise<unknown> } = {}) {
   need(s, USERS_DEPTS, "Users");
   const id = mustUid(uid);
-  const [profileDoc, authUser, presence, campus, referral, referred] = await Promise.all([
+  const [profileDoc, authUser, presence, campus, referral, referred, links] = await Promise.all([
     db.doc(`users/${id}`).get(), auth.getUser(id).catch(() => null), db.doc(`presence/${id}`).get(), db.doc(`campusTeam/${id}`).get(),
     db.doc(`referrals/${id}`).get(), db.collection("referrals").where("referredBy", "==", id).count().get(),
+    db.collection("authLinks").where("uid", "==", id).get(),
   ]);
+  const li = links.docs.map((d) => d.data()).find((x) => x.provider === "linkedin");
   const p = profileDoc.data();
   if (!p) throw new MemberError("That member wasn't found.", 404);
   const lastSeen = presence.data()?.lastSeen;
   const account = {
     uid: id, username: p.username, displayName: p.displayName, role: p.role ?? "reader", tier: p.accountTier ?? "standard", kind: p.accountKind ?? "person",
     createdAt: p.createdAt, suspended: p.suspended === true, trialUntil: p.trialUntil ?? null,
-    verified: authUser?.emailVerified ?? false, providers: authUser ? providersOf(authUser) : [], disabled: authUser?.disabled ?? false,
+    verified: authUser?.emailVerified ?? false, providers: authUser ? providersOf(authUser, !!li) : [], disabled: authUser?.disabled ?? false,
+    noSignIn: isChild(id) || p.kid === true ? "child" : authUser ? null : "none",
+    email: authUser?.email ? maskEmail(authUser.email) : null, // masked; Show reveals it with a logged reason
+    // LinkedIn shares a name, picture and confirmed email at sign-in, never a profile link: that comes only from the member adding
+    // it to their profile's links (Edit profile), which also shows it publicly.
+    linkedin: li ? { name: String(li.name ?? ""), linkedAt: String(li.linkedAt ?? ""), joinedWith: li.via === "signup", profile: socialHref("linkedin", p.social?.linkedin) } : null,
     lastSignIn: authUser?.metadata.lastSignInTime ? new Date(authUser.metadata.lastSignInTime).toISOString() : null,
     lastSeen: lastSeen instanceof Timestamp ? lastSeen.toDate().toISOString() : null,
     campus: campus.exists ? { role: campus.data()!.role, country: campus.data()!.country, campus: campus.data()!.campus, campusLead: !!campus.data()!.campusLead } : null,
@@ -123,7 +153,8 @@ export async function detail(db: Firestore, auth: Pick<Auth, "getUser">, s: Staf
 
   const views = isSuper(s.access) || hasDept(s.access, "legal") ? await viewLog(db, { subject: id, limit: 20 }).catch(() => []) : null;
   const [notes, history] = await Promise.all([listNotes(db, id), listHistory(db, id)]);
-  return { account, money, activity, trust, views, notes, history, can: abilities(s) };
+  const badges = await badgePicture(db, id, p as BadgeProfile, history);
+  return { account, badges, money, activity, trust, views, notes, history, can: abilities(s) };
 }
 
 export function abilities(s: Staff) {
@@ -133,7 +164,32 @@ export function abilities(s: Staff) {
     exportData: isSuper(s.access) || hasDept(s.access, "legal"),
     duplicates: hasAnyDept(s.access, ["support", "moderation"]),
     suspend: hasAnyDept(s.access, ["support", "moderation"]),
+    gold: hasAnyDept(s.access, ["support", "moderation"]),
   };
+}
+
+// ---- gold badge (Customer care, Trust & safety) ----
+
+// On, changed or off, with its badge log line and History line saved in the same batch, so the badge never changes without a record
+// of who changed it. Shown publicly only for kinds that are live (lib/badges.ts); the admin's name stays in the private log.
+export async function setGold(db: Firestore, s: Staff, uid: unknown, kind: unknown, note: unknown, now = new Date()) {
+  need(s, ["support", "moderation"], "gold badges");
+  const id = mustUid(uid);
+  const k = kind === "identity" || kind === "endorsement" ? kind : kind === null || kind === "" ? null : undefined;
+  if (k === undefined) throw new MemberError("Choose identity, endorsement or none.");
+  const ref = db.doc(`users/${id}`);
+  const p = (await ref.get()).data();
+  if (!p) throw new MemberError("That member wasn't found.", 404);
+  const was = (p.goldBadge?.kind as string | undefined) ?? "none";
+  if (was === (k ?? "none")) return { ok: true, unchanged: true };
+  const n = String(note ?? "").trim().slice(0, 200);
+  const at = now.toISOString();
+  const batch = db.batch();
+  batch.update(ref, { goldBadge: k ? { kind: k, grantedAt: at, ...(n ? { note: n } : {}) } : FieldValue.delete() });
+  logBadgeIn(db, batch, { uid: id, badge: "gold", action: k ? "given" : "removed", how: "admin", ...(k ? { goldKind: k } : {}), byUid: s.uid, byName: s.name, ...(n ? { note: n } : {}) }, now);
+  batch.set(db.collection("adminMemberHistory").doc(), { uid: id, what: "gold", detail: `${was} → ${k ?? "none"}`, byUid: s.uid, byName: s.name, at });
+  await batch.commit();
+  return { ok: true };
 }
 
 // ---- staff notes ----

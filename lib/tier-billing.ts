@@ -1,4 +1,5 @@
 import { getAdminDb } from "./firebase-admin";
+import { logBadge, logBadgeIn } from "./badge-log-server";
 import { isPromoSource } from "./promos";
 import { FieldValue } from "firebase-admin/firestore";
 import { createPlan, disableSubscription, verifyTransaction, pricePaidKobo } from "./paystack";
@@ -131,6 +132,7 @@ export async function fulfillTierRenewal(data: {
     bb.update(doc.ref, { status: "active", currentPeriodEnd: end });
     bb.set(db.doc(`users/${b.uid}`), isGold ? { goldUntil: end } : { badgeUntil: end }, { merge: true });
     bb.set(seen, { reference: data.reference, uid: b.uid, kind: isGold ? "gold" : "badge", amountKobo: pricePaidKobo(tx), at: new Date().toISOString() });
+    logBadgeIn(db, bb, { uid: b.uid, badge: isGold ? "gold" : "maroon", action: "renewed", how: "payment", byUid: "system", byName: "", ref: data.reference });
     await bb.commit();
     return true;
   }
@@ -198,9 +200,15 @@ export async function expireTiers(): Promise<number> {
   }
   // Lapsed badge add-ons just get marked (badgeUntil already stops the ✔).
   const badges = await db.collection("badgeSubscriptions").where("currentPeriodEnd", "<", cutoff).get();
-  await Promise.all(badges.docs.map((d) => (d.data().status !== "expired" ? d.ref.update({ status: "expired" }) : null)));
+  // Each one that lapses now gets a badge log line (lib/badge-log.ts), once: only when its status first turns to expired.
+  const lapse = (badge: "gold" | "maroon") => async (d: FirebaseFirestore.QueryDocumentSnapshot) => {
+    if (d.data().status === "expired") return;
+    await d.ref.update({ status: "expired" });
+    await logBadge(db, { uid: String(d.data().uid ?? d.id), badge, action: "lapsed", how: "payment", byUid: "system", byName: "", note: "Paid period ended" }).catch(() => {});
+  };
+  await Promise.all(badges.docs.map(lapse("maroon")));
   const golds = await db.collection("goldSubscriptions").where("currentPeriodEnd", "<", cutoff).get();
-  await Promise.all(golds.docs.map((d) => (d.data().status !== "expired" ? d.ref.update({ status: "expired" }) : null)));
+  await Promise.all(golds.docs.map(lapse("gold")));
   return n + (await expireOrgTrials());
 }
 

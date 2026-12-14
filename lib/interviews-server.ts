@@ -45,6 +45,8 @@ export async function scheduleInterview(
     const u = q.docs[0];
     if (!u) throw new InterviewError(`There's no @${name} on NotesApp.`, 404);
     if (u.id === c.applicantUid) continue;
+    // A test application is the person testing on both sides, so nobody else is pulled into its interview.
+    if (c.test && u.id !== v.uid) throw new InterviewError("This is a test application, so its interview is just you. Leave the other interviewers out.", 409);
     if (!(await mayInterview(db, c.kind, c.orgUid, u.id))) throw new InterviewError(`@${name} isn't on the hiring team${c.kind === "job" ? " (the owner puts people in HR on the team page)" : ""}.`, 403);
     if (!uids.includes(u.id)) uids.push(u.id);
   }
@@ -56,7 +58,7 @@ export async function scheduleInterview(
 
   const ref = db.collection(COLL).doc();
   const roomId = `interview_${ref.id}`;
-  const everyone = [...uids, c.applicantUid];
+  const everyone = Array.from(new Set([...uids, c.applicantUid])); // once each, even when the person testing is the applicant too
   const createdAt = now.toISOString();
   const title = `Interview: ${c.title} · ${c.org}`.slice(0, 80);
   await db.doc(`conversations/${roomId}`).set({
@@ -107,7 +109,7 @@ export async function sendInterviewReminders(db: Firestore, now = new Date()): P
     if (!due) continue;
     await d.ref.update({ [`reminders.${due}`]: true, ...(due === "hour" ? { "reminders.day": true } : {}) });
     const when = due === "hour" ? "in an hour" : "tomorrow";
-    for (const u of [i.applicantUid, ...i.interviewerUids]) {
+    for (const u of Array.from(new Set([i.applicantUid, ...i.interviewerUids]))) {
       await notifyBell({ uid: u, type: i.kind === "career" ? "team" : "job", linkHref: `/messages/${i.roomId}`, message: `Interview ${when}: ${i.title} at ${i.org}, ${interviewWhen(i)}. Join in Messages.` }).catch(() => {});
       n++;
     }

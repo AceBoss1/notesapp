@@ -3,7 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { canReviewHiring } from "@/lib/admin-access";
 import { CareersError } from "@/lib/careers";
-import { deleteRole, hiringBoard, listDrafts, makeDrafts, saveRole, setApplicationStatus, setRoleStatus, summarise } from "@/lib/careers-server";
+import { clearTestApplication, deleteRole, hiringBoard, listDrafts, makeDrafts, saveRole, setApplicationStatus, setRoleStatus, summarise } from "@/lib/careers-server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,8 @@ const fail = (err: unknown, fallback: string) => {
 
 // Hiring and Nana-HR for whoever reviews hiring (lib/admin-access.ts canReviewHiring: super admins, the Chief of Staff and People & HR).
 // GET → roles, applications, onboarding drafts and the questions Nana-HR couldn't answer.
-// POST { action: "saveRole" | "roleStatus" | "deleteRole" | "appStatus" | "summarise" | "drafts", … }
+// POST { action: "saveRole" | "roleStatus" | "deleteRole" | "appStatus" | "summarise" | "drafts" | "clearTest", … }
+// (clearTest { id }: removes a test application and everything made from it, lib/careers-server.ts clearTestApplication)
 export async function GET(req: NextRequest) {
   try {
     const me = await verifyAdminAccess(bearer(req));
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
       case "appStatus": await setApplicationStatus(db, me, b.id, b.status, b.notes); return NextResponse.json({ ok: true });
       case "summarise": return NextResponse.json({ summary: await summarise(db, me, b.id) });
       case "drafts": return NextResponse.json(await makeDrafts(db, me, b.terms ?? {}));
+      case "clearTest": await clearTestApplication(db, me, b.id); return NextResponse.json({ ok: true });
       default: throw new CareersError("Unknown action.");
     }
   } catch (err) { return fail(err, "Couldn't save that"); }

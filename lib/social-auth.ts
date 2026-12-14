@@ -96,4 +96,4 @@ export function maskEmail(email: string | null | undefined): string {
 }
 
 // What Account settings → Sign-in methods shows (GET /api/auth/methods).
-export type MethodsSummary = Methods & { googleEmail: string; linkedinName: string; linkedinAvailable: boolean };
+export type MethodsSummary = Methods & { googleEmail: string; linkedinName: string; linkedinOnProfile: boolean; linkedinAvailable: boolean };

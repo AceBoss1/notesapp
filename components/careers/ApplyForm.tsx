@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { accessFromClaims, canReviewHiring } from "@/lib/admin-access";
 
 // Applying for a role with your NotesApp account (lib/careers-server.ts apply): a short note, links, optional phone and city, and consent.
+// Someone who reviews hiring sends a test application instead, said here before they send it.
 export default function ApplyForm({ roleId, roleTitle, consentText, futureText }: { roleId: string; roleTitle: string; consentText: string; futureText: string }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [coverNote, setCoverNote] = useState("");
@@ -17,7 +19,12 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [reviewer, setReviewer] = useState(false);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    if (!user) { setReviewer(false); return; }
+    user.getIdTokenResult().then((t) => setReviewer(canReviewHiring(accessFromClaims(t.claims)))).catch(() => setReviewer(false));
+  }, [user]);
   const field = "mt-1 block w-full rounded-xl border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
 
   if (user === undefined) return <p className="mt-4 text-sm text-slate">Loading…</p>;
@@ -33,7 +40,9 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText }
       </div>
     );
   }
-  if (done) return <p className="mt-4 text-sm text-green-700" role="status">Thank you. Your application for {roleTitle} is in. A person reads every application, and we&apos;ll tell you either way in your NotesApp notifications.</p>;
+  if (done) return reviewer
+    ? <p className="mt-4 text-sm text-green-700" role="status">Your test application for {roleTitle} is in. Review it in <Link href="/admin/team/hr" className="underline">Team hub → Nana-HR &amp; hiring</Link>, follow it as the applicant in <Link href="/profile/applications" className="underline">Your job search</Link>, and clear it in the team hub when you&apos;re done.</p>
+    : <p className="mt-4 text-sm text-green-700" role="status">Thank you. Your application for {roleTitle} is in. A person reads every application, and we&apos;ll tell you either way in your NotesApp notifications.</p>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +61,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText }
   }
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 text-sm">
+      {reviewer && <p className="rounded-xl border border-rule bg-paper p-3 text-xs text-ink">You review hiring for #NotesApp, so this goes in as a <strong>test application</strong>. It&apos;s marked Test in the team hub, isn&apos;t counted with real applicants, its bells come only to you, and you can clear it when you&apos;re done.</p>}
       <label>Why this role, and what would you bring to it?<textarea required rows={7} minLength={40} maxLength={4000} value={coverNote} onChange={(e) => setCoverNote(e.target.value)} className={field} /></label>
       <label>Links to your work (one per line, https)<textarea rows={3} value={links} onChange={(e) => setLinks(e.target.value)} className={field} placeholder="https://www.linkedin.com/in/…" /></label>
       <label>Phone (optional)<input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} /></label>
@@ -59,7 +69,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText }
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" required /> <span>{consentText}</span></label>
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={futureRoles} onChange={(e) => setFutureRoles(e.target.checked)} className="mt-0.5" /> <span>{futureText}</span></label>
       {error && <p className="text-red-700" role="alert">{error}</p>}
-      <button disabled={busy || !consent} className="rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper disabled:opacity-50">{busy ? "Sending…" : "Send my application"}</button>
+      <button disabled={busy || !consent} className="rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper disabled:opacity-50">{busy ? "Sending…" : reviewer ? "Send a test application" : "Send my application"}</button>
     </form>
   );
 }

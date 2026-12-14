@@ -24,11 +24,17 @@ import { hashtag, isTopic, topicLabel, topicsOf } from "@/lib/topics";
 import { useInterests } from "@/lib/interests-client";
 import { useWeeklyViews } from "@/lib/weekly-views-client";
 import { useSavedJournals } from "@/lib/saved-journals-client";
-import { byForYou, byMostViewed, byRecent, type Shelfable } from "@/lib/discovery";
+import { byMostViewed, type Shelfable } from "@/lib/discovery";
 import { LiveNowStrip } from "@/components/lives/ProfileLive";
+import FeedCard from "@/components/feed/FeedCard";
+import { followsTopic, mergeNewestFirst, type Entry, type MixItem, type MixPage } from "@/lib/feed-mix";
+import { toMillis } from "@/lib/dates";
 
-// Journals (/journals): the feed (Moda redesign, October 2026). Tabs For you (your interests first, then everything newest
-// first), Following, Latest and Top · 7d (lib/discovery.ts). Between posts on a phone: Most read this week, Who to follow and
+// Journals (/journals): the feed (Moda redesign, October 2026). Since v0.229.0 it mixes every kind of post with the journals, newest
+// first (lib/feed-mix.ts: NotesDrama, ClockIt-Na, Media pictures, NotesCube, Notes Live, events, Notes Market, Notes Academy, a page at a
+// time from /api/public/feed). For you keeps posts on the reader's interests and places, and from people they follow (everything for
+// a reader with no interests yet); Following keeps the people they follow; Latest is everything; Top · 7d is the most read journals
+// (lib/discovery.ts). Between posts on a phone: Most read this week, Who to follow and
 // the badge suggestion; on a computer those sit in the right column. Boosted journals appear in the feed marked Promoted, and
 // the journals ad slot after the fifth post. Topics, People and Channels moved to /explore.
 type Tab = "foryou" | "following" | "latest" | "top";
@@ -41,7 +47,8 @@ const MOVED = new Set(["topics", "people", "channels"]);
 const PAGE = 15;
 const GAP = "border-b-[10px] border-field lg:border-b lg:border-rule";
 type Shelved = NoteWithComputed & Shelfable;
-const uniq = <T extends { id: string }>(list: T[]) => { const seen = new Set<string>(); return list.filter((x) => !seen.has(x.id) && !!seen.add(x.id)); };
+type FeedEntry = Entry<Shelved>;
+const journalEntry = (n: Shelved): FeedEntry => ({ id: n.id, at: toMillis(n.date), topics: n.topics, ownerUsername: n.authorUsername, title: n.title, who: n.author, kind: "journal", journal: n });
 
 function Promoted({ boost, children }: { boost: Boost; children: React.ReactNode }) {
   const ref = useBoostImpression<HTMLDivElement>(boost.id);
@@ -63,6 +70,10 @@ export default function JournalsPageClient() {
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [boosts, setBoosts] = useState<Boost[]>([]);
   const [draft, setDraft] = useState("");
+  // The mixed feed's pages so far (null while the first loads) and the `before` of the next one (null: nothing older).
+  const [mix, setMix] = useState<MixItem[] | null>(null);
+  const [mixNext, setMixNext] = useState<string | null>(null);
+  const [mixLoading, setMixLoading] = useState(false);
   const { interests } = useInterests();
   const weekly = useWeeklyViews("note");
   const { saved, toggle: toggleSave } = useSavedJournals(user);
@@ -79,6 +90,8 @@ export default function JournalsPageClient() {
     const feedStart = performance.now(); // the feed's own loading time, for the admin dashboard (lib/perf-client.ts)
     getAllNotes({ publishedOnly: true }).then((n) => { setNotes(n); reportTiming("feed", performance.now() - feedStart); }).catch((e) => setError(e.message));
     getAllUsers().then(setUsers).catch(() => setUsers([]));
+    fetch("/api/public/feed").then((r) => (r.ok ? r.json() : Promise.reject())).then((d: MixPage) => { setMix(d.items || []); setMixNext(d.next ?? null); })
+      .catch(() => { setMix([]); setMixNext(null); }); // the journals still show if the rest can't load
     fetch("/api/boosts/active?kind=post&limit=feed").then((r) => r.json()).then((d) => setBoosts(d.boosts || [])).catch(() => {});
   }, [router]);
   useEffect(() => {
@@ -97,13 +110,34 @@ export default function JournalsPageClient() {
       .map((n) => ({ ...n, topics: topicsOf(n), publishedAt: n.date, views: n.viewCount || 0, viewsWeek: Object.keys(weekly).length ? weekly[n.id] ?? 0 : undefined, ownerUsername: n.authorUsername }));
   }, [notes, topic, query, weekly]);
   const reader = useMemo(() => ({ interests: interests ?? [], follows: following, self: profile?.username }), [interests, following, profile]);
+  // The other kinds of post, with the same topic and search filters as the journals.
+  const mixShown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (mix ?? [])
+      .filter((i) => !topic || i.topics.includes(topic))
+      .filter((i) => !q || i.title.toLowerCase().includes(q) || i.ownerName.toLowerCase().includes(q) || i.ownerUsername.includes(q) || i.topics.some((t) => topicLabel(t).toLowerCase().includes(q)));
+  }, [mix, topic, query]);
 
-  const feed = useMemo(() => {
-    if (tab === "following") return byRecent(shelved.filter((n) => n.authorUsername && following.has(n.authorUsername)));
-    if (tab === "latest") return byRecent(shelved);
-    if (tab === "top") return byMostViewed(shelved).filter((n) => (n.viewsWeek ?? n.views) > 0);
-    return uniq([...byForYou(shelved, reader), ...byRecent(shelved)]);
-  }, [tab, shelved, following, reader]);
+  const feed = useMemo<FeedEntry[]>(() => {
+    if (tab === "top") return byMostViewed(shelved).filter((n) => (n.viewsWeek ?? n.views) > 0).map(journalEntry);
+    const all = mergeNewestFirst(shelved.map(journalEntry), mixShown, mixNext);
+    if (tab === "following") return all.filter((e) => !!e.ownerUsername && following.has(e.ownerUsername));
+    if (tab === "latest") return all;
+    return all.filter((e) => followsTopic(e, reader));
+  }, [tab, shelved, mixShown, mixNext, following, reader]);
+  // The next page of the other kinds, when the reader reaches the end of what's loaded.
+  function loadOlder() {
+    if (!mixNext || mixLoading) return;
+    setMixLoading(true);
+    fetch(`/api/public/feed?before=${encodeURIComponent(mixNext)}`).then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: MixPage) => { setMix((m) => [...(m ?? []), ...(d.items || [])]); setMixNext(d.next ?? null); })
+      .catch(() => {}).finally(() => setMixLoading(false));
+  }
+  const more = shown < feed.length || (tab !== "top" && !!mixNext);
+  function showMore() {
+    if (shown >= feed.length - PAGE && tab !== "top") loadOlder();
+    setShown((s) => s + PAGE);
+  }
   const mostRead = useMemo(() => byMostViewed(shelved).filter((n) => (n.viewsWeek ?? n.views) > 0).slice(0, 4)
     .map((n) => ({ href: `/journals/${n.slug}`, title: n.title, author: n.author, views: n.viewsWeek ?? n.views })), [shelved]);
   // Who to follow: the official channels, the founders, then everyone else; people you don't follow yet first.
@@ -167,13 +201,17 @@ export default function JournalsPageClient() {
   );
   const filterBar = (topic || query) && (
     <div className="flex items-center justify-between gap-3 border-b border-rule bg-card px-4 py-3 lg:px-6">
-      <p className="text-sm text-ink">{topic ? <>Journals on <strong>{hashtag(topic)}</strong></> : <>Journals matching <strong>“{query}”</strong></>}</p>
+      <p className="text-sm text-ink">{topic ? <>Posts on <strong>{hashtag(topic)}</strong></> : <>Posts matching <strong>“{query}”</strong></>}</p>
       <Link href="/journals" onClick={() => { setTopic(null); setQuery(""); }} className="font-ui text-sm font-semibold text-crimson">Clear</Link>
     </div>
   );
-  const empty = tab === "following"
+  const empty = more
+    ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing here in the newest posts. <button type="button" onClick={showMore} className="text-crimson underline">{mixLoading ? "Loading…" : "Look further back"}</button></p>
+    : tab === "following"
     ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nobody you follow has posted yet. <Link href="/explore?tab=people" className="text-crimson underline">Find people to follow</Link>.</p>
-    : <p className="bg-card px-6 py-12 text-center text-sm text-slate">No journals here yet. <Link href="/write/new" className="text-crimson underline">Write the first one</Link>.</p>;
+    : tab === "foryou" && reader.interests.length
+    ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing on your interests yet. <Link href="/interests" className="text-crimson underline">Add interests</Link> or <button type="button" onClick={() => setTab("latest")} className="text-crimson underline">see the latest</button>.</p>
+    : <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing here yet. <Link href="/write/new" className="text-crimson underline">Write the first journal</Link>.</p>;
   const between = (i: number) => (
     <>
       {i === 1 && <div className="lg:hidden"><MostRead rows={mostRead} /></div>}
@@ -198,14 +236,14 @@ export default function JournalsPageClient() {
           {filterBar}
           {error ? (
             <p className="bg-card px-6 py-12 text-center text-sm text-slate">Couldn&apos;t load journals right now. Try again in a minute. ({error})</p>
-          ) : notes === null ? (
-            <p className="bg-card px-6 py-16 text-center text-sm text-slate">Loading journals…</p>
+          ) : notes === null || (mix === null && tab !== "top") ? (
+            <p className="bg-card px-6 py-16 text-center text-sm text-slate">Loading the feed…</p>
           ) : page.length === 0 ? empty : (
             <>
-              {page.map((n, i) => <Fragment key={n.id}>{post(n)}{between(i)}</Fragment>)}
+              {page.map((e, i) => <Fragment key={e.id}>{e.kind === "journal" ? post(e.journal) : <FeedCard item={e.item} follow={followControl(e.item.ownerUsername || undefined)} />}{between(i)}</Fragment>)}
               <p className="bg-card px-6 py-8 text-center text-[15px] text-slate">
-                {shown < feed.length
-                  ? <button type="button" onClick={() => setShown((s) => s + PAGE)} className="font-ui font-semibold text-crimson-bright hover:text-crimson">Load more</button>
+                {more
+                  ? <button type="button" onClick={showMore} disabled={mixLoading} className="font-ui font-semibold text-crimson-bright hover:text-crimson disabled:opacity-60">{mixLoading ? "Loading…" : "Load more"}</button>
                   : <>You&apos;re all caught up · <button type="button" onClick={() => setTab(tab === "latest" ? "top" : "latest")} className="text-crimson-bright hover:text-crimson">{tab === "latest" ? "See the most read" : "See the latest"}</button></>}
               </p>
             </>

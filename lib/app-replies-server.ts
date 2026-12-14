@@ -7,6 +7,7 @@ import { memberTier, type Meter } from "./nana-meter";
 import { hiringTeamFor } from "./jobs-server";
 import { parseNanaScore, scoreCriteria, type NanaScore } from "./jobs";
 import { SCREEN_SYSTEM } from "./careers-server";
+import { TEST_PREFIX } from "./careers";
 import {
   INTENT_MAX, REPLIES_MAX, REPLY_DRAFT_SYSTEM, cleanReplyText, draftPrompt, sendAsAllowed, senderLabel,
   type AppKind, type Reply, type ReplyFrom,
@@ -24,10 +25,13 @@ export class RepliesError extends Error {
 }
 const COLL = "appReplies";
 const KEEP_DAYS = 365;
-export type Viewer = { uid: string; access?: Access | null };
+// side "applicant": the person is reading their own application as its applicant (Your job search), which matters only when they
+// also review hiring: on a test application (lib/careers.ts test) the person testing plays both sides, the applicant's there and the
+// hiring team's in the team hub. It never gives anyone more than they had.
+export type Viewer = { uid: string; access?: Access | null; side?: "applicant" };
 export type Ctx = {
   kind: AppKind; appId: string; applicantUid: string; applicantName: string; org: string; orgUid: string | null; title: string; status: string;
-  reviewer: boolean; bellType: "team" | "job"; decidedBy: string | null;
+  reviewer: boolean; bellType: "team" | "job"; decidedBy: string | null; test: boolean;
 };
 const safeId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(v);
 const isKind = (v: unknown): v is AppKind => v === "career" || v === "job";
@@ -38,9 +42,9 @@ export async function context(db: Firestore, v: Viewer, kind: unknown, appId: un
   if (kind === "career") {
     const a = (await db.doc(`careerApplications/${appId}`).get()).data();
     if (!a) throw new RepliesError("That application isn't there any more.", 404);
-    const reviewer = canReviewHiring(v.access);
+    const reviewer = canReviewHiring(v.access) && !(v.side === "applicant" && a.uid === v.uid);
     if (!reviewer && a.uid !== v.uid) throw new RepliesError("Only the applicant and the hiring team can see this.", 403);
-    return { kind, appId, applicantUid: String(a.uid), applicantName: String(a.name ?? ""), org: "#NotesApp", orgUid: null, title: String(a.roleTitle ?? "the role"), status: String(a.status ?? ""), reviewer, bellType: "team", decidedBy: a.decidedBy ? String(a.decidedBy) : null };
+    return { kind, appId, applicantUid: String(a.uid), applicantName: String(a.name ?? ""), org: "#NotesApp", orgUid: null, title: String(a.roleTitle ?? "the role"), status: String(a.status ?? ""), reviewer, bellType: "team", decidedBy: a.decidedBy ? String(a.decidedBy) : null, test: a.test === true };
   }
   const a = (await db.doc(`jobApplications/${appId}`).get()).data();
   if (!a) throw new RepliesError("That application isn't there any more.", 404);
@@ -50,7 +54,7 @@ export async function context(db: Firestore, v: Viewer, kind: unknown, appId: un
     reviewer = true;
   }
   const org = (await db.doc(`users/${a.orgUid}`).get()).data() ?? {};
-  return { kind, appId, applicantUid: String(a.uid), applicantName: String(a.name ?? ""), org: String(org.displayName || org.username || "The organisation"), orgUid: String(a.orgUid), title: String(a.jobTitle ?? "the job"), status: String(a.status ?? ""), reviewer, bellType: "job", decidedBy: null };
+  return { kind, appId, applicantUid: String(a.uid), applicantName: String(a.name ?? ""), org: String(org.displayName || org.username || "The organisation"), orgUid: String(a.orgUid), title: String(a.jobTitle ?? "the job"), status: String(a.status ?? ""), reviewer, bellType: "job", decidedBy: null, test: false };
 }
 
 const toReply = (id: string, d: FirebaseFirestore.DocumentData, forReviewer: boolean): Reply => ({
@@ -77,6 +81,7 @@ export async function markHrRead(db: Firestore, kind: AppKind, appId: string, ui
 async function hiringBells(db: Firestore, c: Ctx): Promise<{ uids: string[]; href: string }> {
   if (c.kind === "career") {
     const href = `/admin/hr-inbox?id=${encodeURIComponent(c.appId)}`;
+    if (c.test) return { uids: [c.applicantUid], href }; // a test application's bells stay with the person testing
     try {
       const { staffAccounts } = await import("./admin-access-server"); // loaded here: it pulls in firebase-admin/auth
       return { uids: (await staffAccounts()).filter((s) => canReviewHiring(s.access)).map((s) => s.uid), href };
@@ -132,11 +137,12 @@ export async function sendReply(db: Firestore, v: Viewer, input: { kind?: unknow
     ...(c.reviewer ? { hrReadAt: now.toISOString(), hrReadBy: v.uid } : {}), // answering means it's been read
   }).catch(() => {});
   if (c.reviewer) {
-    await notifyBell({ uid: c.applicantUid, type: c.bellType, linkHref: "/profile/applications", message: `${label} replied about your application for ${c.title}.` }).catch(() => {});
+    await notifyBell({ uid: c.applicantUid, type: c.bellType, linkHref: "/profile/applications", message: `${c.test ? TEST_PREFIX : ""}${label} replied about your application for ${c.title}.` }).catch(() => {});
   } else {
     const { uids, href } = await hiringBells(db, c).catch(() => ({ uids: [] as string[], href: "" }));
-    const message = `${c.applicantName || "An applicant"} replied about ${c.title}${c.kind === "job" ? ` at ${c.org}` : ""}.`;
-    for (const uid of uids) if (uid !== v.uid) await notifyBell({ uid, type: c.bellType, linkHref: href, message }).catch(() => {});
+    const message = `${c.test ? TEST_PREFIX : ""}${c.applicantName || "An applicant"} replied about ${c.title}${c.kind === "job" ? ` at ${c.org}` : ""}.`;
+    // On a test application the person testing is both sides, so they hear it too.
+    for (const uid of uids) if (uid !== v.uid || c.test) await notifyBell({ uid, type: c.bellType, linkHref: href, message }).catch(() => {});
   }
   return toReply(ref.id, doc, c.reviewer);
 }

@@ -85,6 +85,8 @@ export async function methodsOf(db: Firestore, uid: string, deps: Deps, user?: U
   const g = u.providerData.find((p) => p.providerId === "google.com");
   const li = await linksOf(db, uid, "linkedin");
   const passkeys = (await db.collection("passkeys").where("uid", "==", uid).get()).size;
+  // LinkedIn shares no profile link at sign-in: Account settings asks LinkedIn members to add theirs to their profile's links.
+  const linkedinOnProfile = li.length > 0 && !!String((await db.doc(`users/${uid}`).get()).data()?.social?.linkedin ?? "").trim();
   return {
     password: u.providerData.some((p) => p.providerId === "password"),
     google: !!g,
@@ -92,6 +94,7 @@ export async function methodsOf(db: Firestore, uid: string, deps: Deps, user?: U
     passkeys,
     googleEmail: g?.email ? maskEmail(g.email) : "",
     linkedinName: li[0] ? String(li[0].data().name || "") : "",
+    linkedinOnProfile,
     linkedinAvailable: linkedinConfigured(),
   };
 }
