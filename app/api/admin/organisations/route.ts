@@ -4,6 +4,7 @@ import { getAdminDb, getUserEmail, verifyAdminRequest } from "@/lib/firebase-adm
 import { sendEmail } from "@/lib/email";
 import { FieldValue } from "firebase-admin/firestore";
 import { SITE_URL } from "@/lib/host";
+import { logBadgeIn, staffName } from "@/lib/badge-log-server";
 
 export const dynamic = "force-dynamic";
 const site = () => SITE_URL;
@@ -93,8 +94,16 @@ export async function POST(req: NextRequest) {
       const uref = db.doc(`users/${String(uid)}`);
       const u = (await uref.get()).data();
       if (!u || u.accountKind !== "organisation") return NextResponse.json({ error: "Not an organisation." }, { status: 409 });
-      if (action === "revoke_gold") await uref.update({ goldBadge: FieldValue.delete(), goldUntil: FieldValue.delete() });
-      else await uref.update({ goldBadge: { kind: "endorsement", track: "corporate", grantedAt: new Date().toISOString(), note: String(note || "Granted by an admin").slice(0, 200) }, goldUntil: FieldValue.delete() });
+      // Saved with its badge log line and History line (lib/badge-log.ts), so the giver is always on record.
+      const byName = await staffName(db, adminUid0, "an admin");
+      const at = new Date().toISOString();
+      const why = String(note || "Granted by an admin").slice(0, 200);
+      const batch = db.batch();
+      if (action === "revoke_gold") batch.update(uref, { goldBadge: FieldValue.delete(), goldUntil: FieldValue.delete() });
+      else batch.update(uref, { goldBadge: { kind: "endorsement", track: "corporate", grantedAt: at, note: why }, goldUntil: FieldValue.delete() });
+      logBadgeIn(db, batch, { uid: String(uid), badge: "gold", action: action === "revoke_gold" ? "removed" : "given", how: "admin", ...(action === "grant_gold" ? { goldKind: "endorsement" as const, note: why } : {}), byUid: adminUid0, byName });
+      batch.set(db.collection("adminMemberHistory").doc(), { uid: String(uid), what: "gold", detail: `${u.goldBadge?.kind ?? "none"} → ${action === "revoke_gold" ? "none" : "endorsement"} (Organisations page)`, byUid: adminUid0, byName, at });
+      await batch.commit();
       return NextResponse.json({ ok: true });
     }
 
@@ -106,7 +115,11 @@ export async function POST(req: NextRequest) {
 
     if (action === "verify") {
       if (user.accountKind !== "organisation") return NextResponse.json({ error: "Not an organisation." }, { status: 409 });
-      await ref.update({ "org.rcStatus": "verified", "org.rcVerifiedAt": now, "org.rcNote": "" });
+      // Confirming the registration is what lets an organisation's ✔ show (with Business or Enterprise), so it goes in the badge log.
+      const batch = db.batch();
+      batch.update(ref, { "org.rcStatus": "verified", "org.rcVerifiedAt": now, "org.rcNote": "" });
+      logBadgeIn(db, batch, { uid: String(uid), badge: "maroon", action: "given", how: "organisation", byUid: adminUid0, byName: await staffName(db, adminUid0, "an admin"), note: `Registration ${user.org?.rcNumber ?? ""} confirmed`.trim() });
+      await batch.commit();
       if (email) await sendEmail({ to: email, bell: { uid: String(uid), type: "org", linkHref: "/organisation" }, subject: "Your organisation is verified on #NotesApp", text: `We've confirmed ${user.displayName}'s registration (${user.org?.rcNumber}). The "unverified" notice is gone from your channel and posts${["business", "enterprise"].includes(user.accountTier) ? ", and your verified ✔ now shows" : ""}.\n\n${site()}/u/${user.username}\n\n#NotesApp` }).catch(() => {});
       return NextResponse.json({ ok: true });
     }

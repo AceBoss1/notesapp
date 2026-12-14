@@ -93,8 +93,42 @@ const db = getFirestore();
   assert.equal(sig.m1.verified, false); assert.equal(sig.m2.verified, true);
   assert.equal(sig.m1.lastSeen, "2026-11-15T08:00:00.000Z"); assert.deepEqual(sig.m1.notDuplicateOf, ["m2"]);
   assert.ok(!("email" in sig.m1));
-  assert.equal(sig.ghost, undefined);
+  assert.deepEqual(sig.ghost, { verified: false, providers: [], noSignIn: "none" }, "a profile with no sign-in record says so");
   await assert.rejects(M.signals(db, auth, ["bad id!"]), /uids/);
+
+  // Gold badges: given on the server, with who gave it in the private badge log and the History.
+  const mod = staff("mod", ["moderation"]);
+  await assert.rejects(M.setGold(db, money, "m2", "endorsement", ""), /gold badges/);
+  await assert.rejects(M.setGold(db, care, "m2", "platinum", ""), /Choose identity/);
+  await M.setGold(db, mod, "m2", "endorsement", "Known author", now);
+  assert.deepEqual((await M.setGold(db, mod, "m2", "endorsement", "")), { ok: true, unchanged: true });
+  assert.equal((await db.doc("users/m2").get()).data()!.goldBadge.kind, "endorsement");
+  const grants = (await db.collection("badgeGrants").where("uid", "==", "m2").get()).docs.map((d) => d.data());
+  assert.equal(grants.length, 1); assert.equal(grants[0].byUid, "mod"); assert.equal(grants[0].byName, "MOD"); assert.equal(grants[0].action, "given");
+  assert.ok((await M.listHistory(db, "m2")).some((x) => x.what === "gold" && x.detail === "none → endorsement" && x.byName === "MOD"));
+  const d2 = await M.detail(db, auth, care, "m2");
+  assert.equal(d2.badges.gold!.giver.by, "MOD"); assert.equal(d2.badges.gold!.kind, "endorsement");
+  assert.equal(d2.badges.log.length, 1);
+  assert.match(String(d2.account.email), /•/, "the email comes masked");
+  // A gold badge from before the log: "admin not recorded", never a guess.
+  await db.doc("users/m1").update({ goldBadge: { kind: "identity", grantedAt: "2026-09-01T00:00:00Z" } });
+  const d1 = await M.detail(db, auth, care, "m1");
+  assert.equal(d1.badges.gold!.giver.by, "admin not recorded"); assert.equal(d1.badges.gold!.giver.older, true);
+  await M.setGold(db, care, "m1", null, "", now);
+  assert.equal((await db.doc("users/m1").get()).data()!.goldBadge, undefined);
+
+  // LinkedIn: it isn't a Firebase provider, so it comes from authLinks; the profile link only if the member added one.
+  people.m3 = { ...authUser("m3", "m3@example.test", true), providerData: [] };
+  await db.doc("users/m3").set({ username: "m3", displayName: "Member Three", createdAt: "2026-11-01T09:00:00Z", social: { linkedin: "https://www.linkedin.com/in/member-three" } });
+  await db.doc("authLinks/linkedin_abc").set({ uid: "m3", provider: "linkedin", sub: "abc", email: "m3@example.test", name: "Member Three", linkedAt: "2026-11-01T09:00:00Z", via: "signup" });
+  const d3 = await M.detail(db, auth, care, "m3");
+  assert.deepEqual(d3.account.providers, ["linkedin"]);
+  assert.equal(d3.account.linkedin!.joinedWith, true); assert.equal(d3.account.linkedin!.name, "Member Three");
+  assert.match(String(d3.account.linkedin!.profile), /^https:\/\/(www\.)?linkedin\.com\/in\/member-three/);
+  assert.deepEqual((await M.signals(db, auth, ["m3"])).m3.providers, ["linkedin"]);
+  await db.doc("users/kid_x").set({ username: "kidx", displayName: "Kid", kid: true, createdAt: "2026-11-01T09:00:00Z" });
+  assert.equal((await M.signals(db, auth, ["kid_x"])).kid_x.noSignIn, "child");
+  assert.equal((await M.detail(db, auth, care, "kid_x")).account.noSignIn, "child");
 
   // Find by email: only the uid comes back, for the departments that may see emails, with a reason, logged.
   const P = await import("../../lib/pii-server");

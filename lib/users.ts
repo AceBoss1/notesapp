@@ -303,6 +303,7 @@ export async function signUpProfile(params: {
   username: string;
   displayName: string;
   work?: Work; // optional: what they do, role, workplace
+  social?: SocialLinks; // optional: a LinkedIn sign-up's own profile link (components/SignupFlow.tsx)
 }): Promise<void> {
   const { uid, email, username, displayName } = params;
   const w = cleanWork(params.work);
@@ -320,7 +321,7 @@ export async function signUpProfile(params: {
       displayName: admin?.displayName || displayName,
       bio: admin?.bio || "",
       avatar: admin?.avatar || "/images/headshots/default-avatar.png",
-      social: admin?.social || {},
+      social: admin?.social || params.social || {},
       role: admin ? "admin" : "reader",
       createdAt: new Date().toISOString(),
       accountTier: admin ? "basic" : "standard",

@@ -19,6 +19,7 @@ import PageHero from "@/components/PageHero";
 import PasswordInput from "@/components/PasswordInput";
 import SocialSignIn from "@/components/SocialSignIn";
 import { needsCompletion, socialSignInBusy } from "@/lib/social-auth-client";
+import { socialHref } from "@/lib/social-links";
 
 const OPTIONAL_REQUIRED = 2; // "2 more of their choice" — total target is 3 mandatory + 2 = 5
 
@@ -49,6 +50,9 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
   const [agreed, setAgreed] = useState(false);
   const [kind, setKind] = useState<"personal" | "organisation">("personal");
   const [rcNumber, setRcNumber] = useState("");
+  // LinkedIn shares no profile link at sign-in, so someone who joins with LinkedIn can add theirs here (optional). It goes in their
+  // profile's links, the same as Edit profile, and shows as the LinkedIn icon under their name.
+  const [linkedinUrl, setLinkedinUrl] = useState("");
   const [work, setWork] = useState<Work>({});
   const router = useRouter();
 
@@ -104,6 +108,13 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       return;
     }
 
+    const viaLinkedIn = !!completeFor && !completeFor.providerData.some((p) => p.providerId === "google.com");
+    const linkedinHref = viaLinkedIn && kind !== "organisation" && linkedinUrl.trim() ? socialHref("linkedin", linkedinUrl) : null;
+    if (viaLinkedIn && kind !== "organisation" && linkedinUrl.trim() && (!linkedinHref || !/^https:\/\/([a-z]{2,3}\.)?(www\.)?linkedin\.com\//i.test(linkedinHref))) {
+      setError("That doesn't look like a LinkedIn profile address. Copy it from your LinkedIn profile (linkedin.com/in/…), or leave it empty.");
+      return;
+    }
+
     setLoading(true);
     try {
       if (await isUsernameTaken(cleanUsername)) {
@@ -125,6 +136,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
         username: cleanUsername,
         displayName: displayName || cleanUsername,
         work: kind === "organisation" ? { industry: work.industry } : work,
+        ...(linkedinHref ? { social: { linkedin: linkedinHref } } : {}),
       });
       // An organisation sends its registration number to the server (clients can't
       // write organisation fields). If that fails, /organisation lets them retry.
@@ -392,6 +404,19 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
             />
           </div>
         </label>
+        {completeFor && kind !== "organisation" && !completeFor.providerData.some((p) => p.providerId === "google.com") && (
+          <label className="block">
+            <span className="eyebrow">Your LinkedIn profile (optional)</span>
+            <input
+              value={linkedinUrl}
+              onChange={(e) => setLinkedinUrl(e.target.value)}
+              placeholder="linkedin.com/in/yourname"
+              inputMode="url"
+              className="mt-2 w-full rounded-xl border border-rule bg-card px-4 py-3 font-body outline-none focus:border-crimson"
+            />
+            <span className="mt-1 block text-xs text-slate">LinkedIn doesn&apos;t share your profile link with us. Add it to show the LinkedIn icon on your profile; anyone can see it. You can change it later in Edit profile.</span>
+          </label>
+        )}
         {!completeFor && (
           <>
             <label className="block">

@@ -1073,6 +1073,8 @@ service cloud.firestore {
       match /{sub=**} { allow read, write: if false; }
     }
     match /adminViewLog/{id} { allow read, write: if false; }
+    // Who gave, removed, renewed or checked each badge (lib/badge-log-server.ts): server only, read by admins through /api/admin/members.
+    match /badgeGrants/{id} { allow read, write: if false; }
     match /careerRoles/{id} { allow read, write: if false; } // roles: public fields through /api/public/careers, the rest in the team hub (server only)
     match /careerApplications/{id} { allow read, write: if false; } // applications, Nana-HR summaries, the #Nana-HR inbox read stamp (hrReadAt/hrReadBy); TTL purgeAt (server only)
     // Notes Jobs (lib/jobs-server.ts): jobs, applications (TTL purgeAt), members' private job settings, invitations and the daily bell

@@ -5,6 +5,8 @@ import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { formatNaira } from "@/lib/booking-time";
 import ReasonDialog from "./ReasonDialog";
+import { Masked } from "@/components/admin/Masked";
+import { logLine, BADGE_NAME, NOT_RECORDED, type BadgeLogEntry, type Giver, type GoldNow, type MaroonNow } from "@/lib/badge-log";
 
 // One member's full picture on Admin → Users (lib/admin-members-server.ts detail): account, money, activity, trust, who viewed their
 // details, staff notes, the change history, and the actions. Each part shows only for the departments it belongs to (the server leaves
@@ -13,8 +15,11 @@ type Detail = {
   account: {
     uid: string; username: string; displayName: string; role: string; tier: string; kind: string; createdAt: string; suspended: boolean; trialUntil: string | null;
     verified: boolean; providers: string[]; disabled: boolean; lastSignIn: string | null; lastSeen: string | null;
+    noSignIn: "child" | "none" | null; email: string | null;
+    linkedin: null | { name: string; linkedAt: string; joinedWith: boolean; profile: string | null };
     campus: { role: string; country: string; campus: string; campusLead: boolean } | null; referredBy: string | null; referred: number;
   };
+  badges: { gold: GoldNow | null; maroon: MaroonNow | null; log: BadgeLogEntry[] };
   money: null | {
     payments: { reference: string; kind: string; amountKobo: number; currency: string; status: string; createdAt: string }[]; paymentsCount: number; paidKobo: number;
     sales: { count: number; heldKobo: number; availableKobo: number; paidOutKobo: number };
@@ -36,6 +41,13 @@ export const ago = (iso?: string | null, now = Date.now()) => {
   const m = Math.floor((now - Date.parse(iso)) / 60_000);
   return m < 2 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
 };
+// "by Ada Obi on 3 Dec 2026" · "by payment on 3 Dec 2026, application approved by Ada Obi" · "admin not recorded (given 3 Dec 2026)".
+function giverText(g: Giver): string {
+  const on = g.at ? ` on ${day(g.at)}` : "";
+  if (g.by === NOT_RECORDED) return `${NOT_RECORDED}${g.at ? ` (given ${day(g.at)})` : ""}`;
+  return `by ${g.by}${on}${g.approvedBy ? `, application approved by ${g.approvedBy}` : ""}${g.older ? " (from older records)" : ""}`;
+}
+
 const money = (k: number, c = "NGN") => (c === "NGN" ? formatNaira(k) : `${(k / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })} ${c}`);
 
 export async function membersCall<T>(user: User, init: { uid?: string; body?: Record<string, unknown> }): Promise<T> {
@@ -111,13 +123,53 @@ export default function MemberPanel({ user, uid, onClose, onChanged }: { user: U
         {flash && <p className="px-5 pt-3 font-ui text-sm text-green-700" role="status">{flash}</p>}
         {!d ? <p className="p-5 font-ui text-sm text-slate">Loading…</p> : (
           <>
+            <Section title="Badges">
+              {!d.badges.gold && !d.badges.maroon && <p className="text-slate">No badge right now.</p>}
+              {d.badges.gold && (
+                <div className="py-0.5">
+                  <p><b>{BADGE_NAME.gold}</b> {d.badges.gold.kind === "identity" ? "identity checked" : "endorsed by #NotesApp"}{d.badges.gold.until ? ` · ${Date.parse(d.badges.gold.until) > Date.now() ? "paid until" : "lapsed"} ${day(d.badges.gold.until)}` : ""}</p>
+                  <p className="text-xs text-slate">Given {giverText(d.badges.gold.giver)}</p>
+                  {d.badges.gold.dojah && <p className={`text-xs ${d.badges.gold.dojah.passed ? "text-green-700" : "text-amber-700"}`}>Identity checked by Dojah on {day(d.badges.gold.dojah.at)}: {d.badges.gold.dojah.passed ? "passed" : "not passed"}</p>}
+                </div>
+              )}
+              {d.badges.maroon && (
+                <div className="py-0.5">
+                  <p><b>{BADGE_NAME.maroon}</b> from {d.badges.maroon.because}{d.badges.maroon.until ? ` · paid until ${day(d.badges.maroon.until)}` : ""}{d.badges.gold ? " (gold shows instead)" : ""}</p>
+                  {d.badges.maroon.giver && <p className="text-xs text-slate">Set {giverText(d.badges.maroon.giver)}</p>}
+                  {d.badges.maroon.registration && <p className="text-xs text-slate">Registration confirmed {giverText(d.badges.maroon.registration)}</p>}
+                </div>
+              )}
+              {d.badges.log.length > 0 && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-crimson">Badge log ({d.badges.log.length})</summary>
+                  <ul className="mt-1 space-y-1 text-[13px]">{d.badges.log.map((e) => (
+                    <li key={e.id}><span className="text-slate">{day(e.at)}:</span> {logLine(e)}{e.note ? ` · ${e.note}` : ""}{e.older ? <span className="text-slate"> (from older records)</span> : null}</li>
+                  ))}</ul>
+                </details>
+              )}
+            </Section>
             <Section title="Account">
               <Row k="Plan" v={<>{a!.tier}{a!.trialUntil && Date.parse(a!.trialUntil) > Date.now() ? ` (trial until ${day(a!.trialUntil)})` : ""}</>} />
               <Row k="Role" v={a!.role} />
               {a!.kind === "organisation" && <Row k="Kind" v="Organisation" />}
               <Row k="Joined" v={day(a!.createdAt)} />
-              <Row k="Email" v={a!.verified ? <span className="text-green-700">✓ confirmed</span> : <span className="text-amber-700">not confirmed</span>} />
-              <Row k="Signs in with" v={a!.providers.join(", ") || "—"} />
+              {a!.noSignIn ? (
+                <Row k="Sign-in" v={a!.noSignIn === "child" ? "Child profile on a parent's account (no email of its own)" : "No sign-in record, so no email"} />
+              ) : (
+                <>
+                  <Row k="Email" v={<><Masked kind="member-email" subject={a!.uid} masked={a!.email} page="Users" /> {a!.verified ? <span className="text-green-700">✓ confirmed</span> : <span className="text-amber-700">not confirmed</span>}</>} />
+                  <Row k="Signs in with" v={a!.providers.map((x) => (x === "linkedin" ? "LinkedIn" : x)).join(", ") || "—"} />
+                </>
+              )}
+              {a!.linkedin && (
+                <Row k="LinkedIn" v={<>
+                  {a!.linkedin.joinedWith ? "Joined with LinkedIn" : "Linked"}{a!.linkedin.name ? ` as ${a!.linkedin.name}` : ""}{a!.linkedin.linkedAt ? `, ${day(a!.linkedin.linkedAt)}` : ""}
+                  <br />
+                  {a!.linkedin.profile
+                    ? <a href={a!.linkedin.profile} target="_blank" rel="noopener noreferrer nofollow" className="text-crimson underline">LinkedIn profile</a>
+                    : <span className="text-xs text-slate">No profile link: LinkedIn doesn&apos;t share one, and they haven&apos;t added it to their profile</span>}
+                </>} />
+              )}
               <Row k="Last signed in" v={when(a!.lastSignIn)} />
               <Row k="Last seen" v={ago(a!.lastSeen)} />
               {a!.disabled && <Row k="Sign-in" v={<b className="text-red-700">disabled</b>} />}

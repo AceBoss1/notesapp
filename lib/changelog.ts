@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.228.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "If you joined with LinkedIn, you can add your LinkedIn profile link when you finish signing up, and Sign-in methods reminds you that you can add it later in Edit profile. It shows on your profile only if you add it." },
+      { kind: "added", text: "For our team: Admin → Users now shows who gave each gold and maroon ✔, and when, including identity checks and approvals by Dojah, on a member's details and in a new Badge log. Badges given before this change say what the older records show, or \"admin not recorded\"." },
+      { kind: "fixed", text: "For our team: Admin → Users shows every member's email again on long lists, and says why a child profile or an account with no sign-in record has none." },
+    ],
+  },
+  {
     version: "v0.226.0",
     bump: "minor",
     date: "2026-12-14",

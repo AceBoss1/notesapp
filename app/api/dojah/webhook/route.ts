@@ -4,6 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { summarizeDojahEvent, verifyDojahSignature } from "@/lib/dojah";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
+import { logBadge } from "@/lib/badge-log-server";
 
 export const dynamic = "force-dynamic";
 const site = () => SITE_URL;
@@ -35,10 +36,15 @@ export async function POST(req: NextRequest) {
     // Don't let a late "Ongoing" event overwrite a terminal result we already have.
     if (request.dojah?.terminal && !s.terminal) return NextResponse.json({ ok: true });
     await reqRef.update({ dojah: s });
+    // The first final result goes in the badge log (lib/badge-log.ts) as "identity checked by Dojah": passed or not, never ID data.
+    if (s.terminal && !request.dojah?.terminal) {
+      await logBadge(db, { uid, badge: "gold", action: "checked", how: "dojah", goldKind: "identity", byUid: "dojah", byName: "Dojah", ref: `badgeRequests/${uid}`, dojah: { passed: s.passed, status: s.verificationStatus, at: s.receivedAt } }).catch((e) => console.error("badge log failed", e));
+    }
 
     // Opt-in automatic approval: only for an application that is waiting for review.
     if (s.passed && request.status === "pending" && setting("DOJAH_AUTO_APPROVE") === "true") {
       await reqRef.update({ status: "approved", resolvedAt: new Date().toISOString(), resolvedByUid: "dojah" });
+      await logBadge(db, { uid, badge: "gold", action: "approved", how: "dojah", goldKind: "identity", byUid: "dojah", byName: "Dojah", ref: `badgeRequests/${uid}`, note: "Approved automatically: every Dojah step passed" }).catch((e) => console.error("badge log failed", e));
       const to = await getUserEmail(uid);
       if (to) await sendEmail({ to, bell: { uid, type: "badge", linkHref: "/badges" }, subject: "Your identity check passed", text: `Your identity check with our verification partner passed and your gold badge application is approved. Subscribe to switch the badge on: ${site()}/badges\n\n#NotesApp` }).catch(() => {});
     }
