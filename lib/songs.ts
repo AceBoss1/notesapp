@@ -18,11 +18,14 @@ export type Song = {
   durationSec: number; hook: number;
   talk?: string[];
   house?: boolean; // built in (public/songs/); artist songs are uploaded
+  // Offered to NotesDrama writers as background music for a series (owner, 14 Dec 2026). House instrumentals are; an artist turns it on
+  // for their own approved song in Your sounds. A series that uses a song credits it and its plays count like any other.
+  drama?: boolean;
 };
 
 const OWNER = { artist: "Emmanuel Adams", ownerUsername: "emmanuel", house: true } as const;
-const house = (id: string, title: string, durationSec: number, hook: number, talk?: string[]): Song =>
-  ({ id, title, ...OWNER, src: `/songs/${id}.mp3`, cover: `/songs/${id}.webp`, durationSec, hook, ...(talk ? { talk } : {}) });
+const house = (id: string, title: string, durationSec: number, hook: number, talk?: string[], drama = false): Song =>
+  ({ id, title, ...OWNER, src: `/songs/${id}.mp3`, cover: `/songs/${id}.webp`, durationSec, hook, ...(talk ? { talk } : {}), ...(drama ? { drama: true } : {}) });
 
 export const SONGS: Song[] = [
   house("leave-am", "Leave Am", 169, 74, [
@@ -58,10 +61,11 @@ export const SONGS: Song[] = [
     "Onye Ose Photo! The Igbo vibe for that song, e dey make me dance.",
   ]),
   house("onye-ose-photo-1st", "Onye Ose Photo (1st version)", 164, 128),
+  // The two instrumentals (no voice) are offered as NotesDrama background music.
   house("highlife-beats-1", "Highlife Beats 1", 96, 11, [
     "These highlife beats remind me of my papa's old records.",
-  ]),
-  house("highlife-beats-2", "Highlife Beats 2", 34, 0),
+  ], true),
+  house("highlife-beats-2", "Highlife Beats 2", 34, 0, undefined, true),
 ];
 
 // House songs only (the ones that are always there, with no network). For artist songs as well, ask the server (lib/sounds-client.ts).
@@ -72,13 +76,14 @@ export const soundPath = (id: string) => `/sounds/${encodeURIComponent(id)}`;
 export const isSoundIdShape = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(v);
 
 // Where a song is played, for the counts and the artist's analytics.
-export const SOUND_SOURCES = ["media", "moment", "live", "life"] as const;
+export const SOUND_SOURCES = ["media", "moment", "live", "life", "drama"] as const;
 export type SoundSource = (typeof SOUND_SOURCES)[number];
-export const SOUND_SOURCE_LABEL: Record<SoundSource, string> = { media: "Media posts", moment: "Moments", live: "Lives", life: "Notes Life" };
+export const SOUND_SOURCE_LABEL: Record<SoundSource, string> = { media: "Media posts", moment: "Moments", live: "Lives", life: "Notes Life", drama: "NotesDrama" };
 // What counts as one play: a member's first view of a post or a moment with the song, everyone listening when a host starts it in a
-// live, and a player hearing it at the hotel (once a day per song).
+// live, a player hearing it at the hotel (once a day per song), and a member listening to a NotesDrama series that uses it as background
+// music (once a day per song).
 export type PlayCounts = Record<SoundSource, number> & { total: number };
-export const emptyPlays = (): PlayCounts => ({ media: 0, moment: 0, live: 0, life: 0, total: 0 });
+export const emptyPlays = (): PlayCounts => ({ media: 0, moment: 0, live: 0, life: 0, drama: 0, total: 0 });
 
 // Artist songs: uploads and checks.
 export const SOUND_MAX_BYTES = 15 * 1024 * 1024; // an MP3 up to 15 MB (about 15 minutes at 128 kbps)

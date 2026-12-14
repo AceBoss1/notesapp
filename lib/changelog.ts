@@ -11,11 +11,26 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.233.0",
+    version: "v0.234.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
       { kind: "added", text: "NotesCube shows how far along your video is while it's being processed, like \"Processing 45%\", with a bar, and about how many minutes are left once it can tell. The studio's list shows the percentage too." },
+    ],
+  },
+  {
+    version: "v0.233.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesDrama: every episode in the series editor has a Paste full episode box. Paste the episode as you wrote it, story or script, and every scene is laid out word for word in that episode, with new speakers added to your characters. Press Save to keep it." },
+      { kind: "added", text: "NotesDrama: each episode shows a scene breakdown with where each scene happens, who speaks and about how long it takes to listen to. Move a scene up, down or to another number, jump to it to edit it, or add a new scene after any scene." },
+      { kind: "added", text: "NotesDrama sound effects where the story calls for them: a motorbike, a car driving off or parking, a plane taking off, a door or gate closing, lightning and thunder, applause, footsteps and more, each played as the sentence that mentions it is read." },
+      { kind: "added", text: "NotesDrama background music: pick a song from NotesApp Sounds (Highlife Beats 1 and 2 to start) and the part of it that loops softly under the voices. The song and its artist are credited at the end of the series, and listens count towards the artist's plays and royalty." },
+      { kind: "added", text: "Artists on NotesApp Sounds can let NotesDrama writers use their songs as background music, with a tick on the song in Your sounds." },
+      { kind: "added", text: "More NotesDrama sound effects: police siren, gunshot, glass breaking, generator, rain, storm wind, fire, crying, market crowd, danfo, keke, church bell, call to prayer, slap and wedding drums. They play only when the story tells it, not when a character just mentions the word." },
+      { kind: "added", text: "NotesDrama scenes set between 4 and 6:30 in the morning, or at dawn or first light, start with a cock crowing." },
+      { kind: "added", text: "15 more NotesDrama scene themes, picked from each scene automatically or chosen by the writer per scene: busy market, Lagos traffic, party and owambe, church, mosque, hospital, office and police station, court and Senate, airport, restaurant and lounge, village, storm, generator night, boat and creek, and kitchen. A theme now carries on until the scene moves somewhere new." },
     ],
   },
   {
