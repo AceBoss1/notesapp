@@ -233,7 +233,7 @@ const claimsOf = async (customToken: string) => {
 
   // ── Sign-in methods and unlinking ──
   const mc = await methodsOf(db, carol.uid, deps);
-  assert.deepEqual({ ...mc, linkedinAvailable: undefined }, { password: true, google: true, linkedin: false, passkeys: 0, googleEmail: "ca•••@x.test", linkedinName: "", linkedinAvailable: undefined });
+  assert.deepEqual({ ...mc, linkedinAvailable: undefined }, { password: true, google: true, linkedin: false, passkeys: 0, googleEmail: "ca•••@x.test", linkedinName: "", linkedinOnProfile: false, linkedinAvailable: undefined });
   await unlinkMethod(db, carol.uid, "google", deps);
   assert.deepEqual((await auth.getUser(carol.uid)).providerData.map((p) => p.providerId), ["password"]);
   assert.equal((await db.doc(`authLinks/${linkId("google", "g-carol")}`).get()).exists, false);

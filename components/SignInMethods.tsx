@@ -75,6 +75,12 @@ export default function SignInMethods({ user }: { user: User }) {
             m.linkedin ? <span className="flex items-center gap-2">{on("Linked")}{unlinkBtn("linkedin", "LinkedIn")}</span> : linkBtn("linkedin", "LinkedIn", () => { setBusy("linkedin"); setMsg(null); startLinkedIn("link", user).catch((e) => { setBusy(""); setMsg({ ok: false, text: e.message }); }); }))}
         </ul>
       )}
+      {m?.linkedin && !m.linkedinOnProfile && (
+        <p className="mt-3 rounded border border-rule bg-card p-3 text-sm text-ink">
+          LinkedIn doesn&apos;t share your profile link with us. To show it on your profile, add it under links in{" "}
+          <a href="/profile/edit" className="font-semibold text-crimson underline">Edit profile</a>. Anyone can see it there.
+        </p>
+      )}
       {msg && <p className={`mt-3 text-sm ${msg.ok ? "text-green-700" : "text-red-700"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
     </div>
   );
