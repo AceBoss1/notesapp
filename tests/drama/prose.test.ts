@@ -1,0 +1,146 @@
+// NotesDrama: a finished story written as prose (lib/drama-prose.ts), and voices (lib/drama-voice.ts). The owner pasted a whole episode
+// on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
+import assert from "node:assert/strict";
+import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
+import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, parseScript, storyChars, type DramaStory } from "../../lib/drama";
+import { bedFor, cuesFor, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
+
+const STORY = `Episode 3: The Market Letter
+
+Ojota Market, Lagos. Morning.
+
+Tolu Bakare pushed through the crowd with a basket on her head. The traders were already shouting their prices, and a danfo horn blared behind her.
+
+"Tolu! Where have you been?" her mother called from the pepper stall.
+
+"Mama, the bus was late," Tolu said. She set the basket down and wiped her face.
+
+Mrs Funke Bakare frowned. "Every day the bus is late. Every single day."
+
+"It is true this time," she said quietly.
+
+Kunle Adeyemi walked up holding an envelope. He looked at Tolu and smiled.
+
+"This came for you," Kunle said. "From the university."
+
+Tolu stared at the letter. Her hands were shaking.
+
+"Open it," Kunle whispered.
+
+"I can't," Tolu said. "What if they said no?"
+
+Her mother wiped her hands on her wrapper. "Give it to me." She tore it open and read it twice.
+
+"Well?" Tolu asked.
+
+Mrs Bakare's eyes filled with tears. "My daughter is going to read Law."
+
+Hook: But the letter was addressed to someone else.`;
+
+// It reads as prose, and as a story (not an idea)
+assert.ok(looksLikeProse(STORY)); assert.ok(looksLikeStory(STORY)); assert.ok(!looksLikeStory("A nurse finds a diary on a bus."));
+assert.ok(!looksLikeProse("Episode 1: X\nScene: Lagos\nADA: Hello\nHook: Bye"));
+
+// Laid out: one episode, every speech kept with its speaker, the telling as what we see, nothing lost
+const p = parseProse(STORY);
+assert.equal(p.episodes.length, 1);
+assert.equal(p.episodes[0].title, "The Market Letter");
+assert.equal(p.episodes[0].hook, "But the letter was addressed to someone else.");
+const all = p.episodes[0].scenes.flatMap((s) => s.lines);
+const said = (t: string) => all.find((l) => l.text.includes(t));
+assert.equal(said("Where have you been?")?.who, "Mrs Funke Bakare"); // "her mother called" → the mother in the cast
+assert.equal(said("the bus was late")?.who, "Tolu Bakare");
+assert.equal(said("Every single day")?.who, "Mrs Funke Bakare");
+assert.equal(said("This came for you")?.who, "Kunle Adeyemi");
+assert.equal(said("Open it")?.who, "Kunle Adeyemi");
+assert.equal(said("Open it")?.tag, "Kunle whispered.");
+assert.equal(said("What if they said no?")?.who, "Tolu Bakare");
+assert.equal(said("read Law")?.who, "Mrs Funke Bakare");
+assert.equal(p.episodes[0].scenes[0].setting, "Ojota Market, Lagos. Morning.");
+const words = (t: string) => t.replace(/["“”]/g, " ").split(/\s+/).filter(Boolean);
+const kept = new Set(p.episodes.flatMap((e) => [e.title, e.hook, ...e.scenes.flatMap((s) => [s.setting, s.action, ...s.lines.flatMap((l) => [l.text, l.tag ?? ""])])]).flatMap(words));
+const lost = words(STORY.replace(/^Episode 3:|^Hook:/gm, "")).filter((w) => !kept.has(w));
+assert.deepEqual(lost, []);
+// Cast: names, sex and age from the story
+const cast = p.characters;
+assert.equal(cast.find((c) => c.name === "Tolu Bakare")?.gender, "female");
+assert.equal(cast.find((c) => c.name === "Kunle Adeyemi")?.gender, "male");
+assert.equal(cast.find((c) => c.name === "Mrs Funke Bakare")?.age, "old");
+
+// Through parseScript (what "My finished story" uses): the same, with voices on the cast and the telling read by the Narrator
+const story = parseScript(STORY, emptyStory());
+assert.equal(story.episodes.length, 1);
+assert.ok(story.episodes[0].scenes.length >= 4);
+assert.equal(story.characters.find((c) => c.name === "Kunle Adeyemi")?.voice, "male");
+assert.equal(story.characters.find((c) => c.name === "Mrs Funke Bakare")?.age, "old");
+assert.ok(storyChars(story) >= 0.9 * STORY.replace(/\s/g, "").length);
+
+// A long story is never cut by the old small limits: 60 paragraphs of speech make many panels, all kept
+const long = Array.from({ length: 60 }, (_, i) => `"Line number ${i} is here, and it matters," Ada said. She looked at Tunde Okafor for a long time before going on.`).join("\n\n");
+const ls = parseScript(`Episode 1: Long\n\nLagos. Night.\n\n${long}`, emptyStory());
+const lines = ls.episodes[0].scenes.flatMap((s) => s.lines.map((l) => l.text)).join(" ");
+for (let i = 0; i < 60; i++) assert.ok(lines.includes(`Line number ${i} is here`), `line ${i} kept`);
+assert.ok(ls.episodes[0].scenes.length <= DRAMA_LIMITS.scenes);
+assert.ok(ls.episodes[0].scenes.every((s) => s.lines.length <= DRAMA_LIMITS.lines));
+
+// New story fields survive cleaning: tags, voice and age, sayings, uploaded-picture flag, a picked sound (and only a known one)
+const cleaned = cleanStory({
+  characters: [{ name: "Ada", voice: "female", age: "young" }, { name: "Bo", voice: "robot", age: 9 }],
+  sayings: [{ word: "Chiamaka", say: "chee-ah-mah-kah" }, { word: "", say: "x" }],
+  episodes: [{ scenes: [{ action: "x", image: "https://media.example/a.jpg", imageMine: true, sound: "rain", lines: [{ who: "Ada", text: "Hi", tag: "Ada whispered" }] }, { action: "y", imageMine: true, sound: "lasers" }] }],
+});
+assert.deepEqual(cleaned.characters[0], { name: "Ada", role: "", look: "", voice: "female", age: "young" });
+assert.equal(cleaned.characters[1].voice, undefined); assert.equal(cleaned.characters[1].age, undefined);
+assert.deepEqual(cleaned.sayings, [{ word: "Chiamaka", say: "chee-ah-mah-kah" }]);
+assert.equal(cleaned.episodes[0].scenes[0].imageMine, true); assert.equal(cleaned.episodes[0].scenes[0].sound, "rain");
+assert.equal(cleaned.episodes[0].scenes[0].lines[0].tag, "Ada whispered");
+assert.equal(cleaned.episodes[0].scenes[1].imageMine, undefined); // no picture, no flag
+assert.equal(cleaned.episodes[0].scenes[1].sound, undefined);
+
+// Nana's polish never shortens a long scene, and keeps the creator's voices
+const longScene: DramaStory = { ...emptyStory(), characters: [{ name: "Ada", role: "", look: "", voice: "female", age: "old" }], episodes: [{ title: "", hook: "", scenes: [{ setting: "", action: "", lines: Array.from({ length: 12 }, (_, i) => ({ who: "Ada", text: `L${i}` })) }, { setting: "", action: "", lines: [{ who: "Ada", text: "a" }, { who: "Ada", text: "b" }] }] }] };
+const nanaPolish: DramaStory = { ...emptyStory(), characters: [{ name: "Ada", role: "lead", look: "" }], episodes: [{ title: "T", hook: "H", scenes: [{ setting: "", action: "", lines: [{ who: "Ada", text: "P0" }] }, { setting: "", action: "", lines: [{ who: "Ada", text: "A" }, { who: "Ada", text: "B" }] }] }] };
+const polished = mergeStory("polish", longScene, nanaPolish);
+assert.equal(polished.episodes[0].scenes[0].lines.length, 12); // Nana saw 10 lines: hers don't replace 12
+assert.deepEqual(polished.episodes[0].scenes[1].lines.map((l) => l.text), ["A", "B"]);
+const outlined = mergeStory("outline", { ...longScene, episodes: [...longScene.episodes, { title: "Two", hook: "", scenes: [] }] }, nanaPolish);
+assert.equal(outlined.characters[0].voice, "female"); assert.equal(outlined.characters[0].age, "old");
+assert.equal(outlined.episodes.length, 2); assert.equal(outlined.episodes[1].title, "Two");
+
+// ── Voices ──
+// African words said right: tone marks off, known words respelled, the creator's own list first
+assert.equal(sayable("Ọmọ mi, wahala dey!"), "aw-maw mee, wah-hah-lah deh!");
+assert.equal(sayable("Chiamaka came home."), "chee-ah-mah-kah came home.");
+assert.equal(sayable("Chiamaka came home.", [{ word: "Chiamaka", say: "Chee-AH-mah-ka" }]), "Chee-AH-mah-ka came home.");
+assert.equal(sayable("Ẹ̀gbọ́n"), "Egbon");
+assert.equal(sayable("The oga's sister"), "The aw-gah's sister");
+assert.equal(sayable("Gold is good"), "Gold is good"); // no word inside a word
+// Who reads: the creator's choice, then a guess from the name; age moves pitch; feeling from the tag and punctuation
+const team = [{ name: "Tolu Bakare", role: "", look: "", voice: "female" as const, age: "young" as const }, { name: "Baba Sule", role: "", look: "" }];
+const t = planLine({ who: "Tolu", text: "Hello." }, team);
+assert.equal(t.voice, "female"); assert.equal(t.age, "young"); assert.ok(t.pitch > 1);
+const b = planLine({ who: "Baba Sule", text: "Sit down." }, team);
+assert.equal(b.voice, "male"); assert.equal(b.age, "old"); assert.ok(b.pitch < 1 && b.rate < 1);
+assert.equal(planLine({ who: "Narrator", text: "She waits." }, team).voice, "narrator");
+assert.deepEqual(guessVoice("Mama Ngozi"), { voice: "female", age: "old" });
+assert.deepEqual(guessVoice("The conductor"), { voice: "male", age: "adult" });
+assert.ok(feeling({ text: "Open it", tag: "Kunle whispered" }).volume < 1);
+assert.ok(feeling({ text: "Get out!", tag: "she shouted" }).rate > 0);
+// The device's voices: Nigerian English first, by sex; with none of that sex, pitch is moved instead
+const ranked = rankVoices([{ name: "Google US English", lang: "en-US" }, { name: "Microsoft Ezinne Online (Natural) - English (Nigeria)", lang: "en-NG" }, { name: "Microsoft Abeo Online (Natural) - English (Nigeria)", lang: "en-NG" }, { name: "Daniel", lang: "en-GB" }]);
+assert.equal(ranked.female[0].name.includes("Ezinne"), true); assert.equal(ranked.male[0].name.includes("Abeo"), true);
+assert.equal(pickVoice(t, ranked).voice?.name.includes("Ezinne"), true);
+const onlyMen = rankVoices([{ name: "Daniel", lang: "en-GB" }]);
+assert.ok(pickVoice(t, onlyMen).pitchShift > 0);
+// A panel's script: what we see by the narrator, then each line with its speaker; and how long it takes (for the moving picture)
+const parts = panelScript({ setting: "Yaba, night", action: "Rain falls.", lines: [{ who: "Tolu Bakare", text: "Abeg come." }] }, team);
+assert.deepEqual(parts.map((x) => [x.plan.voice, x.text]), [["narrator", "yah-bah, night"], ["narrator", "Rain falls."], ["female", "ah-beg come."]]);
+assert.ok(readSeconds(parts) >= 5);
+// Sounds under a scene
+assert.equal(bedFor("Inside a danfo on Third Mainland Bridge"), "bus");
+assert.equal(bedFor("University of Lagos auditorium"), "crowd");
+assert.equal(bedFor("Lagoon front, Akoka"), "water");
+assert.equal(bedFor("Her room", "Rain hammered the roof."), "rain");
+assert.deepEqual(cuesFor("A horn blared. Someone knocked. The camera flashed."), ["horn", "knock", "camera"]);
+assert.equal(moodOf("She cried alone."), "sad");
+console.log("DRAMA PROSE OK");

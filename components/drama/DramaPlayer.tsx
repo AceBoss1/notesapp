@@ -4,7 +4,9 @@ import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_LANGUAGES, type DramaSeries } from "@/lib/drama";
+import { DRAMA_LANGUAGES, type DramaScene, type DramaSeries } from "@/lib/drama";
+import { panelScript, readSeconds } from "@/lib/drama-voice";
+import { DramaAudio } from "./dramaAudio";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
@@ -15,7 +17,10 @@ const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
 
 // Watching a series: one full-height panel per scene, swiped up like Shorts, with the lines as captions. An episode ends on its hook
-// (the cliffhanger) before the next one starts. Voices and translations come later (docs/NOTES_DRAMA.md).
+// (the cliffhanger) before the next one starts. Listen mode (owner, 14 Dec 2026) reads each panel aloud with a voice per speaker and
+// sounds under it, while the panel's picture slowly zooms or pans for as long as it is read, then moves on to the next panel by itself.
+type Panel = { kind: "video" | "scene" | "hook"; ep: number; sc?: number };
+const MOVES = ["in", "left", "right", "out"] as const;
 export default function DramaPlayer({ id }: { id: string }) {
   const href = useDramaHref();
   const user = useAuthUser();
@@ -27,6 +32,10 @@ export default function DramaPlayer({ id }: { id: string }) {
   const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(new Set<string>());
+  const [current, setCurrent] = useState(-1); // the panel in view
+  const [listening, setListening] = useState(false);
+  const [said, setSaid] = useState<{ panel: number; line: number | null } | null>(null);
+  const audio = useRef<DramaAudio | null>(null);
   // What this viewer has watched: from the server when signed in, from this browser for a guest.
   const guestKey = `notesdrama-progress:${id}`;
   useEffect(() => {
@@ -60,6 +69,62 @@ export default function DramaPlayer({ id }: { id: string }) {
     root.querySelectorAll("[data-ep],[data-end]").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [w, report]);
+  // Which panel is on screen (for Listen mode and the moving picture).
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root || !w) return;
+    const io = new IntersectionObserver((entries) => {
+      for (const en of entries) if (en.isIntersecting) setCurrent(Number((en.target as HTMLElement).dataset.panel));
+    }, { root, threshold: 0.6 });
+    root.querySelectorAll("[data-panel]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [w]);
+  const panels: Panel[] = [];
+  if (w) {
+    const fl = w.access.findIndex((a) => a.state !== "open");
+    (fl < 0 ? w.series.episodes : w.series.episodes.slice(0, fl)).forEach((ep, i) => {
+      if (ep.video) panels.push({ kind: "video", ep: i });
+      else ep.scenes.forEach((_, j) => panels.push({ kind: "scene", ep: i, sc: j }));
+      if (ep.hook) panels.push({ kind: "hook", ep: i });
+    });
+  }
+  const panelKey = panels.map((p) => `${p.kind}${p.ep}.${p.sc ?? ""}`).join(",");
+  // Listen mode: read the panel in view, then scroll on to the next one, which starts it reading in turn.
+  useEffect(() => {
+    const a = audio.current;
+    if (!a || !w) return;
+    if (!listening || adFor !== null) { a.stop(); setSaid(null); return; }
+    const p = panels[current];
+    if (!p) { a.stop(); return; }
+    const ep = w.series.episodes[p.ep];
+    const sc = p.kind === "scene" ? ep.scenes[p.sc!] : null;
+    if (p.kind === "video" || sc?.video) { a.hush(); return; } // a video has its own sound; swipe on when it ends
+    const scene: DramaScene = sc ?? { setting: "", action: `End of episode ${p.ep + 1}. ${ep.hook}`, lines: [] };
+    const panel = current;
+    a.play(panelScript(scene, w.series.characters, w.series.sayings), scene,
+      (line) => setSaid({ panel, line }),
+      () => {
+        const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
+        if (next) next.scrollIntoView({ behavior: "smooth" });
+        else setListening(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listening, current, adFor, w, panelKey]);
+  useEffect(() => () => audio.current?.stop(), []);
+  useEffect(() => {
+    const off = () => { if (document.hidden) setListening(false); };
+    document.addEventListener("visibilitychange", off);
+    return () => document.removeEventListener("visibilitychange", off);
+  }, []);
+  // Must run inside the tap: phones only allow sound that a tap started.
+  const listen = (on: boolean, from?: number) => {
+    if (on) {
+      audio.current ??= new DramaAudio();
+      audio.current.start();
+      if (from !== undefined) scroller.current?.querySelector(`[data-panel="${from}"]`)?.scrollIntoView({ behavior: "smooth" });
+    } else audio.current?.stop();
+    setListening(on);
+  };
   const goTo = (ep: number) => {
     setSheet(false);
     const el = scroller.current?.querySelector(`[data-ep="${ep}"]`) ?? scroller.current?.querySelector("[data-locked]");
@@ -76,6 +141,8 @@ export default function DramaPlayer({ id }: { id: string }) {
   if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;
   const { series, access, parts, mine } = w;
   const speakers = new Set(series.characters.map((c) => c.name));
+  const panelAt = (kind: Panel["kind"], ep: number, sc?: number) => panels.findIndex((p) => p.kind === kind && p.ep === ep && p.sc === sc);
+  const active = (k: number) => (k === current ? { "data-active": "" } : {});
   const firstLocked = access.findIndex((a) => a.state !== "open");
   const shown = firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked);
   const adDone = async (ep: number) => {
@@ -140,38 +207,54 @@ export default function DramaPlayer({ id }: { id: string }) {
               {mine && <Link href={href(`/drama/studio/${series.id}/analytics`)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Analytics</Link>}
             </div>
             {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+            {panels.length > 0 && <button type="button" onClick={() => listen(true, 0)} data-listen-start className="mt-4 rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm font-semibold text-[#e8cf8a]">🔊 Watch with voices</button>}
             <p className="mt-6 animate-pulse text-sm text-white/60">Swipe up to watch ↑</p>
           </div>
         </section>
         {shown.map((ep, i) => [
           ep.video ? (
-            <section key={`${i}-video`} data-ep={i} {...(ep.hook ? {} : { "data-end": i })} className="relative h-full snap-start bg-black">
+            <section key={`${i}-video`} data-ep={i} data-panel={panelAt("video", i)} {...(ep.hook ? {} : { "data-end": i })} className="relative h-full snap-start bg-black">
               <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
                 allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
             </section>
           ) : null,
-          ...(ep.video ? [] : ep.scenes).map((sc, j) => (
-            <section key={`${i}-${j}`} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className="relative flex h-full snap-start flex-col justify-end overflow-hidden">
-              {sc.image
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={sc.image} alt={sc.setting} className="absolute inset-0 h-full w-full object-cover" />
-                : <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#5a1010,#0b0505_70%)]" />}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
+          ...(ep.video ? [] : ep.scenes).map((sc, j) => {
+            const k = panelAt("scene", i, j);
+            const secs = Math.round(readSeconds(panelScript(sc, series.characters, series.sayings)));
+            const move = `kb kb-${MOVES[(i * 7 + j) % MOVES.length]}`;
+            return (
+            <section key={`${i}-${j}`} data-panel={k} {...active(k)} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className="relative flex h-full snap-start flex-col justify-end overflow-hidden">
+              {/* The picture moves slowly (zoom in or out, pan left or right) for as long as the panel takes to read. */}
+              {sc.video
+                ? <iframe src={`${streamPlayer(sc.video)}?preload=true&loop=false`} title={sc.setting || `Episode ${i + 1}, scene ${j + 1}`}
+                    allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
+                : <div className="kb-fade absolute inset-0 overflow-hidden">
+                    {sc.image
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={sc.image} alt={sc.setting} className={`absolute inset-0 h-full w-full object-cover ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />
+                      : <div className={`absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#5a1010,#0b0505_70%)] ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />}
+                  </div>}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""} · {j + 1}/{ep.scenes.length}</p>
-              <div className="relative space-y-2 p-5 pb-8">
+              <div className={`relative space-y-2 p-5 pb-8 ${sc.video ? "pointer-events-none" : ""}`}>
                 {sc.setting && <p className="text-xs uppercase tracking-wider text-[#d8b45a]">{sc.setting}</p>}
                 {sc.action && <p className="text-sm italic text-white/75">{sc.action}</p>}
-                {sc.lines.map((l, k) => (
-                  <p key={k} className="text-base text-white drop-shadow">
-                    {l.who && <span className={speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70"}>{l.who}: </span>}{l.text}
-                  </p>
-                ))}
+                {sc.lines.map((l, n) => {
+                  const now = listening && said?.panel === k && said.line === n;
+                  const told = !l.who || l.who === "Narrator";
+                  return (
+                    <p key={n} data-speaking={now || undefined} className={`rounded-lg drop-shadow transition-colors ${told ? "text-[15px] italic text-white/80" : "text-base text-white"} ${now ? "bg-black/55 px-2 py-0.5 ring-1 ring-[#d8b45a]/60" : ""}`}>
+                      {!told && <span className={speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70"}>{l.who}{l.tag ? <span className="font-normal italic text-white/50"> ({l.tag})</span> : null}: </span>}{l.text}
+                    </p>
+                  );
+                })}
               </div>
             </section>
-          )),
+            );
+          }),
           ep.hook ? (
-            <section key={`${i}-hook`} data-end={i} {...(ep.video || ep.scenes.length ? {} : { "data-ep": i })} className="flex h-full snap-start flex-col items-center justify-center bg-black p-8 text-center">
+            <section key={`${i}-hook`} data-end={i} data-panel={panelAt("hook", i)} {...(ep.video || ep.scenes.length ? {} : { "data-ep": i })} className="flex h-full snap-start flex-col items-center justify-center bg-black p-8 text-center">
               <p className="text-xs uppercase tracking-widest text-[#d8b45a]">End of episode {i + 1}</p>
               <p className="mt-4 text-2xl font-semibold text-white">{ep.hook}</p>
               {i + 1 < series.episodes.length && <p className="mt-6 text-sm text-white/60">Episode {i + 2} next ↑</p>}
@@ -191,7 +274,11 @@ export default function DramaPlayer({ id }: { id: string }) {
         </section>}
       </div>
       {adFor !== null && <AdBreak onDone={() => adDone(adFor)} onClose={() => setAdFor(null)} />}
-      <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="absolute right-14 top-3 z-10 grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
+      <div className="absolute right-14 top-3 z-10 flex gap-2">
+        {panels.length > 0 && <button type="button" onClick={() => listen(!listening)} aria-pressed={listening} aria-label={listening ? "Stop voices" : "Listen with voices"} data-listen-button
+          className={`grid h-9 place-items-center rounded-full px-3 text-sm ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "🔊 On" : "🔈 Listen"}</button>}
+        <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
+      </div>
       {sheet && <EpisodeSheet w={w} progress={progress} signedIn={!!user} firstLocked={firstLocked} onClose={() => setSheet(false)} onGo={goTo}
         onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} />}
     </Shell>
@@ -275,6 +362,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   <div className="fixed inset-0 z-[100] bg-black">
     <div className="relative mx-auto h-full max-w-md">
       {children}
+      {/* The NotesDrama mark, see-through, in the middle of every panel and over videos (owner, 14 Dec 2026). It never takes a tap. */}
+      <div aria-hidden data-watermark className="pointer-events-none absolute inset-0 z-[5] grid select-none place-items-center">
+        <span className="-rotate-12 text-4xl font-black tracking-[0.2em] text-white/[0.14] [text-shadow:0_1px_2px_rgba(0,0,0,0.25)]">NotesDrama</span>
+      </div>
       <Link href={href("/drama")} aria-label="Close" className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg text-white">×</Link>
     </div>
   </div>

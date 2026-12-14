@@ -10,9 +10,9 @@ import {
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
 import {
-  DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
+  DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
-  type DramaAssist, type DramaCard, type DramaListCard, type DramaSeries, type DramaStory,
+  type DramaAssist, type DramaCard, type DramaListCard, type DramaSeries, type DramaStory, storyChars, storyBytes,
 } from "./drama";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
@@ -42,7 +42,7 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
   return {
     ...story, id, ownerUid: String(d.ownerUid ?? ""), ownerName: String(d.ownerName ?? ""), idea: String(d.idea ?? ""),
     assist: isAssist(d.assist) ? d.assist : "full", status: d.status === "published" ? "published" : "draft", source: isSource(d.source) ? d.source : "idea",
-    cover: typeof d.cover === "string" ? d.cover : undefined, createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
+    cover: typeof d.cover === "string" ? d.cover : undefined, ...(d.coverMine === true && typeof d.cover === "string" ? { coverMine: true } : {}), createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
     publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0, prices: cleanPrices(d.prices),
     ...(d.nanaAssisted === true ? { nanaAssisted: true } : {}), ...(typeof d.nanaRuleAcceptedAt === "string" ? { nanaRuleAcceptedAt: d.nanaRuleAcceptedAt } : {}),
   };
@@ -144,6 +144,9 @@ export type CreateInput = { idea?: unknown; genre?: unknown; language?: unknown;
 //   video: finished episodes, uploaded one by one in the editor (videoStart / videoDone); Nana isn't needed.
 export async function createSeries(db: Firestore, user: DramaUser, input: CreateInput, deps: NanaDeps = realDeps()): Promise<{ series: DramaSeries; notice?: string }> {
   const source = isSource(input.source) ? input.source : "idea";
+  // A whole story pasted as an idea used to be cut to the idea's length and lost (owner, 14 Dec 2026). Never cut it: say where it goes.
+  if (source === "idea" && typeof input.idea === "string" && input.idea.trim().length > DRAMA_LIMITS.idea)
+    throw new DramaError(413, `An idea can be up to ${DRAMA_LIMITS.idea.toLocaleString("en")} characters. For a whole episode or story, use "My finished story" so every word is kept.`);
   const idea = clean(input.idea, DRAMA_LIMITS.idea);
   const script = typeof input.script === "string" ? input.script.slice(0, DRAMA_SCRIPT_MAX + 1) : "";
   let assist: DramaAssist = isAssist(input.assist) ? input.assist : source === "idea" ? "full" : "none";
@@ -161,7 +164,14 @@ export async function createSeries(db: Firestore, user: DramaUser, input: Create
   let story = emptyStory(isGenre(input.genre) ? input.genre : "family", isLanguage(input.language) ? input.language : "en");
   const title = clean(input.title, DRAMA_LIMITS.title);
   if (title) story.title = title;
-  if (source === "story") story = parseScript(script, story);
+  if (source === "story") {
+    story = parseScript(script, story);
+    // Owner, 14 Dec 2026: a pasted episode "only took 4 scenes and trashed the rest". Nothing the creator wrote is ever cut quietly:
+    // if the laid-out story holds noticeably less than they pasted, say so instead of saving part of it.
+    const kept = storyChars(story), given = script.replace(/\s+/g, "").length;
+    if (given > 0 && kept < given * 0.9) throw new DramaError(413, "That story is longer than one series can hold laid out. Start each episode with a line like \"Episode 2: Title\" (up to 12 episodes, about 150 panels each), or paste the first episodes and add the rest later.");
+  }
+  if (storyBytes(story) > DRAMA_DOC_MAX) throw new DramaError(413, "That's more than one series can hold. Paste the first episodes now and start a second series (Part 2) for the rest.");
   if (source === "video") story.episodes = Array.from({ length: want }, (_, i) => ({ title: `Episode ${i + 1}`, hook: "", scenes: [] }));
   const series: DramaSeries = {
     ...story, id: ref.id, ownerUid: user.uid, ownerName: user.name, idea: source === "story" ? clean(script, DRAMA_LIMITS.idea) : idea, assist, source, status: "draft", createdAt: now, updatedAt: now, views: 0,
@@ -179,22 +189,51 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
   const s = await mine(db, uid, id);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const story = cleanStory(r, s);
-  // Pictures and videos come only from the server: a scene keeps the picture it had at the same place, an episode its video, never an
-  // address the page sent.
-  story.episodes.forEach((e, i) => { if (s.episodes[i]?.video && e.video === s.episodes[i].video) return; delete e.video; });
-  story.episodes.forEach((e, i) => e.scenes.forEach((sc, j) => {
-    const old = s.episodes[i]?.scenes[j];
-    if (old?.image && sc.image === old.image) return;
-    delete sc.image;
-  }));
+  // Pictures and videos come only from the server: a scene or episode may keep (or move with) one the series already had, never an
+  // address or video id the page made up. Moving panels about keeps their pictures; a picture or video dropped here is gone from the
+  // series (removeMedia also deletes the file).
+  const had = mediaOf(s);
+  story.episodes.forEach((e) => {
+    if (e.video && !had.videos.has(e.video)) delete e.video;
+    e.scenes.forEach((sc) => {
+      if (sc.image && !had.images.has(sc.image)) delete sc.image;
+      if (!sc.image || !had.mine.has(sc.image)) delete sc.imageMine; else sc.imageMine = true;
+      if (sc.video && !had.videos.has(sc.video)) delete sc.video;
+    });
+  });
+  if (storyBytes(story) > DRAMA_DOC_MAX) throw new DramaError(413, "That's more than one series can hold. Move the later episodes into a second series (Part 2).");
   const assist = isAssist(r.assist) ? r.assist : s.assist;
   const prices = r.prices !== undefined ? cleanPrices(r.prices) : s.prices ?? cleanPrices(null);
   const updatedAt = now.toISOString();
-  const cover = s.cover && story.episodes.some((e) => e.scenes.some((sc) => sc.image === s.cover)) ? s.cover : firstPicture(story);
-  await db.collection(COL).doc(id).set({ ...story, assist, prices, updatedAt, cover: cover ?? FieldValue.delete() }, { merge: true });
-  return { ...s, ...story, assist, prices, updatedAt, cover };
+  const cover = coverFor(story, s);
+  const coverMine = !!(s.coverMine && cover === s.cover);
+  await db.collection(COL).doc(id).set({ ...story, assist, prices, updatedAt, cover: cover ?? FieldValue.delete(), coverMine: coverMine || FieldValue.delete() }, { merge: true });
+  return { ...s, ...story, assist, prices, updatedAt, cover, coverMine: coverMine || undefined };
 }
 const firstPicture = (s: DramaStory) => s.episodes.flatMap((e) => e.scenes).find((sc) => sc.image)?.image;
+// Every picture and video a series holds, and which pictures the creator uploaded.
+function mediaOf(s: DramaStory & { cover?: string }): { images: Set<string>; mine: Set<string>; videos: Set<string> } {
+  const images = new Set<string>(), mine = new Set<string>(), videos = new Set<string>();
+  for (const e of s.episodes) {
+    if (e.video) videos.add(e.video);
+    for (const sc of e.scenes) {
+      if (sc.image) { images.add(sc.image); if (sc.imageMine) mine.add(sc.image); }
+      if (sc.video) videos.add(sc.video);
+    }
+  }
+  return { images, mine, videos };
+}
+// The cover: the creator's own upload while they keep it; else the old cover if it's still one of the series' pictures or episode
+// videos; else the first picture, else the first episode video's frame.
+function coverFor(story: DramaStory, old: DramaSeries): string | undefined {
+  if (old.coverMine && old.cover) return old.cover;
+  const now = mediaOf(story);
+  const posters = new Map([...now.videos].map((v) => [streamPosterUrl(v), v]));
+  if (old.cover && (now.images.has(old.cover) || posters.has(old.cover))) return old.cover;
+  const firstVideo = story.episodes.find((e) => e.video)?.video;
+  return firstPicture(story) ?? (firstVideo ? streamPosterUrl(firstVideo) : undefined);
+}
+const streamPosterUrl = (uid: string) => `https://videodelivery.net/${encodeURIComponent(uid)}/thumbnails/thumbnail.jpg?time=1s&height=640`; // lib/media-rules.ts streamPoster
 
 // Nana develops the series at the chosen level and the result is saved. `episodes`: how many to aim for (the draft's count, else 5).
 // `agreed`: the creator ticked the NotesDrama story rule (NANA_STORY_RULE) with this request; needed once per series.
@@ -285,9 +324,13 @@ export async function drawScene(db: Firestore, uid: string, id: string, ep: unkn
   if (!bytes) throw new DramaError(502, "The picture couldn't be made just now. Please try again in a moment.");
   if (bytes[0] === 0x89) type = "image/png"; else if (bytes[0] === 0xff) type = "image/jpeg"; else if (bytes.slice(8, 12).toString() === "WEBP") type = "image/webp";
   const url = await deps.store(`drama/${id}/${e}-${n}-${now.getTime()}.${type.split("/")[1].replace("jpeg", "jpg")}`, bytes, type);
-  const episodes = s.episodes.map((x, i) => (i !== e ? x : { ...x, scenes: x.scenes.map((y, j) => (j !== n ? y : { ...y, image: url, imagePrompt: prompt })) }));
+  const episodes = s.episodes.map((x, i) => (i !== e ? x : { ...x, scenes: x.scenes.map((y, j) => {
+    if (j !== n) return y;
+    const { imageMine: _m, ...rest } = y;
+    return { ...rest, image: url, imagePrompt: prompt };
+  }) }));
   const updatedAt = now.toISOString();
-  const cover = s.cover ?? url;
+  const cover = s.cover && !(s.cover === scene.image && !s.coverMine) ? s.cover : url;
   await db.collection(COL).doc(id).set({ episodes, cover, updatedAt }, { merge: true });
   await countRef.set({ uid, count: FieldValue.increment(1), lastAt: updatedAt }, { merge: true });
   return { series: { ...s, episodes, cover, updatedAt }, left: Math.max(0, DRAMA_IMAGES_PER_DAY - used - 1) };
@@ -303,18 +346,169 @@ export async function setPublished(db: Firestore, uid: string, id: string, publi
   await db.collection(COL).doc(id).set({ ...patch, updatedAt: now.toISOString() }, { merge: true });
   return { ...s, ...(patch as Partial<DramaSeries>) };
 }
-export async function deleteSeries(db: Firestore, uid: string, id: string): Promise<void> {
-  await mine(db, uid, id);
+export async function deleteSeries(db: Firestore, uid: string, id: string, deps: MediaDeps = realMediaDeps()): Promise<void> {
+  const s = await mine(db, uid, id);
   await db.collection(COL).doc(id).delete();
+  // Its pictures and videos go too (best effort: a file that can't be deleted now is only storage, never shown again).
+  const m = mediaOf(s);
+  const keys = [...m.images, ...(s.coverMine && s.cover ? [s.cover] : [])].map((u) => ownKey(id, u, deps)).filter((k): k is string => !!k);
+  await Promise.all([...new Set(keys)].map((k) => deps.remove(k).catch(() => undefined)));
+  await Promise.all([...m.videos].map((v) => deps.removeVideo(v).catch(() => undefined)));
+}
+
+// ── The creator's own pictures and videos (owner, 14 Dec 2026: "Preview cover image should allow writer to upload, even scenes should
+// have that option too. One should be able to delete uploaded image or video.") ──
+// A picture: the page asks for a one-time upload address for the cover or one scene, puts the file straight into R2 under
+// drama/<series>/, then says it's done; only then does the series point at it (imageDone checks the file is there). A scene video
+// goes to Cloudflare Stream the same way as an episode's (videoStart with a scene). removeMedia takes any of them off and deletes the file.
+export type MediaTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number } | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
+export type MediaDeps = {
+  presign: (key: string, type: string, size: number) => Promise<string>;
+  exists: (key: string) => Promise<{ size: number; type: string } | null>;
+  remove: (key: string) => Promise<void>;
+  removeVideo: (uid: string) => Promise<void>;
+  publicUrl: (key: string) => string;
+};
+export const realMediaDeps = (): MediaDeps => ({
+  presign: async (key, type, size) => {
+    if (!r2Ready()) throw new DramaError(503, "Pictures can't be uploaded here: the media storage isn't set up.");
+    const { getR2Client, R2_BUCKET } = await import("./r2");
+    const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
+    return getSignedUrl(getR2Client(), new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, ContentType: type, ContentLength: size }), { expiresIn: 300 });
+  },
+  exists: async (key) => {
+    const { getR2Client, R2_BUCKET } = await import("./r2");
+    const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
+    const h = await getR2Client().send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key })).catch(() => null);
+    return h ? { size: Number(h.ContentLength) || 0, type: String(h.ContentType ?? "") } : null;
+  },
+  remove: async (key) => { const { deleteMediaObject } = await import("./r2"); await deleteMediaObject(key); },
+  removeVideo: async (uid) => { const { deleteVideo, streamConfigured } = await import("./stream"); if (streamConfigured()) await deleteVideo(uid); },
+  publicUrl: (key) => { const base = (setting("NEXT_PUBLIC_R2_PUBLIC_URL") || "").replace(/\/$/, ""); return `${base}/${key}`; },
+});
+export const DRAMA_IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif", "image/gif": "gif" };
+export const DRAMA_IMAGE_MAX = 10 * 1024 * 1024;
+// The R2 key of one of this series' own pictures, from its address; null for anything else (never delete what isn't ours).
+function ownKey(id: string, url: string, deps: MediaDeps): string | null {
+  const prefix = deps.publicUrl(`drama/${id}/`);
+  if (!url.startsWith(prefix)) return null;
+  const rest = url.slice(prefix.length);
+  return /^[\w.-]{1,120}$/.test(rest) ? `drama/${id}/${rest}` : null;
+}
+export function readMediaTarget(raw: unknown): MediaTarget | null {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const e = Number(o.episode), n = Number(o.scene);
+  const ok = (x: number) => Number.isInteger(x) && x >= 0 && x < 1000;
+  if (o.kind === "cover") return { kind: "cover" };
+  if ((o.kind === "image" || o.kind === "scene-video") && ok(e) && ok(n)) return { kind: o.kind, episode: e, scene: n };
+  if (o.kind === "episode-video" && ok(e)) return { kind: "episode-video", episode: e };
+  return null;
+}
+const sceneAt = (s: DramaSeries, t: { episode: number; scene: number }) => s.episodes[t.episode]?.scenes[t.scene];
+
+export async function imageStart(db: Firestore, uid: string, id: string, rawTarget: unknown, input: { type?: unknown; size?: unknown }, deps: MediaDeps = realMediaDeps(), now = new Date()): Promise<{ uploadId: string; uploadUrl: string }> {
+  const s = await mine(db, uid, id);
+  const target = readMediaTarget(rawTarget);
+  if (!target || (target.kind !== "cover" && target.kind !== "image")) throw new DramaError(400, "Say where the picture goes: the cover or a scene.");
+  if (target.kind === "image" && !sceneAt(s, target)) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
+  const type = String(input.type ?? ""), size = Number(input.size);
+  const ext = DRAMA_IMAGE_TYPES[type];
+  if (!ext) throw new DramaError(400, "Use a JPEG, PNG, WebP, AVIF or GIF picture.");
+  if (!Number.isInteger(size) || size <= 0) throw new DramaError(400, "That file looks empty.");
+  if (size > DRAMA_IMAGE_MAX) throw new DramaError(413, `Pictures can be up to ${DRAMA_IMAGE_MAX / 1048576} MB.`);
+  const key = `drama/${id}/up-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const uploadUrl = await deps.presign(key, type, size);
+  const ref = db.collection("dramaUploads").doc();
+  await ref.set({ uid, seriesId: id, kind: "image", key, target, size, type, createdAt: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000) });
+  return { uploadId: ref.id, uploadUrl };
+}
+export async function imageDone(db: Firestore, uid: string, uploadId: unknown, deps: MediaDeps = realMediaDeps(), now = new Date()): Promise<DramaSeries> {
+  if (typeof uploadId !== "string" || !/^[\w-]{1,64}$/.test(uploadId)) throw new DramaError(404, "That upload wasn't found.");
+  const upRef = db.collection("dramaUploads").doc(uploadId);
+  const up = (await upRef.get()).data();
+  if (!up || up.uid !== uid || up.kind !== "image") throw new DramaError(404, "That upload wasn't found.");
+  const s = await mine(db, uid, String(up.seriesId));
+  const key = String(up.key);
+  const target = readMediaTarget(up.target);
+  if (!target || !key.startsWith(`drama/${s.id}/`)) throw new DramaError(404, "That upload wasn't found.");
+  const there = await deps.exists(key);
+  if (!there || there.size <= 0 || there.size > DRAMA_IMAGE_MAX) throw new DramaError(400, "The picture didn't arrive. Check your connection and try again.");
+  const url = deps.publicUrl(key);
+  const updatedAt = now.toISOString();
+  let patch: Partial<DramaSeries>, old: string | undefined;
+  if (target.kind === "cover") {
+    old = s.coverMine ? s.cover : undefined;
+    patch = { cover: url, coverMine: true };
+  } else if (target.kind === "image") {
+    const sc = sceneAt(s, target);
+    if (!sc) { await deps.remove(key); throw new DramaError(404, "That scene wasn't found. Save your changes and try again."); }
+    old = sc.image;
+    const episodes = s.episodes.map((e, i) => (i !== target.episode ? e : { ...e, scenes: e.scenes.map((x, j) => {
+      if (j !== target.scene) return x;
+      const { imagePrompt: _p, ...rest } = x;
+      return { ...rest, image: url, imageMine: true };
+    }) }));
+    const cover = s.cover && s.cover === old && !s.coverMine ? url : s.cover ?? url;
+    patch = { episodes, cover };
+  } else throw new DramaError(400, "That upload wasn't a picture.");
+  await db.collection(COL).doc(s.id).set({ ...patch, updatedAt }, { merge: true });
+  await upRef.delete();
+  // The picture it replaced: gone from the series, so its file goes too, unless it's still used somewhere (the cover, another scene).
+  const next = { ...s, ...patch, updatedAt } as DramaSeries;
+  if (old && old !== url && !stillUsed(next, old)) { const k = ownKey(s.id, old, deps); if (k) await deps.remove(k).catch(() => undefined); }
+  return next;
+}
+const stillUsed = (s: DramaSeries, url: string) => s.cover === url || mediaOf(s).images.has(url);
+
+export async function removeMedia(db: Firestore, uid: string, id: string, rawTarget: unknown, deps: MediaDeps = realMediaDeps(), now = new Date()): Promise<DramaSeries> {
+  const s = await mine(db, uid, id);
+  const target = readMediaTarget(rawTarget);
+  if (!target) throw new DramaError(400, "Say which picture or video to remove.");
+  const updatedAt = now.toISOString();
+  let next: DramaSeries, file: string | undefined, video: string | undefined;
+  if (target.kind === "cover") {
+    if (!s.cover) throw new DramaError(404, "There's no cover to remove.");
+    file = s.coverMine ? s.cover : undefined;
+    // Back to a scene picture or an episode's first frame, if there is one; else no cover.
+    const fallback = coverFor(s, { ...s, cover: undefined, coverMine: false });
+    next = { ...s, cover: fallback, coverMine: undefined };
+  } else if (target.kind === "episode-video") {
+    const ep = s.episodes[target.episode];
+    if (!ep?.video) throw new DramaError(404, "That episode has no video.");
+    video = ep.video;
+    next = { ...s, episodes: s.episodes.map((e, i) => (i !== target.episode ? e : (({ video: _v, ...rest }) => rest)(e))) };
+  } else {
+    const sc = sceneAt(s, target);
+    if (!sc) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
+    if (target.kind === "image") { if (!sc.image) throw new DramaError(404, "That scene has no picture."); file = sc.image; }
+    else { if (!sc.video) throw new DramaError(404, "That scene has no video."); video = sc.video; }
+    next = { ...s, episodes: s.episodes.map((e, i) => (i !== target.episode ? e : { ...e, scenes: e.scenes.map((x, j) => {
+      if (j !== target.scene) return x;
+      if (target.kind === "image") { const { image: _i, imageMine: _m, imagePrompt: _p, ...rest } = x; return rest; }
+      const { video: _v, ...rest } = x; return rest;
+    }) })) };
+  }
+  if (target.kind !== "cover") {
+    const cover = next.coverMine ? next.cover : coverFor(next, s);
+    next = { ...next, cover };
+  }
+  next.updatedAt = updatedAt;
+  await db.collection(COL).doc(id).set({ episodes: next.episodes, cover: next.cover ?? FieldValue.delete(), coverMine: next.coverMine || FieldValue.delete(), updatedAt }, { merge: true });
+  if (file && !stillUsed(next, file)) { const k = ownKey(id, file, deps); if (k) await deps.remove(k).catch(() => undefined); }
+  if (video && !mediaOf(next).videos.has(video)) await deps.removeVideo(video).catch(() => undefined);
+  return next;
 }
 
 // ── Finished video episodes (Cloudflare Stream, public playback like Media videos) ──
 // The browser asks for an upload address for one episode, posts the file straight to Stream, then says it's done; only then does the
 // episode point at the video. An upload that never finishes leaves nothing behind but its `dramaUploads` note, which expires.
-export async function videoStart(db: Firestore, uid: string, id: string, ep: unknown, input: { durationSec?: unknown; size?: unknown; name?: unknown }, now = new Date()): Promise<{ uploadId: string; uploadURL: string }> {
+// `input.scene`: a short clip for one scene, not the whole episode.
+export async function videoStart(db: Firestore, uid: string, id: string, ep: unknown, input: { durationSec?: unknown; size?: unknown; name?: unknown; scene?: unknown }, now = new Date()): Promise<{ uploadId: string; uploadURL: string }> {
   const s = await mine(db, uid, id);
   const e = Number(ep);
   if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found. Save your changes and try again.");
+  const sc = input.scene === undefined || input.scene === null ? null : Number(input.scene);
+  if (sc !== null && (!Number.isInteger(sc) || !s.episodes[e].scenes[sc])) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
   const { streamConfigured, createPublicDirectUpload, STREAM_MAX_BYTES } = await import("./stream");
   if (!streamConfigured()) throw new DramaError(503, "Video episodes aren't switched on yet. You can write the series as a story meanwhile.");
   const durationSec = Number(input.durationSec), size = Number(input.size);
@@ -322,9 +516,9 @@ export async function videoStart(db: Firestore, uid: string, id: string, ep: unk
   if (durationSec > DRAMA_VIDEO_MAX_SECONDS + 1) throw new DramaError(413, `An episode can be up to ${DRAMA_VIDEO_MAX_SECONDS / 60} minutes. Split it into two episodes.`);
   if (!Number.isInteger(size) || size <= 0) throw new DramaError(400, "That file looks empty.");
   if (size > STREAM_MAX_BYTES) throw new DramaError(413, `Videos can be up to ${Math.round(STREAM_MAX_BYTES / 1048576)} MB.`);
-  const up = await createPublicDirectUpload(uid, DRAMA_VIDEO_MAX_SECONDS, `NotesDrama: ${s.title} · ep ${e + 1}`.slice(0, 120));
+  const up = await createPublicDirectUpload(uid, DRAMA_VIDEO_MAX_SECONDS, `NotesDrama: ${s.title} · ep ${e + 1}${sc !== null ? ` · scene ${sc + 1}` : ""}`.slice(0, 120));
   const ref = db.collection("dramaUploads").doc();
-  await ref.set({ uid, seriesId: id, episode: e, streamUid: up.uid, durationSec: Math.round(durationSec), size, createdAt: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000) });
+  await ref.set({ uid, seriesId: id, episode: e, ...(sc !== null ? { scene: sc } : {}), streamUid: up.uid, durationSec: Math.round(durationSec), size, createdAt: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000) });
   return { uploadId: ref.id, uploadURL: up.uploadURL };
 }
 export async function videoDone(db: Firestore, uid: string, uploadId: unknown, now = new Date()): Promise<DramaSeries> {
@@ -334,12 +528,17 @@ export async function videoDone(db: Firestore, uid: string, uploadId: unknown, n
   const s = await mine(db, uid, String(up.seriesId));
   const e = Number(up.episode);
   if (!s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
-  const episodes = s.episodes.map((x, i) => (i === e ? { ...x, video: String(up.streamUid) } : x));
+  const sc = typeof up.scene === "number" ? up.scene : null;
+  if (sc !== null && !s.episodes[e].scenes[sc]) throw new DramaError(404, "That scene wasn't found.");
+  const vid = String(up.streamUid);
+  const replaced = sc !== null ? s.episodes[e].scenes[sc].video : s.episodes[e].video;
+  const episodes = s.episodes.map((x, i) => (i !== e ? x : sc === null ? { ...x, video: vid } : { ...x, scenes: x.scenes.map((y, j) => (j === sc ? { ...y, video: vid } : y)) }));
   const updatedAt = now.toISOString();
   const { streamPoster } = await import("./media-rules");
-  const cover = s.cover ?? streamPoster(String(up.streamUid));
-  await db.collection(COL).doc(s.id).set({ episodes, cover, updatedAt, source: s.source === "idea" && !s.episodes.some((x) => x.scenes.length) ? "video" : s.source }, { merge: true });
+  const cover = s.cover ?? (sc === null ? streamPoster(vid) : undefined);
+  await db.collection(COL).doc(s.id).set({ episodes, cover: cover ?? FieldValue.delete(), updatedAt, source: s.source === "idea" && !s.episodes.some((x) => x.scenes.length) ? "video" : s.source }, { merge: true });
   await db.collection("dramaUploads").doc(uploadId).delete();
+  if (replaced && replaced !== vid) await realMediaDeps().removeVideo(replaced).catch(() => undefined); // the video it replaced
   return { ...s, episodes, cover, updatedAt };
 }
 

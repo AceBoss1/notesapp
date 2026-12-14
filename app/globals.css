@@ -184,3 +184,21 @@ html[data-theme="night"] .na-emoji:not(:is([data-site-theme], [data-theme-off]) 
 .nana-fab { transition: transform .28s ease, opacity .28s ease, box-shadow .15s; }
 html[data-menu-open] .nana-fab { transform: translateX(160%); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .nana-fab { transition: none; } }
+
+/* NotesDrama (components/drama/DramaPlayer.tsx): the panel in view slowly moves its picture (zoom in or out, pan left or right) for as
+   long as it is read (--kb seconds), then the next panel fades in. Still pictures for anyone who asks for less motion. */
+.kb { transform-origin: center; will-change: transform; }
+.kb-in { transform: scale(1); }
+.kb-out { transform: scale(1.2); }
+.kb-left { transform: scale(1.18) translateX(4%); }
+.kb-right { transform: scale(1.18) translateX(-4%); }
+[data-active] .kb-in { animation: kbIn var(--kb, 12s) ease-in-out forwards; }
+[data-active] .kb-out { animation: kbOut var(--kb, 12s) ease-in-out forwards; }
+[data-active] .kb-left { animation: kbLeft var(--kb, 12s) ease-in-out forwards; }
+[data-active] .kb-right { animation: kbRight var(--kb, 12s) ease-in-out forwards; }
+[data-active] .kb-fade { animation: fadeIn 0.9s ease; }
+@keyframes kbIn { from { transform: scale(1); } to { transform: scale(1.2); } }
+@keyframes kbOut { from { transform: scale(1.2); } to { transform: scale(1.02); } }
+@keyframes kbLeft { from { transform: scale(1.18) translateX(4%); } to { transform: scale(1.18) translateX(-4%); } }
+@keyframes kbRight { from { transform: scale(1.18) translateX(-4%); } to { transform: scale(1.18) translateX(4%); } }
+@media (prefers-reduced-motion: reduce) { [data-active] .kb, [data-active] .kb-fade { animation: none !important; } }
