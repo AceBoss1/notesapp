@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.225.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "fixed", text: "NotesDrama keeps every scene of a long story: a whole episode pasted into the studio is laid out in full, with each speech given to whoever says it, instead of being cut down to a few scenes. A story pasted into the idea box moves to \"My finished story\" so nothing is lost." },
+      { kind: "added", text: "NotesDrama Listen mode: tap Listen to hear every line read aloud, with a male or female voice for each character, younger or older voices by age, African names and words said properly, sounds for each place and soft music for the mood." },
+      { kind: "added", text: "In Listen mode each scene's picture slowly zooms or pans while it is read, then the next scene follows by itself." },
+      { kind: "added", text: "A see-through NotesDrama watermark across the middle of every drama, videos included." },
+      { kind: "added", text: "Creators can upload their own cover, a picture or short clip for any scene, and delete any picture or video they uploaded. They can also set each character's voice and age, how to say tricky words, and each scene's sound." },
+    ],
+  },
+  {
     version: "v0.223.1",
     bump: "patch",
     date: "2026-12-14",
