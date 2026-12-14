@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
 import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
-import { panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
+import { listenTime, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
 import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
@@ -15,7 +15,7 @@ import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
-type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[] };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[]; listen?: number[] };
 const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
 // Sound is the default (owner, 14 Dec 2026: "Series with audio should play audio automatically on default, except listener mutes then
 // it can suggest a prompt to try non audio version"). A viewer who picks the read version keeps it, in this browser, until they turn
@@ -201,6 +201,7 @@ export default function DramaPlayer({ id }: { id: string }) {
   if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;
   const { series, access, parts, mine } = w;
   const seasons = w.seasons ?? [];
+  const listenTotal = (w.listen ?? []).reduce((n, x) => n + x, 0); // every episode, locked ones too (worked out on the server)
   const seasonNo = series.seasonOf ? series.season ?? 1 : 1;
   const nextSeason = seasons.find((x) => x.season > seasonNo);
   const speakers = new Set(series.characters.map((c) => c.name));
@@ -245,15 +246,15 @@ export default function DramaPlayer({ id }: { id: string }) {
             {seasons.length > 1 && (
               <nav className="mt-3 flex flex-wrap gap-2" aria-label="Seasons">
                 {seasons.map((x) => x.id === series.id
-                  ? <span key={x.id} aria-current="page" className="rounded-full bg-[#d8b45a] px-3 py-1 text-xs font-semibold text-black">Season {x.season}</span>
-                  : <Link key={x.id} href={href(`/drama/${x.id}`)} className="rounded-full border border-white/30 px-3 py-1 text-xs text-white">Season {x.season}{x.status === "draft" ? " · draft" : ""}</Link>)}
+                  ? <span key={x.id} aria-current="page" className="rounded-full bg-[#d8b45a] px-3 py-1 text-xs font-semibold text-black">Season {x.season}{x.listenSec ? ` · ${listenTime(x.listenSec)}` : ""}</span>
+                  : <Link key={x.id} href={href(`/drama/${x.id}`)} className="rounded-full border border-white/30 px-3 py-1 text-xs text-white">Season {x.season}{x.listenSec ? ` · ${listenTime(x.listenSec)}` : ""}{x.status === "draft" ? " · draft" : ""}</Link>)}
               </nav>
             )}
             <p className="mt-2 text-white/80">{series.logline}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-white/50">by <button type="button" onClick={() => setAuthorOpen(true)} data-author-button aria-label={`About ${series.ownerName}, the writer`}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 py-0.5 pl-1 pr-2.5 font-semibold text-white hover:bg-white/20">
               <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-[#d8b45a] text-[11px] font-bold text-black">{(series.ownerName || "?").trim().charAt(0).toUpperCase()}</span>
-              {series.ownerName}<span aria-hidden className="text-white/60">›</span></button> · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
+              {series.ownerName}<span aria-hidden className="text-white/60">›</span></button> · {series.episodes.length} episodes{listenTotal > 0 ? ` · ${listenTime(listenTotal)} to listen` : ""}{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
             {parts.length > 1 && (
               <div className="mt-4 flex gap-1" aria-label="Parts">
                 {parts.map((p, n) => {
@@ -292,7 +293,7 @@ export default function DramaPlayer({ id }: { id: string }) {
               <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
                 allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
-              {!ep.hook && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-14 z-[2]" />}
+              {!ep.hook && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
           ) : null,
           ...(ep.video ? [] : ep.scenes).map((sc, j) => {
@@ -326,7 +327,7 @@ export default function DramaPlayer({ id }: { id: string }) {
                   );
                 })}
               </div>
-              {!ep.hook && j === ep.scenes.length - 1 && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-14 z-[2]" />}
+              {!ep.hook && j === ep.scenes.length - 1 && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
             );
           }),
@@ -357,9 +358,10 @@ export default function DramaPlayer({ id }: { id: string }) {
         </section>}
       </div>
       {adFor !== null && <AdBreak onDone={() => adDone(adFor)} onClose={() => setAdFor(null)} />}
+      {/* Sound sits under the close button and says which way it is (Adams, 15 Dec 2026: "Listen On 🔊 And Listen Off 🔇 Should be below the X close button"). */}
+      {panels.length > 0 && <button type="button" onClick={toggleSound} aria-pressed={listening} aria-label={listening ? "Listen on: tap to stop voices" : "Listen off: tap to listen with voices"} data-listen-button
+        className={`absolute right-3 top-14 z-10 grid h-9 place-items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "Listen On 🔊" : "Listen Off 🔇"}</button>}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
-        {panels.length > 0 && <button type="button" onClick={toggleSound} aria-pressed={listening} aria-label={listening ? "Stop voices" : "Listen with voices"} data-listen-button
-          className={`grid h-9 place-items-center rounded-full px-3 text-sm ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "🔊 On" : "🔈 Listen"}</button>}
         <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
       </div>
       {soundWait && !listening && adFor === null && (
@@ -511,6 +513,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
   const href = useDramaHref();
   const [pick, setPick] = useState<number | null>(null);
   const counts = series.episodes.reduce((c, _, n) => { c[tileOf(access[n], n, progress)]++; return c; }, { watched: 0, started: 0, open: 0, unlocked: 0, locked: 0 } as Record<TileState, number>);
+  const total = (w.listen ?? []).reduce((n, x) => n + x, 0);
   const a = pick !== null ? access[pick] : null;
   return (
     <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/60" onClick={onClose} data-episode-sheet>
@@ -519,7 +522,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-lg font-bold text-white">{series.title}</p>
-            <p className="text-xs text-white/55">{series.episodes.length} episodes · {counts.watched} watched{counts.started ? ` · ${counts.started} started` : ""} · {counts.locked} locked</p>
+            <p className="text-xs text-white/55">{series.episodes.length} episodes{total > 0 ? ` · ${listenTime(total)} to listen` : ""} · {counts.watched} watched{counts.started ? ` · ${counts.started} started` : ""} · {counts.locked} locked</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close episodes" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">×</button>
         </div>
@@ -539,6 +542,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
                   <span className="absolute right-1.5 top-0.5 text-[11px]" aria-hidden>{t === "watched" ? <span className="text-[#d8b45a]">✓</span> : t === "unlocked" ? "🔓" : t === "locked" ? "🔒" : t === "started" ? <span className="text-[#d8b45a]">▶</span> : ""}</span>
                   <span className="text-xl font-bold leading-none">{n + 1}</span>
                   <span className={`mt-1.5 text-[10px] font-medium ${t === "locked" ? "text-white/45" : t === "watched" ? "text-white/45" : "text-[#e8cf8a]"}`}>{note}</span>
+                  {(w.listen?.[n] ?? 0) > 0 && <span className="mt-0.5 text-[9px] text-white/45" data-listen-time>{listenTime(w.listen![n])}</span>}
                   {t === "started" && <span className="absolute inset-x-3 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-white/15" aria-hidden><span className="block h-full w-1/2 bg-[#d8b45a]" /></span>}
                   {now && <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded bg-[#9b1b1b] px-1.5 text-[8px] font-bold uppercase tracking-wider text-white">Now</span>}
                 </button>

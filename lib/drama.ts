@@ -6,6 +6,7 @@
 // scenes: panels (one swipe each) an episode can hold. A finished story laid out word for word needs many (Episode 1 of a 26,000-character
 // story is about 70); Nana still writes short episodes of up to NANA_SCENES. lines: a panel's lines; text: a panel's action; line: one line.
 import { looksLikeProse, parseProse } from "./drama-prose";
+import { seriesListenSeconds } from "./drama-voice";
 
 export const DRAMA_LIMITS = { episodes: 12, scenes: 160, lines: 12, characters: 24, title: 80, logline: 240, idea: 1500, text: 900, line: 700, tag: 160, name: 40 };
 export const NANA_SCENES = 8, NANA_LINES = 10; // what Nana is asked to write per episode and per scene
@@ -76,7 +77,7 @@ export type DramaSeries = DramaStory & {
   seasonOf?: string; season?: number;
 };
 // One season of a show, as the player's season picker lists it.
-export type DramaSeason = { id: string; season: number; title: string; episodes: number; status: DramaStatus };
+export type DramaSeason = { id: string; season: number; title: string; episodes: number; status: DramaStatus; listenSec?: number };
 export const DRAMA_SEASONS_MAX = 20;
 export const isSeasonNo = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 2 && (v as number) <= DRAMA_SEASONS_MAX;
 // The NotesDrama story rule (owner, 2 Dec 2026): a story co-developed with Nana stays on NotesApp. The creator agrees before Nana's first
@@ -92,11 +93,11 @@ export const DRAMA_SCRIPT_MAX = 300_000; // characters of a pasted story (about 
 export const isStreamId = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 // What the public feed shows of a series.
 export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & {
-  episodes: number; status?: DramaStatus;
+  episodes: number; status?: DramaStatus; listenSec?: number; // listenSec: every episode read aloud (lib/drama-voice.ts listenTime)
   // On the home feed, a drama's published seasons in order, Season 1 first (Adams, 14 Dec 2026: the other seasons' covers should show too).
   seasons?: DramaSeasonCover[];
 };
-export type DramaSeasonCover = { id: string; season: number; cover?: string; episodes: number };
+export type DramaSeasonCover = { id: string; season: number; cover?: string; episodes: number; listenSec?: number };
 
 /** A creator's card on a drama (lib/drama-server.ts dramaAuthor): what their public profile shows, and their published dramas. */
 export type DramaAuthor = { uid: string; name: string; username: string | null; avatar: string | null; bio: string; series: DramaCard[] };
@@ -322,7 +323,7 @@ export function standInStory(idea: string, base: DramaStory, episodes: number): 
 export const emptyStory = (genre: DramaGenre = "family", language: DramaLanguage = "en"): DramaStory => ({ title: "Untitled drama", logline: "", genre, language, characters: [], episodes: [] });
 export const toCard = (s: DramaSeries): DramaCard => ({
   id: s.id, title: s.title, logline: s.logline, genre: s.genre, language: s.language, ownerName: s.ownerName,
-  cover: s.cover, publishedAt: s.publishedAt, views: s.views ?? 0, episodes: s.episodes.length,
+  cover: s.cover, publishedAt: s.publishedAt, views: s.views ?? 0, episodes: s.episodes.length, listenSec: seriesListenSeconds(s),
   ...(s.seasonOf && s.season ? { seasonOf: s.seasonOf, season: s.season } : {}),
 });
 // What a series needs before it can be published: a title, and at least one episode with a scene that has a line.

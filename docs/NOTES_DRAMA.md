@@ -348,6 +348,11 @@ characters with 4 million free a month (about $0.10 an episode, both shows insid
 Neural2 $16 (about $0.40), Chirp 3 HD $30 (about $0.75); ElevenLabs about $0.08 per 1,000 characters (about $2 an episode) or $0.04 for
 Flash (about $1).
 
+## Listen time (Adams, 15 Dec 2026: "each series and episode should display total Listen time")
+- `episodeListenSeconds` and `seriesListenSeconds` (lib/drama-voice.ts) add up `readSeconds` of every scene's script, the same pace Listen mode reads at (about 14 characters a second, plus the pauses). An episode with an uploaded video counts 0, because it plays the video. `listenTime` shows it as "under 1 min", "32 min" or "3 h 41 min".
+- The watch page gets `listen` (one value per episode) from the server, because locked episodes reach the page empty. Cards (`toCard`), seasons (`seasonsOf`) and the home page's season covers carry `listenSec`.
+- The sound button sits under the close button: "Listen On 🔊" while voices read, "Listen Off 🔇" otherwise. The episode's reaction bar moved below it.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,

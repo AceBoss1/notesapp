@@ -19,6 +19,8 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama editor: removing a line, scene, character, episode or word shows an Undo bar for 15 seconds." },
       { kind: "added", text: "NotesDrama: each scene can have its own list of how to say words, on top of the series' list. Listen mode reads them that way and the words on screen stay as written. Unilag and other universities, agbada, aso ebi, suya, akara, Lagos and Abuja places and more are now known by default." },
       { kind: "added", text: "NotesDrama seeds: Beggars Would Ride and The Runaway Arrangement come with a list of how to say their names and words. Seeding again adds it and keeps any change the writer made." },
+      { kind: "changed", text: "NotesDrama player: the sound button sits under the close button and reads Listen On 🔊 or Listen Off 🔇." },
+      { kind: "added", text: "NotesDrama: every series, season and episode shows its total listen time, read at the Listen mode pace, on the cover, the season buttons, the episode list, the home page cards and the profile cards. Locked episodes show theirs too." },
     ],
   },
   {

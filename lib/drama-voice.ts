@@ -5,7 +5,7 @@
 //
 // The voices are the phone's or computer's own (the Web Speech API, free, no account): a Nigerian English voice where the device has
 // one (en-NG), else the nearest English. A paid studio voice (ElevenLabs) can replace them later, line by line, behind the same choices.
-import type { DramaAge, DramaCharacter, DramaLine, DramaSaying, DramaScene, DramaVoice } from "./drama";
+import type { DramaAge, DramaCharacter, DramaEpisode, DramaLine, DramaSaying, DramaScene, DramaVoice } from "./drama";
 
 // ── Saying African words ──
 // English voices read tone marks and dots under letters badly (or spell them out), and guess at names. So: our own list of how to say
@@ -119,6 +119,19 @@ export function panelScript(scene: DramaScene, cast: DramaCharacter[], seriesSay
 }
 // Roughly how long a panel takes to read (for the picture's slow movement): about 14 characters a second, plus pauses.
 export const readSeconds = (parts: Spoken[]) => Math.max(5, parts.reduce((n, p) => n + p.text.length / (14 * p.plan.rate) + p.plan.pauseAfterMs / 1000, 0));
+// Listen time (Adams, 15 Dec 2026: "each series and episode should display total Listen time"): every scene read at the same pace as
+// Listen mode. An episode with an uploaded video plays the video, not the script, so it counts 0.
+type Timed = { episodes: DramaEpisode[]; characters: DramaCharacter[]; sayings?: DramaSaying[] };
+export const episodeListenSeconds = (ep: DramaEpisode, cast: DramaCharacter[], sayings: DramaSaying[] = []) =>
+  ep.video ? 0 : Math.round(ep.scenes.reduce((n, sc) => n + readSeconds(panelScript(sc, cast, sayings)), 0));
+export const seriesListenSeconds = (s: Timed) => s.episodes.reduce((n, e) => n + episodeListenSeconds(e, s.characters, s.sayings ?? []), 0);
+/** "under 1 min", "21 min", "1 h", "3 h 40 min" (rounded to the minute). */
+export function listenTime(sec: number): string {
+  const m = Math.round(sec / 60);
+  if (m < 1) return "under 1 min";
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
 
 // Picking a device voice. Names are the device's own ("Microsoft Ezinne Online (Natural) - English (Nigeria)", "Google UK English Male").
 export type DeviceVoice = { name: string; lang: string; localService?: boolean };

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { looksLikeStory } from "@/lib/drama-prose";
 import { ASSIST_LABEL, NANA_STORY_RULE, DRAMA_ASSIST, DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, type DramaAssist, type DramaCard, type DramaSeries, type DramaSource } from "@/lib/drama";
+import { listenTime } from "@/lib/drama-voice";
 
 // The NotesDrama studio's front: drop an idea, choose how much Nana does, and she builds the series; below it, the creator's own series.
 export default function DramaStudio() {
@@ -143,7 +144,7 @@ export default function DramaStudio() {
                   : <div className="h-16 w-10 rounded-lg bg-[#3a0d0d]" />}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-white">{s.title}</p>
-                  <p className="text-xs text-white/50">{s.season ? `Season ${s.season} · ` : ""}{s.status === "published" ? "Published" : "Draft"} · {s.episodes} episodes{s.views ? ` · ${s.views} views` : ""}</p>
+                  <p className="text-xs text-white/50">{s.season ? `Season ${s.season} · ` : ""}{s.status === "published" ? "Published" : "Draft"} · {s.episodes} episodes{s.listenSec ? ` · ${listenTime(s.listenSec)}` : ""}{s.views ? ` · ${s.views} views` : ""}</p>
                 </div>
                 <Link href={href(`/drama/studio/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Edit</Link>
                 <Link href={href(`/drama/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Watch</Link>

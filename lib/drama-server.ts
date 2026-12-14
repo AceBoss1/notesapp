@@ -14,6 +14,7 @@ import {
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
   type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
 } from "./drama";
+import { episodeListenSeconds, seriesListenSeconds } from "./drama-voice";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
 // and write them through /api/drama. A draft is seen by its creator only; a published series by everyone.
@@ -86,7 +87,7 @@ export async function listPublished(db: Firestore, limit = 30): Promise<DramaCar
   return roots.map((r) => {
     const more = (later.get(r.id) ?? []).filter((x) => x.ownerUid === r.ownerUid).sort((a, b) => (a.season ?? 0) - (b.season ?? 0));
     if (!more.length) return toCard(r);
-    const cover = (x: DramaSeries, n: number) => ({ id: x.id, season: n, ...(x.cover ? { cover: x.cover } : {}), episodes: x.episodes.length });
+    const cover = (x: DramaSeries, n: number) => ({ id: x.id, season: n, ...(x.cover ? { cover: x.cover } : {}), episodes: x.episodes.length, listenSec: seriesListenSeconds(x) });
     return { ...toCard(r), seasons: [cover(r, 1), ...more.map((x) => cover(x, x.season ?? 2))] };
   });
 }
@@ -132,7 +133,7 @@ export async function seasonsOf(db: Firestore, s: DramaSeries, uid?: string | nu
   const later = q.docs.map((d) => read(d.id, d.data())).filter((x): x is DramaSeries => !!x && x.seasonOf === rootId && x.ownerUid === s.ownerUid);
   if (!later.length) return [];
   const all = [...(root && root.ownerUid === s.ownerUid ? [root] : []), ...later].filter((x) => owner || x.status === "published");
-  return all.map((x) => ({ id: x.id, season: x.seasonOf ? x.season ?? 1 : 1, title: x.title, episodes: x.episodes.length, status: x.status }))
+  return all.map((x) => ({ id: x.id, season: x.seasonOf ? x.season ?? 1 : 1, title: x.title, episodes: x.episodes.length, status: x.status, listenSec: seriesListenSeconds(x) }))
     .sort((a, b) => a.season - b.season);
 }
 const DRAMA_SEASONS_LIMIT = 25;
@@ -687,7 +688,9 @@ export async function myList(db: Firestore, uid: string): Promise<DramaListCard[
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
 const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
-export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean; seasons?: DramaSeason[] };
+export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean; seasons?: DramaSeason[];
+  // listen: each episode's listen time in seconds, worked out here from the full script because a locked episode reaches the page empty.
+  listen: number[] };
 export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
   const s = await getSeries(db, id, uid);
   const creator = !!uid && uid === s.ownerUid;
@@ -699,9 +702,10 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const prices = s.prices ?? cleanPrices(null);
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
   const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
+  const listen = s.episodes.map((e) => episodeListenSeconds(e, s.characters, s.sayings ?? []));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const inList = uid ? (await listRef(db, uid, id).get()).exists : false;
-  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, listen, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
 }
 // A later season's first locked-by-season episode: the earliest season before it that this viewer hasn't fully unlocked (lib/drama-unlock.ts
 // seasonLocked). Seasons the viewer can't see (drafts) don't count. null: nothing to finish first.

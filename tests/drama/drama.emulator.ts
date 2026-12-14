@@ -7,6 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, type MediaDeps } from "../../lib/drama-server";
 import { addDramaComment, dramaComments, dramaReactionSummary, reactToDrama, removeDramaComment, type DramaViewer } from "../../lib/drama-reactions-server";
 import { setContentCheckDeps } from "../../lib/content-checks-server";
+import { episodeListenSeconds } from "../../lib/drama-voice";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -115,6 +116,12 @@ async function main() {
   const ws = await watchSeries(db, "s1", "u_buy", now);
   assert.deepEqual(ws.progress, { seen: [0, 2], done: [0], last: 2 }, "the watch page gets what this viewer has watched");
   assert.equal((await watchSeries(db, "s1", "u_cre", now)).progress, undefined, "none for the creator");
+  // Listen time (Adams, 15 Dec 2026): one value per episode, worked out from the full script, so a locked episode still shows its time.
+  const full = (await watchSeries(db, "s1", "u_cre", now)).series;
+  assert.deepEqual(ws.listen, full.episodes.map((e) => episodeListenSeconds(e, full.characters, full.sayings ?? [])), "the same times for every viewer");
+  const shut = ws.access.findIndex((a) => a.state !== "open");
+  assert.ok(shut > 0 && ws.series.episodes[shut].scenes.length === 0 && ws.listen[shut] > 0, "a locked episode is empty but keeps its listen time");
+  assert.ok(ws.listen.every((x) => x > 0));
   await rejects(dramaAnalytics(db, "u_buy", "s1", 30, now), /wasn't found/, "only the creator sees the analytics");
   const an = await dramaAnalytics(db, "u_cre", "s1", 30, now);
   assert.equal(an.totals.opens, 2);
