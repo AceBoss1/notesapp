@@ -79,6 +79,8 @@ export const isStreamId = (v: unknown): v is string => typeof v === "string" && 
 // What the public feed shows of a series.
 export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & { episodes: number; status?: DramaStatus };
 
+/** A creator's card on a drama (lib/drama-server.ts dramaAuthor): what their public profile shows, and their published dramas. */
+export type DramaAuthor = { uid: string; name: string; username: string | null; avatar: string | null; bio: string; series: DramaCard[] };
 /** A series on a member's My list (lib/drama-server.ts myList): the card, when it was added, and how far they got. */
 export type DramaListCard = DramaCard & { addedAt: string; seen: number; done: number; last: number | null };
 export const isGenre = (v: unknown): v is DramaGenre => typeof v === "string" && (DRAMA_GENRES as readonly string[]).includes(v);

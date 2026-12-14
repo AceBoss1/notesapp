@@ -184,6 +184,12 @@ a scene is read, then on to the next scene.
   takes to read, then Listen mode scrolls on to the next panel. Still for anyone whose device asks for less motion.
 - **Watermark:** a see-through "NotesDrama" across the middle of every panel, videos included; it never takes a tap.
 - A panel with a video (an episode or a scene clip) plays the video's own sound; Listen mode waits there until the viewer swipes on.
+- **Sound on by default** (owner, 14 Dec 2026: "Series with audio should play audio automatically on default, except listener mutes then
+  it can suggest a prompt to try non audio version"). A drama with scenes starts in Listen mode. Browsers only let a tap start sound, so:
+  a viewer who tapped their way to the drama (the feed, a link inside NotesApp) hears it at once on most phones and computers; where the
+  browser still holds sound back (a fresh tab, a link from WhatsApp, iPhones), a "Tap to listen" button shows and the first tap anywhere
+  on the drama starts it (a swipe alone doesn't). Turning sound off with the 🔊 button offers "Read without sound" (captions only, kept
+  in that browser as `notesdrama-sound = read`) or "Turn sound back on". Turning Listen on again clears that choice.
 - **Studio voices later:** ElevenLabs could replace the device voices line by line behind the same choices (stored audio per line, made
   once by the creator). Not turned on: it costs money per character read (see the owner steps).
 
@@ -220,6 +226,15 @@ same picture (`seedCover`, its SHA-256) is already there. Seeding again rewrites
 and any voice, role, look or age the writer set for a character. The writer's older series with the show's title (not seeded) are
 listed, and deleted after seeding only when the admin ticks the box.
 
+## The author card (owner, 14 Dec 2026)
+
+"Clicking author's name on the notes drama should open a short profile and link to NotesApp profile as well as show author's avatar
+and badges while listing other series by the author." In the player, "by <name>" is a button that opens a sheet
+(`components/drama/DramaAuthorCard.tsx`): the creator's picture, name, the same badges NotesApp shows beside every name (looked up by
+@username through `/api/public/badges`), a short bio, **View NotesApp profile** (`/u/<username>`) and their other published dramas,
+Season 1s only. Data: `GET /api/drama?author=<ownerUid>` → `dramaAuthor` in `lib/drama-server.ts`. It returns only what the public
+profile shows; a suspended account shows its name and dramas only; a creator with no published drama has no card except for themselves.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
@@ -246,6 +261,8 @@ member. `dramaUploads/{id}` also holds picture uploads (`kind: "image"`), with t
 ## Not built yet (next steps)
 
 - **Studio voices** (ElevenLabs, when the credits arrive): recorded audio per line in place of the device's voices (Listen mode is built).
+- **Writing a drama together (planned for 2027, owner, 14 Dec 2026):** co-writers invited to a series, credited on it and its
+  author card, with a share of what it earns, like journal co-authors (`lib/coauthors-server.ts`). Also on `/roadmap`. Today a series has one creator.
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
 - Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
 - Paying to unlock by card (today: wallet only).

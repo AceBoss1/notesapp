@@ -12,7 +12,7 @@ import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
-  type DramaAssist, type DramaCard, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
+  type DramaAssist, type DramaAuthor, type DramaCard, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
 } from "./drama";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
@@ -70,6 +70,27 @@ export async function listPublished(db: Firestore, limit = 30): Promise<DramaCar
   const q = await db.collection(COL).where("status", "==", "published").orderBy("publishedAt", "desc").limit(limit).get();
   // A later season shows under its Season 1 (the player's season picker), not as a drama of its own.
   return q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf).map(toCard);
+}
+
+// ── The author card (owner, 14 Dec 2026: "Clicking author's name on the notes drama should open a short profile and link to NotesApp
+// profile as well as show author's avatar and badges while listing other series by the author") ──
+// Only what the public profile at /u/<username> already shows: name, @username, picture and a short bio, and their published dramas
+// (Season 1s; later seasons sit under them). The badges come from the same public lookup every name uses (components/PersonName.tsx).
+// Nothing for a creator with no published drama unless it's the creator asking, so this is no way to look up members by id.
+const DRAMA_AUTHOR_SERIES = 20;
+export async function dramaAuthor(db: Firestore, ownerUid: string, viewerUid?: string | null): Promise<DramaAuthor> {
+  if (!/^[\w-]{1,128}$/.test(ownerUid)) throw new DramaError(404, "That creator wasn't found.");
+  const [u, q] = await Promise.all([db.doc(`users/${ownerUid}`).get(), db.collection(COL).where("ownerUid", "==", ownerUid).limit(60).get()]);
+  const all = q.docs.map((d) => read(d.id, d.data())).filter((s): s is DramaSeries => !!s && s.ownerUid === ownerUid);
+  const series = all.filter((s) => s.status === "published" && !s.seasonOf)
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")).slice(0, DRAMA_AUTHOR_SERIES).map(toCard);
+  if (!series.length && viewerUid !== ownerUid) throw new DramaError(404, "That creator wasn't found.");
+  const d = (u.data() ?? {}) as Record<string, unknown>;
+  const shown = d.suspended !== true;
+  const username = shown && typeof d.username === "string" && /^[a-z0-9_-]{2,30}$/i.test(d.username) ? d.username : null;
+  const avatar = shown && typeof d.avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(d.avatar) ? d.avatar : null;
+  const name = clean(d.displayName || d.name || d.username, 60) || all[0]?.ownerName || "A NotesApp creator";
+  return { uid: ownerUid, name, username, avatar, bio: shown ? clean(d.bio, 160) : "", series };
 }
 
 // ── Seasons (owner, 14 Dec 2026: "Make them in seasons… runaway has 7 seasons and beggars has 5 seasons") ──

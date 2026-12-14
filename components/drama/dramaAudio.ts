@@ -30,6 +30,8 @@ export class DramaAudio {
   private device: SpeechSynthesisVoice[] = [];
   private run = 0; // bumped on stop, so old callbacks do nothing
   readonly speaks = typeof window !== "undefined" && "speechSynthesis" in window;
+  /** True while the phone still holds the sound back (no tap on this page yet). */
+  get blocked(): boolean { return !!this.ctx && this.ctx.state !== "running"; }
 
   /** Call from the tap that turns Listen on. */
   start() {

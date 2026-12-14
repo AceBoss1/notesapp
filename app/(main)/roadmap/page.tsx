@@ -247,6 +247,12 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     detail: "You'd still pay and be paid in your own currency, to your bank or mobile money: no crypto to hold or manage. We won't hold crypto ourselves, and nothing changes until lawyers confirm what's allowed in each country.",
   },
   {
+    title: "NotesDrama: write a drama together",
+    tag: "Social · 2027",
+    body: "Planned for 2027: the creator of a NotesDrama series invites co-writers, who write and edit episodes with them in the studio. Every co-writer is credited on the drama and on its author card, and shares what the series earns from ads and unlocks.",
+    detail: "It follows the way co-authors already work on journals: an invite with an access level and a share that the co-writer agrees to, set while the series is a draft. Today a series has one creator.",
+  },
+  {
     title: "Mobile apps — iOS and Android",
     tag: "Apps",
     body: "#NotesApp isn't complete until it runs as a real app on the devices people use: iOS and Android apps for reading, publishing, booking sessions, getting paid, and managing your journal from your phone. Being prepared now: the apps wrap the same #NotesApp you use on the web, so every update reaches them the same day, and they follow NotesApp Inc, our US company, which will hold the App Store and Google Play accounts. Nigeria first, then Kenya and Ghana.",

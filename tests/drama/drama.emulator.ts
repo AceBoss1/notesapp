@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -217,6 +217,20 @@ async function main() {
   const feed = await listPublished(db, 50);
   assert.ok(feed.some((c) => c.id === "r1") && !feed.some((c) => c.id === "r2"), "the feed shows Season 1 only");
   assert.equal((await listMine(db, "u_sea")).find((c) => c.id === "r3")?.season, 3);
+  // The author card (owner, 14 Dec 2026): the public profile's name, picture and bio, and their published dramas, Season 1s only.
+  await db.doc("users/u_sea").set({ username: "ada_writes", displayName: "Ada Obi", avatar: "javascript:alert(1)", bio: "Writes dramas.", email: "ada@example.com" });
+  const card = await dramaAuthor(db, "u_sea", "u_view");
+  assert.deepEqual([card.name, card.username, card.avatar, card.bio], ["Ada Obi", "ada_writes", null, "Writes dramas."], "a picture address that isn't https is left out");
+  assert.deepEqual(card.series.map((c) => c.id), ["r1"], "published Season 1s only: no later seasons, no drafts");
+  assert.equal(JSON.stringify(card).includes("ada@example.com"), false, "nothing private");
+  await db.doc("users/u_sea").set({ avatar: "https://img.example/ada.png", suspended: true }, { merge: true });
+  const held = await dramaAuthor(db, "u_sea", null);
+  assert.deepEqual([held.username, held.avatar, held.bio], [null, null, ""], "a suspended account shows its name and dramas only");
+  await rejects(dramaAuthor(db, "u_nobody", "u_view"), /wasn't found/, "no card for someone with no published drama");
+  await db.doc("dramaSeries/d_only").set({ ...base, title: "Draft only", ownerUid: "u_draft", status: "draft" });
+  await rejects(dramaAuthor(db, "u_draft", "u_view"), /wasn't found/);
+  assert.deepEqual((await dramaAuthor(db, "u_draft", "u_draft")).series, [], "the creator can open their own card");
+  await rejects(dramaAuthor(db, "../users", null), /wasn't found/);
   // Saving a season's story keeps it a season; clearing makes it a drama of its own; deleting Season 1 frees the rest.
   await saveSeries(db, "u_sea", "r2", { ...base, title: "Runaway S2 edited" }, now);
   assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, "r1");
