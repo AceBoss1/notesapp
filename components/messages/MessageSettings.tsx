@@ -8,11 +8,11 @@ import { currentSubscription, disablePush, enablePush, pushSupported, setPushCho
 // How you hear about new messages: a bell (always), an email (off until you switch it on; Business and Enterprise only, at most one an hour) and,
 // if switched on for this device, a notification. None of them shows what was written.
 export default function MessageSettings() {
-  const [prefs, setPrefs] = useState<{ emailMessages: boolean; emailAllowed: boolean; pushAvailable: boolean; vapidKey: string | null } | null>(null);
+  const [prefs, setPrefs] = useState<{ emailMessages: boolean; emailAllowed: boolean; pushAvailable: boolean; vapidKey: string | null; fcmVapidKey?: string | null } | null>(null);
   const [pushOn, setPushOn] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<{ emailMessages: boolean; emailAllowed: boolean; pushAvailable: boolean; vapidKey: string | null }>("/api/messages/prefs").then(setPrefs).catch(() => {});
+    api<{ emailMessages: boolean; emailAllowed: boolean; pushAvailable: boolean; vapidKey: string | null; fcmVapidKey?: string | null }>("/api/messages/prefs").then(setPrefs).catch(() => {});
     currentSubscription().then((s) => setPushOn(!!s)).catch(() => {});
   }, []);
   if (!prefs) return null;
@@ -24,7 +24,7 @@ export default function MessageSettings() {
   }
   async function togglePush() {
     setError("");
-    try { if (pushOn) { await disablePush(); setPushChoice("off"); setPushOn(false); } else { await enablePush(prefs!.vapidKey!); setPushChoice(null); setPushOn(true); } }
+    try { if (pushOn) { await disablePush(); setPushChoice("off"); setPushOn(false); } else { await enablePush(prefs!); setPushChoice(null); setPushOn(true); } }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't change that."); }
   }
 

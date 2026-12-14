@@ -1,4 +1,4 @@
-// #NotesApp service worker: shows web-push notifications (new messages, replies to moments, calls) and opens the right page on tap.
+// #NotesApp service worker: shows device notifications (web push, or Firebase Cloud Messaging) (new messages, replies to moments, calls) and opens the right page on tap.
 // A push carries only who it's from, never the message text.
 // Calls ring even when #NotesApp isn't open: the notification stays until answered, buzzes and sounds again every few seconds while
 // the call is still ringing (checked with /api/calls/ring), and offers Answer and Decline. "call_end" closes it.
@@ -8,6 +8,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { /* not JSON */ }
+  // Through Firebase Cloud Messaging (lib/fcm-server.ts) the same payload arrives wrapped: { data: { p: "<payload as JSON>" }, from, fcmMessageId }.
+  if (data && data.fcmMessageId && data.data) { try { data = data.data.p ? JSON.parse(data.data.p) : data.data; } catch (e) { data = {}; } }
   if (data.kind === "call_end") {
     event.waitUntil(self.registration.getNotifications({ tag: `call-${data.callId}` }).then((list) => list.forEach((n) => n.close())));
     return;
