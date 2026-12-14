@@ -29,7 +29,7 @@ const rejects = (p: Promise<unknown>, status: number, re?: RegExp) =>
   assert.rejects(p, (e: Error & { status?: number }) => e.status === status && (!re || re.test(e.message)), `expected ${status}${re ? ` ${re}` : ""}`);
 
 // ── The stand-in for Cloudflare Stream ──
-const stream = new Map<string, { readyToStream: boolean; duration?: number; state?: string }>();
+const stream = new Map<string, { readyToStream: boolean; duration?: number; state?: string; pct?: number }>();
 const created: { creatorUid: string; maxSeconds: number; size: number; videoId: string }[] = [], streamRemoved: string[] = [];
 let sv = 0;
 const deps = (configured = true): CubeDeps => ({
@@ -128,6 +128,21 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await rejects(publishVideo(db, V.alice, up.videoId, deps(), now), 409, /processing/);
   stream.set(doc0.streamUid!, { readyToStream: false, state: "inprogress" });
   assert.equal((await refreshVideo(db, up.videoId, deps(), now))!.status, "processing");
+  // Stream's percentage comes through as it is; the first one seen is marked once, so the page can say about how long is left.
+  stream.set(doc0.streamUid!, { readyToStream: false, state: "inprogress", pct: 20 });
+  const p1 = (await refreshVideo(db, up.videoId, deps(), now))!;
+  assert.equal(p1.processingPct, 20);
+  assert.equal(p1.processingState, "inprogress");
+  assert.equal(p1.processingFromPct, 20);
+  assert.equal(p1.processingSince, now.toISOString());
+  const later = new Date(now.getTime() + 60_000);
+  stream.set(doc0.streamUid!, { readyToStream: false, state: "inprogress", pct: 45 });
+  const p2 = (await refreshVideo(db, up.videoId, deps(), later))!;
+  assert.equal(p2.processingPct, 45);
+  assert.equal(p2.processingSince, now.toISOString(), "the mark is set once");
+  const stored = (await db.doc(`cubeVideos/${up.videoId}`).get()).data()!;
+  assert.equal(stored.processingPct, undefined, "the live percentage is never stored");
+  assert.equal(stored.processingFromPct, 20);
   // Bob subscribes with the bell, Carol without, before the video goes out.
   const s1 = await subscribe(db, V.bob, "alice", { subscribed: true, bell: true }, now);
   assert.deepEqual(s1, { subscribed: true, bell: true, subscribers: 1 });
