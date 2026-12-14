@@ -25,6 +25,7 @@ export type SoundDoc = {
   title: string; artist: string; ownerUid: string; ownerUsername: string;
   key: string; coverKey: string; durationSec: number; hook: number; size: number; contentType: string;
   status: SongStatus; createdAt: string; decidedAt?: string; note?: string; decidedBy?: string;
+  drama?: boolean; // the artist offers it as NotesDrama background music
 };
 export type SoundDeps = {
   publicUrl: (key: string) => string;
@@ -41,6 +42,7 @@ const monthOf = (d: Date) => d.toISOString().slice(0, 7);
 const toSong = (id: string, s: SoundDoc, deps: Pick<SoundDeps, "publicUrl">): Song => ({
   id, title: s.title, artist: s.artist, ownerUsername: s.ownerUsername,
   src: deps.publicUrl(s.key), cover: s.coverKey ? deps.publicUrl(s.coverKey) : "", durationSec: s.durationSec, hook: s.hook,
+  ...(s.drama ? { drama: true } : {}),
 });
 
 // A song anyone may use now: a house song, or an approved artist song. Anything else is undefined.
@@ -60,6 +62,20 @@ export async function listSongs(db: Firestore, deps: Pick<SoundDeps, "publicUrl"
   const snap = await db.collection("sounds").where("status", "==", "approved").get();
   const artists = snap.docs.map((d) => ({ id: d.id, s: d.data() as SoundDoc })).sort((a, b) => b.s.createdAt.localeCompare(a.s.createdAt)).map((x) => toSong(x.id, x.s, deps));
   return [...SONGS, ...artists];
+}
+
+// Songs a NotesDrama writer can pick as background music: house instrumentals and artist songs their artist offered.
+export async function listDramaMusic(db: Firestore, deps: Pick<SoundDeps, "publicUrl">): Promise<Song[]> {
+  return (await listSongs(db, deps)).filter((s) => s.drama);
+}
+// An artist offers (or stops offering) one of their own songs as NotesDrama background music. Series already using it keep it.
+export async function setSongDrama(db: Firestore, uid: string, id: unknown, on: unknown): Promise<boolean> {
+  if (!isSoundIdShape(id)) throw new SoundError(404, "That song wasn't found.");
+  const ref = db.doc(`sounds/${id}`);
+  const s = (await ref.get()).data() as SoundDoc | undefined;
+  if (!s || s.ownerUid !== uid || s.status === "removed") throw new SoundError(404, "That song wasn't found.");
+  await ref.update({ drama: on === true });
+  return on === true;
 }
 
 // Whose song it is (uid). House songs belong to the owner's profile (looked up once by username).
@@ -110,6 +126,20 @@ export async function countLifePlay(db: Firestore, uid: string, songId: unknown,
     return true;
   });
   if (fresh) await countPlay(db, String(songId), "life", 1, now);
+  return fresh;
+}
+
+// NotesDrama: a member turned on Listen mode in a published series that uses the song as background music (the series credits it).
+// Once a day per member per song, like Notes Life, so it counts towards the artist's plays and royalty the same way.
+export async function countDramaPlay(db: Firestore, uid: string, songId: unknown, now = new Date()): Promise<boolean> {
+  if (!(await songIdOk(db, songId))) return false;
+  const ref = db.doc(`songPlayOnce/${uid}_${songId}_${dayOf(now)}_drama`);
+  const fresh = await db.runTransaction(async (t) => {
+    if ((await t.get(ref)).exists) return false;
+    t.set(ref, { uid, songId, source: "drama", at: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000) });
+    return true;
+  });
+  if (fresh) await countPlay(db, String(songId), "drama", 1, now);
   return fresh;
 }
 

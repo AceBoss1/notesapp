@@ -69,6 +69,13 @@ export async function GET(req: NextRequest) {
       if (p.get("view") === "1" && w.series.status === "published" && w.series.ownerUid !== user?.uid) await countView(db, id);
       return NextResponse.json({ ...w, mine: !!user && user.uid === w.series.ownerUid }, { headers: NO_STORE });
     }
+    // Background music a writer can pick: NotesApp Sounds songs offered for NotesDrama.
+    if (p.get("music") === "1") {
+      const { listDramaMusic } = await import("@/lib/sounds-server");
+      const { r2PublicUrl } = await import("@/lib/r2");
+      const songs = (await listDramaMusic(db, { publicUrl: r2PublicUrl })).map((s) => ({ id: s.id, title: s.title, artist: s.artist, by: s.ownerUsername, src: s.src, length: s.durationSec }));
+      return NextResponse.json({ songs }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
+    }
     if (p.get("analytics") === "all") {
       const user = await who(req);
       if (!user) return NextResponse.json({ error: "Sign in to see your analytics." }, { status: 401, headers: NO_STORE });
@@ -107,6 +114,15 @@ export async function POST(req: NextRequest) {
         const limited = await rateLimit(req, "drama-create", user.uid, 10, 3600);
         if (limited) return limited;
         return NextResponse.json(await createSeries(db, { uid: user.uid, name: await memberName(db, user.uid) }, body), { headers: NO_STORE });
+      }
+      // A member turned on Listen mode in a published series with background music: one play of that song (once a day), for its artist.
+      case "music-play": {
+        const limited = await rateLimit(req, "drama-music", user.uid, 120, 3600);
+        if (limited) return limited;
+        const series = await getSeries(db, id, user.uid);
+        const { countDramaPlay } = await import("@/lib/sounds-server");
+        const counted = series.status === "published" && !!series.music && (await countDramaPlay(db, user.uid, series.music.song));
+        return NextResponse.json({ counted }, { headers: NO_STORE });
       }
       case "save":
         return NextResponse.json({ series: await saveSeries(db, user.uid, id, body.series) }, { headers: NO_STORE });

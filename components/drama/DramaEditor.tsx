@@ -2,12 +2,12 @@
 import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDramaHref } from "./links";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
-import { SOUNDS } from "@/lib/drama-voice";
+import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
 // yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI),
@@ -15,7 +15,9 @@ import { SOUNDS } from "@/lib/drama-voice";
 type ImageTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number };
 type MediaTarget = ImageTarget | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
 const AGE_LABEL: Record<DramaAge, string> = { child: "Child", young: "Young", adult: "Adult", old: "Older" };
-const SOUND_LABEL: Record<string, string> = { "": "Sound: pick for me", street: "Street", crowd: "Crowd", water: "Water, lagoon", rain: "Rain", night: "Night", room: "Quiet room", bus: "Bus, car", none: "No sound" };
+const SOUND_LABEL: Record<string, string> = { ...BED_LABEL, none: "No theme" };
+// What "pick for me" would play for scene j: the same theme the player picks, as if the writer hadn't chosen one here.
+const autoTheme = (scenes: DramaScene[], j: number) => sceneThemes(scenes.map((s, k) => (k === j ? { ...s, sound: undefined } : s)))[j];
 const input = "w-full rounded-xl border border-white/15 bg-black/40 p-2 text-sm text-white placeholder:text-white/30";
 const small = "rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 disabled:opacity-40";
 const NANA_ASKS: { level: Exclude<DramaAssist, "none">; label: string; confirm?: string }[] = [
@@ -35,6 +37,17 @@ export default function DramaEditor({ id }: { id: string }) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(params.get("notice") ?? "");
   const [error, setError] = useState("");
+  const [paste, setPaste] = useState<{ ep: number; text: string } | null>(null); // "Paste full episode" box
+  const [breakdown, setBreakdown] = useState<number | null>(null); // which episode's scene breakdown is open
+  const preview = useRef<HTMLAudioElement | null>(null); // "Play this part" of the background music
+  const [previewing, setPreviewing] = useState(false);
+  useEffect(() => () => { preview.current?.pause(); }, []);
+  // Songs offered as background music (NotesApp Sounds: our instrumentals and artists' songs they opted in).
+  type MusicOption = { id: string; title: string; artist: string; by: string; src: string; length: number };
+  const [songs, setSongs] = useState<MusicOption[]>([]);
+  useEffect(() => {
+    fetch("/api/drama?music=1").then((r) => (r.ok ? r.json() : { songs: [] })).then((j: { songs?: MusicOption[] }) => setSongs(j.songs ?? [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}&edit=1`)
@@ -100,6 +113,31 @@ export default function DramaEditor({ id }: { id: string }) {
   );
   const scene = (ep: number, sc: number, f: (x: DramaScene) => void) => edit((x) => { f(x.episodes[ep].scenes[sc]); return x; });
   const episode = (ep: number, f: (x: DramaEpisode) => void) => edit((x) => { f(x.episodes[ep]); return x; });
+  const moveScene = (ep: number, from: number, to: number) => episode(ep, (x) => { x.scenes = moveItem(x.scenes, from, to); });
+  const addSceneAt = (ep: number, at: number) => episode(ep, (x) => { x.scenes.splice(at, 0, { setting: "", action: "", lines: [] }); });
+  const goToScene = (ep: number, sc: number) => document.getElementById(`scene-${ep}-${sc}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n) % 60).padStart(2, "0")}`;
+  const stopPreview = () => { preview.current?.pause(); setPreviewing(false); };
+  const playPreview = () => {
+    const m = s.music, src = m?.src ?? songs.find((o) => o.id === m?.song)?.src;
+    if (!m || !src) return;
+    preview.current?.pause();
+    const el = new Audio(src);
+    el.volume = 0.6; el.currentTime = m.from;
+    el.addEventListener("timeupdate", () => { if (el.currentTime >= m.to - 0.15) el.currentTime = m.from; });
+    preview.current = el; setPreviewing(true);
+    void el.play().catch(() => setPreviewing(false));
+  };
+  const setMusic = (v: unknown) => { stopPreview(); edit((x) => ({ ...x, music: cleanMusic(v) })); };
+  const layOut = (ep: number) => {
+    if (!paste) return;
+    const had = s.episodes[ep]?.scenes.length ?? 0;
+    if (had && !confirm(`Replace episode ${ep + 1}'s ${had} ${had === 1 ? "scene" : "scenes"} with the pasted episode?`)) return;
+    const r = pasteEpisode(s, ep, paste.text);
+    if (!r) { setError("I couldn't find any scenes in that text. Paste the whole episode as you wrote it."); return; }
+    edit(() => r.story); setPaste(null); setError(""); setBreakdown(ep);
+    setNote(`Episode ${ep + 1} laid out as you wrote it: ${r.scenes} scenes${r.added ? `, ${r.added} new ${r.added === 1 ? "character" : "characters"}` : ""}. Check who says each line, then press Save.`);
+  };
 
   return (
     <div className="space-y-8 pb-24">
@@ -212,6 +250,34 @@ export default function DramaEditor({ id }: { id: string }) {
         </div>
       </section>
 
+      <section>
+        <h2 className="font-semibold text-white">Background music</h2>
+        <p className="text-xs text-white/50">Soft music that loops under the voices in Listen mode. Pick a song from NotesApp Sounds and the part of it that plays. The song is credited at the end of your series, and its artist gets their share.</p>
+        <select className={`${input} mt-3`} value={s.music?.song ?? ""} onChange={(e) => {
+          const o = songs.find((x) => x.id === e.target.value);
+          setMusic(o ? { song: o.id, from: 0, to: o.length, title: o.title, artist: o.artist, by: o.by, src: o.src, length: o.length } : null);
+        }}>
+          <option value="">No music</option>
+          {s.music && !songs.some((o) => o.id === s.music!.song) && <option value={s.music.song}>{s.music.title ?? s.music.song}</option>}
+          {songs.map((o) => <option key={o.id} value={o.id}>{o.title} · {o.artist} ({mmss(o.length)})</option>)}
+        </select>
+        {s.music && (() => {
+          const m = s.music, len = m.length ?? songs.find((o) => o.id === m.song)?.length ?? Math.max(m.to, 60);
+          return (
+            <div className="mt-3 space-y-2 rounded-2xl border border-white/10 p-3 text-sm text-white/70">
+              <label className="block">Starts at {mmss(m.from)}
+                <input type="range" className="block w-full" min={0} max={len} step={1} value={m.from} onChange={(e) => setMusic({ ...m, from: Number(e.target.value), to: Math.max(m.to, Number(e.target.value) + 5) })} />
+              </label>
+              <label className="block">Ends at {mmss(m.to)}
+                <input type="range" className="block w-full" min={0} max={len} step={1} value={m.to} onChange={(e) => setMusic({ ...m, to: Number(e.target.value), from: Math.min(m.from, Number(e.target.value) - 5) })} />
+              </label>
+              <p className="text-xs text-white/50">This part ({mmss(m.to - m.from)}) plays again and again, quietly, under every scene.</p>
+              <button className={small} onClick={() => (previewing ? stopPreview() : playPreview())}>{previewing ? "Stop" : "Play this part"}</button>
+            </div>
+          );
+        })()}
+      </section>
+
       {s.episodes.map((ep, i) => (
         <section key={i} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex items-center gap-2">
@@ -230,9 +296,55 @@ export default function DramaEditor({ id }: { id: string }) {
             </label>
             {ep.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "episode-video", episode: i }, `episode ${i + 1}'s video`, `video-remove-${i}`)}>{busy === `video-remove-${i}` ? "Deleting…" : "Delete video"}</button>}
           </div>
+          {paste?.ep === i ? (
+            <div className="mt-3 rounded-2xl border border-white/15 p-3">
+              <p className="text-xs text-white/60">Paste the whole episode as you wrote it: a story with the speech in &ldquo;quotes&rdquo;, or a script with NAME: lines. Every scene is kept, word for word{ep.scenes.length ? ", and it replaces the scenes below with their pictures" : ""}. Nothing changes for viewers until you press Save.</p>
+              <textarea className={`${input} mt-2 min-h-48`} maxLength={DRAMA_SCRIPT_MAX} placeholder="Paste the full episode here" value={paste.text} onChange={(e) => setPaste({ ep: i, text: e.target.value })} />
+              <div className="mt-2 flex gap-2">
+                <button className={small} disabled={paste.text.trim().length < 40} onClick={() => layOut(i)}>Lay it out</button>
+                <button className={small} onClick={() => setPaste(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : <button className={`${small} mt-3`} disabled={!!busy} onClick={() => setPaste({ ep: i, text: "" })}>Paste full episode</button>}
+          {ep.scenes.length > 0 && (() => {
+            const minutes = Math.max(1, Math.round(ep.scenes.reduce((n, sc) => n + readSeconds(panelScript(sc, s.characters, s.sayings ?? [])), 0) / 60));
+            const open = breakdown === i;
+            return (
+              <div className="mt-3 rounded-2xl border border-white/10 p-3">
+                <button className="flex w-full items-center gap-2 text-left text-sm text-white/80" onClick={() => setBreakdown(open ? null : i)} aria-expanded={open}>
+                  <span className="font-semibold">Scene breakdown</span>
+                  <span className="text-xs text-white/50">{ep.scenes.length} {ep.scenes.length === 1 ? "scene" : "scenes"} · about {minutes} min to listen</span>
+                  <span className="flex-1" /><span className="text-xs text-white/50">{open ? "Hide" : "Show"}</span>
+                </button>
+                {open && <ol className="mt-3 space-y-2">
+                  {ep.scenes.map((sc, j) => {
+                    const sum = sceneSummary(sc);
+                    return (
+                      <li key={j} className="flex flex-wrap items-start gap-2 rounded-xl bg-white/[0.03] p-2 text-xs">
+                        <select aria-label={`Scene ${j + 1} position`} className="rounded-lg border border-white/15 bg-black/40 p-1 text-white" value={j} disabled={!!busy} onChange={(e) => moveScene(i, j, Number(e.target.value))}>
+                          {ep.scenes.map((_, k) => <option key={k} value={k}>{k + 1}</option>)}
+                        </select>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-white/85">{sum.place || "No place or time yet"}</p>
+                          {sum.glimpse && <p className="text-white/60">{sum.glimpse}</p>}
+                          <p className="text-white/40">{sum.who.length ? sum.who.join(", ") : "No speakers"} · {sum.lines} {sum.lines === 1 ? "line" : "lines"}{sc.image || sc.video ? " · has a picture" : ""}</p>
+                        </div>
+                        <div className="flex gap-1">
+                          <button className={small} aria-label={`Move scene ${j + 1} up`} disabled={!!busy || j === 0} onClick={() => moveScene(i, j, j - 1)}>↑</button>
+                          <button className={small} aria-label={`Move scene ${j + 1} down`} disabled={!!busy || j === ep.scenes.length - 1} onClick={() => moveScene(i, j, j + 1)}>↓</button>
+                          <button className={small} onClick={() => goToScene(i, j)}>Edit</button>
+                          {ep.scenes.length < DRAMA_LIMITS.scenes && <button className={small} aria-label={`Add a scene after scene ${j + 1}`} disabled={!!busy} onClick={() => addSceneAt(i, j + 1)}>+ After</button>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>}
+              </div>
+            );
+          })()}
           <div className="mt-3 space-y-3">
             {ep.scenes.map((sc, j) => (
-              <div key={j} className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">
+              <div key={j} id={`scene-${i}-${j}`} className="scroll-mt-20 grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">
                 <div className="relative aspect-[9/16] w-28 overflow-hidden rounded-xl bg-[#2a0b0b] sm:w-full">
                   {sc.video
                     ? <iframe src={streamPlayer(sc.video)} title={`Scene ${j + 1} clip`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full border-0 bg-black" />
@@ -245,6 +357,9 @@ export default function DramaEditor({ id }: { id: string }) {
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-white/50">Scene {j + 1}</span>
                     <span className="flex-1" />
+                    <button className={small} aria-label={`Move scene ${j + 1} up`} disabled={!!busy || j === 0} onClick={() => moveScene(i, j, j - 1)}>↑</button>
+                    <button className={small} aria-label={`Move scene ${j + 1} down`} disabled={!!busy || j === ep.scenes.length - 1} onClick={() => moveScene(i, j, j + 1)}>↓</button>
+                    {ep.scenes.length < DRAMA_LIMITS.scenes && <button className={small} disabled={!!busy} onClick={() => addSceneAt(i, j + 1)}>+ Scene after</button>}
                     <button className={small} onClick={() => episode(i, (x) => { x.scenes.splice(j, 1); })}>Remove scene</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -256,8 +371,8 @@ export default function DramaEditor({ id }: { id: string }) {
                       <input type="file" accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadVideo(i, f, j); }} />
                     </label>
                     {sc.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "scene-video", episode: i, scene: j }, `scene ${j + 1}'s clip`, `clip-remove-${i}-${j}`)}>{busy === `clip-remove-${i}-${j}` ? "Deleting…" : "Delete clip"}</button>}
-                    <select className="rounded-full border border-white/20 bg-black/40 px-2 py-1 text-xs text-white/80" aria-label={`Scene ${j + 1} sound`} value={sc.sound ?? ""} onChange={(e) => scene(i, j, (x) => { if (e.target.value) x.sound = e.target.value; else delete x.sound; })}>
-                      {["", ...SOUNDS].map((k) => <option key={k} value={k}>{SOUND_LABEL[k] ?? k}</option>)}
+                    <select className="rounded-full border border-white/20 bg-black/40 px-2 py-1 text-xs text-white/80" aria-label={`Scene ${j + 1} theme`} value={sc.sound ?? ""} onChange={(e) => scene(i, j, (x) => { if (e.target.value) x.sound = e.target.value; else delete x.sound; })}>
+                      {["", ...SOUNDS].map((k) => <option key={k} value={k}>{k ? SOUND_LABEL[k] ?? k : `Theme: pick for me${autoTheme(ep.scenes, j) ? ` (${SOUND_LABEL[autoTheme(ep.scenes, j)!]})` : ""}`}</option>)}
                     </select>
                   </div>
                   <input className={input} placeholder="Where and when (Lagos, a bus stop at night)" value={sc.setting} onChange={(e) => scene(i, j, (x) => { x.setting = e.target.value; })} />
