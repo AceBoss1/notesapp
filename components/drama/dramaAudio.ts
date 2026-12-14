@@ -2,7 +2,7 @@
 // NotesDrama's Listen mode in the browser: the device's own voices read each panel (lib/drama-voice.ts says who reads what and how),
 // with a sound bed for the place, short sounds the action calls for and soft music for the mood, all made with Web Audio (no files,
 // nothing to pay for). Must be started from a tap (phones only allow sound after one).
-import { bedFor, cuesFor, isDawn, moodOf, pickVoice, rankVoices, type Bed, type Cue, type DeviceVoice, type Spoken } from "@/lib/drama-voice";
+import { bedFor, cuesFor, hasMaleVoice, isDawn, moodOf, pickVoice, rankVoices, type Bed, type Cue, type DeviceVoice, type Spoken } from "@/lib/drama-voice";
 
 type Ranked = ReturnType<typeof rankVoices>;
 const MUSIC_LOW = 0.14, MUSIC_UNDER_VOICE = 0.07; // background music level, and while a voice speaks
@@ -35,6 +35,8 @@ export class DramaAudio {
   readonly speaks = typeof window !== "undefined" && "speechSynthesis" in window;
   /** True while the phone still holds the sound back (no tap on this page yet). */
   get blocked(): boolean { return !!this.ctx && this.ctx.state !== "running"; }
+  /** The device has voices but none known to be a man's (Chrome on Android gives one voice per language): men's lines are read lower. */
+  get noMaleVoice(): boolean { return this.speaks && this.ranked.any.length > 0 && !hasMaleVoice(this.ranked); }
 
   /** Call from the tap that turns Listen on. */
   start() {
