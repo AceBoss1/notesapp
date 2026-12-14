@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, forYouScore, isClockitFeed, isPostId, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
+  extensionOf, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
   textY, withHidden, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -69,6 +69,12 @@ assert.ok(ranked.findIndex((x) => x.id === followed.id) < ranked.findIndex((x) =
 const many = Array.from({ length: 6 }, () => vid({ ownerUid: "z", ownerUsername: "zee", viewCount: 100, completeCount: 90 })).concat([vid({ ownerUid: "y" })]);
 const r2 = rankForYou(many, now, new Set());
 assert.equal(r2[2].ownerUid, "y", "the third is someone else");
+// Your own public videos stay in For you and Trending, marked as yours (a lone creator saw "No videos yet").
+const mine = markOwn(rankForYou([fresh, popular], now, new Set()), "b");
+assert.equal(mine.find((x) => x.id === fresh.id)?.why, OWN_WHY);
+assert.equal(mine.find((x) => x.id === popular.id)?.why, "Popular on ClockIt-Na this week");
+const out = rankForYou([fresh], now, new Set());
+assert.deepEqual(markOwn(out, null), out, "signed out: nothing is marked");
 
 // ── Trending ──
 const t1 = vid({ createdAt: hoursAgo(5), viewCount: 10 });

@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.232.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na's For you and Trending now include your own public videos, marked \"Your video\", so a new creator no longer sees \"No videos yet\" while their video is on the home feed." },
+      { kind: "changed", text: "Create on your profile now lists everything you can make, grouped: journal entries, moments, ClockIt-Na videos, Media, NotesDrama series, NotesCube videos, lives, events, meetings, courses, communities, group chats, your store, discount codes, songs, ad campaigns, tasks, jobs and Ventures pitches. Each shows only when your account can use it." },
+    ],
+  },
+  {
     version: "v0.231.1",
     bump: "patch",
     date: "2026-12-14",

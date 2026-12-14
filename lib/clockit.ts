@@ -108,6 +108,12 @@ export function rankTrending<T extends RankInput>(items: T[], now: Date, days: n
     .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 }
 
+// The viewer's own videos in For you and Trending say so, in place of why they were picked.
+export const OWN_WHY = "Your video";
+export function markOwn<T extends { ownerUid: string; why: string }>(items: T[], viewerUid: string | null): T[] {
+  return viewerUid ? items.map((x) => (x.ownerUid === viewerUid ? { ...x, why: OWN_WHY } : x)) : items;
+}
+
 // The video to open on goes first; the rest keep their order without it.
 export function startWith<T extends { id: string }>(items: T[], start: string | null | undefined, first?: T | null): T[] {
   if (!start) return items;
