@@ -5,11 +5,13 @@ import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import type { AdminSounds } from "@/lib/sounds-server";
 import { SONG_STATUS_LABEL, soundPath } from "@/lib/songs";
+import ProductOverview from "@/components/admin/ProductOverview";
 
 const btn = "rounded-full border border-rule px-3 py-1 text-xs hover:border-crimson hover:text-crimson disabled:opacity-40";
 
 // Admin → Sounds (lib/sounds-server.ts): artist applications (verify or reject), uploaded songs (listen, approve, reject, take down), and
 // the royalty pool: the part of each month's ad revenue split over song plays (Ad share → Compute statements makes the statements).
+// Above them, the numbers for Sounds: songs, artists and plays (components/admin/ProductOverview.tsx, v0.236.0).
 export default function AdminSoundsPage() {
   const { user, loading } = useAdminAuth();
   const [d, setD] = useState<AdminSounds | null>(null);
@@ -37,6 +39,7 @@ export default function AdminSoundsPage() {
       <h1 className="font-display text-3xl text-ink">NotesApp Sounds</h1>
       <p className="mt-1 text-sm text-slate">Verify artists, check their songs before anyone can use them, and set the royalty pool. House songs (the owner&apos;s, built in) need no review. <Link href="/sounds" className="text-crimson underline">See the catalogue</Link></p>
       {error && <p className="mt-3 text-sm text-crimson" role="alert">{error}</p>}
+      <ProductOverview user={user} product="sounds" />
       {!d ? <p className="mt-6 text-sm text-slate">Loading…</p> : (
         <>
           <div className="mt-6 rounded-2xl border border-rule bg-card p-4">

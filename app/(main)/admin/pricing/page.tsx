@@ -99,7 +99,7 @@ export default function PricingPage() {
             </div>
           </section>
 
-          <section className="card mt-6 p-5">
+          <section id="course-packages" className="scroll-mt-24 card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Enterprise course packages</h2>
             <p className="mt-1 text-xs text-slate">Two packages on top of the regular Enterprise plan, whose price above stays as it is for anyone who takes neither. Shown on the pricing page.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -109,7 +109,7 @@ export default function PricingPage() {
             </div>
           </section>
 
-          <section className="card mt-6 p-5">
+          <section id="certificates-late" className="scroll-mt-24 card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Certificates claimed late</h2>
             <p className="mt-1 text-xs text-slate">A learner who finishes a free course can claim the certificate whenever they like. After the free days the price rises by a share of the starting price (our minimum plus the teacher&apos;s margin) for each full week, not compounding, up to the cap. The learner sees it as a &quot;late claim fee&quot; before paying.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
@@ -119,7 +119,7 @@ export default function PricingPage() {
             </div>
           </section>
 
-          <section className="card mt-6 p-5">
+          <section id="logistics" className="scroll-mt-24 card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Logistics network</h2>
             <p className="mt-1 text-xs text-slate">Providers (dispatch, waybill, warehousing and errand businesses) list their coverage and rate card; stores choose one as their delivery partner and buyers pay the shipping at checkout. Business and Enterprise accounts can be providers on their plan; Free Basic and Pro accounts take the add-on, with a free trial that needs no card. Buyers pay the provider's own price and stores pay nothing for delivery: our commission comes only out of the provider's earnings on each delivery (at least the minimum, never more than the fee); the provider is paid the rest.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -130,7 +130,7 @@ export default function PricingPage() {
             </div>
           </section>
 
-          <section className="card mt-6 p-5">
+          <section id="inventory" className="scroll-mt-24 card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Inventory</h2>
             <p className="mt-1 text-xs text-slate">Stock, SKUs, cost prices, a history of every change, low-stock alerts and spreadsheet import and export. Included on Business and Enterprise; Free Basic and Pro add it. Trials are never longer than 15 days.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -155,7 +155,7 @@ export default function PricingPage() {
             </div>
             <p className="mt-2 text-xs text-slate">Enterprise has no fixed staff limit and Free Basic none. A customer paying what they owe from their statement link pays the seller like a store sale: by default with the seller&apos;s physical-goods commission, held, then paid out.</p>
           </section>
-          <section className="card p-5">
+          <section id="event-invitations" className="scroll-mt-24 card p-5">
             <h2 className="font-display text-2xl text-ink">Event invitations</h2>
             <p className="mt-1 text-xs text-slate">Invitations and newsletters a week to people not yet going or booked (followers and pasted email addresses), by plan; messages to people already in are always unlimited. The packs add more a week for a month (docs/EVENTS_DISCOVER.md).</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -195,7 +195,7 @@ export default function PricingPage() {
             </div>
           </section>
 
-          <section className="card mt-6 p-5">
+          <section id="course-covers" className="scroll-mt-24 card mt-6 p-5">
             <h2 className="font-display text-2xl text-ink">Course covers by Nana</h2>
             <p className="mt-1 text-xs text-slate">How many covers a member can make a day for their courses (free or paid), on each plan. A new cover counts 1 and each edit counts 1; the count starts again at midnight Lagos time. Nana&apos;s Pearl writes the design from the member&apos;s Nana allowance (then credit), so covers also stop when that runs out. Free can&apos;t publish, so it is normally 0. Admins always get at least Enterprise&apos;s number.</p>
             <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
