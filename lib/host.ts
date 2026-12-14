@@ -1,4 +1,4 @@
-import { setting } from "@/lib/config";
+import { setting, settingOn } from "@/lib/config";
 // Pure host helpers (no Node-only imports — also used by middleware.ts on the edge runtime).
 //
 // Every domain added to the Vercel project serves the whole site under its own name: no redirects, the address bar keeps the
@@ -37,6 +37,12 @@ export const DEVICES_URL = `https://${DEVICES_HOST}`;
 // served from /cube on the same app (middleware.ts).
 export const CUBE_HOST = `cube.${ROOT_DOMAIN}`;
 export const CUBE_URL = `https://${CUBE_HOST}`;
+// Whether NotesCube has moved to cube.<domain> (owner, 14 Dec 2026: "notesapp.name.ng/cube or naapp.tech/cube should also be opening the
+// platform even if vercel subdomain is not created yet"). Off until NEXT_PUBLIC_CUBE_OWN_ADDRESS is on: /cube opens NotesCube right where
+// it's typed, on every domain. On: /cube on the main site and the app is sent to cube.<domain> (middleware.ts).
+export const CUBE_OWN_ADDRESS = settingOn("NEXT_PUBLIC_CUBE_OWN_ADDRESS");
+// NotesCube's home page for links that leave the site (sitemap): its own address once it has one, /cube on the main site until then.
+export const CUBE_HOME_URL = CUBE_OWN_ADDRESS ? `${CUBE_URL}/` : `https://${MAIN_HOST}/cube`;
 
 // The primary address of the main site, always https://www.<root> on the live site. NEXT_PUBLIC_SITE_URL is only used for local
 // development and Vercel previews (localhost, 127.0.0.1, *.vercel.app); any other value is ignored, so the root is the only setting.

@@ -11,6 +11,7 @@ import {
 import { FAN_ACTIONS } from "../../lib/fans";
 import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
 import { mainSiteUrl } from "../../lib/host";
+import { existsSync, readFileSync } from "node:fs";
 
 let checks = 0;
 const ok = (name: string, fn: () => void) => { fn(); checks++; console.log(`  ok  ${name}`); };
@@ -159,5 +160,21 @@ ok("the channel's tabs and the #NotesApp profile link", () => {
   assert.equal(mainSiteUrl("cube.naapp.tech", notesAppProfilePath("ada")), "https://www.naapp.tech/u/ada");
   assert.equal(mainSiteUrl("cube.notesapp.name.ng", notesAppProfilePath("ada")), "https://www.notesapp.name.ng/u/ada");
 });
+
+// NotesCube's own brand wherever #NotesApp shows it (owner, 14 Dec 2026: "Cube logo and colors should be used instead of ▶ logo that looks
+// like YouTube"): Explore's NotesCube banner and the Apps on #NotesApp strip use its icon from the brand set, never a red play triangle.
+{
+  checks++;
+  const banner = readFileSync(new URL("../../components/explore/ExploreCube.tsx", import.meta.url), "utf8");
+  assert.ok(!banner.includes(">▶<"), "no play triangle for NotesCube's logo");
+  assert.ok(banner.includes("/images/brand/notescube-icon-192.png"), "the NotesCube icon");
+  assert.ok(banner.includes("#d4a64a") && banner.includes("#7A0328"), "NotesCube's gold and maroon");
+  // Read as text: the strip is a client component (React, Next), which this test doesn't load.
+  const strip = readFileSync(new URL("../../components/explore/ExploreNew.tsx", import.meta.url), "utf8");
+  const tile = /\{ name: "NotesCube", href: "\/cube",[^\n]*logo: "([^"]+)"/.exec(strip);
+  assert.ok(tile, "NotesCube is in Apps on #NotesApp, opening /cube, with its own icon");
+  assert.ok(existsSync(new URL(`../../public${tile![1]}`, import.meta.url)), "the icon file exists");
+  for (const f of ["notescube-icon-192.png", "notescube-wordmark.png"]) assert.ok(existsSync(new URL(`../../public/images/brand/${f}`, import.meta.url)), f);
+}
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);

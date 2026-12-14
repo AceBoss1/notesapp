@@ -7,6 +7,7 @@ export type SettingDef = { group: string; secret: boolean; about: string };
 
 export const SETTINGS = {
   NEXT_PUBLIC_ROOT_DOMAIN: { group: "Addresses", secret: false, about: "The primary address (lib/host.ts): notesapp.name.ng when unset, naapp.tech after the move. Emails, share links, webhooks, sign-in callbacks and search engines use it; every domain on the Vercel project still shows the site under its own name. See docs/DOMAIN_SWITCH.md." },
+  NEXT_PUBLIC_CUBE_OWN_ADDRESS: { group: "Addresses", secret: false, about: "on: NotesCube moves to its own address, cube.<domain> (cube.notesapp.name.ng, cube.naapp.tech), and /cube on the main site and the app is sent there. Off or unset: NotesCube opens at /cube on every domain (www.notesapp.name.ng/cube, www.naapp.tech/cube, app.<domain>/cube). Turn it on only after cube.<domain> is added to the Vercel project (with its DNS record) and to Firebase Auth's authorised domains, then redeploy." },
   NEXT_PUBLIC_SITE_URL: { group: "Addresses", secret: false, about: "Only for local development and previews (localhost, *.vercel.app); ignored on the live site, which always uses https://www.<root>." },
   NEXT_PUBLIC_CONTACT_EMAIL: { group: "Addresses", secret: false, about: "Public contact address (footer, legal pages, status). Default hello@notesapp.name.ng; change it once mail works on the new domain." },
   NEXT_PUBLIC_FIREBASE_API_KEY: { group: "Firebase", secret: false, about: "Firebase web config." },
@@ -142,6 +143,7 @@ export type SettingName = keyof typeof SETTINGS;
 
 const PUBLIC: Partial<Record<SettingName, string | undefined>> = {
   NEXT_PUBLIC_ROOT_DOMAIN: process.env.NEXT_PUBLIC_ROOT_DOMAIN,
+  NEXT_PUBLIC_CUBE_OWN_ADDRESS: process.env.NEXT_PUBLIC_CUBE_OWN_ADDRESS,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
   NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,

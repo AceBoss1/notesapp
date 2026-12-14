@@ -20,6 +20,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.231.1",
+    bump: "patch",
+    date: "2026-12-14",
+    changes: [
+      { kind: "fixed", text: "NotesCube opens at /cube on every #NotesApp address, like www.notesapp.name.ng/cube and www.naapp.tech/cube, instead of sending you to an address that isn't set up yet." },
+      { kind: "changed", text: "NotesCube shows its own logo and colours on Explore, in place of the red play button, and now has its own tile under Apps on #NotesApp." },
+    ],
+  },
+  {
     version: "v0.231.0",
     bump: "minor",
     date: "2026-12-14",
