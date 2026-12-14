@@ -207,6 +207,19 @@ so a long drama is a show of seasons. Season 1 is an ordinary series; each later
 - Each season keeps its own parts and unlocks (its first part is free), its own cover, views and analytics.
 - Deleting Season 1 leaves the later seasons as dramas of their own.
 
+### Seeding a show (Admin → NotesDrama seeds)
+
+"Make the seed happen from admin dashboard when I login @emmanuel" (owner, 14 Dec 2026). `lib/drama-seeds.ts` lists the shows
+(Beggars Would Ride, 5 seasons; The Runaway Arrangement, 7), their writer (@emmanuel), genre, logline and background music. The words
+are never in this public repository: on `/admin/drama` a super admin picks the season files (`<show>-season-01.txt`, one season of
+"Episode N: Title" episodes each) and season covers (`<show>-cover-season-1.jpg`), or one zip of them; the page reads a zip itself.
+`POST /api/admin/drama-seeds` (`lib/drama-seeds-server.ts`) then, per season in order: lays the text out word for word (refused if under
+97% of its words land, or it's over a series' size), writes `dramaSeries/<show>-s<n>` owned by the writer with `seedKey`, links Season 2
+onward to `<show>-s1`, and publishes it if ticked; then the cover goes up like the editor's (`imageStart`/`imageDone`), skipped when the
+same picture (`seedCover`, its SHA-256) is already there. Seeding again rewrites the same seasons, keeping views, prices, publish date
+and any voice, role, look or age the writer set for a character. The writer's older series with the show's title (not seeded) are
+listed, and deleted after seeding only when the admin ticks the box.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,

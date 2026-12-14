@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-14",
     changes: [
       { kind: "added", text: "NotesDrama seasons: a long drama can be split into seasons. In the editor, make a series Season 2, 3 and so on of your Season 1, and viewers see one drama with a Season 1, 2, 3 picker and a link to the next season after each season's last episode. The feed shows Season 1." },
+      { kind: "added", text: "Admin → NotesDrama seeds: super admins load a long drama as one show in seasons from the files and season covers (or one zip of them), credited to its writer, with background music. Seeding again rewrites the same seasons, and the writer's old copy of a show is deleted only when its box is ticked." },
     ],
   },
   {
