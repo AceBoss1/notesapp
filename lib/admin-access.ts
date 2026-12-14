@@ -100,7 +100,7 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/exam-prep", label: "Naija Exam Prep", need: ["content", "finance", "product"], group: "Content" },
   { href: "/admin/topics", label: "Topics", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/sounds", label: "Sounds", need: ["content", "moderation", "finance"], group: "Content" },
-  { href: "/admin/drama", label: "NotesDrama seeds", need: "super", group: "Content" }, // long dramas loaded as shows in seasons (lib/drama-seeds.ts)
+  { href: "/admin/drama", label: "NotesDrama", need: "super", group: "Content" }, // NotesDrama in admin; first section: Seeds, long dramas loaded as shows in seasons (lib/drama-seeds.ts)
   { href: "/admin/users", label: "Users", need: ["support", "moderation", "finance", "legal"], group: "People & Trust" },
   { href: "/admin/throwaway-emails", label: "Throwaway emails", need: ["support", "moderation"], group: "People & Trust" },
   { href: "/admin/organisations", label: "Organisations", need: ["support", "growth"], group: "People & Trust" },

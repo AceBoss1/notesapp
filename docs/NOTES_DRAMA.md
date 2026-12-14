@@ -275,7 +275,7 @@ so a long drama is a show of seasons. Season 1 is an ordinary series; each later
 - Each season keeps its own parts and unlocks (its first part is free), its own cover, views and analytics.
 - Deleting Season 1 leaves the later seasons as dramas of their own.
 
-### Seeding a show (Admin → NotesDrama seeds)
+### Seeding a show (Admin → Content → NotesDrama → Seeds)
 
 "Make the seed happen from admin dashboard when I login @emmanuel" (owner, 14 Dec 2026). `lib/drama-seeds.ts` lists the shows
 (Beggars Would Ride, 5 seasons; The Runaway Arrangement, 7), their writer (@emmanuel), genre, logline and background music. The words

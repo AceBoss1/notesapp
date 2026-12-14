@@ -16,7 +16,7 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-14",
     changes: [
       { kind: "added", text: "NotesDrama seasons: a long drama can be split into seasons. In the editor, make a series Season 2, 3 and so on of your Season 1, and viewers see one drama with a Season 1, 2, 3 picker and a link to the next season after each season's last episode. The feed shows Season 1." },
-      { kind: "added", text: "Admin → NotesDrama seeds: super admins load a long drama as one show in seasons from the files and season covers (or one zip of them), credited to its writer, with background music. Seeding again rewrites the same seasons, and the writer's old copy of a show is deleted only when its box is ticked." },
+      { kind: "added", text: "Admin → Content → NotesDrama, with Seeds as its first section: super admins load a long drama as one show in seasons from the files and season covers (or one zip of them), credited to its writer, with background music. Seeding again rewrites the same seasons, and the writer's old copy of a show is deleted only when its box is ticked." },
       { kind: "added", text: "NotesDrama author card: tap the writer's name on a drama to see their picture, badges and short bio, open their NotesApp profile, and find their other dramas. Writing a drama together with co-writers is on the roadmap for 2027." },
       { kind: "changed", text: "NotesDrama plays with sound by default: a drama starts in Listen mode, or on the first tap where the phone holds sound back. Turning sound off offers the read version (captions only), and your choice is kept." },
     ],
