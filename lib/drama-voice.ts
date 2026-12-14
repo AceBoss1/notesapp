@@ -21,16 +21,23 @@ export const SAY_AS: Record<string, string> = {
   "Ọmọ mi": "aw-maw mee", "ọmọ": "aw-maw", "ẹ wá": "eh wah", "E ku aaro": "eh koo ah-roh", "Ẹ kú àárọ̀": "eh koo ah-roh", "Olúwa": "oh-loo-wah", "Oluwa": "oh-loo-wah",
   "Oluwaseun": "oh-loo-wah-sheh-oon", "Adeyemi": "ah-deh-yeh-mee", "Ayodele": "ah-yaw-deh-leh", "Bisi": "bee-see", "Tola": "taw-lah", "Tunde": "toon-deh",
   "Kemi": "keh-mee", "Femi": "feh-mee", "Funmi": "foon-mee", "Yetunde": "yeh-toon-deh", "Segun": "sheh-goon", "Bola": "baw-lah", "Ade": "ah-deh",
-  "gele": "geh-leh", "agbada": "ahg-bah-dah", "ofada": "aw-fah-dah", "jollof": "jaw-lof", "Akoka": "ah-koh-kah", "Yaba": "yah-bah", "Mushin": "moo-sheen",
+  "gele": "geh-leh", "agbada": "ah-gbah-dah", "buba": "boo-bah", "iro": "ee-raw", "fila": "fee-lah", "aso-ebi": "ah-shaw eh-bee", "aso ebi": "ah-shaw eh-bee",
+  "akara": "ah-kah-rah", "amala": "ah-mah-lah", "suya": "soo-yah", "egusi": "eh-goo-see", "Iya": "ee-yah", "Eko": "eh-koh", "Ibeji": "ee-beh-jee", "Iyaloja": "ee-yah-law-jah", "ofada": "aw-fah-dah", "jollof": "jaw-lof", "Akoka": "ah-koh-kah", "Yaba": "yah-bah", "Mushin": "moo-sheen",
   "Ikorodu": "ee-koh-roh-doo", "Ilupeju": "ee-loo-peh-joo", "Surulere": "shoo-roo-leh-reh", "Tejuosho": "teh-joo-aw-shaw", "Idi-Araba": "ee-dee ah-rah-bah",
+  "Ikoyi": "ee-koy-ee", "Apapa": "ah-pah-pah", "Oshodi": "aw-shaw-dee", "Ojota": "aw-jaw-tah", "Ojuelegba": "aw-joo-eh-leg-bah", "Agege": "ah-geh-geh",
+  "Obalende": "aw-bah-len-deh", "Ebute-Metta": "eh-boo-teh meh-tah", "Makoko": "mah-koh-koh", "Ketu": "keh-too", "Oyingbo": "aw-yin-gbaw", "Falomo": "fah-law-maw",
+  "Oniru": "aw-nee-roo", "Ijora": "ee-jaw-rah", "Idumota": "ee-doo-maw-tah", "Ajegunle": "ah-jeh-goon-leh", "Kirikiri": "kee-ree-kee-ree",
+  // Universities people say as words, not letters (Adams, 15 Dec 2026: "it pronounce uni-lag as spelt instead of uniy-lag")
+  "Unilag": "yoo-nee-lag", "Unilorin": "yoo-nee-loh-rin", "Uniben": "yoo-nee-ben", "Uniport": "yoo-nee-port", "Unijos": "yoo-nee-jos", "Unizik": "yoo-nee-zik",
   "Moremi": "maw-reh-mee", "Ikeja": "ee-keh-jah", "Lekki": "lek-kee", "Ibadan": "ee-bah-dahn", "Abeokuta": "ah-beh-oh-koo-tah", "Ogun": "aw-goon", "Oyo": "aw-yaw",
   // Hausa
   "Wallahi": "wal-lah-hee", "Musa": "moo-sah", "Garba": "gar-bah", "Abubakar": "ah-boo-bah-kar", "Hauwa": "how-wah", "Aisha": "ah-ee-shah", "Sannu": "san-noo",
-  "Kai": "kai", "Haba": "hah-bah", "Mallam": "mah-lahm", "Kano": "kah-noh", "Kaduna": "kah-doo-nah", "Zaria": "zah-ree-ah",
+  "Kai": "kai", "Haba": "hah-bah", "Mallam": "mah-lahm", "Alhaji": "al-hah-jee", "Hajiya": "hah-jee-yah", "Wuse": "woo-seh", "Maitama": "my-tah-mah", "Asokoro": "ah-soh-koh-roh", "Garki": "gar-kee", "Kuje": "koo-jeh",
+  "Kano": "kah-noh", "Kaduna": "kah-doo-nah", "Zaria": "zah-ree-ah",
   // Pidgin and everyday Nigerian English
   "Abeg": "ah-beg", "Oya": "aw-yah", "Siddon": "sid-don", "wahala": "wah-hah-lah", "Oga": "aw-gah", "danfo": "dahn-foh", "okada": "oh-kah-dah", "naira": "nai-rah",
   "Ehn": "en", "Ehen": "eh-hen", "sef": "sef", "sha": "shah", "jare": "jah-reh", "abi": "ah-bee", "o": "oh", "dey": "deh", "una": "oo-nah", "wetin": "weh-tin",
-  "Lagos": "lay-goss", "Abuja": "ah-boo-jah", "Enugu": "eh-noo-goo", "Onitsha": "oh-nee-chah", "Owerri": "oh-weh-ree", "Port Harcourt": "port har-court",
+  "Lagos": "lay-goss", "Abuja": "ah-boo-jah", "Enugu": "eh-noo-goo", "Nnewi": "n-neh-wee", "Nsukka": "n-sook-kah", "Onitsha": "oh-nee-chah", "Owerri": "oh-weh-ree", "Port Harcourt": "port har-court",
   // Swahili
   "Asante": "ah-sahn-teh", "Habari": "hah-bah-ree", "Mzee": "m-zeh", "Nairobi": "nai-roh-bee",
 };
@@ -100,7 +107,9 @@ const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, Math.
 
 // What one panel says, in order: its setting (new place), what we see, then its lines. Each with who reads it.
 export type Spoken = { text: string; plan: VoicePlan; line?: number; who?: string };
-export function panelScript(scene: DramaScene, cast: DramaCharacter[], sayings: DramaSaying[] = [], readSetting = true): Spoken[] {
+export function panelScript(scene: DramaScene, cast: DramaCharacter[], seriesSayings: DramaSaying[] = [], readSetting = true): Spoken[] {
+  // The scene's own list first, so a word it sets wins over the series' list (a sort by length keeps that order between equals).
+  const sayings = scene.sayings?.length ? [...scene.sayings, ...seriesSayings] : seriesSayings;
   const out: Spoken[] = [];
   const narrator = planLine({ who: "Narrator", text: "" }, cast);
   if (readSetting && scene.setting) out.push({ text: sayable(scene.setting, sayings), plan: { ...narrator, rate: 0.95, pauseAfterMs: 600 } });

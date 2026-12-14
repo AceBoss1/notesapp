@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.238.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama editor on a phone: each line shows who says it and a Remove button on one row and the line under them, so nothing runs off the screen." },
+      { kind: "added", text: "NotesDrama editor: removing a line, scene, character, episode or word shows an Undo bar for 15 seconds." },
+      { kind: "added", text: "NotesDrama: each scene can have its own list of how to say words, on top of the series' list. Listen mode reads them that way and the words on screen stay as written. Unilag and other universities, agbada, aso ebi, suya, akara, Lagos and Abuja places and more are now known by default." },
+      { kind: "added", text: "NotesDrama seeds: Beggars Would Ride and The Runaway Arrangement come with a list of how to say their names and words. Seeding again adds it and keeps any change the writer made." },
+    ],
+  },
+  {
     version: "v0.237.0",
     bump: "minor",
     date: "2026-12-14",

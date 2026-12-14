@@ -115,6 +115,17 @@ assert.equal(sayable("Chiamaka came home.", [{ word: "Chiamaka", say: "Chee-AH-m
 assert.equal(sayable("Ẹ̀gbọ́n"), "Egbon");
 assert.equal(sayable("The oga's sister"), "The aw-gah's sister");
 assert.equal(sayable("Gold is good"), "Gold is good"); // no word inside a word
+// Adams, 15 Dec 2026: "it pronounce uni-lag as spelt instead of uniy-lag. Same with agbada... instead of a-gba-da"
+assert.equal(sayable("She studied at Unilag in an agbada."), "She studied at yoo-nee-lag in an ah-gbah-dah.");
+assert.equal(sayable("UNILAG"), "yoo-nee-lag");
+// A scene's own list wins over the series' list; the words on screen are untouched (panelScript reads only).
+{
+  const sc = { setting: "", action: "Ada at Unilag.", lines: [{ who: "Narrator", text: "Ada smiled." }], sayings: [{ word: "Ada", say: "ah-dah-ah" }] };
+  const said = panelScript(sc, [], [{ word: "Ada", say: "AY-dah" }, { word: "smiled", say: "smiled softly" }]).map((x) => x.text);
+  assert.deepEqual(said, ["ah-dah-ah at yoo-nee-lag.", "ah-dah-ah smiled softly."]);
+  assert.equal(sc.action, "Ada at Unilag.", "the scene's text is unchanged");
+  assert.deepEqual(panelScript({ ...sc, sayings: undefined }, [], [{ word: "Ada", say: "AY-dah" }]).map((x) => x.text)[0], "AY-dah at yoo-nee-lag.");
+}
 // Who reads: the creator's choice, then a guess from the name; age moves pitch; feeling from the tag and punctuation
 const team = [{ name: "Tolu Bakare", role: "", look: "", voice: "female" as const, age: "young" as const }, { name: "Baba Sule", role: "", look: "" }];
 const t = planLine({ who: "Tolu", text: "Hello." }, team);

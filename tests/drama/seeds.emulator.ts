@@ -12,7 +12,7 @@ if (!getApps().length) initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 const rejects = (p: Promise<unknown>, re: RegExp) => assert.rejects(p, (e: Error) => re.test(e.message));
 const now = new Date("2026-12-14T20:00:00Z");
-const SHOWS: DramaSeedShow[] = [{ key: "test-show", title: "Test Show", logline: "A test.", genre: "family", language: "en", seasons: 3, ownerUsername: "writer", music: { song: "highlife-beats-2", from: 0, to: 34 } }];
+const SHOWS: DramaSeedShow[] = [{ key: "test-show", title: "Test Show", logline: "A test.", genre: "family", language: "en", seasons: 3, ownerUsername: "writer", music: { song: "highlife-beats-2", from: 0, to: 34 }, sayings: [{ word: "Kemi", say: "keh-mee" }, { word: "Tunde", say: "toon-deh" }] }];
 const season = (n: number) => [1, 2].map((e) => `Episode ${(n - 1) * 2 + e}: Part ${e}\n\nLagos, morning.\n\nThe rain came early that day, and Kemi stood at the window counting cars.\n\n"Who is there?" Kemi asked.\n\n"Only me," Tunde said, laughing at the door.`).join("\n\n");
 
 async function main() {
@@ -49,6 +49,9 @@ async function main() {
   assert.ok(feed.includes("test-show-s1") && !feed.includes("test-show-s2"), "only Season 1 shows as a drama of its own");
 
   // Seeding again: same ids, nothing new, publish date and the author's voice kept.
+  assert.deepEqual(s1.sayings, SHOWS[0].sayings, "the show's way of saying its names");
+  const eps = structuredClone(s1.episodes); eps[0].scenes[0].sayings = [{ word: "window", say: "win-doh" }];
+  await db.doc("dramaSeries/test-show-s1").set({ episodes: eps, sayings: [{ word: "Tunde", say: "TOON-day" }] }, { merge: true });
   await db.doc("dramaSeries/test-show-s1").set({ views: 9, characters: s1.characters.map((c) => (c.name === "Kemi" ? { ...c, voice: "female", role: "The lead" } : c)) }, { merge: true });
   const again = await seedDramaSeason(db, { key: "test-show", season: 1, text: season(1), publish: true }, new Date("2026-12-15T09:00:00Z"), SHOWS);
   assert.equal(again.created, false);
@@ -56,6 +59,8 @@ async function main() {
   assert.equal(s1b.publishedAt, now.toISOString()); assert.equal(s1b.views, 9);
   const kemi = s1b.characters.find((c) => c.name === "Kemi")!;
   assert.equal(kemi.voice, "female"); assert.equal(kemi.role, "The lead");
+  assert.deepEqual(s1b.sayings, [{ word: "Tunde", say: "TOON-day" }, { word: "Kemi", say: "keh-mee" }], "the writer's change wins; the show's other words come back");
+  assert.deepEqual(s1b.episodes[0].scenes[0].sayings, [{ word: "window", say: "win-doh" }], "a scene's own list stays");
   assert.equal((await db.collection("dramaSeries").where("seedKey", "==", "test-show").get()).size, 2, "no copies");
 
   // Nothing is saved when the words don't lay out, or when the season's address is someone else's.

@@ -1,6 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { DRAMA_DOC_MAX, DRAMA_SCRIPT_MAX, cleanMusic, cleanStory, emptyStory, parseScript, publishProblem, storyBytes, storyChars, type DramaCharacter } from "./drama";
-import { DRAMA_SEED_COVER_TYPES, DRAMA_SEED_SHOWS, seedSeasonId, type DramaSeedShow } from "./drama-seeds";
+import { DRAMA_SEED_COVER_TYPES, DRAMA_SEED_SHOWS, mergeSayings, seedSeasonId, type DramaSeedShow } from "./drama-seeds";
 import { deleteSeries, imageDone, imageStart, memberName, realMediaDeps, type MediaDeps } from "./drama-server";
 import { SONGS } from "./songs";
 
@@ -103,6 +103,15 @@ export async function seedDramaSeason(db: Firestore, input: { key?: unknown; sea
       const b = before.get(c.name.toLowerCase());
       return b ? { ...c, ...(b.role ? { role: b.role } : {}), ...(b.look ? { look: b.look } : {}), ...(b.voice ? { voice: b.voice } : {}), ...(b.age ? { age: b.age } : {}) } : c;
     });
+  }
+  // How to say words: the show's list, with the writer's own changes kept (theirs wins for the same word), and each scene's own list.
+  story.sayings = mergeSayings(old ? cleanStory(old).sayings ?? [] : [], show.sayings ?? []);
+  if (old) {
+    const before = cleanStory(old).episodes;
+    story.episodes = story.episodes.map((e, i) => ({ ...e, scenes: e.scenes.map((sc, j) => {
+      const keep = before[i]?.scenes[j]?.sayings;
+      return keep?.length ? { ...sc, sayings: keep } : sc;
+    }) }));
   }
   const bytes = storyBytes(story);
   if (bytes > DRAMA_DOC_MAX) throw new DramaSeedError(`Season ${n} of ${show.title} is too big for one series (${Math.round(bytes / 1000)} KB).`, 413);

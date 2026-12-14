@@ -40,7 +40,11 @@ export const SCENE_SOUNDS = [
   "street", "crowd", "water", "rain", "night", "room", "bus", "market", "traffic", "party", "church", "mosque", "hospital", "office", "hall",
   "airport", "restaurant", "village", "storm", "generators", "boat", "kitchen", "none",
 ] as const; // must match lib/drama-voice.ts SOUNDS (a test checks)
-export type DramaScene = { setting: string; action: string; lines: DramaLine[]; image?: string; imagePrompt?: string; imageMine?: boolean; video?: string; sound?: string };
+// sayings: how to say words in this scene only (Adams, 15 Dec 2026: "Every scene should have how words are pronounced"), on top of the
+// series' list; read aloud only, the words on screen stay as written.
+export type DramaScene = { setting: string; action: string; lines: DramaLine[]; image?: string; imagePrompt?: string; imageMine?: boolean; video?: string; sound?: string; sayings?: DramaSaying[] };
+export const DRAMA_SAYINGS_MAX = 60; // a series' own list
+export const DRAMA_SCENE_SAYINGS_MAX = 20; // one scene's list
 // video: a finished episode the creator uploaded (a Cloudflare Stream id, set by the server only). An episode with a video plays the
 // video; its scenes are optional (a synopsis or captions for the feed).
 export type DramaEpisode = { title: string; hook: string; scenes: DramaScene[]; video?: string };
@@ -110,6 +114,9 @@ export function clean(v: unknown, max: number = DRAMA_LIMITS.text): string {
 }
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+// A list of how to say words: word and how it sounds, both filled in, cut to `max` entries.
+export const cleanSayings = (v: unknown, max: number): DramaSaying[] =>
+  arr(v).slice(0, max).map((x) => ({ word: clean(obj(x).word, 40), say: clean(obj(x).say, 80) })).filter((x) => x.word && x.say);
 // Pictures are only ever our own R2 addresses (set by the server), never whatever a page sends.
 const httpsUrl = (v: unknown): string | undefined => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) && v.length < 500 ? v : undefined);
 
@@ -127,7 +134,7 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
       const age = (DRAMA_AGES as readonly unknown[]).includes(o.age) ? (o.age as DramaAge) : undefined;
       return { name: clean(o.name, L.name), role: clean(o.role, 120), look: clean(o.look, 240), ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
     }).filter((c) => c.name),
-    ...(Array.isArray(r.sayings) ? { sayings: arr(r.sayings).slice(0, 60).map((x) => ({ word: clean(obj(x).word, 40), say: clean(obj(x).say, 80) })).filter((x) => x.word && x.say) } : fallback.sayings ? { sayings: fallback.sayings } : {}),
+    ...(Array.isArray(r.sayings) ? { sayings: cleanSayings(r.sayings, DRAMA_SAYINGS_MAX) } : fallback.sayings ? { sayings: fallback.sayings } : {}),
     ...(() => { const m = "music" in r ? cleanMusic(r.music) : fallback.music ? cleanMusic(fallback.music) : null; return m ? { music: m } : {}; })(),
     episodes: arr(r.episodes).slice(0, L.episodes).map((e) => {
       const o = obj(e);
@@ -138,6 +145,7 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
           const image = httpsUrl(so.image);
           const imagePrompt = clean(so.imagePrompt, 400);
           const sound = (SCENE_SOUNDS as readonly string[]).includes(String(so.sound)) ? String(so.sound) : "";
+          const sayings = cleanSayings(so.sayings, DRAMA_SCENE_SAYINGS_MAX);
           return {
             setting: clean(so.setting, 160), action: clean(so.action, L.text),
             lines: arr(so.lines).slice(0, L.lines).map((l) => {
@@ -145,7 +153,7 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
               return { who: clean(obj(l).who, L.name), text: clean(obj(l).text, L.line), ...(tag ? { tag } : {}) };
             }).filter((l) => l.text),
             ...(image ? { image } : {}), ...(image && so.imageMine === true ? { imageMine: true } : {}), ...(imagePrompt ? { imagePrompt } : {}),
-            ...(isStreamId(so.video) ? { video: so.video } : {}), ...(sound ? { sound } : {}),
+            ...(isStreamId(so.video) ? { video: so.video } : {}), ...(sound ? { sound } : {}), ...(sayings.length ? { sayings } : {}),
           };
         }),
       };
@@ -209,7 +217,7 @@ export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory
     ...e, scenes: e.scenes.map((s, j) => {
       const old = mine.episodes[i]?.scenes[j];
       if (!old) return s;
-      return { ...s, ...(old.image ? { image: old.image } : {}), ...(old.imageMine ? { imageMine: true } : {}), ...(old.imagePrompt ? { imagePrompt: old.imagePrompt } : {}), ...(old.video ? { video: old.video } : {}), ...(old.sound ? { sound: old.sound } : {}) };
+      return { ...s, ...(old.image ? { image: old.image } : {}), ...(old.imageMine ? { imageMine: true } : {}), ...(old.imagePrompt ? { imagePrompt: old.imagePrompt } : {}), ...(old.video ? { video: old.video } : {}), ...(old.sound ? { sound: old.sound } : {}), ...(old.sayings ? { sayings: old.sayings } : {}) };
     }),
   }));
   if (level === "full") return { ...nana, language: mine.language, episodes: keepPictures(nana.episodes) };
