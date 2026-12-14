@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.226.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "For our team: whoever reviews #NotesApp's hiring can send a test application to one of our open roles, from /careers or Explore → Jobs, and take it through the whole flow: reply as the applicant from Your job search, answer as HR, book an interview, move it on and draft the onboarding documents in the team hub. It's marked Test everywhere, isn't counted with real applicants, its bells go only to you, and Clear test application removes it with everything made from it." },
+    ],
+  },
+  {
     version: "v0.223.1",
     bump: "patch",
     date: "2026-12-14",

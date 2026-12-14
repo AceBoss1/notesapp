@@ -18,7 +18,7 @@ export default function MyApplicationsPage() {
   const [seeker, setSeeker] = useState<{ openToWork: boolean; city: string } | null>(null);
   const [city, setCity] = useState("");
   const [apps, setApps] = useState<(JobApplication & { offer?: JobOffer })[] | null>(null);
-  const [ours, setOurs] = useState<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string }[]>([]);
+  const [ours, setOurs] = useState<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string; test?: boolean }[]>([]);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!user) return;
@@ -82,8 +82,9 @@ export default function MyApplicationsPage() {
             <ul className="mt-3 space-y-3">{ours.map((a) => (
               <li key={a.id} className="card p-4 text-sm">
                 <Link href={`/careers/${a.roleId}`} className="font-semibold text-crimson">{a.roleTitle}</Link>
-                <p className="text-xs text-slate">Applied {new Date(a.createdAt).toLocaleDateString("en-GB")} · {APP_STATUS_LABEL[a.status as AppStatus] ?? a.status}</p>
-                <ApplicationThread kind="career" applicationId={a.id} />
+                <p className="text-xs text-slate">{a.test ? "Test application, sent " : "Applied "}{new Date(a.createdAt).toLocaleDateString("en-GB")} · {APP_STATUS_LABEL[a.status as AppStatus] ?? a.status}</p>
+                {a.test && <p className="mt-1 text-xs text-slate">You review hiring, so this is a test. Reply here as the applicant; answer as HR in <Link href="/admin/team/hr" className="underline">Team hub → Nana-HR &amp; hiring</Link>, and clear it there when you&apos;re done.</p>}
+                <ApplicationThread kind="career" applicationId={a.id} side="applicant" />
               </li>))}</ul>
           </section>
         )}

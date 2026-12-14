@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
-import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
+import { getAdminDb, verifyAdminAccess, verifySignedInRequest } from "@/lib/firebase-admin";
+import { canReviewHiring } from "@/lib/admin-access";
 import { CareersError } from "@/lib/careers";
 import { apply, myCareerApplications } from "@/lib/careers-server";
 import { rateLimit } from "@/lib/rate-limit";
@@ -19,15 +20,18 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST { roleId, coverNote, links?, phone?, city?, consent: true, futureRoles? } with the applicant's NotesApp sign-in.
+// POST { roleId, coverNote, links?, phone?, city?, consent: true, futureRoles? } with the applicant's NotesApp sign-in → { id, test }.
+// From someone who reviews hiring it's a test application (lib/careers-server.ts apply).
 export async function POST(req: NextRequest) {
   try {
-    const me = await verifySignedInRequest(bearer(req));
+    const token = bearer(req);
+    const me = await verifySignedInRequest(token);
     if (!me.emailVerified) throw new CareersError("Verify your email first, then apply.", 403);
     const limited = await rateLimit(req, "careers-apply", me.uid, 10, 86400);
     if (limited) return limited;
+    const staff = await verifyAdminAccess(token).catch(() => null);
     const b = await req.json().catch(() => ({}));
-    return NextResponse.json(await apply(getAdminDb(), me, b.roleId, b));
+    return NextResponse.json(await apply(getAdminDb(), { uid: me.uid, email: me.email, reviewer: canReviewHiring(staff?.access) }, b.roleId, b));
   } catch (err) {
     if (err instanceof CareersError) return NextResponse.json({ error: err.message }, { status: err.status });
     const f = friendlyMessage(err, "Couldn't send your application");

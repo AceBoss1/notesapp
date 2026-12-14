@@ -88,7 +88,8 @@ export async function hrInbox(db: Firestore, v: Viewer, filter: unknown = "all",
     const uid = String(d.uid ?? "");
     return {
       id: a.id, applicant: person(uid, String(d.name ?? ""), byUid.get(uid)), ...roleOf(s.kind, d),
-      status: String(d.status ?? ""), statusLabel: statusLabel(s.kind, String(d.status ?? "")),
+      // a test application (lib/careers.ts test) says so, so nobody takes it for a real applicant
+      status: String(d.status ?? ""), statusLabel: `${d.test === true ? "Test · " : ""}${statusLabel(s.kind, String(d.status ?? ""))}`,
       ...threadSummary(byApp.get(a.id)!, d.hrReadAt ? String(d.hrReadAt) : null),
     };
   }));
