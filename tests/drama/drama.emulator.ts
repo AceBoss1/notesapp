@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, myList, paidUnlock, recordProgress, setInList, watchSeries, watchedAd } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -134,6 +134,66 @@ async function main() {
   await db.collection("dramaSeries").doc("s1").update({ status: "published" });
   assert.deepEqual(await setInList(db, "u_buy", "s1", false, now), { inList: false });
   assert.deepEqual(await myList(db, "u_buy"), []);
+
+
+  // ── A finished story keeps every word (owner, 14 Dec 2026: "It only took 4 scenes and trashed the rest") ──
+  const prose = ["Episode 1: The Letter", "Yaba, Lagos. Morning."].concat(Array.from({ length: 40 }, (_, i) =>
+    `"This is speech number ${i}, and every word of it stays," Ada Obi said. She looked at Tunde Bello. Tunde Bello nodded slowly and waited.`)).join("\n\n");
+  const big = await createSeries(db, me, { source: "story", script: prose, title: "Letters" });
+  const bigText = big.series.episodes.flatMap((e) => e.scenes.flatMap((sc) => sc.lines.map((l) => l.text))).join(" ");
+  for (let i = 0; i < 40; i++) assert.ok(bigText.includes(`speech number ${i},`), `speech ${i} kept`);
+  assert.ok(big.series.episodes[0].scenes.length > 8, "more than Nana's 8 scenes");
+  assert.equal(big.series.characters.find((c) => c.name === "Ada Obi")?.voice, "female");
+  // A whole story pasted as an idea is refused with where it goes, never cut short.
+  await rejects(createSeries(db, me, { source: "idea", idea: prose, assist: "full", agree: true }), /My finished story/);
+
+  // ── Uploaded pictures: the cover and a scene; replacing and deleting removes the file; nobody can point a scene at a file of their own ──
+  const files = new Map<string, number>(); const gone: string[] = []; const goneVideos: string[] = [];
+  const deps: MediaDeps = {
+    presign: async (key) => `https://upload.example/${key}`,
+    exists: async (key) => (files.has(key) ? { size: files.get(key)!, type: "image/webp" } : null),
+    remove: async (key) => { gone.push(key); files.delete(key); },
+    removeVideo: async (uid) => { goneVideos.push(uid); },
+    publicUrl: (key) => `https://media.example/${key}`,
+  };
+  const sid = big.series.id;
+  await rejects(imageStart(db, "u_other", sid, { kind: "cover" }, { type: "image/webp", size: 10 }, deps), /series wasn.t found/);
+  await rejects(imageStart(db, "u_w", sid, { kind: "cover" }, { type: "text/html", size: 10 }, deps), /JPEG/);
+  await rejects(imageStart(db, "u_w", sid, { kind: "image", episode: 0, scene: 999 }, { type: "image/webp", size: 10 }, deps), /scene wasn't found/);
+  const up1 = await imageStart(db, "u_w", sid, { kind: "image", episode: 0, scene: 1 }, { type: "image/webp", size: 1000 }, deps);
+  const key1 = up1.uploadUrl.replace("https://upload.example/", "");
+  assert.ok(key1.startsWith(`drama/${sid}/up-`));
+  await rejects(imageDone(db, "u_w", up1.uploadId, deps), /didn't arrive/);
+  files.set(key1, 1000);
+  let sv = await imageDone(db, "u_w", up1.uploadId, deps);
+  assert.equal(sv.episodes[0].scenes[1].image, `https://media.example/${key1}`); assert.equal(sv.episodes[0].scenes[1].imageMine, true);
+  assert.equal(sv.cover, `https://media.example/${key1}`, "the first picture becomes the cover");
+  await rejects(imageDone(db, "u_w", up1.uploadId, deps), /wasn't found/, "an upload is used once");
+  const up2 = await imageStart(db, "u_w", sid, { kind: "cover" }, { type: "image/png", size: 500 }, deps);
+  const key2 = up2.uploadUrl.replace("https://upload.example/", ""); files.set(key2, 500);
+  sv = await imageDone(db, "u_w", up2.uploadId, deps);
+  assert.equal(sv.cover, `https://media.example/${key2}`); assert.equal(sv.coverMine, true);
+  // Saving can't add a picture from elsewhere, and keeps the creator's own
+  const tampered = structuredClone(sv); tampered.episodes[0].scenes[2].image = "https://evil.example/x.jpg"; tampered.cover = "https://evil.example/c.jpg";
+  sv = await saveSeries(db, "u_w", sid, tampered);
+  assert.equal(sv.episodes[0].scenes[2].image, undefined); assert.equal(sv.cover, `https://media.example/${key2}`);
+  assert.equal(sv.episodes[0].scenes[1].imageMine, true);
+  // Delete the scene picture: off the scene, file deleted; delete the cover: back to no own cover, file deleted
+  sv = await removeMedia(db, "u_w", sid, { kind: "image", episode: 0, scene: 1 }, deps);
+  assert.equal(sv.episodes[0].scenes[1].image, undefined); assert.ok(gone.includes(key1));
+  sv = await removeMedia(db, "u_w", sid, { kind: "cover" }, deps);
+  assert.ok(!sv.coverMine); assert.equal(sv.cover, undefined); assert.ok(gone.includes(key2));
+  const stored = (await db.doc(`dramaSeries/${sid}`).get()).data()!;
+  assert.equal(stored.cover, undefined); assert.equal(stored.coverMine, undefined);
+  await rejects(removeMedia(db, "u_w", sid, { kind: "cover" }, deps), /no cover/);
+  await rejects(removeMedia(db, "u_w", sid, { kind: "episode-video", episode: 0 }, deps), /no video/);
+  // Deleting the series deletes its own files
+  const up3 = await imageStart(db, "u_w", sid, { kind: "image", episode: 0, scene: 0 }, { type: "image/webp", size: 10 }, deps);
+  const key3 = up3.uploadUrl.replace("https://upload.example/", ""); files.set(key3, 10);
+  await imageDone(db, "u_w", up3.uploadId, deps);
+  await deleteSeries(db, "u_w", sid, deps);
+  assert.ok(gone.includes(key3));
+  assert.equal((await db.doc(`dramaSeries/${sid}`).get()).exists, false);
 
   console.log("DRAMA SERVER OK");
 }

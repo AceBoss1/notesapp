@@ -5,10 +5,17 @@ import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice } from "@/lib/drama";
+import { asWebp } from "@/lib/upload";
+import { SOUNDS } from "@/lib/drama-voice";
 
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
-// yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI).
+// yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI),
+// or the creator uploads their own picture or clip for it, and their own cover; anything uploaded can be deleted again.
+type ImageTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number };
+type MediaTarget = ImageTarget | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
+const AGE_LABEL: Record<DramaAge, string> = { child: "Child", young: "Young", adult: "Adult", old: "Older" };
+const SOUND_LABEL: Record<string, string> = { "": "Sound: pick for me", street: "Street", crowd: "Crowd", water: "Water, lagoon", rain: "Rain", night: "Night", room: "Quiet room", bus: "Bus, car", none: "No sound" };
 const input = "w-full rounded-xl border border-white/15 bg-black/40 p-2 text-sm text-white placeholder:text-white/30";
 const small = "rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 disabled:opacity-40";
 const NANA_ASKS: { level: Exclude<DramaAssist, "none">; label: string; confirm?: string }[] = [
@@ -52,8 +59,8 @@ export default function DramaEditor({ id }: { id: string }) {
     } catch (e) { setError((e as Error).message); return null; } finally { setBusy(""); }
   };
   // A finished episode: the length is read in the browser, Stream gives a one-time address, the file goes straight there, then we say it's done.
-  const uploadVideo = async (ep: number, file: File) => {
-    setBusy(`video-${ep}`); setError(""); setNote("");
+  const uploadVideo = async (ep: number, file: File, sc?: number) => {
+    setBusy(sc === undefined ? `video-${ep}` : `clip-${ep}-${sc}`); setError(""); setNote("");
     try {
       if (dirty) { const saved = await jobsApi<{ series: DramaSeries }>(user, "/api/drama", { action: "save", id, series: s }); setS(saved.series); setDirty(false); }
       const durationSec = await new Promise<number>((ok, bad) => {
@@ -62,14 +69,35 @@ export default function DramaEditor({ id }: { id: string }) {
         v.src = URL.createObjectURL(file);
       });
       if (durationSec > DRAMA_VIDEO_MAX_SECONDS + 1) throw new Error(`An episode can be up to ${DRAMA_VIDEO_MAX_SECONDS / 60} minutes. Split it into two episodes.`);
-      const start = await jobsApi<{ uploadId: string; uploadURL: string }>(user, "/api/drama", { action: "video-start", id, episode: ep, durationSec, size: file.size, name: file.name });
+      const start = await jobsApi<{ uploadId: string; uploadURL: string }>(user, "/api/drama", { action: "video-start", id, episode: ep, ...(sc === undefined ? {} : { scene: sc }), durationSec, size: file.size, name: file.name });
       const form = new FormData(); form.append("file", file);
       const up = await fetch(start.uploadURL, { method: "POST", body: form });
       if (!up.ok) throw new Error("The upload didn't finish. Check your connection and try again.");
       const done = await jobsApi<{ series: DramaSeries }>(user, "/api/drama", { action: "video-done", uploadId: start.uploadId });
-      setS(done.series); setNote(`Episode ${ep + 1} uploaded. It may take a minute to be ready to play.`);
+      setS(done.series); setNote(`${sc === undefined ? `Episode ${ep + 1}` : `The clip for scene ${sc + 1}`} uploaded. It may take a minute to be ready to play.`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
   };
+  // The creator's own picture, for the cover or a scene: made smaller in the browser, sent straight to storage, then checked and added.
+  const uploadImage = async (target: ImageTarget, original: File, label: string) => {
+    setBusy(label); setError(""); setNote("");
+    try {
+      if (!original.type.startsWith("image/")) throw new Error("That file isn't a picture. Use a JPEG, PNG or WebP.");
+      if (dirty) { const saved = await jobsApi<{ series: DramaSeries }>(user, "/api/drama", { action: "save", id, series: s }); setS(saved.series); setDirty(false); }
+      const file = await asWebp(original, "poster");
+      const start = await jobsApi<{ uploadId: string; uploadUrl: string }>(user, "/api/drama", { action: "image-start", id, target, type: file.type, size: file.size });
+      const put = await fetch(start.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      if (!put.ok) throw new Error("The upload didn't finish. Check your connection and try again.");
+      const done = await jobsApi<{ series: DramaSeries }>(user, "/api/drama", { action: "image-done", uploadId: start.uploadId });
+      setS(done.series); setNote(target.kind === "cover" ? "Cover uploaded." : `Picture added to scene ${target.scene + 1}.`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  };
+  const removeMedia = (target: MediaTarget, what: string, label: string) => confirm(`Delete ${what}? It is removed for good.`) && run(label, { action: "media-remove", target });
+  const imageInput = (target: ImageTarget, label: string, text: string) => (
+    <label className={`${small} cursor-pointer`}>
+      {busy === label ? "Uploading…" : text}
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadImage(target, f, label); }} />
+    </label>
+  );
   const scene = (ep: number, sc: number, f: (x: DramaScene) => void) => edit((x) => { f(x.episodes[ep].scenes[sc]); return x; });
   const episode = (ep: number, f: (x: DramaEpisode) => void) => edit((x) => { f(x.episodes[ep]); return x; });
 
@@ -113,6 +141,23 @@ export default function DramaEditor({ id }: { id: string }) {
         </label>
       </section>
 
+      <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 p-4">
+        <div className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-xl bg-[#2a0b0b]">
+          {s.cover
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={s.cover} alt="Cover" className="h-full w-full object-cover" />
+            : <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-white/40">No cover yet</span>}
+        </div>
+        <div className="min-w-0 flex-1 space-y-2">
+          <h2 className="font-semibold text-white">Cover</h2>
+          <p className="text-xs text-white/50">{s.coverMine ? "Your own cover." : "Upload your own poster, or the first scene picture is used."}</p>
+          <div className="flex flex-wrap gap-2">
+            {imageInput({ kind: "cover" }, "cover", s.coverMine ? "Replace cover" : "Upload cover")}
+            {s.coverMine && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "cover" }, "your cover", "cover-remove")}>{busy === "cover-remove" ? "Deleting…" : "Delete cover"}</button>}
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-2xl border border-white/10 p-4">
         <h2 className="font-semibold text-white">Parts and unlocking</h2>
         <p className="mt-1 text-xs text-white/50">Your episodes are split into 10 parts. Part 1 is free. After that, viewers unlock each episode with short ads (1 in part 2, then 3, 6, 10…, one new part a day), or pay to unlock an episode or a whole part at your prices.</p>
@@ -130,17 +175,40 @@ export default function DramaEditor({ id }: { id: string }) {
 
       <section>
         <h2 className="font-semibold text-white">Characters</h2>
-        <p className="text-xs text-white/50">&ldquo;Look&rdquo; keeps each character the same in every picture.</p>
+        <p className="text-xs text-white/50">&ldquo;Look&rdquo; keeps each character the same in every picture. Voice and age pick who reads their lines in Listen mode.</p>
         <div className="mt-3 space-y-2">
           {s.characters.map((c, i) => (
-            <div key={i} className="grid gap-2 rounded-2xl border border-white/10 p-3 sm:grid-cols-[1fr_1.5fr_2fr_auto]">
+            <div key={i} className="grid gap-2 rounded-2xl border border-white/10 p-3 sm:grid-cols-[1fr_1.5fr_2fr_auto_auto_auto]">
               <input className={input} placeholder="Name" value={c.name} maxLength={DRAMA_LIMITS.name} onChange={(e) => edit((x) => { x.characters[i].name = e.target.value; return x; })} />
               <input className={input} placeholder="Role" value={c.role} onChange={(e) => edit((x) => { x.characters[i].role = e.target.value; return x; })} />
               <input className={input} placeholder="Look (age, hair, clothes)" value={c.look} onChange={(e) => edit((x) => { x.characters[i].look = e.target.value; return x; })} />
+              <select className={input} aria-label={`${c.name || "Character"}'s voice`} value={c.voice ?? ""} onChange={(e) => edit((x) => { const v = e.target.value as DramaVoice | ""; if (v) x.characters[i].voice = v; else delete x.characters[i].voice; return x; })}>
+                <option value="">Voice: guess</option>
+                {DRAMA_VOICES.map((v) => <option key={v} value={v}>{v === "male" ? "Male voice" : "Female voice"}</option>)}
+              </select>
+              <select className={input} aria-label={`${c.name || "Character"}'s age`} value={c.age ?? ""} onChange={(e) => edit((x) => { const v = e.target.value as DramaAge | ""; if (v) x.characters[i].age = v; else delete x.characters[i].age; return x; })}>
+                <option value="">Age: guess</option>
+                {DRAMA_AGES.map((a) => <option key={a} value={a}>{AGE_LABEL[a]}</option>)}
+              </select>
               <button className={small} onClick={() => edit((x) => { x.characters.splice(i, 1); return x; })}>Remove</button>
             </div>
           ))}
           {s.characters.length < DRAMA_LIMITS.characters && <button className={small} onClick={() => edit((x) => { x.characters.push({ name: "", role: "", look: "" }); return x; })}>+ Character</button>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-semibold text-white">How to say words</h2>
+        <p className="text-xs text-white/50">Names and words the voices get wrong. Write them the way they sound in English (Nneka → n-neh-kah). Common Nigerian names and words are already known.</p>
+        <div className="mt-3 space-y-2">
+          {(s.sayings ?? []).map((w, i) => (
+            <div key={i} className="flex gap-2">
+              <input className={input} placeholder="Word" value={w.word} maxLength={DRAMA_LIMITS.name} onChange={(e) => edit((x) => { x.sayings![i].word = e.target.value; return x; })} />
+              <input className={input} placeholder="Say it like" value={w.say} maxLength={80} onChange={(e) => edit((x) => { x.sayings![i].say = e.target.value; return x; })} />
+              <button className={small} aria-label="Remove word" onClick={() => edit((x) => { x.sayings!.splice(i, 1); return x; })}>×</button>
+            </div>
+          ))}
+          {(s.sayings?.length ?? 0) < 60 && <button className={small} onClick={() => edit((x) => { (x.sayings ??= []).push({ word: "", say: "" }); return x; })}>+ Word</button>}
         </div>
       </section>
 
@@ -160,12 +228,15 @@ export default function DramaEditor({ id }: { id: string }) {
               {busy === `video-${i}` ? "Uploading…" : ep.video ? "Replace video" : "Upload video"}
               <input type="file" accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadVideo(i, f); }} />
             </label>
+            {ep.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "episode-video", episode: i }, `episode ${i + 1}'s video`, `video-remove-${i}`)}>{busy === `video-remove-${i}` ? "Deleting…" : "Delete video"}</button>}
           </div>
           <div className="mt-3 space-y-3">
             {ep.scenes.map((sc, j) => (
               <div key={j} className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">
                 <div className="relative aspect-[9/16] w-28 overflow-hidden rounded-xl bg-[#2a0b0b] sm:w-full">
-                  {sc.image
+                  {sc.video
+                    ? <iframe src={streamPlayer(sc.video)} title={`Scene ${j + 1} clip`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full border-0 bg-black" />
+                    : sc.image
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={sc.image} alt="" className="h-full w-full object-cover" />
                     : <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-white/40">No picture yet</span>}
@@ -174,15 +245,27 @@ export default function DramaEditor({ id }: { id: string }) {
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-white/50">Scene {j + 1}</span>
                     <span className="flex-1" />
+                    <button className={small} onClick={() => episode(i, (x) => { x.scenes.splice(j, 1); })}>Remove scene</button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     <button className={small} disabled={!!busy} onClick={() => run(`draw-${i}-${j}`, { action: "draw", episode: i, scene: j })}>{busy === `draw-${i}-${j}` ? "Drawing…" : sc.image ? "Redraw" : "Draw scene"}</button>
-                    <button className={small} onClick={() => episode(i, (x) => { x.scenes.splice(j, 1); })}>Remove</button>
+                    {imageInput({ kind: "image", episode: i, scene: j }, `img-${i}-${j}`, sc.image ? "Replace picture" : "Upload picture")}
+                    {sc.image && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "image", episode: i, scene: j }, `scene ${j + 1}'s picture`, `img-remove-${i}-${j}`)}>{busy === `img-remove-${i}-${j}` ? "Deleting…" : "Delete picture"}</button>}
+                    <label className={`${small} cursor-pointer`}>
+                      {busy === `clip-${i}-${j}` ? "Uploading…" : sc.video ? "Replace clip" : "Upload clip"}
+                      <input type="file" accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadVideo(i, f, j); }} />
+                    </label>
+                    {sc.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "scene-video", episode: i, scene: j }, `scene ${j + 1}'s clip`, `clip-remove-${i}-${j}`)}>{busy === `clip-remove-${i}-${j}` ? "Deleting…" : "Delete clip"}</button>}
+                    <select className="rounded-full border border-white/20 bg-black/40 px-2 py-1 text-xs text-white/80" aria-label={`Scene ${j + 1} sound`} value={sc.sound ?? ""} onChange={(e) => scene(i, j, (x) => { if (e.target.value) x.sound = e.target.value; else delete x.sound; })}>
+                      {["", ...SOUNDS].map((k) => <option key={k} value={k}>{SOUND_LABEL[k] ?? k}</option>)}
+                    </select>
                   </div>
                   <input className={input} placeholder="Where and when (Lagos, a bus stop at night)" value={sc.setting} onChange={(e) => scene(i, j, (x) => { x.setting = e.target.value; })} />
                   <textarea className={input} rows={2} placeholder="What we see" value={sc.action} onChange={(e) => scene(i, j, (x) => { x.action = e.target.value; })} />
                   {sc.lines.map((l, k) => (
                     <div key={k} className="flex gap-2">
-                      <input className={`${input} w-28 shrink-0`} placeholder="Who" list={`cast-${id}`} value={l.who} onChange={(e) => scene(i, j, (x) => { x.lines[k].who = e.target.value; })} />
-                      <input className={input} placeholder="Line" value={l.text} onChange={(e) => scene(i, j, (x) => { x.lines[k].text = e.target.value; })} />
+                      <input className={`${input} w-28 shrink-0`} placeholder="Who" aria-label="Who says it" list={`cast-${id}`} value={l.who} onChange={(e) => scene(i, j, (x) => { x.lines[k].who = e.target.value; })} />
+                      <textarea className={input} rows={l.text.length > 90 ? 3 : 1} placeholder="Line" value={l.text} maxLength={DRAMA_LIMITS.line} onChange={(e) => scene(i, j, (x) => { x.lines[k].text = e.target.value; })} />
                       <button className={small} aria-label="Remove line" onClick={() => scene(i, j, (x) => { x.lines.splice(k, 1); })}>×</button>
                     </div>
                   ))}
@@ -201,7 +284,8 @@ export default function DramaEditor({ id }: { id: string }) {
       <datalist id={`cast-${id}`}>{s.characters.map((c) => <option key={c.name} value={c.name} />)}<option value="Narrator" /></datalist>
 
       <section className="rounded-2xl border border-white/10 p-4 text-sm text-white/60">
-        <p><strong className="text-white/80">Coming next:</strong> voices for every line and translations into Pidgin, Yorùbá, Igbo, Hausa, Kiswahili and French.</p>
+        <p>Viewers can tap <strong className="text-white/80">Listen</strong> to hear every line read, with sounds under each scene. Set each character&rsquo;s voice and age above, and pick &ldquo;Narrator&rdquo; for lines that tell the story.</p>
+        <p className="mt-2"><strong className="text-white/80">Coming next:</strong> translations into Pidgin, Yorùbá, Igbo, Hausa, Kiswahili and French.</p>
         <button className="mt-4 text-red-300 underline" disabled={!!busy} onClick={async () => { if (confirm("Delete this series for good?") && (await run("delete", { action: "delete" }, false))) router.push(href("/drama/studio")); }}>Delete series</button>
       </section>
     </div>

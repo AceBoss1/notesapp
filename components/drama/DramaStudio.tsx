@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
+import { looksLikeStory } from "@/lib/drama-prose";
 import { ASSIST_LABEL, NANA_STORY_RULE, DRAMA_ASSIST, DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, type DramaAssist, type DramaCard, type DramaSeries, type DramaSource } from "@/lib/drama";
 
 // The NotesDrama studio's front: drop an idea, choose how much Nana does, and she builds the series; below it, the creator's own series.
@@ -24,6 +25,7 @@ export default function DramaStudio() {
   const [storyHelp, setStoryHelp] = useState<DramaAssist>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [moved, setMoved] = useState(false); // a whole story pasted into the idea box, moved to "My finished story"
 
   useEffect(() => {
     if (user) jobsApi<{ series: DramaCard[] }>(user, "/api/drama?mine=1").then((j) => setMine(j.series)).catch((e: Error) => setError(e.message));
@@ -53,13 +55,20 @@ export default function DramaStudio() {
         {source === "idea" && <>
           <h2 className="mt-5 text-lg font-semibold text-white">Drop your idea</h2>
           <p className="mt-1 text-sm text-white/60">One line is enough: who, where, and what goes wrong. Nana develops the plot, the characters and the scenes, and draws each scene. You can rewrite anything.</p>
-          <textarea value={idea} onChange={(e) => setIdea(e.target.value)} maxLength={DRAMA_LIMITS.idea} rows={4}
+          {/* Never cut what's pasted: a whole story goes to "My finished story", where every word is kept (owner, 14 Dec 2026). */}
+          <textarea value={idea} rows={4} onChange={(e) => {
+            const v = e.target.value;
+            if (v.trim().length > DRAMA_LIMITS.idea / 2 && looksLikeStory(v)) { setScript(v); setIdea(""); setSource("story"); setStoryHelp("none"); setMoved(true); return; }
+            setIdea(v);
+          }}
             placeholder="A Lagos night-shift nurse finds a diary on the bus that predicts tomorrow, and her neighbour wants it back."
             className="mt-4 w-full rounded-2xl border border-white/15 bg-black/40 p-3 text-white placeholder:text-white/30" />
+          <p className={`mt-1 text-right text-xs ${idea.length > DRAMA_LIMITS.idea ? "text-red-300" : "text-white/40"}`}>{idea.length.toLocaleString()} / {DRAMA_LIMITS.idea.toLocaleString()}{idea.length > DRAMA_LIMITS.idea ? ". Shorten it, or use “My finished story” for a whole story" : ""}</p>
         </>}
         {source === "story" && <>
           <h2 className="mt-5 text-lg font-semibold text-white">Drop your finished story</h2>
-          <p className="mt-1 text-sm text-white/60">Paste your script or story. It&rsquo;s laid out as you wrote it: &ldquo;Episode 1: …&rdquo; starts an episode, &ldquo;Scene: …&rdquo; or &ldquo;INT./EXT.&rdquo; a scene, &ldquo;NAME: line&rdquo; a line, &ldquo;Hook: …&rdquo; the cliffhanger. Everything else is what we see.</p>
+          {moved && <p className="mt-2 rounded-xl bg-[#d8b45a]/10 p-3 text-sm text-[#e8cf8a]">That reads like a whole story, so it&rsquo;s here, where every word and scene is kept. Ideas are for a line or two.</p>}
+          <p className="mt-1 text-sm text-white/60">Paste your script or story. It&rsquo;s laid out as you wrote it: &ldquo;Episode 1: …&rdquo; starts an episode, &ldquo;Scene: …&rdquo; or &ldquo;INT./EXT.&rdquo; a scene, &ldquo;NAME: line&rdquo; a line, &ldquo;Hook: …&rdquo; the cliffhanger. A story written as prose, with &ldquo;quoted&rdquo; speech, works too: each speech goes to whoever says it, and the telling becomes what we see.</p>
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={DRAMA_LIMITS.title} placeholder="Series title"
             className="mt-4 w-full rounded-xl border border-white/15 bg-black/40 p-2 text-white placeholder:text-white/30" />
           <textarea value={script} onChange={(e) => setScript(e.target.value)} maxLength={DRAMA_SCRIPT_MAX} rows={10}
@@ -115,7 +124,7 @@ export default function DramaStudio() {
           </label>
         )}
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-        <button onClick={create} disabled={busy || (nanaHelps && !agree) || (source === "idea" && !idea.trim() && assist !== "none") || (source === "story" && script.trim().length < 40)}
+        <button onClick={create} disabled={busy || (nanaHelps && !agree) || (source === "idea" && ((!idea.trim() && assist !== "none") || idea.length > DRAMA_LIMITS.idea)) || (source === "story" && script.trim().length < 40)}
           className="mt-5 rounded-full bg-[#9b1b1b] px-6 py-2.5 font-semibold text-white disabled:opacity-50">
           {busy ? (source === "idea" && assist !== "none" ? "Nana is writing… (up to a minute)" : "Creating…")
             : source === "story" ? "Lay out my story" : source === "video" ? "Start my video series" : assist === "none" ? "Start a blank series" : "Develop with Nana"}

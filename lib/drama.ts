@@ -3,7 +3,13 @@
 // that every saved series goes through, the prompts Nana gets, reading her reply, merging it into the creator's draft by the
 // help level they chose, and the picture prompt for a scene. Nothing here touches Firestore, Cloudflare or the AI.
 
-export const DRAMA_LIMITS = { episodes: 12, scenes: 8, lines: 10, characters: 8, title: 80, logline: 240, idea: 1500, text: 400, name: 40 };
+// scenes: panels (one swipe each) an episode can hold. A finished story laid out word for word needs many (Episode 1 of a 26,000-character
+// story is about 70); Nana still writes short episodes of up to NANA_SCENES. lines: a panel's lines; text: a panel's action; line: one line.
+import { looksLikeProse, parseProse } from "./drama-prose";
+
+export const DRAMA_LIMITS = { episodes: 12, scenes: 160, lines: 12, characters: 24, title: 80, logline: 240, idea: 1500, text: 900, line: 700, tag: 160, name: 40 };
+export const NANA_SCENES = 8, NANA_LINES = 10; // what Nana is asked to write per episode and per scene
+export const DRAMA_DOC_MAX = 900_000; // a series is one Firestore document (1 MiB at most); the server refuses a save bigger than this
 export const DRAMA_IMAGES_PER_DAY = 24; // scene pictures a member can draw a day on our Cloudflare account
 
 export const DRAMA_GENRES = ["romance", "family", "comedy", "thriller", "campus", "crime", "faith", "fantasy", "historical", "workplace"] as const;
@@ -24,17 +30,30 @@ export const ASSIST_LABEL: Record<DramaAssist, string> = {
   full: "Nana writes it all", outline: "Nana outlines, I write scenes", fill: "Nana fills the gaps", polish: "Nana polishes my lines", none: "I'll write it myself",
 };
 
-export type DramaLine = { who: string; text: string };
-export type DramaScene = { setting: string; action: string; lines: DramaLine[]; image?: string; imagePrompt?: string };
+// who: a character's name, or "Narrator" for the story's own words between the speech. tag: how it was said, from the writer's prose
+// ("his mother said", "she whispered"); not shown, used by the voices and to check who's speaking.
+export type DramaLine = { who: string; text: string; tag?: string };
+// image: a picture Nana drew or the creator uploaded (imageMine), always our own R2 address, set by the server. video: a short clip the
+// creator uploaded for the scene (a Cloudflare Stream id, set by the server). sound: a sound picked by hand (lib/drama-voice.ts SOUNDS).
+// The sounds a creator can pick for a scene by hand (the player makes them: components/drama/dramaAudio.ts).
+export const SCENE_SOUNDS = ["street", "crowd", "water", "rain", "night", "room", "bus", "none"] as const;
+export type DramaScene = { setting: string; action: string; lines: DramaLine[]; image?: string; imagePrompt?: string; imageMine?: boolean; video?: string; sound?: string };
 // video: a finished episode the creator uploaded (a Cloudflare Stream id, set by the server only). An episode with a video plays the
 // video; its scenes are optional (a synopsis or captions for the feed).
 export type DramaEpisode = { title: string; hook: string; scenes: DramaScene[]; video?: string };
-export type DramaCharacter = { name: string; role: string; look: string };
+// voice and age pick the voice that reads their lines (male or female; child, young, adult or old).
+export const DRAMA_VOICES = ["male", "female"] as const;
+export type DramaVoice = (typeof DRAMA_VOICES)[number];
+export const DRAMA_AGES = ["child", "young", "adult", "old"] as const;
+export type DramaAge = (typeof DRAMA_AGES)[number];
+export type DramaCharacter = { name: string; role: string; look: string; voice?: DramaVoice; age?: DramaAge };
+// How to say a word the voice gets wrong: "Nneka" → "N-neh-kah". The creator's own list, on top of ours (lib/drama-voice.ts).
+export type DramaSaying = { word: string; say: string };
 export type DramaStatus = "draft" | "published";
-export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[] };
+export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[]; sayings?: DramaSaying[] };
 export type DramaSeries = DramaStory & {
   id: string; ownerUid: string; ownerName: string; idea: string; assist: DramaAssist; status: DramaStatus; source: DramaSource;
-  cover?: string; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
+  cover?: string; coverMine?: boolean; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
   prices?: { episodeKobo: number; partKobo?: number }; // paid unlocks (lib/drama-unlock.ts)
   // Nana helped develop it (NANA_STORY_RULE), and when the creator agreed to the rule. Set by the server only.
   nanaAssisted?: boolean; nanaRuleAcceptedAt?: string;
@@ -48,7 +67,7 @@ export const DRAMA_SOURCES = ["idea", "story", "video"] as const;
 export type DramaSource = (typeof DRAMA_SOURCES)[number];
 export const isSource = (v: unknown): v is DramaSource => typeof v === "string" && (DRAMA_SOURCES as readonly string[]).includes(v);
 export const DRAMA_VIDEO_MAX_SECONDS = 600; // one episode, up to 10 minutes
-export const DRAMA_SCRIPT_MAX = 60_000; // characters of a pasted story
+export const DRAMA_SCRIPT_MAX = 300_000; // characters of a pasted story (about ten episodes the length of a 26,000-character one)
 export const isStreamId = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 // What the public feed shows of a series.
 export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views"> & { episodes: number; status?: DramaStatus };
@@ -80,8 +99,11 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
     language: isLanguage(r.language) ? r.language : fallback.language ?? "en",
     characters: arr(r.characters).slice(0, L.characters).map((c) => {
       const o = obj(c);
-      return { name: clean(o.name, L.name), role: clean(o.role, 120), look: clean(o.look, 240) };
+      const voice = (DRAMA_VOICES as readonly unknown[]).includes(o.voice) ? (o.voice as DramaVoice) : undefined;
+      const age = (DRAMA_AGES as readonly unknown[]).includes(o.age) ? (o.age as DramaAge) : undefined;
+      return { name: clean(o.name, L.name), role: clean(o.role, 120), look: clean(o.look, 240), ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
     }).filter((c) => c.name),
+    ...(Array.isArray(r.sayings) ? { sayings: arr(r.sayings).slice(0, 60).map((x) => ({ word: clean(obj(x).word, 40), say: clean(obj(x).say, 80) })).filter((x) => x.word && x.say) } : fallback.sayings ? { sayings: fallback.sayings } : {}),
     episodes: arr(r.episodes).slice(0, L.episodes).map((e) => {
       const o = obj(e);
       return {
@@ -90,10 +112,15 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
           const so = obj(s);
           const image = httpsUrl(so.image);
           const imagePrompt = clean(so.imagePrompt, 400);
+          const sound = (SCENE_SOUNDS as readonly string[]).includes(String(so.sound)) ? String(so.sound) : "";
           return {
             setting: clean(so.setting, 160), action: clean(so.action, L.text),
-            lines: arr(so.lines).slice(0, L.lines).map((l) => ({ who: clean(obj(l).who, L.name), text: clean(obj(l).text, 280) })).filter((l) => l.text),
-            ...(image ? { image } : {}), ...(imagePrompt ? { imagePrompt } : {}),
+            lines: arr(so.lines).slice(0, L.lines).map((l) => {
+              const tag = clean(obj(l).tag, L.tag);
+              return { who: clean(obj(l).who, L.name), text: clean(obj(l).text, L.line), ...(tag ? { tag } : {}) };
+            }).filter((l) => l.text),
+            ...(image ? { image } : {}), ...(image && so.imageMine === true ? { imageMine: true } : {}), ...(imagePrompt ? { imagePrompt } : {}),
+            ...(isStreamId(so.video) ? { video: so.video } : {}), ...(sound ? { sound } : {}),
           };
         }),
       };
@@ -123,7 +150,7 @@ export function dramaPrompt(level: Exclude<DramaAssist, "none">, idea: string, s
   const lang = DRAMA_LANGUAGES[story.language];
   return [
     `Write in ${lang}${story.language === "en" ? "" : " (the lines and the hooks; titles may stay in English if that reads better)"}.`,
-    `Genre: ${story.genre}. Episodes: ${episodes}. Up to ${DRAMA_LIMITS.scenes} scenes an episode, up to ${DRAMA_LIMITS.lines} lines a scene.`,
+    `Genre: ${story.genre}. Episodes: ${episodes}. Up to ${NANA_SCENES} scenes an episode, up to ${NANA_LINES} lines a scene.`,
     LEVEL_ASK[level],
     "",
     `The creator's idea: ${idea || "(none given; work from the draft)"}`,
@@ -132,7 +159,7 @@ export function dramaPrompt(level: Exclude<DramaAssist, "none">, idea: string, s
     JSON.stringify(stripImages(story)),
   ].join("\n");
 }
-const stripImages = (s: DramaStory): DramaStory => ({ ...s, episodes: s.episodes.map((e) => ({ ...e, scenes: e.scenes.map(({ image: _i, imagePrompt: _p, ...rest }) => rest) })) });
+const stripImages = (s: DramaStory): DramaStory => ({ ...s, episodes: s.episodes.map((e) => ({ ...e, scenes: e.scenes.map(({ image: _i, imagePrompt: _p, imageMine: _m, video: _v, sound: _s, ...rest }) => rest) })) });
 
 // Nana's reply → a story, or null if it can't be read. Tolerates a ```json fence or words around the object.
 export function readDramaReply(text: string, fallback: DramaStory): DramaStory | null {
@@ -144,20 +171,32 @@ export function readDramaReply(text: string, fallback: DramaStory): DramaStory |
   } catch { return null; }
 }
 
+// A character keeps the voice and age the creator set, whatever Nana says.
+const withVoice = (c: DramaCharacter, mine: DramaCharacter[]): DramaCharacter => {
+  const m = mine.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
+  const voice = m?.voice ?? c.voice, age = m?.age ?? c.age;
+  const { voice: _v, age: _a, ...rest } = c;
+  return { ...rest, ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
+};
 // Puts Nana's story into the creator's draft by the level they asked for. The creator's pictures stay with their scenes.
 export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory, nana: DramaStory): DramaStory {
   const keepPictures = (eps: DramaEpisode[]): DramaEpisode[] => eps.map((e, i) => ({
     ...e, scenes: e.scenes.map((s, j) => {
       const old = mine.episodes[i]?.scenes[j];
-      return old?.image ? { ...s, image: old.image, ...(old.imagePrompt ? { imagePrompt: old.imagePrompt } : {}) } : s;
+      if (!old) return s;
+      return { ...s, ...(old.image ? { image: old.image } : {}), ...(old.imageMine ? { imageMine: true } : {}), ...(old.imagePrompt ? { imagePrompt: old.imagePrompt } : {}), ...(old.video ? { video: old.video } : {}), ...(old.sound ? { sound: old.sound } : {}) };
     }),
   }));
   if (level === "full") return { ...nana, language: mine.language, episodes: keepPictures(nana.episodes) };
   if (level === "outline") {
     return {
       ...mine, title: mine.title === "Untitled drama" ? nana.title : mine.title, logline: mine.logline || nana.logline,
-      characters: nana.characters.length ? nana.characters : mine.characters,
-      episodes: nana.episodes.map((e, i) => ({ title: e.title, hook: e.hook, scenes: mine.episodes[i]?.scenes ?? [] })),
+      characters: nana.characters.length ? nana.characters.map((c) => withVoice(c, mine.characters)) : mine.characters,
+      // Episodes Nana left out stay as the creator had them; each keeps its scenes and video.
+      episodes: [
+        ...nana.episodes.map((e, i) => ({ ...mine.episodes[i], title: e.title, hook: e.hook, scenes: mine.episodes[i]?.scenes ?? [] })),
+        ...mine.episodes.slice(nana.episodes.length),
+      ].slice(0, DRAMA_LIMITS.episodes),
     };
   }
   if (level === "polish") {
@@ -169,7 +208,10 @@ export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory
           ...e, hook: n?.hook || e.hook,
           scenes: e.scenes.map((s, j) => {
             const ns = n?.scenes[j];
-            return ns && ns.lines.length ? { ...s, lines: ns.lines } : s;
+            // Nana only sees the first NANA_LINES lines of a scene: her lines replace the creator's only when she returned as many as
+            // there were, so a long scene never loses lines (owner, 14 Dec 2026: an episode "trashed the rest").
+            return ns && ns.lines.length && ns.lines.length === s.lines.length && s.lines.length <= NANA_LINES
+              ? { ...s, lines: ns.lines.map((l, k) => ({ ...l, ...(s.lines[k].tag && !l.tag ? { tag: s.lines[k].tag } : {}) })) } : s;
           }),
         };
       }),
@@ -185,7 +227,7 @@ export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory
     characters: [
       ...mine.characters.map((c) => {
         const n = nana.characters.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
-        return { name: c.name, role: c.role || n?.role || "", look: c.look || n?.look || "" };
+        return { ...withVoice(n ?? c, [c]), name: c.name, role: c.role || n?.role || "", look: c.look || n?.look || "" };
       }),
       ...nana.characters.filter((c) => !names.has(c.name.toLowerCase())),
     ].slice(0, DRAMA_LIMITS.characters),
@@ -199,7 +241,7 @@ export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory
           return { ...s, setting: s.setting || ns?.setting || "", action: s.action || ns?.action || "", lines: s.lines.length ? s.lines : ns?.lines ?? [] };
         })
         : n.scenes;
-      return { title: e.title || n.title, hook: e.hook || n.hook, scenes };
+      return { ...e, title: e.title || n.title, hook: e.hook || n.hook, scenes };
     }),
   };
 }
@@ -208,10 +250,18 @@ export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory
 export const DRAMA_STYLE = "cinematic still from a modern African TV drama, vertical 9:16 frame, natural light, rich colour, photographic, no text, no captions, no watermark";
 export function scenePrompt(story: DramaStory, scene: DramaScene): string {
   const said = new Set(scene.lines.map((l) => l.who.toLowerCase()));
-  const text = `${scene.setting} ${scene.action}`.toLowerCase();
+  // A panel that carries on the scene before it has no setting of its own: use the last one given.
+  if (!scene.setting) {
+    for (const e of story.episodes) {
+      const at = e.scenes.indexOf(scene);
+      if (at >= 0) { const prev = e.scenes.slice(0, at).reverse().find((x) => x.setting); if (prev) scene = { ...scene, setting: prev.setting }; break; }
+    }
+  }
+  const text = `${scene.setting} ${scene.action} ${scene.lines.map((l) => l.text).join(" ")}`.toLowerCase();
   const cast = story.characters.filter((c) => said.has(c.name.toLowerCase()) || text.includes(c.name.toLowerCase())).slice(0, 3);
   const people = cast.map((c) => `${c.name}: ${c.look || c.role}`).join("; ");
-  return clean([scene.setting, scene.action, people && `People: ${people}`, DRAMA_STYLE].filter(Boolean).join(". "), 1200);
+  const what = scene.action || scene.lines.filter((l) => l.who === "Narrator").map((l) => l.text).join(" ");
+  return clean([scene.setting, clean(what, 450), people && `People: ${people}`, DRAMA_STYLE].filter(Boolean).join(". "), 1200);
 }
 
 // A small series for development and screenshots when no AI key is set (never on the live site; lib/drama-server.ts).
@@ -255,6 +305,8 @@ export function publishProblem(s: DramaStory): string | null {
 //   "ADA: Who dey there?" or "Ada: …" is a line (a name of up to 3 words before a colon); "(V.O.)", "(O.S.)" are dropped from the name;
 //   "Hook:" or "Cliffhanger:" is the episode's hook; anything else is what we see (the scene's action).
 // The speakers become the characters. Nana can fill the gaps or polish it afterwards, if the creator asks.
+// A story written as prose, with its speech in "quotes" (a novel's chapter), goes to lib/drama-prose.ts instead, which keeps every
+// word: paragraphs become panels, quotes become lines with a guessed speaker, and the narration between them the Narrator's lines.
 const EP = /^(?:#+\s*)?(?:episode|ep\.?)\s*([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)?\s*(?:[:\-–—.]\s*(.*))?$/i;
 const SCENE = /^(?:#+\s*)?(?:scene\s*[0-9]*\s*[:\-–—.]?\s*(.*)|((?:int|ext|int\/ext)\.?\s+.*))$/i;
 const LINE = /^([A-Za-zÀ-ÿ'][\wÀ-ÿ'.-]*(?:\s+[\wÀ-ÿ'.-]+){0,2})\s*(?:\((?:v\.?o\.?|o\.?s\.?|cont'?d|[^)]{0,20})\))?\s*:\s*(.+)$/;
@@ -263,6 +315,7 @@ const NOT_NAMES = new Set(["note", "notes", "setting", "time", "location", "titl
 const titleCase = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s|-)\p{L}/gu, (m) => m.toUpperCase()) : n);
 
 export function parseScript(text: string, base: DramaStory): DramaStory {
+  if (looksLikeProse(text)) return fromProse(text.slice(0, DRAMA_SCRIPT_MAX), base);
   const rows = text.slice(0, DRAMA_SCRIPT_MAX).replace(/\r/g, "").split("\n").map((r) => r.trim()).filter(Boolean);
   const episodes: DramaEpisode[] = [];
   const cast = new Map<string, string>();
@@ -281,7 +334,7 @@ export function parseScript(text: string, base: DramaStory): DramaStory {
       if (who.toLowerCase() !== "narrator") cast.set(who.toLowerCase(), cast.get(who.toLowerCase()) ?? who);
       const sc = scene();
       if (sc.lines.length >= DRAMA_LIMITS.lines) ep().scenes.push({ setting: sc.setting, action: "", lines: [] });
-      scene().lines.push({ who, text: clean(m[2], 280) });
+      scene().lines.push({ who, text: clean(m[2], DRAMA_LIMITS.line) });
       continue;
     }
     const sc = scene();
@@ -292,3 +345,27 @@ export function parseScript(text: string, base: DramaStory): DramaStory {
     characters: [...base.characters, ...Array.from(cast.values()).filter((n) => !base.characters.some((c) => c.name.toLowerCase() === n.toLowerCase())).map((name) => ({ name, role: "", look: "" }))] }, base);
   return story;
 }
+
+function fromProse(text: string, base: DramaStory): DramaStory {
+  const p = parseProse(text);
+  const known = new Set(base.characters.map((c) => c.name.toLowerCase()));
+  const spoke = new Set(p.episodes.flatMap((e) => e.scenes.flatMap((s) => s.lines.map((l) => l.who))));
+  const ages: Record<string, DramaAge> = { child: "child", young: "young", adult: "adult", old: "old" };
+  const cast: DramaCharacter[] = p.characters
+    .filter((c) => spoke.has(c.name) && !known.has(c.name.toLowerCase()))
+    .map((c) => ({ name: c.name, role: c.aliases.length ? `also called ${c.aliases.join(", ")}` : "", look: "", ...(c.gender ? { voice: c.gender } : {}), ...(ages[c.age] ? { age: ages[c.age] } : {}) }));
+  return cleanStory({
+    ...base, title: clean(p.title, DRAMA_LIMITS.title) || base.title, logline: clean(p.logline, DRAMA_LIMITS.logline) || base.logline,
+    characters: [...base.characters, ...cast],
+    episodes: p.episodes.map((e) => ({ title: e.title, hook: e.hook, scenes: e.scenes.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l, who: l.who || "Narrator" })) })) })),
+  }, base);
+}
+
+// How many characters of the creator's own writing a story holds (spaces left out), to check a layout kept all of it.
+export function storyChars(s: DramaStory): number {
+  const n = (t: string | undefined) => (t ?? "").replace(/\s+/g, "").length;
+  return s.episodes.reduce((a, e) => a + n(e.title) + n(e.hook) + e.scenes.reduce((b, sc) => b + n(sc.setting) + n(sc.action)
+    + sc.lines.reduce((c, l) => c + n(l.text) + n(l.tag), 0), 0), 0);
+}
+// About how big the saved series is (Firestore counts UTF-8 bytes).
+export const storyBytes = (s: DramaStory): number => new TextEncoder().encode(JSON.stringify(s)).length;
