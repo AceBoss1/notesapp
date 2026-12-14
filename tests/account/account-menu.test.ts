@@ -17,8 +17,18 @@ assert.deepEqual(m.more.map((t) => t.label), ["Wallet", "Saved", "Bookings", "Or
 // The sections, in order, and "More from #NotesApp" as the owner listed it.
 assert.deepEqual(m.sections.map((s) => s.label), ["Settings and privacy", "Business and jobs", "Upgrades", "Help and support", "More from #NotesApp"]);
 const apps = m.sections.find((s) => s.key === "apps")!;
-assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "Notes Life", "Academy", "Exam Prep", "NotesApp Ventures", "Notes Jobs", "Notes Tasks", "Nana", "Notes Live", "Media Live Studio PRO"]);
-assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/life", "/academy", "/exam-prep", "/ventures", "/jobs", "/tasks", "/nana", "/lives", "/studio"]);
+assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "NotesDrama", "Notes Life", "Academy", "Exam Prep", "NotesApp Ventures", "Notes Jobs", "Notes Tasks", "Nana", "Notes Live", "Media Live Studio PRO"]);
+assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/drama", "/life", "/academy", "/exam-prep", "/ventures", "/jobs", "/tasks", "/nana", "/lives", "/studio"]);
+// NotesDrama, and ClockIt-Na while Media is on, are in the list and so in "Add a shortcut" (Adams, 14 Dec 2026: "More from NotesApp is
+// missing NotesDrama", "Even add a shortcut missed it").
+{
+  const withMedia = accountMenu({ ...base, media: true });
+  const a = withMedia.sections.find((s) => s.key === "apps")!.items.map((i) => i.label);
+  assert.deepEqual(a.slice(0, 4), ["Notes Arcade", "NotesCube", "NotesDrama", "ClockIt-Na"]);
+  const places = allPlaces(withMedia).map((p) => p.href);
+  assert.ok(places.includes("/drama") && places.includes("/clockit"), "both can be added as shortcuts");
+  assert.ok(accountMenu({ ...base, username: null, media: true }).sections.find((s) => s.key === "apps")!.items.some((i) => i.href === "/drama"), "signed out too");
+}
 
 // Nothing appears twice anywhere in the menu.
 // Every My account page (lib/account-nav.ts) and the other pages of your own are in the menu (owner, 22 Nov 2026: "I didn't see my sounds").

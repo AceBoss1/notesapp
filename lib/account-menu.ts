@@ -17,7 +17,7 @@ export type IconKey =
   | "invites" | "cycle" | "interests" | "family" | "profile" | "account" | "payouts" | "org" | "plans" | "badge" | "boost" | "stats"
   | "ads" | "nana" | "help" | "contact" | "terms" | "privacy" | "arcade" | "life" | "academy" | "ventures" | "market" | "explore"
   | "trending" | "exam" | "community" | "link" | "jobs" | "studio" | "sounds" | "media" | "books" | "inventory" | "hotel" | "site"
-  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin";
+  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin" | "drama" | "clockit";
 
 export type MenuItem = { href: string; label: string; icon: IconKey; badge?: number; note?: string };
 export type MenuSection = { key: "staff" | "settings" | "business" | "upgrades" | "help" | "apps"; label: string; icon: "admin" | "settings" | "business" | "upgrades" | "help" | "apps"; items: MenuItem[] };
@@ -41,7 +41,7 @@ export const TILE_COUNT = 4;
 
 export function accountMenu(c: MenuCtx): AccountMenu {
   if (!c.username) {
-    return { tiles: [], more: [], sections: [help(), apps()] };
+    return { tiles: [], more: [], sections: [help(), apps(!!c.media)] };
   }
   const u = c.username;
   // The places people use most, in order; the first eight are tiles, the rest go under "See more".
@@ -106,7 +106,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
         ],
       },
       help(),
-      apps(),
+      apps(!!c.media),
     ],
   };
 }
@@ -130,11 +130,14 @@ const help = (): MenuSection => ({
 });
 
 // "Also from Meta" → the rest of the #NotesApp family (owner, 21 Nov 2026: Arcade, Notes Life, Academy, Exam Prep, Ventures, Notes Jobs,
-// Nana, Notes Live, Media Live Studio PRO).
-const apps = (): MenuSection => ({
+// Nana, Notes Live, Media Live Studio PRO). NotesDrama and 👌 ClockIt-Na joined on 14 Dec 2026 (Adams: "More from NotesApp is missing
+// NotesDrama"); ClockIt-Na only while Media is on (lib/media-rules.ts MEDIA_LIVE), as in the bottom tabs. "Add a shortcut" lists the same.
+const apps = (clockit = false): MenuSection => ({
   key: "apps", label: "More from #NotesApp", icon: "apps", items: [
     { href: "/arcade", label: "Notes Arcade", icon: "arcade" },
     { href: "/cube", label: "NotesCube", icon: "media" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
+    { href: "/drama", label: "NotesDrama", icon: "drama" }, // short drama series (components/drama)
+    ...(clockit ? [{ href: "/clockit", label: "ClockIt-Na", icon: "clockit" as const }] : []), // short videos (lib/clockit.ts)
     { href: "/life", label: "Notes Life", icon: "life" },
     { href: "/academy", label: "Academy", icon: "academy" },
     { href: "/exam-prep", label: "Exam Prep", icon: "exam" },

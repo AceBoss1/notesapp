@@ -87,7 +87,12 @@ export const DRAMA_VIDEO_MAX_SECONDS = 600; // one episode, up to 10 minutes
 export const DRAMA_SCRIPT_MAX = 300_000; // characters of a pasted story (about ten episodes the length of a 26,000-character one)
 export const isStreamId = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 // What the public feed shows of a series.
-export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & { episodes: number; status?: DramaStatus };
+export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & {
+  episodes: number; status?: DramaStatus;
+  // On the home feed, a drama's published seasons in order, Season 1 first (Adams, 14 Dec 2026: the other seasons' covers should show too).
+  seasons?: DramaSeasonCover[];
+};
+export type DramaSeasonCover = { id: string; season: number; cover?: string; episodes: number };
 
 /** A creator's card on a drama (lib/drama-server.ts dramaAuthor): what their public profile shows, and their published dramas. */
 export type DramaAuthor = { uid: string; name: string; username: string | null; avatar: string | null; bio: string; series: DramaCard[] };

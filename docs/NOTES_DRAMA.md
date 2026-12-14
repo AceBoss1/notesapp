@@ -274,6 +274,13 @@ so a long drama is a show of seasons. Season 1 is an ordinary series; each later
 - The feed and the published list show Season 1 only (`listPublished`, `lib/feed-mix-server.ts`).
 - Each season keeps its own parts and unlocks (its first part is free), its own cover, views and analytics.
 - Deleting Season 1 leaves the later seasons as dramas of their own.
+- A later season waits on the earlier ones (Adams, 14 Dec 2026: "one must have unlocked all previous episodes in previous series of
+  that same series if it has more than 1 series"). Its first episode stays open as a taster (`SEASON_TASTER_EPISODES` in
+  `lib/drama-unlock.ts`; set it to 0 to lock that too); every other episode shows "Finish Season N first" with a link to it until every
+  episode of every earlier published season is open for that viewer (free, by ads or paid). `seasonGate` in `lib/drama-server.ts`
+  works it out in `watchSeries`, and `watchedAd` and `paidUnlock` refuse with 409 while it holds. The creator is never held back.
+- The home page (Adams, 14 Dec 2026): a drama with more than one season shows "N seasons" on its card and a row of every season's cover
+  under the grid (`seasons` on the card from `listPublished`, published seasons of the same creator only).
 
 ### Seeding a show (Admin → Content → NotesDrama → Seeds)
 
@@ -296,6 +303,36 @@ and badges while listing other series by the author." In the player, "by <name>"
 @username through `/api/public/badges`), a short bio, **View NotesApp profile** (`/u/<username>`) and their other published dramas,
 Season 1s only. Data: `GET /api/drama?author=<ownerUid>` → `dramaAuthor` in `lib/drama-server.ts`. It returns only what the public
 profile shows; a suspended account shows its name and dramas only; a creator with no published drama has no card except for themselves.
+
+## Reactions and comments (Adams, 14 Dec 2026)
+
+"There should be likes, reaction comments on this cover page as well as on each episode." The cover page (ep 0) and each episode
+(ep 1…) have a bar: ❤️ Like, React (❤️ 😂 😮 😢 😡 🔥, one per person per page; the same again takes it back) and Comments, a sheet with
+replies one level deep. Rules (`lib/drama-reactions.ts`, `lib/drama-reactions-server.ts`, `/api/drama/reactions`): signed in, not a child
+profile, not suspended, no block either way; a teen writer hears only from people they follow; commenting needs a verified email and
+goes through the content checks (kind `drama_comment`). The writer gets one bell per person per page for a reaction and one per comment;
+a reply bells the person replied to. The comment's author or the writer can take a comment down. Data: `dramaReactions/{seriesId}` (cover)
+and `dramaReactions/{seriesId}_e{N}` hold the counts; `dramaReacts/{uid}` and `dramaComments/{id}` under them. Server only.
+
+## Profile tabs (Adams, 14 Dec 2026)
+
+A profile has NotesDrama, ClockIt-Na and NotesCube tabs, each shown only when the member has something there: published dramas
+(`GET /api/drama?username=`, `dramaAuthorByUsername`), ready ClockIt-Na videos (with Media on), or NotesCube channel videos. NotesDrama and
+ClockIt-Na (with Media on) are also in More from NotesApp and Add a shortcut (`lib/account-menu.ts`).
+
+## Men's voices (Adams, 14 Dec 2026: "the male voice just looks like a female voice that is tweaked")
+
+Listen mode reads with the device's own voices (Web Speech). Chrome on Android gives one voice per language with no man or woman in its
+name, so with no man's voice the old code lowered a woman's voice a lot, which sounded tweaked. Now `lib/drama-voice.ts` knows more men's
+voices by name (Microsoft Guy, Davis, Tony, Andrew…, Apple Reed, Eddy, Ralph…, Android's male voice codes), prefers a voice of unknown sex
+over a woman's for a man, keeps pitch changes small (-0.12 for men), and the player says once when the phone has no man's voice. Edge or
+Chrome on a computer and iPhones have real men's voices.
+
+The real fix is audio made once per episode and stored in R2, which costs money and is not on. Prices read 14 Dec 2026, at about 25,000
+characters an episode (both shows are about 3 million characters): Google Cloud Text-to-Speech WaveNet or Standard $4 per million
+characters with 4 million free a month (about $0.10 an episode, both shows inside one month's free tier; needs a billing account),
+Neural2 $16 (about $0.40), Chirp 3 HD $30 (about $0.75); ElevenLabs about $0.08 per 1,000 characters (about $2 an episode) or $0.04 for
+Flash (about $1).
 
 ## Data
 

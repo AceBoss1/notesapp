@@ -63,6 +63,9 @@ const PATHS: Record<IconKey | "settings" | "business" | "upgrades" | "apps" | "c
   affiliate: <><path d="M4 12h6l2-3 2 6 2-3h4" /><circle cx="12" cy="12" r="8.5" /></>,
   tasks: <><rect x="4.5" y="3.5" width="15" height="17" rx="2" /><path d="M9 3.5v2h6v-2M8.5 11l1.5 1.5 3-3M8.5 16.5h7" /></>,
   // The Admin dashboard (#NotesApp staff only): a shield with a gauge.
+  // A clapperboard for NotesDrama, a stopwatch for ClockIt-Na.
+  drama: <><path d="M4 9.5h16v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V9.5Z" /><path d="m4 9.5-.6-3 15-3 .7 3-15.1 3Z" /><path d="m8.3 5.6 2.3 2.9M13.2 4.6l2.3 2.9" /></>,
+  clockit: <><circle cx="12" cy="13.5" r="7" /><path d="M10 3.5h4M12 3.5v3M12 13.5V10M18 7.5l1.3-1.3" /></>,
   admin: <><path d="M12 3.5 19.5 6v5.5c0 4.4-3.2 7.8-7.5 9-4.3-1.2-7.5-4.6-7.5-9V6L12 3.5Z" /><path d="M8.5 14a3.5 3.5 0 0 1 7 0M12 14l1.8-2.3" /></>,
   business: <><rect x="3.5" y="7.5" width="17" height="12" rx="2" /><path d="M9 7.5V5.5h6v2M3.5 12.5h17M12 11v3" /></>,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
