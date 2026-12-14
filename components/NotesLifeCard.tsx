@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // One card for the game, used on the home, About and Roadmap pages. Links to the Notes Life page (also served at life.notesapp.name.ng).
 export default function NotesLifeCard({ className = "" }: { className?: string }) {

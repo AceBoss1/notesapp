@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useBasket } from "@/lib/cart-client";
 import { useSite } from "./SiteContext";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ChevronIcon, DotsIcon } from "./icons";
 
 export type MenuItem = { label: string; icon?: string; href?: string; onClick?: () => void; danger?: boolean; hidden?: boolean; divider?: boolean };

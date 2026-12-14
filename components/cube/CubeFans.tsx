@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { RankChip, TierChip } from "@/components/fans/FanBadges";

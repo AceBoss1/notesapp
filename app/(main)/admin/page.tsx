@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { signOut } from "firebase/auth";
 import { collection, getCountFromServer, collectionGroup } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";

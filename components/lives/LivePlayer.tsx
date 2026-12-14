@@ -3,7 +3,7 @@
 import type { ChatSource } from "@/lib/live-destinations";
 import SourceMark from "./SourceMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { followJournal, isFollowing } from "@/lib/follows";

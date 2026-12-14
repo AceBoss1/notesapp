@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { certificateOf, verifyUrlFor } from "@/lib/certificates-server";

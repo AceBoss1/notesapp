@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { ABILITIES, ASK_LABEL, READ_SCOPES, type Ask, type GrantPolicy } from "@/lib/agents/scopes";
 import { FILTERS, RESULT_LABEL, matches, type Filter } from "@/lib/agents/activity";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { BRAND_EMOJI } from "@/lib/messages-rules";
 import { EMOJI_PACKS, packUnlocked, unlocksPacks } from "@/lib/emoji-packs";
 import { effectiveTier } from "@/lib/effective-tier";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CampusPage, Stat, ago, card, placeOf, useCampus, useCampusView } from "@/components/campus/CampusKit";
 import SelectBox from "@/components/ui/SelectBox";
 import { CAMPUS_COUNTRIES } from "@/lib/campus";

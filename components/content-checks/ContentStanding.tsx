@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { appealCheck, appealPause, loadMyChecks, type MyChecks } from "@/lib/content-checks-client";
 import { CATEGORY_LABEL, KIND_LABEL, dayWords, type ContentKind, type FoundCategory } from "@/lib/content-checks";
 

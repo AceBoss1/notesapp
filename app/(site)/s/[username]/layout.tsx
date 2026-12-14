@@ -3,7 +3,7 @@ import CurrencyPicker from "@/components/CurrencyPicker";
 import { DEFAULT_AVATAR } from "@/lib/admin";
 import { serviceName, servicesOf } from "@/lib/shipments";
 import { headers } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { effectiveTier, getUserByUsername } from "@/lib/users";
 import { getTierConfig } from "@/lib/tiers";

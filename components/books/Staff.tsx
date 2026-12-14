@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ROLE_LABEL, naira, type StaffRole } from "@/lib/books";
 import { Badge, Icon, field, pill, type Api } from "./shared";
 import { EntryList } from "./Home";

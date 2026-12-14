@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";

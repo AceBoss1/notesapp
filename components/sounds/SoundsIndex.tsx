@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useSongs } from "@/lib/sounds-client";
 import { soundPath } from "@/lib/songs";
 import { Pattern } from "@/components/media/MediaTile";

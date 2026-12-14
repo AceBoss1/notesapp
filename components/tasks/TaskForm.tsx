@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthUser } from "@/components/jobs/useAuthUser";
 import { ANON_FEE_KOBO, DAYS_MAX, OPEN_DAYS_MAX, SLOTS_MAX, TASKS_BRAND, TASK_CATEGORIES, anonIncluded, workerNetKobo, type Task, type TaskFile } from "@/lib/tasks";

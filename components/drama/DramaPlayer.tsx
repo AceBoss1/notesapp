@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";

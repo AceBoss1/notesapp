@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useParams } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";

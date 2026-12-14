@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { AcademyIcon } from "@/components/shell/icons";
 import { useRouter } from "next/navigation";
 import { useMember } from "@/lib/member-client";

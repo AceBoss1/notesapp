@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ADDONS, COUNTER_METHODS, DEPT_KINDS, STAFF_ROLES, TIER_INFO, UNIT_STATUSES, naira, type HotelTier } from "@/lib/hotel";
 import { startCheckout } from "@/lib/checkout";
 import { useHotelApi, usePulse } from "./staff";

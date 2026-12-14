@@ -1,11 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { listOpen } from "@/lib/tasks-server";
 import { CATEGORY_LABEL, REVIEW_DAYS, TASKS_BRAND, TASK_CATEGORIES, isCategory, slotsLeft, workerNetKobo } from "@/lib/tasks";
 
-export const revalidate = 60;
+export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
 export const metadata: Metadata = {
   title: `${TASKS_BRAND}: paid tasks from verified posters`,
   description: "Paid one-off tasks from verified organisations and members: translation, language data, writing, research, design and more. The reward is held by #NotesApp before you start.",

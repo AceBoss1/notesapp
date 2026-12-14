@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { BOOKS_IMPORT_MAX_BYTES, BOOKS_IMPORT_MAX_ROWS, BOOKS_UNDO_HOURS, DEFAULT_CATEGORIES, naira } from "@/lib/books";
 import SelectBox from "@/components/ui/SelectBox";
 import { FIELDS, IMPORT_KINDS, SOURCES, detectSource, presetFor, readSheet, sourceOf, statementFromPdfLines, type ImportKind, type SourceId } from "@/lib/books-import";

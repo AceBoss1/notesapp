@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { Masked } from "@/components/admin/Masked";
 import { NameBadgeIcons } from "@/components/PersonName";

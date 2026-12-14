@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import JobCard from "./JobCard";
 import JobsSubTabs from "./JobsSubTabs";
 import { jobsApi, useAuthUser } from "./useAuthUser";

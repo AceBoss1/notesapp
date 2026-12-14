@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { invoiceUrl, publicInvoice } from "@/lib/books-invoices-server";
 import { STATE_LABEL } from "@/lib/books-invoices";

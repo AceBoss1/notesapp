@@ -10,7 +10,7 @@ import MomentViewer from "./MomentViewer";
 import MomentComposer from "./MomentComposer";
 import OwnPictureMenu from "./OwnPictureMenu";
 import PictureViewer from "@/components/PictureViewer";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CameraIcon } from "@/components/profile/icons";
 
 // The small round camera on your own picture (the owner's Facebook example, 21 Nov 2026).

@@ -2,7 +2,7 @@
 
 import { useLivePricing } from "@/lib/useLivePricing";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { badgeLevel, getUserByUid, type UserProfile } from "@/lib/users";

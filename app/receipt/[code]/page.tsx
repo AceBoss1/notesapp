@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { publicReceipt, receiptUrl } from "@/lib/books-server";
 import { methodLabel, naira, shortDate } from "@/lib/books";

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { Metadata } from "next";
 import { SEASONAL } from "@/lib/brand-marks";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import BrandPackDownload from "@/components/BrandPackDownload";
 import { BRAND_FAQ, BRAND_GENERAL, BRAND_INTRO, BRAND_LEGAL, BRAND_PACK, BRAND_PROHIBITED } from "@/lib/brand-guidelines";

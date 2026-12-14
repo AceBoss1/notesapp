@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
 import { mediaApi } from "@/lib/media-client";
 import { compact } from "@/lib/media-rules";

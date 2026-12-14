@@ -2,7 +2,7 @@
 
 import DiscountCodeField from "@/components/DiscountCodeField";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import QRCode from "qrcode";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";

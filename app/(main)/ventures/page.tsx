@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import VenturesHero from "@/components/ventures/VenturesHero";
 import PitchForm from "@/components/ventures/PitchForm";
 import { CALL_NAME, CONFIDENTIAL_TERMS, PERKS, PICKS_PER_QUARTER, REGIONS, REGION_LABEL, VENTURES_NAME, notPickedNote } from "@/lib/ventures";
@@ -7,7 +7,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { callSettings } from "@/lib/ventures-server";
 
 // The picks a quarter come from Admin → Limits (settings/ventures); the page is rebuilt at most once a minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export const metadata: Metadata = {
   title: `${CALL_NAME} · ${VENTURES_NAME}`,

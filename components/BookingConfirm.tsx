@@ -2,7 +2,7 @@
 
 import AppLink from "@/components/AppLink";
 import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useSearchParams } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Markdownish from "@/components/Markdownish";
@@ -8,7 +8,7 @@ import { builtInArticles } from "@/lib/kb-articles";
 import { getArticles } from "@/lib/kb-server";
 import { SITE } from "@/lib/site";
 
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 // Each article is rendered on its first visit, then cached (see above).
 export async function generateStaticParams() {
   return [];

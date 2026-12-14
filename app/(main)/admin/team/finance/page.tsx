@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import DuesPanel from "@/components/DuesPanel";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";

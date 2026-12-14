@@ -3,7 +3,7 @@
 import { currencyInfo, formatMoney } from "@/lib/currency";
 import { useHomeCurrency } from "@/lib/home-currency-client";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import RichTextEditor from "@/components/RichTextEditor";
 import TopicPicker from "@/components/TopicPicker";

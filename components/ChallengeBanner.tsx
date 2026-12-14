@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CHALLENGE_PROMO, challengePromoActive } from "@/lib/challenge-promo";
 
 const KEY = "na-challenge-bar-dismissed";

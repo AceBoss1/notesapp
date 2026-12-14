@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { MediaPostView } from "@/lib/media-rules";
 import { loadStreamSdk, type StreamPlayer } from "@/lib/stream-sdk";
 import { activeSlide, afterEnd, fallbackMs } from "@/lib/swipe-feed";

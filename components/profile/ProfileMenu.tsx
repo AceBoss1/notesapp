@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // A small menu under a profile button (+ Create, and ⋯ for the rest of what you'd manage on your own profile). Closes on a tap
 // outside, on Escape and after choosing.

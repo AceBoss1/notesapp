@@ -3,7 +3,7 @@
 import { ROLE_PRESETS } from "@/lib/hr-drafts";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
 import { DEPARTMENTS, type Dept } from "@/lib/admin-access";

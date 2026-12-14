@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import { api } from "@/lib/moments-client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { Scorecards } from "@/components/jobs/Scorecards";

@@ -19,6 +19,8 @@ export default function PushPrompt() {
       setOffer(null);
       if (!u || pushChoiceBlocks() || Notification.permission === "denied") return;
       try {
+        // Already getting notifications on this device: nothing to offer, so the server isn't asked (14 Dec 2026: fewer requests).
+        if (Notification.permission === "granted" && (await currentSubscription())) return;
         const prefs = await api<{ pushAvailable: boolean; vapidKey: string | null }>("/api/messages/prefs");
         if (!prefs.pushAvailable || !prefs.vapidKey || (await currentSubscription())) return;
         if (Notification.permission === "granted") await enablePush(prefs.vapidKey);

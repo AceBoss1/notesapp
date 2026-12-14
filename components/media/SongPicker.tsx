@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { MEDIA_SOUND } from "@/lib/media-rules";
 import { soundPath, songLabel } from "@/lib/songs";
 import { useSong, useSongs } from "@/lib/sounds-client";

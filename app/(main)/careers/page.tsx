@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "Careers",
   description: "Work at #NotesApp: open roles across Nigeria, remote. Help Africa's creators, teachers, professionals and businesses share what they know and get paid for it.",
 };
-export const revalidate = 60;
+export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
 
 // The public careers page: the roles a super admin has opened in the team hub (Nana-HR & hiring). Applying needs a NotesApp account.
 export default async function CareersPage() {

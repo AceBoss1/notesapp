@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCourse } from "@/lib/courses-client";
 import { api } from "@/lib/moments-client";
 import { startCheckout } from "@/lib/checkout";

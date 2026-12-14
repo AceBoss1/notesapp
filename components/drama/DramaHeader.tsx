@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { useAuthUser } from "@/components/jobs/useAuthUser";
 import { useDramaHref } from "./links";

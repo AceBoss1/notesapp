@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PageHero from "@/components/PageHero";
@@ -8,7 +8,7 @@ import { openRole } from "@/lib/careers-server";
 import { ARRANGEMENT_LABEL, CONSENT_TEXT, FUTURE_TEXT } from "@/lib/careers";
 import { DEPT_LABEL } from "@/lib/admin-access";
 
-export const revalidate = 60;
+export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const r = await openRole(getAdminDb(), params.id).catch(() => null);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import GiftArt, { GiftArtStyles } from "@/components/GiftArt";
 import { GIFT_POINT_KOBO, giftNaira, isGiftMotif, withdrawRuleText, GIFT_SETTINGS } from "@/lib/gift-catalogue";

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CHALLENGE_PROMO } from "@/lib/challenge-promo";
 
 // The #1MillionNairaNotesAppChallenge announcement, in crimson: the words and numbers on the left, the campaign artwork and Nana on the

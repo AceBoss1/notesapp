@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { api } from "@/lib/moments-client";
 import { MODE_PROMPTS, TUTOR_LANGUAGES, TUTOR_LANGUAGES_SOON, TUTOR_MESSAGE_MAX, TUTOR_NOTES_MAX, isTutorLang, type TutorLang, type TutorMode, type TutorMsg, type TutorSettings } from "@/lib/tutor";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { api } from "@/lib/moments-client";
 import { PROMPT_MAX, leftText, type CoverItem } from "@/lib/covers";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";

@@ -1,6 +1,6 @@
 import AnyaHeroCarousel, { type AnyaSlide } from "@/components/anya/AnyaHeroCarousel";
 import AnyaCasePicture, { type CaseColour } from "@/components/anya/AnyaCasePicture";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { BRAND_OWNER } from "@/lib/brand-guidelines";
 

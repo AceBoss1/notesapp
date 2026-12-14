@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { MyTickets } from "@/components/events/Tickets";
 
 export const metadata: Metadata = { title: "My tickets", robots: { index: false } };

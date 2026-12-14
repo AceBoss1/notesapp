@@ -2,7 +2,7 @@
 
 import AppLink from "@/components/AppLink";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { isFollowing, followJournal, unfollowJournal } from "@/lib/follows";

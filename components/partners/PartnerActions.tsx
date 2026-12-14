@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { BUDGETS, BUDGET_LABEL, LIMITS, SERVICE_LABEL, TRACK, type Budget, type Service, type Track } from "@/lib/partner-network";

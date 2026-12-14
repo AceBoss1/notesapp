@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { monthShort } from "@/lib/planner";
 import { PLAN_COLOUR, card, errText, isLocked, papi, type DayData } from "./api";

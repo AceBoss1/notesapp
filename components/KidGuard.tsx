@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname, useRouter } from "next/navigation";
 import { onAuthStateChanged, signInWithCustomToken, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";

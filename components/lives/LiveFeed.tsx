@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { capi } from "@/components/community/api";
 import { RoomScreen, type FeedPreview } from "@/components/community/AudioRoom";

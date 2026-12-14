@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useIsAppHost } from "@/lib/use-app-host";
 
 type L = { href: string; label: string };

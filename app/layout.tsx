@@ -23,7 +23,7 @@ const savedPricing = unstable_cache(
     }
   },
   ["platform-pricing"],
-  { revalidate: 60, tags: ["pricing"] },
+  { revalidate: 3600, tags: ["pricing"] } /* Admin → Pricing clears it on save, so an hour is safe (14 Dec 2026) */,
 );
 
 const DEFAULT_TITLE = "#NotesApp — Publish. Book. Get Paid. One Workspace.";

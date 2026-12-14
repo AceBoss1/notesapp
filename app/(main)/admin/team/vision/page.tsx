@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import {
   AFRICA_MOBILE_USERS, COFOUNDER_MAX, COFOUNDER_MIN, EMMANUEL_MIN, GATES, GATE_NOTE, HOLDERS, PERSON_LABEL, PERSON_SHORT, ROUND_NAMES, SCENARIOS, applyGates, fmtNgn, fmtPct, fmtUsd, balanceFounders, fmtUsers, optionPath, posFromUsers, roundMath, roundStats, runModel, runway, startingSplit, usersFromPos,

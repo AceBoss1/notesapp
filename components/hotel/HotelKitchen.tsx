@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { spoken, type TargetKind } from "@/lib/hotel";
 import { useHotelApi, useHotelId, usePulse } from "./staff";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 
 // Admin → People & Trust → Throwaway emails (the Moda admin redesign). Blocked domains (built in, and the ones added here, removable),

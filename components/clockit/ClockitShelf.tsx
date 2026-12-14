@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { compact, mediaDuration } from "@/lib/media-rules";
 import { CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, TRENDING_DAYS, clockitHref } from "@/lib/clockit";

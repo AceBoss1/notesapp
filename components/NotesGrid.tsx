@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { NoteWithComputed } from "@/lib/firestore-notes";
 import { noteHeading, topicLabel, topicsOf } from "@/lib/topics";

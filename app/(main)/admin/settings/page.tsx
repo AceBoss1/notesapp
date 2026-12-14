@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { getSiteSettings, updateSiteSettings, SiteSettings } from "@/lib/settings";
 import { SocialLinks } from "@/lib/admin";

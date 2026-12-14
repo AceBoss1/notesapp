@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { csvOf } from "@/lib/books-import";
 import { naira, type Cash, type Period, type PeriodKind, type Pnl } from "@/lib/books";
 import { PeriodPicker } from "./Lists";

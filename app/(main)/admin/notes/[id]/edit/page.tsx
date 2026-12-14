@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { getNoteById, Note } from "@/lib/firestore-notes";
 import NoteForm from "@/components/NoteForm";

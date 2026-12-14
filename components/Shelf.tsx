@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { ReactNode } from "react";
 
 // One shelf on Journals, the marketplace, courses, profiles and Trending (lib/discovery.ts): a heading, a line on why these,

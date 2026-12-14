@@ -9,7 +9,7 @@ import { loadLivePricing } from "@/lib/pricing-server";
 export const metadata: Metadata = { title: "Terms of Service" };
 
 // Shows prices and rates an admin can change: applied on every render and redrawn each minute (the page used to be built once).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function TermsPage() {
   await loadLivePricing(); // prices and rates as saved in Admin → Pricing, not the built-in defaults

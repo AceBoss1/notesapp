@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { SHIPMENT_SERVICES } from "@/lib/shipments";
@@ -25,7 +25,7 @@ Phone or WhatsApp:
 // Selling shipments and tracking to small logistics businesses (lib/shipments.ts). Prices are on /pricing (the Business plan), so
 // nothing here goes stale when they change.
 // Shows prices and rates an admin can change: applied on every render and redrawn each minute (the page used to be built once).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function LogisticsPage() {
   await loadLivePricing(); // prices and rates as saved in Admin → Pricing, not the built-in defaults

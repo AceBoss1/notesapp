@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePrepHref } from "@/lib/exam-prep-client";
 
 export { C, card, btn, btnGo, btnNavy, btnLine, btnGold, input } from "./styles";

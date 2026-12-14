@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { CELEBRATION, celebrationActive } from "@/lib/celebration";
 

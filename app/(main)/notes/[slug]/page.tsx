@@ -4,7 +4,7 @@ import { journalMetadata } from "@/lib/og";
 
 // Rendered on the first visit to each address, then served from Vercel's cache and refreshed in the background
 // (see `revalidate`), instead of running a function on every view.
-export const revalidate = 120;
+export const revalidate = 3600; // only the share card (title, picture) is built here; the post itself loads live in the browser
 export async function generateStaticParams() {
   return [];
 }

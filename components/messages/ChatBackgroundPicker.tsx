@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CHAT_COLOURS, chatBackgroundStyle, type ChatBackground } from "@/lib/chat-background";
 import { useChatBackground, useNight } from "@/lib/chat-background-client";
 import { uploadToR2 } from "@/lib/upload";

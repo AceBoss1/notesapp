@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { ProfileBadge } from "@/lib/partner-network";
 import { ShieldCheck } from "./TierBadge";
 

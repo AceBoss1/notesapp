@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { JOBS_BRAND, JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";

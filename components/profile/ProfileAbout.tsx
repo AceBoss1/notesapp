@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { SocialLinks } from "@/lib/admin";
 import { linkText, profileLinks } from "@/components/SocialLinksRow";
 import { PencilIcon } from "./icons";

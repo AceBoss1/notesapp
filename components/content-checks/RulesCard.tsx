@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // The rules, where people post (AI content checks, docs/CONTENT_CHECKS.md): each community's About tab, the journal editor, the Media
 // studio, the Terms and /content-rules. No figures here: how many strikes and for how long are set in Admin, and help text never prints them.

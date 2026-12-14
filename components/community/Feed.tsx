@@ -4,7 +4,7 @@ import ShareIcon from "@/components/share/ShareIcon";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { uploadToR2 } from "@/lib/upload";
 import { can, type Role } from "@/lib/community";
 import { DEFAULT_AVATAR } from "@/lib/admin";

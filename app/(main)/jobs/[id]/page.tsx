@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PageHero from "@/components/PageHero";
@@ -8,7 +8,7 @@ import { getJob } from "@/lib/jobs-server";
 import { JOBS_BRAND, JOB_TYPE_LABEL, consentText, payText, placeText } from "@/lib/jobs";
 import { INDUSTRY_LABEL, isIndustry } from "@/lib/profile-work";
 
-export const revalidate = 60;
+export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
 
 const live = (status: string, closesAt: string) => status === "open" && closesAt > new Date().toISOString();
 

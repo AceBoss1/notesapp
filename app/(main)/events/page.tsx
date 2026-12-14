@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Discover from "@/components/events/Discover";

@@ -8,7 +8,7 @@ import { downloadMediaPicture, downloadMediaVideo, mediaApi } from "@/lib/media-
 import { Icon, Pattern } from "./MediaTile";
 import { SongPlayer, SongTag } from "./SongPicker";
 import GiftButton from "@/components/GiftButton";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import PersonActions from "@/components/gifts/PersonActions";

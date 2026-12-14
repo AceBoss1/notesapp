@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import StudioDemo from "@/components/studio/StudioDemo";
 
 export const metadata: Metadata = {

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { cubeHref, playbackOf } from "@/lib/cube/format";
 import { CubeIcon } from "./icons";
 import { CubeEmpty, CubeError, CubeSignIn } from "./ui";

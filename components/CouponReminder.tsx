@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -27,8 +27,9 @@ export default function CouponReminder() {
     if (shownToday && !justSignedIn) return;
     api<{ coupons: Ending[] }>("/api/coupons?ending=1").then((r) => {
       setCoupons(r.coupons ?? []);
-      // Shown once for today (on this device); a fresh sign-in shows it again.
-      if (r.coupons?.length) { try { localStorage.setItem(KEY(u.uid), today()); } catch { /* fine */ } }
+      // Shown, or checked, once for today (on this device); a fresh sign-in shows it again.
+      // None ending: asked for today too, so it isn't asked again on every page load (14 Dec 2026: fewer requests).
+      try { localStorage.setItem(KEY(u.uid), today()); } catch { /* fine */ }
     }).catch(() => {});
   }), []);
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { ENDPOINTS, WEBHOOK_DOCS } from "@/lib/api-docs";
 import PageHero from "@/components/PageHero";

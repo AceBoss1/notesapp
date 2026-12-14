@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { playClock, playedAt, playhead, playerNews, spanTotal, type Span } from "@/lib/moments-tidy";
 import { saveTidyPrefs, tidyPrefs } from "@/lib/moments-tidy-client";
 import { CaptionOverlay, VoiceOver, loadStreamSdk } from "./CaptionOverlay";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import LinkedText from "@/components/LinkedText";
 import { api } from "@/lib/moments-client";
 import { timeLeftLabel } from "@/lib/moments-rules";

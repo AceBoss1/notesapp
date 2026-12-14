@@ -2,7 +2,7 @@
 
 import { useLivePricing } from "@/lib/useLivePricing";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Shelf from "@/components/Shelf";
 import AdSlot from "@/components/AdSlot";
 import CourseCard, { courseCardOf } from "@/components/CourseCard";

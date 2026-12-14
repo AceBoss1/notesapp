@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
 import { addPasskey, confirmWithPasskey, passkeysSupported } from "@/lib/passkeys-client";
 import { deviceLabel } from "@/lib/passkeys";

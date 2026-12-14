@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { notFound } from "next/navigation";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { publicPartner } from "@/lib/partner-network-server";
@@ -7,7 +7,7 @@ import { DIRECTORY_PATH, NETWORK_NAME, SERVICE_LABEL, TRACK } from "@/lib/partne
 import PartnerActions from "@/components/partners/PartnerActions";
 import TierBadge from "@/components/partners/TierBadge";
 
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 async function load(slug: string) {
   try { return await publicPartner(getAdminDb(), slug); } catch { return null; }

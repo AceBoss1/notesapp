@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import CouponView from "@/components/CouponView";
 
 // A publisher's coupon, shared as a link (lib/discounts.ts couponPath): its card, Save to my coupons, and Shop now.
-export const revalidate = 300;
+export const revalidate = 3600; // an hour (was 5 minutes): the share card can lag that long; the coupon itself loads live
 export async function generateStaticParams() {
   return [];
 }

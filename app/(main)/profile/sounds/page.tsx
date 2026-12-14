@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import ArtistStudio from "@/components/sounds/ArtistStudio";
 import { useMember } from "@/lib/member-client";
 

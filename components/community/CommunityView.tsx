@@ -3,7 +3,7 @@
 import TabsMore from "@/components/TabsMore";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";

@@ -2,7 +2,7 @@
 
 import TabsMore from "@/components/TabsMore";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import FeedPost from "@/components/feed/FeedPost";
 import { feedAuthorOf, type FeedAuthor } from "@/lib/feed-author";
 import { useMember } from "@/lib/member-client";

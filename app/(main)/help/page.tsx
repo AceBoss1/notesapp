@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import PageHero from "@/components/PageHero";
 import type { Metadata } from "next";
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Help centre",
   description: "Answers about #NotesApp: getting started, plans and prices, publishing and earning, selling, badges, organisations, safety and your data.",
 };
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function HelpPage({ searchParams }: { searchParams: { q?: string } }) {
   // The built-in articles if the staff ones can't be read, so the page never goes blank.

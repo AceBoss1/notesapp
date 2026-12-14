@@ -5,7 +5,7 @@ import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Studio } from "@/lib/media-server";
 import {
   AUDIENCE_LABEL, MEDIA_AUDIENCES, MEDIA_CAPTION_MAX, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, SITE_SOURCE_LABEL, compact, mediaDuration, secondsText,

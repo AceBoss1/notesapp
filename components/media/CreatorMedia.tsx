@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { CreatorMedia as Data } from "@/lib/media-server";
 import { SITE_SOURCE_LABEL, compact, mediaDuration, type MediaPostView } from "@/lib/media-rules";
 import { timeLeftLabel } from "@/lib/moments-rules";

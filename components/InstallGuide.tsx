@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useDevice } from "@/lib/use-device";
 import { isMobile, type BrowserName, type Device } from "@/lib/visitor-device";
 import { APP_HOST } from "@/lib/host";

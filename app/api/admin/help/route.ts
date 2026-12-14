@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { hasAnyDept } from "@/lib/admin-access";
@@ -64,9 +65,10 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     const b = await req.json().catch(() => ({}));
     switch (b.action) {
-      case "save": return NextResponse.json({ slug: await saveArticle(db, me.email, b.article ?? {}) });
-      case "publish": await setPublished(db, String(b.slug), b.published === true, me.email); return NextResponse.json({ ok: true });
-      case "delete": await deleteArticle(db, String(b.slug)); return NextResponse.json({ ok: true });
+      // The help pages are cached for an hour (14 Dec 2026: fewer requests), so a change rebuilds them at once.
+      case "save": { const slug = await saveArticle(db, me.email, b.article ?? {}); revalidatePath("/help", "layout"); return NextResponse.json({ slug }); }
+      case "publish": await setPublished(db, String(b.slug), b.published === true, me.email); revalidatePath("/help", "layout"); return NextResponse.json({ ok: true });
+      case "delete": await deleteArticle(db, String(b.slug)); revalidatePath("/help", "layout"); return NextResponse.json({ ok: true });
       case "handled": await db.doc(`nanaChats/${String(b.id)}`).update({ handled: b.handled !== false, handledBy: me.email }); return NextResponse.json({ ok: true });
       case "claude-copy": return NextResponse.json({ copy: await claudeCopyExport(db, me.email) }, { headers: { "Cache-Control": "no-store" } });
       default: throw new KbError("Unknown action.");

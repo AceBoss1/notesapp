@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EVENT_CATEGORIES, KNOWN_CITIES, categoryOf, cleanTheme, coverStyle, shortCount } from "@/lib/event-kit";
 import { formatNaira } from "@/lib/booking-time";

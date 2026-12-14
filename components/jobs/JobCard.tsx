@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { JOB_TYPE_LABEL, payText, placeText, type Job } from "@/lib/jobs";
 
 // One job in a list (Explore → Jobs, a firm's list): title, firm, where, type and pay, and why it fits when we know.

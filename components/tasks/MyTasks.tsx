@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAuthUser } from "@/components/jobs/useAuthUser";
 import { APP_LABEL, slotsLeft, type Task, type TaskApplication } from "@/lib/tasks";
 import { dateText, naira, tasksApi } from "./shared";

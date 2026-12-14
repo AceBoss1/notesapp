@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { DEFAULT_AVATAR } from "@/lib/admin";
 import { GROUP_MEMBERS_MAX } from "@/lib/messages-rules";
 import { can, canActOn, canGiveRole, roleName, type Role } from "@/lib/community";

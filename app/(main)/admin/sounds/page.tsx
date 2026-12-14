@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import type { AdminSounds } from "@/lib/sounds-server";
 import { SONG_STATUS_LABEL, soundPath } from "@/lib/songs";

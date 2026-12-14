@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/moments-client";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { INTENT_MAX, REPLY_MAX, SEND_AS_FOR, type AppKind, type Reply, type SendAs } from "@/lib/app-replies";
 import { INTERVIEW_MINUTES, INTERVIEW_NOTE_MAX, interviewWhen, maxInterviewers, type Interview, type InterviewMode } from "@/lib/interviews";
 

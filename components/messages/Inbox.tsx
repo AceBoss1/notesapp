@@ -3,7 +3,7 @@
 import { EmojiText } from "@/components/NotesAppEmoji";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
@@ -40,7 +40,9 @@ export default function Inbox({ as = "h2" }: { as?: "h1" | "h2" }) {
   const [contexts, setContexts] = useState<Contexts | null>(null); // who you have bookings and orders with (for those two chips)
   // Nana's inbox (lib/agents): how many things are waiting for the member, shown on its pinned row.
   const [nanaWaiting, setNanaWaiting] = useState(0);
-  useEffect(() => { if (user) api<{ needs: number }>("/api/nana/inbox?count=1").then((j) => setNanaWaiting(j.needs)).catch(() => {}); }, [user, pathname]);
+  // Asked again when you come back from Nana's inbox, not each time you open a chat (14 Dec 2026: fewer requests).
+  const inNana = pathname.startsWith("/messages/nana");
+  useEffect(() => { if (user && !inNana) api<{ needs: number }>("/api/nana/inbox?count=1").then((j) => setNanaWaiting(j.needs)).catch(() => {}); }, [user, inNana]);
   useEffect(() => { if (user) api<Contexts>("/api/messages/contexts").then(setContexts).catch(() => setContexts({ bookings: [], orders: [] })); }, [user]);
   useEffect(() => { if (!user) return; return onSnapshot(doc(db, "chatPins", user.uid), (d) => setPins((d.data()?.list as string[] | undefined) ?? []), () => {}); }, [user]);
   async function togglePin(id: string, pin: boolean) {

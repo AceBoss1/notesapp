@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { safeHref } from "@/lib/kb";
 
 // Renders the small formatting our help articles and Nana's replies use: paragraphs, "- " bullets, **bold** and [links](/path). Nothing

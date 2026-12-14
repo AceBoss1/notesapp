@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import AdSlot from "@/components/AdSlot";
 import { getAllNotes, NoteWithComputed } from "@/lib/firestore-notes";

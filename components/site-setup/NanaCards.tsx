@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // On Your site, above the kits: Nana sets it up, and Review my site (docs/SITE_NANA.md).
 export default function NanaCards() {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { auth } from "@/lib/firebase";
 
 export type Boost = { id: string; href: string; kind: "post" | "item"; title: string; author: string; image: string };

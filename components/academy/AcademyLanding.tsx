@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import CourseCard, { courseCardOf } from "@/components/CourseCard";
 import { courseHref, type CourseListing } from "@/lib/courses";
 import { ROOT_DOMAIN } from "@/lib/host";

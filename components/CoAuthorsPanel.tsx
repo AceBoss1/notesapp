@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { CoAuthorInvite, MAX_CO_AUTHORS, MIN_CO_PERCENT, MIN_LEAD_PERCENT, inviteId, leadPercent, minPercentFor } from "@/lib/coauthors";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { noteCubePage } from "@/lib/cube/nav-ref";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";

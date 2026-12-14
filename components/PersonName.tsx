@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import TeamBadge, { CampusBadge } from "@/components/TeamBadge";
 import { useBadges } from "@/lib/badges-client";

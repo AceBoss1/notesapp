@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import TierBadge from "@/components/partners/TierBadge";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { directory } from "@/lib/partner-network-server";

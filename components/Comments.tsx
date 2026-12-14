@@ -9,7 +9,7 @@ import { NO_BADGES } from "@/lib/name-badges";
 import { useEffect, useRef, useState } from "react";
 import LinkedText from "@/components/LinkedText";
 import MentionPicker from "@/components/MentionPicker";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";

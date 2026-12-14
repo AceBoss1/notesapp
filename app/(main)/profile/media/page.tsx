@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import MediaStudio from "@/components/media/MediaStudio";
 import ReplaysList from "@/components/replays/ReplaysList";
 import { useMember } from "@/lib/member-client";

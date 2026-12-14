@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ARCADE_GAMES } from "@/lib/arcade/catalogue";
 import { VenturesArt } from "@/components/ventures/VenturesHero";
 

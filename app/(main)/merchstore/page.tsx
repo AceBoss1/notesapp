@@ -15,7 +15,7 @@ import ShopDirectory from "@/components/ShopDirectory";
 import { getShopDirectory } from "@/lib/shop-directory";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 
 // Order matters here — Emmanuel's shop renders before Chimdinma's,
@@ -26,7 +26,7 @@ const SHOP_ORDER = [
 ];
 
 // The publishers' shops come from live data; refreshed every minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function MerchStorePage() {
   await loadLivePricing();

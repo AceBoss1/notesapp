@@ -8,7 +8,7 @@ import { UserProfile } from "@/lib/users";
 import { auth } from "@/lib/firebase";
 import { uploadMarked } from "@/lib/upload";
 import { STORE_DELIVERY_MAX_KOBO, STORE_ITEM_MAX_KOBO, STORE_ITEM_MIN_KOBO } from "@/lib/orders";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { addStoreItem, updateStoreItem, deleteStoreItem, setFeaturedItem, StoreItem, MAX_IMAGES, MAX_VARIANTS, SUBTITLE_MAX, cleanOptions, variantKey, DEFAULT_STORE_IMAGE } from "@/lib/store";
 import { attachDigitalFile, fmtSize } from "@/lib/store-files";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";

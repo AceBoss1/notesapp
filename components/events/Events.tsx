@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { NIGERIAN_STATES } from "@/lib/merch";
 import { REPEATS, liveHost, whenText, type EventDoc } from "@/lib/events";
 import { EVENT_CATEGORIES, EVENT_THEMES, FORMATS, cleanTheme, coverStyle, whereLine } from "@/lib/event-kit";

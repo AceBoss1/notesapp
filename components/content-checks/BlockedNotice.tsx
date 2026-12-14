@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { appealCheck } from "@/lib/content-checks-client";
 import type { CheckDetail } from "@/lib/content-checks";
 

@@ -4,7 +4,7 @@ import ShareIcon from "@/components/share/ShareIcon";
 import PlaysLife from "@/components/life/PlaysLife";
 import AdSlot from "@/components/AdSlot";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { AcademyIcon } from "@/components/shell/icons";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";

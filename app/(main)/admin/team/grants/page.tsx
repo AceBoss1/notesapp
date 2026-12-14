@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { naira } from "@/lib/finance";
 import { TEMPLATES, daysLeft, monthlyAfter, monthlyAfterKobo, remainingCents, usd, usedCents, worthKobo, type Grant, type GrantInput } from "@/lib/grants";
