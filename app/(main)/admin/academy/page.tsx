@@ -14,7 +14,7 @@ type CourseRow = { id: string; title: string; slug: string; ownerName: string; e
 
 // Admin → Academy (lib/certificates-server.ts): accrediting institutions waiting to be checked, the "#NotesApp Certified Course" seal
 // for courses we've reviewed, and finding or revoking a certificate. Content and moderation staff. Super admins also see Seed courses
-// (components/admin/CourseSeedsCard.tsx). Above all that, the Academy's numbers and its course settings (v0.235.0).
+// (components/admin/CourseSeedsCard.tsx). Above all that, the Academy's numbers and its course settings (v0.236.0).
 export default function AdminAcademyPage() {
   const { user, access, loading } = useAdminAuth();
   const call = useAdminCall(user, "/api/admin/academy");

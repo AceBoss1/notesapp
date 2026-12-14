@@ -5,7 +5,7 @@ import { useDramaHref } from "./links";
 import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaCard, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, DRAMA_SEASONS_MAX, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
 import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 
@@ -195,6 +195,9 @@ export default function DramaEditor({ id }: { id: string }) {
           </div>
         </div>
       </section>
+
+      <SeasonPicker s={s} busy={busy} load={() => jobsApi<{ series: DramaCard[] }>(user, "/api/drama?mine=1").then((j) => j.series)}
+        onSet={(of, season) => run("season", { action: "season", of, season }).then((j) => { if (j) setNote(of ? `This is now Season ${season}. Viewers find it under Season 1.` : "This is a drama of its own again."); })} />
 
       <section className="rounded-2xl border border-white/10 p-4">
         <h2 className="font-semibold text-white">Parts and unlocking</h2>
@@ -404,5 +407,40 @@ export default function DramaEditor({ id }: { id: string }) {
         <button className="mt-4 text-red-300 underline" disabled={!!busy} onClick={async () => { if (confirm("Delete this series for good?") && (await run("delete", { action: "delete" }, false))) router.push(href("/drama/studio")); }}>Delete series</button>
       </section>
     </div>
+  );
+}
+
+// Seasons (owner, 14 Dec 2026): make this series Season 2, 3… of another of the creator's series, so viewers see one drama with a season
+// picker and the feed shows Season 1 only. Season 1 is the series the others point at; it needs nothing set.
+function SeasonPicker({ s, busy, load, onSet }: { s: DramaSeries; busy: string; load: () => Promise<DramaCard[]>; onSet: (of: string, season: number) => void }) {
+  const [mine, setMine] = useState<DramaCard[] | null>(null);
+  const [of, setOf] = useState(s.seasonOf ?? "");
+  const [n, setN] = useState(s.season ?? 2);
+  useEffect(() => { setOf(s.seasonOf ?? ""); setN(s.season ?? 2); }, [s.seasonOf, s.season]);
+  useEffect(() => { load().then(setMine).catch(() => setMine([])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const roots = (mine ?? []).filter((c) => c.id !== s.id && !c.seasonOf);
+  const later = (mine ?? []).filter((c) => c.seasonOf === s.id).sort((a, b) => (a.season ?? 0) - (b.season ?? 0));
+  const changed = of !== (s.seasonOf ?? "") || (!!of && n !== s.season);
+  return (
+    <section className="rounded-2xl border border-white/10 p-4">
+      <h2 className="font-semibold text-white">Season</h2>
+      {later.length > 0
+        ? <p className="mt-1 text-sm text-white/70">This is Season 1. Later seasons: {later.map((c) => `Season ${c.season} (${c.title})`).join(", ")}.</p>
+        : <>
+          <p className="mt-1 text-xs text-white/50">A long drama can be split into seasons of up to {DRAMA_LIMITS.episodes} episodes. Make this series a later season of your Season 1, and viewers see one drama with every season; the feed shows Season 1.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+            <label className="text-sm text-white/70">Season of
+              <select className={input} value={of} onChange={(e) => setOf(e.target.value)} disabled={mine === null}>
+                <option value="">Not a later season (a drama of its own, or Season 1)</option>
+                {roots.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+            </label>
+            <label className="text-sm text-white/70">Season number
+              <input type="number" min={2} max={DRAMA_SEASONS_MAX} className={input} value={n} disabled={!of} onChange={(e) => setN(Math.round(Number(e.target.value)) || 2)} />
+            </label>
+            <button className={small} disabled={!!busy || !changed} onClick={() => onSet(of, n)}>{busy === "season" ? "Saving…" : "Save season"}</button>
+          </div>
+        </>}
+    </section>
   );
 }

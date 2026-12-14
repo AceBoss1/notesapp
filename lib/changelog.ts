@@ -11,13 +11,24 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.236.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "For our team: every content product has its own page under Admin → Content, with its numbers and its settings in one place. ClockIt-Na, NotesCube, Notes Live, Events and Notes Market are new pages; NotesDrama, Journals, Academy and Sounds gain the same Analytics section at the top, and NotesDrama opens to content, Trust & safety and Product & tech staff (Seeds stays with super admins)." },
+      { kind: "added", text: "For our team: Analytics shows how many items there are and how many are live, how many people make them, views (or tickets sold, people going or plays), what's new in the last 7 and 30 days against the 30 days before, the last 30 days day by day, a breakdown by status, the product's own numbers (comments, learners, orders and more), and its top and newest items. It is counted at most once an hour, with Refresh now to count again." },
+      { kind: "added", text: "For our team: Settings on each page shows the limits that apply to that product from Admin → Limits (Media for ClockIt-Na, courses for the Academy, audio rooms and lives for Notes Live) with the ClockIt-Na watermark and the live recording settings, editable by Product & tech and read-only for others. Settings kept elsewhere are linked, and the rules fixed in the app are listed." },
+    ],
+  },
+  {
     version: "v0.235.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
-      { kind: "added", text: "For our team: every content product has its own page under Admin → Content, with its numbers and its settings in one place. ClockIt-Na, NotesCube, Notes Live, Events and Notes Market are new pages; Journals, Academy and Sounds gain the same Analytics section at the top." },
-      { kind: "added", text: "For our team: Analytics shows how many items there are and how many are live, how many people make them, views (or tickets sold, people going or plays), what's new in the last 7 and 30 days against the 30 days before, the last 30 days day by day, a breakdown by status, the product's own numbers (comments, learners, orders and more), and its top and newest items. It is counted at most once an hour, with Refresh now to count again." },
-      { kind: "added", text: "For our team: Settings on each page shows the limits that apply to that product from Admin → Limits (Media for ClockIt-Na, courses for the Academy, audio rooms and lives for Notes Live) with the ClockIt-Na watermark and the live recording settings, editable by Product & tech and read-only for others. Settings kept elsewhere are linked, and the rules fixed in the app are listed." },
+      { kind: "added", text: "NotesDrama seasons: a long drama can be split into seasons. In the editor, make a series Season 2, 3 and so on of your Season 1, and viewers see one drama with a Season 1, 2, 3 picker and a link to the next season after each season's last episode. The feed shows Season 1." },
+      { kind: "added", text: "Admin → Content → NotesDrama, with Seeds as its first section: super admins load a long drama as one show in seasons from the files and season covers (or one zip of them), credited to its writer, with background music. Seeding again rewrites the same seasons, and the writer's old copy of a show is deleted only when its box is ticked." },
+      { kind: "added", text: "NotesDrama author card: tap the writer's name on a drama to see their picture, badges and short bio, open their NotesApp profile, and find their other dramas. Writing a drama together with co-writers is on the roadmap for 2027." },
+      { kind: "changed", text: "NotesDrama plays with sound by default: a drama starts in Listen mode, or on the first tap where the phone holds sound back. Turning sound off offers the read version (captions only), and your choice is kept." },
     ],
   },
   {

@@ -66,7 +66,7 @@ export default function AdminJournalsPage() {
         </div>
       </div>
 
-      {/* Admin → Content → Journals: the numbers and settings for journals (v0.235.0), then every entry below */}
+      {/* Admin → Content → Journals: the numbers and settings for journals (v0.236.0), then every entry below */}
       <ProductOverview user={user} product="journals" />
       <ProductSettings user={user} access={access}
         none="Journals have no admin switches. Who reads a premium entry is set on the entry itself, when you write or edit it."

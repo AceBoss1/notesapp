@@ -3648,7 +3648,7 @@ with on-demand rebuilds where staff edit (Admin → Pricing already, Admin → H
 bubble in chat, robots.txt off `/api/`. Tests: `tsc`, `test:help` (now accepts any revalidate and checks the pricing rebuild), `test:chat`.
 Not measured on Vercel from here: compare Usage → Edge Requests and ISR for a week after the deploy.
 
-**A page for each content product, with analytics and settings (v0.235.0, 14 Dec 2026)** — Adams, looking at Admin → Content: "So it can
+**A page for each content product, with analytics and settings (v0.236.0, 14 Dec 2026)** — Adams, looking at Admin → Content: "So it can
 host general analytics as well as settings... same with other content products". Admin → Content now lists ClockIt-Na, NotesCube, Notes
 Live, Events and Notes Market beside Journals, Notes, Academy, Naija Exam Prep, Topics and Sounds (`lib/admin-access.ts`: content,
 moderation and product staff; Notes Market also Customer care). Each page (`components/admin/ContentProductPage.tsx`) has an **Analytics**
@@ -3665,6 +3665,6 @@ stats` checks the same departments as the page's menu entry. Settings shows only
 product (Media, Courses, Audio rooms and live), the room settings for paid lives and guests, the ClockIt-Na watermark and the live recording
 panel, saved through `/api/admin/limits` and `/api/admin/recording` as before, so Product & tech edit and others read. Settings kept
 elsewhere are links (Video storage, Content checks, Recordings, Shops, Payments, Topics, Weekly digest, and Admin → Pricing sections that
-now have anchors), and rules fixed in the code are listed with their values. NotesDrama's page waits for #429, which adds `/admin/drama`
-with the seeds; its reader is already here. Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
+now have anchors), and rules fixed in the code are listed with their values. NotesDrama's page (`/admin/drama`, added with its Seeds in
+v0.235.0) gains Analytics and Settings and opens to content, moderation and product staff; Seeds stays super-only (its card and API check). Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
 (`content-stats.emulator.ts`: every reader against documents shaped like the app's, and the hourly snapshot). Nothing to deploy.

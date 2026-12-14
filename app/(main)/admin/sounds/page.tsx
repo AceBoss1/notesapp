@@ -11,7 +11,7 @@ const btn = "rounded-full border border-rule px-3 py-1 text-xs hover:border-crim
 
 // Admin → Sounds (lib/sounds-server.ts): artist applications (verify or reject), uploaded songs (listen, approve, reject, take down), and
 // the royalty pool: the part of each month's ad revenue split over song plays (Ad share → Compute statements makes the statements).
-// Above them, the numbers for Sounds: songs, artists and plays (components/admin/ProductOverview.tsx, v0.235.0).
+// Above them, the numbers for Sounds: songs, artists and plays (components/admin/ProductOverview.tsx, v0.236.0).
 export default function AdminSoundsPage() {
   const { user, loading } = useAdminAuth();
   const [d, setD] = useState<AdminSounds | null>(null);

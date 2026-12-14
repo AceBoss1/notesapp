@@ -17,10 +17,9 @@ assert.equal(days[29], "2026-12-15");
 assert.equal(days[0], "2026-11-16");
 assert.equal(new Set(days).size, 30, "no day twice");
 
-// Every product page is in the admin menu under Content (but NotesDrama, which arrives with its seeds page).
+// Every product page is in the admin menu under Content.
 for (const p of CONTENT_PRODUCTS) {
   assert.equal(contentProduct(p.key), p);
-  if (p.key === "drama") continue;
   assert.ok(ADMIN_SECTIONS.some((s) => s.href === p.admin && s.group === "Content"), `${p.name} is under Admin → Content`);
 }
 assert.equal(contentProduct("nope"), undefined);
