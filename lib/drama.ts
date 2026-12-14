@@ -361,6 +361,20 @@ function fromProse(text: string, base: DramaStory): DramaStory {
   }, base);
 }
 
+// Lay a pasted episode (script or prose) into one episode of a series the creator is editing: its scenes are replaced
+// by the pasted ones, new speakers join the cast, and the series' own title, logline and the episode's video stay.
+export function pasteEpisode<T extends DramaStory>(story: T, index: number, text: string): { story: T; scenes: number; added: number } | null {
+  const target = story.episodes[index];
+  if (!target || !text.trim()) return null;
+  const parsed = parseScript(text, { ...story, episodes: [] });
+  const scenes = parsed.episodes.flatMap((e) => e.scenes).slice(0, DRAMA_LIMITS.scenes);
+  if (!scenes.length) return null;
+  const first = parsed.episodes.find((e) => e.title)?.title ?? "";
+  const hook = [...parsed.episodes].reverse().find((e) => e.hook)?.hook ?? "";
+  const episodes = story.episodes.map((e, i) => (i === index ? { ...e, title: first || e.title, hook: hook || e.hook, scenes } : e));
+  return { story: { ...story, characters: parsed.characters, episodes }, scenes: scenes.length, added: Math.max(0, parsed.characters.length - story.characters.length) };
+}
+
 // How many characters of the creator's own writing a story holds (spaces left out), to check a layout kept all of it.
 export function storyChars(s: DramaStory): number {
   const n = (t: string | undefined) => (t ?? "").replace(/\s+/g, "").length;

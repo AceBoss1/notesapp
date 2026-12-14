@@ -163,6 +163,15 @@ and trashed the rest"). Now:
 - **Limits are larger:** 160 panels an episode, 12 lines a panel, 700 characters a line, 900 of action, 24 characters. Nana still writes
   at most 8 scenes and 10 lines when she drafts, and "Polish the lines" only replaces a scene's lines when she returned as many as it had.
 
+
+### Paste a full episode into an existing series (owner, 14 Dec 2026)
+
+"Each episode should have a paste box": in the series editor every episode has **Paste full episode**. The pasted text (script or
+prose, up to `DRAMA_SCRIPT_MAX`) goes through the same `parseScript` as "My finished story" with no Nana, in the browser
+(`pasteEpisode` in `lib/drama.ts`): its scenes replace that episode's scenes (after a confirm when it had some), its episode title and
+cliffhanger fill the episode's, new speakers join the cast with a guessed voice and age, and the series' title, logline, other episodes
+and the episode's video stay. Nothing is stored until the creator presses Save. Pictures on the replaced scenes are dropped with them.
+
 ## Listen mode: voices, sound and moving pictures (owner, 14 Dec 2026)
 
 "Audio in English but should be able to pronounce African words", "sound effects and feeling", "male voice for male lines and female voice

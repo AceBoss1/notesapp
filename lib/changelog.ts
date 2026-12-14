@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.232.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesDrama: every episode in the series editor has a Paste full episode box. Paste the episode as you wrote it, story or script, and every scene is laid out word for word in that episode, with new speakers added to your characters. Press Save to keep it." },
+    ],
+  },
+  {
     version: "v0.231.0",
     bump: "minor",
     date: "2026-12-14",

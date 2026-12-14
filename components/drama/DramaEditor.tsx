@@ -5,7 +5,7 @@ import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, pasteEpisode } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
 import { SOUNDS } from "@/lib/drama-voice";
 
@@ -35,6 +35,7 @@ export default function DramaEditor({ id }: { id: string }) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(params.get("notice") ?? "");
   const [error, setError] = useState("");
+  const [paste, setPaste] = useState<{ ep: number; text: string } | null>(null); // "Paste full episode" box
 
   useEffect(() => {
     if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}&edit=1`)
@@ -100,6 +101,15 @@ export default function DramaEditor({ id }: { id: string }) {
   );
   const scene = (ep: number, sc: number, f: (x: DramaScene) => void) => edit((x) => { f(x.episodes[ep].scenes[sc]); return x; });
   const episode = (ep: number, f: (x: DramaEpisode) => void) => edit((x) => { f(x.episodes[ep]); return x; });
+  const layOut = (ep: number) => {
+    if (!paste) return;
+    const had = s.episodes[ep]?.scenes.length ?? 0;
+    if (had && !confirm(`Replace episode ${ep + 1}'s ${had} ${had === 1 ? "scene" : "scenes"} with the pasted episode?`)) return;
+    const r = pasteEpisode(s, ep, paste.text);
+    if (!r) { setError("I couldn't find any scenes in that text. Paste the whole episode as you wrote it."); return; }
+    edit(() => r.story); setPaste(null); setError("");
+    setNote(`Episode ${ep + 1} laid out as you wrote it: ${r.scenes} scenes${r.added ? `, ${r.added} new ${r.added === 1 ? "character" : "characters"}` : ""}. Check who says each line, then press Save.`);
+  };
 
   return (
     <div className="space-y-8 pb-24">
@@ -230,6 +240,16 @@ export default function DramaEditor({ id }: { id: string }) {
             </label>
             {ep.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "episode-video", episode: i }, `episode ${i + 1}'s video`, `video-remove-${i}`)}>{busy === `video-remove-${i}` ? "Deleting…" : "Delete video"}</button>}
           </div>
+          {paste?.ep === i ? (
+            <div className="mt-3 rounded-2xl border border-white/15 p-3">
+              <p className="text-xs text-white/60">Paste the whole episode as you wrote it: a story with the speech in &ldquo;quotes&rdquo;, or a script with NAME: lines. Every scene is kept, word for word{ep.scenes.length ? ", and it replaces the scenes below with their pictures" : ""}. Nothing changes for viewers until you press Save.</p>
+              <textarea className={`${input} mt-2 min-h-48`} maxLength={DRAMA_SCRIPT_MAX} placeholder="Paste the full episode here" value={paste.text} onChange={(e) => setPaste({ ep: i, text: e.target.value })} />
+              <div className="mt-2 flex gap-2">
+                <button className={small} disabled={paste.text.trim().length < 40} onClick={() => layOut(i)}>Lay it out</button>
+                <button className={small} onClick={() => setPaste(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : <button className={`${small} mt-3`} disabled={!!busy} onClick={() => setPaste({ ep: i, text: "" })}>Paste full episode</button>}
           <div className="mt-3 space-y-3">
             {ep.scenes.map((sc, j) => (
               <div key={j} className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">

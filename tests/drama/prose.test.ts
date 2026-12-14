@@ -2,7 +2,7 @@
 // on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
-import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, parseScript, storyChars, type DramaStory } from "../../lib/drama";
+import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, parseScript, pasteEpisode, storyChars, type DramaStory } from "../../lib/drama";
 import { bedFor, cuesFor, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
@@ -143,4 +143,27 @@ assert.equal(bedFor("Lagoon front, Akoka"), "water");
 assert.equal(bedFor("Her room", "Rain hammered the roof."), "rain");
 assert.deepEqual(cuesFor("A horn blared. Someone knocked. The camera flashed."), ["horn", "knock", "camera"]);
 assert.equal(moodOf("She cried alone."), "sad");
+
+// Pasting a full episode into an existing series' episode (the editor's "Paste full episode"): every scene replaces that
+// episode's scenes, new speakers join the cast, the series' own title and the episode's video stay, other episodes untouched.
+{
+  const base: DramaStory = { ...emptyStory(), title: "My Series", logline: "Kept", characters: [{ name: "Tolu Bakare", role: "lead", look: "tall", voice: "female", age: "young" }],
+    episodes: [{ title: "", hook: "", video: "0123456789abcdef0123456789abcdef", scenes: [{ setting: "Old", action: "Old scene", lines: [] }] }, { title: "Two", hook: "h", scenes: [{ setting: "S", action: "A", lines: [] }] }] };
+  const r = pasteEpisode(base, 0, STORY);
+  assert.ok(r, "laid out");
+  const want = parseScript(STORY, { ...base, episodes: [] });
+  assert.equal(r!.scenes, want.episodes.flatMap((e) => e.scenes).length);
+  assert.ok(r!.scenes > 1, "more than one scene");
+  assert.equal(r!.story.title, "My Series"); assert.equal(r!.story.logline, "Kept");
+  assert.equal(r!.story.episodes[0].title, "The Market Letter");
+  assert.equal(r!.story.episodes[0].video, base.episodes[0].video);
+  assert.ok(!r!.story.episodes[0].scenes.some((sc) => sc.action === "Old scene"), "old scenes replaced");
+  assert.deepEqual(r!.story.episodes[1], base.episodes[1]);
+  assert.deepEqual(r!.story.characters[0], base.characters[0], "creator's character kept as set");
+  assert.ok(r!.story.characters.some((c) => c.name.startsWith("Kunle")), "new speaker added");
+  assert.equal(r!.added, r!.story.characters.length - 1);
+  assert.ok(storyChars({ ...r!.story, episodes: [r!.story.episodes[0]] }) >= storyChars(want) * 0.99, "no words lost");
+  assert.equal(pasteEpisode(base, 5, STORY), null); assert.equal(pasteEpisode(base, 0, "   "), null);
+}
+
 console.log("DRAMA PROSE OK");
