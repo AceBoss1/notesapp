@@ -23,3 +23,13 @@ export const ChevronDownIcon = (p: P) => <I {...p}><path d="m6 9.5 6 6 6-6" /></
 export const LiveIcon = (p: P) => <I {...p}><circle cx="12" cy="12" r="2.2" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" /></I>;
 export const SettingsIcon = (p: P) => <I {...p}><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></I>;
 export const WalletIcon = (p: P) => <I {...p}><path d="M4 7.5h15a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5Z" /><path d="M4 7.5 15.5 4v3.5" /><path d="M15.5 13.8h4.5" /></I>;
+// The + Create menu (owner, 14 Dec 2026: Create shows everything a member can make).
+export const VideoIcon = (p: P) => <I {...p}><rect x="3" y="6" width="12.5" height="12" rx="2" /><path d="m15.5 10.5 5.5-3.2v9.4l-5.5-3.2" /></I>;
+export const FilmIcon = (p: P) => <I {...p}><rect x="3.5" y="4" width="17" height="16" rx="2" /><path d="M8 4v16M16 4v16M3.5 8.5H8M3.5 15.5H8M16 8.5h4.5M16 15.5h4.5" /></I>;
+export const CubeIcon = (p: P) => <I {...p}><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></I>;
+export const SparkleIcon = (p: P) => <I {...p}><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5Z" /><path d="M18.5 16v4M16.5 18h4" /></I>;
+export const UsersIcon = (p: P) => <I {...p}><circle cx="9" cy="8.5" r="3.3" /><path d="M2.8 19.5c1.1-3.1 3.4-4.8 6.2-4.8s5.1 1.7 6.2 4.8" /><path d="M15.5 5.6a3.3 3.3 0 0 1 0 5.8M17.5 14.9c1.7.6 3 2.1 3.7 4.6" /></I>;
+export const MegaphoneIcon = (p: P) => <I {...p}><path d="M4 10v4a1 1 0 0 0 1 1h2l8 4.5V4.5L7 9H5a1 1 0 0 0-1 1Z" /><path d="M7.5 15 9 20h2.5M18.5 9.5a3.5 3.5 0 0 1 0 5" /></I>;
+export const MusicIcon = (p: P) => <I {...p}><path d="M9 18V5.5l11-2V16" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></I>;
+export const ChecklistIcon = (p: P) => <I {...p}><path d="m4 6.5 1.5 1.5L8.5 5M4 12.5 5.5 14l3-3M4 18.5 5.5 20l3-3" /><path d="M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20" /></I>;
+export const BulbIcon = (p: P) => <I {...p}><path d="M9 17.5h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2v1.5h5V16c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z" /></I>;

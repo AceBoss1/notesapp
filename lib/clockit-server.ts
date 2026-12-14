@@ -3,7 +3,7 @@ import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
 import {
-  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, rankForYou, rankTrending, startWith, withHidden,
+  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, startWith, withHidden,
   type ClockitFeed, type RankInput,
 } from "./clockit";
 
@@ -97,14 +97,17 @@ export async function clockitFeed(db: Firestore, viewer: Person | null, input: F
   } else {
     publicOnly = true;
     const snap = await db.collection("mediaPosts").where("kind", "==", "video").where("status", "==", "ready").orderBy("createdAt", "desc").limit(POOL_SIZE).get();
-    const pool = snap.docs.map((d) => rowOf(d.id, d.data() as MediaPostDoc)).filter((r) => r.doc.audience === "everyone" && !!r.doc.video && r.ownerUid !== viewer?.uid);
+    // Your own public videos stay in the pool (owner, 14 Dec 2026: ClockIt-Na showed "No videos yet" to its only creator while the
+    // home feed showed his video). They rank like anyone's, without the follow boost, and say "Your video".
+    const pool = snap.docs.map((d) => rowOf(d.id, d.data() as MediaPostDoc)).filter((r) => r.doc.audience === "everyone" && !!r.doc.video);
     if (input.feed === "trending") rows = rankTrending(pool, now, input.days ?? 7);
     else {
       const names = viewer ? await followedUsernames(db, viewer.uid) : [];
       followingSet = new Set(names);
-      const followedUids = new Set(pool.filter((r) => followingSet.has(r.ownerUsername)).map((r) => r.ownerUid));
+      const followedUids = new Set(pool.filter((r) => followingSet.has(r.ownerUsername) && r.ownerUid !== viewer?.uid).map((r) => r.ownerUid));
       rows = rankForYou(pool, now, followedUids);
     }
+    rows = markOwn(rows, viewer?.uid ?? null);
   }
 
   // Not interested: gone from every feed but the creator's own page.
