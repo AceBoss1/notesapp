@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
 import { nairaText, pct } from "@/lib/pricing";
 import { planName } from "@/lib/trials";

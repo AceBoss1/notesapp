@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import {
   CALL_NAME, KIND_LABEL, REGION_LABEL, SECTOR_LABEL, STAGE_LABEL, STATUSES, STATUS_LABEL,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { KITS, kitAllowed, kitOf, BLOCKS, BUTTON_KINDS, type ServiceItem, type Qa } from "@/lib/site-kits";
 import { SITE_PALETTES, SITE_THEMES, themeAllowed, tierName, tierRank } from "@/lib/site-themes";

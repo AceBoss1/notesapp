@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAuthUser } from "@/components/jobs/useAuthUser";
 import { APP_LABEL, CATEGORY_LABEL, REVIEW_DAYS, TASKS_BRAND, budgetKobo, slotsLeft, workerNetKobo, type Task, type TaskApplication, type TaskFile } from "@/lib/tasks";
 import { FileLinks, FilePicker, RateForm, Stars, dateText, field, naira, tasksApi } from "./shared";

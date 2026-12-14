@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { UNVERIFIED_ORG_NOTICE, isOrganisation, orgVerified } from "@/lib/org";
 
 type P = { accountKind?: string; org?: { rcStatus?: string } | null } | null | undefined;

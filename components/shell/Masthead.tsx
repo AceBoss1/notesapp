@@ -2,7 +2,7 @@
 
 import ThemeQuick from "@/components/theme/ThemeQuick";
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import NavLinks from "@/components/NavLinks";

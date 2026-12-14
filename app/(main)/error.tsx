@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { sendClientError } from "@/components/ErrorReporter";
 
 // The page itself crashed (a rendering error). The visitor gets a calm way forward and the error

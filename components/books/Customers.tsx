@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { naira, shortDate, waPhone } from "@/lib/books";
 import { TAG_MAX, allTags, customersCsv, filterCustomers, quietSince, sortCustomers, type Activity, type CrmKey, type CrmNote, type CustomerRow, type Sort } from "@/lib/books-crm";

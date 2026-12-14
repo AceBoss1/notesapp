@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { dayLabel } from "@/lib/month-calendar";
 import type { Plan, Review } from "@/lib/planner";
 import { card, errText, field, ghost, isLocked, papi, primary, type View } from "./api";

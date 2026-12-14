@@ -4,7 +4,7 @@ import { currencyInfo } from "@/lib/currency";
 import { useHomeCurrency } from "@/lib/home-currency-client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";

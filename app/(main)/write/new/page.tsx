@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { canPublish, getUserByUid, UserProfile } from "@/lib/users";
 import { useSelfPublisher } from "@/lib/useSelfPublisher";
 import { useMemberships } from "@/lib/useMemberships";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { formatNaira } from "@/lib/booking-time";
 import ReasonDialog from "./ReasonDialog";

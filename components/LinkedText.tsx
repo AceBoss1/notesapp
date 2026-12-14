@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { linkTokens } from "@/lib/linkify";
 import { parseFormat } from "@/lib/message-format";
 import { EmojiText } from "@/components/NotesAppEmoji";

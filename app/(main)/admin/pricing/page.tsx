@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { describeChanges, nairaText, type PricingConfig } from "@/lib/pricing";
 import GiftArt, { GiftArtStyles } from "@/components/GiftArt";

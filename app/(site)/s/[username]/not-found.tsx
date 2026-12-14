@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useSite } from "@/components/site/SiteContext";
 
 // A page that isn't on this member's site (a section they switched off, an About or Contact page not written yet, …),

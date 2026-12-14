@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { naira, type Entry, type Period, type PeriodKind } from "@/lib/books";
 import { EntryList } from "./Home";
 import { Icon, pill, type Api } from "./shared";

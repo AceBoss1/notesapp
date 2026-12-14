@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";

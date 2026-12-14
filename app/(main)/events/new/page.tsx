@@ -5,7 +5,7 @@ import { getTierConfig, formatPercent } from "@/lib/tiers";
 import CreateChooser from "@/components/events/CreateChooser";
 
 export const metadata: Metadata = { title: "Create", robots: { index: false } };
-export const revalidate = 60;
+export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
 
 // + Create (docs/EVENTS_DISCOVER.md): an event, a meeting or sessions, each with what it costs, from Admin → Pricing.
 export default async function NewPage() {

@@ -1,7 +1,7 @@
 "use client";
 
 import CubeGoLive from "./CubeGoLive";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMember } from "@/lib/member-client";
 import { uploadToR2 } from "@/lib/upload";

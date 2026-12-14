@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { ReactNode } from "react";
 
 // The numbered list on Trending (Moda redesign): a big serif position, a preview picture, the title, a line under it, and the count.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TutorPanel } from "@/components/academy/TutorPanel";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { AcademyIcon } from "@/components/shell/icons";
 import { remark } from "remark";
 import html from "remark-html";

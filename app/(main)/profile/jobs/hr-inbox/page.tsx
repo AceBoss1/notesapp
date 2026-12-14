@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { HrInbox } from "@/components/HrInbox";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";

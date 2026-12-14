@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { POLICY_TEXT } from "@/lib/cancellation";
 import { LIMITS, formatNaira } from "@/lib/booking-time";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 // Events, meetings and sessions (docs/EVENTS_DISCOVER.md; owner approved 26 Nov 2026): what each is for and what each costs, from Admin →
 // Pricing (redrawn each minute).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function BookingPage() {
   await loadLivePricing();

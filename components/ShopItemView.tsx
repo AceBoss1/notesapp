@@ -2,7 +2,7 @@
 
 import AppLink, { useAppPush } from "@/components/AppLink";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import CouponStrip from "@/components/CouponStrip";
 import { useParams } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";

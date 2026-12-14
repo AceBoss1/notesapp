@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CELEBRATION, celebrationActive } from "@/lib/celebration";
 
 const KEY = "na-celebration-2026-dismissed";

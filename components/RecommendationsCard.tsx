@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import LinkedText from "@/components/LinkedText";
 import Avatar from "@/components/Avatar";
 import { Stars } from "@/components/ReviewsPanel";

@@ -4,7 +4,7 @@ import PersonActions from "@/components/gifts/PersonActions";
 import { FanChips, useFanBadges } from "@/components/fans/FanBadges";
 import LinkedText from "@/components/LinkedText";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";

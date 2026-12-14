@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { activeHostForUsername } from "@/lib/domains";
 import { PARTNERS, TRUSTED_BY } from "@/lib/partners";
 import { getAllUsers } from "@/lib/users";

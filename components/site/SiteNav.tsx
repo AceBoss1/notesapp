@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { isCrimsonTheme } from "@/lib/site-themes";
 import { COURSES_LIVE } from "@/lib/site-settings";

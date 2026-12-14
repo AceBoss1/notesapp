@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { GIFT_MAX_KOBO, GIFT_MIN_KOBO, GIFT_PRESETS_NAIRA } from "@/lib/boost-config";
 import { formatNaira } from "@/lib/booking-time";
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 const EXAMPLE_KOBO = 5_000 * 100;
 // The rates are set in Admin → Pricing: applied on every render (the page used to be built once, with the defaults), redrawn each minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function GiftsPage() {
   await loadLivePricing();

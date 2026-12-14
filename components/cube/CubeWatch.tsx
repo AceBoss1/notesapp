@@ -1,7 +1,7 @@
 "use client";
 
 import { cubeReferrer } from "@/lib/cube/nav-ref";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";

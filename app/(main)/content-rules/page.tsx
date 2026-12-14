@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import RulesCard from "@/components/content-checks/RulesCard";

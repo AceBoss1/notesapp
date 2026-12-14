@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { putFile, useAdminCall } from "@/lib/useAdminCall";
 import { FILE_MAX_BYTES, MAX_FILES, MSG, type HubMessage } from "@/lib/staff-ops";

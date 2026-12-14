@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { PAY_EVENT, bonusAllowedFor, nairaOf, type PayAsk } from "@/lib/wallet";
 
 // "Pay with": the wallet or a card. Opened by lib/checkout.ts (choosePayment) when the member has something in their wallet and the

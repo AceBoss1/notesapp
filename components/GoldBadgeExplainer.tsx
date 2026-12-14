@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { GOLD_PRICING } from "@/lib/gold";
 import { GOLD_KIND_LIVE } from "@/lib/badges";

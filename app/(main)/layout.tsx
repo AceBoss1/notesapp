@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import CurrencyPicker from "@/components/CurrencyPicker";
 import Image from "next/image";
 import Masthead from "@/components/shell/Masthead";

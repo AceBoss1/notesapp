@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { categoryLabel, longDate, naira, shortDate, whatOf, type Cash, type CapState, type Entry, type Pnl } from "@/lib/books";
 import { Badge, Icon, entryBadge, timeOf, pill, type Api } from "./shared";
 import { SavedSale } from "./RecordSale";

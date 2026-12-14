@@ -1,7 +1,7 @@
 "use client";
 
 import { nextMilestone, type MilestoneState } from "@/lib/referral-milestones";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/moments-client";
 import { CREDIT_BONUS, HOLD_DAYS, MAX_AFFILIATE_PERCENT, MIN_CASH_KOBO, PLAN_MONTHS, PLAN_SHARE, referralLink } from "@/lib/referrals";

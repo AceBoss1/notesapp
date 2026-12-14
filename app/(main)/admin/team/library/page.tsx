@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { putFile, useAdminCall } from "@/lib/useAdminCall";
 import { DEPARTMENTS } from "@/lib/admin-access";

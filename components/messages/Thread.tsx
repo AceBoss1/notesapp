@@ -3,7 +3,7 @@
 import NanaAssist from "@/components/NanaAssist";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, where } from "firebase/firestore";
@@ -114,6 +114,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const voiceLength = useRef(new WeakMap<File, number>()); // how long each recorded voice note is
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Written messages on their way (14 Dec 2026: "make chat faster"): shown at once, faded, until the real one arrives from the server.
+  const [pending, setPending] = useState<{ key: string; text: string; id?: string }[]>([]);
   const [recordingVoice, setRecordingVoice] = useState(false); // the voice note recorder takes the composer's row
   const [blockedByMe, setBlockedByMe] = useState(false);
   // A chat with #NotesApp's official account (@na-notesapp): replies only, in words (lib/messages-server.ts officialReplyCheck), so
@@ -338,7 +340,9 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     const box = end.current?.parentElement;
     if (box && getComputedStyle(box).overflowY === "auto") box.scrollTop = box.scrollHeight;
     else end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  }, [messages.length, pending.length]);
+  // A message on its way leaves the "sending" list once the real one is in the conversation.
+  useEffect(() => { setPending((p) => (p.some((x) => x.id && messages.some((m) => m.id === x.id)) ? p.filter((x) => !x.id || !messages.some((m) => m.id === x.id)) : p)); }, [messages]);
 
   function pick(list: FileList | File[] | null) {
     if (!list) return;
@@ -373,6 +377,26 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   }
 
   async function send() {
+    // Words only, in a conversation that already exists: the message shows straight away and the box is free for the next one,
+    // while the server saves it. If saving fails, the words go back in the box with the reason.
+    if (!files.length && cid && text.trim()) {
+      const words = text;
+      const quoting = replyingTo;
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setError(null);
+      setPending((p) => [...p, { key, text: words.trim() }]);
+      setText(""); setReplyingTo(null); stopTyping();
+      try {
+        const r = await api<{ conversationId: string; messageId?: string }>("/api/messages", { body: isGroup ? { conversationId: cid, text: words, attachmentIds: [], replyToId: quoting?.id } : to ? { toUsername: to, text: words, attachmentIds: [], replyToId: quoting?.id } : { toUid: who?.uid, text: words, attachmentIds: [], replyToId: quoting?.id } });
+        if (r.messageId) setPending((p) => p.map((x) => (x.key === key ? { ...x, id: r.messageId } : x)));
+        else setPending((p) => p.filter((x) => x.key !== key));
+      } catch (e) {
+        setPending((p) => p.filter((x) => x.key !== key));
+        setText((t) => (t ? t : words));
+        setError(e instanceof Error ? e.message : "Couldn't send.");
+      }
+      return;
+    }
     setBusy(true); setError(null);
     try {
       // Files go straight to private storage first; the message then names them.
@@ -719,6 +743,14 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           );
         })}
         {typers.length > 0 && <p className="mt-2 text-xs italic text-slate" aria-live="polite">{isGroup ? `${typers.map((u) => (people[u]?.name || "Someone").split(" ")[0]).slice(0, 2).join(", ")} ${typers.length > 1 ? "are" : "is"} typing…` : "…typing"}</p>}
+        {pending.map((x) => (
+          <div key={x.key} className="mt-1 flex flex-row-reverse items-end gap-2 lg:gap-3" aria-live="polite">
+            <div className="flex min-w-0 max-w-[80%] flex-col items-end lg:max-w-[70%]">
+              <div className="min-w-0 max-w-full whitespace-pre-wrap break-words rounded-xl2 bg-crimson px-4 py-3 text-[15px] leading-snug text-white opacity-70 lg:rounded-2xl lg:text-sm">{x.text}</div>
+              <span className="mt-0.5 text-[11px] text-slate">Sending…</span>
+            </div>
+          </div>
+        ))}
         <div ref={end} />
       </div>
       <div className={`shrink-0 lg:border-t lg:border-rule lg:px-7 lg:pb-5 lg:pt-4 ${embedded ? "" : "pb-[env(safe-area-inset-bottom)]"}`}>

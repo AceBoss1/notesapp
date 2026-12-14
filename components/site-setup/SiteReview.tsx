@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { reviewTitle } from "@/lib/site-review";
 import { FIX_HREF, siteNana, type ReadView, type ReviewView } from "./api";

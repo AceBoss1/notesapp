@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PartnersHero from "@/components/partners/PartnersHero";
 import PartnerApplyForm from "@/components/partners/PartnerApplyForm";
 import {
@@ -10,7 +10,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { directory, tierTerms } from "@/lib/partner-network-server";
 
 // The tier terms come from Admin → Limits (settings/partners); the page is rebuilt at most once a minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export const metadata: Metadata = {
   title: `${NETWORK_NAME}: partner with #NotesApp`,

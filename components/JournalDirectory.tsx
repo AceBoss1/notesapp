@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import FollowButton from "@/components/FollowButton";
 import { NoteWithComputed, isNoteBy } from "@/lib/firestore-notes";

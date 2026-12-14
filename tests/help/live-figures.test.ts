@@ -178,8 +178,10 @@ const db = {
   for (const p of ["pricing", "gifts", "booking", "badges", "store-selling", "community", "advertise", "boost", "logistics", "organisations", "books"]) {
     const src = readFileSync(join(ROOT, "app/(main)", p, "page.tsx"), "utf8");
     assert.match(src, /await loadLivePricing\(\)/, `/${p} applies the saved pricing before rendering`);
-    assert.match(src, /export const revalidate = 60;/, `/${p} is redrawn each minute, not built once`);
+    assert.match(src, /export const revalidate = \d+;/, `/${p} is redrawn now and then, not built once`);
   }
+  // Those pages are cached for an hour; saving Admin → Pricing rebuilds them straight away (owner, 14 Dec 2026: fewer requests).
+  assert.match(readFileSync(join(ROOT, "app/api/admin/pricing/route.ts"), "utf8"), /revalidatePath\("\/", "layout"\)/, "saving the prices rebuilds the cached pages");
   for (const p of ["help/page.tsx", "help/[slug]/page.tsx"]) assert.match(readFileSync(join(ROOT, "app/(main)", p), "utf8"), /getArticles\(/, `${p} uses the loader`);
   assert.match(readFileSync(join(ROOT, "lib/kb-server.ts"), "utf8"), /ensurePricing\(db\)/, "the help loader applies the saved pricing");
 

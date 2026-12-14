@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { isViewOnly, type StoreItem } from "@/lib/store";
 import { categoryOf } from "@/lib/store-meta";
 import type { ShopStyle } from "@/lib/site-kits";

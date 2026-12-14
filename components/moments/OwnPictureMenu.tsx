@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { auth } from "@/lib/firebase";
 import { uploadToR2 } from "@/lib/upload";
 import { updateProfile } from "@/lib/users";

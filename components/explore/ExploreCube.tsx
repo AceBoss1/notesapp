@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { compactCount, cubeHref, formatDuration, timeAgo } from "@/lib/cube/format";
 import type { CubeVideoView } from "@/lib/cube/types";

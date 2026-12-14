@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { dayLabel } from "@/lib/month-calendar";
 import { ANSWER_MAX, PLAN_TOOLS, hourLabel, monthName, monthShort, partTitle, planSpan, progress, type Plan } from "@/lib/planner";
 import { PLAN_COLOUR, card, errText, field, ghost, isLocked, papi, primary, type InterviewView, type View } from "./api";

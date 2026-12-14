@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import NanaConnect from "@/components/NanaConnect";
 import NanaPanel from "@/components/NanaPanel";

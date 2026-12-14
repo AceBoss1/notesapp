@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import PhoneArt from "@/components/devices/PhoneArt";
 import ReserveForm from "@/components/devices/ReserveForm";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { APP_STATUSES, APP_STATUS_LABEL, NETWORK_NAME, SERVICE_LABEL, TIERS, TIER_LABEL, TRACK, TRACKS, partnerPath, type AppStatus, type Tier, type Track } from "@/lib/partner-network";
 import type { AdminPartners } from "@/lib/partner-network-server";

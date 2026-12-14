@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { DOORS, doorFrom, doorHash, quotesFor, type DoorKey } from "@/lib/home-doors";
 
 // "Who are you here as?" — the homepage's four doors on one landing page (lib/home-doors.ts). Choosing a door opens its panel in place

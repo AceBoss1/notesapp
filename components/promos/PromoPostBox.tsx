@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CAMPAIGNS, DAVIDO_DISCLAIMER } from "@/lib/promos";
 
 // Under a journal post that announces a promo campaign (the campaign's postPath, e.g. "Happy 34th birthday, Davido"): where to use the

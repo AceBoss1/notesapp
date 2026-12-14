@@ -2,7 +2,7 @@
 
 import TabsMore from "@/components/TabsMore";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Avatar from "@/components/Avatar";
 import AdSlot from "@/components/AdSlot";
 import BadgeToast from "@/components/BadgeToast";

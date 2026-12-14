@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import HotelSetupForm from "@/components/hotel/HotelSetupForm";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 // The public page for the Hotel kit (docs/HOTEL_KIT.md): what it does, the three tiers on the plans we already sell, the add-ons, and the
 // "Set it up for me" request (it reaches our team in Admin → Leads). Add-on prices, the department limit and the hold and late times are
 // Admin settings, so they aren't written here; the plan prices are read live.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 const DOES = [
   { t: "The hotel's own website", d: "Rooms with live availability, each department's menu, your gallery, where to find you and what guests say. On your own domain from Business." },
   { t: "Book and pay", d: "A room is held while the guest pays, then goes back on sale. Pay by card, bank or USSD online, by transfer to the booking's own account, or at the front desk if you allow it." },

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { LEGAL_CONTACT, LEGAL_VERSION } from "@/lib/legal";
@@ -10,7 +10,7 @@ import { DEFAULT_RECORDING_FIGURES } from "@/lib/live-recording";
 export const metadata: Metadata = { title: "Privacy Policy" };
 
 // The recording keep days are an admin setting (Admin → Limits → Live recording), read when the page is drawn (each minute).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 export default async function PrivacyPage() {
   const rec = await liveRecordingFigures(getAdminDb()).catch(() => DEFAULT_RECORDING_FIGURES);
   const keep = `${rec.keepDays} day${rec.keepDays === 1 ? "" : "s"}`;

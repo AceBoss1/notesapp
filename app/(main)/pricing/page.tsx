@@ -1,6 +1,6 @@
 import PageHero from "@/components/PageHero";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { TIERS, formatPercent, badgeIncluded, canSellViewOnly, BADGE_PRICE_KOBO, getTierConfig } from "@/lib/tiers";
 import { VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS, VIDEO_WEEKLY_LIMIT } from "@/lib/video-rules";
 import { GOLD_PRICING } from "@/lib/gold";
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 
 // These numbers are set by the admin team and can change: each render first applies the saved prices and rates (loadLivePricing; without
 // it the page showed whatever this server instance last loaded, often the built-in defaults), and the page is redrawn every minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 type Row = { label: string; href?: string; render: (t: (typeof TIERS)[number], L: LimitTable) => string; show?: boolean };
 // The courses row, from the plan switches and numbers set in Admin → Limits (the defaults in lib/tiers.ts and lib/limits.ts).

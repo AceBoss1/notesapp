@@ -2,7 +2,7 @@
 
 import { useLivePricing } from "@/lib/useLivePricing";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { User } from "firebase/auth";
 import { UserProfile } from "@/lib/users";
 import { planRate } from "@/lib/pricing";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { KITS, kitAllowed, type Kit } from "@/lib/site-kits";
 import { tierName } from "@/lib/site-themes";
 

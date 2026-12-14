@@ -3639,3 +3639,11 @@ which picture to show (`pictureAt`, which also turns off its own ‹ › and arr
 picture album already swiped sideways in `PictureViewer`. The album opens from Media tiles and the profile picture, and `?picture=<id>` opens a
 picture with its comments (the bell link). Tests: `test:media`, `test:picture-reactions-server`, `test:media-server`, `test:rules`,
 `test:help`. Not tried on a phone or against Stream from here.
+
+**Fewer Vercel requests, quicker chat (v0.223.1, 14 Dec 2026)** — the owner asked why NotesApp used 1.1M Vercel CDN requests in November with
+under 2,000 members, and for a faster site and chat. Causes found in the code: Next.js preloads every link that comes on screen (1,427 links,
+none switched off), so a feed of cards fetched each card's page, which also read and refreshed Vercel's page cache; 30 cached pages refreshed
+every minute and journal pages every two. Fixes: `components/IntentLink.tsx` (preload on hover, touch or focus), longer `revalidate` times
+with on-demand rebuilds where staff edit (Admin → Pricing already, Admin → Help added), once-a-day client checks, an optimistic "Sending…"
+bubble in chat, robots.txt off `/api/`. Tests: `tsc`, `test:help` (now accepts any revalidate and checks the pricing rebuild), `test:chat`.
+Not measured on Vercel from here: compare Usage → Edge Requests and ISR for a week after the deploy.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { STORE_CATEGORIES, categoryOf, isStoreCategory } from "@/lib/store-meta";
 import { getStoreStats, type StoreStat } from "@/lib/store-social";
 import { isCrimsonTheme } from "@/lib/site-themes";

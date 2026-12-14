@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { nairaText, seatPacksConfig } from "@/lib/pricing";
@@ -32,7 +32,7 @@ const INSIDE = [
   { title: "Roles that fit the job", body: "People see what their job needs. Someone in customer care does not need to see payments, and finance does not need to see the support inbox." },
 ];
 
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function TeamsPage() {
   await loadLivePricing(); // seat pack prices as saved in Admin → Pricing

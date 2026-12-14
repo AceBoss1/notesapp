@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useEffect, useMemo, useState } from "react";
 import PageHero from "@/components/PageHero";
 import { CopyLink } from "@/components/ReferralsPanel";

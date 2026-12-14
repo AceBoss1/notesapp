@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useState } from "react";
 import PageHero from "@/components/PageHero";
 import { api } from "@/lib/moments-client";

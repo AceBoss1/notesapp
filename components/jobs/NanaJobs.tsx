@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import PasswordInput from "@/components/PasswordInput";
 import { useAuthUser } from "./useAuthUser";

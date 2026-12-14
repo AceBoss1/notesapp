@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ROOT_DOMAIN } from "@/lib/host";
 import { COMMUNITY_FREE_MEMBERS, cleanSlug } from "@/lib/community";
 import { COMMUNITY_FEATURES } from "@/lib/community-features";

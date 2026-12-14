@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { digitalReady, isViewOnly, type StoreItem } from "@/lib/store";
 import NotifyWhenBack from "@/components/NotifyWhenBack";
 import { fmtSize } from "@/lib/store-files";

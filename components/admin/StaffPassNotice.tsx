@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { auth } from "@/lib/firebase";
 import { passNotice, type StaffPass } from "@/lib/staff-pass";
 

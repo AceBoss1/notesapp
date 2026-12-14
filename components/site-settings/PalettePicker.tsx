@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { HEX_RE, SITE_BACKGROUNDS, SITE_PALETTES, backgroundOf, canCustomColour, paletteRgb, type PaletteId, type SiteBackground } from "@/lib/site-themes";
 
 const rgb = (c: readonly number[]) => `rgb(${c.join(" ")})`;

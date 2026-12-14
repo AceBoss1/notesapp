@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.223.1",
+    bump: "patch",
+    date: "2026-12-14",
+    changes: [
+      { kind: "changed", text: "Pages load faster and use less of your data: #NotesApp no longer downloads every page a link on your screen points to. A page is fetched when you touch or point at its link." },
+      { kind: "changed", text: "Chat feels quicker: a message you send shows in the conversation straight away, marked Sending…, and the box is ready for your next one. If it can't be sent, your words come back in the box with the reason." },
+      { kind: "fixed", text: "Fewer background checks on every page: the coupon reminder, the 18th-birthday check and the notifications offer each ask once a day, or not at all when there's nothing to show." },
+    ],
+  },
+  {
     version: "v0.223.0",
     bump: "minor",
     date: "2026-12-11",

@@ -8,7 +8,7 @@ import { useMember } from "@/lib/member-client";
 import { accountGroups, accountPages, whereAmI } from "@/lib/account-nav";
 import SideShell from "@/components/shell/SideShell";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useCampusMe } from "@/lib/campus-client";
 import { TrialCard } from "@/components/trial/TrialEarnings";
 

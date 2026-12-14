@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Avatar from "@/components/Avatar";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import { HR_INBOX_FILTERS, filterRows, type HrInboxFilter, type HrInboxRow } from "@/lib/hr-inbox";

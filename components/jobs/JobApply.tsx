@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { jobsApi, useAuthUser } from "./useAuthUser";
 import { REPORT_REASONS, REPORT_REASON_LABEL } from "@/lib/moments-rules";
 import { JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";

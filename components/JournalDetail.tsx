@@ -1,6 +1,6 @@
 import ProfileAvatar from "@/components/ProfileAvatar";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import PromoPostBox from "@/components/promos/PromoPostBox";
 import { notFound } from "next/navigation";
 import { remark } from "remark";

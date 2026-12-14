@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { NotesAppPost } from "@/lib/notesapp-posts";
 
 export default function NotesAppPostRow({ post }: { post: NotesAppPost }) {

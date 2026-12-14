@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { canPublish } from "@/lib/users";
 import { deleteNote, getNotesByAuthorUid, getNotesByWriterUid, NoteWithComputed } from "@/lib/firestore-notes";
 import { useSelfPublisher } from "@/lib/useSelfPublisher";

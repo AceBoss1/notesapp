@@ -5,7 +5,7 @@ import PartnerBadges from "@/components/partners/PartnerBadges";
 import LinkedText from "@/components/LinkedText";
 import { headline } from "@/lib/profile-work";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";

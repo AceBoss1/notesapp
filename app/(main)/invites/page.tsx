@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CoAuthorInvite, canAcceptCoAuthor } from "@/lib/coauthors";
 import { accessLabel, accessOf, invitePath } from "@/lib/invite-terms";
 import { getUserByUid, UserProfile } from "@/lib/users";

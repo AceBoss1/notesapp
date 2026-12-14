@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { NoteWithComputed } from "@/lib/firestore-notes";
 import { noteHeading } from "@/lib/topics";
 

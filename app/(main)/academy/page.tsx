@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Shelf from "@/components/Shelf";
 import AcademyPageClient from "@/components/academy/AcademyPageClient";
 import { ACADEMY_LIVE } from "@/lib/courses";
@@ -24,7 +24,7 @@ const points = () => [
 ];
 
 // The Enterprise Courses price is set in Admin → Pricing: applied before drawing, redrawn each minute.
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function AcademyPage() {
   if (!ACADEMY_LIVE) await loadLivePricing();

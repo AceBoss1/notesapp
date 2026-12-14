@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { auth } from "@/lib/firebase";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { BAND_GRADIENT, SITE_THEMES, siteThemeOf, themeAllowed, tierName, type SiteThemeId } from "@/lib/site-themes";
 
 // Pick the look of your own site (Free Basic and above). Legacy is the original; Clean is for every site; Aurora and Maroon come with Pro.

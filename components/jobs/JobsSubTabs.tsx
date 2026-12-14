@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // The three tabs of Jobs (Nana Jobs mockup 1): the job board on Explore, Nana Jobs, and your applications.
 export default function JobsSubTabs({ active }: { active: "all" | "nana" | "applied" }) {

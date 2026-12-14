@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { durationLabel, levelLabel, priceLabel, showsRating, type CourseListing } from "@/lib/courses";
 import { hashtag } from "@/lib/topics";

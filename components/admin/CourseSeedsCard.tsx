@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { useAdminCall } from "@/lib/useAdminCall";
 import { durationLabel, plural } from "@/lib/courses";

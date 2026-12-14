@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import Thread from "@/components/messages/Thread";
 import MessagesBoundary from "@/components/messages/MessagesBoundary";

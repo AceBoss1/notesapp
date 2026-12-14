@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { formatNaira } from "@/lib/booking-time";
 import { bandsText } from "@/lib/giving";
 import { invitesConfig, planPrice, planRate, enterpriseFrom } from "@/lib/pricing";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import DiscoveryHero from "@/components/DiscoveryHero";
 import Shelf from "@/components/Shelf";
 import AdSlot from "@/components/AdSlot";

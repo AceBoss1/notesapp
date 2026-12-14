@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 // A row of tabs that stays short on a phone (owner, 12 Nov 2026: "reduce tabs in mobile sitewide … use a tab called [More…] to envelope
 // when tabs are many"). On a phone it shows the first `mobile` tabs, always including the one that's open, and puts the rest under

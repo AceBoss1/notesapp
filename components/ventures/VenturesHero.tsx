@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { CALL_NAME, VENTURES_NAME } from "@/lib/ventures";
 
 // The /ventures cover: "Rewrite the Playbook". An open playbook whose old rules are struck through in red ink and rewritten, with lines

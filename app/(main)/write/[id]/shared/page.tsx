@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useParams } from "next/navigation";
 import { remark } from "remark";
 import html from "remark-html";

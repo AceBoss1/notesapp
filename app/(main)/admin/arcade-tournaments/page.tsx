@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { TOURNAMENT_GAMES } from "@/lib/arcade/tournament-games";
 import { lagosWhen } from "@/lib/arcade/lagos-time";

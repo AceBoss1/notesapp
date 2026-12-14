@@ -6,7 +6,7 @@ import { BOOST_PACKAGES } from "@/lib/boost-config";
 import { formatNaira } from "@/lib/booking-time";
 import { useLivePricing } from "@/lib/useLivePricing";
 import { canLeadCoAuthors } from "@/lib/coauthors";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { useRef, useState } from "react";
 import NanaAssist from "./NanaAssist";
 import { useRouter } from "next/navigation";

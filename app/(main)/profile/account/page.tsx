@@ -4,7 +4,7 @@ import ChatBackgroundPicker from "@/components/messages/ChatBackgroundPicker";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import {
   onAuthStateChanged,
   User,

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { Suspense } from "react";
 import Directory from "@/components/community/Directory";
 import type { Metadata } from "next";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 // Communities (lib/community.ts, docs/COMMUNITY.md): the directory and Start a community, then what a community has and costs. Like a
 // Facebook group with a channel, run by an organisation's own admins.
 // Shows prices and rates an admin can change: applied on every render and redrawn each minute (the page used to be built once).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function CommunityPage() {
   await loadLivePricing(); // prices and rates as saved in Admin → Pricing, not the built-in defaults

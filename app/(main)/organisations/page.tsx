@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { Metadata } from "next";
 import { ORG_TRIAL_DAYS, ORG_SEATS } from "@/lib/org";
 import { GOLD_PRICING } from "@/lib/gold";
@@ -32,7 +32,7 @@ const ENTERPRISE = [
 ];
 
 // Shows prices and rates an admin can change: applied on every render and redrawn each minute (the page used to be built once).
-export const revalidate = 60;
+export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 
 export default async function OrganisationsPage() {
   await loadLivePricing(); // prices and rates as saved in Admin → Pricing, not the built-in defaults

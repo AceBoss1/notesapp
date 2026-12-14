@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { MAX_LENGTH, MIN_LENGTH } from "@/lib/cycle";
 import { localToday, type CycleData } from "@/lib/cycle-client";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 
 type Item = { title: string; copy: string; href?: string };
 

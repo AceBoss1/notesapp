@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import DiscountCodesManager from "@/components/DiscountCodesManager";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 
