@@ -4,7 +4,9 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, type MediaDeps } from "../../lib/drama-server";
+import { addDramaComment, dramaComments, dramaReactionSummary, reactToDrama, removeDramaComment, type DramaViewer } from "../../lib/drama-reactions-server";
+import { setContentCheckDeps } from "../../lib/content-checks-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -252,6 +254,72 @@ async function main() {
   assert.equal(cleared.seasonOf, undefined); assert.equal((await db.doc("dramaSeries/r3").get()).data()!.season, undefined);
   await deleteSeries(db, "u_sea", "r1", deps);
   assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, undefined, "a later season stays, as a drama of its own");
+
+
+  // A later season waits on the earlier ones (Adams, 14 Dec 2026: "one must have unlocked all previous episodes in previous series of
+  // that same series"): its first episode stays open as a taster, the rest wait until every episode of the earlier seasons is open.
+  await db.doc("users/u_gate").set({ username: "gate_writer", displayName: "Gate Writer" });
+  await db.doc("usernames/gate_writer").set({ uid: "u_gate" });
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ title: `G${i + 1}`, hook: "", scenes: [{ setting: "", action: "Go.", lines: [{ who: "A", text: "Hi." }] }] }));
+  const gbase = { ...base, ownerUid: "u_gate", ownerName: "Gate", episodes: twelve, status: "published", publishedAt: now.toISOString() };
+  await db.doc("dramaSeries/g1").set({ ...gbase, title: "Gate S1" });
+  await db.doc("dramaSeries/g2").set({ ...gbase, title: "Gate S2", seasonOf: "g1", season: 2 });
+  let gw = await watchSeries(db, "g2", "u_gview", now);
+  assert.equal(gw.access[0].state, "open", "episode 1 of a later season is a taster");
+  assert.deepEqual(gw.access[1], { state: "season", part: 0, season: 1, seasonId: "g1" }, "the rest wait on Season 1");
+  await rejects(watchedAd(db, "u_gview", "g2", 1, now), /Season 1 first/, "no ads for a season that waits");
+  await rejects(paidUnlock(db, "u_gview", "g2", { episode: 3 }, now), /Season 1 first/, "and no paying for it either");
+  assert.equal((await watchSeries(db, "g2", "u_gate", now)).access[1].state === "season", false, "the creator is never held back");
+  const { partsOf } = await import("../../lib/drama-unlock");
+  await db.doc("dramaUnlocks/u_gview_g1").set({ uid: "u_gview", seriesId: "g1", ads: {}, partsOpened: {}, paidEpisodes: [], paidParts: partsOf(12).map((_, i) => i) });
+  gw = await watchSeries(db, "g2", "u_gview", now);
+  assert.notEqual(gw.access[1].state, "season", "Season 1 fully open: Season 2 follows its own rules");
+  // The home page shows every season's cover under its drama (Adams, 14 Dec 2026).
+  const gcard = (await listPublished(db, 50)).find((c) => c.id === "g1");
+  assert.deepEqual(gcard?.seasons?.map((x) => [x.id, x.season, x.episodes]), [["g1", 1, 12], ["g2", 2, 12]]);
+  // The NotesDrama tab on a profile looks the creator up by @username.
+  const byName = await dramaAuthorByUsername(db, "@Gate_Writer", "u_gview");
+  assert.deepEqual(byName.series.map((c) => c.id), ["g1"]);
+  await rejects(dramaAuthorByUsername(db, "nobody_here", null), /wasn't found/);
+
+  // Reactions and comments on the cover page and each episode (Adams, 14 Dec 2026: "likes, reaction comments on this cover page as well
+  // as on each episode").
+  const RV = (uid: string, o: Partial<DramaViewer> = {}): DramaViewer => ({ uid, username: uid, kid: false, suspended: false, emailVerified: true, ...o });
+  setContentCheckDeps({
+    check: async (items) => items.filter((i) => (i as { text?: string }).text?.includes("BADWORD")).map((i) => ({ category: "violence" as const, confidence: 0.99, item: i.name, reason: "test", context: "none" as const })),
+    frames: async () => [], now: () => now,
+  });
+  await db.doc("users/rx_a").set({ username: "rx_a", displayName: "Rx A" });
+  let t = await reactToDrama(db, RV("rx_a"), "g1", 0, "❤️", now);
+  assert.deepEqual([t.counts, t.total, t.mine], [{ "❤️": 1 }, 1, "❤️"]);
+  t = await reactToDrama(db, RV("rx_a"), "g1", 0, "😂", now);
+  assert.deepEqual([t.counts, t.mine], [{ "😂": 1 }, "😂"], "another reaction switches");
+  t = await reactToDrama(db, RV("rx_a"), "g1", 0, "😂", now);
+  assert.deepEqual([t.counts, t.total, t.mine], [{}, 0, null], "the same again takes it back");
+  await reactToDrama(db, RV("rx_a"), "g1", 3, "🔥", now);
+  await reactToDrama(db, RV("rx_b"), "g1", 3, "🔥", now);
+  const bellsFor = (await db.collection("notifications").where("recipientUid", "==", "u_gate").where("type", "==", "like").get()).size;
+  assert.equal(bellsFor, 3, "the creator hears once per person per page: rx_a on the cover, rx_a and rx_b on episode 3");
+  const sum = await dramaReactionSummary(db, RV("rx_a"), "g1");
+  assert.equal(sum.targets.length, 13, "the cover page and 12 episodes");
+  assert.deepEqual([sum.targets[3].counts, sum.targets[3].mine, sum.refusal], [{ "🔥": 2 }, "🔥", null]);
+  const guest = await dramaReactionSummary(db, null, "g1");
+  assert.match(guest.refusal!, /Sign in/);
+  await assert.rejects(reactToDrama(db, RV("rx_a"), "g1", 13, "❤️", now), /isn't there/, "no episode 13");
+  await assert.rejects(reactToDrama(db, RV("rx_a"), "g1", 1, "👍", now), /Pick a reaction/);
+  await assert.rejects(reactToDrama(db, RV("rx_k", { kid: true }), "g1", 1, "❤️", now), /child profile/);
+  const c1 = await addDramaComment(db, RV("rx_a"), "g1", 2, { text: "Who sent the letter?" }, now);
+  assert.equal(c1.commentsCount, 1);
+  const r1 = await addDramaComment(db, RV("u_gate"), "g1", 2, { text: "Wait for episode 5.", parentId: c1.comment.id }, new Date(now.getTime() + 1000));
+  assert.equal(r1.comment.parentId, c1.comment.id); assert.equal(r1.comment.byOwner, true);
+  await assert.rejects(addDramaComment(db, RV("rx_c", { emailVerified: false }), "g1", 2, { text: "Hi" }, now), /Verify your email/);
+  await assert.rejects(addDramaComment(db, RV("rx_a"), "g1", 2, { text: "BADWORD here" }, now));
+  const th = await dramaComments(db, null, "g1", 2, null);
+  assert.deepEqual(th.comments.map((x) => x.text), ["Wait for episode 5.", "Who sent the letter?"]);
+  await assert.rejects(removeDramaComment(db, RV("rx_b"), "g1", 2, c1.comment.id, now), /Only the person/);
+  assert.equal((await removeDramaComment(db, RV("u_gate"), "g1", 2, c1.comment.id, now)).commentsCount, 1, "the creator can take one down");
+  await db.doc("dmBlocks/u_gate_rx_b").set({ at: now.toISOString() });
+  await assert.rejects(reactToDrama(db, RV("rx_b"), "g1", 1, "❤️", now), /isn't there any more/, "blocked: the drama is out of reach");
 
   console.log("DRAMA SERVER OK");
 }

@@ -8,6 +8,7 @@ import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } 
 import { panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
+import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
 import DramaAuthorCard from "./DramaAuthorCard";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
@@ -32,6 +33,7 @@ const MOVES = ["in", "left", "right", "out"] as const;
 export default function DramaPlayer({ id }: { id: string }) {
   const href = useDramaHref();
   const user = useAuthUser();
+  const rx = useDramaReactions(id, user);
   const [w, setW] = useState<Watch | null>(null);
   const [error, setError] = useState("");
   const [adFor, setAdFor] = useState<number | null>(null); // the episode an ad is playing for
@@ -47,6 +49,8 @@ export default function DramaPlayer({ id }: { id: string }) {
   const audio = useRef<DramaAudio | null>(null);
   const [soundWait, setSoundWait] = useState(false); // sound is on by default, waiting for the viewer's first tap on this page
   const [muteAsk, setMuteAsk] = useState(false); // the viewer turned sound off: offer the read version
+  const [voiceNote, setVoiceNote] = useState(false); // this device has no man's voice: said once per visit
+  const noted = useRef(false);
   const autoTried = useRef(false);
   // What this viewer has watched: from the server when signed in, from this browser for a guest.
   const guestKey = `notesdrama-progress:${id}`;
@@ -141,6 +145,8 @@ export default function DramaPlayer({ id }: { id: string }) {
       // One play of the song for its artist (counted once a day; only published series, only members).
       if (m && user && w?.series.status === "published") void jobsApi(user, "/api/drama", { action: "music-play", id: w.series.id }).catch(() => {});
       if (from !== undefined) scroller.current?.querySelector(`[data-panel="${from}"]`)?.scrollIntoView({ behavior: "smooth" });
+      // The voices list can arrive a moment after the first tap.
+      window.setTimeout(() => { if (audio.current?.noMaleVoice && !noted.current) { noted.current = true; setVoiceNote(true); window.setTimeout(() => setVoiceNote(false), 10_000); } }, 1500);
     } else audio.current?.stop();
     setListening(on);
   };
@@ -165,7 +171,7 @@ export default function DramaPlayer({ id }: { id: string }) {
     if (!soundWait) return;
     const go = (e: Event) => {
       const t = e.target as Element | null;
-      if (t?.closest?.("[data-listen-button],[data-listen-start],[data-sound-choice]")) return; // those buttons decide for themselves
+      if (t?.closest?.("[data-listen-button],[data-listen-start],[data-sound-choice],[data-reactions],[data-comments-sheet],[data-author-button],[data-credits-author]")) return; // those buttons decide for themselves
       autoStart();
     };
     const opts = { capture: true };
@@ -244,7 +250,10 @@ export default function DramaPlayer({ id }: { id: string }) {
               </nav>
             )}
             <p className="mt-2 text-white/80">{series.logline}</p>
-            <p className="mt-2 text-sm text-white/50">by <button type="button" onClick={() => setAuthorOpen(true)} data-author-button className="font-semibold text-white/85 underline decoration-white/30 underline-offset-2">{series.ownerName}</button> · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-white/50">by <button type="button" onClick={() => setAuthorOpen(true)} data-author-button aria-label={`About ${series.ownerName}, the writer`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 py-0.5 pl-1 pr-2.5 font-semibold text-white hover:bg-white/20">
+              <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-[#d8b45a] text-[11px] font-bold text-black">{(series.ownerName || "?").trim().charAt(0).toUpperCase()}</span>
+              {series.ownerName}<span aria-hidden className="text-white/60">›</span></button> · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
             {parts.length > 1 && (
               <div className="mt-4 flex gap-1" aria-label="Parts">
                 {parts.map((p, n) => {
@@ -270,6 +279,7 @@ export default function DramaPlayer({ id }: { id: string }) {
               {mine && <Link href={href(`/drama/studio/${series.id}`)} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white">Edit in studio</Link>}
               {mine && <Link href={href(`/drama/studio/${series.id}/analytics`)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Analytics</Link>}
             </div>
+            {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={0} title={series.title} className="mt-4" />}
             {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
             {panels.length > 0 && <button type="button" onClick={() => { writePref(false); listen(true, 0); }} data-listen-start className="mt-4 rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm font-semibold text-[#e8cf8a]">🔊 Watch with voices</button>}
             {panels.length > 0 && series.music?.title && <p className="mt-2 text-[11px] text-white/50">Music: <Link href={soundPath(series.music.song)} className="underline">{series.music.title}</Link>{series.music.artist ? ` · ${series.music.artist}` : ""}</p>}
@@ -282,6 +292,7 @@ export default function DramaPlayer({ id }: { id: string }) {
               <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
                 allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
+              {!ep.hook && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-14 z-[2]" />}
             </section>
           ) : null,
           ...(ep.video ? [] : ep.scenes).map((sc, j) => {
@@ -315,6 +326,7 @@ export default function DramaPlayer({ id }: { id: string }) {
                   );
                 })}
               </div>
+              {!ep.hook && j === ep.scenes.length - 1 && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-14 z-[2]" />}
             </section>
             );
           }),
@@ -324,6 +336,7 @@ export default function DramaPlayer({ id }: { id: string }) {
               <p className="mt-4 text-2xl font-semibold text-white">{ep.hook}</p>
               {i + 1 < series.episodes.length && <p className="mt-6 text-sm text-white/60">Episode {i + 2} next ↑</p>}
               {parts.length > 1 && i + 1 < series.episodes.length && access[i + 1]?.part !== access[i]?.part && <p className="mt-2 text-xs text-[#d8b45a]">Part {(access[i + 1]?.part ?? 0) + 1} starts</p>}
+              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="mt-8 flex justify-center" />}
             </section>
           ) : null,
         ])}
@@ -338,7 +351,7 @@ export default function DramaPlayer({ id }: { id: string }) {
             <Link href={href(`/drama/${nextSeason.id}`)} className="rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black">▶ Season {nextSeason.season}</Link>
           </>}
           {!nextSeason && <p className="text-lg text-white">That&rsquo;s the series so far.</p>}
-          <Credits series={series} />
+          <Credits series={series} onAuthor={() => setAuthorOpen(true)} />
           <Link href={href("/drama")} className="rounded-full bg-[#9b1b1b] px-5 py-2 text-sm font-semibold text-white">More dramas</Link>
           <Link href={href("/drama/studio")} className="text-sm text-[#d8b45a] underline">Make your own with Nana</Link>
         </section>}
@@ -351,6 +364,11 @@ export default function DramaPlayer({ id }: { id: string }) {
       </div>
       {soundWait && !listening && adFor === null && (
         <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
+      )}
+      {voiceNote && listening && (
+        <p role="status" data-voice-note className="absolute inset-x-4 top-16 z-20 rounded-2xl border border-white/15 bg-[#120808]/95 p-3 text-xs text-white/85 shadow-xl" onClick={() => setVoiceNote(false)}>
+          This phone has no man&rsquo;s voice for reading aloud, so men&rsquo;s lines are read a little lower. Edge or Chrome on a computer, or an iPhone, have real men&rsquo;s voices.
+        </p>
       )}
       {muteAsk && !listening && (
         <div role="status" data-mute-ask className="absolute inset-x-4 bottom-24 z-20 rounded-2xl border border-white/15 bg-[#120808]/95 p-4 text-sm text-white shadow-xl">
@@ -391,8 +409,12 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, on
         <div className="mt-3 flex gap-1.5">{Array.from({ length: needed }, (_, k) => <span key={k} className={`h-2 w-6 rounded-full ${k < watched ? "bg-[#d8b45a]" : "bg-white/20"}`} />)}</div>
         <button onClick={onAd} className="mt-5 rounded-full bg-[#9b1b1b] px-6 py-2.5 font-semibold text-white">▶ Watch ad {watched + 1} of {needed}</button>
       </>}
+      {a.state === "season" && <>
+        <p className="mt-4 text-white/80" data-season-lock>Finish Season {a.season} first: unlock all its episodes, then this season opens.</p>
+        <Link href={href(`/drama/${a.seasonId}`)} className="mt-5 rounded-full bg-[#d8b45a] px-6 py-2.5 font-semibold text-black">▶ Go to Season {a.season}</Link>
+      </>}
       {a.state === "wait" && <p className="mt-4 text-white/80">{a.reason === "daily" ? "You've unlocked a new part with ads today. The next part opens with ads tomorrow." : "Unlock the part before this one first."}</p>}
-      {signedIn && part && part.priceKobo > 0 && (
+      {signedIn && part && part.priceKobo > 0 && a.state !== "season" && (
         <div className="mt-6 w-full max-w-xs space-y-2">
           <p className="text-xs text-white/50">{a.state === "ads" ? "Or skip the ads:" : "Or unlock now:"}</p>
           <button onClick={() => onPay({ episode: ep }, `episode ${ep + 1}`, episodeKobo)} className="w-full rounded-full border border-white/25 px-4 py-2 text-sm text-white">Unlock this episode · {naira(episodeKobo)}</button>
@@ -478,6 +500,7 @@ function lockNote(a: EpisodeAccess, partAds: number): string {
   if (a.state === "signin") return "Sign in";
   if (a.state === "ads") return `${a.needed - a.watched} ad${a.needed - a.watched === 1 ? "" : "s"}`;
   if (a.state === "wait") return a.reason === "daily" ? "Tomorrow" : `${partAds} ads`;
+  if (a.state === "season") return `Season ${a.season} first`;
   return "";
 }
 function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay, episodeKobo }: {
@@ -485,6 +508,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
   onPay: (b: Record<string, unknown>, what: string, kobo: number) => void; episodeKobo: number;
 }) {
   const { series, access, parts } = w;
+  const href = useDramaHref();
   const [pick, setPick] = useState<number | null>(null);
   const counts = series.episodes.reduce((c, _, n) => { c[tileOf(access[n], n, progress)]++; return c; }, { watched: 0, started: 0, open: 0, unlocked: 0, locked: 0 } as Record<TileState, number>);
   const a = pick !== null ? access[pick] : null;
@@ -541,12 +565,13 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
         {pick !== null && a && a.state !== "open" && (
           <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white/80" data-locked-pick>
             <p className="font-semibold text-white">Episode {pick + 1}{series.episodes[pick].title ? `: ${series.episodes[pick].title}` : ""} is locked</p>
-            <p className="mt-1">{a.state === "signin" ? "Part 1 was free. Sign in to keep watching." : a.state === "ads" ? `Watch ${a.needed - a.watched} short ad${a.needed - a.watched === 1 ? "" : "s"} to open it.` : a.reason === "daily" ? "You've opened a new part with ads today. It opens with ads tomorrow." : `It opens with ads after part ${a.part}.`}</p>
+            <p className="mt-1">{a.state === "signin" ? "Part 1 was free. Sign in to keep watching." : a.state === "season" ? `Unlock every episode of Season ${a.season} first, then this season opens.` : a.state === "ads" ? `Watch ${a.needed - a.watched} short ad${a.needed - a.watched === 1 ? "" : "s"} to open it.` : a.reason === "daily" ? "You've opened a new part with ads today. It opens with ads tomorrow." : `It opens with ads after part ${a.part}.`}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {pick === firstLocked && a.state === "ads" && <button type="button" onClick={() => onGo(pick)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Watch the ads</button>}
-              {signedIn && w.paidLive && a.state !== "signin" && <button type="button" onClick={() => onPay({ episode: pick }, `episode ${pick + 1}`, episodeKobo)} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">Unlock now · {naira(episodeKobo)}</button>}
-              {signedIn && w.paidLive && a.state !== "signin" && parts[a.part]?.episodes.length > 1 && <button type="button" onClick={() => onPay({ part: a.part }, `all of part ${a.part + 1}`, parts[a.part].priceKobo)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Part {a.part + 1} · {naira(parts[a.part].priceKobo)}</button>}
-              {!signedIn && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">Sign in</a>}
+              {a.state === "season" && <Link href={href(`/drama/${a.seasonId}`)} className="rounded-full bg-[#d8b45a] px-4 py-1.5 text-sm font-semibold text-black">▶ Season {a.season}</Link>}
+              {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && <button type="button" onClick={() => onPay({ episode: pick }, `episode ${pick + 1}`, episodeKobo)} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">Unlock now · {naira(episodeKobo)}</button>}
+              {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && parts[a.part]?.episodes.length > 1 && <button type="button" onClick={() => onPay({ part: a.part }, `all of part ${a.part + 1}`, parts[a.part].priceKobo)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Part {a.part + 1} · {naira(parts[a.part].priceKobo)}</button>}
+              {!signedIn && a.state !== "season" && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">Sign in</a>}
             </div>
           </div>
         )}
@@ -556,11 +581,11 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
 }
 
 // The end credits: who wrote it, and the background music with its artist (owner, 14 Dec 2026: "credit music used, so artist gets share").
-function Credits({ series }: { series: DramaSeries }) {
+function Credits({ series, onAuthor }: { series: DramaSeries; onAuthor: () => void }) {
   return (
     <div className="mt-2 text-sm text-white/60" data-credits>
       <p className="text-xs uppercase tracking-widest text-[#d8b45a]">Credits</p>
-      <p className="mt-2">Written by {series.ownerName}</p>
+      <p className="mt-2">Written by <button type="button" onClick={onAuthor} data-credits-author className="font-semibold text-white underline decoration-white/40 underline-offset-2">{series.ownerName}</button></p>
       {series.music?.title && (
         <p className="mt-1">Music: <Link href={soundPath(series.music.song)} className="underline">{series.music.title}</Link>{series.music.artist ? ` by ${series.music.artist}` : ""}</p>
       )}

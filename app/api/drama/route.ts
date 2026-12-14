@@ -4,7 +4,7 @@ import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import {
-  DramaError, countView, dramaAuthor, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,7 @@ export const maxDuration = 120;
 // NotesDrama (docs/NOTES_DRAMA.md).
 // GET                      → { series: DramaCard[] } the published feed
 // GET ?mine=1              → { series: DramaCard[] } the signed-in creator's own (drafts too)
+// GET ?username=<username> → { author: DramaAuthor } the same card by @username (a profile's NotesDrama tab)
 // GET ?author=<ownerUid>   → { author: DramaAuthor } the creator's card: name, @username, picture, short bio and their published dramas
 // GET ?id=<id>[&view=1]    → { series, access, parts, paidLive, mine } for watching: locked episodes without their content
 //                            (lib/drama-unlock.ts); view=1 counts a watch
@@ -87,6 +88,11 @@ export async function GET(req: NextRequest) {
       const user = await who(req);
       if (!user) return NextResponse.json({ error: "Sign in to see your list." }, { status: 401, headers: NO_STORE });
       return NextResponse.json({ series: await myList(db, user.uid) }, { headers: NO_STORE });
+    }
+    const byName = p.get("username");
+    if (byName) {
+      const user = await who(req);
+      return NextResponse.json({ author: await dramaAuthorByUsername(db, byName, user?.uid) }, { headers: NO_STORE });
     }
     const author = p.get("author");
     if (author) {

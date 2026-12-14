@@ -113,9 +113,17 @@ export const readSeconds = (parts: Spoken[]) => Math.max(5, parts.reduce((n, p) 
 
 // Picking a device voice. Names are the device's own ("Microsoft Ezinne Online (Natural) - English (Nigeria)", "Google UK English Male").
 export type DeviceVoice = { name: string; lang: string; localService?: boolean };
-const FEMALE_NAMES = /female|woman|ezinne|asilia|imani|leah|zira|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|libby|sonia|serena|kate|martha|catherine|natasha|aria|jenny|michelle|emma|olivia|amy|joanna|salli|kimberly|ivy|ruth|clara|nicky|female|siri.*(?:voice 2|voice 4)/i;
-const MALE_NAMES = /\bmale\b|abeo|chilemba|elimu|luke|daniel|alex|fred|rishi|thomas|ryan|guy|david|mark|george|oliver|arthur|aaron|gordon|lee|liam|james|brian|matthew|justin|joey|eric|christopher|roger|steffan/i;
-export const voiceSex = (v: DeviceVoice): DramaVoice | null => (FEMALE_NAMES.test(v.name) && !/\bmale\b/i.test(v.name.replace(/female/i, "")) ? "female" : MALE_NAMES.test(v.name) ? "male" : null);
+// Who a device voice sounds like, from its name. Microsoft (Edge, Windows), Apple (Safari, iPhone), Google (desktop Chrome) and the
+// Android voice codes some browsers show ("en-gb-x-rjs-local"). Adams, 14 Dec 2026: "the male voice just looks like a female voice that
+// is tweaked": that's what a phone with no man's voice gets, so every man's voice the device has must be found.
+const FEMALE_NAMES = /\b(?:female|woman|ezinne|asilia|imani|leah|zira|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|libby|sonia|serena|kate|martha|catherine|natasha|aria|jenny|michelle|emma|olivia|amy|joanna|salli|kimberly|ivy|ruth|clara|nicky|ava|allison|zoe|nora|kendra|neerja|heera|veena|rishika|isha|emily|sara|ana|elsa|maisie|abbi|bella|hollie|mia|annette|natasha|molly|sienna)\b|siri.*(?:voice 2|voice 4)|-x-(?:iob|iog|iol|tpc|tpf|sfg|gba|gbc|gbg|aua|auc|ena|enc|ahp|cxx)\b/i;
+const MALE_NAMES = /\b(?:male|man|abeo|chilemba|elimu|luke|daniel|alex|fred|rishi|thomas|ryan|guy|david|mark|george|oliver|arthur|aaron|gordon|lee|liam|james|brian|matthew|justin|joey|eric|christopher|roger|steffan|davis|tony|jason|andrew|william|prabhat|ravi|hemant|connor|mitchell|reed|rocko|eddy|grandpa|ralph|albert|junior|bruce|ethan|noah|elliot|ryan|alfie|oscar|kenji|duncan|tom|jamie|evan|nathan|tom|mike|steve|reginald|ravi)\b|-x-(?:iom|tpd|gbb|gbd|rjs|aub|aud|ene|end|iod)\b/i;
+export const voiceSex = (v: DeviceVoice): DramaVoice | null => {
+  const n = v.name;
+  if (/\bfemale\b/i.test(n)) return "female";
+  if (/\bmale\b/i.test(n)) return "male";
+  return FEMALE_NAMES.test(n) ? "female" : MALE_NAMES.test(n) ? "male" : null;
+};
 // The best device voices for a series: by sex, Nigerian English first, then other African English, then British, then any English.
 export function rankVoices(voices: DeviceVoice[]): { male: DeviceVoice[]; female: DeviceVoice[]; any: DeviceVoice[] } {
   const score = (v: DeviceVoice) => {
@@ -126,12 +134,20 @@ export function rankVoices(voices: DeviceVoice[]): { male: DeviceVoice[]; female
   const en = voices.filter((v) => score(v) > 0).sort((a, b) => score(b) - score(a));
   return { male: en.filter((v) => voiceSex(v) === "male"), female: en.filter((v) => voiceSex(v) === "female"), any: en };
 }
-/** The device voice for a plan. With no voice of the right sex, the nearest one with its pitch moved (higher for women, lower for men). */
+// A man's voice the device has, if any: the player says so when it has none (Chrome on Android gives one voice per language, and it
+// doesn't say whose, so the men's lines can only be the same voice made lower).
+export const hasMaleVoice = (ranked: ReturnType<typeof rankVoices>) => ranked.male.length > 0;
+/** The device voice for a plan. With no voice of the right sex: a voice of unknown sex before one known to be the other sex, its pitch
+ *  moved a little (higher for women, lower for men). A big shift is what makes a woman's voice sound "tweaked", so it stays small. */
 export function pickVoice(plan: VoicePlan, ranked: ReturnType<typeof rankVoices>): { voice: DeviceVoice | null; pitchShift: number } {
   if (plan.voice === "narrator") return { voice: ranked.male[1] ?? ranked.female[1] ?? ranked.any[0] ?? null, pitchShift: 0 };
   const own = ranked[plan.voice];
   if (own.length) return { voice: own[0], pitchShift: 0 };
-  return { voice: ranked.any[0] ?? null, pitchShift: plan.voice === "female" ? 0.3 : -0.25 };
+  const other = plan.voice === "female" ? "male" : "female";
+  const unknown = ranked.any.filter((v) => voiceSex(v) === null);
+  // The women's voice the scene already uses stays theirs; the men get another voice of unknown sex where there is one.
+  const pick = plan.voice === "male" ? unknown.find((v) => v !== ranked.female[0]) ?? unknown[0] : unknown[0];
+  return { voice: pick ?? ranked[other][0] ?? ranked.any[0] ?? null, pitchShift: plan.voice === "female" ? 0.2 : -0.12 };
 }
 
 // ── Sound under a scene ──

@@ -11,12 +11,25 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.237.0",
+    version: "v0.238.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
       { kind: "added", text: "Signed up as a person but meant to be an organisation? The menu under your picture now has Make this an organisation, and the Organisations page shows a signed-in personal account the same button beside Create an organisation account. Enter your CAC number and the same account, with its posts and followers, becomes an organisation." },
       { kind: "added", text: "Short how-to videos on five help articles: publishing a journal, setting up your site, turning an account into an organisation, adding a store item and publishing a course. Nana can point you to the video when you ask how to do one of these." },
+    ],
+  },
+  {
+    version: "v0.237.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesDrama: like, react and comment on a drama's cover page and on each episode. ❤️ is the like, five more reactions sit behind React, and Comments opens a sheet with replies one level deep. The writer hears about a new reaction or comment, comments go through the usual content checks, and blocks, child profiles and teen writers follow the same rules as comments elsewhere." },
+      { kind: "added", text: "NotesDrama: the home page shows every season's cover under a drama that has more than one season, and its card says how many seasons it has." },
+      { kind: "added", text: "NotesDrama: a later season opens once every episode of the earlier seasons is unlocked. Its first episode stays open as a taster, and the player says which season to finish first, with a link to it." },
+      { kind: "added", text: "NotesDrama, NotesCube and ClockIt-Na have their own tabs on a profile, shown only when the member has something there. NotesDrama and ClockIt-Na are in More from NotesApp and in Add a shortcut." },
+      { kind: "changed", text: "NotesDrama: the writer's name on the cover page is now a clear button that opens their card, and the name in the credits does too." },
+      { kind: "fixed", text: "NotesDrama: men's lines sound less like a lowered woman's voice. More men's voices are recognised on Windows, Mac, iPhone and Android, the pitch change is smaller, and a phone with no man's voice says so once while listening." },
     ],
   },
   {

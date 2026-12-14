@@ -24,6 +24,7 @@ import { MEDIA_LIVE } from "@/lib/media-rules";
 import ReceivedGifts from "@/components/gifts/ReceivedGifts";
 import { EventCard, type Ev } from "@/components/events/Events";
 import { capi } from "@/components/community/api";
+import { ProfileClockit, ProfileCube, ProfileDramas, useProfileCube, useProfileDramas } from "@/components/ProfileProducts";
 
 // A profile's tabs (/u/<username>), as pills after the owner's Facebook example (21 Nov 2026): All · Posts · Media · Gifts · Store ·
 // Courses · Events. A tab with nothing in it is left out (Gifts stays: it also holds the member's withdrawals and the week's top
@@ -34,9 +35,11 @@ import { capi } from "@/components/community/api";
 // Media (components/media/CreatorMedia.tsx) is the creator's videos and pictures. Posts can be sorted by Most viewed or Recent and
 // narrowed to one of the topics they write about, shown as in the journal feed (FeedPost). Courses are the ones they teach on Notes
 // Academy (published only), most viewed first. Events are the public events they host (components/events/Events.tsx).
-type Tab = "all" | "notes" | "media" | "gifts" | "store" | "courses" | "events";
+// NotesDrama, ClockIt-Na and NotesCube (Adams, 14 Dec 2026: "even cube is missing") are their series, short videos and channel videos
+// (components/ProfileProducts.tsx), each shown only when there's something in it.
+type Tab = "all" | "notes" | "media" | "gifts" | "store" | "courses" | "events" | "dramas" | "clockit" | "cube";
 type Sort = "viewed" | "recent";
-const TABS: Tab[] = ["all", "notes", "media", "gifts", "store", "courses", "events"];
+const TABS: Tab[] = ["all", "notes", "media", "gifts", "store", "courses", "events", "dramas", "clockit", "cube"];
 
 export default function ProfileTabs({ username, owner, notes, notesLoaded = true, storeItems, isOfficial, suspended, storeFirst, initialTab, synthetic, isOwn = false, about, book, after }: {
   username: string; owner: FeedAuthor & { displayName: string }; notes: NoteWithComputed[]; notesLoaded?: boolean; storeItems: StoreItem[]; isOfficial: boolean; suspended: boolean; storeFirst: boolean;
@@ -64,11 +67,15 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
     capi<{ events: Ev[] }>(`/api/events?host=${encodeURIComponent(username)}`).then((d) => { if (live) setEvents(d.events ?? []); }).catch(() => {});
     return () => { live = false; };
   }, [username, synthetic, isOfficial, suspended]);
+  const productsOn = !synthetic && !isOfficial && !suspended;
+  const dramas = useProfileDramas(username, productsOn);
+  const cube = useProfileCube(username, productsOn);
+  const clockitVideos = useMemo(() => (media.data?.posts ?? []).filter((p) => p.kind === "video" && p.status === "ready"), [media.data]);
   useEffect(() => { if (storeFirst && !initialTab && !/^#(book|posts)$/.test(window.location.hash)) setTab("store"); }, [storeFirst, initialTab]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     const want = t === "posts" ? "notes" : t;
-    if (want === "all" || want === "store" || want === "courses" || want === "notes" || want === "events" || (want === "media" && mediaOn) || (want === "gifts" && giftsOn)) setTab(want);
+    if (want === "all" || want === "store" || want === "courses" || want === "notes" || want === "events" || want === "dramas" || want === "clockit" || want === "cube" || (want === "media" && mediaOn) || (want === "gifts" && giftsOn)) setTab(want);
   }, [mediaOn, giftsOn]);
   // #book (Book a session, links from journals and live rooms) is on All; #posts (the stats line) opens Posts.
   useEffect(() => {
@@ -105,8 +112,11 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
     store: storeItems.length > 0,
     courses: (courses?.length ?? 0) > 0,
     events: events.length > 0,
+    dramas: dramas.length > 0,
+    clockit: mediaOn && clockitVideos.length > 0,
+    cube: (cube?.videos.length ?? 0) > 0,
   };
-  const LABEL: Record<Tab, string> = { all: "All", notes: "Posts", media: "Media", gifts: "Gifts", store: "Store", courses: "Courses", events: "Events" };
+  const LABEL: Record<Tab, string> = { all: "All", notes: "Posts", media: "Media", gifts: "Gifts", store: "Store", courses: "Courses", events: "Events", dramas: "NotesDrama", clockit: "ClockIt-Na", cube: "NotesCube" };
   const tabs = TABS.filter((t) => has[t] || t === tab).map((t) => ({ id: t, label: LABEL[t] }));
   const recent = useMemo(() => byRecent(notes.map((n) => ({ ...n, topics: topicsOf(n), publishedAt: n.date, views: n.viewCount || 0 }))).slice(0, 3), [notes]);
   const seeAll = (t: Tab, text: string) => (
@@ -213,6 +223,9 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
         </div>
       ))}
 
+      {tab === "dramas" && (dramas.length ? <ProfileDramas series={dramas} /> : <p className="card mt-5 p-6 text-sm text-slate">No dramas yet.</p>)}
+      {tab === "clockit" && (clockitVideos.length ? <ProfileClockit username={username} videos={clockitVideos} /> : <p className="card mt-5 p-6 text-sm text-slate">No ClockIt-Na videos yet.</p>)}
+      {tab === "cube" && (cube?.videos.length ? <ProfileCube data={cube} /> : <p className="card mt-5 p-6 text-sm text-slate">No NotesCube videos yet.</p>)}
       {tab === "events" && (events.length ? <ul className="mt-5 grid gap-3 sm:grid-cols-2">{events.map((e) => <EventCard key={e.id} e={e} />)}</ul> : <p className="card mt-5 p-6 text-sm text-slate">No upcoming events.</p>)}
     </div>
   );

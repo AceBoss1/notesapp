@@ -267,6 +267,8 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     if (p === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/drama/manifest.webmanifest", req.url));
     if (p === "/studio" || p === "/studio/analytics" || /^\/studio\/[\w-]{1,64}(\/analytics)?$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
     if (/^\/[A-Za-z0-9]{20}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url)); // a series id
+    // A seeded drama's season, like /beggars-would-ride-s1 (lib/drama-seeds-server.ts seedSeasonId): its id is "<key>-s<n>", not 20 letters.
+    if (/^\/[a-z0-9]+(?:-[a-z0-9]+)*-s\d{1,2}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
     return NextResponse.next();
   }
   // OAuth discovery for AI assistants connecting to the MCP server (lib/agents/oauth-http.ts), on every host of ours.

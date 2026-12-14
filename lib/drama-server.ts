@@ -5,7 +5,7 @@ import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./na
 import { memberTier } from "./nana-meter";
 import {
   DRAMA_AD_SHARE, DRAMA_PAID_UNLOCKS_LIVE, DRAMA_REFERRER_SHARE, lagosDay, cleanPrices, cleanUnlocks, creatorCut, episodeAccess, partsOf, partPriceKobo, readTarget, recordAd, recordPaid,
-  referrerCut, unlockQuote, withinReferrerWindow, type EpisodeAccess,
+  referrerCut, unlockQuote, withinReferrerWindow, seasonLocked, seasonFullyOpen, SEASON_TASTER_EPISODES, type EpisodeAccess,
 } from "./drama-unlock";
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
@@ -69,7 +69,26 @@ export async function listMine(db: Firestore, uid: string): Promise<DramaCard[]>
 export async function listPublished(db: Firestore, limit = 30): Promise<DramaCard[]> {
   const q = await db.collection(COL).where("status", "==", "published").orderBy("publishedAt", "desc").limit(limit).get();
   // A later season shows under its Season 1 (the player's season picker), not as a drama of its own.
-  return q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf).map(toCard);
+  const roots = q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf);
+  // Each drama with more than one season carries its seasons' covers, for the home page's seasons rows (Adams, 14 Dec 2026). Same creator
+  // and published only, as the player's season picker (seasonsOf).
+  const later = new Map<string, DramaSeries[]>();
+  for (let i = 0; i < roots.length; i += 30) {
+    const ids = roots.slice(i, i + 30).map((r) => r.id);
+    if (!ids.length) continue;
+    const s = await db.collection(COL).where("seasonOf", "in", ids).limit(ids.length * DRAMA_SEASONS_LIMIT).get();
+    for (const d of s.docs) {
+      const x = read(d.id, d.data());
+      if (!x || x.status !== "published" || !x.seasonOf) continue;
+      later.set(x.seasonOf, [...(later.get(x.seasonOf) ?? []), x]);
+    }
+  }
+  return roots.map((r) => {
+    const more = (later.get(r.id) ?? []).filter((x) => x.ownerUid === r.ownerUid).sort((a, b) => (a.season ?? 0) - (b.season ?? 0));
+    if (!more.length) return toCard(r);
+    const cover = (x: DramaSeries, n: number) => ({ id: x.id, season: n, ...(x.cover ? { cover: x.cover } : {}), episodes: x.episodes.length });
+    return { ...toCard(r), seasons: [cover(r, 1), ...more.map((x) => cover(x, x.season ?? 2))] };
+  });
 }
 
 // ── The author card (owner, 14 Dec 2026: "Clicking author's name on the notes drama should open a short profile and link to NotesApp
@@ -78,6 +97,14 @@ export async function listPublished(db: Firestore, limit = 30): Promise<DramaCar
 // (Season 1s; later seasons sit under them). The badges come from the same public lookup every name uses (components/PersonName.tsx).
 // Nothing for a creator with no published drama unless it's the creator asking, so this is no way to look up members by id.
 const DRAMA_AUTHOR_SERIES = 20;
+// The same card by @username, for the NotesDrama tab on a profile (Adams, 14 Dec 2026: "even cube is missing" from a profile's tabs).
+export async function dramaAuthorByUsername(db: Firestore, username: string, viewerUid?: string | null): Promise<DramaAuthor> {
+  const u = username.trim().toLowerCase().replace(/^@/, "");
+  if (!/^[a-z0-9._-]{1,40}$/.test(u)) throw new DramaError(404, "That creator wasn't found.");
+  const uid = String((await db.doc(`usernames/${u}`).get()).data()?.uid ?? "");
+  if (!uid) throw new DramaError(404, "That creator wasn't found.");
+  return dramaAuthor(db, uid, viewerUid);
+}
 export async function dramaAuthor(db: Firestore, ownerUid: string, viewerUid?: string | null): Promise<DramaAuthor> {
   if (!/^[\w-]{1,128}$/.test(ownerUid)) throw new DramaError(404, "That creator wasn't found.");
   const [u, q] = await Promise.all([db.doc(`users/${ownerUid}`).get(), db.collection(COL).where("ownerUid", "==", ownerUid).limit(60).get()]);
@@ -666,14 +693,33 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const creator = !!uid && uid === s.ownerUid;
   const u = uid && !creator ? cleanUnlocks((await unlockRef(db, uid, id).get()).data()) : null;
   const n = s.episodes.length;
-  const access = s.episodes.map((_, i) => episodeAccess(n, i, u, now, creator));
+  const seasons = await seasonsOf(db, s, uid);
+  const gate = creator ? null : await seasonGate(db, s, seasons, uid, now);
+  const access = s.episodes.map((_, i) => seasonLocked(episodeAccess(n, i, u, now, creator), i, gate));
   const prices = s.prices ?? cleanPrices(null);
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
   const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const inList = uid ? (await listRef(db, uid, id).get()).exists : false;
-  const seasons = await seasonsOf(db, s, uid);
   return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
+}
+// A later season's first locked-by-season episode: the earliest season before it that this viewer hasn't fully unlocked (lib/drama-unlock.ts
+// seasonLocked). Seasons the viewer can't see (drafts) don't count. null: nothing to finish first.
+export async function seasonGate(db: Firestore, s: DramaSeries, seasons: DramaSeason[], uid: string | null | undefined, now = new Date()): Promise<{ season: number; id: string } | null> {
+  if (!s.seasonOf || (uid && uid === s.ownerUid)) return null;
+  const no = s.season ?? 1;
+  const before = seasons.filter((x) => x.season < no && x.status === "published").sort((a, b) => a.season - b.season);
+  if (!before.length) return null;
+  const docs = uid ? await db.getAll(...before.map((x) => unlockRef(db, uid, x.id))) : [];
+  for (const [i, x] of before.entries()) {
+    if (!seasonFullyOpen(x.episodes, uid ? cleanUnlocks(docs[i].data()) : null, now)) return { season: x.season, id: x.id };
+  }
+  return null;
+}
+async function refuseBySeason(db: Firestore, s: DramaSeries, uid: string, ep: number | null, now: Date) {
+  if (ep !== null && ep < SEASON_TASTER_EPISODES) return;
+  const gate = await seasonGate(db, s, await seasonsOf(db, s, uid), uid, now);
+  if (gate) throw new DramaError(409, `Unlock every episode of Season ${gate.season} first, then this season opens.`);
 }
 // One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
 export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {
@@ -681,6 +727,7 @@ export async function watchedAd(db: Firestore, uid: string, id: string, ep: unkn
   const e = Number(ep);
   if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
   if (s.ownerUid === uid) return watchSeries(db, id, uid, now);
+  await refuseBySeason(db, s, uid, e, now);
   const ref = unlockRef(db, uid, id);
   await db.runTransaction(async (t) => {
     const u = cleanUnlocks((await t.get(ref)).data());
@@ -705,6 +752,7 @@ export async function paidUnlock(db: Firestore, uid: string, id: string, body: R
   if (s.ownerUid === uid) throw new DramaError(409, "It's your series: you can already watch all of it.");
   const target = readTarget(body);
   if (!target) throw new DramaError(400, "Choose an episode or a part to unlock.");
+  await refuseBySeason(db, s, uid, "episode" in target ? target.episode : null, now);
   // Who invited the creator, if they still earn from it: checked before the transaction (it reads their account).
   const inviter = await dramaInviter(db, s.ownerUid, uid, now);
   const reference = `drama_${uid}_${now.getTime()}`;

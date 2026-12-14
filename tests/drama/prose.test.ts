@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
 import { DRAMA_LIMITS, SCENE_SOUNDS, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
-import { BEDS, BED_LABEL, CUES, CUE_LABEL, SOUNDS, bedFor, cuesFor, isDawn, sceneThemes, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
+import { BEDS, BED_LABEL, CUES, CUE_LABEL, SOUNDS, bedFor, cuesFor, isDawn, sceneThemes, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, voiceSex, hasMaleVoice, readSeconds, sayable } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
 
@@ -132,6 +132,19 @@ assert.equal(ranked.female[0].name.includes("Ezinne"), true); assert.equal(ranke
 assert.equal(pickVoice(t, ranked).voice?.name.includes("Ezinne"), true);
 const onlyMen = rankVoices([{ name: "Daniel", lang: "en-GB" }]);
 assert.ok(pickVoice(t, onlyMen).pitchShift > 0);
+// Men's voices are found by every name a device gives them (Adams, 14 Dec 2026: "the male voice just looks like a female voice that is
+// tweaked"), and a phone with none moves the pitch only a little, on a voice not known to be a woman's.
+for (const n of ["Google UK English Male", "Microsoft Guy Online (Natural) - English (United States)", "Microsoft Ryan Online (Natural) - English (United Kingdom)", "Daniel", "Aaron", "en-gb-x-rjs-local", "en-us-x-iom-network"])
+  assert.equal(voiceSex({ name: n, lang: "en-GB" }), "male", n);
+for (const n of ["Google UK English Female", "Microsoft Ezinne Online (Natural) - English (Nigeria)", "Samantha", "en-us-x-sfg-network"])
+  assert.equal(voiceSex({ name: n, lang: "en-US" }), "female", n);
+assert.equal(voiceSex({ name: "English United Kingdom", lang: "en-GB" }), null, "Chrome on Android doesn't say whose voice it is");
+const android = rankVoices([{ name: "English Nigeria", lang: "en-NG" }, { name: "English United Kingdom", lang: "en-GB" }, { name: "English United States", lang: "en-US" }]);
+assert.equal(hasMaleVoice(android), false);
+const man = planLine({ who: "Kunle", text: "Hi" }, [{ name: "Kunle", role: "", look: "", voice: "male" }]);
+const asMan = pickVoice(man, android);
+assert.ok(asMan.pitchShift < 0 && asMan.pitchShift > -0.2, "a small step down, not a woman's voice pushed low");
+assert.equal(hasMaleVoice(ranked), true);
 // A panel's script: what we see by the narrator, then each line with its speaker; and how long it takes (for the moving picture)
 const parts = panelScript({ setting: "Yaba, night", action: "Rain falls.", lines: [{ who: "Tolu Bakare", text: "Abeg come." }] }, team);
 assert.deepEqual(parts.map((x) => [x.plan.voice, x.text]), [["narrator", "yah-bah, night"], ["narrator", "Rain falls."], ["female", "ah-beg come."]]);

@@ -63,7 +63,20 @@ export type EpisodeAccess =
   | { state: "open"; part: number; why: "free" | "ads" | "paid" | "creator" }
   | { state: "ads"; part: number; needed: number; watched: number } // can be unlocked by ads now
   | { state: "wait"; part: number; needed: number; reason: "order" | "daily" } // ads only later: an earlier part first, or tomorrow
-  | { state: "signin"; part: number };
+  | { state: "signin"; part: number }
+  | { state: "season"; part: number; season: number; seasonId: string }; // a later season: an earlier season isn't fully unlocked yet
+
+// A later season opens once every episode of the seasons before it is unlocked (Adams, 14 Dec 2026: "a conditional unlock aside the first
+// episode that one must have unlocked all previous episodes in previous series of that same series if it has more than 1 series"). Its
+// first episode stays open as a taster; the rest wait for the earlier season named here.
+export const SEASON_TASTER_EPISODES = 1;
+export function seasonLocked(a: EpisodeAccess, ep: number, gate: { season: number; id: string } | null): EpisodeAccess {
+  if (!gate || ep < SEASON_TASTER_EPISODES || (a.state === "open" && a.why === "creator")) return a;
+  return { state: "season", part: a.part, season: gate.season, seasonId: gate.id };
+}
+// Whether every episode of one season is open for this viewer (free, by ads or paid).
+export const seasonFullyOpen = (episodes: number, u: DramaUnlocks | null, now: Date) =>
+  Array.from({ length: episodes }, (_, e) => episodeAccess(episodes, e, u, now)).every((a) => a.state === "open");
 
 export function episodeAccess(episodes: number, ep: number, u: DramaUnlocks | null, now: Date, creator = false): EpisodeAccess {
   const parts = partsOf(episodes);
@@ -90,6 +103,7 @@ export function recordAd(episodes: number, ep: number, u: DramaUnlocks, now: Dat
   if (a.state === "open") return { unlocks: u, open: true };
   if (a.state === "signin") return { error: "Sign in to unlock episodes." };
   if (a.state === "wait") return { error: a.reason === "daily" ? "You've opened a new part with ads today. Come back tomorrow, or unlock it now." : "Unlock the part before this one first." };
+  if (a.state === "season") return { error: `Unlock every episode of Season ${a.season} first.` };
   if (u.lastAdAt && now.getTime() - Date.parse(u.lastAdAt) < DRAMA_AD_SECONDS * 1000) return { error: "Watch the ad to the end." };
   const watched = (u.ads[String(ep)] ?? 0) + 1;
   const unlocks: DramaUnlocks = {
