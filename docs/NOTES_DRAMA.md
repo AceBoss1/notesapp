@@ -2,7 +2,7 @@
 
 Short drama series for phones, made with as much or as little help from Nana as the creator wants. Asked for by the owner on
 2 December 2026 ("our own version of YouTube shorts, more like drama shorts … hybrid input, AI can assist at any level"). This is the
-**scaffold** (v0.211.0): the story studio, the feed and the player. Voices and translations come later.
+**scaffold** (v0.211.0): the story studio, the feed and the player. Listen mode (voices and sound) came in v0.231.0; translations come later.
 
 It **stands alone** like Notes Arcade and Notes Life (owner, 2 Dec 2026): `drama.naapp.tech` (and `drama.notesapp.name.ng`), its own
 header with no #NotesApp site chrome (`app/(drama)/layout.tsx`, `components/drama/DramaHeader.tsx`), and its own installable app
@@ -18,7 +18,7 @@ Owner, 2 Dec 2026: "while Nana can help, users can drop finished stories or even
 | Way in | What happens | Nana |
 |---|---|---|
 | **Idea** | Nana develops it at the chosen level (below) | Writes as much as asked |
-| **Finished story** | Pasted text is laid out word for word by `parseScript` (`lib/drama.ts`): `Episode 1: Title`, `Scene: …` / `INT.` / `EXT.`, `NAME: line`, `Hook: …`, `Title:` / `Logline:`; the rest is action. Free and instant. | Only if asked: fill the gaps or polish the lines. Never a rewrite from scratch. If Nana is busy, the story is still saved as written. |
+| **Finished story** | Pasted text is laid out word for word by `parseScript` (`lib/drama.ts`): `Episode 1: Title`, `Scene: …` / `INT.` / `EXT.`, `NAME: line`, `Hook: …`, `Title:` / `Logline:`; the rest is action. A story written as prose with "quoted" speech goes through `lib/drama-prose.ts` instead (see Finished stories in prose). Free and instant. Up to 300,000 characters; if fewer than 90% of its words would be kept, or it won't fit one document, it is refused with a reason (split it with `Episode 2: …` lines), never cut. | Only if asked: fill the gaps or polish the lines. Never a rewrite from scratch. If Nana is busy, the story is still saved as written. |
 | **Finished video series** | Empty episodes to upload into; each episode's video goes straight from the browser to Cloudflare Stream (public playback, like Media videos), up to 10 minutes and the Stream size limit. `video-start` / `video-done` in `/api/drama`, `dramaUploads/{id}` (TTL `expireAt`). | Not needed; scenes are optional beside a video |
 
 An episode can mix: a video episode plays the video; others play their scenes.
@@ -147,13 +147,64 @@ other drama-shorts apps. `NANA_STORY_RULE` (lib/drama.ts) is the wording members
 - Enforcement is by report and review for now: unpublish, withhold earnings, suspend (Terms 5h). Stories written without Nana stay the
   creator's to use anywhere.
 
+## Finished stories in prose (owner, 14 Dec 2026)
+
+The owner pasted a whole episode into the idea box: it was cut to 1,500 characters and Nana wrote 4 scenes from it ("It only took 4 scenes
+and trashed the rest"). Now:
+
+- **The idea box never cuts.** Text that reads as a story (`looksLikeStory`) moves to "My finished story" with a note; an idea over 1,500
+  characters is refused by the server with where to put it.
+- **Prose is understood** (`lib/drama-prose.ts`, tests in `tests/drama/prose.test.ts`): each paragraph of telling becomes what we see
+  (cut into panels of about 480 characters); each "quoted" speech becomes a line for whoever says it (named, "his mother said", "the
+  conductor shouted", "she said" by who was just talked about), with the short speech tag kept on the line (`tag`) rather than shown;
+  telling inside a speech paragraph becomes a Narrator line. A place-and-time line ("Yaba, Lagos. Morning.") starts a new scene. The cast
+  is found from who acts and speaks, with full names, sex (titles and he/she) and age (Mama, Mrs, Chief: older; SS1–3, teens: young).
+  Speakers can be wrong now and then: fix them in the editor's Who box (Narrator is a choice).
+- **Limits are larger:** 160 panels an episode, 12 lines a panel, 700 characters a line, 900 of action, 24 characters. Nana still writes
+  at most 8 scenes and 10 lines when she drafts, and "Polish the lines" only replaces a scene's lines when she returned as many as it had.
+
+## Listen mode: voices, sound and moving pictures (owner, 14 Dec 2026)
+
+"Audio in English but should be able to pronounce African words", "sound effects and feeling", "male voice for male lines and female voice
+for female lines. Young voice for youths and old voice for adults", and pictures that keep moving ("zoom in, zoom to right or left") while
+a scene is read, then on to the next scene.
+
+- **Voices** are the phone's or computer's own (Web Speech API): free, no account, nothing stored. A Nigerian English voice is used where
+  the device has one (Microsoft's en-NG voices on Edge and Windows, for example), else the nearest English. `lib/drama-voice.ts` picks a
+  male or female voice per character (the creator's choice in the editor, else a guess from the story and the name), sets pitch and pace
+  by age (child, young, adult, older), and adds feeling from the speech tag and punctuation (whispered: softer, shouted: faster and
+  higher). The narrator reads the setting and what we see. Two speakers of the same sex get slightly different pitches.
+- **African words:** a built-in list of how to say common Nigerian (Igbo, Yorùbá, Hausa, Pidgin) and Swahili names, words and places for an
+  English voice (`SAY_AS`), the creator's own list on top (editor: How to say words, `sayings` on the series), and tone marks taken off
+  everything else. Add to `SAY_AS` when a common word is said wrong.
+- **Sound** is made in the browser (Web Audio, no files): a bed for the place (street with the odd horn, bus, crowd, water, rain, night,
+  quiet room), short sounds the action names (horn, engine, knock, phone, camera, applause, door, bell, thunder) and a soft chord for the
+  mood (warm, sad, tense). The creator can pick a scene's sound by hand.
+- **Moving pictures:** the panel on screen zooms in, zooms out or pans left or right (by its place in the episode) for about as long as it
+  takes to read, then Listen mode scrolls on to the next panel. Still for anyone whose device asks for less motion.
+- **Watermark:** a see-through "NotesDrama" across the middle of every panel, videos included; it never takes a tap.
+- A panel with a video (an episode or a scene clip) plays the video's own sound; Listen mode waits there until the viewer swipes on.
+- **Studio voices later:** ElevenLabs could replace the device voices line by line behind the same choices (stored audio per line, made
+  once by the creator). Not turned on: it costs money per character read (see the owner steps).
+
+## Uploads in the studio (owner, 14 Dec 2026)
+
+The creator can upload their own **cover** and a **picture for any scene** (JPEG, PNG, WebP, AVIF or GIF up to 10 MB, made smaller in the
+browser), and a **short clip for any scene**, beside the episode video; and **delete** any of them. `image-start` (a 5-minute upload address
+for `drama/<series>/up-….<ext>` in R2) → the browser PUTs the file → `image-done` checks it arrived and sets it; `media-remove` takes a cover,
+scene picture, scene clip or episode video off and deletes the file. Replaced files are deleted too, and deleting a series deletes its own
+pictures and videos. Saving can't point a scene at any picture the series didn't already have. The cover is the creator's own
+(`coverMine`) until they delete it, else the first scene picture or episode video's first frame.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
-`characters[]`, `episodes[{ title, hook, scenes[{ setting, action, lines[{ who, text }], image?, imagePrompt? }] }]`, `cover`, `views`,
+`characters[{ name, role, look, voice?, age? }]`, `episodes[{ title, hook, video?, scenes[{ setting, action, lines[{ who, text, tag? }], image?,
+imageMine?, imagePrompt?, video?, sound? }] }]`, `sayings[{ word, say }]?`, `cover`, `coverMine?`, `views`,
 `createdAt`, `updatedAt`, `publishedAt`. Server only in `firestore.rules`. Index: `status` + `publishedAt` desc.
 Episodes may carry `video` (a Stream id, set by the server only). `source`: idea | story | video.
-Limits: 12 episodes, 8 scenes an episode, 10 lines a scene, 8 characters, 50 series per member.
+Limits: 12 episodes, 160 scenes (panels) an episode, 12 lines a scene, 24 characters, 60 sayings, under 900 KB a series, 50 series per
+member. `dramaUploads/{id}` also holds picture uploads (`kind: "image"`), with the same `expireAt` TTL. No new indexes or rules.
 
 ## Owner steps
 
@@ -170,9 +221,8 @@ Limits: 12 episodes, 8 scenes an episode, 10 lines a scene, 8 characters, 50 ser
 
 ## Not built yet (next steps)
 
-- **Voices** (ElevenLabs, when the credits arrive): a voice per character, audio per line, played in the player.
+- **Studio voices** (ElevenLabs, when the credits arrive): recorded audio per line in place of the device's voices (Listen mode is built).
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
 - Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
 - Paying to unlock by card (today: wallet only).
-- Deleting a series doesn't yet delete its Stream videos or R2 pictures.
 - Moving a scene keeps its picture only if it stays at the same place; reordering scenes is not in the editor yet.
