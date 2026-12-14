@@ -2,7 +2,7 @@
 // Run: npm run test:cube-ui
 import assert from "node:assert/strict";
 import {
-  compactCount, cubeHref, formatDuration, formatSubscribers, formatViews, parseTags, timeAgo, titleFromFileName, uploadProblem, viewsAndAge,
+  compactCount, cubeHref, formatDuration, formatSubscribers, formatViews, parseTags, timeAgo, titleFromFileName, uploadProblem, viewsAndAge, processingProgress,
   CUBE_MAX_BYTES,
 } from "../../lib/cube/format";
 import {
@@ -176,5 +176,33 @@ ok("the channel's tabs and the #NotesApp profile link", () => {
   assert.ok(existsSync(new URL(`../../public${tile![1]}`, import.meta.url)), "the icon file exists");
   for (const f of ["notescube-icon-192.png", "notescube-wordmark.png"]) assert.ok(existsSync(new URL(`../../public/images/brand/${f}`, import.meta.url)), f);
 }
+
+ok("processing: Stream's percentage, and about how long is left once there is a pace to go on", () => {
+  const t0 = new Date("2026-12-14T19:00:00Z");
+  const at = (ms: number) => new Date(t0.getTime() + ms);
+  assert.equal(processingProgress(null).text, "Processing… usually a few minutes.");
+  assert.equal(processingProgress({ processingState: "inprogress" }).pct, null, "no percentage: no number made up");
+  assert.equal(processingProgress({ processingState: "queued", processingPct: 0 }).text, "Waiting its turn at the video service…");
+  assert.equal(processingProgress({ processingState: "downloading" }).text, "The video service is receiving the file…");
+  // Too early for an estimate: just the percentage.
+  assert.equal(processingProgress({ processingPct: 12.7, processingFromPct: 10, processingSince: t0.toISOString() }, at(60_000)).text, "Processing 12%…");
+  assert.equal(processingProgress({ processingPct: 30, processingFromPct: 10, processingSince: t0.toISOString() }, at(10_000)).text, "Processing 30%…");
+  // 10% to 30% in 1 minute, 70% to go: about 3.5, shown as about 4.
+  const p = processingProgress({ processingPct: 30, processingFromPct: 10, processingSince: t0.toISOString() }, at(60_000));
+  assert.equal(p.pct, 30);
+  assert.equal(p.minutesLeft, 4);
+  assert.equal(p.text, "Processing 30% · about 4 minutes left.");
+  assert.equal(processingProgress({ processingPct: 50, processingFromPct: 0, processingSince: t0.toISOString() }, at(60_000)).text, "Processing 50% · about 1 minute left.");
+  assert.equal(processingProgress({ processingPct: 90, processingFromPct: 0, processingSince: t0.toISOString() }, at(60_000)).text, "Processing 90% · less than a minute left.");
+  assert.equal(processingProgress({ processingPct: 10, processingFromPct: 0, processingSince: t0.toISOString() }, at(20 * 60_000)).text, "Processing 10% · about 3 hours left.");
+  assert.equal(processingProgress({ processingPct: 100, processingSince: t0.toISOString() }, at(60_000)).text, "Processing 100% · finishing up…");
+  // The page shows it: the status line, a bar, and the studio's list.
+  const details = readFileSync(new URL("../../components/cube/CubeVideoDetails.tsx", import.meta.url), "utf8");
+  assert.match(details, /processingProgress\(video, now\)/);
+  assert.match(details, /role="progressbar"/);
+  assert.match(readFileSync(new URL("../../components/cube/CubeStudio.tsx", import.meta.url), "utf8"), /`Processing \$\{Math\.min\(100, Math\.floor\(v\.processingPct\)\)\}%`/);
+  const server = readFileSync(new URL("../../lib/cube/studio-server.ts", import.meta.url), "utf8");
+  assert.match(server, /processingPct: pct/);
+});
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);

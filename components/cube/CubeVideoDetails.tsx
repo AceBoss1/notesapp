@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
-import { cubeHref, formatDuration, parseTags } from "@/lib/cube/format";
+import { cubeHref, formatDuration, parseTags, processingProgress } from "@/lib/cube/format";
 import {
   CUBE_CATEGORIES, CUBE_DESCRIPTION_MAX, CUBE_TAGS_MAX, CUBE_TITLE_MAX, type CubeCategory, type CubeVideoDoc, type CubeVisibility,
 } from "@/lib/cube/types";
@@ -31,7 +31,7 @@ const VISIBILITY: { id: CubeVisibility; label: string; note: string; icon: "glob
 
 export default function CubeVideoDetails({ videoId, video, initial, uploading, onSaved }: {
   videoId: string | null; // null while the upload is still being set up: the form fills in, Save waits
-  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility" | "kind"> & { thumbnail?: string } | null;
+  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility" | "kind" | "processingPct" | "processingSince" | "processingFromPct" | "processingState"> & { thumbnail?: string } | null;
   initial: DetailsValue;
   uploading?: boolean; // the file is still on its way to Stream
   onSaved?: (v: CubeVideoDoc | null, published: boolean) => void;
@@ -84,6 +84,16 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
   }
 
   const audio = video?.kind === "audio";
+  // Processing shows Stream's own percentage and, once there's enough to go on, about how long is left (owner, 14 Dec 2026).
+  // A tick every 15s keeps "about N minutes left" current between the page's reads of the server.
+  const [now, setNow] = useState(() => new Date());
+  const processing = !uploading && !audio && video?.status === "processing";
+  useEffect(() => {
+    if (!processing) return;
+    const t = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(t);
+  }, [processing]);
+  const progress = processing ? processingProgress(video, now) : null;
   const statusLine = uploading ? "Uploading… you can fill in the details meanwhile."
     : audio && video?.status === "ready" ? `Uploaded and checked${video.durationSec ? ` · ${formatDuration(video.durationSec)}` : ""}`
     : audio && video?.status === "failed" ? "This audio couldn't be used. Try uploading it again."
@@ -91,6 +101,7 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
     : video.status === "ready" ? `Processing done${video.durationSec ? ` · ${formatDuration(video.durationSec)}` : ""}`
     : video.status === "failed" ? "Stream couldn't process this video. Try uploading it again."
     : video.status === "removed" ? "This video was removed."
+    : progress && (progress.pct !== null || video.processingState === "queued" || video.processingState === "downloading") ? `${progress.text} Publish unlocks when it's done.`
     : "Processing… Publish unlocks when it's done (usually a few minutes).";
 
   return (
@@ -151,6 +162,11 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
             {ready && <CubeIcon name="check" size={16} />}
             {statusLine}
           </p>
+          {progress && progress.pct !== null && (
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#1d1d1d]" role="progressbar" aria-label="Processing" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.pct}>
+              <div className="h-full rounded-full bg-gradient-to-r from-[#7A0328] to-[#d4a64a] transition-[width] motion-reduce:transition-none" style={{ width: `${Math.max(2, progress.pct)}%` }} />
+            </div>
+          )}
           {videoId && <p className="mt-3 truncate text-[12px] text-[#8f8f8f]">Link: <a className="cube-focus rounded text-[#e8c77d] hover:underline" href={cubeHref.watch(videoId)}>{cubeHref.watch(videoId)}</a></p>}
         </div>
 

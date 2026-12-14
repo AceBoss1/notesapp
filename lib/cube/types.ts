@@ -96,6 +96,13 @@ export type CubeVideoDoc = {
   createdAt: string;
   publishedAt?: string;
   updatedAt: string;
+  // While Stream prepares a video (the studio only): when we first saw its percentage and what it was then (stored once), and Stream's
+  // own state and percentage at the last look (never stored). lib/cube/format.ts processingProgress turns them into "45% · about 3
+  // minutes left".
+  processingSince?: string;
+  processingFromPct?: number;
+  processingState?: string;
+  processingPct?: number;
 };
 
 /** Someone on a video's top gifters (the watch page): who sent the creator the most on it. Anonymous gifts never list a name. */

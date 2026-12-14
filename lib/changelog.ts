@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.234.0",
+    version: "v0.235.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Admin → Content → NotesDrama, with Seeds as its first section: super admins load a long drama as one show in seasons from the files and season covers (or one zip of them), credited to its writer, with background music. Seeding again rewrites the same seasons, and the writer's old copy of a show is deleted only when its box is ticked." },
       { kind: "added", text: "NotesDrama author card: tap the writer's name on a drama to see their picture, badges and short bio, open their NotesApp profile, and find their other dramas. Writing a drama together with co-writers is on the roadmap for 2027." },
       { kind: "changed", text: "NotesDrama plays with sound by default: a drama starts in Listen mode, or on the first tap where the phone holds sound back. Turning sound off offers the read version (captions only), and your choice is kept." },
+    ],
+  },
+  {
+    version: "v0.234.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesCube shows how far along your video is while it's being processed, like \"Processing 45%\", with a bar, and about how many minutes are left once it can tell. The studio's list shows the percentage too." },
     ],
   },
   {
