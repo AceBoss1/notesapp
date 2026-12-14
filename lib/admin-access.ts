@@ -96,6 +96,13 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/team/grants", label: "Grants & subscriptions", need: ["finance", "product"], group: "Workspace" },
   { href: "/admin/journals", label: "Journals", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/notes", label: "Notes", need: ["content", "moderation"], group: "Content" },
+  // One page per content product, each with its numbers (Admin → Content → <product>) and the settings that apply to it (v0.235.0). Editing
+  // those settings stays with Product & tech, as on Admin → Limits; the others see them read-only.
+  { href: "/admin/clockit", label: "ClockIt-Na", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/cube", label: "NotesCube", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/lives", label: "Notes Live", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/events", label: "Events", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/market", label: "Notes Market", need: ["content", "moderation", "product", "support"], group: "Content" },
   { href: "/admin/academy", label: "Academy", need: ["content", "moderation"], group: "Content" },
   { href: "/admin/exam-prep", label: "Naija Exam Prep", need: ["content", "finance", "product"], group: "Content" },
   { href: "/admin/topics", label: "Topics", need: ["content", "moderation"], group: "Content" },

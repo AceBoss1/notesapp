@@ -3647,3 +3647,24 @@ every minute and journal pages every two. Fixes: `components/IntentLink.tsx` (pr
 with on-demand rebuilds where staff edit (Admin → Pricing already, Admin → Help added), once-a-day client checks, an optimistic "Sending…"
 bubble in chat, robots.txt off `/api/`. Tests: `tsc`, `test:help` (now accepts any revalidate and checks the pricing rebuild), `test:chat`.
 Not measured on Vercel from here: compare Usage → Edge Requests and ISR for a week after the deploy.
+
+**A page for each content product, with analytics and settings (v0.235.0, 14 Dec 2026)** — Adams, looking at Admin → Content: "So it can
+host general analytics as well as settings... same with other content products". Admin → Content now lists ClockIt-Na, NotesCube, Notes
+Live, Events and Notes Market beside Journals, Notes, Academy, Naija Exam Prep, Topics and Sounds (`lib/admin-access.ts`: content,
+moderation and product staff; Notes Market also Customer care). Each page (`components/admin/ContentProductPage.tsx`) has an **Analytics**
+section (`components/admin/ProductOverview.tsx`) and a **Settings** section (`components/admin/ProductSettings.tsx`). Journals, Academy and
+Sounds keep their pages and gain Analytics at the top; Academy also gains Settings (the Courses rows of Admin → Limits). Analytics comes from
+`lib/content-stats-server.ts`, one reader per product over what the app already stores, with `select()` on only the fields it needs and
+`count()` for collections it only counts: `notes`, `dramaSeries` + `dramaSales`, `mediaPosts` (videos; picture posts on their own line),
+`cubeVideos` + `cubeChannels` + `cubeSubs`, `liveEvents` + `liveTickets`, `events` (coming up from `nextOccurrence`) + `eventRsvps`,
+`storeItems` + `storeStats` + `storeOrders`, `courses` + `certificates`, and Sounds' house songs, `sounds`, `songTotals` and `songPlays`.
+`lib/content-products.ts` `summarise` turns the rows into totals, live, creators, the ranking number, new in 7 and 30 days against the 30
+before, 30 Lagos days, statuses, and the top and newest five; names missing from a row are read from `users/{uid}` (ten reads at most).
+Snapshots are kept in `statCache/content_<key>` for an hour (`storedSnapshot`, as Traction); Refresh now counts again. `/api/admin/content-
+stats` checks the same departments as the page's menu entry. Settings shows only settings that already exist: the Limits rows for the
+product (Media, Courses, Audio rooms and live), the room settings for paid lives and guests, the ClockIt-Na watermark and the live recording
+panel, saved through `/api/admin/limits` and `/api/admin/recording` as before, so Product & tech edit and others read. Settings kept
+elsewhere are links (Video storage, Content checks, Recordings, Shops, Payments, Topics, Weekly digest, and Admin → Pricing sections that
+now have anchors), and rules fixed in the code are listed with their values. NotesDrama's page waits for #429, which adds `/admin/drama`
+with the seeds; its reader is already here. Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
+(`content-stats.emulator.ts`: every reader against documents shaped like the app's, and the hourly snapshot). Nothing to deploy.

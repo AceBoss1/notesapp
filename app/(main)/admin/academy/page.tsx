@@ -6,15 +6,17 @@ import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
 import { certificateDate, type Academy, type Certificate } from "@/lib/certificates";
 import CourseSeedsCard from "@/components/admin/CourseSeedsCard";
+import ProductOverview from "@/components/admin/ProductOverview";
+import ProductSettings from "@/components/admin/ProductSettings";
 
 type Pending = Academy & { ownerUsername: string };
 type CourseRow = { id: string; title: string; slug: string; ownerName: string; enrolCount: number; certified: { at: string; by: string } | null };
 
 // Admin → Academy (lib/certificates-server.ts): accrediting institutions waiting to be checked, the "#NotesApp Certified Course" seal
 // for courses we've reviewed, and finding or revoking a certificate. Content and moderation staff. Super admins also see Seed courses
-// (components/admin/CourseSeedsCard.tsx).
+// (components/admin/CourseSeedsCard.tsx). Above all that, the Academy's numbers and its course settings (v0.235.0).
 export default function AdminAcademyPage() {
-  const { user, loading } = useAdminAuth();
+  const { user, access, loading } = useAdminAuth();
   const call = useAdminCall(user, "/api/admin/academy");
   const [pending, setPending] = useState<Pending[]>([]);
   const [courses, setCourses] = useState<CourseRow[]>([]);
@@ -42,6 +44,14 @@ export default function AdminAcademyPage() {
       <p className="mt-2 text-sm text-slate">Certificates: check accrediting institutions before their logo appears, mark courses we&apos;ve reviewed as #NotesApp Certified, and find or revoke a certificate.</p>
       {error && <p className="mt-4 text-sm text-crimson" role="alert">{error}</p>}
       {msg && <p className="mt-4 text-sm text-emerald-800" role="status">{msg}</p>}
+
+      <ProductOverview user={user} product="academy" />
+      <ProductSettings user={user} access={access} limitGroups={["Courses"]}
+        elsewhere={[
+          { href: "/admin/pricing#course-packages", label: "Enterprise course packages", note: "the two course packages sold on top of the Enterprise plan (super admins)" },
+          { href: "/admin/pricing#certificates-late", label: "Certificates claimed late", note: "how the price of a free course's certificate rises after the free days (super admins)" },
+          { href: "/admin/pricing#course-covers", label: "Course covers by Nana", note: "how many course covers a member can make a day on each plan (super admins)" },
+        ]} />
 
       <CourseSeedsCard user={user} />
 
