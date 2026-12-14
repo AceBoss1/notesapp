@@ -29,8 +29,9 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, "user-emails", adminUid, 60, 600);
     if (limited) return limited;
     const { uids } = await req.json();
-    if (!Array.isArray(uids) || uids.length > 1000 || !uids.every((u) => typeof u === "string")) {
-      return NextResponse.json({ error: "uids must be an array of strings (max 1000)" }, { status: 400 });
+    // 5,000 at most (it was 1,000: a longer Users list then got no emails at all). The page sends a longer list in parts.
+    if (!Array.isArray(uids) || uids.length > 5000 || !uids.every((u) => typeof u === "string")) {
+      return NextResponse.json({ error: "uids must be an array of strings (max 5000)" }, { status: 400 });
     }
     const emails = await getUserEmails(uids);
     return NextResponse.json({ emails: maskEmails(emails), sharedEmail: sharedEmailGroups(emails) });

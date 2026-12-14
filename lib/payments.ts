@@ -47,6 +47,7 @@ import { notifyLiveTicket, readForLiveTicket, refundLiveTicketToCredit, writeLiv
 import { alertIfJump, recordPlanEarning, startReferralSubscription, writeProductEarning, type PaymentAffiliate } from "./referrals-server";
 import { handleOf, postRoomEvent } from "./room-events-server";
 import { afterHotelPay, confirmPaylonyHotel, readHotelPay, writeHotelPay, type HotelPayInfo } from "./hotel-pay-server";
+import { logBadge, logBadgeIn } from "./badge-log-server";
 
 // Server-only. All money-state changes happen here, via the Admin SDK
 // (Firestore rules make payments/bookings/ledger/subscriptions
@@ -616,6 +617,7 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
     } else if (current.kind === "badge" && current.badge) {
       const end = periodEndFrom(Date.now(), "monthly");
       t.set(db.doc(`users/${current.uid}`), { badgeUntil: end }, { merge: true });
+      logBadgeIn(db, t, { uid: current.uid, badge: "maroon", action: "given", how: "payment", byUid: "system", byName: "", ref: reference, note: "Paid badge add-on" });
       t.set(db.doc(`badgeSubscriptions/${current.uid}`), {
         uid: current.uid,
         email: current.email,
@@ -655,6 +657,8 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
       const g = current.gold;
       const end = periodEndFrom(Date.now(), "monthly");
       t.set(db.doc(`users/${current.uid}`), { goldBadge: { kind: g.kind, track: g.track, grantedAt: now }, goldUntil: end }, { merge: true });
+      // The payment switches it on; the admin who approved the application is on that application's own log line.
+      logBadgeIn(db, t, { uid: current.uid, badge: "gold", action: "given", how: "payment", goldKind: g.kind, byUid: "system", byName: "", ref: reference });
       t.set(db.doc(`goldSubscriptions/${current.uid}`), {
         uid: current.uid,
         email: current.email,
@@ -778,7 +782,9 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
       const uref = db.doc(`users/${result.payment.uid}`);
       const u = (await uref.get()).data();
       if (u?.accountKind === "organisation" && u.org?.rcStatus !== "verified") {
-        await uref.update({ "org.rcStatus": "verified", "org.rcVerifiedAt": new Date().toISOString(), "org.rcNote": "Confirmed by corporate identity check" }).catch((e) => console.error("org verify failed", e));
+        await uref.update({ "org.rcStatus": "verified", "org.rcVerifiedAt": new Date().toISOString(), "org.rcNote": "Confirmed by corporate identity check" })
+          .then(() => logBadge(db, { uid: result.payment.uid, badge: "maroon", action: "given", how: "organisation", byUid: "dojah", byName: "Dojah", note: "Registration confirmed by the corporate identity check" }))
+          .catch((e) => console.error("org verify failed", e));
       }
     }
   }
