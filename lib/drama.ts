@@ -36,7 +36,10 @@ export type DramaLine = { who: string; text: string; tag?: string };
 // image: a picture Nana drew or the creator uploaded (imageMine), always our own R2 address, set by the server. video: a short clip the
 // creator uploaded for the scene (a Cloudflare Stream id, set by the server). sound: a sound picked by hand (lib/drama-voice.ts SOUNDS).
 // The sounds a creator can pick for a scene by hand (the player makes them: components/drama/dramaAudio.ts).
-export const SCENE_SOUNDS = ["street", "crowd", "water", "rain", "night", "room", "bus", "none"] as const;
+export const SCENE_SOUNDS = [
+  "street", "crowd", "water", "rain", "night", "room", "bus", "market", "traffic", "party", "church", "mosque", "hospital", "office", "hall",
+  "airport", "restaurant", "village", "storm", "generators", "boat", "kitchen", "none",
+] as const; // must match lib/drama-voice.ts SOUNDS (a test checks)
 export type DramaScene = { setting: string; action: string; lines: DramaLine[]; image?: string; imagePrompt?: string; imageMine?: boolean; video?: string; sound?: string };
 // video: a finished episode the creator uploaded (a Cloudflare Stream id, set by the server only). An episode with a video plays the
 // video; its scenes are optional (a synopsis or captions for the feed).

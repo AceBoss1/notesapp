@@ -20,6 +20,9 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama sound effects where the story calls for them: a motorbike, a car driving off or parking, a plane taking off, a door or gate closing, lightning and thunder, applause, footsteps and more, each played as the sentence that mentions it is read." },
       { kind: "added", text: "NotesDrama background music: pick a song from NotesApp Sounds (Highlife Beats 1 and 2 to start) and the part of it that loops softly under the voices. The song and its artist are credited at the end of the series, and listens count towards the artist's plays and royalty." },
       { kind: "added", text: "Artists on NotesApp Sounds can let NotesDrama writers use their songs as background music, with a tick on the song in Your sounds." },
+      { kind: "added", text: "More NotesDrama sound effects: police siren, gunshot, glass breaking, generator, rain, storm wind, fire, crying, market crowd, danfo, keke, church bell, call to prayer, slap and wedding drums. They play only when the story tells it, not when a character just mentions the word." },
+      { kind: "added", text: "NotesDrama scenes set between 4 and 6:30 in the morning, or at dawn or first light, start with a cock crowing." },
+      { kind: "added", text: "15 more NotesDrama scene themes, picked from each scene automatically or chosen by the writer per scene: busy market, Lagos traffic, party and owambe, church, mosque, hospital, office and police station, court and Senate, airport, restaurant and lounge, village, storm, generator night, boat and creek, and kitchen. A theme now carries on until the scene moves somewhere new." },
     ],
   },
   {

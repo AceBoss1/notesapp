@@ -136,50 +136,148 @@ export function pickVoice(plan: VoicePlan, ranked: ReturnType<typeof rankVoices>
 
 // ── Sound under a scene ──
 // A bed that plays under the whole scene (the place), and short sounds the action calls for. Made in the browser (Web Audio), no files.
-export const BEDS = ["street", "crowd", "water", "rain", "night", "room", "bus"] as const;
+// Scene themes: the sound bed under a scene, picked from its setting or by the writer (DramaScene.sound). Made in the browser
+// (components/drama/dramaAudio.ts), so they cost nothing and need no files. Adams asked (14 Dec 2026) for the places both of his
+// series keep going to: markets, church, the mosque, hospitals, offices and police stations, courts and the Senate, airports,
+// restaurants and lounges, owambe parties, villages, Lagos traffic, storms, generator nights, boats in the creeks and kitchens.
+export const BEDS = [
+  "street", "crowd", "water", "rain", "night", "room", "bus",
+  "market", "traffic", "party", "church", "mosque", "hospital", "office", "hall", "airport", "restaurant", "village", "storm", "generators", "boat", "kitchen",
+] as const;
 export type Bed = (typeof BEDS)[number];
-// One-off sounds the story calls for, found in the words themselves and played as that sentence is read (owner, 14 Dec 2026: "bike
-// sound, car drive off or car parking, plane take off, door closing, gate closing, lightning, thunder, clapping/applause, etc, that can be
-// inserted where needed automatically"). All made in the browser (components/drama/dramaAudio.ts): no files, nothing to pay for.
-export const CUES = ["horn", "engine", "bike", "driveoff", "park", "plane", "knock", "phone", "camera", "applause", "door", "gate", "bell", "lightning", "thunder", "footsteps"] as const;
+export const CUES = [
+  "horn", "engine", "bike", "driveoff", "park", "plane", "knock", "phone", "camera", "applause", "door", "gate", "bell", "lightning", "thunder", "footsteps",
+  "siren", "gunshot", "glass", "generator", "rain", "wind", "fire", "crying", "crowd", "danfo", "keke", "churchbell", "prayer", "slap", "drums", "rooster",
+] as const;
 export type Cue = (typeof CUES)[number];
 export const SOUNDS = [...BEDS, "none"] as const; // what the creator can pick by hand (DramaScene.sound)
+export const BED_LABEL: Record<Bed, string> = {
+  street: "Street", crowd: "Crowd", water: "Water, lagoon, beach", rain: "Rain", night: "Night, crickets", room: "Quiet room", bus: "Inside a bus or car",
+  market: "Busy market", traffic: "Lagos traffic, go-slow", party: "Party, wedding, owambe", church: "Church", mosque: "Mosque courtyard",
+  hospital: "Hospital", office: "Office, bank, police station", hall: "Court, Senate, big hall", airport: "Airport", restaurant: "Restaurant, bar, lounge",
+  village: "Village, hometown", storm: "Storm", generators: "Generator night", boat: "Boat, creek", kitchen: "Kitchen",
+};
+const TIME = /\b(\d{1,2})(?::\d\d)?\s*([ap])\.?\s?m\b/;
+const isNight = (t: string) => {
+  if (/\b(?:midnight|night|nightfall|dusk|dark|darkness|moonlight|moonlit|crickets|late evening)\b/.test(t)) return true;
+  const m = t.match(TIME); if (!m) return false;
+  const h = +m[1] % 12;
+  return m[2] === "p" ? h >= 9 : h < 5;
+};
+// The theme a scene's own words call for, or null. `setting` is the scene's heading ("Mile 12 Market, Lagos. Thursday, 7:10 p.m.").
 export function bedFor(setting: string, action = ""): Bed | null {
-  const t = `${setting} ${action}`.toLowerCase();
-  if (/\brain|storm|downpour|drizzle/.test(t)) return "rain";
-  if (/danfo|\bbus\b|keke|taxi|car\b|in traffic|okada|motorcycle/.test(setting.toLowerCase())) return "bus";
-  if (/lagoon|beach|sea\b|ocean|river|waterfront|shore|harbou?r|waves/.test(t)) return "water";
-  if (/auditorium|hall\b|church|mosque|stadium|ceremony|convocation|party|wedding|crowd|market|lawn|campus|gate\b/.test(t)) return "crowd";
-  if (/street|road|junction|bus stop|lagos|traffic|motor park|express/.test(t)) return "street";
-  if (/night|midnight|\b(?:1[0-1]|[1-9])(?::\d\d)?\s*p\.?m\.?.*(?:dark)|crickets/.test(t)) return "night";
-  if (/room|parlou?r|kitchen|flat\b|house|office|bedroom|hostel|ward|clinic|shop|stall/.test(t)) return "room";
+  const sl = setting.toLowerCase(), t = `${sl} ${action.toLowerCase()}`;
+  if (/\b(?:thunderstorm|storm|downpour|heavy rain|thunder|lightning|tornado|windstorm)\b(?! of)/.test(t)) return "storm";
+  if (/\brain(?:ing|ed|s|y)?\b|\bdrizzl/.test(t)) return "rain";
+  if (/\b(?:wedding|owambe|reception hall|engagement|traditional marriage|introduction ceremony|party|parties|birthday|dance ?floor|ballroom|event cent(?:re|er)|celebration|after-party)\b/.test(t)) return "party";
+  if (/\b(?:church|cathedral|chapel|parish|sanctuary|altar|choir|vigil|crusade|camp ground|redemption camp|sunday service|vestry)\b/.test(t)) return "church";
+  if (/\b(?:mosque|masjid|jumat|minaret|prayer ground|eid ground)\b/.test(t)) return "mosque";
+  if (/\b(?:hospital|clinic|ward|icu|intensive care|emergency room|a&e|theatre|maternity|nurses'? station|surgery|mortuary|morgue|ambulance)\b/.test(sl) || /\b(?:hospital|clinic|icu|intensive care|emergency room|hospital bed|drip|monitor beeped)\b/.test(t)) return "hospital";
+  if (/\b(?:court|courtroom|tribunal|senate|national assembly|house of assembly|house of representatives|gallery|collation cent(?:re|er)|chambers|council chamber|town hall|auditorium|conference hall|hearing|panel)\b/.test(sl)) return "hall";
+  if (/\b(?:airport|terminal|departure|departures|arrivals?|tarmac|runway|check-in|boarding gate|lounge, murtala)\b/.test(sl)) return "airport";
+  if (/\b(?:market|computer village|stall|alaba|balogun|mile 12|oshodi|trade fair|tejuosho|idumota|ariaria|onitsha main)\b/.test(sl) || /\b(?:market|stalls?|hawkers?|traders)\b/.test(action.toLowerCase().slice(0, 160))) return "market";
+  if (/\b(?:restaurant|bar|lounge|club|nightclub|canteen|cafe|café|eatery|buka|mama put|suya spot|grill|bistro|pub|beer parlou?r|joint|hotel lobby|lobby|rooftop|gaming lounge)\b/.test(sl)) return "restaurant";
+  if (/\b(?:creek|creeks|canoe|boat|jetty|speedboat|waterway|ferry)\b/.test(t)) return "boat";
+  if (/\b(?:lagoon|beach|sea|ocean|river|waterfront|shore|harbou?r|waves|quayside)\b/.test(t)) return "water";
+  if (/\b(?:kitchen)\b/.test(sl) || /^[^.]{0,80}\bkitchen\b/.test(action.toLowerCase())) return "kitchen";
+  if (/\b(?:danfo|bus|keke|taxi|cab|uber|bolt|back seat|backseat|car|jeep|suv|okada|motorcycle|convoy)\b/.test(sl)) return "bus";
+  if (/\b(?:traffic|go-?slow|gridlock|third mainland|expressway|toll gate|tollgate|carter bridge|eko bridge|bridge)\b/.test(t)) return "traffic";
+  if (/\b(?:office|offices|bank|boardroom|headquarters|hq|cid|fraud unit|police division|police station|command|newsroom|studio|ministry|secretariat|agency|reception|desk|firm|chambers of|warehouse|control room|situation room|operations room|data cent(?:re|er)|branch)\b/.test(sl)) return "office";
+  if (/\b(?:village|hometown|compound|farm|bush|countryside|homestead|ancestral|old city|nnewi|rooster|cockcrow)\b/.test(t)) return "village";
+  if (/\bgenerators?\b|\bnepa\b|\bpower cut\b|\bblackout\b|\bno light\b/.test(t)) return "generators";
+  if (/\b(?:street|road|junction|bus stop|motor park|lagos|express|close|avenue|way)\b/.test(sl) && !/\b(?:house|flat|room|parlou?r|mansion|residence|apartment|duplex|villa)\b/.test(sl)) return isNight(t) ? "night" : "street";
+  if (isNight(t)) return "night";
+  if (/\b(?:room|parlou?r|flat|house|bedroom|hostel|ward|shop|apartment|mansion|residence|study|guesthouse|duplex|suite|villa|cell|home|bathroom|corridor|landing|balcony)\b/.test(t)) return "room";
   return null;
+}
+// The theme for each scene of an episode. A heading starts a new place, and the scenes after it, which have no heading of their own,
+// stay there until the next heading; a storm or rain that starts mid-scene takes over. The writer's own pick always wins.
+export function sceneThemes(scenes: { setting?: string; action?: string; sound?: string }[]): (Bed | null)[] {
+  let cur: Bed | null = null;
+  return scenes.map((sc) => {
+    if (sc.sound === "none") return null;
+    if (sc.sound && (BEDS as readonly string[]).includes(sc.sound)) return (cur = sc.sound as Bed);
+    if (sc.setting?.trim()) cur = bedFor(sc.setting, sc.action ?? "") ?? cur;
+    else { const w = bedFor("", sc.action ?? ""); if (w === "storm" || w === "rain") cur = w; else if (!cur) cur = w; }
+    return cur;
+  });
 }
 export const CUE_LABEL: Record<Cue, string> = {
   horn: "car horn", engine: "engine", bike: "motorbike", driveoff: "car driving off", park: "car parking", plane: "plane taking off",
   knock: "knock", phone: "phone", camera: "camera", applause: "applause", door: "door", gate: "gate", bell: "bell", lightning: "lightning",
-  thunder: "thunder", footsteps: "footsteps",
+  thunder: "thunder", footsteps: "footsteps", siren: "police siren", gunshot: "gunshot", glass: "glass breaking", generator: "generator",
+  rain: "rain", wind: "storm wind", fire: "fire crackling", crying: "crying", crowd: "market and crowd noise", danfo: "danfo bus",
+  keke: "keke", churchbell: "church bell", prayer: "call to prayer", slap: "slap", drums: "wedding drums", rooster: "cock crow",
 };
+// Words near each other in one sentence: `a` then up to `n` words then `b` (either order when `both`).
+const near = (a: string, b: string, n = 4, both = true) => new RegExp(`\\b(?:${a})\\b(?:\\W+\\w+){0,${n}}?\\W+(?:${b})` + (both ? `|\\b(?:${b})(?:\\W+\\w+){0,${n}}?\\W+(?:${a})\\b` : ""));
+const GLASSY = "glass|glasses|bottle|bottles|mirror|window|windows|windscreen|windshield|plate|plates|tumbler|vase|jar";
+const CRASH = "shattered|shatters|shattering|smashed|smashing|smashes|broke|splintered|exploded|crashed";
+const RE = {
+  siren: /\bsirens?\b|\bwee-?oo|\b(?:police|patrol|security|military|army)\s+(?:car|van|vans|truck|trucks|vehicle|vehicles|hilux|jeep|convoy)\b[^.!?]*\b(?:arrived|pulled|screeched|wail|raced|sped|tore|roared|came (?:round|around|down|up|in|through)|blar)/,
+  gunshot: /\bgunshots?\b|\bgunfire\b|\bgun ?shots?\b|\b(?:a|the|two|three|four|several|more) shots? (?:rang|cracked|echoed|tore|exploded|split|went|were fired|was fired|followed)|\b(?:fired|let off|squeezed off|loosed) (?:a |the |one |two |three |four |several |more |into the air |)?(?:shots?|rounds?|bullets?|warning shot)|\b(?:pistol|gun|rifle|revolver|ak-?47|shotgun)s?\b[^.!?]*\b(?:fired|went off|cracked|barked|discharged|exploded|boomed|roared)\b|\bpulled the trigger\b|\bopened fire\b|\bshot (?:him|her|them|the man|the boy) (?:dead|in the|twice|once|three times)\b|\bshot into the air\b|\bshot dead\b|\bwas shot\b|\bbang!/,
+  glass: new RegExp(`${near(GLASSY, CRASH, 4).source}|\\bshards? of (?:glass|the bottle|the mirror)\\b|\\b(?:glass|bottle) (?:hit|met) the (?:floor|wall|tiles)\\b`),
+  generator: /\b(?:generator|gen|genny|i-?pass-?my-?neighbou?r|tiger gen)s?\b[^.!?]*\b(?:hum|hummed|humming|roar|rumbl|drone|droning|droned|chug|cough|sputter|splutter|whine|whin|growl|noise|thrum|clatter|rattl|started|start up|kicked|came on|coming on|running|ran\b|was on|were on|went off|died|choked)|\b(?:hum|drone|roar|rumble|noise|clatter|growl|thrum|whine) of (?:a |the |their |his |her |the neighbou?r'?s? |neighbou?rs'? )?(?:\w+ )?(?:generator|gen)s?\b|\bgenerators? (?:everywhere|across|all over|all along|up and down)/,
+  rain: /\bdownpour\b|\brainstorm\b|\bheavy rain\b|\b(?:rain|drizzle|raindrops?)\b[^.!?]*\b(?:fell|falling|poured|pouring|beat|beating|drumm|lashed|lashing|pelted|pelting|hammer|patter|started|began|came down|coming down|tapp|splash|battered|slashed|swept|rattl|hiss)|\bit (?:was |had been )?(?:raining|pouring)\b|\bit (?:rained|poured)\b|\b(?:the sky|the heavens) (?:opened|broke)\b|\bthe rains? (?:came|had come)\b|\b(?:sound|noise|patter|drum|hiss) of (?:the )?rain\b/,
+  wind: /\bwind\b[^.!?]*\b(?:howl|whistl|roar|gust|whipp|moan|rattl|tore|picked up|blew|lash|shriek|wail|batter|tossed|bent|slammed)|\bgusts? of wind\b|\bstorm (?:broke|raged|hit|came|blew|was coming|howled|roared)\b|\bharmattan wind\b|\bwindstorm\b/,
+  fire: /\bcrackl(?:e|ed|ing|es)\b[^.!?]*\b(?:fire|flames?|wood|firewood|logs?|embers?|fireplace|stove|blaze)|\b(?:fire|flames?|firewood|bonfire|blaze|embers?|coals?|campfire|fireplace|kerosene stove|firewood stove)\b[^.!?]*\b(?:crackl|roar|spat|spit|hiss|leapt|leaping|licked|licking|danc|flicker|burned|burning|burnt|blazed|blazing|caught|spread|popped|raged|engulf)|\b(?:caught|catches) fire\b|\bburst into flames\b|\bwent up in flames\b|\bin flames\b|\bbonfire\b|\bcampfire\b|\bfirewood\b/,
+  crying: /\bsobb(?:ed|ing)\b|\bsobs?\b(?! story)|\bwept\b|\bweeping\b|\bburst into tears\b|\bbroke down\b[^.!?]*\b(?:tears|cry|crying|sobb)|\b(?:began|started|start) (?:to cry|crying|to sob|sobbing|to weep|weeping)\b|\b(?:was|were|is|are|kept|stood|sat|lay) (?:\w+ )?crying\b|\bcrying (?:softly|quietly|loudly|openly|hard|silently|uncontrollably)\b|\b(?:she|he|they|mama|mummy|mother|baby|child) (?:cried|wailed)\b(?! out)|\bwail(?:ed|ing)\b(?! of (?:the )?siren)/,
+  crowd: /\b(?:market|crowd|traders?|hawkers?|buyers|sellers|people|passengers|congregation|guests)\b[^.!?]*\b(?:noise|din|roar|bustl|shout|haggl|chatter|clamou?r|murmur|jostl|surg|swarm|cheer|jeer|grew loud|was loud|loud)|\b(?:noise|din|bustle|chatter|clamou?r|roar|hum|buzz|murmur) of (?:the |a )?(?:market|crowd|traders|hawkers|people|voices|the motor park|the park|the stall)|\bhawkers? (?:shout|call|cri|yell|sang|sing)|\bthe crowd (?:roared|murmured|gasped|cheered|erupted|shouted|jeered|surged|parted|went wild|booed)|\bmarket (?:women|men) (?:shout|call|haggl|argu)|\bbustling market\b|\bnoisy market\b/,
+  danfo: /\bdanfos?\b|\bmolue\b|\bconductors? (?:shout|yell|call|bang|scream|hung|hanging|sang)|\bshouting (?:the )?(?:bus )?stops?\b|\bbus (?:conductor|driver)s? (?:shout|yell|call)/,
+  keke: /\bkekes?\b|\bkeke napep\b|\bbajaj\b|\btricycles?\b/,
+  churchbell: /\bchurch(?:'s)? bells?\b|\bbells? (?:of the church|tolled|tolling|pealed|pealing|rang out|chimed for)\b|\btolling\b|\bthe angelus\b|\bcathedral bells?\b/,
+  prayer: /\bcall to prayers?\b|\badhan\b|\bazan\b|\bmuezzin\b|\bcall(?:ing|ed)? the faithful\b|\bthe mosque'?s? (?:loudspeaker|speaker|minaret)\b|\bfrom the minaret\b/,
+  slap: /\bslap(?:ped|s|ping)?\b(?!-up| bang| dab)/,
+  drums: /\btalking drums?\b|(?<!\b(?:oil|water|metal|empty|plastic|steel|rusty|old|an|petrol|diesel) )\b(?:drums|drum|drummers?|drumming|gangan|dundun|bata|shekere|sekere)\b[^.!?]*\b(?:beat|beating|pound|thunder|roll|play|throb|boom|thump|rattl|rang|struck up|started|began|stopped|filled|sounded|went)|\b(?:heard|hear|hearing) (?:the )?(?:\w+ )?drums\b|\b(?:wedding|owambe|reception|engagement|traditional marriage|introduction)\b[^.!?]*\b(?:music|band|drums|juju|fuji|highlife|apala|dj|sound system|speakers)\b|\b(?:juju|fuji|apala|highlife) (?:music|band|beat|musicians?)\b|\bowambe\b|\bthe band (?:played|struck up|started|began)\b/,
+  knock: /\bknock(?:ed|ing|s)?\s+(?:\w+ )?(?:on|at|against)\s+(?:the |his |her |my |their |our |a |an )?(?:\w+ )?(?:door|gate|window|wall|glass|frame)|\b(?:a|another|the|two|three|soft|loud|sharp|firm|gentle|light|urgent|quick|heavy|single|faint|polite|second) (?:\w+ )?knocks?\b(?! (?:off|out|on effect|-off))|\bknocking\b(?! (?:over|off|down|out))|\b(?:somebody|someone|he|she|they|a man|a woman|a boy|a girl|the driver|the guard|mama|papa) knocked\b|\brapp(?:ed|ing) (?:on|at) (?:the )?(?:door|gate|window)|\bbanged on the (?:door|gate)\b|\bpounded on the (?:door|gate)\b|\bknock[,!.]? knock\b/,
+  phone: /\bphones?\b(?:\W+\w+){0,4}?\W+(?:rang|rings|ring|ringing|buzz|buzzed|buzzing|vibrat|chimed|chiming|beep|beeped|went off|trilled|shrilled)\b|\bringtones?\b|\b(?:rang|buzzed|vibrated|chimed|beeped)\s+(?:in|on|inside|against) (?:his|her|my|the|their) (?:pocket|bag|hand|table|bedside|desk|palm|lap|purse|bed|thigh|dashboard)|\b(?:incoming|missed) call\b|\bthe line rang\b/,
+};
+// Which one-off sounds a sentence of narration calls for. Narration only: a character saying "the police" or "I'll fire you" isn't a sound.
 export function cuesFor(text: string): Cue[] {
-  const t = text.toLowerCase(), out: Cue[] = [];
+  // Words that name a sound without it happening: "no sirens", "without a knock", "a voice like a church bell", "would have slapped".
+  const t = text.toLowerCase()
+    .replace(/\b(?:no|without|not|never|nor)\s+(?:(?:a|an|the|any|one|single|more|other)\s+)?(?:[\w-]+\s+)?[\w-]+/g, " ")
+    .replace(/\b(?:like|as) (?:a|an|the|some) (?:[\w-]+ ){0,2}[\w-]+/g, " ")
+    .replace(/\b(?:would|could|might|should) (?:have )?(?:[\w-]+ )?[\w-]+/g, " ")
+    .replace(/\bsirens? (?:off|silent|switched off|cutting off)\b/g, " ")
+    .replace(/\bengineers?\b|\bengineering\b/g, " ");
+  const out: Cue[] = [];
+  const add = (c: Cue) => { if (!out.includes(c)) out.push(c); };
   const car = /\b(?:car|cab|taxi|jeep|suv|bus|danfo|vehicle|truck|lorry|motor|benz|camry|corolla)\b/.test(t);
-  if (/\bhorn|honk|hoot/.test(t)) out.push("horn");
-  if (/\b(?:drove|drives?|driving|sped|zoomed|tore|pulled|roared)\s+(?:off|away|out)\b|\bdrive off\b/.test(t)) out.push("driveoff");
-  else if (/\b(?:parked|parks|parking)\b|\bpulled (?:up|over|in)\b|\b(?:engine|car)\b[^.!?]*\b(?:died|went quiet|switched off|turned off)\b|\b(?:switched|turned) off the (?:engine|car)\b|came to a (?:stop|halt)/.test(t) && (car || /\bengine\b|\bparked\b/.test(t))) out.push("park");
-  if (/\b(?:okada|motorbike|motorcycle|bike|scooter|power bike)\b/.test(t)) out.push("bike");
-  else if (/engine|revv|bajaj|keke|generator/.test(t) && !out.includes("driveoff") && !out.includes("park")) out.push("engine");
-  if (/\b(?:plane|aeroplane|airplane|aircraft|jet|flight)\b[^.!?]*\b(?:took off|takes off|taking off|lifted|roared|climbed)\b|\b(?:took off|takes off|taking off)\b[^.!?]*\b(?:runway|airport)\b|\bthe (?:plane|aeroplane|airplane|aircraft)\b/.test(t)) out.push("plane");
-  if (/knock/.test(t)) out.push("knock");
-  if (/phone (?:rang|buzz|vibrat)|buzzed|ringtone|ringing/.test(t)) out.push("phone");
-  if (/camera|flash|photograph|shutter|snap/.test(t)) out.push("camera");
-  if (/applau|clapp|cheer|ovation/.test(t)) out.push("applause");
-  if (/\bgate\b[^.!?]*\b(?:open|shut|slam|close|creak|clang|swung|rattl)|\b(?:opened|shut|slammed|closed|pushed|swung)\b[^.!?]*\bgate\b/.test(t)) out.push("gate");
-  if (/\bdoor\b[^.!?]*\b(?:open|shut|slam|close|creak|bang)|\b(?:opened|shut|slammed|closed|banged)\b[^.!?]*\bdoor\b/.test(t)) out.push("door");
-  if (/\bbell\b/.test(t)) out.push("bell");
-  if (/lightning|\bflash of light/.test(t)) out.push("lightning");
-  if (/thunder/.test(t)) out.push("thunder");
-  if (/footsteps|footfall|heels clicked|stomped|marched|tiptoed/.test(t)) out.push("footsteps");
+  if (/\bhorns?\b(?! of)(?!-rimmed)|honk|\bhoot/.test(t) && !/\bhorns? of (?:a |the )?dilemma/.test(t)) add("horn");
+  if (/\b(?:drove|drives?|driving|sped|zoomed|tore|pulled|roared)\s+(?:off|away|out)\b|\bdrive off\b/.test(t)) add("driveoff");
+  else if (/\b(?:parked|parks|parking)\b|\bpulled (?:up|over|in)\b|\b(?:engine|car)\b[^.!?]*\b(?:died|went quiet|switched off|turned off)\b|\b(?:switched|turned) off the (?:engine|car)\b|came to a (?:stop|halt)/.test(t) && (car || /\bengine\b|\bparked\b/.test(t))) add("park");
+  if (RE.danfo.test(t)) add("danfo");
+  if (RE.keke.test(t)) add("keke");
+  if (/\b(?:okada|motorbike|motorcycle|scooter|power bike)s?\b|\b(?:on|off|rode|riding|kicked|started) (?:the |his |her |a )?bike\b/.test(t)) add("bike");
+  else if (/\bengine|revv/.test(t) && !out.some((c) => ["driveoff", "park", "danfo", "keke"].includes(c))) add("engine");
+  if (/\b(?:plane|aeroplane|airplane|aircraft|jet|flight)\b[^.!?]*\b(?:took off|takes off|taking off|lifted|roared|climbed)\b|\b(?:took off|takes off|taking off)\b[^.!?]*\b(?:runway|airport)\b|\bthe (?:plane|aeroplane|airplane|aircraft)\b[^.!?]*\b(?:roar|engines?|took off|taxied|landed|touched down|rumbl)/.test(t)) add("plane");
+  if (RE.knock.test(t)) add("knock");
+  if (RE.phone.test(t)) add("phone");
+  if (/\bcamera\b[^.!?]*\b(?:click|flash|snapp|shutter)|\bflash(?:es|ed)? (?:of (?:a |the )?cameras?|went off|bulbs?|popped)|\bshutter\b|\bsnapped (?:a |some |her |his |their )?(?:photo|picture|pic)s?|\b(?:took|taking) (?:a |some )?(?:photo|picture|selfie|pic)s?\b|\bphotographers?\b|\bpaparazzi\b/.test(t)) add("camera");
+  if (/applau|clapp|\bovation\b|\bcheered\b|\bcheering\b|\bcheers (?:erupted|went up|rang)/.test(t)) add("applause");
+  if (/\bgate\b[^.!?]*\b(?:open|shut|slam|close|creak|clang|swung|rattl)|\b(?:opened|shut|slammed|closed|pushed|swung)\b[^.!?]*\bgate\b/.test(t)) add("gate");
+  if (/\bdoor\b[^.!?]*\b(?:open|shut|slam|close|creak|bang)|\b(?:opened|shut|slammed|closed|banged)\b[^.!?]*\bdoor\b/.test(t)) add("door");
+  if (RE.churchbell.test(t)) add("churchbell");
+  else if (/\b(?:door ?bell|school bell|bell rang|bell went|bell chimed|rang the bell|the bell)\b/.test(t)) add("bell");
+  if (/\blightning\b|\bflash of light/.test(t)) add("lightning");
+  if (/\bthunder(?!ed at|ous applause|struck)/.test(t)) add("thunder");
+  if (/footsteps|footfall|heels clicked|stomped|marched|tiptoed/.test(t)) add("footsteps");
+  for (const c of ["siren", "gunshot", "glass", "generator", "rain", "wind", "fire", "crowd", "prayer", "slap", "drums"] as const) if (RE[c].test(t)) add(c);
+  if (RE.crying.test(t) && !/\bsirens?\b/.test(t)) add("crying");
+  if (/\broosters?\b|\bcock(?:s|erel)? (?:crow|crew|crowed|crowing)\b|\bcock-?a-?doodle|\bcockcrow\b|\bcrowing\b/.test(t)) add("rooster");
   return out;
+}
+// Early morning in Africa: a cock crows at the start of a scene set between 4 and 6:30 a.m., or at dawn, first light or daybreak
+// (Adams, 14 Dec 2026). Only the scene's heading and its opening words count, so it crows once as the scene starts.
+export function isDawn(setting: string, action = ""): boolean {
+  const t = `${setting} ${action.slice(0, 160)}`.toLowerCase();
+  if (/\b(?:dawn|daybreak|first light|before sunrise|before the sun|sunrise|cockcrow|cock crow|early morning|early hours of the morning|crack of dawn|the sun (?:was )?(?:not yet up|coming up|rising))\b/.test(t)) return true;
+  const m = t.match(/\b(\d{1,2})(?::(\d\d))?\s*a\.?\s?m\b/) ?? t.match(/\b(?:at )?(four|five|six)(?: (thirty|o'clock))?(?: in the morning)\b/);
+  if (!m) return false;
+  const words: Record<string, number> = { four: 4, five: 5, six: 6 };
+  const h = words[m[1]] ?? +m[1], min = m[2] === "thirty" ? 30 : m[2] && /^\d+$/.test(m[2]) ? +m[2] : 0;
+  return h >= 4 && (h < 6 || (h === 6 && min <= 30));
 }
 // The mood of a panel, for the soft music under it: a minor chord for sad or tense moments, major for the rest.
 export function moodOf(text: string): "sad" | "tense" | "warm" {

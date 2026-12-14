@@ -7,7 +7,7 @@ import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
 import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
-import { SOUNDS, panelScript, readSeconds } from "@/lib/drama-voice";
+import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
 // yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI),
@@ -15,7 +15,9 @@ import { SOUNDS, panelScript, readSeconds } from "@/lib/drama-voice";
 type ImageTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number };
 type MediaTarget = ImageTarget | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
 const AGE_LABEL: Record<DramaAge, string> = { child: "Child", young: "Young", adult: "Adult", old: "Older" };
-const SOUND_LABEL: Record<string, string> = { "": "Sound: pick for me", street: "Street", crowd: "Crowd", water: "Water, lagoon", rain: "Rain", night: "Night", room: "Quiet room", bus: "Bus, car", none: "No sound" };
+const SOUND_LABEL: Record<string, string> = { ...BED_LABEL, none: "No theme" };
+// What "pick for me" would play for scene j: the same theme the player picks, as if the writer hadn't chosen one here.
+const autoTheme = (scenes: DramaScene[], j: number) => sceneThemes(scenes.map((s, k) => (k === j ? { ...s, sound: undefined } : s)))[j];
 const input = "w-full rounded-xl border border-white/15 bg-black/40 p-2 text-sm text-white placeholder:text-white/30";
 const small = "rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 disabled:opacity-40";
 const NANA_ASKS: { level: Exclude<DramaAssist, "none">; label: string; confirm?: string }[] = [
@@ -369,8 +371,8 @@ export default function DramaEditor({ id }: { id: string }) {
                       <input type="file" accept="video/*" className="hidden" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadVideo(i, f, j); }} />
                     </label>
                     {sc.video && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "scene-video", episode: i, scene: j }, `scene ${j + 1}'s clip`, `clip-remove-${i}-${j}`)}>{busy === `clip-remove-${i}-${j}` ? "Deleting…" : "Delete clip"}</button>}
-                    <select className="rounded-full border border-white/20 bg-black/40 px-2 py-1 text-xs text-white/80" aria-label={`Scene ${j + 1} sound`} value={sc.sound ?? ""} onChange={(e) => scene(i, j, (x) => { if (e.target.value) x.sound = e.target.value; else delete x.sound; })}>
-                      {["", ...SOUNDS].map((k) => <option key={k} value={k}>{SOUND_LABEL[k] ?? k}</option>)}
+                    <select className="rounded-full border border-white/20 bg-black/40 px-2 py-1 text-xs text-white/80" aria-label={`Scene ${j + 1} theme`} value={sc.sound ?? ""} onChange={(e) => scene(i, j, (x) => { if (e.target.value) x.sound = e.target.value; else delete x.sound; })}>
+                      {["", ...SOUNDS].map((k) => <option key={k} value={k}>{k ? SOUND_LABEL[k] ?? k : `Theme: pick for me${autoTheme(ep.scenes, j) ? ` (${SOUND_LABEL[autoTheme(ep.scenes, j)!]})` : ""}`}</option>)}
                     </select>
                   </div>
                   <input className={input} placeholder="Where and when (Lagos, a bus stop at night)" value={sc.setting} onChange={(e) => scene(i, j, (x) => { x.setting = e.target.value; })} />

@@ -191,8 +191,7 @@ a scene is read, then on to the next scene.
 - **African words:** a built-in list of how to say common Nigerian (Igbo, Yorùbá, Hausa, Pidgin) and Swahili names, words and places for an
   English voice (`SAY_AS`), the creator's own list on top (editor: How to say words, `sayings` on the series), and tone marks taken off
   everything else. Add to `SAY_AS` when a common word is said wrong.
-- **Sound** is made in the browser (Web Audio, no files): a bed for the place (street with the odd horn, bus, crowd, water, rain, night,
-  quiet room), short sounds the action names (horn, engine, knock, phone, camera, applause, door, bell, thunder) and a soft chord for the
+- **Sound** is made in the browser (Web Audio, no files): a bed for the place (see Scene themes below), short sounds the action names (horn, engine, knock, phone, camera, applause, door, bell, thunder) and a soft chord for the
   mood (warm, sad, tense). The creator can pick a scene's sound by hand.
 - **Moving pictures:** the panel on screen zooms in, zooms out or pans left or right (by its place in the episode) for about as long as it
   takes to read, then Listen mode scrolls on to the next panel. Still for anyone whose device asks for less motion.
@@ -209,6 +208,29 @@ clapping/applause, etc, that can be inserted where needed automatically": `cuesF
 spoken and the player (`components/drama/dramaAudio.ts`) plays the sound at that sentence: car horn, engine, motorbike, car driving
 off, car parking (then its door), plane taking off, knock, phone, camera, applause, door, gate (creak and clang), bell, lightning (then
 thunder), thunder and footsteps. At most four a panel, each once. All made with Web Audio in the browser: no files, nothing to pay for.
+
+Added the same day from a read of both of Adams's full series (`/mnt/project-files/notesdrama-series/`): police siren, gunshot, glass
+breaking, generator starting, rain, storm wind, fire crackling, crying, market and crowd noise, danfo (diesel and horn), keke, church
+bell, call to prayer (faint, far off), slap, wedding drums (talking drum and shekere) and a cock crow. Only narration triggers a sound
+(a character saying "the police are coming" doesn't), and `cuesFor` drops words that name a sound without it happening: "no sirens",
+"without a knock", "a voice like a church bell", "would have slapped", "shot at an angle" (a photo), "fired" (a job). Run against both
+series, real sound moments are far fewer than plain mentions (gunshots almost never happen on the page), which is the point.
+
+**Cock crow at dawn** ("scenes that show 4am to 5am or early in the morning will have it automatically"): `isDawn` sees a heading
+between 4:00 and 6:30 a.m., or dawn, first light, daybreak, before sunrise or early morning in the heading or the scene's opening words,
+and the player crows once as that scene starts. 36 scenes across the two series.
+
+### Scene themes (owner, 14 Dec 2026)
+
+"Would there be more scene themes that are needed to be created from the reads of both series? Add such and make them available for
+authors to use." The bed under a scene, made in the browser. `bedFor` picks it from the heading and the scene's first words;
+`sceneThemes` keeps it until the next heading (a storm or rain starting mid-scene takes over); the writer can pick any of them per scene
+in the editor (the "pick for me" option says what it would choose), or No theme. Themes: street, crowd, water, rain, night, quiet room,
+inside a bus or car (from before), and new: busy market, Lagos traffic (go-slow, horns), party/wedding/owambe (talking drum and
+shekere), church (soft organ), mosque courtyard, hospital (monitor beep), office/bank/police station (air conditioning, typing),
+court/Senate/big hall, airport (announcement chime, a jet far off), restaurant/bar/lounge (cutlery), village (birds, a hen), storm (rain,
+wind, thunder), generator night, boat/creek (outboard engine) and kitchen (frying). The list lives in `BEDS` (`lib/drama-voice.ts`) and
+`SCENE_SOUNDS` (`lib/drama.ts`); a test keeps them the same.
 
 ### Background music (owner, 14 Dec 2026)
 

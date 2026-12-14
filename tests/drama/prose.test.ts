@@ -2,8 +2,8 @@
 // on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
-import { DRAMA_LIMITS, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
-import { bedFor, cuesFor, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
+import { DRAMA_LIMITS, SCENE_SOUNDS, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
+import { BEDS, BED_LABEL, CUES, CUE_LABEL, SOUNDS, bedFor, cuesFor, isDawn, sceneThemes, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
 
@@ -138,7 +138,7 @@ assert.deepEqual(parts.map((x) => [x.plan.voice, x.text]), [["narrator", "yah-ba
 assert.ok(readSeconds(parts) >= 5);
 // Sounds under a scene
 assert.equal(bedFor("Inside a danfo on Third Mainland Bridge"), "bus");
-assert.equal(bedFor("University of Lagos auditorium"), "crowd");
+assert.equal(bedFor("University of Lagos auditorium"), "hall");
 assert.equal(bedFor("Lagoon front, Akoka"), "water");
 assert.equal(bedFor("Her room", "Rain hammered the roof."), "rain");
 assert.deepEqual(cuesFor("A horn blared. Someone knocked. The camera flashed."), ["horn", "knock", "camera"]);
@@ -196,6 +196,75 @@ assert.equal(moodOf("She cried alone."), "sad");
   assert.deepEqual(cleanMusic({ song: "highlife-beats-1", from: 90, to: 20, length: 96 }), { song: "highlife-beats-1", from: 90, to: 95, length: 96 });
   assert.deepEqual(cleanMusic({ song: "a-song", from: -3, to: 2 }), { song: "a-song", from: 0, to: 5 });
   assert.equal(cleanMusic({ song: "a-song", src: "javascript:alert(1)" })?.src, undefined);
+}
+
+// More one-off sounds and scene themes from Adams's two series (14 Dec 2026), and the cock crow at dawn.
+{
+  assert.deepEqual([...SCENE_SOUNDS], [...SOUNDS], "the scene sounds the server keeps match the ones the player makes");
+  for (const b of BEDS) assert.ok(BED_LABEL[b], b);
+  for (const c of CUES) assert.ok(CUE_LABEL[c], c);
+  const has = (t: string, c: string) => assert.ok(cuesFor(t).includes(c as never), `${c}: ${t} → ${cuesFor(t)}`);
+  const not = (t: string, c: string) => assert.ok(!cuesFor(t).includes(c as never), `not ${c}: ${t} → ${cuesFor(t)}`);
+  has("Outside, very far off, a siren rose and fell on the Airport Road.", "siren");
+  not("That was the bargain: one car, no sirens, no flag.", "siren");
+  not("The convoy left by the back road, sirens off.", "siren");
+  has("A gunshot cracked across the yard.", "gunshot");
+  has("He pulled the trigger.", "gunshot");
+  not("It was a page from a board paper, shot at an angle on a desk.", "gunshot");
+  not("She shot him a look.", "gunshot");
+  has("The bottle hit the floor and shattered.", "glass");
+  not("She put her glass down on the wall.", "glass");
+  not("Her cracked-screen phone was in her other hand.", "glass");
+  has("Somewhere below, a generator coughed and caught.", "generator");
+  not("The lights came on, no generator roaring, no diesel smoke.", "generator");
+  has("The rain came down on Oja-Oba straight and heavy.", "rain");
+  not("It opened doors.", "rain");
+  has("The wind howled through the louvres.", "wind");
+  has("She heard the fire again, the crackle of it behind the door.", "fire");
+  not("He was fired on Monday.", "fire");
+  has("Tobe was crying now, openly.", "crying");
+  has("Three hundred people roared and the crowd surged forward.", "crowd");
+  has("A danfo conductor shouted the route, CMS, CMS.", "danfo");
+  not("No danfos at the gate, no keke.", "keke");
+  has("A church bell somewhere, practising.", "churchbell");
+  not("She had a voice like a church bell.", "churchbell");
+  has("The call to prayer came across from the National Mosque.", "prayer");
+  has("Mrs Adeyemi slapped the table.", "slap");
+  not("Ada wiped her nose, a thing their mother would have slapped her for.", "slap");
+  has("The talking drums went mad.", "drums");
+  not("It had been burned in an oil drum on the jetty.", "drums");
+  has("Somebody knocked on the front door.", "knock");
+  not("The door opened without a knock.", "knock");
+  has("His phone buzzed in his pocket.", "phone");
+  has("Somewhere a cock was crowing.", "rooster");
+  not("The Minister, an engineer, sat down.", "engine");
+
+  assert.equal(isDawn("Mushin, Lagos. Thursday, 5:50 a.m."), true);
+  assert.equal(isDawn("Bourdillon Road, Ikoyi. 4:12 am"), true);
+  assert.equal(isDawn("Tobe's flat, Yaba. 6:55 a.m."), false);
+  assert.equal(isDawn("Lekki. Friday, 5:40 p.m."), false);
+  assert.equal(isDawn("The compound", "At first light the women were already at the tap."), true);
+  assert.equal(isDawn("Victoria Island. 11:20 a.m."), false);
+
+  assert.equal(bedFor("Mile 12 Market, Lagos. Thursday, 7:10 p.m."), "market");
+  assert.equal(bedFor("St Brendan's Hospital, Ikoyi. Thursday 4 March, 2:10 a.m."), "hospital");
+  assert.equal(bedFor("Federal High Court, Courtroom 2. Friday 11 June, 11:40 a.m."), "hall");
+  assert.equal(bedFor("The Senate gallery, National Assembly, Abuja."), "hall");
+  assert.equal(bedFor("Murtala Muhammed International Airport, Ikeja. 8:41 p.m."), "airport");
+  assert.equal(bedFor("State CID, Panti, Yaba. 10:05 a.m."), "office");
+  assert.equal(bedFor("A gaming lounge, Admiralty Way, Lekki. 9:20 p.m."), "restaurant");
+  assert.equal(bedFor("Seibiri, in the creeks of the Delta."), "boat");
+  assert.equal(bedFor("The Obiora family house, Nnewi. 6:41 a.m.", "A rooster called from the compound."), "village");
+  assert.equal(bedFor("The reception hall", "The owambe was in full swing."), "party");
+  assert.equal(bedFor("Third Mainland Bridge. 7:40 a.m.", "The traffic had not moved in an hour."), "traffic");
+  assert.equal(bedFor("Her room", "Thunder rolled and the storm broke."), "storm");
+  assert.equal(bedFor("Mushin. 11:40 p.m.", "NEPA had taken light and every generator on the street was running."), "generators");
+  assert.equal(bedFor("Iya Basira's kitchen"), "kitchen");
+  assert.equal(bedFor("Christ Apostolic Church, Ebute-Metta. Sunday."), "church");
+  assert.equal(bedFor("The central mosque, Kano."), "mosque");
+  // A theme carries on until the next heading; the writer's pick wins; "none" is silence.
+  assert.deepEqual(sceneThemes([{ setting: "Mile 12 Market", action: "" }, { setting: "", action: "She waited." }, { setting: "", action: "Then the rain came down hard.", sound: undefined }, { setting: "Her office, Ikoyi" }, { setting: "", sound: "church" }, { setting: "", sound: "none" }]),
+    ["market", "market", "rain", "office", "church", null]);
 }
 
 console.log("DRAMA PROSE OK");

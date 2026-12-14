@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
 import { DRAMA_LANGUAGES, type DramaScene, type DramaSeries } from "@/lib/drama";
-import { panelScript, readSeconds } from "@/lib/drama-voice";
+import { panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
@@ -101,8 +101,10 @@ export default function DramaPlayer({ id }: { id: string }) {
     const sc = p.kind === "scene" ? ep.scenes[p.sc!] : null;
     if (p.kind === "video" || sc?.video) { a.hush(); return; } // a video has its own sound; swipe on when it ends
     const scene: DramaScene = sc ?? { setting: "", action: `End of episode ${p.ep + 1}. ${ep.hook}`, lines: [] };
+    // The scene theme carries on from the last heading until the next one (lib/drama-voice.ts sceneThemes).
+    const theme = sc ? sceneThemes(ep.scenes)[p.sc!] : null;
     const panel = current;
-    a.play(panelScript(scene, w.series.characters, w.series.sayings), scene,
+    a.play(panelScript(scene, w.series.characters, w.series.sayings), { ...scene, sound: theme ?? "none" },
       (line) => setSaid({ panel, line }),
       () => {
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
