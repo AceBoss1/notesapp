@@ -1057,6 +1057,7 @@ service cloud.firestore {
     match /chatHidden/{uid}/chats/{cid} { allow read: if isSignedIn() && request.auth.uid == uid; allow write: if false; } // deleted for me (lib/message-edits.ts)
     match /chatPins/{uid} { allow read: if isSignedIn() && request.auth.uid == uid; allow write: if false; } // pinned chats (lib/message-edits.ts)
     match /pushSubscriptions/{id} { allow read, write: if false; }
+    match /fcmTokens/{id} { allow read, write: if false; } // device tokens for Firebase Cloud Messaging (lib/fcm-server.ts)
     match /contentReports/{id} { allow read, write: if false; }
     match /teamItems/{id} { // team hub: read and written by the server only (/api/admin/team); comments are under each item
       allow read, write: if false;

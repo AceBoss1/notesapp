@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import webpush from "web-push";
 import { setting } from "@/lib/config";
 import { withReturn } from "./growth";
+import { fcmConfigured, realFcm, sendFcmToMembers, type FcmDeps } from "./fcm-server";
 
 // Web push to a member's browsers and phones (Android Chrome and installed web apps; iPhone once the site is added to the home
 // screen). Needs three env vars (generate with `npx web-push generate-vapid-keys`): NEXT_PUBLIC_VAPID_PUBLIC_KEY,
@@ -65,14 +66,36 @@ const realSender: Sender = async (sub, payload, opts) => {
   await webpush.sendNotification(sub, payload, { TTL: opts?.TTL ?? 24 * 3600, urgency: opts?.urgency ?? "normal" });
 };
 
-// Sends to every device the member turned notifications on for. A device that has gone away (404 or 410) is forgotten.
-export async function sendPush(db: Firestore, uid: string, payload: PushPayload, send: Sender = realSender): Promise<number> {
+// Sends to every device the member turned notifications on for: the ones signed up with the VAPID keys (web push) and, once
+// NEXT_PUBLIC_FCM_VAPID_KEY is set, the ones signed up through Firebase Cloud Messaging (lib/fcm-server.ts). A device that has gone away
+// is forgotten. A device moving to Firebase drops its web push sign-up first (lib/push-client.ts), so nothing arrives twice.
+export async function sendPush(db: Firestore, uid: string, payload: PushPayload, send: Sender = realSender, fcm: FcmDeps = realFcm): Promise<number> {
+  const p = withLink(payload);
+  const [web, viaFcm] = await Promise.all([sendWebPush(db, uid, p, send), fcmOn(fcm) ? sendFcmToMembers(db, [uid], p, fcm).catch(() => 0) : 0]);
+  return web + viaFcm;
+}
+
+// The same notification to many members (followers of someone going live, and the like): web push a member at a time, 50 at once, and
+// Firebase in multicasts of up to 500 devices.
+export async function sendPushToMany(db: Firestore, uids: string[], payload: PushPayload, send: Sender = realSender, fcm: FcmDeps = realFcm): Promise<number> {
+  const p = withLink(payload);
+  const unique = Array.from(new Set(uids.filter(Boolean)));
+  let sent = 0;
+  for (let i = 0; i < unique.length; i += 50) sent += (await Promise.all(unique.slice(i, i + 50).map((u) => sendWebPush(db, u, p, send).catch(() => 0)))).reduce((a, b) => a + b, 0);
+  if (fcmOn(fcm)) sent += await sendFcmToMembers(db, unique, p, fcm).catch(() => 0);
+  return sent;
+}
+
+const withLink = (payload: PushPayload): PushPayload => (payload.url ? { ...payload, url: withReturn(payload.url, "push") } : payload);
+const fcmOn = (fcm: FcmDeps) => fcm !== realFcm || fcmConfigured();
+
+async function sendWebPush(db: Firestore, uid: string, payload: PushPayload, send: Sender): Promise<number> {
   if (send === realSender && !pushConfigured()) return 0;
   const subs = await db.collection("pushSubscriptions").where("uid", "==", uid).limit(10).get();
   let sent = 0;
   for (const d of subs.docs) {
     const s = d.data() as PushSubscriptionInput;
-    try { await send({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload.url ? { ...payload, url: withReturn(payload.url, "push") } : payload), { TTL: payload.ttl ?? 24 * 3600, urgency: payload.urgency ?? "normal" }); sent++; }
+    try { await send({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), { TTL: payload.ttl ?? 24 * 3600, urgency: payload.urgency ?? "normal" }); sent++; }
     catch (err) {
       const code = (err as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) await d.ref.delete().catch(() => {});

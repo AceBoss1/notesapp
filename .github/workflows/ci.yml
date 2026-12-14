@@ -155,6 +155,7 @@ jobs:
       - run: npm run test:referral-report-server
       - run: npm run test:coupons-server
       - run: npm run test:calls-server
+      - run: npm run test:push-server
       - run: npm run test:analytics-server
       - run: npm run test:sites-server
       - run: npm run test:trials-server

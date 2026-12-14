@@ -5,7 +5,7 @@ import { mayWatchProfileLive, posterFor, startProfileRoom, type RoomDeps } from 
 import { hasStaffPass } from "./staff-pass-server";
 import { keptOffLists } from "./young";
 import { notifyBell } from "./email";
-import { sendPush } from "./push-server";
+import { sendPushToMany } from "./push-server";
 import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
 
@@ -63,16 +63,17 @@ export async function tellFollowers(db: Firestore, l: { roomId: string; hostUid:
   const uids = snap.docs.map((d) => String(d.data().followerUid ?? "")).filter((x) => x && x !== l.hostUid);
   const href = `/live/${l.roomId}`;
   const message = `${l.hostName} (@${l.hostUsername}) is live: ${l.title}`;
-  let n = 0;
+  const told: string[] = [];
   for (let i = 0; i < uids.length; i += 50) {
     await Promise.all(uids.slice(i, i + 50).map(async (uid) => {
       if (l.audience === "subscribers" && !(await mayWatchProfileLive(db, { audience: "subscribers", hostUsername: l.hostUsername, gifts: true, notified: true }, uid))) return;
       await notifyBell({ uid, type: "event", linkHref: href, message }).catch(() => {});
-      await sendPush(db, uid, { title: `🔴 ${l.hostName} is live`, body: l.title, url: href }).catch(() => 0);
-      n++;
+      told.push(uid);
     }));
   }
-  return n;
+  // The phones in one go: Firebase Cloud Messaging sends to up to 500 devices a request (lib/push-server.ts sendPushToMany).
+  await sendPushToMany(db, told, { title: `🔴 ${l.hostName} is live`, body: l.title, url: href }).catch(() => 0);
+  return told.length;
 }
 
 // ── Finding lives ──
