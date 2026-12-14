@@ -154,6 +154,56 @@ const refused = async (p: Promise<unknown>, status: number) => { await assert.re
     assert.equal(await seedRoles(db), 0, "a deleted seeded role isn't seeded again");
   }
 
+  // ── A test application (owner, 14 Dec 2026: "this job was posted by me, it should allow me test the features") ──
+  {
+    const { clearTestApplication } = await import("../../lib/careers-server");
+    const R = await import("../../lib/app-replies-server");
+    const I = await import("../../lib/interviews-server");
+    const testNote = "Trying the whole hiring flow on our own care role before real applicants arrive, end to end.";
+    await db.doc("users/u_sup").set({ displayName: "Owner", username: "owner" });
+    await db.doc("users/u_cos").set({ displayName: "CoS", username: "cos" });
+    // someone who reviews hiring sends a test application, once; a member's is a real one
+    const t = await apply(db, { uid: "u_sup", email: "u_sup@x.test", reviewer: true }, "seed-cmo", { coverNote: testNote, consent: true });
+    assert.equal(t.test, true);
+    const id = "seed-cmo_u_sup";
+    assert.equal((await db.doc(`careerApplications/${id}`).get()).data()!.test, true);
+    await assert.rejects(apply(db, { uid: "u_sup", email: "u_sup@x.test", reviewer: true }, "seed-cmo", { coverNote: testNote, consent: true }), (e: unknown) => e instanceof CareersError && e.status === 409 && /test application/.test(e.message));
+    assert.equal((await apply(db, { uid: "u_c1", email: "c1@x.test" }, "seed-cmo", { coverNote: testNote, consent: true })).test, false);
+    assert.equal((await hiringBoard(db, staff("u_cos", cosA))).applications.find((a) => a.id === id)?.test, true, "the board marks it Test");
+    // its bells go to the person testing, marked Test
+    await setApplicationStatus(db, staff("u_cos", cosA), id, "interview", "");
+    const supBells = async () => (await db.collection("notifications").where("recipientUid", "==", "u_sup").get()).docs.map((d) => String(d.data().message));
+    assert.ok((await supBells()).some((m) => m.startsWith("Test: ") && /like to talk to you/.test(m)));
+    // they play both sides: the applicant on Your job search, the hiring team in the team hub; side gives nobody else anything
+    const asApplicant = await R.sendReply(db, { uid: "u_sup", access: sup, side: "applicant" }, { kind: "career", id, text: "Here's my reply as the applicant." });
+    assert.equal(asApplicant.from, "applicant");
+    assert.ok((await supBells()).some((m) => m.startsWith("Test: ") && /replied about/.test(m)), "they hear their own applicant reply");
+    const cosBells = (await db.collection("notifications").where("recipientUid", "==", "u_cos").get()).docs.map((d) => String(d.data().message));
+    assert.ok(!cosBells.some((m) => /replied about/.test(m)), "other reviewers aren't told about a test");
+    const asHr = await R.sendReply(db, { uid: "u_sup", access: sup }, { kind: "career", id, as: "hr", text: "And this is HR answering." });
+    assert.equal(asHr.from, "hr");
+    assert.equal((await R.listReplies(db, { uid: "u_sup", access: sup, side: "applicant" }, "career", id)).reviewer, false);
+    assert.equal((await R.listReplies(db, { uid: "u_cos", access: cosA, side: "applicant" }, "career", id)).reviewer, true, "side applicant only matters on your own application");
+    await assert.rejects(R.listReplies(db, { uid: "u_fin", access: finA, side: "applicant" }, "career", id), (e: unknown) => e instanceof R.RepliesError && e.status === 403);
+    // an interview on a test application is just the person testing, in a room with them once
+    const when = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+    await assert.rejects(I.scheduleInterview(db, { uid: "u_sup", access: sup }, { kind: "career", id, date: when, time: "10:00", minutes: 30, mode: "video", interviewers: "@cos" }), (e: unknown) => (e as { status?: number }).status === 409);
+    const iv = await I.scheduleInterview(db, { uid: "u_sup", access: sup }, { kind: "career", id, date: when, time: "10:00", minutes: 30, mode: "video" });
+    assert.deepEqual((await db.doc(`conversations/${iv.roomId}`).get()).data()!.participants, ["u_sup"]);
+    await makeDrafts(db, staff("u_sup", sup), { applicationId: id, name: "Owner", title: "Chief Marketing Officer (CMO)", arrangement: "salary" });
+    // only a test application is cleared, by someone who reviews hiring, and everything made from it goes with it
+    await refused(clearTestApplication(db, staff("u_fin", finA), id), 403);
+    await refused(clearTestApplication(db, staff("u_cos", cosA), "seed-cmo_u_c1"), 409);
+    await clearTestApplication(db, staff("u_cos", cosA), id);
+    assert.equal((await db.doc(`careerApplications/${id}`).get()).exists, false);
+    assert.equal((await db.collection("appReplies").where("applicationId", "==", id).get()).size, 0);
+    assert.equal((await db.collection("interviews").where("applicationId", "==", id).get()).size, 0);
+    assert.equal((await db.collection("hrDrafts").where("applicationId", "==", id).get()).size, 0);
+    await refused(clearTestApplication(db, staff("u_cos", cosA), id), 404);
+    // and they can send a fresh one
+    assert.equal((await apply(db, { uid: "u_sup", email: "u_sup@x.test", reviewer: true }, "seed-cmo", { coverNote: testNote, consent: true })).test, true);
+  }
+
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

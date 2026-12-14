@@ -5,7 +5,7 @@ import { notifyBell } from "./email";
 import { gemModel, realDeps, runAi, type NanaDeps } from "./nana-server";
 import { canReviewHiring, isSuper, type Access } from "./admin-access";
 import {
-  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, cleanApplication, cleanRole, isAppStatus, nextStatusAllowed,
+  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, nextStatusAllowed,
   type Application, type CareerRole, type RoleStatus,
 } from "./careers";
 import { cleanTerms, draftsFor } from "./hr-drafts";
@@ -77,31 +77,55 @@ export async function openRole(db: Firestore, id: string): Promise<CareerRole | 
   return r && r.status === "open" ? r : null;
 }
 
-export async function apply(db: Firestore, me: { uid: string; email: string }, roleId: unknown, body: Record<string, unknown>, now = new Date()): Promise<{ id: string }> {
+// Someone who reviews hiring (canReviewHiring) can't be a real applicant on a board they decide on, so what they send is a test
+// application (owner, 14 Dec 2026): the same flow from Explore → Jobs or /careers to the team hub, marked Test, cleared when they're done.
+export async function apply(db: Firestore, me: { uid: string; email: string; reviewer?: boolean }, roleId: unknown, body: Record<string, unknown>, now = new Date()): Promise<{ id: string; test: boolean }> {
   const role = await openRole(db, String(roleId ?? ""));
   if (!role) throw new CareersError("That role isn't open any more.", 404);
   const clean = cleanApplication(body);
+  const test = me.reviewer === true;
   const id = `${role.id}_${me.uid}`;
   const ref = db.doc(`${APPS}/${id}`);
   const prev = await ref.get();
-  if (prev.exists && prev.data()?.status !== "withdrawn") throw new CareersError("You've already applied for this role. We'll be in touch.", 409);
+  if (prev.exists && prev.data()?.status !== "withdrawn") {
+    throw new CareersError(prev.data()?.test === true
+      ? "You already have a test application for this role. Clear it in Team hub → Nana-HR & hiring to send another."
+      : "You've already applied for this role. We'll be in touch.", 409);
+  }
   const user = await getAuth(getAdminApp()).getUser(me.uid);
   const profile = (await db.doc(`users/${me.uid}`).get()).data();
   const name = String(profile?.displayName || user.displayName || me.email.split("@")[0]).slice(0, 100);
   await ref.set({
     roleId: role.id, roleTitle: role.title, uid: me.uid, name, email: user.email || me.email, ...clean,
-    consentAt: now.toISOString(), status: "new", createdAt: now.toISOString(), updatedAt: now.toISOString(),
+    consentAt: now.toISOString(), status: "new", createdAt: now.toISOString(), updatedAt: now.toISOString(), ...(test ? { test: true } : {}),
   });
-  await notifyBell({ uid: me.uid, type: "team", linkHref: "/careers", message: `Thanks for applying for ${role.title} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
-  return { id };
+  await notifyBell(test
+    ? { uid: me.uid, type: "team", linkHref: "/admin/team/hr", message: `${TEST_PREFIX}your test application for ${role.title} is in. Review it in Team hub → Nana-HR & hiring, and clear it there when you're done.` }
+    : { uid: me.uid, type: "team", linkHref: "/careers", message: `Thanks for applying for ${role.title} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
+  return { id, test };
+}
+
+// Clearing a test application (and only a test one): the application, its conversation and interview bookings, and any onboarding
+// drafts made from it, so nothing of the test stays in the hiring records.
+export async function clearTestApplication(db: Firestore, me: Staff, id: unknown): Promise<void> {
+  need(canReviewHiring(me.access));
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) throw new CareersError("Which application?");
+  const ref = db.doc(`${APPS}/${id}`);
+  const cur = (await ref.get()).data();
+  if (!cur) throw new CareersError("That application isn't there any more.", 404);
+  if (cur.test !== true) throw new CareersError("Only a test application can be cleared. A real one moves on, or goes when its role closes.", 409);
+  await (await import("./app-replies-server")).deleteRepliesFor(db, "career", [id]); // loaded here: app-replies-server imports this file
+  const drafts = await db.collection(DRAFTS).where("applicationId", "==", id).get();
+  for (const d of drafts.docs) await d.ref.delete();
+  await ref.delete();
 }
 
 // The applicant's own applications to #NotesApp roles (Your job search, /profile/applications), without the team's notes or summary.
-export async function myCareerApplications(db: Firestore, uid: string): Promise<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string; lastReplyAt?: string }[]> {
+export async function myCareerApplications(db: Firestore, uid: string): Promise<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string; lastReplyAt?: string; test?: boolean }[]> {
   const s = await db.collection(APPS).where("uid", "==", uid).get();
   return s.docs.map((d) => {
     const a = d.data();
-    return { id: d.id, roleId: String(a.roleId), roleTitle: String(a.roleTitle), status: String(a.status), createdAt: String(a.createdAt), ...(a.lastReplyAt ? { lastReplyAt: String(a.lastReplyAt) } : {}) };
+    return { id: d.id, roleId: String(a.roleId), roleTitle: String(a.roleTitle), status: String(a.status), createdAt: String(a.createdAt), ...(a.lastReplyAt ? { lastReplyAt: String(a.lastReplyAt) } : {}), ...(a.test === true ? { test: true } : {}) };
   }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
@@ -165,12 +189,12 @@ export async function deleteRole(db: Firestore, me: Staff, id: unknown, now = ne
   let removed = 0, kept = 0;
   for (const a of apps.docs) {
     const d = a.data();
-    if (d.status === "hired" || d.futureRoles) {
+    if ((d.status === "hired" || d.futureRoles) && d.test !== true) { // a test application just goes
       await a.ref.update({ roleDeleted: true, ...(d.status === "hired" ? {} : { purgeAt }), updatedAt: now.toISOString() });
       kept++;
       continue;
     }
-    if (["new", "reviewing", "interview", "offer"].includes(String(d.status))) {
+    if (["new", "reviewing", "interview", "offer"].includes(String(d.status)) && d.test !== true) {
       await notifyBell({ uid: String(d.uid), type: "team", linkHref: "/careers", message: `We've withdrawn the ${String(d.roleTitle || cur.title)} role at #NotesApp, so your application has closed. Thank you for applying; see /careers for other roles.` }).catch(() => {});
     }
     await a.ref.delete();
@@ -196,7 +220,8 @@ export async function setApplicationStatus(db: Firestore, me: Staff, id: unknown
   if (!cur) throw new CareersError("That application isn't there any more.", 404);
   await ref.update({ status, updatedAt: now.toISOString(), decidedBy: me.uid, ...(typeof notes === "string" ? { notes: notes.trim().slice(0, 2000) } : {}) });
   const tell = cur.status !== status ? TELL[status] : undefined;
-  if (tell) await notifyBell({ uid: String(cur.uid), type: "team", linkHref: "/careers", message: tell(String(cur.roleTitle)) }).catch(() => {});
+  // A test application's bell goes to the person testing (its applicant), marked Test, and opens their application.
+  if (tell) await notifyBell({ uid: String(cur.uid), type: "team", linkHref: cur.test === true ? "/profile/applications" : "/careers", message: `${cur.test === true ? TEST_PREFIX : ""}${tell(String(cur.roleTitle))}` }).catch(() => {});
 }
 
 // Nana-HR's screening summary: each stated requirement met, not met or unclear, with the applicant's own words as evidence. No ranking,

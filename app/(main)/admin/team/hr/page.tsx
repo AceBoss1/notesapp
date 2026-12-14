@@ -186,12 +186,13 @@ export default function NanaHrPage() {
           <ul className="mt-6 space-y-4">
             {roles.map((r) => {
               const mine = apps.filter((a) => a.roleId === r.id);
+              const real = mine.filter((a) => !a.test).length, tests = mine.length - real; // test applications aren't counted as applicants
               return (
                 <li key={r.id} className="card p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-display text-xl text-ink">{r.title}</p>
-                      <p className="text-xs text-slate">{DEPARTMENTS.find((d) => d.key === r.dept)?.label} · {r.status === "open" ? `open since ${day(r.openedAt || "")}` : r.status} · {mine.length} application{mine.length === 1 ? "" : "s"}</p>
+                      <p className="text-xs text-slate">{DEPARTMENTS.find((d) => d.key === r.dept)?.label} · {r.status === "open" ? `open since ${day(r.openedAt || "")}` : r.status} · {real} application{real === 1 ? "" : "s"}{tests ? ` · ${tests} test` : ""}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {r.status === "open" && <Link href={`/careers/${r.id}`} className={ghost}>View on /careers</Link>}
@@ -201,7 +202,7 @@ export default function NanaHrPage() {
                       <button className={ghost} onClick={() => setOpenRole(openRole === r.id ? null : r.id)}>{openRole === r.id ? "Hide applications" : "Applications"}</button>
                       {(data.canOpen || r.status === "draft") && (
                         <button className={`${ghost} !text-red-700`} disabled={busy} onClick={() => {
-                          const live = mine.filter((a) => ["new", "reviewing", "interview", "offer"].includes(a.status)).length;
+                          const live = mine.filter((a) => !a.test && ["new", "reviewing", "interview", "offer"].includes(a.status)).length;
                           if (confirm(`Delete ${r.title}? It comes off /careers and out of the team hub for good, with its applications${live ? `; ${live} applicant${live === 1 ? " is" : "s are"} still in the running and will be told it was withdrawn` : ""}. Hired applicants and those who asked to be kept for future roles are kept.`)) run({ action: "deleteRole", id: r.id }, "Role deleted.");
                         }}>Delete</button>
                       )}
@@ -214,13 +215,19 @@ export default function NanaHrPage() {
                         <li key={a.id} id={`app-${a.id}`} tabIndex={-1} className="rounded-lg border border-rule p-4 text-sm">
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                              <p className="font-semibold text-ink">{a.name} <span className="font-normal text-slate">· {a.email}{a.phone ? ` · ${a.phone}` : ""}{a.city ? ` · ${a.city}` : ""}</span></p>
+                              <p className="font-semibold text-ink">{a.test && <span className="mr-2 rounded-full border border-crimson px-2 py-0.5 font-ui text-[11px] font-semibold text-crimson">Test</span>}{a.name} <span className="font-normal text-slate">· {a.email}{a.phone ? ` · ${a.phone}` : ""}{a.city ? ` · ${a.city}` : ""}</span></p>
                               <p className="text-xs text-slate">Applied {day(a.createdAt)} · {APP_STATUS_LABEL[a.status]}{a.futureRoles ? " · keep for future roles" : ""}</p>
                             </div>
                             <select className="rounded-lg border border-rule bg-card px-2 py-1 text-xs" value={a.status} disabled={busy} onChange={(e) => run({ action: "appStatus", id: a.id, status: e.target.value as AppStatus }, "Status saved.")} aria-label={`Status of ${a.name}'s application`}>
                               {(Object.keys(APP_STATUS_LABEL) as AppStatus[]).map((k) => <option key={k} value={k}>{APP_STATUS_LABEL[k]}</option>)}
                             </select>
                           </div>
+                          {a.test && (
+                            <p className="mt-2 rounded bg-paper p-2 text-xs text-slate">
+                              A test application from someone who reviews hiring: its bells go only to them, and it isn&apos;t counted with real applicants.{" "}
+                              <button className="text-crimson underline" disabled={busy} onClick={() => { if (confirm("Clear this test application? Its messages, interview bookings and onboarding drafts go with it.")) run({ action: "clearTest", id: a.id }, "Test application cleared."); }}>Clear test application</button>
+                            </p>
+                          )}
                           <p className="mt-2 whitespace-pre-wrap text-ink">{a.coverNote}</p>
                           {a.links.length > 0 && <p className="mt-2 text-xs">{a.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer" className="mr-3 text-crimson underline">{l}</a>)}</p>}
                           {a.summary ? (
