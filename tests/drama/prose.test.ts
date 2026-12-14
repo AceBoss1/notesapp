@@ -143,6 +143,26 @@ assert.equal(bedFor("Lagoon front, Akoka"), "water");
 assert.equal(bedFor("Her room", "Rain hammered the roof."), "rain");
 assert.deepEqual(cuesFor("A horn blared. Someone knocked. The camera flashed."), ["horn", "knock", "camera"]);
 assert.equal(moodOf("She cried alone."), "sad");
+// Owner, 14 Dec 2026: two whole series (50 and 70 episodes) laid out episode by episode. A second tag after a tagged quote was dropped,
+// and "Whatever Tola…", an episode title running into the next paragraph, and "Bankole-" made wrong speakers.
+{
+  const ep = `Episode 4: Damage Control
+
+Tobe Eze looked at the door. Tobe Eze sat down.
+
+Musa, in the doorway behind him, said, "Danny," very quietly, and then said nothing else.
+
+Whatever Tola had said, she had said it herself. Chief Bankole-Davies frowned.
+
+"Sit down," Chief Bankole-Davies said.`;
+  const p = parseProse(ep);
+  const all = p.episodes.flatMap((e) => e.scenes.flatMap((s) => [s.action, ...s.lines.flatMap((l) => [l.text, l.tag ?? ""])])).join(" ");
+  assert.ok(all.toLowerCase().includes("very quietly, and then said nothing else."), "a second tag with no quote after it stays as narration");
+  const names = p.characters.map((c) => c.name);
+  assert.ok(!names.some((n) => n.startsWith("Whatever")), `no "Whatever" speaker: ${names}`);
+  assert.ok(!names.some((n) => n.includes("Control")), `the episode title isn't part of a name: ${names}`);
+  assert.ok(names.includes("Chief Bankole-Davies") && !names.some((n) => n.endsWith("-")), `double-barrelled names stay whole: ${names}`);
+}
 
 // Pasting a full episode into an existing series' episode (the editor's "Paste full episode"): every scene replaces that
 // episode's scenes, new speakers join the cast, the series' own title and the episode's video stay, other episodes untouched.
