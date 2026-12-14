@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.231.2",
+    bump: "patch",
+    date: "2026-12-14",
+    changes: [
+      { kind: "fixed", text: "NotesDrama keeps a few words that a long pasted story could lose after a speech (like \"very quietly, and then said nothing else\"), and names who speaks more reliably: words like \"Whatever\" or an episode's title no longer become part of a character's name, and double-barrelled names like Bankole-Davies stay whole." },
+    ],
+  },
+  {
     version: "v0.231.1",
     bump: "patch",
     date: "2026-12-14",

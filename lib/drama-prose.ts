@@ -29,7 +29,11 @@ const STOP = new Set(("The A An He She It They We I You His Her Its Their Our My
   "Up Down Somewhere Somebody Someone Nobody Everybody Everyone Families Photographers Only Even Still Just Also Then Of Out Over Under Behind Above " +
   "What Who Why How Where Which Whose Something Nothing Anything Everything Most Some Many Few All Both Half Same Other Another Again Later Soon " +
   "Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December " +
-  "Mummy Mama Daddy Papa Ma Sir Madam Brother Sister Aunty Uncle God Lord Okay Oya Abeg Ehn Hm Ah Oh Wallahi Chief Mrs Mr Miss Dr Baba Iya Alhaji").split(" "));
+  "Mummy Mama Daddy Papa Ma Sir Madam Brother Sister Aunty Uncle God Lord Okay Oya Abeg Ehn Hm Ah Oh Wallahi Chief Mrs Mr Miss Dr Baba Iya Alhaji " +
+  // Owner, 14 Dec 2026, two full series: "Whatever Tola had said", "Because Musa…", "Afterwards Kene…" made speakers out of these.
+  "Whatever Whoever Whenever Wherever However Because Instead Afterwards Beside Below Let Tell Talk Perhaps Whether Never Tonight Today Tomorrow " +
+  "Yesterday Don't I'm I'll I'd I've It's It'll Eleven Twelve Thirteen Fifteen Eighteen Twenty Thirty Forty Fifty Sixty Hundred Thousand").split(" "));
+const isStop = (t: string) => STOP.has(t) || (t.length > 1 && t === t.toUpperCase() && STOP.has(t[0] + t.slice(1).toLowerCase()));
 const TITLES = /^(?:Mama|Mummy|Mrs|Mr|Miss|Ms|Chief|Aunty|Auntie|Uncle|Dr|Baba|Iya|Alhaji|Alhaja|Madam|Pastor|Prof|Professor|Grandma|Grandpa|Mallam)$/;
 const FEMALE_TITLES = /^(?:Mama|Mummy|Mrs|Miss|Ms|Aunty|Auntie|Iya|Alhaja|Madam|Grandma)$/;
 const MALE_TITLES = /^(?:Mr|Uncle|Baba|Alhaji|Chief|Grandpa|Mallam)$/;
@@ -37,8 +41,10 @@ const OLD_TITLES = /^(?:Mama|Mummy|Mrs|Chief|Baba|Iya|Alhaji|Alhaja|Grandma|Gran
 const ROLE_NOUNS = "conductor|photographer|woman|man|girl|boy|driver|nurse|dean|landlord|voice|stranger|guard|officer|policeman|teacher|pastor|doctor|cashier|trader|seller|lady|child|old woman|old man|market woman|bus driver";
 const FEMALE_NOUN = /\b(?:woman|girl|lady|mother|mum|mummy|sister|aunt|aunty|grandmother|wife|daughter|nurse)\b/i;
 const MALE_NOUN = /\b(?:man|boy|father|dad|brother|uncle|grandfather|husband|son|policeman)\b/i;
-const NAME = "(?:[A-Z][\\p{Ll}\\p{M}'’-]+|[A-Z]{2,})"; // one capitalised word (letters with marks, like Ọmọ, allowed)
-const NAME_SEQ = `${NAME}(?:\\s+${NAME}){0,2}`;
+// One capitalised word (letters with marks, like Ọmọ, allowed), double-barrelled ones whole ("Bankole-Davies").
+const NAME = "(?:[A-Z][\\p{Ll}\\p{M}'’]+(?:-\\p{L}[\\p{Ll}\\p{M}'’]*)*|[A-Z]{2,})";
+// Up to three of them, on one line: an episode title ("Episode 4: Damage Control") never runs into the name that starts the next paragraph.
+const NAME_SEQ = `${NAME}(?:[ \\t]+${NAME}){0,2}`;
 
 // Curly quotes become plain ones; an apostrophe inside a word stays an apostrophe.
 const norm = (s: string) => s.replace(/[“”„‟«»]/g, "\"").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
@@ -138,9 +144,9 @@ export function findCast(text: string): Cast {
 }
 function cleanName(raw: string): string {
   const toks = words(raw.replace(/['’]s$/, ""));
-  while (toks.length && STOP.has(toks[0]) && !(TITLES.test(toks[0]) && toks.length > 1)) toks.shift();
+  while (toks.length && isStop(toks[0]) && !(TITLES.test(toks[0]) && toks.length > 1)) toks.shift();
   if (!toks.length || toks.some((t) => /['’]s$/.test(t))) return "";
-  if (toks.length === 1 && (STOP.has(toks[0]) || TITLES.test(toks[0]))) return "";
+  if (toks.length === 1 && (isStop(toks[0]) || TITLES.test(toks[0]))) return "";
   return toks.join(" ");
 }
 const NOT_VERB = new Set("of and or the a an to in on at for with from by as into onto than that which who whose when where while if but so its their his her our my your this these those".split(" "));
@@ -331,7 +337,10 @@ export function parseProse(text: string): { title: string; logline: string; epis
         // A speech tag: kept with the quote it belongs to (the one before it, else the next).
         const tag = s.text.replace(/^[,\s]+/, "");
         if (lines.length && lines[lines.length - 1].who === who && !lines[lines.length - 1].tag) lines[lines.length - 1].tag = tag;
-        else pendingTag = tag;
+        else if (segs[i + 1]?.say) pendingTag = tag;
+        // A second tag after a tagged quote, with no quote after it ('…said, "Danny," very quietly, and then said nothing else.'):
+        // it's narration, not a tag waiting for a quote that never comes (it used to be dropped).
+        else for (const piece of chunks(tag.replace(/^[a-z]/, (c) => c.toUpperCase()), LINE_MAX)) lines.push({ who: "", text: piece });
       } else {
         let rest = s.text.replace(/^[,\s]+/, "");
         // "Tolu said. She set the basket down.": the tag goes on the line, the rest is narration.
@@ -340,6 +349,8 @@ export function parseProse(text: string): { title: string; logline: string; epis
         for (const piece of chunks(rest.replace(/^[a-z]/, (c) => c.toUpperCase()), LINE_MAX)) lines.push({ who: "", text: piece });
       }
     });
+    // Never drop a tag that found no quote: it stays as narration.
+    if (pendingTag) lines.push({ who: "", text: pendingTag.replace(/^[a-z]/, (c) => c.toUpperCase()) });
     if (who) { spoke.push(who); mention(who); }
     prevSaid = true;
     addLines(lines);
