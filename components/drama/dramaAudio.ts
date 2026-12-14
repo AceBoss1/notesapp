@@ -5,6 +5,7 @@
 import { bedFor, cuesFor, moodOf, pickVoice, rankVoices, type Bed, type Cue, type DeviceVoice, type Spoken } from "@/lib/drama-voice";
 
 type Ranked = ReturnType<typeof rankVoices>;
+const MUSIC_LOW = 0.14, MUSIC_UNDER_VOICE = 0.07; // background music level, and while a voice speaks
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 // Long text is read a sentence or two at a time: some browsers stop a single long utterance part way.
 export function pieces(text: string, max = 220): string[] {
@@ -29,6 +30,8 @@ export class DramaAudio {
   private ranked: Ranked = { male: [], female: [], any: [] };
   private device: SpeechSynthesisVoice[] = [];
   private run = 0; // bumped on stop, so old callbacks do nothing
+  // The creator's background music: our own song file, the chosen part looped softly under the voices (lib/drama.ts DramaMusic).
+  private music: { el: HTMLAudioElement; gain: GainNode | null; from: number; to: number; key: string } | null = null;
   readonly speaks = typeof window !== "undefined" && "speechSynthesis" in window;
 
   /** Call from the tap that turns Listen on. */
@@ -61,22 +64,56 @@ export class DramaAudio {
     }
   }
 
+  /** Call from the same tap as start(): phones only let a song play that a tap started. */
+  setMusic(m: { src: string; from: number; to: number } | null) {
+    const key = m ? `${m.src}#${m.from}-${m.to}` : "";
+    if (this.music?.key === key) { this.resumeMusic(); return; }
+    if (this.music) { this.music.el.pause(); this.music.el.src = ""; this.music.gain?.disconnect(); this.music = null; }
+    if (!m) return;
+    const el = new Audio(m.src);
+    el.preload = "auto";
+    el.loop = false;
+    let gain: GainNode | null = null;
+    if (this.ctx && this.master) {
+      try { gain = this.gain(MUSIC_LOW); this.ctx.createMediaElementSource(el).connect(gain).connect(this.master); } catch { gain = null; }
+    }
+    if (!gain) el.volume = MUSIC_LOW; // no Web Audio: the element's own volume (ignored on iPhones, which then play it at full)
+    el.addEventListener("timeupdate", () => { if (el.currentTime >= m.to - 0.15 || el.currentTime < m.from - 1) el.currentTime = m.from; });
+    el.addEventListener("ended", () => { el.currentTime = m.from; void el.play().catch(() => {}); });
+    el.currentTime = m.from;
+    this.music = { el, gain, from: m.from, to: m.to, key };
+    void el.play().catch(() => {});
+  }
+  private resumeMusic() { if (this.music?.el.paused) void this.music.el.play().catch(() => {}); }
+  private duck(on: boolean) {
+    const g = this.music?.gain;
+    if (!g || !this.ctx) return;
+    g.gain.setTargetAtTime(on ? MUSIC_UNDER_VOICE : MUSIC_LOW, this.ctx.currentTime, 0.4);
+  }
+
   /** Reads one panel and plays its sounds; `onLine` gets each part's line number as it starts; `onEnd` once all is read. */
   play(parts: Spoken[], scene: { setting?: string; action?: string; sound?: string }, onLine: (line: number | null) => void, onEnd: () => void) {
     this.stopSpeech();
+    this.resumeMusic();
     const run = ++this.run;
     const all = `${scene.action ?? ""} ${parts.map((p) => p.text).join(" ")}`;
     const bed = scene.sound === "none" ? null : (scene.sound as Bed | undefined) || bedFor(scene.setting ?? "", scene.action ?? "");
     this.setBed(bed);
     this.setPad(moodOf(all));
-    cuesFor(scene.action ?? "").slice(0, 3).forEach((c, i) => this.later(() => this.cue(c), 400 + i * 1600));
-    if (!this.speaks || !parts.length) { this.later(() => run === this.run && onEnd(), 4000); return; }
+    if (!this.speaks || !parts.length) {
+      cuesFor(scene.action ?? "").slice(0, 3).forEach((c, i) => this.later(() => this.cue(c), 400 + i * 1600));
+      this.later(() => run === this.run && onEnd(), 4000); return;
+    }
     const queue = parts.flatMap((p) => pieces(p.text).map((t, k, a) => ({ t, p, last: k === a.length - 1, first: k === 0 })));
+    // Each one-off sound plays as the sentence that calls for it starts (at most 4 a panel, each once).
+    const heard = new Set<Cue>();
+    const cuesAt = queue.map(({ t }) => cuesFor(t).filter((c) => !heard.has(c) && heard.size < 4 && (heard.add(c), true)));
     const next = (i: number) => {
       if (run !== this.run) return;
-      if (i >= queue.length) { onLine(null); onEnd(); return; }
+      if (i >= queue.length) { this.duck(false); onLine(null); onEnd(); return; }
       const { t, p, last, first } = queue[i];
       if (first) onLine(p.line ?? null);
+      cuesAt[i].forEach((c, k) => this.later(() => run === this.run && this.cue(c), 150 + k * 900));
       const u = new SpeechSynthesisUtterance(t);
       const { voice, pitchShift } = pickVoice(p.plan, this.ranked);
       const dv = voice && this.device.find((v) => v.name === voice.name);
@@ -88,6 +125,7 @@ export class DramaAudio {
       u.volume = p.plan.volume;
       let done = false;
       const go = () => { if (done) return; done = true; this.later(() => next(i + 1), last ? p.plan.pauseAfterMs : 60); };
+      u.onstart = () => this.duck(true);
       u.onend = go;
       u.onerror = go;
       // If a browser never says it finished, carry on after a generous guess.
@@ -109,6 +147,7 @@ export class DramaAudio {
     this.stopSpeech();
     this.setBed(null);
     this.setPad(null);
+    this.music?.el.pause();
   }
   /** Quiet for a video panel: the video has its own sound. */
   hush() { this.stop(); }
@@ -202,7 +241,8 @@ export class DramaAudio {
       out.gain.exponentialRampToValueAtTime(peak * vol, t + at + 0.01);
       out.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
     };
-    const osc = (type: OscillatorType, f: number, at: number, dur: number, into: AudioNode = out) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(into); o.start(t + at); o.stop(t + at + dur); return o; };
+    const osc = (type: OscillatorType, f: number, at: number, dur: number, into: AudioNode = out) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t + at); o.connect(into); o.start(t + at); o.stop(t + at + dur); return o; };
+    const later = (f: () => void, ms: number) => this.later(f, ms);
     const burst = (type: BiquadFilterType, f: number, at: number, dur: number) => { const s = this.src(false); s.connect(this.filter(type, f, 1)).connect(out); s.start(t + at, Math.random()); s.stop(t + at + dur); };
     if (c === "horn") { const lp = this.filter("lowpass", 1400); lp.connect(out); osc("square", 392, 0, 0.45, lp); osc("square", 494, 0, 0.45, lp); env(0.06, 0, 0.45); }
     if (c === "engine") { const lp = this.filter("lowpass", 300); lp.connect(out); const o = osc("sawtooth", 55, 0, 1.6, lp); o.frequency.linearRampToValueAtTime(110, t + 1.2); env(0.12, 0, 1.6); }
@@ -210,10 +250,50 @@ export class DramaAudio {
     if (c === "phone") { [0, 0.5].forEach((at) => { osc("square", 170, at, 0.35); out.gain.setValueAtTime(0.04 * vol, t + at); out.gain.setValueAtTime(0.0001, t + at + 0.35); }); }
     if (c === "camera") { burst("highpass", 3000, 0, 0.03); burst("bandpass", 1500, 0.09, 0.05); out.gain.setValueAtTime(0.25 * vol, t); out.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); }
     if (c === "applause") { for (let k = 0; k < 40; k++) burst("bandpass", 1500 + Math.random() * 1500, Math.random() * 2.5, 0.04); out.gain.setValueAtTime(0.12 * vol, t); out.gain.setValueAtTime(0.12 * vol, t + 2.2); out.gain.exponentialRampToValueAtTime(0.0001, t + 3); }
-    if (c === "door") { burst("lowpass", 160, 0, 0.25); env(0.4, 0, 0.3); }
+    if (c === "door") { burst("lowpass", 160, 0, 0.25); burst("bandpass", 90, 0.02, 0.3); env(0.45, 0, 0.35); }
     if (c === "bell") { osc("sine", 880, 0, 1.8); osc("sine", 1320, 0, 1.2); env(0.06, 0, 1.8); }
     if (c === "thunder") { burst("lowpass", 120, 0, 3); env(0.5, 0, 3); }
-    setTimeout(() => out.disconnect(), 4000);
+    if (c === "lightning") { burst("highpass", 2500, 0, 0.12); burst("bandpass", 900, 0.05, 0.25); out.gain.setValueAtTime(0.5 * vol, t); out.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); later(() => this.cue("thunder", vol * 0.8), 700); }
+    if (c === "bike") {
+      // An okada going past: a buzzing two-stroke that rises and falls, louder in the middle.
+      const lp = this.filter("lowpass", 900); lp.connect(out);
+      const o = osc("sawtooth", 90, 0, 2.6, lp); o.frequency.linearRampToValueAtTime(150, t + 1.1); o.frequency.linearRampToValueAtTime(95, t + 2.6);
+      const o2 = osc("square", 45, 0, 2.6, lp); o2.frequency.linearRampToValueAtTime(75, t + 1.1); o2.frequency.linearRampToValueAtTime(48, t + 2.6);
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.09 * vol, t + 1.1); out.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    }
+    if (c === "driveoff") {
+      // A car revving and pulling away: the engine climbs while it fades into the distance.
+      const lp = this.filter("lowpass", 400); lp.connect(out); lp.frequency.setValueAtTime(400, t); lp.frequency.linearRampToValueAtTime(180, t + 3.2);
+      const o = osc("sawtooth", 50, 0, 3.4, lp); o.frequency.linearRampToValueAtTime(130, t + 1.4); o.frequency.linearRampToValueAtTime(95, t + 1.6); o.frequency.linearRampToValueAtTime(150, t + 3.2);
+      burst("lowpass", 300, 0, 0.6);
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.14 * vol, t + 0.4); out.gain.exponentialRampToValueAtTime(0.0001, t + 3.4);
+    }
+    if (c === "park") {
+      // A car rolling to a stop: the engine winds down, tyres on gravel, then the engine goes off.
+      const lp = this.filter("lowpass", 260); lp.connect(out);
+      const o = osc("sawtooth", 90, 0, 2.2, lp); o.frequency.linearRampToValueAtTime(42, t + 2.1);
+      burst("bandpass", 700, 0.3, 1.2);
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.12 * vol, t + 0.2); out.gain.setValueAtTime(0.12 * vol, t + 1.6); out.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+      later(() => this.cue("door", vol * 0.6), 2600);
+    }
+    if (c === "plane") {
+      // A jet taking off: a roar that swells and climbs over several seconds, then fades as it goes up.
+      const hp = this.filter("bandpass", 400, 0.5); hp.connect(out); hp.frequency.setValueAtTime(400, t); hp.frequency.linearRampToValueAtTime(2200, t + 5);
+      const s = this.src(false); s.connect(hp); s.start(t, Math.random()); s.stop(t + 7);
+      const lp = this.filter("lowpass", 600); lp.connect(out); const o = osc("sawtooth", 160, 0, 7, lp); o.frequency.linearRampToValueAtTime(420, t + 6);
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.25 * vol, t + 3.5); out.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+    }
+    if (c === "gate") {
+      // A metal gate: a short creak, then the clang of iron on iron.
+      const bp = this.filter("bandpass", 600, 8); bp.connect(out);
+      const o = osc("sawtooth", 300, 0, 0.7, bp); o.frequency.linearRampToValueAtTime(520, t + 0.35); o.frequency.linearRampToValueAtTime(380, t + 0.7);
+      [523, 1187, 1879, 2601].forEach((f) => osc("sine", f, 0.8, 1.6));
+      burst("highpass", 1500, 0.8, 0.05);
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.05 * vol, t + 0.2); out.gain.setValueAtTime(0.05 * vol, t + 0.7);
+      out.gain.setValueAtTime(0.18 * vol, t + 0.8); out.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    }
+    if (c === "footsteps") { [0, 0.45, 0.9, 1.35, 1.8].forEach((at) => { burst("lowpass", 350, at, 0.07); out.gain.setValueAtTime(0.2 * vol, t + at); out.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.12); }); }
+    setTimeout(() => out.disconnect(), 8000);
   }
 }
 export type { DeviceVoice };

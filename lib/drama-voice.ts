@@ -138,7 +138,10 @@ export function pickVoice(plan: VoicePlan, ranked: ReturnType<typeof rankVoices>
 // A bed that plays under the whole scene (the place), and short sounds the action calls for. Made in the browser (Web Audio), no files.
 export const BEDS = ["street", "crowd", "water", "rain", "night", "room", "bus"] as const;
 export type Bed = (typeof BEDS)[number];
-export const CUES = ["horn", "engine", "knock", "phone", "camera", "applause", "door", "bell", "thunder"] as const;
+// One-off sounds the story calls for, found in the words themselves and played as that sentence is read (owner, 14 Dec 2026: "bike
+// sound, car drive off or car parking, plane take off, door closing, gate closing, lightning, thunder, clapping/applause, etc, that can be
+// inserted where needed automatically"). All made in the browser (components/drama/dramaAudio.ts): no files, nothing to pay for.
+export const CUES = ["horn", "engine", "bike", "driveoff", "park", "plane", "knock", "phone", "camera", "applause", "door", "gate", "bell", "lightning", "thunder", "footsteps"] as const;
 export type Cue = (typeof CUES)[number];
 export const SOUNDS = [...BEDS, "none"] as const; // what the creator can pick by hand (DramaScene.sound)
 export function bedFor(setting: string, action = ""): Bed | null {
@@ -152,17 +155,30 @@ export function bedFor(setting: string, action = ""): Bed | null {
   if (/room|parlou?r|kitchen|flat\b|house|office|bedroom|hostel|ward|clinic|shop|stall/.test(t)) return "room";
   return null;
 }
+export const CUE_LABEL: Record<Cue, string> = {
+  horn: "car horn", engine: "engine", bike: "motorbike", driveoff: "car driving off", park: "car parking", plane: "plane taking off",
+  knock: "knock", phone: "phone", camera: "camera", applause: "applause", door: "door", gate: "gate", bell: "bell", lightning: "lightning",
+  thunder: "thunder", footsteps: "footsteps",
+};
 export function cuesFor(text: string): Cue[] {
   const t = text.toLowerCase(), out: Cue[] = [];
+  const car = /\b(?:car|cab|taxi|jeep|suv|bus|danfo|vehicle|truck|lorry|motor|benz|camry|corolla)\b/.test(t);
   if (/\bhorn|honk|hoot/.test(t)) out.push("horn");
-  if (/engine|motorcycle|revv|bajaj|okada|keke/.test(t)) out.push("engine");
+  if (/\b(?:drove|drives?|driving|sped|zoomed|tore|pulled|roared)\s+(?:off|away|out)\b|\bdrive off\b/.test(t)) out.push("driveoff");
+  else if (/\b(?:parked|parks|parking)\b|\bpulled (?:up|over|in)\b|\b(?:engine|car)\b[^.!?]*\b(?:died|went quiet|switched off|turned off)\b|\b(?:switched|turned) off the (?:engine|car)\b|came to a (?:stop|halt)/.test(t) && (car || /\bengine\b|\bparked\b/.test(t))) out.push("park");
+  if (/\b(?:okada|motorbike|motorcycle|bike|scooter|power bike)\b/.test(t)) out.push("bike");
+  else if (/engine|revv|bajaj|keke|generator/.test(t) && !out.includes("driveoff") && !out.includes("park")) out.push("engine");
+  if (/\b(?:plane|aeroplane|airplane|aircraft|jet|flight)\b[^.!?]*\b(?:took off|takes off|taking off|lifted|roared|climbed)\b|\b(?:took off|takes off|taking off)\b[^.!?]*\b(?:runway|airport)\b|\bthe (?:plane|aeroplane|airplane|aircraft)\b/.test(t)) out.push("plane");
   if (/knock/.test(t)) out.push("knock");
   if (/phone (?:rang|buzz|vibrat)|buzzed|ringtone|ringing/.test(t)) out.push("phone");
   if (/camera|flash|photograph|shutter|snap/.test(t)) out.push("camera");
   if (/applau|clapp|cheer|ovation/.test(t)) out.push("applause");
-  if (/\bdoor\b.*(?:open|shut|slam|close)|slammed/.test(t)) out.push("door");
+  if (/\bgate\b[^.!?]*\b(?:open|shut|slam|close|creak|clang|swung|rattl)|\b(?:opened|shut|slammed|closed|pushed|swung)\b[^.!?]*\bgate\b/.test(t)) out.push("gate");
+  if (/\bdoor\b[^.!?]*\b(?:open|shut|slam|close|creak|bang)|\b(?:opened|shut|slammed|closed|banged)\b[^.!?]*\bdoor\b/.test(t)) out.push("door");
   if (/\bbell\b/.test(t)) out.push("bell");
-  if (/thunder|lightning/.test(t)) out.push("thunder");
+  if (/lightning|\bflash of light/.test(t)) out.push("lightning");
+  if (/thunder/.test(t)) out.push("thunder");
+  if (/footsteps|footfall|heels clicked|stomped|marched|tiptoed/.test(t)) out.push("footsteps");
   return out;
 }
 // The mood of a panel, for the soft music under it: a minor chord for sad or tense moments, major for the rest.

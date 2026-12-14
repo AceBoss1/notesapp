@@ -17,6 +17,9 @@ export const CHANGELOG: Release[] = [
     changes: [
       { kind: "added", text: "NotesDrama: every episode in the series editor has a Paste full episode box. Paste the episode as you wrote it, story or script, and every scene is laid out word for word in that episode, with new speakers added to your characters. Press Save to keep it." },
       { kind: "added", text: "NotesDrama: each episode shows a scene breakdown with where each scene happens, who speaks and about how long it takes to listen to. Move a scene up, down or to another number, jump to it to edit it, or add a new scene after any scene." },
+      { kind: "added", text: "NotesDrama sound effects where the story calls for them: a motorbike, a car driving off or parking, a plane taking off, a door or gate closing, lightning and thunder, applause, footsteps and more, each played as the sentence that mentions it is read." },
+      { kind: "added", text: "NotesDrama background music: pick a song from NotesApp Sounds (Highlife Beats 1 and 2 to start) and the part of it that loops softly under the voices. The song and its artist are credited at the end of the series, and listens count towards the artist's plays and royalty." },
+      { kind: "added", text: "Artists on NotesApp Sounds can let NotesDrama writers use their songs as background music, with a tick on the song in Your sounds." },
     ],
   },
   {

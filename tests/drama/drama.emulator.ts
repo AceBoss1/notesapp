@@ -82,6 +82,20 @@ async function main() {
   assert.equal(own.series.nanaRuleAcceptedAt, undefined);
   await rejects(develop(db, "u_w", own.series.id, "full"), /story rule/);
 
+  // ── Background music (owner, 14 Dec 2026) ──
+  // A song offered for NotesDrama is kept with its title, artist and file from NotesApp Sounds (not the page's); a song not offered
+  // is refused; a part outside the song is pulled inside it; music: null takes it off.
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL ??= "https://media.example";
+  let ms = await saveSeries(db, "u_w", own.series.id, { ...own.series, music: { song: "highlife-beats-1", from: 10, to: 500, title: "Fake", src: "https://evil.example/x.mp3" } });
+  assert.deepEqual(ms.music, { song: "highlife-beats-1", from: 10, to: 96, title: "Highlife Beats 1", artist: "Emmanuel Adams", by: "emmanuel", src: "/songs/highlife-beats-1.mp3", length: 96 });
+  assert.equal((await db.doc(`dramaSeries/${own.series.id}`).get()).data()!.music.title, "Highlife Beats 1");
+  ms = await saveSeries(db, "u_w", own.series.id, { ...ms, music: { song: "leave-am", from: 0, to: 30 } });
+  assert.equal(ms.music, undefined, "a song with a voice that isn't offered for NotesDrama is refused");
+  ms = await saveSeries(db, "u_w", own.series.id, { ...ms, music: { song: "highlife-beats-2", from: 0, to: 20 } });
+  assert.equal(ms.music?.song, "highlife-beats-2");
+  ms = await saveSeries(db, "u_w", own.series.id, { ...ms, music: null });
+  assert.equal(ms.music, undefined); assert.equal((await db.doc(`dramaSeries/${own.series.id}`).get()).data()!.music, undefined);
+
   // ── Progress and analytics (owner, 3 Dec 2026) ──
   // Progress: started and finished episodes, once each; locked episodes refused; the creator's own watching never counts.
   await countView(db, "s1", now); await countView(db, "s1", now);

@@ -2,10 +2,10 @@
 import Link from "@/components/IntentLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDramaHref } from "./links";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
 import { SOUNDS, panelScript, readSeconds } from "@/lib/drama-voice";
 
@@ -37,6 +37,15 @@ export default function DramaEditor({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [paste, setPaste] = useState<{ ep: number; text: string } | null>(null); // "Paste full episode" box
   const [breakdown, setBreakdown] = useState<number | null>(null); // which episode's scene breakdown is open
+  const preview = useRef<HTMLAudioElement | null>(null); // "Play this part" of the background music
+  const [previewing, setPreviewing] = useState(false);
+  useEffect(() => () => { preview.current?.pause(); }, []);
+  // Songs offered as background music (NotesApp Sounds: our instrumentals and artists' songs they opted in).
+  type MusicOption = { id: string; title: string; artist: string; by: string; src: string; length: number };
+  const [songs, setSongs] = useState<MusicOption[]>([]);
+  useEffect(() => {
+    fetch("/api/drama?music=1").then((r) => (r.ok ? r.json() : { songs: [] })).then((j: { songs?: MusicOption[] }) => setSongs(j.songs ?? [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}&edit=1`)
@@ -105,6 +114,19 @@ export default function DramaEditor({ id }: { id: string }) {
   const moveScene = (ep: number, from: number, to: number) => episode(ep, (x) => { x.scenes = moveItem(x.scenes, from, to); });
   const addSceneAt = (ep: number, at: number) => episode(ep, (x) => { x.scenes.splice(at, 0, { setting: "", action: "", lines: [] }); });
   const goToScene = (ep: number, sc: number) => document.getElementById(`scene-${ep}-${sc}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n) % 60).padStart(2, "0")}`;
+  const stopPreview = () => { preview.current?.pause(); setPreviewing(false); };
+  const playPreview = () => {
+    const m = s.music, src = m?.src ?? songs.find((o) => o.id === m?.song)?.src;
+    if (!m || !src) return;
+    preview.current?.pause();
+    const el = new Audio(src);
+    el.volume = 0.6; el.currentTime = m.from;
+    el.addEventListener("timeupdate", () => { if (el.currentTime >= m.to - 0.15) el.currentTime = m.from; });
+    preview.current = el; setPreviewing(true);
+    void el.play().catch(() => setPreviewing(false));
+  };
+  const setMusic = (v: unknown) => { stopPreview(); edit((x) => ({ ...x, music: cleanMusic(v) })); };
   const layOut = (ep: number) => {
     if (!paste) return;
     const had = s.episodes[ep]?.scenes.length ?? 0;
@@ -224,6 +246,34 @@ export default function DramaEditor({ id }: { id: string }) {
           ))}
           {(s.sayings?.length ?? 0) < 60 && <button className={small} onClick={() => edit((x) => { (x.sayings ??= []).push({ word: "", say: "" }); return x; })}>+ Word</button>}
         </div>
+      </section>
+
+      <section>
+        <h2 className="font-semibold text-white">Background music</h2>
+        <p className="text-xs text-white/50">Soft music that loops under the voices in Listen mode. Pick a song from NotesApp Sounds and the part of it that plays. The song is credited at the end of your series, and its artist gets their share.</p>
+        <select className={`${input} mt-3`} value={s.music?.song ?? ""} onChange={(e) => {
+          const o = songs.find((x) => x.id === e.target.value);
+          setMusic(o ? { song: o.id, from: 0, to: o.length, title: o.title, artist: o.artist, by: o.by, src: o.src, length: o.length } : null);
+        }}>
+          <option value="">No music</option>
+          {s.music && !songs.some((o) => o.id === s.music!.song) && <option value={s.music.song}>{s.music.title ?? s.music.song}</option>}
+          {songs.map((o) => <option key={o.id} value={o.id}>{o.title} · {o.artist} ({mmss(o.length)})</option>)}
+        </select>
+        {s.music && (() => {
+          const m = s.music, len = m.length ?? songs.find((o) => o.id === m.song)?.length ?? Math.max(m.to, 60);
+          return (
+            <div className="mt-3 space-y-2 rounded-2xl border border-white/10 p-3 text-sm text-white/70">
+              <label className="block">Starts at {mmss(m.from)}
+                <input type="range" className="block w-full" min={0} max={len} step={1} value={m.from} onChange={(e) => setMusic({ ...m, from: Number(e.target.value), to: Math.max(m.to, Number(e.target.value) + 5) })} />
+              </label>
+              <label className="block">Ends at {mmss(m.to)}
+                <input type="range" className="block w-full" min={0} max={len} step={1} value={m.to} onChange={(e) => setMusic({ ...m, to: Number(e.target.value), from: Math.min(m.from, Number(e.target.value) - 5) })} />
+              </label>
+              <p className="text-xs text-white/50">This part ({mmss(m.to - m.from)}) plays again and again, quietly, under every scene.</p>
+              <button className={small} onClick={() => (previewing ? stopPreview() : playPreview())}>{previewing ? "Stop" : "Play this part"}</button>
+            </div>
+          );
+        })()}
       </section>
 
       {s.episodes.map((ep, i) => (

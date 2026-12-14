@@ -201,6 +201,32 @@ a scene is read, then on to the next scene.
 - **Studio voices later:** ElevenLabs could replace the device voices line by line behind the same choices (stored audio per line, made
   once by the creator). Not turned on: it costs money per character read (see the owner steps).
 
+
+### Sound effects where the story calls for them (owner, 14 Dec 2026)
+
+"One-off-effects like bike sound, car drive off or car parking, plane take off, door closing, gate closing, lightning, thunder,
+clapping/applause, etc, that can be inserted where needed automatically": `cuesFor` (`lib/drama-voice.ts`) reads each sentence as it is
+spoken and the player (`components/drama/dramaAudio.ts`) plays the sound at that sentence: car horn, engine, motorbike, car driving
+off, car parking (then its door), plane taking off, knock, phone, camera, applause, door, gate (creak and clang), bell, lightning (then
+thunder), thunder and footsteps. At most four a panel, each once. All made with Web Audio in the browser: no files, nothing to pay for.
+
+### Background music (owner, 14 Dec 2026)
+
+"I have 2 African soundtracks on notesapp without voicing... can users be allowed to choose which part that plays on a loop with low
+volume"; "On credits page, credit music used. So artist gets share"; "Any future artist or producer can also list their own sound track
+or music and choose to make it available for notesdrama series".
+
+- **Which songs:** NotesApp Sounds songs with `drama` (lib/songs.ts): the house instrumentals Highlife Beats 1 and 2, and any approved
+  artist song whose artist ticks "Let NotesDrama writers use it as background music" in Your sounds (`setSongDrama`). The studio lists
+  them from `GET /api/drama?music=1` (`listDramaMusic`).
+- **The part that loops:** the writer picks a song in the editor's Background music, sets where the part starts and ends (at least 5
+  seconds) and can play it. `series.music` = `{ song, from, to }`; on save the server fills title, artist, @username, file and length
+  from the song (`resolveMusic`), so the page can't point it at another file. A song its artist stops offering stays on series that
+  already use it. Listen mode plays the part again and again, quietly, and quieter still while a voice speaks.
+- **Credit and the artist's share:** the cover and the end of the series ("Credits") name the song and its artist, linked to the song's
+  page. A member turning on Listen mode in a published series counts one play of the song a day (`countDramaPlay`, source `drama`,
+  "NotesDrama" in the artist's analytics), so it joins the monthly Sounds royalty split like plays on posts, moments, lives and Notes Life.
+
 ## Uploads in the studio (owner, 14 Dec 2026)
 
 The creator can upload their own **cover** and a **picture for any scene** (JPEG, PNG, WebP, AVIF or GIF up to 10 MB, made smaller in the

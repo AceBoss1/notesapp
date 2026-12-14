@@ -50,7 +50,14 @@ export type DramaCharacter = { name: string; role: string; look: string; voice?:
 // How to say a word the voice gets wrong: "Nneka" → "N-neh-kah". The creator's own list, on top of ours (lib/drama-voice.ts).
 export type DramaSaying = { word: string; say: string };
 export type DramaStatus = "draft" | "published";
-export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[]; sayings?: DramaSaying[] };
+// Background music under Listen mode (owner, 14 Dec 2026: "2 African soundtracks on notesapp without voicing... choose which part that
+// plays on a loop with low volume"; "Any future artist or producer can also list their own sound track"): a NotesApp Sounds song offered
+// for NotesDrama (Song.drama: our house instrumentals, or an artist's song they opted in), the part from `from` to `to` seconds, looped
+// softly under the voices. title, artist, by (the artist's @username), src and length are filled by the server from the song when the
+// series is saved (resolveMusic in lib/drama-server.ts), never taken from the page. null: the creator chose none.
+export type DramaMusic = { song: string; from: number; to: number; title?: string; artist?: string; by?: string; src?: string; length?: number };
+export const DRAMA_MUSIC_MIN_LOOP = 5; // seconds: a shorter loop sounds like a stuck record
+export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[]; sayings?: DramaSaying[]; music?: DramaMusic | null };
 export type DramaSeries = DramaStory & {
   id: string; ownerUid: string; ownerName: string; idea: string; assist: DramaAssist; status: DramaStatus; source: DramaSource;
   cover?: string; coverMine?: boolean; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
@@ -104,6 +111,7 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
       return { name: clean(o.name, L.name), role: clean(o.role, 120), look: clean(o.look, 240), ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
     }).filter((c) => c.name),
     ...(Array.isArray(r.sayings) ? { sayings: arr(r.sayings).slice(0, 60).map((x) => ({ word: clean(obj(x).word, 40), say: clean(obj(x).say, 80) })).filter((x) => x.word && x.say) } : fallback.sayings ? { sayings: fallback.sayings } : {}),
+    ...(() => { const m = "music" in r ? cleanMusic(r.music) : fallback.music ? cleanMusic(fallback.music) : null; return m ? { music: m } : {}; })(),
     episodes: arr(r.episodes).slice(0, L.episodes).map((e) => {
       const o = obj(e);
       return {
@@ -373,6 +381,23 @@ export function pasteEpisode<T extends DramaStory>(story: T, index: number, text
   const hook = [...parsed.episodes].reverse().find((e) => e.hook)?.hook ?? "";
   const episodes = story.episodes.map((e, i) => (i === index ? { ...e, title: first || e.title, hook: hook || e.hook, scenes } : e));
   return { story: { ...story, characters: parsed.characters, episodes }, scenes: scenes.length, added: Math.max(0, parsed.characters.length - story.characters.length) };
+}
+
+// A creator's background music, checked for shape: a song id and a part at least DRAMA_MUSIC_MIN_LOOP seconds long (inside the song
+// when its length is known). The server checks the song itself on save.
+export function cleanMusic(v: unknown): DramaMusic | null {
+  const o = obj(v);
+  const song = typeof o.song === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(o.song) ? o.song : "";
+  if (!song) return null;
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.round(x) : NaN);
+  const length = num(o.length) >= DRAMA_MUSIC_MIN_LOOP ? num(o.length) : undefined;
+  const top = length ?? 3600;
+  const from = Math.min(Math.max(0, num(o.from) || 0), top - DRAMA_MUSIC_MIN_LOOP);
+  const to = Math.min(top, Math.max(from + DRAMA_MUSIC_MIN_LOOP, Number.isNaN(num(o.to)) ? top : num(o.to)));
+  const src = typeof o.src === "string" && (/^\/songs\/[\w.-]+$/.test(o.src) || /^https:\/\/[^\s"'<>]+$/.test(o.src)) ? o.src : undefined;
+  const text = (x: unknown) => clean(x, 80) || undefined;
+  const by = typeof o.by === "string" && /^[\w.]{1,40}$/.test(o.by) ? o.by : undefined;
+  return { song, from, to, ...(text(o.title) ? { title: text(o.title) } : {}), ...(text(o.artist) ? { artist: text(o.artist) } : {}), ...(by ? { by } : {}), ...(src ? { src } : {}), ...(length ? { length } : {}) };
 }
 
 // Move one item of a list to another position (scene order in the editor); out-of-range moves change nothing.

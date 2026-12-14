@@ -6,7 +6,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import {
   applyAsArtist, computeSoundRoyalties, countLifePlay, countPlay, decideArtist, decideSong, finishSongUpload, findSong, listSongs, mySounds,
-  removeMySong, setPoolPercent, soundHead, startSongUpload, type SoundDeps,
+  countDramaPlay, listDramaMusic, removeMySong, setPoolPercent, setSongDrama, soundHead, startSongUpload, type SoundDeps,
 } from "../../lib/sounds-server";
 import { mediaWithSong, reactMediaPost, viewMediaPost } from "../../lib/media-server";
 import { SONGS, sniffSong } from "../../lib/songs";
@@ -99,6 +99,19 @@ async function main() {
   await decideSong(db, up.id, "approved", "", "admin");
   assert.equal((await findSong(db, up.id, deps))?.artist, "Ada Sings");
   assert.equal((await listSongs(db, deps)).length, 12);
+  // NotesDrama background music (owner, 14 Dec 2026): the house instrumentals are offered; an artist offers their own song (only theirs),
+  // and a member listening to a series that uses it counts one play a day, under NotesDrama.
+  assert.deepEqual((await listDramaMusic(db, deps)).map((x) => x.id), ["highlife-beats-1", "highlife-beats-2"]);
+  await rejects(setSongDrama(db, "u_someone", up.id, true), /wasn't found/);
+  assert.equal(await setSongDrama(db, "u_ada", up.id, true), true);
+  assert.ok((await listDramaMusic(db, deps)).some((x) => x.id === up.id && x.drama));
+  const earlier = new Date(now.getTime() - 40 * 86_400_000); // another month, so this month's royalty check below is unchanged
+  assert.equal(await countDramaPlay(db, "u_viewer", up.id, earlier), true);
+  assert.equal(await countDramaPlay(db, "u_viewer", up.id, earlier), false, "once a day per member");
+  assert.equal(await countDramaPlay(db, "u_viewer", "not-a-song", earlier), false);
+  assert.equal(Number((await db.doc(`songTotals/${up.id}`).get()).data()?.drama), 1);
+  assert.equal(await setSongDrama(db, "u_ada", up.id, false), false);
+  assert.ok(!(await listDramaMusic(db, deps)).some((x) => x.id === up.id));
   // A file that isn't audio is refused and removed.
   const bad = await startSongUpload(db, { uid: "u_ada", username: "ada" }, { title: "Bad", size: 20, contentType: "audio/mpeg", durationSec: 100, coverType: "image/png", coverSize: 4 }, deps, now);
   objects.set(`sounds/u_ada/${bad.id}.mp3`, Buffer.from("<html>not a song!!!!")); objects.set(`sounds/u_ada/${bad.id}-cover.png`, Buffer.alloc(4));

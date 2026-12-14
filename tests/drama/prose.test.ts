@@ -2,7 +2,7 @@
 // on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
-import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
+import { DRAMA_LIMITS, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
 import { bedFor, cuesFor, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
@@ -178,6 +178,24 @@ assert.equal(moodOf("She cried alone."), "sad");
   assert.equal(sum.lines, 4);
   assert.ok(sum.glimpse.endsWith("…") && sum.glimpse.length <= 108, sum.glimpse);
   assert.equal(sceneSummary({ setting: "", action: "", lines: [{ who: "A", text: "Hello" }] }).glimpse, "Hello");
+}
+
+// One-off sounds the words call for (owner, 14 Dec 2026), and background music's shape.
+{
+  assert.deepEqual(cuesFor("The car drove off into the night."), ["driveoff"]);
+  assert.deepEqual(cuesFor("He parked the car outside the gate."), ["park"]);
+  assert.deepEqual(cuesFor("An okada zoomed past them."), ["bike"]);
+  assert.deepEqual(cuesFor("The plane took off from the runway."), ["plane"]);
+  assert.deepEqual(cuesFor("Mama shut the gate behind her."), ["gate"]);
+  assert.deepEqual(cuesFor("Lightning split the sky, then thunder rolled."), ["lightning", "thunder"]);
+  assert.deepEqual(cuesFor("She slammed the door."), ["door"]);
+  assert.deepEqual(cuesFor("The hall burst into applause."), ["applause"]);
+  assert.deepEqual(cuesFor("He took off his shoes and sat down."), [], "taking off shoes is not a plane");
+  assert.deepEqual(cuesFor("They heard footsteps on the stairs."), ["footsteps"]);
+  assert.equal(cleanMusic(null), null); assert.equal(cleanMusic({ song: "../x" }), null);
+  assert.deepEqual(cleanMusic({ song: "highlife-beats-1", from: 90, to: 20, length: 96 }), { song: "highlife-beats-1", from: 90, to: 95, length: 96 });
+  assert.deepEqual(cleanMusic({ song: "a-song", from: -3, to: 2 }), { song: "a-song", from: 0, to: 5 });
+  assert.equal(cleanMusic({ song: "a-song", src: "javascript:alert(1)" })?.src, undefined);
 }
 
 console.log("DRAMA PROSE OK");
