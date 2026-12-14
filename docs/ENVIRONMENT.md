@@ -183,6 +183,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | no | Device notifications (web push) and call ringing: the public key. |
 | `VAPID_PRIVATE_KEY` | **yes** | Web push private key. |
 | `VAPID_SUBJECT` | no | mailto: address for web push. |
+| `NEXT_PUBLIC_FCM_VAPID_KEY` | no | Device notifications through Firebase Cloud Messaging (lib/fcm-server.ts): the Key pair under Firebase console → Project settings → Cloud Messaging → Web Push certificates (public, 87 characters). With it set, devices sign up through Firebase, pushes go out over the FCM HTTP v1 API with FIREBASE_SERVICE_ACCOUNT_KEY (nothing else to set), and devices already on the VAPID keys move over the next time they open #NotesApp. Unset: web push with the VAPID keys, as before. |
 | `CALL_PUSH_SECRET` | **yes** | Signs the answer and decline links in call notifications (falls back to the VAPID private key). |
 | `CLOUDFLARE_TURN_KEY_ID` | no | Cloudflare TURN relay for calls on strict networks. |
 | `CLOUDFLARE_TURN_API_TOKEN` | **yes** | Cloudflare TURN token. |

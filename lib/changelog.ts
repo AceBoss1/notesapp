@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.230.0",
+    version: "v0.231.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
@@ -20,6 +20,14 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "In Listen mode each scene's picture slowly zooms or pans while it is read, then the next scene follows by itself." },
       { kind: "added", text: "A see-through NotesDrama watermark across the middle of every drama, videos included." },
       { kind: "added", text: "Creators can upload their own cover, a picture or short clip for any scene, and delete any picture or video they uploaded. They can also set each character's voice and age, how to say tricky words, and each scene's sound." },
+    ],
+  },
+  {
+    version: "v0.230.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "changed", text: "Notifications on your phone and computer now go through Firebase Cloud Messaging, so they reach you faster and keep arriving as #NotesApp grows. Nothing to do: if notifications are on for a device, it moves over by itself the next time you open #NotesApp, and you still hear about the same things as before. On an iPhone or iPad, notifications work once #NotesApp is added to your Home Screen (Share → Add to Home Screen)." },
     ],
   },
   {

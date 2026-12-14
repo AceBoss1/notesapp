@@ -2,7 +2,7 @@
 
 Short drama series for phones, made with as much or as little help from Nana as the creator wants. Asked for by the owner on
 2 December 2026 ("our own version of YouTube shorts, more like drama shorts … hybrid input, AI can assist at any level"). This is the
-**scaffold** (v0.211.0): the story studio, the feed and the player. Listen mode (voices and sound) came in v0.230.0; translations come later.
+**scaffold** (v0.211.0): the story studio, the feed and the player. Listen mode (voices and sound) came in v0.231.0; translations come later.
 
 It **stands alone** like Notes Arcade and Notes Life (owner, 2 Dec 2026): `drama.naapp.tech` (and `drama.notesapp.name.ng`), its own
 header with no #NotesApp site chrome (`app/(drama)/layout.tsx`, `components/drama/DramaHeader.tsx`), and its own installable app

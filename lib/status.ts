@@ -8,6 +8,7 @@ import { paylonyConfigured, walletBalance } from "./paylony";
 import { cardtapReady } from "./cardtap-topup-server";
 import { cardtapHealth, type CardtapLast } from "./cardtap-topup";
 import { pushConfigured, pushProblem } from "./push-server";
+import { fcmConfigured, fcmProblem } from "./fcm-server";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { pingVercel, vercelConfigured } from "./domains";
 import { whogohostConfigured, wgCredits } from "./whogohost";
@@ -279,13 +280,14 @@ export async function checkServices(): Promise<ServiceStatus[]> {
           return st.state === "down" ? { ...st, state: "degraded" as ServiceState } : st;
         })()
   );
-  // Device notifications need the three VAPID settings; this only confirms they are present.
+  // Device notifications need the three VAPID settings or the Firebase Cloud Messaging key; this only confirms they are present.
+  const pushIssue = fcmProblem() ?? pushProblem();
   checks.push(
-    Promise.resolve(pushConfigured()
-      ? ({ id: "push", name: "Device notifications", description: "Notifications for new messages on phones and browsers", state: "operational" } as ServiceStatus)
-      : pushProblem()
-        // Set, but wrong: shown as down so it is noticed (the text says exactly what to fix; it never shows a key).
-        ? ({ id: "push", name: "Device notifications", description: `Settings need fixing: ${pushProblem()}`, state: "down" } as ServiceStatus)
+    Promise.resolve(pushIssue
+      // Set, but wrong: shown as down so it is noticed (the text says exactly what to fix; it never shows a key).
+      ? ({ id: "push", name: "Device notifications", description: `Settings need fixing: ${pushIssue}`, state: "down" } as ServiceStatus)
+      : fcmConfigured() || pushConfigured()
+        ? ({ id: "push", name: "Device notifications", description: `Notifications for new messages on phones and browsers${fcmConfigured() ? ", through Firebase Cloud Messaging" : ""}`, state: "operational" } as ServiceStatus)
         : notConfigured("push", "Device notifications", "Notifications for new messages on phones and browsers"))
   );
 
