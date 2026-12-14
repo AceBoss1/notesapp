@@ -30,7 +30,7 @@ import FeedCard from "@/components/feed/FeedCard";
 import { followsTopic, mergeNewestFirst, type Entry, type MixItem, type MixPage } from "@/lib/feed-mix";
 import { toMillis } from "@/lib/dates";
 
-// Journals (/journals): the feed (Moda redesign, October 2026). Since v0.224.0 it mixes every kind of post with the journals, newest
+// Journals (/journals): the feed (Moda redesign, October 2026). Since v0.227.0 it mixes every kind of post with the journals, newest
 // first (lib/feed-mix.ts: NotesDrama, ClockIt-Na, Media pictures, NotesCube, Notes Live, events, Notes Market, Notes Academy, a page at a
 // time from /api/public/feed). For you keeps posts on the reader's interests and places, and from people they follow (everything for
 // a reader with no interests yet); Following keeps the people they follow; Latest is everything; Top · 7d is the most read journals

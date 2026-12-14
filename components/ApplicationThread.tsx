@@ -11,8 +11,10 @@ import { INTERVIEW_MINUTES, INTERVIEW_NOTE_MAX, interviewWhen, maxInterviewers, 
 // the firm's name) or Nana-HR, never a team member's @username (SEND_AS_FOR). Opens on demand so a long list of applications stays light.
 // The #Nana-HR inboxes use it too, against their own routes (endpoint: /api/admin/hr-inbox, /api/jobs/hr-inbox take the same requests;
 // scope adds the firm to every request), and hear when a conversation is opened (which marks it read) or a reply goes out (onActivity).
-export function ApplicationThread({ kind, applicationId, startOpen = false, endpoint = "/api/applications/replies", scope, onActivity }: {
-  kind: AppKind; applicationId: string; startOpen?: boolean; endpoint?: string; scope?: { org: string }; onActivity?: () => void;
+// side "applicant" (Your job search): the person reads their own application as its applicant, even if they review hiring (a test
+// application, lib/careers.ts test).
+export function ApplicationThread({ kind, applicationId, startOpen = false, endpoint = "/api/applications/replies", scope, onActivity, side }: {
+  kind: AppKind; applicationId: string; startOpen?: boolean; endpoint?: string; scope?: { org: string }; onActivity?: () => void; side?: "applicant";
 }) {
   const [open, setOpen] = useState(startOpen);
   const [data, setData] = useState<{ replies: Reply[]; reviewer: boolean; org: string; username: string; interviews: Interview[] } | null>(null);
@@ -23,7 +25,8 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
   const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const q = `kind=${kind}&id=${encodeURIComponent(applicationId)}${scope ? `&org=${encodeURIComponent(scope.org)}` : ""}`;
+  const q = `kind=${kind}&id=${encodeURIComponent(applicationId)}${scope ? `&org=${encodeURIComponent(scope.org)}` : ""}${side ? `&side=${side}` : ""}`;
+  const sided = side ? { side } : {};
   useEffect(() => {
     if (!open || data) return;
     api<NonNullable<typeof data>>(`${endpoint}?${q}`).then((d) => { setData(d); onActivity?.(); }).catch((e) => setError(e instanceof Error ? e.message : "Couldn't load the messages."));
@@ -33,7 +36,7 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
     if (!text.trim() || busy || !data) return;
     setBusy(true); setError("");
     try {
-      const r = await api<{ reply: Reply }>(endpoint, { body: { action: "send", kind, id: applicationId, as, text, ...scope } });
+      const r = await api<{ reply: Reply }>(endpoint, { body: { action: "send", kind, id: applicationId, as, text, ...scope, ...sided } });
       setData({ ...data, replies: [...data.replies, r.reply] }); setText(""); setIntent("");
       onActivity?.();
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't send."); } finally { setBusy(false); }

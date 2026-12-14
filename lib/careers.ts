@@ -30,6 +30,10 @@ export type Application = {
   id: string; roleId: string; roleTitle: string; uid: string; name: string; email: string; phone: string; city: string;
   coverNote: string; links: string[]; consentAt: string; futureRoles: boolean; status: AppStatus; createdAt: string; updatedAt: string;
   summary?: { text: string; at: string }; notes?: string; decidedBy?: string; purgeAt?: unknown;
+  // A test application (owner, 14 Dec 2026: "this job was posted by me, it should allow me test the features"): sent by someone who
+  // reviews hiring, to try the whole flow on a live role. Marked Test wherever it's listed, left out of a role's application count,
+  // its bells go only to the person testing, and it's cleared from the team hub (careers-server clearTestApplication).
+  test?: boolean;
 };
 
 export class CareersError extends Error {
@@ -40,6 +44,8 @@ export class CareersError extends Error {
 export const KEEP_DAYS = 183;
 export const CONSENT_TEXT = "I agree that #NotesApp keeps my application, my answers and my public NotesApp profile to consider me for this role, that a person reads it with a summary from Nana-HR, our AI helper, and that it's deleted 6 months after the role closes unless I tick the box below.";
 export const FUTURE_TEXT = "Keep my application for future roles at #NotesApp.";
+// What a test application's bells start with, so the person testing never mistakes one for a real applicant's.
+export const TEST_PREFIX = "Test: ";
 
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
