@@ -4,6 +4,7 @@ import { getAdminDb, getUserEmail, verifyAdminRequest } from "@/lib/firebase-adm
 import { sendEmail } from "@/lib/email";
 import { cleanText } from "@/lib/orders";
 import { SITE_URL } from "@/lib/host";
+import { logBadge, staffName } from "@/lib/badge-log-server";
 
 export const dynamic = "force-dynamic";
 const site = () => SITE_URL;
@@ -22,6 +23,13 @@ export async function POST(req: NextRequest) {
     const now = new Date().toISOString();
     const note = cleanText(reason, 300);
     await ref.update({ status: approve ? "approved" : "rejected", resolvedAt: now, resolvedByUid: adminUid, ...(note ? { decisionNote: note } : {}) });
+    // The badge log (lib/badge-log.ts): who decided, with Dojah's result if there was an identity check. Approving doesn't switch the
+    // badge on (the payment does, logged then), so this line is what names the admin behind a paid gold badge.
+    await logBadge(db, {
+      uid: String(uid), badge: "gold", action: approve ? "approved" : "declined", how: "admin", ...(r.kind ? { goldKind: r.kind } : {}),
+      byUid: adminUid, byName: await staffName(db, adminUid, "an admin"), ref: `badgeRequests/${String(uid)}`, ...(note ? { note } : {}),
+      ...(r.dojah?.terminal ? { dojah: { passed: !!r.dojah.passed, status: String(r.dojah.verificationStatus ?? ""), at: String(r.dojah.receivedAt ?? now) } } : {}),
+    }).catch((e) => console.error("badge log failed", e));
 
     const identity = r.kind === "identity";
     const message = approve

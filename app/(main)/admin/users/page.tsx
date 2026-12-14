@@ -9,7 +9,7 @@ import { badgesOf } from "@/lib/name-badges";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { getAllUsersForAdmin, UserProfile, UserRole, AccountTier } from "@/lib/users";
 import { SUSPENSION_LENGTHS, describeUntil, type SuspensionLength } from "@/lib/suspension-length";
-import { getAllBadgeRequests, resolveBadgeRequest, getAllSuspensions, suspendUser, unsuspendUser, rejectAppeal, updateUserRole, updateUserTier, setGoldBadge, resolveTierRequest } from "@/lib/moderation";
+import { getAllBadgeRequests, resolveBadgeRequest, getAllSuspensions, suspendUser, unsuspendUser, rejectAppeal, updateUserRole, updateUserTier, resolveTierRequest } from "@/lib/moderation";
 import { GOLD_KIND_LABEL, GOLD_KIND_LIVE, GoldBadgeKind } from "@/lib/badges";
 import { TIERS } from "@/lib/tiers";
 import { ADMIN_PROFILES } from "@/lib/admin";
@@ -26,6 +26,8 @@ const ASSIGNABLE_ROLES: { value: UserRole; label: string }[] = [
   { value: "staff", label: "Staff (in-house writer)" },
   { value: "volunteer", label: "Volunteer (contributing writer)" },
 ];
+
+const EMAIL_BATCH = 5000; // /api/admin/user-emails takes at most this many accounts per request
 
 export default function AdminUsersPage() {
   const { user, access, loading } = useAdminAuth();
@@ -48,7 +50,7 @@ export default function AdminUsersPage() {
   const [tierFilter, setTierFilter] = useState("");
   const [sort, setSort] = useState<UserSort>("newest");
   const [shown, setShown] = useState(PAGE_SIZE);
-  const [signals, setSignals] = useState<Record<string, { verified: boolean; providers: string[]; lastSignIn?: string; lastSeen?: string; disabled?: boolean; notDuplicateOf?: string[] }>>({});
+  const [signals, setSignals] = useState<Record<string, { verified: boolean; providers: string[]; lastSignIn?: string; lastSeen?: string; disabled?: boolean; notDuplicateOf?: string[]; noSignIn?: "child" | "none" }>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [panel, setPanel] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
@@ -96,7 +98,7 @@ export default function AdminUsersPage() {
     if (!users) return null;
     const now = Date.now(), within = (d: number) => users.filter((u) => u.createdAt && now - Date.parse(u.createdAt) < d * 86_400_000).length;
     const byTier = TIERS.map((t) => ({ tier: t.tier, label: t.label, n: users.filter((u) => (u.accountTier ?? "standard") === t.tier).length }));
-    const known = users.filter((u) => signals[u.uid]).length, verified = users.filter((u) => signals[u.uid]?.verified).length;
+    const known = users.filter((u) => signals[u.uid] && !signals[u.uid].noSignIn).length, verified = users.filter((u) => signals[u.uid]?.verified && !signals[u.uid].noSignIn).length;
     return { total: users.length, week: within(7), month: within(30), byTier, suspended: users.filter((u) => u.suspended).length, verifiedPct: known ? Math.round((verified / known) * 100) : null };
   }, [users, signals]);
 
@@ -107,20 +109,26 @@ export default function AdminUsersPage() {
         const list = rawList.map((u) => ({ ...u, suspension: suspensions[u.uid] ?? u.suspension }));
         setUsers(list);
         getAllBadgeRequests().then(setBadgeRequests).catch(() => {});
-        // Emails come from Firebase Auth via an admin-only endpoint, masked; Show reveals one with a logged reason.
+        // Emails come from Firebase Auth via an admin-only endpoint, masked; Show reveals one with a logged reason. The endpoint takes
+        // 5,000 accounts at a time, so a longer list goes in parts (it took 1,000, and a list over that left every email blank).
         try {
-          const res = await fetch("/api/admin/user-emails", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user!.getIdToken()}` },
-            body: JSON.stringify({ uids: list.map((u) => u.uid) }),
-          });
-          if (res.ok) {
-            const j = await res.json();
-            setEmails(j.emails || {});
-            setSharedEmail(j.sharedEmail || {});
+          const uids = list.map((u) => u.uid);
+          const parts: string[][] = [];
+          for (let i = 0; i < uids.length; i += EMAIL_BATCH) parts.push(uids.slice(i, i + EMAIL_BATCH));
+          const token = await user!.getIdToken();
+          const answers = await Promise.all(parts.map(async (part) => {
+            const res = await fetch("/api/admin/user-emails", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ uids: part }) });
+            return res.ok ? ((await res.json()) as { emails?: Record<string, string>; sharedEmail?: Record<string, number> }) : {};
+          }));
+          setEmails(Object.assign({}, ...answers.map((a) => a.emails ?? {})));
+          // Shared-email groups are numbered per part: keep them apart across parts.
+          const shared: Record<string, number> = {};
+          answers.forEach((a, i) => { for (const [k, n] of Object.entries(a.sharedEmail ?? {})) shared[k] = i * 100000 + n; });
+          setSharedEmail(shared);
+          // Email confirmed, sign-in method (LinkedIn included), last signed in and seen (lib/admin-members-server.ts signals), 2,000 at a time.
+          for (let i = 0; i < uids.length; i += 2000) {
+            membersCall<{ signals: typeof signals }>(user!, { body: { action: "signals", uids: uids.slice(i, i + 2000) } }).then((j) => setSignals((cur) => ({ ...cur, ...j.signals }))).catch(() => {});
           }
-          // Email confirmed, sign-in method, last signed in and seen (lib/admin-members-server.ts signals).
-          membersCall<{ signals: typeof signals }>(user!, { body: { action: "signals", uids: list.map((u) => u.uid) } }).then((j) => setSignals(j.signals)).catch(() => {});
         } catch {
           /* emails are a convenience; the list still works without them */
         }
@@ -296,9 +304,11 @@ export default function AdminUsersPage() {
   async function handleGoldChange(uid: string, value: string) {
     setBusyUid(uid);
     try {
-      await setGoldBadge(uid, (value || null) as GoldBadgeKind | null);
-      logged(uid, "gold", `${nameOf(uid)?.goldBadge?.kind ?? "none"} → ${value || "none"}`);
+      // On the server, saved with its badge log line and History line (lib/admin-members-server.ts setGold), so the giver is on record.
+      if (user) await membersCall(user, { body: { action: "gold", uid, kind: (value || null) as GoldBadgeKind | null } });
       reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Couldn't change the gold badge");
     } finally {
       setBusyUid(null);
     }
@@ -337,7 +347,10 @@ export default function AdminUsersPage() {
       <p className="eyebrow mt-6">
         {users ? `${users.length} Registered` : ""}
       </p>
-      <h1 className="font-display text-4xl mt-3">Users</h1>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="font-display text-4xl">Users</h1>
+        <Link href="/admin/users/badge-log" className="font-ui text-sm font-semibold text-crimson">Badge log: who gave each ✔</Link>
+      </div>
       <p className="mt-3 text-sm text-slate max-w-xl">
         Everyone who's signed up on the site, including organisation
         accounts and the founder accounts. Shared with Precheks — same
@@ -492,8 +505,12 @@ export default function AdminUsersPage() {
                           @{u.username}
                         </span>
                       </p>
-                      <p className="text-xs text-slate mt-0.5"><Masked kind="member-email" subject={u.uid} masked={emails[u.uid]} page="Users" /></p>
-                      {sig && (
+                      {sig?.noSignIn ? (
+                        <p className="text-xs text-slate mt-0.5">{sig.noSignIn === "child" ? "Child profile on a parent's account: no email of its own" : "No sign-in record, so no email (a profile without a login, for example one shared from Precheks)"}</p>
+                      ) : (
+                        <p className="text-xs text-slate mt-0.5"><Masked kind="member-email" subject={u.uid} masked={emails[u.uid]} page="Users" /></p>
+                      )}
+                      {sig && !sig.noSignIn && (
                         <p className="mt-0.5 font-ui text-[11px] text-slate">
                           {sig.verified ? <span className="text-green-700">✓ email confirmed</span> : <span className="text-amber-700">email not confirmed</span>}
                           {sig.providers.length > 0 && <> · {sig.providers.join(", ")}</>}

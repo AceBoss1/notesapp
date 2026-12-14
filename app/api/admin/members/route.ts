@@ -8,18 +8,21 @@ import { walletSummary } from "@/lib/wallet-server";
 import { collectExport } from "@/lib/account-server";
 import {
   MemberError, USERS_DEPTS, addNote, deleteNote, detail, exportMember, logChange, markNotDuplicate, notifyMembers, resendVerification, resendVerificationMany,
-  sendPasswordReset, signals, type Staff,
+  sendPasswordReset, setGold, signals, type Staff,
 } from "@/lib/admin-members-server";
+import { recentBadgeLog } from "@/lib/badge-log-server";
 import { hasAnyDept } from "@/lib/admin-access";
 
 export const dynamic = "force-dynamic";
 
 // Admin → Users (lib/admin-members-server.ts).
-//   GET ?uid=<uid>                                   one member's full picture (by department)
+//   GET ?uid=<uid>                                   one member's full picture (by department), with who gave each badge
+//   GET ?badgeLog=1                                  the newest badge log lines across everyone (lib/badge-log.ts)
 //   POST { action: "signals", uids }                 sign-in method, email confirmed, last sign-in and seen, not-duplicate marks
 //   POST { action: "note", uid, text } · { action: "deleteNote", id } · { action: "history", uid, what, detail }
 //   POST { action: "notify", uids, message, link? } · { action: "verify", uid } · { action: "reset", uid }
 //   POST { action: "export", uid, reason, note? } · { action: "notDuplicate", a, b }
+//   POST { action: "gold", uid, kind: "identity" | "endorsement" | null, note? }   the gold badge, saved with its log line
 async function staff(req: NextRequest): Promise<Staff> {
   const a = await verifyAdminAccess(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
   if (!a || !hasAnyDept(a.access, USERS_DEPTS)) throw new MemberError("Customer care, Trust & safety, Finance and Legal only.", 403);
@@ -33,6 +36,13 @@ export async function GET(req: NextRequest) {
   try {
     const s = await staff(req);
     const db = getAdminDb();
+    if (req.nextUrl.searchParams.get("badgeLog")) {
+      const log = await recentBadgeLog(db, 300);
+      const ids = Array.from(new Set(log.map((e) => e.uid)));
+      const docs = ids.length ? await db.getAll(...ids.map((id) => db.doc(`users/${id}`))) : [];
+      const members = Object.fromEntries(docs.map((d) => [d.id, { username: String(d.data()?.username ?? ""), displayName: String(d.data()?.displayName ?? "") }]));
+      return NextResponse.json({ log, members }, { headers: { "Cache-Control": "no-store" } });
+    }
     const out = await detail(db, getAuth(getAdminApp()), s, req.nextUrl.searchParams.get("uid"), { wallet: (uid) => walletSummary(db, uid, 10) });
     return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
   } catch (e) { return fail(e); }
@@ -57,6 +67,7 @@ export async function POST(req: NextRequest) {
       case "reset": return NextResponse.json(await sendPasswordReset(db, auth, s, b.uid, mail));
       case "export": return NextResponse.json(await exportMember(db, auth, s, b.uid, b.reason, b.note, (uid, email) => collectExport(db, uid, email)));
       case "notDuplicate": return NextResponse.json(await markNotDuplicate(db, s, b.a, b.b));
+      case "gold": return NextResponse.json(await setGold(db, s, b.uid, b.kind, b.note));
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }
   } catch (e) { return fail(e); }
