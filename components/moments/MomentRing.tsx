@@ -16,6 +16,10 @@ import { CameraIcon } from "@/components/profile/icons";
 // The small round camera on your own picture (the owner's Facebook example, 21 Nov 2026).
 const camera = "absolute bottom-1 right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-paper bg-field text-ink shadow hover:bg-crimson hover:text-paper";
 
+// The profile's + Create menu asks your own ring to open the moment composer (window event; only your own ring listens).
+export const ADD_MOMENT_EVENT = "notesapp:add-moment";
+export const askToAddMoment = () => window.dispatchEvent(new Event(ADD_MOMENT_EVENT));
+
 // Wraps a profile picture. Tapping it opens their profile pictures (PictureViewer: swipe or ‹ › through past ones). When the
 // member has moments you're allowed to see, the picture gets a ring and tapping asks which to open; on your own profile there
 // is also a camera button (change the picture, add a moment). With moments switched off the picture still opens the pictures,
@@ -30,6 +34,12 @@ export default function MomentRing({ username, uid, name, isOwn, children, avata
   const [composing, setComposing] = useState(false);
 
   useEffect(() => (MOMENTS_LIVE ? onAuthStateChanged(auth, setUser) : undefined), []);
+  useEffect(() => {
+    if (!MOMENTS_LIVE || !isOwn || !user) return;
+    const open = () => setComposing(true);
+    window.addEventListener(ADD_MOMENT_EVENT, open);
+    return () => window.removeEventListener(ADD_MOMENT_EVENT, open);
+  }, [isOwn, user]);
   // A bell about a like or comment on a profile picture links to /u/<username>?picture=<id>: open that picture with its comments.
   const [startId, setStartId] = useState<string | undefined>(undefined);
   useEffect(() => {

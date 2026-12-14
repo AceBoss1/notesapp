@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.232.0",
+    version: "v0.233.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
@@ -20,6 +20,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama sound effects where the story calls for them: a motorbike, a car driving off or parking, a plane taking off, a door or gate closing, lightning and thunder, applause, footsteps and more, each played as the sentence that mentions it is read." },
       { kind: "added", text: "NotesDrama background music: pick a song from NotesApp Sounds (Highlife Beats 1 and 2 to start) and the part of it that loops softly under the voices. The song and its artist are credited at the end of the series, and listens count towards the artist's plays and royalty." },
       { kind: "added", text: "Artists on NotesApp Sounds can let NotesDrama writers use their songs as background music, with a tick on the song in Your sounds." },
+    ],
+  },
+  {
+    version: "v0.232.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na's For you and Trending now include your own public videos, marked \"Your video\", so a new creator no longer sees \"No videos yet\" while their video is on the home feed." },
+      { kind: "changed", text: "Create on your profile now lists everything you can make, grouped: journal entries, moments, ClockIt-Na videos, Media, NotesDrama series, NotesCube videos, lives, events, meetings, courses, communities, group chats, your store, discount codes, songs, ad campaigns, tasks, jobs and Ventures pitches. Each shows only when your account can use it." },
     ],
   },
   {

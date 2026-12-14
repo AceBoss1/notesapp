@@ -24,7 +24,7 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
 
 ## The feeds (`lib/clockit.ts`, `lib/clockit-server.ts`, `GET /api/clockit`)
 
-- **For you**: the newest 400 ready videos for Everyone (`POOL_SIZE`), minus your own, teens' and the ones you marked Not interested,
+- **For you**: the newest 400 ready videos for Everyone (`POOL_SIZE`), minus teens' and the ones you marked Not interested (your own public videos stay in and say "Your video"),
   ranked by `forYouScore`: engagement per view (watched to the end 3, gift 3, remix 2.5, share 2, comment 1.5, reaction 1) × a 48-hour
   half-life × 2.5 for people you follow, then at most 2 in a row from one creator (`spreadCreators`). Each video says why it was picked.
 - **Trending**: the same pool within 1, 7 or 30 days, by engagement with a small boost for reach (`trendingScore`).

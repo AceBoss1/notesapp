@@ -10,7 +10,7 @@ import Image from "next/image";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { recordView } from "@/lib/track";
-import { getUserByUsername, getCommentsByUser, badgeLevel, goldKindOf, isTeamMember, canPublish, roleLabelFor, UserProfile, CommentActivity, Suspension } from "@/lib/users";
+import { getUserByUsername, getCommentsByUser, badgeLevel, goldKindOf, isTeamMember, canPublish, hasVerifiedBadge, roleLabelFor, UserProfile, CommentActivity, Suspension } from "@/lib/users";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { NO_BADGES } from "@/lib/name-badges";
 import { GOLD_BADGE_TITLE, type BadgeLevel } from "@/lib/badges";
@@ -26,7 +26,7 @@ import { ADMIN_PROFILES } from "@/lib/admin";
 import OfficialFollowControl from "@/components/OfficialFollowControl";
 import PresenceText from "@/components/PresenceText";
 import { usePresence } from "@/lib/presence-client";
-import MomentRing from "@/components/moments/MomentRing";
+import MomentRing, { askToAddMoment } from "@/components/moments/MomentRing";
 import MessageButton from "@/components/messages/MessageButton";
 import SubscribeButton from "@/components/SubscribeButton";
 import BookingCard from "@/components/BookingCard";
@@ -46,12 +46,16 @@ import { ProfileLiveBanner } from "@/components/lives/ProfileLive";
 import ProfileHeader, { type Fact } from "@/components/profile/ProfileHeader";
 import ProfileAbout, { type AboutRow } from "@/components/profile/ProfileAbout";
 import ProfileMenu, { type MenuItem } from "@/components/profile/ProfileMenu";
-import { BriefcaseIcon, BuildingIcon, CalendarIcon, CameraIcon, DotsIcon, GaugeIcon, LinkIcon, LiveIcon, PencilIcon, PlusIcon, SettingsIcon, TagIcon, TrophyIcon, WalletIcon } from "@/components/profile/icons";
+import { BriefcaseIcon, BuildingIcon, BulbIcon, CalendarIcon, CameraIcon, ChatIcon, ChecklistIcon, CubeIcon, DotsIcon, FilmIcon, GaugeIcon, LinkIcon, LiveIcon, MegaphoneIcon, MusicIcon, PencilIcon, PlusIcon, SettingsIcon, SparkleIcon, TagIcon, TrophyIcon, UsersIcon, VideoIcon, WalletIcon } from "@/components/profile/icons";
 import { AcademyIcon, MarketIcon, PenIcon } from "@/components/shell/icons";
 import { workRows } from "@/lib/profile-view";
 import { NOTESAPP_POSTS } from "@/lib/notesapp-posts";
 import { ACADEMY_LIVE } from "@/lib/courses";
 import { MEDIA_LIVE } from "@/lib/media-rules";
+import { MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
+import { COMMUNITY_LIVE } from "@/lib/community";
+import { orgVerified } from "@/lib/org";
+import { CLOCKIT_CREATE_PATH, CLOCKIT_NAME } from "@/lib/clockit";
 
 const SUSPENDED_AVATAR = "/images/brand/suspended-avatar.png";
 
@@ -290,14 +294,32 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
 
   const own = isOwnProfile && realProfile;
   const ic = "h-[18px] w-[18px]";
-  // + Create: everything you can start from your profile.
+  // + Create: everything you can make from your profile (owner, 14 Dec 2026: "Create should show everything user can create"),
+  // grouped. Each item keeps the gate its own flow has, so nobody is shown something the next page would refuse.
+  const teen = (realProfile as { teen?: boolean } | null)?.teen === true;
   const createItems: MenuItem[] = own ? [
-    canPublish(realProfile) ? { href: "/write", label: "Write a journal entry", icon: <PenIcon className={ic} /> } : { href: "/profile/publishing", label: "Start publishing", note: "Write journal entries and earn", icon: <PenIcon className={ic} /> },
-    { href: "/lives/start", label: "Go live", icon: <LiveIcon className={ic} /> },
-    { href: `/u/${realProfile.username}/store`, label: "Add to your store", icon: <MarketIcon className={ic} /> },
-    { href: "/events", label: "An event", icon: <CalendarIcon className={ic} /> },
-    ...(ACADEMY_LIVE ? [{ href: "/academy/teach", label: "A course", icon: <AcademyIcon className={ic} /> }] : []),
-    ...(MEDIA_LIVE ? [{ href: "/profile/media", label: "Media: videos and pictures", icon: <CameraIcon className={ic} /> }] : []),
+    canPublish(realProfile) ? { group: "Write", href: "/write", label: "Write a journal entry", icon: <PenIcon className={ic} /> } : { group: "Write", href: "/profile/publishing", label: "Start publishing", note: "Write journal entries and earn", icon: <PenIcon className={ic} /> },
+    ...(MOMENTS_LIVE ? [{ group: "Video and pictures", href: "#moment", label: "A moment", icon: <SparkleIcon className={ic} />, onSelect: askToAddMoment }] : []),
+    ...(MEDIA_LIVE ? [
+      { group: "Video and pictures", href: CLOCKIT_CREATE_PATH, label: `A ${CLOCKIT_NAME} video`, icon: <VideoIcon className={ic} /> },
+      { group: "Video and pictures", href: "/profile/media", label: "Media: videos and pictures", icon: <CameraIcon className={ic} /> },
+    ] : []),
+    { group: "Video and pictures", href: "/drama/studio", label: "A NotesDrama series", icon: <FilmIcon className={ic} /> },
+    { group: "Video and pictures", href: "/cube/studio/upload", label: "A NotesCube video", icon: <CubeIcon className={ic} /> },
+    { group: "Video and pictures", href: "/lives/start", label: "Go live", icon: <LiveIcon className={ic} /> },
+    ...(canPublish(realProfile) && !teen ? [{ group: "Video and pictures", href: "/lives/new", label: "A paid live", note: "Schedule it and sell tickets", icon: <LiveIcon className={ic} /> }] : []),
+    { group: "Host and teach", href: "/events/new", label: "An event", icon: <CalendarIcon className={ic} /> },
+    { group: "Host and teach", href: "/meetings/new", label: "A meeting", icon: <CalendarIcon className={ic} /> },
+    ...(ACADEMY_LIVE ? [{ group: "Host and teach", href: "/academy/teach", label: "A course", icon: <AcademyIcon className={ic} /> }] : []),
+    ...(COMMUNITY_LIVE ? [{ group: "Host and teach", href: "/community#start", label: "A community", icon: <UsersIcon className={ic} /> }] : []),
+    ...(MESSAGES_LIVE ? [{ group: "Host and teach", href: "/messages/new-group", label: "A group chat", icon: <ChatIcon className={ic} /> }] : []),
+    { group: "Sell and grow", href: `/u/${realProfile.username}/store`, label: "Add to your store", icon: <MarketIcon className={ic} /> },
+    { group: "Sell and grow", href: "/profile/discounts", label: "A discount code", icon: <TagIcon className={ic} /> },
+    { group: "Sell and grow", href: "/profile/sounds", label: "A song on NotesApp Sounds", icon: <MusicIcon className={ic} /> },
+    { group: "Sell and grow", href: "/advertise/new", label: "An ad campaign", icon: <MegaphoneIcon className={ic} /> },
+    ...(hasVerifiedBadge(realProfile) || orgVerified(realProfile) ? [{ group: "Sell and grow", href: "/tasks/new", label: "A task", note: "Paid work for members", icon: <ChecklistIcon className={ic} /> }] : []),
+    ...(isOrgAcct ? [{ group: "Sell and grow", href: "/profile/jobs", label: "A job", icon: <BriefcaseIcon className={ic} /> }] : []),
+    ...(!teen ? [{ group: "Sell and grow", href: "/ventures#apply", label: "Pitch an idea", note: "Ventures", icon: <BulbIcon className={ic} /> }] : []),
   ] : [];
   // ⋯: the rest of what you'd manage (the old "Manage profile" menu, every link kept).
   const manageItems: MenuItem[] = own ? [
