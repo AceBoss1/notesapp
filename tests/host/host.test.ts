@@ -3,7 +3,7 @@
 // (notesapp.name.ng) and with NEXT_PUBLIC_ROOT_DOMAIN=naapp.tech (the script runs both).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { APP_SHORT_DOMAINS, KNOWN_ROOTS, MAIN_HOST, ROOT_DOMAIN, familyHost, isDevicesHost, isPrepHost, mainSiteUrl, ourRoot, roleOf } from "../../lib/host";
+import { APP_SHORT_DOMAINS, CUBE_HOME_URL, CUBE_OWN_ADDRESS, CUBE_URL, KNOWN_ROOTS, MAIN_HOST, ROOT_DOMAIN, familyHost, isDevicesHost, isPrepHost, mainSiteUrl, ourRoot, roleOf } from "../../lib/host";
 
 const primary = `https://${MAIN_HOST}`;
 assert.equal(MAIN_HOST, `www.${ROOT_DOMAIN}`);
@@ -42,6 +42,17 @@ assert.equal(familyHost("app.notesapp.name.ng", "devices"), "devices.notesapp.na
 assert.equal(familyHost("devices.naapp.tech", "main"), "www.naapp.tech");
 assert.equal(roleOf(ourRoot("devices.notesapp.ng")!), "main", "a short app domain's devices. is just the main site");
 assert.equal(familyHost("localhost:3290", "main"), "localhost:3290", "one host locally (middleware); mainSiteUrl differs on purpose");
+
+// NotesCube at /cube until its own address exists (owner, 14 Dec 2026: "notesapp.name.ng/cube or naapp.tech/cube should also be opening
+// the platform even if vercel subdomain is not created yet"). Off unless NEXT_PUBLIC_CUBE_OWN_ADDRESS is on; middleware.ts only sends /cube
+// to cube.<domain> when it is, and the sitemap lists whichever address works.
+assert.equal(CUBE_OWN_ADDRESS, /^(on|true|yes|1)$/i.test((process.env.NEXT_PUBLIC_CUBE_OWN_ADDRESS || "").trim()));
+assert.equal(CUBE_HOME_URL, CUBE_OWN_ADDRESS ? `${CUBE_URL}/` : `${primary}/cube`);
+{
+  const mw = readFileSync(new URL("../../middleware.ts", import.meta.url), "utf8");
+  assert.match(mw, /if \(CUBE_OWN_ADDRESS && \(pathname === "\/cube"/, "middleware sends /cube to cube.<domain> only when the setting is on");
+  assert.match(mw, /const cube = familyHost\(host, "cube"\);\n\s*if \(cube !== host\) return NextResponse\.redirect\(.*, 307\);/, "a temporary redirect, so browsers don't remember it");
+}
 
 // The R2 buckets' CORS policy (scripts/r2-cors.json, pasted into both buckets in Cloudflare): the browser PUTs uploads straight to R2,
 // so every address we serve must be allowed. Owner, 5 Nov 2026: avatar uploads on www.naapp.tech were blocked because the list

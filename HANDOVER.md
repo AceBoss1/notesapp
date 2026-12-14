@@ -1542,7 +1542,7 @@ All of these are on the team hub board with departments and dates (`lib/team-see
     serves short paths on cube.<domain> (/watch/x, /@handle, /studio…), sends the main site's and the app's /cube… there (308) and turns
     /cube/… on the cube host into the short path. Brand set in `public/images/brand/notescube-*` (icons 32/48/192/512, maskable, apple,
     wordmark lockups). Tests: test:cube, test:cube-ui, test:cube-server, rules. **Deploy rules and indexes** (incl. the TTL on
-    `cubeViews.expireAt`); add cube.naapp.tech and cube.notesapp.name.ng to Vercel and to Firebase Auth's authorised domains. Still to
+    `cubeViews.expireAt`); add cube.naapp.tech and cube.notesapp.name.ng to Vercel and to Firebase Auth's authorised domains, then set NEXT_PUBLIC_CUBE_OWN_ADDRESS=on and redeploy (v0.230.1; until then /cube opens NotesCube on every domain and nothing is sent to cube.<domain>). Still to
     do: deleting an account doesn't remove its NotesCube data; private and 18+ videos use public Stream playback (signed playback next);
     no Stream webhooks (status refreshes when the studio or publish asks); comment likes are shown but not clickable.
     Added on the same branch before merging: gifts and fans (`lib/cube/gifts*.ts`, `components/cube/CubeGift.tsx`, `CubeFans.tsx`;

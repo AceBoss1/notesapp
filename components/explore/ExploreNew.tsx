@@ -8,9 +8,12 @@ import type { LiveCard } from "@/lib/profile-lives-server";
 // What's new on #NotesApp, on Explore (owner, 3 Dec 2026: "there are plenty new things built that /explore should have"): a strip of
 // the apps inside #NotesApp, and three tabs: Lives (on now and paid lives coming up), Drama (NotesDrama series) and Sounds (songs free to
 // use on posts, moments and lives). Each loads only when its tab is opened.
-export type ExploreApp = { name: string; href: string; blurb: string; icon: string; tint: string };
+// logo: the app's own icon, shown instead of the emoji where an app has one (NotesCube).
+export type ExploreApp = { name: string; href: string; blurb: string; icon: string; tint: string; logo?: string };
 export const EXPLORE_APPS: ExploreApp[] = [
   { name: "ClockIt-Na", href: "/clockit", blurb: "Short videos, full screen, swipe for more", icon: "👌", tint: "from-[#5a0c1c] to-[#14060a]" },
+  // NotesCube with its own icon and colours (owner, 14 Dec 2026: "Cube logo and colors should be used instead of ▶ logo").
+  { name: "NotesCube", href: "/cube", blurb: "Long videos and lives from creators across Africa", icon: "", logo: "/images/brand/notescube-icon-192.png", tint: "from-[#7A0328] to-[#0b0b0b]" },
   { name: "Notes Live", href: "/lives", blurb: "Go live, watch, send gifts", icon: "🔴", tint: "from-[#3a0a14] to-[#1a0509]" },
   { name: "NotesDrama", href: "/drama", blurb: "Short drama series, made with Nana", icon: "🎬", tint: "from-[#4a0d0d] to-[#140505]" },
   { name: "NotesApp Sounds", href: "/sounds", blurb: "Songs for your posts and lives", icon: "🎵", tint: "from-[#14304a] to-[#0a1624]" },
@@ -29,7 +32,10 @@ export function AppsStrip({ apps = EXPLORE_APPS, className = "" }: { apps?: Expl
         {apps.map((a) => (
           <li key={a.name} className="w-40 shrink-0">
             <a href={a.href} className={`block h-full rounded-2xl bg-gradient-to-br ${a.tint} p-3.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
-              <span className="text-2xl" aria-hidden>{a.icon}</span>
+              {a.logo
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={a.logo} alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
+                : <span className="text-2xl" aria-hidden>{a.icon}</span>}
               <b className="mt-2 block font-ui text-sm leading-tight">{a.name}</b>
               <span className="mt-0.5 block text-xs leading-snug text-white/70">{a.blurb}</span>
             </a>
