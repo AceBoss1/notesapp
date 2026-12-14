@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.229.0",
+    version: "v0.230.0",
     bump: "minor",
     date: "2026-12-14",
     changes: [
       { kind: "changed", text: "Notifications on your phone and computer now go through Firebase Cloud Messaging, so they reach you faster and keep arriving as #NotesApp grows. Nothing to do: if notifications are on for a device, it moves over by itself the next time you open #NotesApp, and you still hear about the same things as before. On an iPhone or iPad, notifications work once #NotesApp is added to your Home Screen (Share → Add to Home Screen)." },
+    ],
+  },
+  {
+    version: "v0.229.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "One feed for everything: Journals now shows NotesDrama series, ClockIt-Na videos, Media pictures, NotesCube videos, Notes Live, events, Notes Market items and Notes Academy courses with the journals, newest first, each marked with what it is. Load more goes further back in time." },
+      { kind: "changed", text: "For you shows what's posted on your interests and from people you follow, newest first. Places count too: pick Lagos, Abuja, Nigeria or Africa in your interests and events there show up. Until you choose interests, For you shows everything." },
+      { kind: "changed", text: "Following and Latest include every kind of post. Top · 7d is still the most read journals this week." },
     ],
   },
   {
