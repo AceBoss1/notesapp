@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.234.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesCube shows how far along your video is while it's being processed, like \"Processing 45%\", with a bar, and about how many minutes are left once it can tell. The studio's list shows the percentage too." },
+    ],
+  },
+  {
     version: "v0.233.1",
     bump: "patch",
     date: "2026-12-14",

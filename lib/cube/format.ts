@@ -59,6 +59,35 @@ export function timeAgo(iso: string | undefined, now: Date = new Date()): string
   return "just now";
 }
 
+// How far along a video is while Stream prepares it (owner, 14 Dec 2026: "Can these kind of processing show %? Can it also show how many
+// minutes left approximately?"). The percentage is Stream's own (status.pctComplete). The time left is our estimate, so it is always
+// "about": the pace since we first saw a percentage, carried on to 100% (from 10% to 30% in 1 minute, so 70% more is about 3.5).
+// No estimate until there is something to go on (5 points of progress and 20 seconds watched): a guess from nothing would only be wrong.
+export type ProcessingProgress = { pct: number | null; minutesLeft: number | null; text: string };
+export function processingProgress(
+  v: Pick<CubeVideoDoc, "processingPct" | "processingSince" | "processingFromPct" | "processingState"> | null | undefined,
+  now: Date = new Date(),
+): ProcessingProgress {
+  const state = v?.processingState;
+  if (state === "queued") return { pct: null, minutesLeft: null, text: "Waiting its turn at the video service…" };
+  if (state === "downloading") return { pct: null, minutesLeft: null, text: "The video service is receiving the file…" };
+  const raw = v?.processingPct;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return { pct: null, minutesLeft: null, text: "Processing… usually a few minutes." };
+  const pct = Math.min(100, Math.floor(raw));
+  if (pct >= 100) return { pct: 100, minutesLeft: 0, text: "Processing 100% · finishing up…" };
+  const since = v?.processingSince ? Date.parse(v.processingSince) : NaN;
+  const elapsed = Number.isFinite(since) ? now.getTime() - since : NaN;
+  const from = typeof v?.processingFromPct === "number" && Number.isFinite(v.processingFromPct) ? v.processingFromPct : 0;
+  const done = raw - from;
+  if (done < 5 || !Number.isFinite(elapsed) || elapsed < 20_000) return { pct, minutesLeft: null, text: `Processing ${pct}%…` };
+  const leftMs = (elapsed * (100 - raw)) / done;
+  const minutesLeft = Math.max(1, Math.ceil(leftMs / 60_000));
+  const left = leftMs < 60_000 ? "less than a minute left"
+    : minutesLeft >= 90 ? `about ${Math.round(minutesLeft / 60)} hours left`
+    : `about ${minutesLeft} ${plural(minutesLeft, "minute")} left`;
+  return { pct, minutesLeft, text: `Processing ${pct}% · ${left}.` };
+}
+
 // "1.2K views · 3 days ago": the line under a card's channel name. The published date counts (when it went public), else created.
 export function viewsAndAge(v: { views: number; publishedAt?: string; createdAt: string }, now?: Date): string {
   const age = timeAgo(v.publishedAt || v.createdAt, now);

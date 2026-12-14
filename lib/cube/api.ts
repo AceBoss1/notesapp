@@ -23,7 +23,9 @@ export function cubeDeps(): CubeDeps {
       create: createCubeUpload,
       get: async (uid) => {
         const v = await getVideo(uid);
-        return v ? { readyToStream: v.readyToStream, duration: v.duration, size: v.size, state: v.status?.state } : null;
+        // pctComplete: Stream's own progress, 0-100 (sent as a string like "45.000000"), while it prepares the video.
+        const pct = Number(v?.status?.pctComplete);
+        return v ? { readyToStream: v.readyToStream, duration: v.duration, size: v.size, state: v.status?.state, ...(Number.isFinite(pct) && v.status?.pctComplete !== undefined && v.status?.pctComplete !== "" ? { pct } : {}) } : null;
       },
       remove: deleteVideo,
     },

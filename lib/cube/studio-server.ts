@@ -24,7 +24,7 @@ import { bell, ensureChannel, recountVideos, snapVideo, toChannel, toVideoDoc, v
 export type CubeStreamDeps = {
   configured: boolean;
   create: (o: { creatorUid: string; maxSeconds: number; size: number; name: string; videoId: string }) => Promise<{ uploadURL: string; uid: string; protocol: "basic" | "tus" }>;
-  get: (uid: string) => Promise<{ readyToStream: boolean; duration?: number; size?: number; state?: string } | null>;
+  get: (uid: string) => Promise<{ readyToStream: boolean; duration?: number; size?: number; state?: string; pct?: number } | null>;
   remove: (uid: string) => Promise<void>;
 };
 // Audio uploads (and their covers) go to our R2 bucket with presigned PUTs, as Sounds songs do (lib/sounds-api.ts soundDeps).
@@ -178,8 +178,18 @@ export async function refreshVideo(db: Firestore, id: string, deps: Pick<CubeDep
   if (!s.readyToStream) {
     if (age > DAY) return fail(s.state === "pendingupload" || !s.state ? "The video never finished uploading. Upload it again." : "Our video service didn't finish preparing this video within a day. Upload it again.");
     const status = s.state && s.state !== "pendingupload" ? "processing" as const : "uploading" as const;
-    if (status !== v.status) { await ref.update({ status, updatedAt: now.toISOString() }); return { ...v, status }; }
-    return v;
+    // How far along Stream is (owner, 14 Dec 2026: "Can these kind of processing show %? Can it also show how many minutes left
+    // approximately?"): its own percentage, passed on as it is and never stored (it changes on every look), and when we first saw the
+    // video moving and how far along it was then (stored once), so the page can work out roughly how long is left from the pace since
+    // (format.ts processingProgress). Time spent queued doesn't count: the mark is set at the first percentage Stream gives.
+    const pct = typeof s.pct === "number" ? Math.max(0, Math.min(100, s.pct)) : undefined;
+    const live = { ...(s.state ? { processingState: s.state } : {}), ...(pct !== undefined ? { processingPct: pct } : {}) };
+    const since = status === "processing" && !v.processingSince && pct !== undefined ? { processingSince: now.toISOString(), processingFromPct: pct } : {};
+    if (status !== v.status || since.processingSince) {
+      await ref.update({ status, ...since, updatedAt: now.toISOString() });
+      return { ...v, status, ...since, ...live };
+    }
+    return { ...v, ...live };
   }
   const duration = Number(s.duration ?? v.durationSec ?? 0);
   if (duration > CUBE_MAX_SECONDS + 1) return fail(`Videos can be up to ${CUBE_MAX_SECONDS / 3600} hours long.`);

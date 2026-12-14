@@ -154,7 +154,7 @@ export function copyFromUrl(url: string, creator: string, name: string, watermar
   });
 }
 
-export type StreamVideo = { uid: string; readyToStream: boolean; duration?: number; size?: number; status?: { state?: string }; input?: { width?: number; height?: number }; requireSignedURLs?: boolean };
+export type StreamVideo = { uid: string; readyToStream: boolean; duration?: number; size?: number; status?: { state?: string; pctComplete?: string | number }; input?: { width?: number; height?: number }; requireSignedURLs?: boolean };
 export async function getVideo(uid: string): Promise<StreamVideo | null> {
   try {
     return await cf<StreamVideo>(`/${encodeURIComponent(uid)}`);
