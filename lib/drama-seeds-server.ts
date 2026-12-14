@@ -1,5 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { DRAMA_DOC_MAX, DRAMA_SCRIPT_MAX, cleanStory, emptyStory, parseScript, publishProblem, storyBytes, storyChars, type DramaCharacter } from "./drama";
+import { DRAMA_DOC_MAX, DRAMA_SCRIPT_MAX, cleanMusic, cleanStory, emptyStory, parseScript, publishProblem, storyBytes, storyChars, type DramaCharacter } from "./drama";
 import { DRAMA_SEED_COVER_TYPES, DRAMA_SEED_SHOWS, seedSeasonId, type DramaSeedShow } from "./drama-seeds";
 import { deleteSeries, imageDone, imageStart, memberName, realMediaDeps, type MediaDeps } from "./drama-server";
 import { SONGS } from "./songs";
@@ -111,7 +111,7 @@ export async function seedDramaSeason(db: Firestore, input: { key?: unknown; sea
 
   const song = show.music ? SONGS.find((x) => x.id === show.music!.song) : undefined;
   const music = song && show.music
-    ? { song: song.id, from: show.music.from, to: Math.min(show.music.to, song.durationSec), title: song.title, artist: song.artist, by: song.ownerUsername, src: song.src, length: song.durationSec }
+    ? cleanMusic({ song: song.id, from: show.music.from, to: Math.min(show.music.to, song.durationSec), title: song.title, artist: song.artist, by: song.ownerUsername, src: song.src, length: song.durationSec })
     : null;
   const at = now.toISOString();
   const publish = input.publish === true;

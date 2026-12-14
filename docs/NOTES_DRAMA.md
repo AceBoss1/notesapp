@@ -163,6 +163,20 @@ and trashed the rest"). Now:
 - **Limits are larger:** 160 panels an episode, 12 lines a panel, 700 characters a line, 900 of action, 24 characters. Nana still writes
   at most 8 scenes and 10 lines when she drafts, and "Polish the lines" only replaces a scene's lines when she returned as many as it had.
 
+
+### Paste a full episode into an existing series (owner, 14 Dec 2026)
+
+"Each episode should have a paste box": in the series editor every episode has **Paste full episode**. The pasted text (script or
+prose, up to `DRAMA_SCRIPT_MAX`) goes through the same `parseScript` as "My finished story" with no Nana, in the browser
+(`pasteEpisode` in `lib/drama.ts`): its scenes replace that episode's scenes (after a confirm when it had some), its episode title and
+cliffhanger fill the episode's, new speakers join the cast with a guessed voice and age, and the series' title, logline, other episodes
+and the episode's video stay. Nothing is stored until the creator presses Save. Pictures on the replaced scenes are dropped with them.
+
+"NotesDrama analyses it and give you scenes breakdown, also allowing you to edit or add scenes or move scenes position and number": every
+episode with scenes shows a **Scene breakdown** (opened by itself after a paste): each scene's place and time, a glimpse of it, who
+speaks, its number of lines, and about how long the episode takes to listen to. Each row moves its scene up or down or to a chosen
+number (`moveItem`), jumps to it for editing, or adds a scene after it; the scene cards have the same up, down and "+ Scene after".
+
 ## Listen mode: voices, sound and moving pictures (owner, 14 Dec 2026)
 
 "Audio in English but should be able to pronounce African words", "sound effects and feeling", "male voice for male lines and female voice
@@ -177,8 +191,7 @@ a scene is read, then on to the next scene.
 - **African words:** a built-in list of how to say common Nigerian (Igbo, Yorùbá, Hausa, Pidgin) and Swahili names, words and places for an
   English voice (`SAY_AS`), the creator's own list on top (editor: How to say words, `sayings` on the series), and tone marks taken off
   everything else. Add to `SAY_AS` when a common word is said wrong.
-- **Sound** is made in the browser (Web Audio, no files): a bed for the place (street with the odd horn, bus, crowd, water, rain, night,
-  quiet room), short sounds the action names (horn, engine, knock, phone, camera, applause, door, bell, thunder) and a soft chord for the
+- **Sound** is made in the browser (Web Audio, no files): a bed for the place (see Scene themes below), short sounds the action names (horn, engine, knock, phone, camera, applause, door, bell, thunder) and a soft chord for the
   mood (warm, sad, tense). The creator can pick a scene's sound by hand.
 - **Moving pictures:** the panel on screen zooms in, zooms out or pans left or right (by its place in the episode) for about as long as it
   takes to read, then Listen mode scrolls on to the next panel. Still for anyone whose device asks for less motion.
@@ -192,6 +205,55 @@ a scene is read, then on to the next scene.
   in that browser as `notesdrama-sound = read`) or "Turn sound back on". Turning Listen on again clears that choice.
 - **Studio voices later:** ElevenLabs could replace the device voices line by line behind the same choices (stored audio per line, made
   once by the creator). Not turned on: it costs money per character read (see the owner steps).
+
+
+### Sound effects where the story calls for them (owner, 14 Dec 2026)
+
+"One-off-effects like bike sound, car drive off or car parking, plane take off, door closing, gate closing, lightning, thunder,
+clapping/applause, etc, that can be inserted where needed automatically": `cuesFor` (`lib/drama-voice.ts`) reads each sentence as it is
+spoken and the player (`components/drama/dramaAudio.ts`) plays the sound at that sentence: car horn, engine, motorbike, car driving
+off, car parking (then its door), plane taking off, knock, phone, camera, applause, door, gate (creak and clang), bell, lightning (then
+thunder), thunder and footsteps. At most four a panel, each once. All made with Web Audio in the browser: no files, nothing to pay for.
+
+Added the same day from a read of both of Adams's full series (`/mnt/project-files/notesdrama-series/`): police siren, gunshot, glass
+breaking, generator starting, rain, storm wind, fire crackling, crying, market and crowd noise, danfo (diesel and horn), keke, church
+bell, call to prayer (faint, far off), slap, wedding drums (talking drum and shekere) and a cock crow. Only narration triggers a sound
+(a character saying "the police are coming" doesn't), and `cuesFor` drops words that name a sound without it happening: "no sirens",
+"without a knock", "a voice like a church bell", "would have slapped", "shot at an angle" (a photo), "fired" (a job). Run against both
+series, real sound moments are far fewer than plain mentions (gunshots almost never happen on the page), which is the point.
+
+**Cock crow at dawn** ("scenes that show 4am to 5am or early in the morning will have it automatically"): `isDawn` sees a heading
+between 4:00 and 6:30 a.m., or dawn, first light, daybreak, before sunrise or early morning in the heading or the scene's opening words,
+and the player crows once as that scene starts. 36 scenes across the two series.
+
+### Scene themes (owner, 14 Dec 2026)
+
+"Would there be more scene themes that are needed to be created from the reads of both series? Add such and make them available for
+authors to use." The bed under a scene, made in the browser. `bedFor` picks it from the heading and the scene's first words;
+`sceneThemes` keeps it until the next heading (a storm or rain starting mid-scene takes over); the writer can pick any of them per scene
+in the editor (the "pick for me" option says what it would choose), or No theme. Themes: street, crowd, water, rain, night, quiet room,
+inside a bus or car (from before), and new: busy market, Lagos traffic (go-slow, horns), party/wedding/owambe (talking drum and
+shekere), church (soft organ), mosque courtyard, hospital (monitor beep), office/bank/police station (air conditioning, typing),
+court/Senate/big hall, airport (announcement chime, a jet far off), restaurant/bar/lounge (cutlery), village (birds, a hen), storm (rain,
+wind, thunder), generator night, boat/creek (outboard engine) and kitchen (frying). The list lives in `BEDS` (`lib/drama-voice.ts`) and
+`SCENE_SOUNDS` (`lib/drama.ts`); a test keeps them the same.
+
+### Background music (owner, 14 Dec 2026)
+
+"I have 2 African soundtracks on notesapp without voicing... can users be allowed to choose which part that plays on a loop with low
+volume"; "On credits page, credit music used. So artist gets share"; "Any future artist or producer can also list their own sound track
+or music and choose to make it available for notesdrama series".
+
+- **Which songs:** NotesApp Sounds songs with `drama` (lib/songs.ts): the house instrumentals Highlife Beats 1 and 2, and any approved
+  artist song whose artist ticks "Let NotesDrama writers use it as background music" in Your sounds (`setSongDrama`). The studio lists
+  them from `GET /api/drama?music=1` (`listDramaMusic`).
+- **The part that loops:** the writer picks a song in the editor's Background music, sets where the part starts and ends (at least 5
+  seconds) and can play it. `series.music` = `{ song, from, to }`; on save the server fills title, artist, @username, file and length
+  from the song (`resolveMusic`), so the page can't point it at another file. A song its artist stops offering stays on series that
+  already use it. Listen mode plays the part again and again, quietly, and quieter still while a voice speaks.
+- **Credit and the artist's share:** the cover and the end of the series ("Credits") name the song and its artist, linked to the song's
+  page. A member turning on Listen mode in a published series counts one play of the song a day (`countDramaPlay`, source `drama`,
+  "NotesDrama" in the artist's analytics), so it joins the monthly Sounds royalty split like plays on posts, moments, lives and Notes Life.
 
 ## Uploads in the studio (owner, 14 Dec 2026)
 

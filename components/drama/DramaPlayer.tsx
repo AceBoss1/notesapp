@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
 import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
-import { panelScript, readSeconds } from "@/lib/drama-voice";
+import { panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
+import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
 import DramaAuthorCard from "./DramaAuthorCard";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
@@ -111,8 +112,10 @@ export default function DramaPlayer({ id }: { id: string }) {
     const sc = p.kind === "scene" ? ep.scenes[p.sc!] : null;
     if (p.kind === "video" || sc?.video) { a.hush(); return; } // a video has its own sound; swipe on when it ends
     const scene: DramaScene = sc ?? { setting: "", action: `End of episode ${p.ep + 1}. ${ep.hook}`, lines: [] };
+    // The scene theme carries on from the last heading until the next one (lib/drama-voice.ts sceneThemes).
+    const theme = sc ? sceneThemes(ep.scenes)[p.sc!] : null;
     const panel = current;
-    a.play(panelScript(scene, w.series.characters, w.series.sayings), scene,
+    a.play(panelScript(scene, w.series.characters, w.series.sayings), { ...scene, sound: theme ?? "none" },
       (line) => setSaid({ panel, line }),
       () => {
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
@@ -133,6 +136,10 @@ export default function DramaPlayer({ id }: { id: string }) {
     if (on) {
       audio.current ??= new DramaAudio();
       audio.current.start();
+      const m = w?.series.music;
+      audio.current.setMusic(m?.src ? { src: m.src, from: m.from, to: m.to } : null);
+      // One play of the song for its artist (counted once a day; only published series, only members).
+      if (m && user && w?.series.status === "published") void jobsApi(user, "/api/drama", { action: "music-play", id: w.series.id }).catch(() => {});
       if (from !== undefined) scroller.current?.querySelector(`[data-panel="${from}"]`)?.scrollIntoView({ behavior: "smooth" });
     } else audio.current?.stop();
     setListening(on);
@@ -265,6 +272,7 @@ export default function DramaPlayer({ id }: { id: string }) {
             </div>
             {error && adFor === null && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
             {panels.length > 0 && <button type="button" onClick={() => { writePref(false); listen(true, 0); }} data-listen-start className="mt-4 rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm font-semibold text-[#e8cf8a]">🔊 Watch with voices</button>}
+            {panels.length > 0 && series.music?.title && <p className="mt-2 text-[11px] text-white/50">Music: <Link href={soundPath(series.music.song)} className="underline">{series.music.title}</Link>{series.music.artist ? ` · ${series.music.artist}` : ""}</p>}
             <p className="mt-6 animate-pulse text-sm text-white/60">Swipe up to watch ↑</p>
           </div>
         </section>
@@ -330,6 +338,7 @@ export default function DramaPlayer({ id }: { id: string }) {
             <Link href={href(`/drama/${nextSeason.id}`)} className="rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black">▶ Season {nextSeason.season}</Link>
           </>}
           {!nextSeason && <p className="text-lg text-white">That&rsquo;s the series so far.</p>}
+          <Credits series={series} />
           <Link href={href("/drama")} className="rounded-full bg-[#9b1b1b] px-5 py-2 text-sm font-semibold text-white">More dramas</Link>
           <Link href={href("/drama/studio")} className="text-sm text-[#d8b45a] underline">Make your own with Nana</Link>
         </section>}
@@ -542,6 +551,20 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// The end credits: who wrote it, and the background music with its artist (owner, 14 Dec 2026: "credit music used, so artist gets share").
+function Credits({ series }: { series: DramaSeries }) {
+  return (
+    <div className="mt-2 text-sm text-white/60" data-credits>
+      <p className="text-xs uppercase tracking-widest text-[#d8b45a]">Credits</p>
+      <p className="mt-2">Written by {series.ownerName}</p>
+      {series.music?.title && (
+        <p className="mt-1">Music: <Link href={soundPath(series.music.song)} className="underline">{series.music.title}</Link>{series.music.artist ? ` by ${series.music.artist}` : ""}</p>
+      )}
+      <p className="mt-1 text-xs text-white/40">Made with NotesDrama</p>
     </div>
   );
 }

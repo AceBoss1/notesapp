@@ -10,9 +10,9 @@ import {
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
 import {
-  DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
+  DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
-  type DramaAssist, type DramaAuthor, type DramaCard, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
+  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
 } from "./drama";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
@@ -265,14 +265,27 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
       if (sc.video && !had.videos.has(sc.video)) delete sc.video;
     });
   });
+  story.music = await resolveMusic(db, story.music, s.music);
+  if (!story.music) delete story.music;
   if (storyBytes(story) > DRAMA_DOC_MAX) throw new DramaError(413, "That's more than one series can hold. Move the later episodes into a second series (Part 2).");
   const assist = isAssist(r.assist) ? r.assist : s.assist;
   const prices = r.prices !== undefined ? cleanPrices(r.prices) : s.prices ?? cleanPrices(null);
   const updatedAt = now.toISOString();
   const cover = coverFor(story, s);
   const coverMine = !!(s.coverMine && cover === s.cover);
-  await db.collection(COL).doc(id).set({ ...story, assist, prices, updatedAt, cover: cover ?? FieldValue.delete(), coverMine: coverMine || FieldValue.delete() }, { merge: true });
-  return { ...s, ...story, assist, prices, updatedAt, cover, coverMine: coverMine || undefined };
+  await db.collection(COL).doc(id).set({ ...story, music: story.music ?? FieldValue.delete(), assist, prices, updatedAt, cover: cover ?? FieldValue.delete(), coverMine: coverMine || FieldValue.delete() }, { merge: true });
+  return { ...s, ...story, music: story.music, assist, prices, updatedAt, cover, coverMine: coverMine || undefined };
+}
+// The creator's background music, checked against NotesApp Sounds: a song offered for NotesDrama (house instrumentals, or an artist
+// song its artist opted in), with its title, artist and file filled in from the song and the part kept inside it. A song that is no
+// longer offered stays only if the series already had it (an artist turning it off doesn't silence series that use it).
+export async function resolveMusic(db: Firestore, m: DramaMusic | null | undefined, had?: DramaMusic | null): Promise<DramaMusic | null> {
+  if (!m) return null;
+  const { findSong } = await import("./sounds-server");
+  const { r2PublicUrl } = await import("./r2");
+  const song = await findSong(db, m.song, { publicUrl: r2PublicUrl });
+  if (!song || (!song.drama && had?.song !== m.song)) return null;
+  return cleanMusic({ song: song.id, from: m.from, to: m.to, title: song.title, artist: song.artist, by: song.ownerUsername, src: song.src, length: song.durationSec });
 }
 const firstPicture = (s: DramaStory) => s.episodes.flatMap((e) => e.scenes).find((sc) => sc.image)?.image;
 // Every picture and video a series holds, and which pictures the creator uploaded.

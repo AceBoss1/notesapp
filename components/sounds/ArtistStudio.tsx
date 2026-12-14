@@ -13,11 +13,11 @@ import {
 } from "@/lib/songs";
 
 // /profile/sounds: an artist's side of NotesApp Sounds (lib/songs.ts). Your songs' plays, where they're played (Media posts, Moments,
-// Lives, Notes Life), this month and last, the last 30 days, and your song royalties in ad share. Not an artist yet: the application.
+// Lives, Notes Life, NotesDrama), this month and last, the last 30 days, and your song royalties in ad share. Not an artist yet: the application.
 // Verified: add a song (it goes live once the team has checked it).
 const card = "rounded-[22px] border border-rule bg-card p-5 sm:p-6";
 const field = "mt-1 w-full rounded-2xl border border-rule bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-crimson";
-const add = (a: PlayCounts, b: PlayCounts): PlayCounts => ({ media: a.media + b.media, moment: a.moment + b.moment, live: a.live + b.live, life: a.life + b.life, total: a.total + b.total });
+const add = (a: PlayCounts, b: PlayCounts): PlayCounts => ({ media: a.media + b.media, moment: a.moment + b.moment, live: a.live + b.live, life: a.life + b.life, drama: a.drama + b.drama, total: a.total + b.total });
 
 export default function ArtistStudio() {
   const [d, setD] = useState<MySounds | null | undefined>(undefined);
@@ -88,7 +88,13 @@ function SourceBars({ p }: { p: PlayCounts }) {
 
 function SongRow({ s, onRemoved }: { s: MySong; onRemoved: () => void }) {
   const [open, setOpen] = useState(false);
+  const [drama, setDrama] = useState(!!s.drama);
   const max = Math.max(1, ...s.daily.map((x) => x.total));
+  const toggleDrama = async (on: boolean) => {
+    setDrama(on);
+    try { const r = await mediaApi<{ drama: boolean }>("/api/sounds/mine", { body: { action: "drama", id: s.id, on }, signedIn: true }); setDrama(r.drama); }
+    catch (e) { setDrama(!on); alert(e instanceof Error ? e.message : "Couldn't change that."); }
+  };
   const remove = async () => {
     if (!confirm(`Take "${s.title}" down? Posts that used it keep its name, but it stops playing and leaves the picker.`)) return;
     try { await mediaApi("/api/sounds/mine", { body: { action: "remove", id: s.id }, signedIn: true }); onRemoved(); } catch (e) { alert(e instanceof Error ? e.message : "Couldn't take it down."); }
@@ -101,6 +107,13 @@ function SongRow({ s, onRemoved }: { s: MySong; onRemoved: () => void }) {
         <div className="min-w-0 flex-1">
           {s.status === "approved" ? <Link href={soundPath(s.id)} className="block truncate font-ui text-base font-bold text-ink hover:text-crimson">{s.title}</Link> : <b className="block truncate font-ui text-base text-ink">{s.title}</b>}
           <p className="text-xs text-slate">{SONG_STATUS_LABEL[s.status]}{s.house ? " · built in" : ""}{s.note ? ` · ${s.note}` : ""}</p>
+          {s.house && s.drama && <p className="mt-0.5 text-xs text-slate">Offered as background music for NotesDrama series</p>}
+          {!s.house && s.status !== "removed" && (
+            <label className="mt-1 flex items-center gap-2 text-xs text-slate">
+              <input type="checkbox" checked={drama} onChange={(e) => toggleDrama(e.target.checked)} />
+              Let NotesDrama writers use it as background music (credited to you, and their listeners&rsquo; plays count)
+            </label>
+          )}
           <p className="mt-0.5 text-sm text-ink"><b>{compact(s.thisMonth.total)}</b> this month · {compact(s.lastMonth.total)} last month · {compact(s.plays.total)} in all · {compact(s.posts)} posts · {compact(s.moments)} moments</p>
         </div>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="shrink-0 rounded-full border border-rule px-3 py-1.5 font-ui text-xs font-bold">{open ? "Less" : "Where"}</button>
