@@ -5,9 +5,9 @@ import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, pasteEpisode } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
-import { SOUNDS } from "@/lib/drama-voice";
+import { SOUNDS, panelScript, readSeconds } from "@/lib/drama-voice";
 
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
 // yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI),
@@ -36,6 +36,7 @@ export default function DramaEditor({ id }: { id: string }) {
   const [note, setNote] = useState(params.get("notice") ?? "");
   const [error, setError] = useState("");
   const [paste, setPaste] = useState<{ ep: number; text: string } | null>(null); // "Paste full episode" box
+  const [breakdown, setBreakdown] = useState<number | null>(null); // which episode's scene breakdown is open
 
   useEffect(() => {
     if (user) jobsApi<{ series: DramaSeries; mine: boolean }>(user, `/api/drama?id=${encodeURIComponent(id)}&edit=1`)
@@ -101,13 +102,16 @@ export default function DramaEditor({ id }: { id: string }) {
   );
   const scene = (ep: number, sc: number, f: (x: DramaScene) => void) => edit((x) => { f(x.episodes[ep].scenes[sc]); return x; });
   const episode = (ep: number, f: (x: DramaEpisode) => void) => edit((x) => { f(x.episodes[ep]); return x; });
+  const moveScene = (ep: number, from: number, to: number) => episode(ep, (x) => { x.scenes = moveItem(x.scenes, from, to); });
+  const addSceneAt = (ep: number, at: number) => episode(ep, (x) => { x.scenes.splice(at, 0, { setting: "", action: "", lines: [] }); });
+  const goToScene = (ep: number, sc: number) => document.getElementById(`scene-${ep}-${sc}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const layOut = (ep: number) => {
     if (!paste) return;
     const had = s.episodes[ep]?.scenes.length ?? 0;
     if (had && !confirm(`Replace episode ${ep + 1}'s ${had} ${had === 1 ? "scene" : "scenes"} with the pasted episode?`)) return;
     const r = pasteEpisode(s, ep, paste.text);
     if (!r) { setError("I couldn't find any scenes in that text. Paste the whole episode as you wrote it."); return; }
-    edit(() => r.story); setPaste(null); setError("");
+    edit(() => r.story); setPaste(null); setError(""); setBreakdown(ep);
     setNote(`Episode ${ep + 1} laid out as you wrote it: ${r.scenes} scenes${r.added ? `, ${r.added} new ${r.added === 1 ? "character" : "characters"}` : ""}. Check who says each line, then press Save.`);
   };
 
@@ -250,9 +254,45 @@ export default function DramaEditor({ id }: { id: string }) {
               </div>
             </div>
           ) : <button className={`${small} mt-3`} disabled={!!busy} onClick={() => setPaste({ ep: i, text: "" })}>Paste full episode</button>}
+          {ep.scenes.length > 0 && (() => {
+            const minutes = Math.max(1, Math.round(ep.scenes.reduce((n, sc) => n + readSeconds(panelScript(sc, s.characters, s.sayings ?? [])), 0) / 60));
+            const open = breakdown === i;
+            return (
+              <div className="mt-3 rounded-2xl border border-white/10 p-3">
+                <button className="flex w-full items-center gap-2 text-left text-sm text-white/80" onClick={() => setBreakdown(open ? null : i)} aria-expanded={open}>
+                  <span className="font-semibold">Scene breakdown</span>
+                  <span className="text-xs text-white/50">{ep.scenes.length} {ep.scenes.length === 1 ? "scene" : "scenes"} · about {minutes} min to listen</span>
+                  <span className="flex-1" /><span className="text-xs text-white/50">{open ? "Hide" : "Show"}</span>
+                </button>
+                {open && <ol className="mt-3 space-y-2">
+                  {ep.scenes.map((sc, j) => {
+                    const sum = sceneSummary(sc);
+                    return (
+                      <li key={j} className="flex flex-wrap items-start gap-2 rounded-xl bg-white/[0.03] p-2 text-xs">
+                        <select aria-label={`Scene ${j + 1} position`} className="rounded-lg border border-white/15 bg-black/40 p-1 text-white" value={j} disabled={!!busy} onChange={(e) => moveScene(i, j, Number(e.target.value))}>
+                          {ep.scenes.map((_, k) => <option key={k} value={k}>{k + 1}</option>)}
+                        </select>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-white/85">{sum.place || "No place or time yet"}</p>
+                          {sum.glimpse && <p className="text-white/60">{sum.glimpse}</p>}
+                          <p className="text-white/40">{sum.who.length ? sum.who.join(", ") : "No speakers"} · {sum.lines} {sum.lines === 1 ? "line" : "lines"}{sc.image || sc.video ? " · has a picture" : ""}</p>
+                        </div>
+                        <div className="flex gap-1">
+                          <button className={small} aria-label={`Move scene ${j + 1} up`} disabled={!!busy || j === 0} onClick={() => moveScene(i, j, j - 1)}>↑</button>
+                          <button className={small} aria-label={`Move scene ${j + 1} down`} disabled={!!busy || j === ep.scenes.length - 1} onClick={() => moveScene(i, j, j + 1)}>↓</button>
+                          <button className={small} onClick={() => goToScene(i, j)}>Edit</button>
+                          {ep.scenes.length < DRAMA_LIMITS.scenes && <button className={small} aria-label={`Add a scene after scene ${j + 1}`} disabled={!!busy} onClick={() => addSceneAt(i, j + 1)}>+ After</button>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>}
+              </div>
+            );
+          })()}
           <div className="mt-3 space-y-3">
             {ep.scenes.map((sc, j) => (
-              <div key={j} className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">
+              <div key={j} id={`scene-${i}-${j}`} className="scroll-mt-20 grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-[120px_1fr]">
                 <div className="relative aspect-[9/16] w-28 overflow-hidden rounded-xl bg-[#2a0b0b] sm:w-full">
                   {sc.video
                     ? <iframe src={streamPlayer(sc.video)} title={`Scene ${j + 1} clip`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full border-0 bg-black" />
@@ -265,6 +305,9 @@ export default function DramaEditor({ id }: { id: string }) {
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-white/50">Scene {j + 1}</span>
                     <span className="flex-1" />
+                    <button className={small} aria-label={`Move scene ${j + 1} up`} disabled={!!busy || j === 0} onClick={() => moveScene(i, j, j - 1)}>↑</button>
+                    <button className={small} aria-label={`Move scene ${j + 1} down`} disabled={!!busy || j === ep.scenes.length - 1} onClick={() => moveScene(i, j, j + 1)}>↓</button>
+                    {ep.scenes.length < DRAMA_LIMITS.scenes && <button className={small} disabled={!!busy} onClick={() => addSceneAt(i, j + 1)}>+ Scene after</button>}
                     <button className={small} onClick={() => episode(i, (x) => { x.scenes.splice(j, 1); })}>Remove scene</button>
                   </div>
                   <div className="flex flex-wrap gap-2">

@@ -375,6 +375,23 @@ export function pasteEpisode<T extends DramaStory>(story: T, index: number, text
   return { story: { ...story, characters: parsed.characters, episodes }, scenes: scenes.length, added: Math.max(0, parsed.characters.length - story.characters.length) };
 }
 
+// Move one item of a list to another position (scene order in the editor); out-of-range moves change nothing.
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const out = [...list];
+  const [item] = out.splice(from, 1);
+  out.splice(to, 0, item);
+  return out;
+}
+
+// One row of an episode's scene breakdown: where it happens, who speaks, how many lines, and a short look at it.
+export function sceneSummary(sc: DramaScene): { place: string; who: string[]; lines: number; glimpse: string } {
+  const who = Array.from(new Set(sc.lines.map((l) => l.who.trim()).filter((w) => w && w.toLowerCase() !== "narrator")));
+  const first = sc.action || sc.lines[0]?.text || "";
+  const glimpse = first.length > 110 ? `${first.slice(0, 107).replace(/\s+\S*$/, "")}…` : first;
+  return { place: sc.setting, who, lines: sc.lines.length, glimpse };
+}
+
 // How many characters of the creator's own writing a story holds (spaces left out), to check a layout kept all of it.
 export function storyChars(s: DramaStory): number {
   const n = (t: string | undefined) => (t ?? "").replace(/\s+/g, "").length;

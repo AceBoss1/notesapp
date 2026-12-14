@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-14",
     changes: [
       { kind: "added", text: "NotesDrama: every episode in the series editor has a Paste full episode box. Paste the episode as you wrote it, story or script, and every scene is laid out word for word in that episode, with new speakers added to your characters. Press Save to keep it." },
+      { kind: "added", text: "NotesDrama: each episode shows a scene breakdown with where each scene happens, who speaks and about how long it takes to listen to. Move a scene up, down or to another number, jump to it to edit it, or add a new scene after any scene." },
     ],
   },
   {

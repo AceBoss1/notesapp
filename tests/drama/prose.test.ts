@@ -2,7 +2,7 @@
 // on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
-import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, parseScript, pasteEpisode, storyChars, type DramaStory } from "../../lib/drama";
+import { DRAMA_LIMITS, cleanStory, emptyStory, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
 import { bedFor, cuesFor, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, readSeconds, sayable } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
@@ -164,6 +164,20 @@ assert.equal(moodOf("She cried alone."), "sad");
   assert.equal(r!.added, r!.story.characters.length - 1);
   assert.ok(storyChars({ ...r!.story, episodes: [r!.story.episodes[0]] }) >= storyChars(want) * 0.99, "no words lost");
   assert.equal(pasteEpisode(base, 5, STORY), null); assert.equal(pasteEpisode(base, 0, "   "), null);
+}
+
+// Scene breakdown in the editor: move a scene to another position, and a short summary of each scene.
+{
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 3, 0), ["d", "a", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b"], 1, 1), ["a", "b"]);
+  assert.deepEqual(moveItem(["a", "b"], 0, 5), ["a", "b"]);
+  const sum = sceneSummary({ setting: "Ojota Market, Lagos. Morning.", action: "Tolu pushed through the crowd with a basket on her head while the traders shouted their prices and a horn blared behind her somewhere.", lines: [{ who: "Tolu", text: "Mama!" }, { who: "Narrator", text: "She waited." }, { who: "Tolu", text: "Again" }, { who: "Kunle", text: "Hi" }] });
+  assert.equal(sum.place, "Ojota Market, Lagos. Morning.");
+  assert.deepEqual(sum.who, ["Tolu", "Kunle"]);
+  assert.equal(sum.lines, 4);
+  assert.ok(sum.glimpse.endsWith("…") && sum.glimpse.length <= 108, sum.glimpse);
+  assert.equal(sceneSummary({ setting: "", action: "", lines: [{ who: "A", text: "Hello" }] }).glimpse, "Hello");
 }
 
 console.log("DRAMA PROSE OK");

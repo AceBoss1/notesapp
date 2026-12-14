@@ -172,6 +172,11 @@ prose, up to `DRAMA_SCRIPT_MAX`) goes through the same `parseScript` as "My fini
 cliffhanger fill the episode's, new speakers join the cast with a guessed voice and age, and the series' title, logline, other episodes
 and the episode's video stay. Nothing is stored until the creator presses Save. Pictures on the replaced scenes are dropped with them.
 
+"NotesDrama analyses it and give you scenes breakdown, also allowing you to edit or add scenes or move scenes position and number": every
+episode with scenes shows a **Scene breakdown** (opened by itself after a paste): each scene's place and time, a glimpse of it, who
+speaks, its number of lines, and about how long the episode takes to listen to. Each row moves its scene up or down or to a chosen
+number (`moveItem`), jumps to it for editing, or adds a scene after it; the scene cards have the same up, down and "+ Scene after".
+
 ## Listen mode: voices, sound and moving pictures (owner, 14 Dec 2026)
 
 "Audio in English but should be able to pronounce African words", "sound effects and feeling", "male voice for male lines and female voice
