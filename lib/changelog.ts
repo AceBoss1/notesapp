@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.233.0",
+    bump: "minor",
+    date: "2026-12-14",
+    changes: [
+      { kind: "added", text: "NotesDrama seasons: a long drama can be split into seasons. In the editor, make a series Season 2, 3 and so on of your Season 1, and viewers see one drama with a Season 1, 2, 3 picker and a link to the next season after each season's last episode. The feed shows Season 1." },
+    ],
+  },
+  {
     version: "v0.232.0",
     bump: "minor",
     date: "2026-12-14",

@@ -4,7 +4,7 @@ import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_LANGUAGES, type DramaScene, type DramaSeries } from "@/lib/drama";
+import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
 import { panelScript, readSeconds } from "@/lib/drama-voice";
 import { DramaAudio } from "./dramaAudio";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
@@ -12,7 +12,7 @@ import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
-type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[] };
 const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
 
@@ -140,6 +140,9 @@ export default function DramaPlayer({ id }: { id: string }) {
   if (error && !w) return <Shell><p className="p-6 text-sm text-red-300">{error}</p></Shell>;
   if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;
   const { series, access, parts, mine } = w;
+  const seasons = w.seasons ?? [];
+  const seasonNo = series.seasonOf ? series.season ?? 1 : 1;
+  const nextSeason = seasons.find((x) => x.season > seasonNo);
   const speakers = new Set(series.characters.map((c) => c.name));
   const panelAt = (kind: Panel["kind"], ep: number, sc?: number) => panels.findIndex((p) => p.kind === kind && p.ep === ep && p.sc === sc);
   const active = (k: number) => (k === current ? { "data-active": "" } : {});
@@ -179,6 +182,13 @@ export default function DramaPlayer({ id }: { id: string }) {
           <div className="relative">
             <p className="text-xs uppercase tracking-widest text-[#d8b45a]">NotesDrama · {series.genre} · {DRAMA_LANGUAGES[series.language]}</p>
             <h1 className="mt-2 text-2xl font-bold text-white">{series.title}</h1>
+            {seasons.length > 1 && (
+              <nav className="mt-3 flex flex-wrap gap-2" aria-label="Seasons">
+                {seasons.map((x) => x.id === series.id
+                  ? <span key={x.id} aria-current="page" className="rounded-full bg-[#d8b45a] px-3 py-1 text-xs font-semibold text-black">Season {x.season}</span>
+                  : <Link key={x.id} href={href(`/drama/${x.id}`)} className="rounded-full border border-white/30 px-3 py-1 text-xs text-white">Season {x.season}{x.status === "draft" ? " · draft" : ""}</Link>)}
+              </nav>
+            )}
             <p className="mt-2 text-white/80">{series.logline}</p>
             <p className="mt-2 text-sm text-white/50">by {series.ownerName} · {series.episodes.length} episodes{series.status === "draft" ? " · draft (only you can see it)" : ""}</p>
             {parts.length > 1 && (
@@ -268,7 +278,11 @@ export default function DramaPlayer({ id }: { id: string }) {
             onAd={() => setAdFor(firstLocked)} onPay={pay} />
         )}
         {firstLocked < 0 && <section className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
-          <p className="text-lg text-white">That&rsquo;s the series so far.</p>
+          {nextSeason && <>
+            <p className="text-xs uppercase tracking-widest text-[#d8b45a]">End of Season {seasonNo}</p>
+            <Link href={href(`/drama/${nextSeason.id}`)} className="rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black">▶ Season {nextSeason.season}</Link>
+          </>}
+          {!nextSeason && <p className="text-lg text-white">That&rsquo;s the series so far.</p>}
           <Link href={href("/drama")} className="rounded-full bg-[#9b1b1b] px-5 py-2 text-sm font-semibold text-white">More dramas</Link>
           <Link href={href("/drama/studio")} className="text-sm text-[#d8b45a] underline">Make your own with Nana</Link>
         </section>}

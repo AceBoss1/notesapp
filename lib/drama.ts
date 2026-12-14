@@ -57,7 +57,14 @@ export type DramaSeries = DramaStory & {
   prices?: { episodeKobo: number; partKobo?: number }; // paid unlocks (lib/drama-unlock.ts)
   // Nana helped develop it (NANA_STORY_RULE), and when the creator agreed to the rule. Set by the server only.
   nanaAssisted?: boolean; nanaRuleAcceptedAt?: string;
+  // Seasons (owner, 14 Dec 2026: "make them in seasons"): a later season is its own series pointing at Season 1's id, so a long drama
+  // stays one show for viewers while each season keeps the one-document size. Season 1 itself has neither field.
+  seasonOf?: string; season?: number;
 };
+// One season of a show, as the player's season picker lists it.
+export type DramaSeason = { id: string; season: number; title: string; episodes: number; status: DramaStatus };
+export const DRAMA_SEASONS_MAX = 20;
+export const isSeasonNo = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 2 && (v as number) <= DRAMA_SEASONS_MAX;
 // The NotesDrama story rule (owner, 2 Dec 2026): a story co-developed with Nana stays on NotesApp. The creator agrees before Nana's first
 // draft for a series; the Terms (section 5h) carry the full wording.
 export const NANA_STORY_RULE =
@@ -70,7 +77,7 @@ export const DRAMA_VIDEO_MAX_SECONDS = 600; // one episode, up to 10 minutes
 export const DRAMA_SCRIPT_MAX = 300_000; // characters of a pasted story (about ten episodes the length of a 26,000-character one)
 export const isStreamId = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 // What the public feed shows of a series.
-export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views"> & { episodes: number; status?: DramaStatus };
+export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & { episodes: number; status?: DramaStatus };
 
 /** A series on a member's My list (lib/drama-server.ts myList): the card, when it was added, and how far they got. */
 export type DramaListCard = DramaCard & { addedAt: string; seen: number; done: number; last: number | null };
@@ -290,6 +297,7 @@ export const emptyStory = (genre: DramaGenre = "family", language: DramaLanguage
 export const toCard = (s: DramaSeries): DramaCard => ({
   id: s.id, title: s.title, logline: s.logline, genre: s.genre, language: s.language, ownerName: s.ownerName,
   cover: s.cover, publishedAt: s.publishedAt, views: s.views ?? 0, episodes: s.episodes.length,
+  ...(s.seasonOf && s.season ? { seasonOf: s.seasonOf, season: s.season } : {}),
 });
 // What a series needs before it can be published: a title, and at least one episode with a scene that has a line.
 export function publishProblem(s: DramaStory): string | null {

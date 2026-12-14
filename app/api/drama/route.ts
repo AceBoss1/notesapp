@@ -4,7 +4,7 @@ import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import {
-  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export const maxDuration = 120;
 //   image-done  { uploadId }                             → { series }
 //   media-remove { id, target: { kind: "cover" | "image" | "scene-video" | "episode-video", episode?, scene? } } → { series }
 //                (takes it off the series and deletes the file)
+//   season { id, of, season } → { series }  (Season `season` (2–20) of the creator's series `of`; of "" makes it a drama of its own again)
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
@@ -154,6 +155,8 @@ export async function POST(req: NextRequest) {
         if (limited) return limited;
         return NextResponse.json(await paidUnlock(db, user.uid, id, body), { headers: NO_STORE });
       }
+      case "season":
+        return NextResponse.json({ series: await setSeason(db, user.uid, id, body.of, body.season) }, { headers: NO_STORE });
       case "publish":
       case "unpublish":
         return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });

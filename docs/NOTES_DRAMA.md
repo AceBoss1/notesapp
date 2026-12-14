@@ -196,6 +196,17 @@ scene picture, scene clip or episode video off and deletes the file. Replaced fi
 pictures and videos. Saving can't point a scene at any picture the series didn't already have. The cover is the creator's own
 (`coverMine`) until they delete it, else the first scene picture or episode video's first frame.
 
+## Seasons (owner, 14 Dec 2026)
+
+"Make them in seasons… runaway has 7 seasons and beggars has 5 seasons." A series is one Firestore document (12 episodes, about 900 KB),
+so a long drama is a show of seasons. Season 1 is an ordinary series; each later season is another series of the same creator's with
+`seasonOf` (Season 1's id) and `season` (2–20), set in the editor's Season box (`setSeason`, POST `action: "season"`).
+- Viewers: the player shows Season 1, 2, 3… chips (published seasons only; the creator also sees drafts) and, after a season's last
+  episode, a link to the next season (`seasonsOf` in `watchSeries`).
+- The feed and the published list show Season 1 only (`listPublished`, `lib/feed-mix-server.ts`).
+- Each season keeps its own parts and unlocks (its first part is free), its own cover, views and analytics.
+- Deleting Season 1 leaves the later seasons as dramas of their own.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,

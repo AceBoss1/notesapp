@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, type MediaDeps } from "../../lib/drama-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -194,6 +194,36 @@ async function main() {
   await deleteSeries(db, "u_w", sid, deps);
   assert.ok(gone.includes(key3));
   assert.equal((await db.doc(`dramaSeries/${sid}`).get()).exists, false);
+
+  // Seasons (owner, 14 Dec 2026: "Make them in seasons"): later seasons point at Season 1, show under it, and never on the feed.
+  const base = { logline: "Runaways.", genre: "romance", language: "en", characters: [], ownerUid: "u_sea", ownerName: "Ada", idea: "", assist: "none", source: "story",
+    createdAt: now.toISOString(), updatedAt: now.toISOString(), episodes: [{ title: "E", hook: "", scenes: [{ setting: "", action: "Go.", lines: [{ who: "A", text: "Hi." }] }] }] };
+  for (const [sid2, title, status] of [["r1", "Runaway", "published"], ["r2", "Runaway S2", "published"], ["r3", "Runaway S3", "draft"], ["x1", "Other", "draft"]] as const)
+    await db.doc(`dramaSeries/${sid2}`).set({ ...base, title, status, ...(status === "published" ? { publishedAt: now.toISOString() } : {}) });
+  await db.doc("dramaSeries/not_mine").set({ ...base, title: "Theirs", ownerUid: "u_other", status: "published", publishedAt: now.toISOString() });
+  const s2 = await setSeason(db, "u_sea", "r2", "r1", 2, now);
+  assert.equal(s2.seasonOf, "r1"); assert.equal(s2.season, 2);
+  await setSeason(db, "u_sea", "r3", "r1", 3, now);
+  await rejects(setSeason(db, "u_sea", "x1", "r1", 2, now), /already Season 2/, "two series can't be the same season");
+  await rejects(setSeason(db, "u_sea", "x1", "r2", 4, now), /itself Season 2/, "a season points at Season 1, not a later season");
+  await rejects(setSeason(db, "u_sea", "r1", "x1", 2, now), /already has later seasons/, "Season 1 of a show can't become a season of another");
+  await rejects(setSeason(db, "u_sea", "x1", "not_mine", 2, now), /your own series/, "only the creator's own series");
+  await rejects(setSeason(db, "u_sea", "x1", "r1", 1, now), /from 2 to/);
+  const viewer = await watchSeries(db, "r2", "u_view", now);
+  assert.deepEqual(viewer.seasons?.map((x) => [x.id, x.season]), [["r1", 1], ["r2", 2]], "viewers see published seasons only, in order");
+  const owner = await watchSeries(db, "r1", "u_sea", now);
+  assert.deepEqual(owner.seasons?.map((x) => x.season), [1, 2, 3], "the creator sees drafts too");
+  assert.equal((await watchSeries(db, "x1", "u_sea", now)).seasons, undefined, "a drama without seasons has no picker");
+  const feed = await listPublished(db, 50);
+  assert.ok(feed.some((c) => c.id === "r1") && !feed.some((c) => c.id === "r2"), "the feed shows Season 1 only");
+  assert.equal((await listMine(db, "u_sea")).find((c) => c.id === "r3")?.season, 3);
+  // Saving a season's story keeps it a season; clearing makes it a drama of its own; deleting Season 1 frees the rest.
+  await saveSeries(db, "u_sea", "r2", { ...base, title: "Runaway S2 edited" }, now);
+  assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, "r1");
+  const cleared = await setSeason(db, "u_sea", "r3", "", null, now);
+  assert.equal(cleared.seasonOf, undefined); assert.equal((await db.doc("dramaSeries/r3").get()).data()!.season, undefined);
+  await deleteSeries(db, "u_sea", "r1", deps);
+  assert.equal((await db.doc("dramaSeries/r2").get()).data()!.seasonOf, undefined, "a later season stays, as a drama of its own");
 
   console.log("DRAMA SERVER OK");
 }
