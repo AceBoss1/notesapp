@@ -19,6 +19,7 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "NotesCube upload: once a video is uploaded, the bar and the words show how far processing has got, from Processing 0% upward, instead of stopping at a plain processing note." },
       { kind: "added", text: "NotesDrama: every episode can have its own cover. In the editor, upload one or have Nana draw it from the episode's title and first scene. It shows on the episode list, behind scenes that have no picture, and on that episode's shared link." },
       { kind: "changed", text: "NotesDrama: like, react, comment and share now sit on every scene of an episode, not only at its end." },
+      { kind: "changed", text: "Profiles: the All tab now shows the first few dramas, NotesCube videos, ClockIt-Na videos, courses and events as well as posts, each with See all." },
     ],
   },
   {

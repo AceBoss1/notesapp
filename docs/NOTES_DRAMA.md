@@ -333,6 +333,8 @@ and `dramaReactions/{seriesId}_e{N}` hold the counts; `dramaReacts/{uid}` and `d
 A profile has NotesDrama, ClockIt-Na and NotesCube tabs, each shown only when the member has something there: published dramas
 (`GET /api/drama?username=`, `dramaAuthorByUsername`), ready ClockIt-Na videos (with Media on), or NotesCube channel videos. NotesDrama and
 ClockIt-Na (with Media on) are also in More from NotesApp and Add a shortcut (`lib/account-menu.ts`).
+The All tab (Adams, 15 Dec 2026: "all is supposed to show all not only posts") also shows the first few dramas, NotesCube videos,
+ClockIt-Na videos, courses and events, each with See all. NotesCube lists only public videos that have finished processing.
 
 ## Men's voices (Adams, 14 Dec 2026: "the male voice just looks like a female voice that is tweaked")
 

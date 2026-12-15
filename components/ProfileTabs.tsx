@@ -29,7 +29,8 @@ import { ProfileClockit, ProfileCube, ProfileDramas, useProfileCube, useProfileD
 // A profile's tabs (/u/<username>), as pills after the owner's Facebook example (21 Nov 2026): All · Posts · Media · Gifts · Store ·
 // Courses · Events. A tab with nothing in it is left out (Gifts stays: it also holds the member's withdrawals and the week's top
 // gifters); on a phone the first four show and the rest go under More (components/TabsMore.tsx, the owner's rule of 12 Nov 2026).
-// All is the overview: the About sections (`about`), the booking card (`book`, #book), the latest posts and store items, then
+// All is the overview: the About sections (`about`), the booking card (`book`, #book), the latest posts and store items, the first
+// few dramas, NotesCube videos, ClockIt-Na videos, courses and events (each only when there is something), then
 // whatever the page adds (`after`: recommendations, recent activity). ?tab=notes|posts|media|gifts|store|courses|events opens one,
 // /u/<username>/media is the Media tab as a page, and #posts / #book switch to Posts / All from anywhere on the page.
 // Media (components/media/CreatorMedia.tsx) is the creator's videos and pictures. Posts can be sorted by Most viewed or Recent and
@@ -123,6 +124,17 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
     <button type="button" onClick={() => { setTab(t); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="font-ui text-sm font-semibold text-crimson hover:underline underline-offset-2">{text}</button>
   );
 
+  // One section of the All tab: a heading, a "See all" that opens the product's own tab, and the first few.
+  const section = (title: string, t: Tab, count: number, shown: number, body: ReactNode) => (
+    <section className="mt-8" aria-label={title} data-all-section={t}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-ui text-[17px] font-bold text-ink">{title}</h2>
+        {seeAll(t, count > shown ? `See all ${count}` : "Open")}
+      </div>
+      {body}
+    </section>
+  );
+
   return (
     <div className="mt-6">
       <div ref={top} className="scroll-mt-24 border-b border-rule pb-3">
@@ -162,6 +174,16 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
                 <div className="mt-3 grid grid-cols-1 gap-6 sm:grid-cols-2">{storeItems.slice(0, 2).map((item) => <ItemCard key={item.id ?? item.title} item={item} />)}</div>
               </section>
             )}
+            {/* Adams, 15 Dec 2026: "all is supposed to show all not only posts". A section for each product that has something in it. */}
+            {has.dramas && section("NotesDrama", "dramas", dramas.length, 4, <ProfileDramas series={dramas} limit={4} inline />)}
+            {has.cube && cube && section("NotesCube", "cube", cube.videos.length, 3, <ProfileCube data={cube} limit={3} inline />)}
+            {has.clockit && section("ClockIt-Na", "clockit", clockitVideos.length, 6, <ProfileClockit username={username} videos={clockitVideos} limit={6} inline />)}
+            {has.courses && courses && section("Courses", "courses", courses.length, 2, (
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {[...courses].sort((a, b) => b.views - a.views || b.publishedAt.localeCompare(a.publishedAt)).slice(0, 2).map((c) => <CourseCard key={c.id} c={courseCardOf(c)} href={courseHref(c.slug)} />)}
+              </div>
+            ))}
+            {has.events && section("Events", "events", events.length, 2, <ul className="mt-3 grid gap-3 sm:grid-cols-2">{events.slice(0, 2).map((e) => <EventCard key={e.id} e={e} />)}</ul>)}
             {after}
           </div>
         </div>
