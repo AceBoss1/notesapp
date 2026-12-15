@@ -9,6 +9,7 @@ import { addDramaComment, dramaComments, dramaReactionSummary, reactToDrama, rem
 import { setContentCheckDeps } from "../../lib/content-checks-server";
 import { episodeListenSeconds } from "../../lib/drama-voice";
 import { answerHandover, myHandovers, offerHandover } from "../../lib/drama-handover-server";
+import { dramaCard } from "../../lib/share-targets";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -390,6 +391,21 @@ async function main() {
   assert.ok(!(await listMine(db, "u_sea")).some((c) => c.id === "h1"));
   const bells = (await db.collection("notifications").where("type", "==", "drama_handover").get()).docs.map((d) => d.data().recipientUid);
   assert.ok(bells.includes("u_new") && bells.includes("u_sea"), "both writers hear about it");
+
+  // A withdrawn story (lib/drama-withdrawn.ts) is off the site for everyone, its creator included, even if it was published; only delete is left.
+  await db.doc("dramaSeries/w1").set({ ...gbase, title: "Yolo Yolo" });
+  await db.doc("dramaSeries/w2").set({ ...gbase, title: "YOLO YOLO Season 2", seasonOf: "w1", season: 2 });
+  await rejects(getSeries(db, "w1", "u_view"), /wasn't found/, "a reader can't open it");
+  await rejects(getSeries(db, "w1", "u_gate"), /wasn't found/, "nor can its creator");
+  assert.ok(!(await listPublished(db, 50)).some((c) => c.id === "w1" || c.id === "w2"), "it isn't listed");
+  assert.ok(!(await dramaAuthor(db, "u_gate")).series.some((c) => c.id === "w1"), "nor on the writer's page");
+  assert.equal(dramaCard("w1", null, (await db.doc("dramaSeries/w1").get()).data()), null, "it can't be shared");
+  await rejects(saveSeries(db, "u_gate", "w1", { title: "Yolo Yolo" }), /can't be on NotesDrama/, "it can't be edited");
+  await rejects(offerHandover(db, "u_gate", "w1", "@new_writer", now), /can't be on NotesDrama/, "it can't be handed over");
+  await rejects(createSeries(db, { uid: "u_gate", name: "Gate" }, { source: "idea", idea: "", assist: "none", title: "Yolo Yolo" }), /can't be on NotesDrama/, "it can't be made again");
+  assert.ok((await listMine(db, "u_gate")).some((c) => c.id === "w1"), "its creator still sees it in their studio, to delete it");
+  await deleteSeries(db, "u_gate", "w1", deps);
+  assert.equal((await db.doc("dramaSeries/w1").get()).exists, false, "and can delete it");
 
   console.log("DRAMA SERVER OK");
 }

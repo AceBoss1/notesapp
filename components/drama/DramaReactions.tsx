@@ -62,7 +62,8 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
   const [sheet, setSheet] = useState(false);
   const [note, setNote] = useState("");
   const [sharing, setSharing] = useState(false);
-  const s = rx.summary;
+  // The rail always shows (Share and auto unlock work without the counts); until the counts come, Comment and React say they're loading.
+  const s = rx.summary ?? (rail ? { id: seriesId, targets: [], refusal: "Reactions are still loading. Try again in a moment.", owner: false } : null);
   if (!s) return <div className={`h-10 ${className}`} aria-hidden />;
   const t = s.targets.find((x) => x.ep === ep) ?? empty(ep);
 

@@ -2,6 +2,7 @@
 // Run: npm run test:drama → "DRAMA OK".
 import assert from "node:assert/strict";
 import { DRAMA_LIMITS, cleanStory, isStreamId, parseScript, dramaPrompt, emptyStory, mergeStory, publishProblem, readDramaReply, scenePrompt, standInStory, type DramaStory } from "../../lib/drama";
+import { withdrawnStory } from "../../lib/drama-withdrawn";
 
 const mine: DramaStory = {
   ...emptyStory("thriller", "pcm"), title: "Danfo Diaries",
@@ -90,3 +91,9 @@ assert.ok(isStreamId("0123456789abcdef0123456789abcdef")); assert.ok(!isStreamId
 assert.equal(cleanStory({ episodes: [{ video: "javascript:1" }] }).episodes[0].video, undefined);
 assert.equal(publishProblem({ ...emptyStory(), title: "X", episodes: [{ title: "", hook: "", scenes: [], video: "0123456789abcdef0123456789abcdef" }] }), null);
 console.log("DRAMA OK");
+
+// Withdrawn stories (lib/drama-withdrawn.ts): matched by title, whatever the season, case or spacing.
+{
+  for (const t of ["Yolo Yolo", "YOLO-YOLO", "Yolo Yolo Season 2", "yoloyolo (reworked)"]) assert.equal(withdrawnStory(t), true, t);
+  for (const t of ["Yolo", "Beggars Would Ride", "The Runaway Arrangement", "", undefined]) assert.equal(withdrawnStory(t), false, String(t));
+}

@@ -12,6 +12,7 @@ import { placeKey, whereLine } from "./event-kit";
 import type { LiveEventDoc } from "./live-tickets";
 import { keptOffLists } from "./young";
 import { r2PublicUrl } from "./r2";
+import { withdrawnStory } from "./drama-withdrawn";
 import {
   MIX_PER_KIND, cubeTopics, cutPage, dramaTopics, eventTopics, hashtagTopics, placeTopics,
   type MixItem, type MixPage, type MixSource,
@@ -71,7 +72,7 @@ async function dramas(db: Firestore, b: string | null): Promise<MixSource> {
   const items: MixItem[] = [];
   for (const { id, x } of r.docs) {
     const o = who.get(String(x.ownerUid ?? ""));
-    if (!o || o.hidden || !x.publishedAt) continue;
+    if (!o || o.hidden || !x.publishedAt || withdrawnStory(x.title)) continue;
     if (typeof x.seasonOf === "string" && x.seasonOf) continue; // a later season shows under its Season 1 (lib/drama-server.ts seasonsOf)
     const eps = Array.isArray(x.episodes) ? x.episodes.length : 0;
     items.push({

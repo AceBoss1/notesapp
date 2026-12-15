@@ -477,3 +477,5 @@ export function episodeCoverPrompt(story: DramaStory, ep: DramaEpisode): string 
     people && `People: ${people}`, DRAMA_STYLE,
   ].filter(Boolean).join(". "), 1200);
 }
+
+export { withdrawnStory, WITHDRAWN_MESSAGE } from "./drama-withdrawn";
