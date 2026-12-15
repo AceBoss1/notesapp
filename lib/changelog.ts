@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.239.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "Signed up as a person but meant to be an organisation? The menu under your picture now has Make this an organisation, and the Organisations page shows a signed-in personal account the same button beside Create an organisation account. Enter your CAC number and the same account, with its posts and followers, becomes an organisation." },
+      { kind: "added", text: "Short how-to videos on five help articles: publishing a journal, setting up your site, turning an account into an organisation, adding a store item and publishing a course. Nana can point you to the video when you ask how to do one of these." },
+    ],
+  },
+  {
     version: "v0.238.0",
     bump: "minor",
     date: "2026-12-15",
