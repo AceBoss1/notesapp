@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.245.1",
+    bump: "patch",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama player: Comment, React, Auto unlock and Share now really show under the sound button. They were being placed below the whole player, out of sight, so no phone or browser showed them." },
+    ],
+  },
+  {
     version: "v0.245.0",
     bump: "minor",
     date: "2026-12-15",

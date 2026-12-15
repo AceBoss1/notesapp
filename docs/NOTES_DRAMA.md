@@ -382,6 +382,10 @@ player reads the episode in view from the scroll position as well as from the vi
 reaction counts. Those are tried three times (now, after 2 and after 6 seconds); until they come, Comment and React say they're loading,
 and if all three fail they say so. Share and auto unlock work either way.
 
+The real reason it stayed hidden after that: the rail's box had both "absolute" (from the player) and "relative" (its own). Tailwind
+writes .relative after .absolute, so the rail was laid out under the whole player, off the screen. The episode bars before it had the
+same fault. A bar now takes "relative" only when the caller doesn't place it (lib/drama-reactions.ts barPosition).
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
