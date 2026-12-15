@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
-import { clockitFeed, setNotInterested } from "@/lib/clockit-server";
+import { clockitFeed, setNotInterested, setSaved } from "@/lib/clockit-server";
 import { cleanDays, isClockitFeed } from "@/lib/clockit";
 import { mediaDeps, mediaFail, mediaViewer } from "@/lib/media-api";
 
@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST { action: "not-interested", id, on? } → { hidden } (signed in): the video leaves your feeds; on: false brings it back.
+// POST { action: "save", id, on } → { saved } (signed in): the bookmark; saved videos show in Saved (/saved, GET /api/clockit/saved).
 export async function POST(req: NextRequest) {
   try {
     const viewer = await mediaViewer(req);
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, "clockit-prefs", viewer.uid, 120, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
+    if (body.action === "save") return NextResponse.json(await setSaved(getAdminDb(), viewer, body.id, body.on !== false), { headers: { "Cache-Control": "no-store" } });
     if (body.action !== "not-interested") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     return NextResponse.json(await setNotInterested(getAdminDb(), viewer, body.id, body.on !== false));
   } catch (err) {

@@ -16,7 +16,7 @@ import {
   CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, type ClockitFeed as Feed,
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
-import { countComplete, countView, devicePrefs, loadFeed, notInterested, react, saveDevicePrefs } from "@/lib/clockit-client";
+import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
@@ -44,6 +44,15 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
   const loadingMore = useRef(false);
   const opening = useRef(start ?? null); // the video to open on: used by the first load only, not when the tab changes
   useEffect(() => setPrefs(devicePrefs()), []);
+  // The videos this member saved with the bookmark, so the rail shows which ones are already in Saved.
+  const [saved, setSavedIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user) { setSavedIds(new Set()); return; }
+    let live = true;
+    loadSaved().then((r) => { if (live) setSavedIds(new Set(r.ids)); }).catch(() => {});
+    return () => { live = false; };
+  }, [user]);
+  const markSaved = (id: string, on: boolean) => setSavedIds((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; });
   const setPref = (p: Partial<typeof prefs>) => setPrefs((cur) => { const n = { ...cur, ...p }; saveDevicePrefs(n); return n; });
 
   // A fresh feed whenever the tab, the period or the sign-in changes (Following needs it; For you leaves out your own videos).
@@ -129,6 +138,7 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
             <SwipePlayer count={items.length} index={index} onIndex={(i) => { setIndex(i); setPaused(false); }} onNearEnd={more} label={`${CLOCKIT_NAME} videos`}
               renderItem={(i, { active }) => (
                 <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
+                  saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
                   onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
                   autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} />
               )} />
@@ -144,10 +154,11 @@ function Centre({ children }: { children: React.ReactNode }) {
 
 type SlideProps = {
   item: ClockitItem; active: boolean; paused: boolean; muted: boolean; signedIn: boolean; uid: string | null;
+  saved: boolean; onSaved: (on: boolean) => void;
   onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
 };
 
-function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound }: SlideProps) {
+function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound }: SlideProps) {
   const { post, owner } = item;
   const [mine, setMine] = useState<string | null>(null);
   const [likes, setLikes] = useState(post.reactionsCount);
@@ -177,6 +188,14 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
     if (!uid) { window.location.href = login(clockitHref({ start: post.id })); return; }
     try { await followJournal(uid, owner.username); setFollowing(true); } catch { setNote("Couldn't follow just now."); }
   };
+  // The bookmark (owner, 15 Dec 2026): keeps the video in Saved (/saved). Shows the change at once and puts it back if it fails.
+  const save = async () => {
+    if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
+    const on = !saved;
+    onSaved(on);
+    try { await setSaved(post.id, on); setNote(on ? "Saved. Find it in Saved." : "Removed from Saved."); }
+    catch (e) { onSaved(!on); setNote(e instanceof Error ? e.message : "Couldn't save it."); }
+  };
   const hide = async () => {
     setMenu(false);
     if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
@@ -199,7 +218,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
         <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
       )}
 
-      {/* The rail on the right: the creator (tap + to follow), Like, Comments, Remix, Share and ⋯ (the same rail as Media posts). */}
+      {/* The rail on the right: the creator (tap + to follow), Like, Comments, Remix, Save (the bookmark, kept in Saved), Share and ⋯. */}
       <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-4" role="group" aria-label="Actions">
         <div className="relative mb-1">
           <Link href={href} aria-label={`@${owner.username}'s profile`} className="block h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-crimson">
@@ -221,6 +240,9 @@ function Slide({ item, active, paused, muted, signedIn, uid, onTap, onEnded, onH
         {post.remixable && !post.mine && (
           <Rail label={post.remixCount ? compact(post.remixCount) : "Remix"} href={signedIn ? `${CLOCKIT_CREATE_PATH}?remix=${post.id}` : login(`${CLOCKIT_CREATE_PATH}?remix=${post.id}`)} aria="Remix this video"><RemixIcon /></Rail>
         )}
+        <Rail label={saved ? "Saved" : "Save"} onClick={() => void save()} aria={saved ? "Remove from Saved" : "Save"} on={saved}>
+          <svg viewBox="0 0 24 24" className="h-8 w-8" fill={saved ? "#d4a64a" : "none"} stroke={saved ? "#d4a64a" : "currentColor"} strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4v-17Z" /></svg>
+        </Rail>
         {(post.allowShares || post.mine) && <Rail label={post.sharesCount ? compact(post.sharesCount) : "Share"} onClick={() => setSharing(true)} aria="Share"><ShareIcon className="h-8 w-8" /></Rail>}
         <Rail label="More" onClick={() => setMenu(true)} aria="More"><span className="text-3xl leading-none" aria-hidden>⋯</span></Rail>
       </div>

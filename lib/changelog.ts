@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.242.2",
+    version: "v0.244.1",
     bump: "patch",
     date: "2026-12-15",
     changes: [
       { kind: "fixed", text: "NotesDrama player: Comment, React, Auto unlock and Share now really show under the sound button. They were being placed below the whole player, out of sight, so no phone or browser showed them." },
+    ],
+  },
+  {
+    version: "v0.244.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "👌 ClockIt-Na: a Save bookmark on each video's rail, beside Share. Saved videos show in Saved under 👌 ClockIt-Na, newest first; tap the bookmark again, or Remove in Saved, to take one off. Only you can see them." },
+      { kind: "added", text: "NotesDrama player: a Save bookmark on the rail under Share while an episode plays. It puts the series on My list, which shows in Saved with how far you got." },
+      { kind: "changed", text: "NotesDrama: writers can put their own series on My list too, so it shows in their Saved." },
     ],
   },
   {

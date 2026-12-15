@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
   extensionOf, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
-  textY, withHidden, type RankInput,
+  textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
 
@@ -101,6 +101,15 @@ assert.deepEqual(withHidden(["p1", "p2"], "p1"), ["p2", "p1"], "no duplicates, n
 const full = Array.from({ length: HIDDEN_MAX }, (_, i) => `h${i}`);
 const after = withHidden(full, "new");
 assert.equal(after.length, HIDDEN_MAX); assert.equal(after[after.length - 1], "new"); assert.ok(!after.includes("h0"), "the oldest drops off");
+
+// ── Saved (the bookmark) ──
+assert.deepEqual(withSaved(undefined, "p1", true), ["p1"]);
+assert.deepEqual(withSaved(["p1", 3, null], "p2", true), ["p1", "p2"], "junk dropped, newest last");
+assert.deepEqual(withSaved(["p1", "p2"], "p1", true), ["p2", "p1"], "saving again moves it to the newest");
+assert.deepEqual(withSaved(["p1", "p2"], "p1", false), ["p2"], "unsaving takes it off");
+assert.deepEqual(withSaved(["p2"], "p1", false), ["p2"], "unsaving one that isn't there changes nothing");
+const savedFull = withSaved(Array.from({ length: SAVED_MAX }, (_, i) => `s${i}`), "new", true);
+assert.equal(savedFull.length, SAVED_MAX); assert.ok(!savedFull.includes("s0"), "the oldest drops off");
 
 // ── Studio helpers ──
 assert.equal(recordLimit(60, 2), 60);
