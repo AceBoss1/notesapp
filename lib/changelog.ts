@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.242.1",
+    bump: "patch",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama player: Comment, React, Auto unlock and Share now show under the sound button on every playing episode. They no longer wait for the reaction counts, which are tried again if they don't load, and they follow the episode in view by where you've scrolled." },
+    ],
+  },
+  {
     version: "v0.242.0",
     bump: "minor",
     date: "2026-12-15",
