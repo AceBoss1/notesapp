@@ -129,7 +129,7 @@ The counts live in `dramaStats/{seriesId}`. They are updated as people watch, un
 
 "Both notescube and notesdrama should have saved that favorites and stores in my saved on both the app and notesapp."
 
-- **＋ My list** on a published series (not your own) keeps it: `POST /api/drama { action: "mylist", id, add }` → `setInList`. Signed out, the button opens sign-in.
+- **＋ My list** on a published series (your own too, since 15 Dec 2026), or the **Save** bookmark on the player's rail under Share, keeps it: `POST /api/drama { action: "mylist", id, add }` → `setInList`. Signed out, the button opens sign-in.
 - The list is `dramaList/{uid}_{seriesId}` (server only), up to 200 series. `GET /api/drama?id=` says `inList` for a signed-in viewer.
 - `GET /api/drama?list=1` → `myList`: each series with when it was added and how far the member got (from `dramaProgress`). A series unpublished since is left out until it is back.
 - `components/drama/DramaMyList.tsx` shows it two ways:
@@ -388,6 +388,10 @@ Adams saw no rail on a playing, published episode. The rail now shows on every s
 player reads the episode in view from the scroll position as well as from the visibility observer, and the rail no longer waits for the
 reaction counts. Those are tried three times (now, after 2 and after 6 seconds); until they come, Comment and React say they're loading,
 and if all three fail they say so. Share and auto unlock work either way.
+
+The real reason it stayed hidden after that: the rail's box had both "absolute" (from the player) and "relative" (its own). Tailwind
+writes .relative after .absolute, so the rail was laid out under the whole player, off the screen. The episode bars before it had the
+same fault. A bar now takes "relative" only when the caller doesn't place it (lib/drama-reactions.ts barPosition).
 
 ## Data
 

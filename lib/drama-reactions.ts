@@ -77,3 +77,8 @@ export function dramaCommentCursor(v: unknown): { at: string; id: string } | nul
   const [at, id] = v.slice(2).split("|");
   return at && id && /^[A-Za-z0-9_-]{1,64}$/.test(id) && !Number.isNaN(Date.parse(at)) ? { at, id } : null;
 }
+
+// The bar's own position: "relative" (so the picker and notes sit against it) unless the caller places it with "absolute". Both at once
+// can't work: Tailwind writes .relative after .absolute, so "relative" won and the player's rail, meant to float under the sound button,
+// was laid out under the whole player, off the screen (Adams, 15 Dec 2026: no Comment, React, Auto unlock or Share on a playing episode).
+export const barPosition = (className: string) => (/(^|\s)(absolute|fixed)(\s|$)/.test(className) ? className : `relative ${className}`);

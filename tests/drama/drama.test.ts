@@ -1,6 +1,7 @@
 // NotesDrama, the pure parts (lib/drama.ts): cleaning a series, reading Nana's reply, merging it by help level, scene prompts.
 // Run: npm run test:drama → "DRAMA OK".
 import assert from "node:assert/strict";
+import { barPosition } from "../../lib/drama-reactions";
 import { DRAMA_LIMITS, cleanStory, isStreamId, parseScript, dramaPrompt, emptyStory, mergeStory, publishProblem, readDramaReply, scenePrompt, standInStory, type DramaStory } from "../../lib/drama";
 import { withdrawnStory } from "../../lib/drama-withdrawn";
 
@@ -96,4 +97,11 @@ console.log("DRAMA OK");
 {
   for (const t of ["Yolo Yolo", "YOLO-YOLO", "Yolo Yolo Season 2", "yoloyolo (reworked)"]) assert.equal(withdrawnStory(t), true, t);
   for (const t of ["Yolo", "Beggars Would Ride", "The Runaway Arrangement", "", undefined]) assert.equal(withdrawnStory(t), false, String(t));
+}
+
+// The player's rail is placed with "absolute"; adding "relative" as well moved it under the whole player, off the screen (15 Dec 2026).
+{
+  assert.equal(barPosition("absolute right-3 top-[6.5rem] z-10"), "absolute right-3 top-[6.5rem] z-10", "a placed rail keeps only its own position");
+  assert.equal(barPosition("mt-4"), "relative mt-4", "a bar in the flow is relative, so its picker sits against it");
+  assert.ok(!/(^|\s)relative(\s|$)/.test(barPosition("fixed inset-0")), "fixed stays fixed");
 }

@@ -36,6 +36,9 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
   (not the owner) in `mediaPosts/<id>/views/<uid>.completed` and `completeCount` on the post.
 - **Not interested:** `POST /api/clockit` `{action:"not-interested", id, on}` keeps up to 500 post ids in `clockitPrefs/<uid>.hidden`
   (server only; deleted with the account).
+- **Saved (15 Dec 2026):** the bookmark on the rail, `POST /api/clockit` `{action:"save", id, on}`, keeps up to 500 post ids (newest last) in
+  `clockitPrefs/<uid>.saved` (server only, removed with the account). `GET /api/clockit/saved` → `{ ids, videos }`: every id for the rail, and tiles
+  for Saved (/saved → 👌 ClockIt-Na, components/saved/SavedClockit.tsx) checked like the feed. No new index or rule.
 
 ## Making (`/clockit/create`, `components/clockit/ClockitStudio.tsx`)
 

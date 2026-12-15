@@ -11,11 +11,38 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.243.0",
+    version: "v0.246.0",
     bump: "minor",
     date: "2026-12-15",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.245.1",
+    bump: "patch",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama player: Comment, React, Auto unlock and Share now really show under the sound button. They were being placed below the whole player, out of sight, so no phone or browser showed them." },
+    ],
+  },
+  {
+    version: "v0.245.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "NotesCube Incognito: turn it on from your picture or the Accounts sheet, and what you watch isn't added to your history. It stays in that browser tab and turns off after an hour unused. Your picture at the top shows the Incognito mark while it's on." },
+      { kind: "added", text: "NotesCube Accounts: Add a child account opens your #NotesApp Family page, where child profiles are made. NotesCube keeps 18+ videos, Studio and Incognito away from child profiles." },
+    ],
+  },
+  {
+    version: "v0.244.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "👌 ClockIt-Na: a Save bookmark on each video's rail, beside Share. Saved videos show in Saved under 👌 ClockIt-Na, newest first; tap the bookmark again, or Remove in Saved, to take one off. Only you can see them." },
+      { kind: "added", text: "NotesDrama player: a Save bookmark on the rail under Share while an episode plays. It puts the series on My list, which shows in Saved with how far you got." },
+      { kind: "changed", text: "NotesDrama: writers can put their own series on My list too, so it shows in their Saved." },
     ],
   },
   {

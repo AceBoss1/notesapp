@@ -14,6 +14,7 @@ import { cubeHref } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
 import { CubeWordmark } from "./ui";
 import { AccountsSheet, rememberAccount } from "./CubeYou";
+import { useIncognito } from "./useIncognito";
 import { MoreFromNotesApp } from "./CubeMore";
 
 // The frame every NotesCube page sits in (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts
@@ -241,6 +242,7 @@ function SearchBox({ autoFocus = false, initial }: { autoFocus?: boolean; initia
 function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof useMember>["user"]; profile: ReturnType<typeof useMember>["profile"]; channelHref: string }) {
   const [open, setOpen] = useState(false);
   const [accounts, setAccounts] = useState(false);
+  const incognito = useIncognito();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -263,8 +265,10 @@ function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof 
   const name = profile?.displayName || user.displayName || "You";
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="cube-focus rounded-full" aria-label={`Your account, ${name}`} aria-expanded={open} aria-haspopup="menu">
-        <Avatar src={profile?.avatar || user.photoURL || ""} alt="" size={32} className="!border-[#d4a64a]/60" />
+      <button type="button" onClick={() => setOpen((o) => !o)} className="cube-focus rounded-full" aria-label={incognito.on ? `Your account, ${name}, incognito` : `Your account, ${name}`} aria-expanded={open} aria-haspopup="menu">
+        {incognito.on
+          ? <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#555] bg-[#222] text-white"><CubeIcon name="incognito" size={20} /></span>
+          : <Avatar src={profile?.avatar || user.photoURL || ""} alt="" size={32} className="!border-[#d4a64a]/60" />}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-xl border border-[#2a2a2a] bg-[#181818] py-2 shadow-2xl">
@@ -281,6 +285,11 @@ function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof 
           <Link role="menuitem" href="/cube/studio" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="studio" size={20} /> NotesCube Studio</Link>
           <Link role="menuitem" href="/cube/library?list=history" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="history" size={20} /> History</Link>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setAccounts(true); }} className="cube-menuitem w-full text-left"><CubeIcon name="switch" size={20} /> Switch account</button>
+          {incognito.allowed && (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); incognito.set(!incognito.on); }} className="cube-menuitem w-full text-left">
+              <CubeIcon name="incognito" size={20} /> {incognito.on ? "Turn off Incognito" : "Turn on Incognito"}
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={() => { setOpen(false); void signOut(auth); }} className="cube-menuitem w-full text-left"><CubeIcon name="signout" size={20} /> Sign out</button>
         </div>
       )}

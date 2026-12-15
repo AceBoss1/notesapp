@@ -3,7 +3,7 @@ import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
 import {
-  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, startWith, withHidden,
+  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, startWith, withHidden, withSaved,
   type ClockitFeed, type RankInput,
 } from "./clockit";
 
@@ -155,6 +155,45 @@ export async function setNotInterested(db: Firestore, viewer: Person, id: unknow
   return { hidden: on };
 }
 
+// Saved (owner, 15 Dec 2026: "ClockIt-Na should too" have a save icon that appears in Saved): the bookmark on a video's rail keeps its id
+// in clockitPrefs/{uid}.saved, server only, next to Not interested. Saved (/saved) lists them, newest first, with the same checks as the
+// feed; a video that was deleted, made private or whose creator is blocked or suspended is left out (and stays on the list until it's back).
+export async function setSaved(db: Firestore, viewer: Person, id: unknown, on: boolean, now = new Date()): Promise<{ saved: boolean }> {
+  if (!isPostId(id)) throw new MediaError(400, "That video wasn't found.");
+  if (on && !isClockit((await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined)) throw new MediaError(404, "That video wasn't found.");
+  const ref = db.doc(`clockitPrefs/${viewer.uid}`);
+  await db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data();
+    t.set(ref, { uid: viewer.uid, saved: withSaved(cur?.saved, id, on), updatedAt: now.toISOString() }, { merge: true });
+  });
+  return { saved: on };
+}
+export async function savedIds(db: Firestore, uid: string): Promise<string[]> {
+  const d = (await db.doc(`clockitPrefs/${uid}`).get()).data();
+  return Array.isArray(d?.saved) ? d!.saved.filter((x: unknown): x is string => typeof x === "string") : [];
+}
+export async function savedClockits(db: Firestore, viewer: Person, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<{ ids: string[]; videos: ClockitTile[] }> {
+  const ids = (await savedIds(db, viewer.uid)).reverse();
+  if (!ids.length) return { ids, videos: [] };
+  const who = people(db, viewer, now);
+  const videos: ClockitTile[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const snaps = await db.getAll(...ids.slice(i, i + 100).map((id) => db.doc(`mediaPosts/${id}`)));
+    const rows = snaps.map((s) => ({ id: s.id, p: s.data() as MediaPostDoc | undefined })).filter((r): r is { id: string; p: MediaPostDoc } => isClockit(r.p));
+    await who.load(rows.map((r) => r.p.ownerUid));
+    for (const { id, p } of rows) {
+      const u = who.user(p.ownerUid);
+      if (!u || u.suspended === true) continue;
+      const rel = await who.rel({ uid: p.ownerUid, username: p.ownerUsername });
+      if (!mediaPageVisible(u, rel) || !mediaVisible({ owner: u, audience: p.audience, status: p.status, rel })) continue;
+      const v = toView(id, p, viewer.uid, deps);
+      const owner = ownerOf(p.ownerUid, u, p.ownerUsername);
+      videos.push({ id, cover: v.cover, durationSec: v.video?.durationSec ?? 0, viewCount: v.viewCount, caption: v.caption.slice(0, 120), username: owner.username, avatar: owner.avatar });
+    }
+  }
+  return { ids, videos };
+}
+
 // Explore's and Trending's shelf: the first few trending videos, as tiles (no player needed).
 export type ClockitTile = { id: string; cover: string; durationSec: number; viewCount: number; caption: string; username: string; avatar: string };
 export async function clockitShelf(db: Firestore, viewer: Person | null, days: number, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitTile[]> {
@@ -168,4 +207,4 @@ export async function clockitShelf(db: Firestore, viewer: Person | null, days: n
   }
   return out.slice(0, 12);
 }
-// Account deletion removes clockitPrefs/{uid} with the rest of Media (lib/account-server.ts).
+// Account deletion removes clockitPrefs/{uid} (Not interested and Saved) with the rest of Media (lib/account-server.ts).
