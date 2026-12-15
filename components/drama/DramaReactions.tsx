@@ -55,8 +55,8 @@ const empty = (ep: number): DramaTarget => ({ ep, counts: {}, total: 0, comments
 // rail: the player's column under the sound button while an episode plays (Adams, 15 Dec 2026: "below the volume toggle, we can have comment
 // icon, beside it reaction button. Below it; auto unlock toggle on and off and share button"). Comment and React on the first row, `extra`
 // (the auto unlock toggle) and Share on the second. ❤️ is the first choice in React's picker there.
-export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra }: {
-  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode;
+export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra, save }: {
+  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode; save?: ReactNode;
 }) {
   const [picker, setPicker] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -112,6 +112,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
           <button type="button" onClick={() => setSharing(true)} aria-label={`Share episode ${ep}`} className="flex flex-col items-center" data-share-button>
             <span className={icon} aria-hidden><ShareIcon className="h-5 w-5" /></span><span className={cap}>Share</span>
           </button>
+          {save /* the bookmark (Save to My list and Saved), under Auto unlock */}
         </div>
         {picker_}
         {notes}

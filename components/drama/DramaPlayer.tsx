@@ -329,7 +329,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => setSheet(true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" data-episodes-button>☰ Episodes · {series.episodes.length}</button>
               {progress.last !== null && progress.last + 1 < series.episodes.length && <button type="button" onClick={() => goTo(progress.done.includes(progress.last!) ? progress.last! + 1 : progress.last!)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Continue episode {(progress.done.includes(progress.last) ? progress.last + 1 : progress.last) + 1}</button>}
-              {user && !mine && series.status === "published" && (
+              {user && series.status === "published" && (
                 <button type="button" onClick={toggleList} aria-pressed={!!w.inList} data-mylist-button
                   className={`rounded-full px-4 py-1.5 text-sm font-semibold ${w.inList ? "border border-[#d8b45a]/70 bg-[#d8b45a]/15 text-[#e8cf8a]" : "border border-white/30 text-white"}`}>
                   {w.inList ? "✓ In My list" : "＋ My list"}
@@ -430,7 +430,22 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
               <span aria-hidden className={`grid h-11 w-11 place-items-center rounded-full text-xl backdrop-blur ${autoUnlock ? "bg-[#d8b45a] text-black" : "bg-black/55 text-white"}`}>{autoUnlock ? "🔓" : "🔒"}</span>
               <span className="mt-0.5 whitespace-nowrap text-[11px] font-semibold text-white drop-shadow">Auto {autoUnlock ? "on" : "off"}</span>
             </button>
-          ) : undefined} />
+          ) : undefined}
+          save={
+            // Save (owner, 15 Dec 2026: "drama should have favorites save icon which would appear on my saved"): the bookmark keeps the
+            // series on My list, which shows in Saved on #NotesApp and the app, with how far you got. Signed out, it asks you to sign in.
+            user ? (
+              <button type="button" onClick={toggleList} aria-pressed={!!w.inList} aria-label={w.inList ? "Saved: tap to remove from My list" : "Save to My list"} className="flex flex-col items-center" data-save-button>
+                <span aria-hidden className={`grid h-11 w-11 place-items-center rounded-full backdrop-blur ${w.inList ? "bg-[#d8b45a] text-black" : "bg-black/55 text-white"}`}><SaveMark on={!!w.inList} /></span>
+                <span className="mt-0.5 text-[11px] font-semibold text-white drop-shadow">{w.inList ? "Saved" : "Save"}</span>
+              </button>
+            ) : user === null ? (
+              <Link href={`/login?next=${encodeURIComponent(`/drama/${series.id}`)}`} aria-label="Sign in to save" className="flex flex-col items-center" data-save-button>
+                <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur"><SaveMark on={false} /></span>
+                <span className="mt-0.5 text-[11px] font-semibold text-white drop-shadow">Save</span>
+              </Link>
+            ) : undefined
+          } />
       )}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
         <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
@@ -458,6 +473,10 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} />}
     </Shell>
   );
+}
+// The bookmark on the player's rail (the same mark as Saved elsewhere on #NotesApp), filled when the series is on My list.
+function SaveMark({ on }: { on: boolean }) {
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4v-17Z" /></svg>;
 }
 // The first locked episode: watch its ads (parts open in order, one new part a day), or pay for it or its part.
 function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, onAd, onPay }: {
