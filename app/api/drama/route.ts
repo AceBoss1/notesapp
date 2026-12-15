@@ -5,7 +5,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import { answerHandover, cancelHandover, myHandovers, offerHandover } from "@/lib/drama-handover-server";
 import {
-  DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawEpisodeCover, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -32,16 +32,17 @@ export const maxDuration = 120;
 //   video-start { id, episode, durationSec, size, name } → { uploadId, uploadURL }  (the browser posts the file to uploadURL)
 //   video-done  { uploadId }                             → { series }
 //   (video-start with { scene } is a clip for one scene rather than the whole episode)
-//   image-start { id, target: { kind: "cover" } | { kind: "image", episode, scene }, type, size } → { uploadId, uploadUrl }
+//   image-start { id, target: { kind: "cover" } | { kind: "image", episode, scene } | { kind: "episode-cover", episode }, type, size } → { uploadId, uploadUrl }
 //                (the browser PUTs the file to uploadUrl with that Content-Type)
 //   image-done  { uploadId }                             → { series }
-//   media-remove { id, target: { kind: "cover" | "image" | "scene-video" | "episode-video", episode?, scene? } } → { series }
+//   media-remove { id, target: { kind: "cover" | "image" | "scene-video" | "episode-video" | "episode-cover", episode?, scene? } } → { series }
 //                (takes it off the series and deletes the file)
 //   season { id, of, season } → { series }  (Season `season` (2–20) of the creator's series `of`; of "" makes it a drama of its own again)
 //   handover { id, to: "@username" } → { handover }; handover-cancel { id }; handover-answer { id, accept } → { accepted, moved }
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
+//   draw    { id, episode, cover: true }                  → { series, left }    an episode's cover, drawn the same way
 //   mylist  { id, add: boolean }                         → { inList } add a series to My list, or take it off
 //   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
 //   unlock  { id, episode | part }                       → as GET ?id, plus paid: paid from NotesApp Credit / Bonus Credits
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
       case "draw": {
         const limited = await rateLimit(req, "drama-draw", user.uid, 30, 3600);
         if (limited) return limited;
-        return NextResponse.json(await drawScene(db, user.uid, id, body.episode, body.scene), { headers: NO_STORE });
+        return NextResponse.json(body.cover === true ? await drawEpisodeCover(db, user.uid, id, body.episode) : await drawScene(db, user.uid, id, body.episode, body.scene), { headers: NO_STORE });
       }
       case "video-start": {
         const limited = await rateLimit(req, "drama-video", user.uid, 30, 3600);

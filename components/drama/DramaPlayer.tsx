@@ -304,7 +304,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
               <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
                 allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
-              {!ep.hook && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
+              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
           ) : null,
           ...(ep.video ? [] : ep.scenes).map((sc, j) => {
@@ -321,7 +321,11 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                     {sc.image
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={sc.image} alt={sc.setting} className={`absolute inset-0 h-full w-full object-cover ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />
-                      : <div className={`absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#5a1010,#0b0505_70%)] ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />}
+                      // No picture of its own: the episode's cover, else the house red.
+                      : ep.cover
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={ep.cover} alt="" data-episode-cover className={`absolute inset-0 h-full w-full object-cover ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />
+                        : <div className={`absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#5a1010,#0b0505_70%)] ${move}`} style={{ "--kb": `${secs}s` } as React.CSSProperties} />}
                   </div>}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""} · {j + 1}/{ep.scenes.length}</p>
@@ -338,7 +342,9 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                   );
                 })}
               </div>
-              {!ep.hook && j === ep.scenes.length - 1 && series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
+              {/* Like, react, comment and share on every scene of an episode, not only at its end (Adams, 15 Dec 2026: "no share or
+                  reactions or comments for Episodes yet"): an episode can run half an hour. */}
+              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
             );
           }),
@@ -548,12 +554,17 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
               <li key={n}>
                 <button type="button" onClick={() => (t === "locked" ? setPick(n) : onGo(n))} data-tile={t}
                   aria-label={`Episode ${n + 1}, part ${pi + 1}: ${t === "locked" ? `locked, ${note}` : note}${now ? ", where you are" : ""}`}
-                  className={`relative flex aspect-[4/5] w-full flex-col items-center justify-center rounded-xl border ${TILE[t]} ${pick === n ? "ring-2 ring-white" : ""}`}>
-                  <span className="absolute left-1.5 top-1 text-[9px] font-medium opacity-60">P{pi + 1}</span>
-                  <span className="absolute right-1.5 top-0.5 text-[11px]" aria-hidden>{t === "watched" ? <span className="text-[#d8b45a]">✓</span> : t === "unlocked" ? "🔓" : t === "locked" ? "🔒" : t === "started" ? <span className="text-[#d8b45a]">▶</span> : ""}</span>
-                  <span className="text-xl font-bold leading-none">{n + 1}</span>
-                  <span className={`mt-1.5 text-[10px] font-medium ${t === "locked" ? "text-white/45" : t === "watched" ? "text-white/45" : "text-[#e8cf8a]"}`}>{note}</span>
-                  {(w.listen?.[n] ?? 0) > 0 && <span className="mt-0.5 text-[9px] text-white/45" data-listen-time>{listenTime(w.listen![n])}</span>}
+                  className={`relative flex aspect-[4/5] w-full flex-col items-center justify-center overflow-hidden rounded-xl border ${TILE[t]} ${pick === n ? "ring-2 ring-white" : ""}`}>
+                  {series.episodes[n].cover && <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={series.episodes[n].cover} alt="" loading="lazy" data-tile-cover className={`absolute inset-0 h-full w-full object-cover ${t === "locked" ? "opacity-35 grayscale" : "opacity-60"}`} />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/40" aria-hidden />
+                  </>}
+                  <span className="absolute left-1.5 top-1 z-[1] text-[9px] font-medium opacity-60">P{pi + 1}</span>
+                  <span className="absolute right-1.5 top-0.5 z-[1] text-[11px]" aria-hidden>{t === "watched" ? <span className="text-[#d8b45a]">✓</span> : t === "unlocked" ? "🔓" : t === "locked" ? "🔒" : t === "started" ? <span className="text-[#d8b45a]">▶</span> : ""}</span>
+                  <span className="relative text-xl font-bold leading-none">{n + 1}</span>
+                  <span className={`relative mt-1.5 text-[10px] font-medium ${t === "locked" ? "text-white/45" : t === "watched" ? "text-white/45" : "text-[#e8cf8a]"}`}>{note}</span>
+                  {(w.listen?.[n] ?? 0) > 0 && <span className="relative mt-0.5 text-[9px] text-white/45" data-listen-time>{listenTime(w.listen![n])}</span>}
                   {t === "started" && <span className="absolute inset-x-3 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-white/15" aria-hidden><span className="block h-full w-1/2 bg-[#d8b45a]" /></span>}
                   {now && <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded bg-[#9b1b1b] px-1.5 text-[8px] font-bold uppercase tracking-wider text-white">Now</span>}
                 </button>

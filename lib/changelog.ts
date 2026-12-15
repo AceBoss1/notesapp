@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.239.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "Share to Moments and Share to Journals: the share menu now opens in front of the NotesDrama player instead of behind it, and sharing from NotesCube or another NotesApp site goes to the main site with the item still attached." },
+      { kind: "fixed", text: "NotesCube upload: once a video is uploaded, the bar and the words show how far processing has got, from Processing 0% upward, instead of stopping at a plain processing note." },
+      { kind: "added", text: "NotesDrama: every episode can have its own cover. In the editor, upload one or have Nana draw it from the episode's title and first scene. It shows on the episode list, behind scenes that have no picture, and on that episode's shared link." },
+      { kind: "changed", text: "NotesDrama: like, react, comment and share now sit on every scene of an episode, not only at its end." },
+    ],
+  },
+  {
     version: "v0.238.0",
     bump: "minor",
     date: "2026-12-15",

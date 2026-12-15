@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMember } from "@/lib/member-client";
 import { audioTypeOf, cubeApi, putFile, readAudioLength, readVideoLength, sendVideoToStream } from "@/lib/cube/client";
-import { CUBE_COVER_ACCEPT, CUBE_UPLOAD_ACCEPT, coverProblem, cubeHref, formatDuration, isAudioFile, titleFromFileName, uploadProblem } from "@/lib/cube/format";
+import { CUBE_COVER_ACCEPT, CUBE_UPLOAD_ACCEPT, coverProblem, cubeHref, formatDuration, isAudioFile, processingProgress, titleFromFileName, uploadProblem } from "@/lib/cube/format";
 import { CUBE_MAX_SECONDS, type CubeVideoDoc } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { CubeSignIn } from "./ui";
@@ -44,6 +44,10 @@ export default function CubeUpload() {
   const input = useRef<HTMLInputElement>(null);
   const { data } = useStudio((d) => !!videoId && !d.videos.some((v) => v.id === videoId && (v.status === "ready" || v.status === "failed" || v.status === "removed")), 5000);
   const video: CubeVideoDoc | null = (videoId && data?.videos.find((v) => v.id === videoId)) || null;
+  // Once the file is up, this bar carries on as Stream's own processing percentage (Adams, 15 Dec 2026: "% processed still not
+  // showing"): it used to stop at a full bar with "Stream is processing your video…", and the percentage was only in the details below.
+  const processing = stage === "uploaded" && !audio && video?.status !== "ready" ? processingProgress(video ?? { processingState: "queued" }) : null;
+  const barPct = stage === "starting" ? 2 : processing ? (processing.pct ?? 0) : pct;
 
   useEffect(() => {
     if (!cover) { setCoverPreview(""); return; }
@@ -196,11 +200,11 @@ export default function CubeUpload() {
               {(stage === "uploading" || stage === "starting") && <button type="button" onClick={reset} className="cube-btn text-[13px] text-[#d6d6d6] hover:bg-white/10">Cancel</button>}
               {stage === "failed" && <button type="button" onClick={reset} className="cube-btn cube-btn-ghost text-[13px]">Choose another file</button>}
             </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#232323]" role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-              <div className={`h-full rounded-full transition-[width] motion-reduce:transition-none ${stage === "failed" ? "bg-[#9b1035]" : "bg-gradient-to-r from-[#7A0328] to-[#d4a64a]"}`} style={{ width: `${stage === "starting" ? 2 : pct}%` }} />
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#232323]" role="progressbar" aria-label={processing ? "Processing" : "Upload progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={barPct} data-bar={processing ? "processing" : "upload"}>
+              <div className={`h-full rounded-full transition-[width] motion-reduce:transition-none ${stage === "failed" ? "bg-[#9b1035]" : "bg-gradient-to-r from-[#7A0328] to-[#d4a64a]"} ${processing && processing.pct === null ? "animate-pulse" : ""}`} style={{ width: `${processing && processing.pct === null ? 100 : barPct}%` }} />
             </div>
             <p className="mt-2 text-[12px] text-[#a3a3a3]" role="status" aria-live="polite">
-              {stage === "starting" ? "Starting the upload…" : stage === "uploading" ? `Uploading ${pct}%` : stage === "uploaded" ? (audio ? "Uploaded and checked." : video?.status === "ready" ? "Uploaded and processed." : "Uploaded. Stream is processing your video…") : problem}
+              {stage === "starting" ? "Starting the upload…" : stage === "uploading" ? `Uploading ${pct}%` : stage === "uploaded" ? (audio ? "Uploaded and checked." : video?.status === "ready" ? "Uploaded and processed." : video?.status === "failed" ? "Stream couldn't process this video." : `Uploaded. ${processing?.text ?? "Processing…"}`) : problem}
             </p>
           </div>
           {stage !== "failed" && (

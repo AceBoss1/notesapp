@@ -48,7 +48,10 @@ export const DRAMA_SAYINGS_MAX = 60; // a series' own list
 export const DRAMA_SCENE_SAYINGS_MAX = 20; // one scene's list
 // video: a finished episode the creator uploaded (a Cloudflare Stream id, set by the server only). An episode with a video plays the
 // video; its scenes are optional (a synopsis or captions for the feed).
-export type DramaEpisode = { title: string; hook: string; scenes: DramaScene[]; video?: string };
+// cover: the episode's own picture (Adams, 15 Dec 2026: "Episodes do not have anywhere to generate or upload image for episode cover"),
+// drawn by Nana (coverPrompt) or uploaded by the writer (coverMine); always our own R2 address, set by the server like a scene picture.
+// It shows on the episode's tile in the episode list, behind its scenes that have no picture of their own, and when the episode is shared.
+export type DramaEpisode = { title: string; hook: string; scenes: DramaScene[]; video?: string; cover?: string; coverMine?: boolean; coverPrompt?: string };
 // voice and age pick the voice that reads their lines (male or female; child, young, adult or old).
 export const DRAMA_VOICES = ["male", "female"] as const;
 export type DramaVoice = (typeof DRAMA_VOICES)[number];
@@ -139,8 +142,11 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
     ...(() => { const m = "music" in r ? cleanMusic(r.music) : fallback.music ? cleanMusic(fallback.music) : null; return m ? { music: m } : {}; })(),
     episodes: arr(r.episodes).slice(0, L.episodes).map((e) => {
       const o = obj(e);
+      const cover = httpsUrl(o.cover);
+      const coverPrompt = clean(o.coverPrompt, 400);
       return {
         title: clean(o.title, L.title), hook: clean(o.hook, 240), ...(isStreamId(o.video) ? { video: o.video } : {}),
+        ...(cover ? { cover } : {}), ...(cover && o.coverMine === true ? { coverMine: true } : {}), ...(cover && coverPrompt ? { coverPrompt } : {}),
         scenes: arr(o.scenes).slice(0, L.scenes).map((s) => {
           const so = obj(s);
           const image = httpsUrl(so.image);
@@ -193,7 +199,7 @@ export function dramaPrompt(level: Exclude<DramaAssist, "none">, idea: string, s
     JSON.stringify(stripImages(story)),
   ].join("\n");
 }
-const stripImages = (s: DramaStory): DramaStory => ({ ...s, episodes: s.episodes.map((e) => ({ ...e, scenes: e.scenes.map(({ image: _i, imagePrompt: _p, imageMine: _m, video: _v, sound: _s, ...rest }) => rest) })) });
+const stripImages = (s: DramaStory): DramaStory => ({ ...s, episodes: s.episodes.map(({ cover: _c, coverMine: _cm, coverPrompt: _cp, ...e }) => ({ ...e, scenes: e.scenes.map(({ image: _i, imagePrompt: _p, imageMine: _m, video: _v, sound: _s, ...rest }) => rest) })) });
 
 // Nana's reply → a story, or null if it can't be read. Tolerates a ```json fence or words around the object.
 export function readDramaReply(text: string, fallback: DramaStory): DramaStory | null {
@@ -212,10 +218,13 @@ const withVoice = (c: DramaCharacter, mine: DramaCharacter[]): DramaCharacter =>
   const { voice: _v, age: _a, ...rest } = c;
   return { ...rest, ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
 };
+// An episode's cover fields, to carry over when its scenes are rewritten or the season is seeded again.
+export const episodeCoverOf = (e: DramaEpisode | undefined): Pick<DramaEpisode, "cover" | "coverMine" | "coverPrompt"> =>
+  e?.cover ? { cover: e.cover, ...(e.coverMine ? { coverMine: true } : {}), ...(e.coverPrompt ? { coverPrompt: e.coverPrompt } : {}) } : {};
 // Puts Nana's story into the creator's draft by the level they asked for. The creator's pictures stay with their scenes.
 export function mergeStory(level: Exclude<DramaAssist, "none">, mine: DramaStory, nana: DramaStory): DramaStory {
   const keepPictures = (eps: DramaEpisode[]): DramaEpisode[] => eps.map((e, i) => ({
-    ...e, scenes: e.scenes.map((s, j) => {
+    ...e, ...episodeCoverOf(mine.episodes[i]), scenes: e.scenes.map((s, j) => {
       const old = mine.episodes[i]?.scenes[j];
       if (!old) return s;
       return { ...s, ...(old.image ? { image: old.image } : {}), ...(old.imageMine ? { imageMine: true } : {}), ...(old.imagePrompt ? { imagePrompt: old.imagePrompt } : {}), ...(old.video ? { video: old.video } : {}), ...(old.sound ? { sound: old.sound } : {}), ...(old.sayings ? { sayings: old.sayings } : {}) };
@@ -452,3 +461,19 @@ export function storyChars(s: DramaStory): number {
 }
 // About how big the saved series is (Firestore counts UTF-8 bytes).
 export const storyBytes = (s: DramaStory): number => new TextEncoder().encode(JSON.stringify(s)).length;
+
+// The picture prompt for an episode's cover: a poster-like still of the episode's main moment, from its title and hook and the first
+// scene that says where it happens, with the look of the people in it, in the same style as the scenes.
+export function episodeCoverPrompt(story: DramaStory, ep: DramaEpisode): string {
+  const first = ep.scenes.find((sc) => sc.setting || sc.action) ?? ep.scenes[0];
+  const text = `${ep.title} ${ep.hook} ${ep.scenes.slice(0, 3).map((sc) => `${sc.setting} ${sc.action} ${sc.lines.map((l) => `${l.who} ${l.text}`).join(" ")}`).join(" ")}`.toLowerCase();
+  const cast = story.characters.filter((c) => text.includes(c.name.toLowerCase())).slice(0, 3);
+  const people = cast.map((c) => `${c.name}: ${c.look || c.role}`).join("; ");
+  return clean([
+    "Poster for an episode of a drama series",
+    ep.title && `Episode: ${clean(ep.title, 120)}`,
+    ep.hook && clean(ep.hook, 240),
+    first?.setting, first?.action && clean(first.action, 300),
+    people && `People: ${people}`, DRAMA_STYLE,
+  ].filter(Boolean).join(". "), 1200);
+}

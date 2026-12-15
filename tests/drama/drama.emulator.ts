@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, getSeries, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, drawEpisodeCover, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, getSeries, type MediaDeps } from "../../lib/drama-server";
 import { addDramaComment, dramaComments, dramaReactionSummary, reactToDrama, removeDramaComment, type DramaViewer } from "../../lib/drama-reactions-server";
 import { setContentCheckDeps } from "../../lib/content-checks-server";
 import { episodeListenSeconds } from "../../lib/drama-voice";
@@ -211,6 +211,31 @@ async function main() {
   assert.equal(stored.cover, undefined); assert.equal(stored.coverMine, undefined);
   await rejects(removeMedia(db, "u_w", sid, { kind: "cover" }, deps), /no cover/);
   await rejects(removeMedia(db, "u_w", sid, { kind: "episode-video", episode: 0 }, deps), /no video/);
+  // An episode's own cover (Adams, 15 Dec 2026): uploaded, kept on save, never taken from the page, replaced and deleted with its file.
+  await rejects(imageStart(db, "u_w", sid, { kind: "episode-cover", episode: 99 }, { type: "image/webp", size: 10 }, deps), /episode wasn't found/);
+  const ec1 = await imageStart(db, "u_w", sid, { kind: "episode-cover", episode: 0 }, { type: "image/webp", size: 300 }, deps);
+  const eck1 = ec1.uploadUrl.replace("https://upload.example/", ""); files.set(eck1, 300);
+  sv = await imageDone(db, "u_w", ec1.uploadId, deps);
+  assert.equal(sv.episodes[0].cover, `https://media.example/${eck1}`); assert.equal(sv.episodes[0].coverMine, true);
+  assert.equal(sv.cover, undefined, "an episode cover isn't the series cover");
+  const tamperEp = structuredClone(sv); tamperEp.episodes[1] = { ...tamperEp.episodes[1], cover: "https://evil.example/e.jpg", coverMine: true };
+  sv = await saveSeries(db, "u_w", sid, tamperEp);
+  assert.equal(sv.episodes[0].cover, `https://media.example/${eck1}`, "saving keeps the episode's cover"); assert.equal(sv.episodes[0].coverMine, true);
+  assert.equal(sv.episodes[1].cover, undefined, "saving can't point an episode at a picture from elsewhere"); assert.equal(sv.episodes[1].coverMine, undefined);
+  // Moving the episode keeps its cover with it.
+  const moved = structuredClone(sv); moved.episodes = [moved.episodes[1], moved.episodes[0], ...moved.episodes.slice(2)];
+  sv = await saveSeries(db, "u_w", sid, moved);
+  assert.equal(sv.episodes[1].cover, `https://media.example/${eck1}`); sv = await saveSeries(db, "u_w", sid, { ...sv, episodes: [sv.episodes[1], sv.episodes[0], ...sv.episodes.slice(2)] });
+  const ec2 = await imageStart(db, "u_w", sid, { kind: "episode-cover", episode: 0 }, { type: "image/webp", size: 200 }, deps);
+  const eck2 = ec2.uploadUrl.replace("https://upload.example/", ""); files.set(eck2, 200);
+  sv = await imageDone(db, "u_w", ec2.uploadId, deps);
+  assert.equal(sv.episodes[0].cover, `https://media.example/${eck2}`); assert.ok(gone.includes(eck1), "the cover it replaced is deleted");
+  sv = await removeMedia(db, "u_w", sid, { kind: "episode-cover", episode: 0 }, deps);
+  assert.equal(sv.episodes[0].cover, undefined); assert.ok(gone.includes(eck2));
+  assert.equal((await db.doc(`dramaSeries/${sid}`).get()).data()!.episodes[0].cover, undefined);
+  await rejects(removeMedia(db, "u_w", sid, { kind: "episode-cover", episode: 0 }, deps), /no cover/);
+  await rejects(drawEpisodeCover(db, "u_w", sid, 99), /episode wasn't found/);
+  await rejects(drawEpisodeCover(db, "u_other", sid, 0), /series wasn.t found/);
   // Deleting the series deletes its own files
   const up3 = await imageStart(db, "u_w", sid, { kind: "image", episode: 0, scene: 0 }, { type: "image/webp", size: 10 }, deps);
   const key3 = up3.uploadUrl.replace("https://upload.example/", ""); files.set(key3, 10);

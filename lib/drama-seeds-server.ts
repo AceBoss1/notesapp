@@ -1,5 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { DRAMA_DOC_MAX, DRAMA_SCRIPT_MAX, cleanMusic, cleanStory, emptyStory, parseScript, publishProblem, storyBytes, storyChars, type DramaCharacter } from "./drama";
+import { DRAMA_DOC_MAX, DRAMA_SCRIPT_MAX, cleanMusic, cleanStory, emptyStory, episodeCoverOf, parseScript, publishProblem, storyBytes, storyChars, type DramaCharacter } from "./drama";
 import { DRAMA_SEED_COVER_TYPES, DRAMA_SEED_SHOWS, mergeSayings, seedSeasonId, type DramaSeedShow } from "./drama-seeds";
 import { deleteSeries, imageDone, imageStart, memberName, realMediaDeps, type MediaDeps } from "./drama-server";
 import { SONGS } from "./songs";
@@ -108,7 +108,8 @@ export async function seedDramaSeason(db: Firestore, input: { key?: unknown; sea
   story.sayings = mergeSayings(old ? cleanStory(old).sayings ?? [] : [], show.sayings ?? []);
   if (old) {
     const before = cleanStory(old).episodes;
-    story.episodes = story.episodes.map((e, i) => ({ ...e, scenes: e.scenes.map((sc, j) => {
+    // An episode cover the writer drew or uploaded stays too (Adams, 15 Dec 2026).
+    story.episodes = story.episodes.map((e, i) => ({ ...e, ...episodeCoverOf(before[i]), scenes: e.scenes.map((sc, j) => {
       const keep = before[i]?.scenes[j]?.sayings;
       return keep?.length ? { ...sc, sayings: keep } : sc;
     }) }));
