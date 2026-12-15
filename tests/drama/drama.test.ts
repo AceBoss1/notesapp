@@ -1,6 +1,7 @@
 // NotesDrama, the pure parts (lib/drama.ts): cleaning a series, reading Nana's reply, merging it by help level, scene prompts.
 // Run: npm run test:drama → "DRAMA OK".
 import assert from "node:assert/strict";
+import { barPosition } from "../../lib/drama-reactions";
 import { DRAMA_LIMITS, cleanStory, isStreamId, parseScript, dramaPrompt, emptyStory, mergeStory, publishProblem, readDramaReply, scenePrompt, standInStory, type DramaStory } from "../../lib/drama";
 
 const mine: DramaStory = {
@@ -90,3 +91,10 @@ assert.ok(isStreamId("0123456789abcdef0123456789abcdef")); assert.ok(!isStreamId
 assert.equal(cleanStory({ episodes: [{ video: "javascript:1" }] }).episodes[0].video, undefined);
 assert.equal(publishProblem({ ...emptyStory(), title: "X", episodes: [{ title: "", hook: "", scenes: [], video: "0123456789abcdef0123456789abcdef" }] }), null);
 console.log("DRAMA OK");
+
+// The player's rail is placed with "absolute"; adding "relative" as well moved it under the whole player, off the screen (15 Dec 2026).
+{
+  assert.equal(barPosition("absolute right-3 top-[6.5rem] z-10"), "absolute right-3 top-[6.5rem] z-10", "a placed rail keeps only its own position");
+  assert.equal(barPosition("mt-4"), "relative mt-4", "a bar in the flow is relative, so its picker sits against it");
+  assert.ok(!/(^|\s)relative(\s|$)/.test(barPosition("fixed inset-0")), "fixed stays fixed");
+}
