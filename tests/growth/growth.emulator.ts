@@ -110,7 +110,9 @@ async function member(uid: string, username: string, extra: Record<string, unkno
   assert.deepEqual(r30.creators.map((c) => [c.username, c.joined, c.installed]), [["ada", 1, 1]], "teen1 never counted for @ada");
   assert.ok(rep.triggers.find((x) => x.trigger === "bell")!.returns >= 1);
   const stored = await storedGrowth(db);
-  assert.equal(stored.data.ranges["90"].signups, rep.ranges["90"].signups, "the stored snapshot (counted at the real time) has the same members");
+  // storedGrowth counts at the real time, so it is compared with a count at the real time (the fixed `now` above drifts out of the
+  // 90-day window as the calendar moves on).
+  assert.equal(stored.data.ranges["90"].signups, (await gatherGrowth(db)).ranges["90"].signups, "the stored snapshot (counted at the real time) has the same members");
   assert.ok((await db.doc("statCache/growth").get()).exists, "kept as a snapshot, read once per page view");
 
   // ---- a member's own invite numbers ----
