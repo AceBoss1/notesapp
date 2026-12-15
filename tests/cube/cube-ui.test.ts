@@ -13,6 +13,7 @@ import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
 import { mainSiteUrl } from "../../lib/host";
 import { CUBE_MORE_EXPLORE, CUBE_MORE_NOTESAPP, CUBE_MORE_PLACES } from "../../lib/cube/more-links";
 import { CUBE_CATEGORIES } from "../../lib/cube/types";
+import { CUBE_INCOGNITO_IDLE_MS, incognitoOn } from "../../lib/cube/incognito";
 import { existsSync, readFileSync } from "node:fs";
 import robots from "../../app/robots";
 
@@ -284,6 +285,32 @@ ok("robots.txt: meta-webindexer kept off the whole site, link previews and other
   assert.ok(all && ([] as string[]).concat(all.allow ?? []).includes("/"), "everyone else may still read the pages");
   assert.deepEqual(([] as string[]).concat(all!.disallow ?? []), ["/admin", "/api/"]);
   assert.ok(!groups.some((g) => ([] as string[]).concat(g.userAgent ?? []).some((u) => /facebookexternalhit|whatsapp|twitterbot|telegrambot/i.test(u))), "no preview bot is named");
+});
+
+ok("Incognito and Add a child account (Adams, 15 Dec 2026): on for one account, for an hour unused, and it keeps your history clean", () => {
+  const t = Date.parse("2026-12-15T12:00:00Z");
+  const raw = JSON.stringify({ uid: "u1", at: t });
+  assert.equal(incognitoOn(raw, "u1", t + 5 * 60_000), true);
+  assert.equal(incognitoOn(raw, "u2", t), false, "another account on the same tab isn't incognito");
+  assert.equal(incognitoOn(raw, "u1", t + CUBE_INCOGNITO_IDLE_MS), false, "off after an hour unused");
+  assert.equal(incognitoOn(raw, null, t), false);
+  assert.equal(incognitoOn("{not json", "u1", t), false);
+  assert.equal(incognitoOn(null, "u1", t), false);
+  const lib = readFileSync("lib/cube/incognito.ts", "utf8");
+  assert.match(lib, /sessionStorage/, "kept in this tab only");
+  assert.doesNotMatch(lib, /localStorage/);
+  const hook = readFileSync("components/cube/useIncognito.ts", "utf8");
+  assert.match(hook, /isKidUid/, "never for a child profile");
+  const watch = readFileSync("components/cube/CubeWatch.tsx", "utf8");
+  assert.match(watch, /historyOn = !!user && !data\?\.me\?\.historyPaused && !incognito/, "no place or history is sent while incognito");
+  const you = readFileSync("components/cube/CubeYou.tsx", "utf8");
+  assert.match(you, /Turn on Incognito/);
+  assert.match(you, /Turn off Incognito/);
+  assert.match(you, /You're incognito/);
+  assert.match(you, /\/profile\/family`\} className=\{row\}><CubeIcon name="child" size=\{20\} \/> Add a child account/, "Add a child account opens #NotesApp's Family page");
+  assert.match(you, /!isKidUid\(user\.uid\) && <a href=\{`\$\{mainSite\}\/profile\/family`/, "not offered from a child profile");
+  const shell = readFileSync("components/cube/CubeShell.tsx", "utf8");
+  assert.match(shell, /incognito\.on\s*\? <span[^]*name="incognito"/, "the top bar shows the Incognito mark instead of your picture");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);
