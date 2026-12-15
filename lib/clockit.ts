@@ -126,6 +126,12 @@ export function withHidden(list: unknown, id: string): string[] {
   const prev = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
   return [...prev.filter((x) => x !== id), id].slice(-HIDDEN_MAX);
 }
+// Saved (the bookmark on the rail): the post ids a member saved, newest last, at most SAVED_MAX. They show in Saved (/saved).
+export const SAVED_MAX = 500;
+export function withSaved(list: unknown, id: string, on: boolean): string[] {
+  const prev = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string" && x !== id) : [];
+  return (on ? [...prev, id] : prev).slice(-SAVED_MAX);
+}
 export const isPostId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9]{6,40}$/.test(v);
 
 // ── The studio (/clockit/create) ───────────────────────────────────────────────────────────────────────────────────────────────

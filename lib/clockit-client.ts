@@ -18,6 +18,9 @@ export const countView = (id: string) => mediaApi<{ reaction?: string | null; re
 export const countComplete = (id: string) => mediaApi<{ counted: boolean }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "complete" } }).catch(() => ({ counted: false }));
 export const react = (id: string, emoji: string) =>
   mediaApi<{ reaction: string | null; reactions: Record<string, number>; reactionsCount: number }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "react", emoji }, signedIn: true });
+// Saved (the bookmark on the rail): every saved id, to mark the rail, and the videos for Saved (/saved).
+export const loadSaved = () => mediaApi<{ ids: string[]; videos: ClockitTile[] }>("/api/clockit/saved", { signedIn: true });
+export const setSaved = (id: string, on: boolean) => mediaApi<{ saved: boolean }>("/api/clockit", { body: { action: "save", id, on }, signedIn: true });
 export const notInterested = (id: string, on = true) => mediaApi<{ hidden: boolean }>("/api/clockit", { body: { action: "not-interested", id, on }, signedIn: true });
 
 // The viewer's own settings on this device: sound on or off, and whether the next video comes up by itself.
