@@ -91,11 +91,57 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     const root = scroller.current;
     if (!root || !w) return;
     const io = new IntersectionObserver((entries) => {
-      for (const en of entries) if (en.isIntersecting) setCurrent(Number((en.target as HTMLElement).dataset.panel));
+      for (const en of entries) if (en.isIntersecting) { const el = en.target as HTMLElement; setCurrent(el.dataset.away !== undefined ? -1 : Number(el.dataset.panel)); }
     }, { root, threshold: 0.6 });
-    root.querySelectorAll("[data-panel]").forEach((el) => io.observe(el));
+    // data-away: the cover, the lock and the series' end. No episode is playing there, so the rail under the sound button hides.
+    root.querySelectorAll("[data-panel],[data-away]").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [w]);
+  // Auto unlock (Adams, 15 Dec 2026: "auto unlock 🔓 toggle on and off"). Off until the viewer turns it on, kept on this device. When on,
+  // reaching the locked episode opens it without asking each time: paid for from NotesApp Credit (Bonus Credits first) at the episode
+  // price when paying is open, otherwise its next short ad starts by itself. Turning it on says which, with the price, once.
+  const AUTO_KEY = "notesdrama-auto-unlock";
+  const [autoUnlock, setAutoUnlock] = useState(false);
+  const autoRef = useRef(false);
+  const autoDone = useRef(new Set<string>());
+  useEffect(() => { try { const on = localStorage.getItem(AUTO_KEY) === "1"; setAutoUnlock(on); autoRef.current = on; } catch {} }, []);
+  const [atLock, setAtLock] = useState(false);
+  useEffect(() => {
+    const root = scroller.current;
+    const lock = root?.querySelector("[data-locked]");
+    if (!root || !lock) { setAtLock(false); return; }
+    const io = new IntersectionObserver(([en]) => setAtLock(en.isIntersecting), { root, threshold: 0.6 });
+    io.observe(lock);
+    return () => io.disconnect();
+  }, [w]);
+  useEffect(() => {
+    if (!autoUnlock || !atLock || !w || !user || adFor !== null) return;
+    const ep = w.access.findIndex((x) => x.state !== "open");
+    if (ep < 0) return;
+    const a = w.access[ep];
+    const part = w.parts[a.part];
+    const payable = w.paidLive && !!part && part.priceKobo > 0 && (a.state === "ads" || a.state === "wait");
+    const key = `${ep}:${payable ? "pay" : a.state === "ads" ? a.watched : a.state}`;
+    if (autoDone.current.has(key)) return; // once per episode (and per ad) on this visit, so a refusal doesn't repeat
+    autoDone.current.add(key);
+    if (payable) {
+      setError("");
+      jobsApi<Watch>(user, "/api/drama", { action: "unlock", id, episode: ep }).then((j) => setW({ ...j })).catch((e: Error) => setError(e.message));
+    } else if (a.state === "ads") setAdFor(ep);
+  }, [autoUnlock, atLock, w, user, adFor, id]);
+  const toggleAuto = () => {
+    if (!w) return;
+    const on = !autoUnlock;
+    if (on) {
+      const kobo = w.series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO;
+      const ask = w.paidLive
+        ? `Turn on auto unlock? When you reach a locked episode it unlocks by itself for ${naira(kobo)} from your NotesApp Credit (Bonus Credits first), without asking each time. You can turn it off here any time.`
+        : "Turn on auto unlock? When you reach a locked episode, its next short ad starts by itself. You can turn it off here any time.";
+      if (!window.confirm(ask)) return;
+    }
+    setAutoUnlock(on); autoRef.current = on;
+    try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch {}
+  };
   const panels: Panel[] = [];
   if (w) {
     const fl = w.access.findIndex((a) => a.state !== "open");
@@ -125,6 +171,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
       () => {
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
         if (next) next.scrollIntoView({ behavior: "smooth" });
+        // Auto unlock on: carry on to the lock, which opens the next episode, and keep listening there.
+        else if (autoRef.current && scroller.current?.querySelector("[data-locked]")) scroller.current.querySelector("[data-locked]")!.scrollIntoView({ behavior: "smooth" });
         else setListening(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,7 +288,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   return (
     <Shell>
       <div ref={scroller} className="h-[100dvh] snap-y snap-mandatory overflow-y-auto">
-        <section className="relative flex h-full snap-start flex-col justify-end gap-4 overflow-hidden p-6">
+        <section data-away="cover" className="relative flex h-full snap-start flex-col justify-end gap-4 overflow-hidden p-6">
           {/* The poster shown whole (it may carry its own title), over a blurred copy of itself; the details sit under it. */}
           {series.cover && <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -304,7 +352,6 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
               <iframe src={`${streamPlayer(ep.video)}?preload=true&loop=false`} title={`Episode ${i + 1}${ep.title ? `: ${ep.title}` : ""}`}
                 allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""}</p>
-              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
           ) : null,
           ...(ep.video ? [] : ep.scenes).map((sc, j) => {
@@ -342,9 +389,6 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                   );
                 })}
               </div>
-              {/* Like, react, comment and share on every scene of an episode, not only at its end (Adams, 15 Dec 2026: "no share or
-                  reactions or comments for Episodes yet"): an episode can run half an hour. */}
-              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-[2]" />}
             </section>
             );
           }),
@@ -354,7 +398,6 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
               <p className="mt-4 text-2xl font-semibold text-white">{ep.hook}</p>
               {i + 1 < series.episodes.length && <p className="mt-6 text-sm text-white/60">Episode {i + 2} next ↑</p>}
               {parts.length > 1 && i + 1 < series.episodes.length && access[i + 1]?.part !== access[i]?.part && <p className="mt-2 text-xs text-[#d8b45a]">Part {(access[i + 1]?.part ?? 0) + 1} starts</p>}
-              {series.status === "published" && <DramaReactionBar rx={rx} seriesId={series.id} ep={i + 1} title={`Episode ${i + 1} of ${series.title}`} className="mt-8 flex justify-center" />}
             </section>
           ) : null,
         ])}
@@ -363,7 +406,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
             paidLive={w.paidLive} error={error} signedIn={!!user} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO}
             onAd={() => setAdFor(firstLocked)} onPay={pay} />
         )}
-        {firstLocked < 0 && <section className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
+        {firstLocked < 0 && <section data-away="end" className="flex h-full snap-start flex-col items-center justify-center gap-4 bg-black p-8 text-center">
           {nextSeason && <>
             <p className="text-xs uppercase tracking-widest text-[#d8b45a]">End of Season {seasonNo}</p>
             <Link href={href(`/drama/${nextSeason.id}`)} className="rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black">▶ Season {nextSeason.season}</Link>
@@ -378,6 +421,17 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
       {/* Sound sits under the close button and says which way it is (Adams, 15 Dec 2026: "Listen On 🔊 And Listen Off 🔇 Should be below the X close button"). */}
       {panels.length > 0 && <button type="button" onClick={toggleSound} aria-pressed={listening} aria-label={listening ? "Listen on: tap to stop voices" : "Listen off: tap to listen with voices"} data-listen-button
         className={`absolute right-3 top-14 z-10 grid h-9 place-items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "Listen On 🔊" : "Listen Off 🔇"}</button>}
+      {/* Under the sound button while an episode plays (Adams, 15 Dec 2026): comment and react, then auto unlock and share. One rail for the
+          episode in view, on every scene, its video and its end (it replaced the bar on each scene). */}
+      {series.status === "published" && panels[current] && adFor === null && (
+        <DramaReactionBar rail rx={rx} seriesId={series.id} ep={panels[current].ep + 1} title={`Episode ${panels[current].ep + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-10"
+          extra={user && (firstLocked >= 0 || autoUnlock) ? (
+            <button type="button" onClick={toggleAuto} aria-pressed={autoUnlock} aria-label={autoUnlock ? "Auto unlock on: tap to turn off" : "Auto unlock off: tap to turn on"} className="flex flex-col items-center" data-auto-unlock>
+              <span aria-hidden className={`grid h-11 w-11 place-items-center rounded-full text-xl backdrop-blur ${autoUnlock ? "bg-[#d8b45a] text-black" : "bg-black/55 text-white"}`}>{autoUnlock ? "🔓" : "🔒"}</span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-semibold text-white drop-shadow">Auto {autoUnlock ? "on" : "off"}</span>
+            </button>
+          ) : undefined} />
+      )}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
         <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
       </div>
@@ -415,7 +469,7 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, on
   const watched = a.state === "ads" ? a.watched : 0;
   const needed = a.state === "ads" || a.state === "wait" ? a.needed : part?.ads ?? 0;
   return (
-    <section data-locked className="flex h-full snap-start flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_25%,#4a0d0d,#000_70%)] p-8 text-center">
+    <section data-locked data-away="lock" className="flex h-full snap-start flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_25%,#4a0d0d,#000_70%)] p-8 text-center">
       <p className="text-xs uppercase tracking-widest text-[#d8b45a]">Part {n} · Episode {ep + 1}</p>
       <p className="mt-3 text-2xl font-semibold text-white">{title || `Episode ${ep + 1}`}</p>
       <div className="mt-2 text-4xl" aria-hidden>🔒</div>

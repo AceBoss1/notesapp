@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.241.0",
+    version: "v0.242.0",
     bump: "minor",
     date: "2026-12-15",
     changes: [
@@ -20,6 +20,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube playlists: press Save under a video to put it in Watch later or a playlist of your own, or make a new playlist there. Only you can see your playlists, and you can rename or delete them." },
       { kind: "added", text: "NotesCube: a More button at the end of the tabs on Home, with your NotesCube places, kinds of video to explore, and the rest of #NotesApp such as Notes Arcade, NotesDrama and Notes Live. The side menu has More from #NotesApp too." },
       { kind: "added", text: "NotesCube History: Pause history, so what you watch isn't added until you turn it back on." },
+    ],
+  },
+  {
+    version: "v0.241.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "changed", text: "NotesDrama player: while an episode plays, Comment and React sit under the sound button, with Auto unlock and Share under them. They follow the episode in view, on every scene." },
+      { kind: "added", text: "NotesDrama: Auto unlock 🔓. Turned on, reaching a locked episode opens it without asking each time: paid from your NotesApp Credit at the episode price once paying is open, otherwise its next short ad starts by itself. It starts off, asks once when you turn it on, and stays as you set it on that device." },
     ],
   },
   {
