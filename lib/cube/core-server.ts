@@ -150,3 +150,21 @@ export async function bell(db: Firestore, o: { uid: string; type: string; messag
     ...(o.actor ? { actorUsername: o.actor.username, actorDisplayName: o.actor.name, actorAvatar: o.actor.avatar } : {}),
   }).catch((e) => console.error("[cube] bell failed", e));
 }
+
+// A query that needs a composite index (firestore.indexes.json) still answers if that index isn't deployed yet (Adams, 15 Dec 2026: his
+// channel page showed "9 FAILED_PRECONDITION: The query requires an index"). `withIndex` is the fast query; `without` reads by one field,
+// which Firestore always indexes, and filters and sorts in memory. Any other error is thrown as it was.
+export async function orIndexless<T>(what: string, withIndex: () => Promise<T>, without: () => Promise<T>): Promise<T> {
+  try {
+    return await withIndex();
+  } catch (err) {
+    const e = err as { code?: unknown; message?: unknown } | null;
+    const msg = String(e?.message ?? "");
+    if (!/requires an index/i.test(msg) && !(e?.code === 9 && /index/i.test(msg))) throw err;
+    console.warn(`[cube] ${what}: a Firestore index isn't deployed yet (firebase deploy --only firestore:indexes); reading without it.`);
+    return without();
+  }
+}
+// Newest published first, then by id (the order the channel page and the feeds page by).
+export const byPublished = (a: { publishedAt?: string; id: string }, b: { publishedAt?: string; id: string }) =>
+  String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? "")) || b.id.localeCompare(a.id);

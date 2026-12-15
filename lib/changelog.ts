@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.242.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "NotesCube: a You page, like YouTube's. It shows your channel with View channel, your history, Watch later, Liked videos, your playlists and your videos. Open it from your picture at the top or the You tab at the bottom." },
+      { kind: "added", text: "NotesCube: an Accounts switcher. It lists the organisations and businesses you help run, the other accounts used on the same device, Add or switch account, Manage your #NotesApp account and Sign out." },
+      { kind: "added", text: "NotesCube playlists: press Save under a video to put it in Watch later or a playlist of your own, or make a new playlist there. Only you can see your playlists, and you can rename or delete them." },
+      { kind: "added", text: "NotesCube: a More button at the end of the tabs on Home, with your NotesCube places, kinds of video to explore, and the rest of #NotesApp such as Notes Arcade, NotesDrama and Notes Live. The side menu has More from #NotesApp too." },
+      { kind: "added", text: "NotesCube History: Pause history, so what you watch isn't added until you turn it back on." },
+      { kind: "fixed", text: "NotesCube: your channel, Studio, the feeds, search and the watch page open again instead of showing a \"query requires an index\" error, and a page that can't load now shows a plain message instead of technical details." },
+    ],
+  },
+  {
     version: "v0.241.0",
     bump: "minor",
     date: "2026-12-15",

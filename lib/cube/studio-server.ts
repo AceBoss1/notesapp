@@ -5,7 +5,7 @@ import {
   CUBE_BELL_FANOUT_MAX, CUBE_PENDING_UPLOADS_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
   cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, sniffAudio, uploadRefusal, type CubeViewer,
 } from "./rules";
-import { bell, ensureChannel, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
+import { bell, ensureChannel, orIndexless, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
 
 // The NotesCube studio (owner, 2 Dec 2026): a creator's own channel and videos. How a video gets from a file to the feeds:
 //   1. upload  → a cubeVideos doc (status "uploading", private) and a one-time Stream address (creator = uid, maxDurationSeconds = the
@@ -54,8 +54,10 @@ async function ownVideo(db: Firestore, uid: string, id: string): Promise<CubeVid
 export async function studio(db: Firestore, me: CubeViewer, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel; videos: CubeVideoDoc[] }> {
   if (me.kid) throw new CubeError(403, "The studio isn't part of a child profile.");
   const channel = await ensureChannel(db, me.uid, now);
-  const snap = await db.collection("cubeVideos").where("channelUid", "==", me.uid).orderBy("createdAt", "desc").limit(200).get();
-  const vids = snap.docs.map((d) => snapVideo(d)!).filter((v) => v.status !== "removed");
+  const mine = await orIndexless("studio", async () => (await db.collection("cubeVideos").where("channelUid", "==", me.uid).orderBy("createdAt", "desc").limit(200).get()).docs
+    .map((d) => snapVideo(d)!), async () => (await db.collection("cubeVideos").where("channelUid", "==", me.uid).limit(500).get()).docs.map((d) => snapVideo(d)!)
+    .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")) || b.id.localeCompare(a.id)).slice(0, 200));
+  const vids = mine.filter((v) => v.status !== "removed");
   let asked = 0;
   for (let i = 0; i < vids.length && asked < 10; i++) {
     if (vids[i].status !== "uploading" && vids[i].status !== "processing") continue;

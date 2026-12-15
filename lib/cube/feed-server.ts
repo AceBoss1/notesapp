@@ -4,7 +4,7 @@ import {
   CUBE_FEED_WINDOW, CUBE_PAGE, CUBE_SEARCH_WINDOW, channelScore, isCategory, listable, offsetCursor, page, queryWords, rankHome, rankLatest, rankTrending,
   searchScore, timeCursor, type CubeViewer,
 } from "./rules";
-import { lagosDay, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+import { byPublished, lagosDay, orIndexless, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 
 // NotesCube's feeds and search (owner, 2 Dec 2026). A scaffold's approach, on purpose:
 //   home      the newest CUBE_FEED_WINDOW public videos (by publishedAt), ranked in memory by engagement × a light decay (rules.ts homeScore)
@@ -38,8 +38,11 @@ export async function feed(
   const tab: FeedTab = isTab(input.tab) ? input.tab : "home";
   const category = isCategory(input.category) ? input.category : null;
   if (tab === "latest") return latest(db, viewer, category, input.cursor);
-  const snap = await base(db, category).orderBy(tab === "home" ? "publishedAt" : "lastViewedAt", "desc").limit(CUBE_FEED_WINDOW).get();
-  const ok = snap.docs.map((d) => snapVideo(d)!).filter((v) => listable(v, viewer));
+  const field = tab === "home" ? "publishedAt" : "lastViewedAt";
+  const win = await orIndexless(`${tab} feed`, async () => (await base(db, category).orderBy(field, "desc").limit(CUBE_FEED_WINDOW).get()).docs.map((d) => snapVideo(d)!),
+    async () => (await base(db, category).limit(500).get()).docs.map((d) => snapVideo(d)!)
+      .sort((a, b) => String(b[field] ?? "").localeCompare(String(a[field] ?? "")) || b.id.localeCompare(a.id)).slice(0, CUBE_FEED_WINDOW));
+  const ok = win.filter((v) => listable(v, viewer));
   const ranked = tab === "home" ? rankHome(ok, now) : rankTrending(ok, lagosDay(now));
   const p = page(ranked, offsetCursor(input.cursor));
   return { videos: await cards(db, p.items, viewer), ...(p.next ? { next: p.next } : {}) };
@@ -48,20 +51,24 @@ export async function feed(
 // Newest first, through everything: Firestore's own cursor (publishedAt, then the id for ties). Videos a viewer may not list (18+ for a
 // guest or teen, a young owner's) are skipped, so a page can be short; `next` still moves on.
 async function latest(db: Firestore, viewer: CubeViewer | null, category: string | null, cursor: unknown): Promise<{ videos: CubeVideoView[]; next?: string }> {
-  let q = base(db, category).orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
   const c = timeCursor(cursor);
-  if (c) q = q.startAfter(c.at, c.id);
   const want = CUBE_PAGE * 2;
-  const snap = await q.limit(want).get();
+  const got = await orIndexless("latest feed", async () => {
+    let q = base(db, category).orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
+    if (c) q = q.startAfter(c.at, c.id);
+    return (await q.limit(want).get()).docs.map((d) => snapVideo(d)!);
+  }, async () => {
+    const all = (await base(db, category).limit(500).get()).docs.map((d) => snapVideo(d)!).sort(byPublished);
+    return (c ? all.filter((v) => byPublished(v, { publishedAt: c.at, id: c.id }) > 0) : all).slice(0, want);
+  });
   const picked: CubeVideoStored[] = [];
   let last: CubeVideoStored | null = null;
-  for (const d of snap.docs) {
-    const v = snapVideo(d)!;
+  for (const v of got) {
     last = v;
     if (listable(v, viewer)) picked.push(v);
     if (picked.length >= CUBE_PAGE) break;
   }
-  const more = picked.length >= CUBE_PAGE ? true : snap.size >= want;
+  const more = picked.length >= CUBE_PAGE ? true : got.length >= want;
   const videos = await cards(db, rankLatest(picked), viewer);
   return { videos, ...(more && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}) };
 }
@@ -72,9 +79,11 @@ export async function search(db: Firestore, viewer: CubeViewer | null, input: { 
   const { all, key } = queryWords(input.q);
   if (!key) return { videos: [], channels: [] };
   const offset = offsetCursor(input.cursor);
-  const snap = await db.collection("cubeVideos").where("searchTerms", "array-contains", key).where("visibility", "==", "public").where("status", "==", "ready").limit(CUBE_SEARCH_WINDOW).get();
-  const scored = snap.docs
-    .map((d) => snapVideo(d)!)
+  const found = await orIndexless("search", async () => (await db.collection("cubeVideos").where("searchTerms", "array-contains", key).where("visibility", "==", "public")
+    .where("status", "==", "ready").limit(CUBE_SEARCH_WINDOW).get()).docs.map((d) => snapVideo(d)!), async () => (await db.collection("cubeVideos")
+    .where("searchTerms", "array-contains", key).limit(500).get()).docs.map((d) => snapVideo(d)!)
+    .filter((v) => v.visibility === "public" && v.status === "ready").slice(0, CUBE_SEARCH_WINDOW));
+  const scored = found
     .filter((v) => listable(v, viewer))
     .map((v) => ({ v, s: searchScore(v, { name: v.channelName, username: v.channelUsername }, all) }))
     .filter((x) => x.s > 0)

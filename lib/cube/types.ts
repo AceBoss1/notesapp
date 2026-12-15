@@ -123,6 +123,9 @@ export type CubeComment = {
   gifts?: number; // gifts sent to the comment's author for this comment
 };
 
+/** One of my playlists (private to me): its name, how many videos, the first video's picture, and (Save list) whether a video is in it. */
+export type CubePlaylist = { id: string; title: string; count: number; createdAt: string; updatedAt: string; thumbnail?: string; has?: boolean };
+
 /** The watch page's viewer-specific state (signed in): subscribed, bell, my like, saved to Watch later, resume position. */
 export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0; watchLater: boolean; positionSec?: number };
 
@@ -141,6 +144,9 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/channels/[username]/subscribe me { subscribed, bell? }    → { subscribed, bell, subscribers }
 //   GET  /api/cube/me/subscriptions           me                             → { channels: CubeChannel[], videos: CubeVideoView[] }  latest from subscriptions
 //   GET  /api/cube/me/library?list=history|liked|watch-later  me             → { videos: CubeVideoView[] }
+//   GET  /api/cube/me/playlists?video=…        me                             → { playlists: CubePlaylist[] }   POST { title, videoId? } → { playlist }
+//   GET|PATCH { title }|DELETE /api/cube/me/playlists/{id}  me                → { playlist, videos } | { playlist } | { deleted }
+//   POST /api/cube/me/playlists/{id}/videos { videoId, saved }  me            → { saved, count }
 //   DELETE /api/cube/me/history               me                             → { cleared: number }
 //   Studio (me, own channel only):
 //   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[] }   incl. private/unlisted, dislikes

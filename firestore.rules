@@ -1796,6 +1796,11 @@ service cloud.firestore {
       allow read, write: if false;
       match /{sub=**} { allow read, write: if false; }
     }
+    // A member's own playlists (lib/cube/playlists-server.ts): private to them, through /api/cube/me/playlists only.
+    match /cubePlaylists/{uid} {
+      allow read, write: if false;
+      match /{sub=**} { allow read, write: if false; }
+    }
     match /cubeViews/{id} { allow read, write: if false; }
     // Creator analytics (lib/cube/analytics-server.ts): counts only, server-written, read through /api/cube/studio/analytics.
     match /cubeStats/{id} { allow read, write: if false; }
