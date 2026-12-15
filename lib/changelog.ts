@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.241.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "changed", text: "NotesDrama player: while an episode plays, Comment and React sit under the sound button, with Auto unlock and Share under them. They follow the episode in view, on every scene." },
+      { kind: "added", text: "NotesDrama: Auto unlock 🔓. Turned on, reaching a locked episode opens it without asking each time: paid from your NotesApp Credit at the episode price once paying is open, otherwise its next short ad starts by itself. It starts off, asks once when you turn it on, and stays as you set it on that device." },
+    ],
+  },
+  {
     version: "v0.240.1",
     bump: "patch",
     date: "2026-12-15",
