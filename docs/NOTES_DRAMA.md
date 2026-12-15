@@ -304,6 +304,20 @@ and badges while listing other series by the author." In the player, "by <name>"
 Season 1s only. Data: `GET /api/drama?author=<ownerUid>` → `dramaAuthor` in `lib/drama-server.ts`. It returns only what the public
 profile shows; a suspended account shows its name and dramas only; a creator with no published drama has no card except for themselves.
 
+## How to say words (Adams, 15 Dec 2026)
+
+"Every scene should have how words are pronounced because it pronounce uni-lag as spelt instead of uniy-lag. Same with agbada." Three
+lists, read aloud only (the words on screen never change): our built-in list (`SAY_AS` in `lib/drama-voice.ts`: common Nigerian names,
+places, clothes, food, and universities said as words like Unilag), the series' list (`sayings`, up to 60, the editor's "How to say
+words"), and each scene's list (`scene.sayings`, up to 20, "How to say words in this scene"). In `panelScript` the scene's list beats
+the series' list, which beats ours. Seeded shows carry a first list of their names and words (`sayings` in `lib/drama-seeds.ts`), for
+Adams to check; seeding again adds it and keeps any word the writer changed, and keeps each scene's own list.
+
+## Editing on a phone (Adams, 15 Dec 2026)
+
+Each line in the editor shows who says it and Remove on one row, and the line under them, on a phone (one row on wider screens).
+Removing a line, scene, character, episode or word shows an Undo bar for 15 seconds that puts it back where it was.
+
 ## Reactions and comments (Adams, 14 Dec 2026)
 
 "There should be likes, reaction comments on this cover page as well as on each episode." The cover page (ep 0) and each episode
@@ -333,6 +347,22 @@ characters an episode (both shows are about 3 million characters): Google Cloud 
 characters with 4 million free a month (about $0.10 an episode, both shows inside one month's free tier; needs a billing account),
 Neural2 $16 (about $0.40), Chirp 3 HD $30 (about $0.75); ElevenLabs about $0.08 per 1,000 characters (about $2 an episode) or $0.04 for
 Flash (about $1).
+
+## Listen time (Adams, 15 Dec 2026: "each series and episode should display total Listen time")
+- `episodeListenSeconds` and `seriesListenSeconds` (lib/drama-voice.ts) add up `readSeconds` of every scene's script, the same pace Listen mode reads at (about 14 characters a second, plus the pauses). An episode with an uploaded video counts 0, because it plays the video. `listenTime` shows it as "under 1 min", "32 min" or "3 h 41 min".
+- The watch page gets `listen` (one value per episode) from the server, because locked episodes reach the page empty. Cards (`toCard`), seasons (`seasonsOf`) and the home page's season covers carry `listenSec`.
+- The sound button sits under the close button: "Listen On 🔊" while voices read, "Listen Off 🔇" otherwise. The episode's reaction bar moved below it.
+
+## Sharing and link previews (Adams, 15 Dec 2026)
+- The reaction bar on the cover and on each episode has a Share button (ShareMenu): Share to Moments, Share to Journals (share kind `drama`, id `<series>` or `<series>~<episode>`), another app and Copy link. An episode's link is the series' address with `?ep=<n>`, and the player opens on that episode.
+- Link previews come from `lib/share-preview-server.ts`: the series' or episode's title, its logline and its cover (sent through Next's resizer so WhatsApp takes it). A draft gets the plain NotesDrama card. NotesCube watch pages and ClockIt-Na's `?v=<post>` use the same helper.
+- Early morning scenes play `public/drama/sounds/rooster.mp3` (Adams's recording) in place of the made cock crow; until it has loaded, or if it can't, the made one plays.
+
+## Handing a series over (Adams, 15 Dec 2026: "Build way to hand over")
+- In the studio, Hand over on a Season 1 offers it, with all its later seasons, to a member by @username (`lib/drama-handover-server.ts`, `dramaHandovers/{seriesId}`, server only). The member gets a bell and sees the offer at the top of their studio with Accept and Decline. Nothing moves until they accept. An offer lasts 14 days, and the writer can cancel it.
+- On accepting, every season's `ownerUid` and `ownerName` change in one transaction and `handedOver` keeps who handed it over and when. The studio, the author card, analytics and every unlock paid from then on go to the new writer; what was already earned stays with the writer who earned it.
+- Only an adult account can take a series over (not a teen or child profile), and never a suspended one. A seeded drama that has been handed over is not reseeded (the seed refuses another member's series).
+- Writing together on one series (co-authors) is still on the 2027 roadmap.
 
 ## Data
 

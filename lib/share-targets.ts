@@ -8,7 +8,7 @@ import { moneyIn } from "./global-sales";
 // The card is always built on the server from the item as it is now (lib/share-targets-server.ts): drafts, private and members-only
 // things, revoked certificates and ended coupons have no card, so they can't be shared this way.
 
-export const SHARE_KINDS = ["journal", "course", "certificate", "coupon", "post", "item", "service", "event", "replay", "media"] as const;
+export const SHARE_KINDS = ["journal", "course", "certificate", "coupon", "post", "item", "service", "event", "replay", "media", "drama", "cube"] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];
 export const isShareKind = (v: unknown): v is ShareKind => SHARE_KINDS.includes(v as ShareKind);
 
@@ -28,7 +28,7 @@ export type ShareCard = {
   price?: string; // shop items and services: "₦15,000" (a session also says how long)
 };
 
-export const SHARE_LABEL: Record<ShareKind, string> = { journal: "Journal", course: "Course", certificate: "Certificate", coupon: "Coupon", post: "Community post", item: "Shop item", service: "Service", event: "Event", replay: "Replay", media: "Media post" };
+export const SHARE_LABEL: Record<ShareKind, string> = { journal: "Journal", course: "Course", certificate: "Certificate", coupon: "Coupon", post: "Community post", item: "Shop item", service: "Service", event: "Event", replay: "Replay", media: "Media post", drama: "NotesDrama", cube: "NotesCube video" };
 export const SHARE_TITLE_MAX = 140;
 
 const clean = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -46,6 +46,8 @@ export function cleanShareRef(v: unknown): ShareRef | null {
   if (o.kind === "coupon") { const [seller, code, extra] = id.split("/"); return handle(seller) && /^[A-Z0-9_-]{2,40}$/i.test(code ?? "") && extra === undefined ? { kind: "coupon", id: `${seller.toLowerCase()}/${code.toUpperCase()}` } : null; }
   // A service is "<username>" (their 1:1 sessions) or "<username>~<n>" (the n-th line of the services on their site).
   if (o.kind === "service") { const m = /^([a-z0-9._-]{1,40})(~(\d{1,2}))?$/i.exec(id); return m ? { kind: "service", id: `${m[1].toLowerCase()}${m[2] ?? ""}` } : null; }
+  // A drama is "<series>" or "<series>~<episode>" (an episode, counted from 1).
+  if (o.kind === "drama") { const m = /^([\w-]{1,64})(~([1-9]\d?))?$/.exec(id); return m ? { kind: "drama", id: `${m[1]}${m[2] ?? ""}` } : null; }
   return ID.test(id) ? { kind: o.kind, id } : null;
 }
 
@@ -130,6 +132,26 @@ export function mediaCard(id: string, p: { ownerUsername?: string; kind?: string
   if (!username) return null;
   const title = clean(p.caption, SHARE_TITLE_MAX) || `${p.kind === "video" ? "A video" : "Pictures"} by @${username}`;
   return { kind: "media", id, title, path: `/u/${username}/media?post=${id}`, image: safeImage(poster || owner.avatar), creatorUsername: username, creatorName: clean(owner.displayName, 80) || undefined, label: p.kind === "video" ? "Video" : SHARE_LABEL.media };
+}
+
+// ---- NotesDrama and NotesCube (Adams, 15 Dec 2026: "add a share button on each series, episode, and it should have share to moments
+// and share to journals… Same with ClockIt-Na and cube").
+
+// A published NotesDrama series, or one of its episodes (ep counts from 1). A draft has no card.
+export function dramaCard(id: string, ep: number | null, s: { title?: string; status?: string; cover?: string; ownerName?: string; season?: number; seasonOf?: string; episodes?: { title?: string }[] } | undefined, ownerUsername?: string): ShareCard | null {
+  if (!s || s.status !== "published" || !s.title) return null;
+  const n = s.episodes?.length ?? 0;
+  if (ep !== null && (ep < 1 || ep > n)) return null;
+  const show = `${s.title}${s.seasonOf && s.season ? ` · Season ${s.season}` : ""}`;
+  const epTitle = ep !== null ? clean(s.episodes?.[ep - 1]?.title, 80) : "";
+  const title = ep === null ? show : `Episode ${ep}${epTitle && !/^episode \d+$/i.test(epTitle) ? `: ${epTitle}` : ""} · ${show}`;
+  return { kind: "drama", id: ep === null ? id : `${id}~${ep}`, title: clean(title, SHARE_TITLE_MAX), path: `/drama/${id}${ep === null ? "" : `?ep=${ep}`}`, image: safeImage(s.cover), creatorUsername: handle(ownerUsername), creatorName: clean(s.ownerName, 80) || undefined, label: ep === null ? SHARE_LABEL.drama : "NotesDrama episode" };
+}
+
+// A public, ready NotesCube video that a guest may watch (not 18+). The caller checks the creator and blocks (lib/cube/watch-server.ts).
+export function cubeCard(id: string, v: { title?: string; visibility?: string; status?: string; ageRestricted?: boolean; thumbnail?: string; poster?: string } | undefined, channel: { username?: string; name?: string } | undefined): ShareCard | null {
+  if (!v || v.visibility !== "public" || v.status !== "ready" || v.ageRestricted === true || !v.title) return null;
+  return { kind: "cube", id, title: clean(v.title, SHARE_TITLE_MAX), path: `/cube/watch/${id}`, image: safeImage(v.thumbnail || v.poster), creatorUsername: handle(channel?.username), creatorName: clean(channel?.name, 80) || undefined, label: SHARE_LABEL.cube };
 }
 
 // ---- What each share makes.

@@ -13,6 +13,7 @@ import CubeComments from "./CubeComments";
 import { CubeGiftButton, VideoGifts } from "./CubeGift";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
@@ -153,6 +154,7 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   onLikes: (likes: number, like: 1 | -1 | 0) => void; onSaved: (saved: boolean) => void; onGift: (quantity: number) => void;
 }) {
   const [msg, setMsg] = useState("");
+  const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const like = me?.like ?? 0;
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 2500); return () => clearTimeout(t); }, [msg]);
@@ -176,17 +178,8 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   }
   // A share earns the creator fan points (POST share; the server counts it within the day's cap). Never bothers the viewer.
   const shared = () => { if (signedIn) cubeApi(`/api/cube/videos/${encodeURIComponent(video.id)}/share`, { method: "POST", body: {}, signedIn: true }).catch(() => {}); };
-  async function share() {
-    const url = `${location.origin}${cubeHref.watch(video.id)}`;
-    try {
-      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: video.title, url }); shared(); return; }
-      await navigator.clipboard.writeText(url);
-      shared();
-      setMsg("Link copied");
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") setMsg("Couldn't copy the link");
-    }
-  }
+  // Share opens the menu (Adams, 15 Dec 2026): Share to Moments and Share to Journals for a public video, then another app or Copy link.
+  function share() { setSharing(true); }
   async function save() {
     if (!signedIn) { location.href = signInHref(); return; }
     const saved = !me?.watchLater;
@@ -216,6 +209,7 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
         <CubeGiftButton to={{ uid: video.channel.uid, username: video.channel.username, name: video.channel.name }} context="cube" cubeVideoId={video.id} forTitle={video.title}
           label={video.gifts ? `Gift · ${compactCount(video.gifts)}` : "Gift"} onSent={(g) => { onGift(g.quantity); setMsg("Gift sent. Thank you!"); }} />
         <button type="button" onClick={share} className="cube-btn cube-btn-ghost shrink-0"><CubeIcon name="share" size={20} /> Share</button>
+        {sharing && <ShareMenu shareRef={video.visibility === "public" && !video.ageRestricted ? { kind: "cube", id: video.id } : null} url={`${location.origin}${cubeHref.watch(video.id)}`} title={video.title} onShared={shared} onClose={() => setSharing(false)} />}
         <button type="button" onClick={save} aria-pressed={!!me?.watchLater} className="cube-btn cube-btn-ghost shrink-0">
           <CubeIcon name={me?.watchLater ? "check" : "clock"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /> {me?.watchLater ? "Saved" : "Save"}
         </button>

@@ -1710,6 +1710,7 @@ service cloud.firestore {
     match /dramaImageCounts/{countId} { allow read, write: if false; }
     match /dramaUploads/{uploadId} { allow read, write: if false; }
     match /dramaUnlocks/{id} { allow read, write: if false; }
+    match /dramaHandovers/{id} { allow read, write: if false; } // a series offered to another writer (lib/drama-handover-server.ts)
     match /dramaSales/{id} { allow read, write: if false; } // paid unlocks: who paid, the creator's and inviter's shares
     match /dramaAdViews/{id} { allow read, write: if false; } // finished unlock ads per creator per day, for their ad share
     match /dramaStats/{id} { allow read, write: if false; } // a series' running counts for its creator's analytics

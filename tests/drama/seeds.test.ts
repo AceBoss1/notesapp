@@ -2,7 +2,8 @@
 // of them without a library. Run: npm run test:drama → "DRAMA SEED FILES OK".
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { DRAMA_SEED_SHOWS, readZip, seedFileRole, seedSeasonId } from "../../lib/drama-seeds";
+import { DRAMA_SEED_SHOWS, mergeSayings, readZip, seedFileRole, seedSeasonId } from "../../lib/drama-seeds";
+import { DRAMA_SAYINGS_MAX, cleanStory } from "../../lib/drama";
 
 assert.deepEqual(seedFileRole("beggars-would-ride-season-01.txt"), { key: "beggars-would-ride", season: 1, kind: "text" });
 assert.deepEqual(seedFileRole("The-Runaway-Arrangement-Cover-Season-7.JPG"), { key: "the-runaway-arrangement", season: 7, kind: "cover" });
@@ -14,6 +15,17 @@ assert.equal(seedFileRole("beggars-would-ride/cover.jpg"), null, "the cover with
 assert.equal(seedFileRole("__MACOSX/beggars-would-ride/._season-01.txt"), null);
 assert.equal(seedSeasonId("beggars-would-ride", 2), "beggars-would-ride-s2");
 assert.deepEqual(DRAMA_SEED_SHOWS.map((s) => s.seasons), [5, 7]);
+// Each show's pronunciation list fits a series' list with room for the writer's own, and survives cleaning.
+for (const show of DRAMA_SEED_SHOWS) {
+  const list = show.sayings ?? [];
+  assert.ok(list.length > 20 && list.length <= DRAMA_SAYINGS_MAX - 10, `${show.key}: ${list.length} words`);
+  assert.equal(new Set(list.map((x) => x.word.toLowerCase())).size, list.length, `${show.key}: no word twice`);
+  assert.deepEqual(cleanStory({ sayings: list }).sayings, list, `${show.key}: every entry is kept`);
+}
+// Seeding again keeps the writer's own way of saying a word, and adds the show's words they haven't set.
+assert.deepEqual(mergeSayings([{ word: "mide", say: "MEE-day" }], [{ word: "Mide", say: "mee-deh" }, { word: "Kene", say: "keh-neh" }]),
+  [{ word: "mide", say: "MEE-day" }, { word: "Kene", say: "keh-neh" }]);
+assert.equal(mergeSayings([], Array.from({ length: 80 }, (_, i) => ({ word: `w${i}`, say: "x" }))).length, DRAMA_SAYINGS_MAX);
 
 // A zip made the way most tools make one: one stored entry, one deflated, and a folder.
 function zip(entries: { name: string; data: Buffer; deflate: boolean }[]) {

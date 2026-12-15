@@ -1,8 +1,10 @@
 import type { Firestore } from "firebase-admin/firestore";
-import { cleanShareRef, certificateCard, courseCard, couponCard, eventCard, itemCard, journalCard, postCard, replayCard, mediaCard, sessionCard, siteServiceCard, type ShareCard } from "./share-targets";
+import { cleanShareRef, certificateCard, cubeCard, dramaCard, courseCard, couponCard, eventCard, itemCard, journalCard, postCard, replayCard, mediaCard, sessionCard, siteServiceCard, type ShareCard } from "./share-targets";
 import { streamPoster } from "./media-rules";
 import { isDiscoverable, isPublicPost, type Community } from "./community";
 import { couponCard as openCoupon } from "./discounts-server";
+import { visibleVideo } from "./cube/watch-server";
+import { toView } from "./cube/core-server";
 
 // Server side of "Share to Moments" / "Share to Journals": the card for an item, built from the item as it is now, or null when it is
 // a draft, private, members-only, revoked, ended, switched off or gone (then nothing can be shared from it). Never trusts what the browser says
@@ -52,6 +54,21 @@ export async function resolveShareCard(db: Firestore, refIn: unknown): Promise<S
       const p = (await db.doc(`mediaPosts/${ref.id}`).get()).data();
       if (!p?.ownerUid) return null;
       return mediaCard(ref.id, p, (await db.doc(`users/${p.ownerUid}`).get()).data(), p.video?.streamUid ? streamPoster(String(p.video.streamUid)) : undefined);
+    }
+    case "drama": {
+      const [sid, ep] = ref.id.split("~");
+      const d = (await db.doc(`dramaSeries/${sid}`).get()).data();
+      if (!d?.ownerUid) return null;
+      const owner = (await db.doc(`users/${d.ownerUid}`).get()).data();
+      if (owner?.suspended === true) return null;
+      return dramaCard(sid, ep === undefined ? null : Number(ep), d, owner?.username);
+    }
+    case "cube": {
+      // As a guest would see it: private, 18+, a young creator's or a hidden channel's video has no card.
+      const seen = await visibleVideo(db, null, ref.id).catch(() => null);
+      if (!seen) return null;
+      const view = toView(seen.v, seen.owner.channel, null);
+      return cubeCard(ref.id, { ...seen.v, thumbnail: view.thumbnail, poster: view.playback?.poster }, seen.owner.channel);
     }
   }
 }

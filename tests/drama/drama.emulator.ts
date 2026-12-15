@@ -4,9 +4,11 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, type MediaDeps } from "../../lib/drama-server";
+import { computeDramaAdShares, countView, createSeries, deleteSeries, dramaAdInviterEarning, dramaAuthor, dramaAnalytics, dramaOverview, develop, imageDone, imageStart, myList, paidUnlock, recordProgress, removeMedia, saveSeries, setInList, setSeason, listPublished, listMine, watchSeries, watchedAd, dramaAuthorByUsername, getSeries, type MediaDeps } from "../../lib/drama-server";
 import { addDramaComment, dramaComments, dramaReactionSummary, reactToDrama, removeDramaComment, type DramaViewer } from "../../lib/drama-reactions-server";
 import { setContentCheckDeps } from "../../lib/content-checks-server";
+import { episodeListenSeconds } from "../../lib/drama-voice";
+import { answerHandover, myHandovers, offerHandover } from "../../lib/drama-handover-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -115,6 +117,12 @@ async function main() {
   const ws = await watchSeries(db, "s1", "u_buy", now);
   assert.deepEqual(ws.progress, { seen: [0, 2], done: [0], last: 2 }, "the watch page gets what this viewer has watched");
   assert.equal((await watchSeries(db, "s1", "u_cre", now)).progress, undefined, "none for the creator");
+  // Listen time (Adams, 15 Dec 2026): one value per episode, worked out from the full script, so a locked episode still shows its time.
+  const full = (await watchSeries(db, "s1", "u_cre", now)).series;
+  assert.deepEqual(ws.listen, full.episodes.map((e) => episodeListenSeconds(e, full.characters, full.sayings ?? [])), "the same times for every viewer");
+  const shut = ws.access.findIndex((a) => a.state !== "open");
+  assert.ok(shut > 0 && ws.series.episodes[shut].scenes.length === 0 && ws.listen[shut] > 0, "a locked episode is empty but keeps its listen time");
+  assert.ok(ws.listen.every((x) => x > 0));
   await rejects(dramaAnalytics(db, "u_buy", "s1", 30, now), /wasn't found/, "only the creator sees the analytics");
   const an = await dramaAnalytics(db, "u_cre", "s1", 30, now);
   assert.equal(an.totals.opens, 2);
@@ -320,6 +328,43 @@ async function main() {
   assert.equal((await removeDramaComment(db, RV("u_gate"), "g1", 2, c1.comment.id, now)).commentsCount, 1, "the creator can take one down");
   await db.doc("dmBlocks/u_gate_rx_b").set({ at: now.toISOString() });
   await assert.rejects(reactToDrama(db, RV("rx_b"), "g1", 1, "❤️", now), /isn't there any more/, "blocked: the drama is out of reach");
+
+
+  // ── Handing a series over (Adams, 15 Dec 2026) ──
+  // u_sea's Handed (h1) with Seasons 2 and 3 goes to another writer, only once they accept; a teen or child can't take it.
+  await db.doc("dramaSeries/h1").set({ ...base, title: "Handed", status: "published", publishedAt: now.toISOString() });
+  await db.doc("dramaSeries/h2").set({ ...base, title: "Handed S2", status: "published", publishedAt: now.toISOString(), seasonOf: "h1", season: 2 });
+  await db.doc("dramaSeries/h3").set({ ...base, title: "Handed S3", status: "draft", seasonOf: "h1", season: 3 });
+  await db.doc("users/u_new").set({ username: "new_writer", displayName: "New Writer" }); await db.doc("usernames/new_writer").set({ uid: "u_new" });
+  await db.doc("users/u_teen").set({ username: "teen_writer", teen: true }); await db.doc("usernames/teen_writer").set({ uid: "u_teen" });
+  await rejects(offerHandover(db, "u_sea", "h2", "@new_writer", now), /Season 1/, "a later season goes with Season 1");
+  await rejects(offerHandover(db, "u_view", "h1", "@new_writer", now), /wasn't found/, "only the creator can offer it");
+  await rejects(offerHandover(db, "u_sea", "h1", "@teen_writer", now), /can't take over/);
+  await rejects(offerHandover(db, "u_sea", "h1", "@nobody_here", now), /no member/);
+  const offer = await offerHandover(db, "u_sea", "h1", "@New_Writer", now);
+  assert.equal(offer.toUid, "u_new"); assert.equal(offer.seasons, 3);
+  await rejects(offerHandover(db, "u_sea", "h1", "@new_writer", now), /already offered/);
+  assert.equal((await myHandovers(db, "u_new", now)).incoming.length, 1);
+  assert.equal((await getSeries(db, "h1", "u_sea")).ownerUid, "u_sea", "nothing moves before they accept");
+  await rejects(answerHandover(db, "u_view", "h1", true, now), /wasn't found/, "only the member it was offered to can answer");
+  await answerHandover(db, "u_new", "h1", false, now);
+  assert.equal((await myHandovers(db, "u_sea", now)).outgoing.length, 0, "declined: the offer is gone");
+  await offerHandover(db, "u_sea", "h1", "new_writer", now);
+  await rejects(answerHandover(db, "u_new", "h1", true, new Date(now.getTime() + 15 * 86400000)), /ran out/);
+  assert.equal((await db.doc("dramaHandovers/h1").get()).exists, false, "a run-out offer is cleared");
+  await offerHandover(db, "u_sea", "h1", "new_writer", now);
+  const took = await answerHandover(db, "u_new", "h1", true, now);
+  assert.deepEqual(took.moved.sort(), ["h1", "h2", "h3"]);
+  for (const sid2 of ["h1", "h2", "h3"]) {
+    const x = await getSeries(db, sid2, "u_new");
+    assert.equal(x.ownerUid, "u_new"); assert.equal(x.ownerName, "New Writer");
+  }
+  assert.deepEqual((await watchSeries(db, "h1", "u_new", now)).seasons?.map((x) => x.season), [1, 2, 3], "the seasons stay together");
+  await rejects(getSeries(db, "h3", "u_sea"), /wasn't found/, "the old writer no longer sees the draft season");
+  assert.ok((await listMine(db, "u_new")).some((c) => c.id === "h1"));
+  assert.ok(!(await listMine(db, "u_sea")).some((c) => c.id === "h1"));
+  const bells = (await db.collection("notifications").where("type", "==", "drama_handover").get()).docs.map((d) => d.data().recipientUid);
+  assert.ok(bells.includes("u_new") && bells.includes("u_sea"), "both writers hear about it");
 
   console.log("DRAMA SERVER OK");
 }

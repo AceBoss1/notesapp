@@ -5,7 +5,7 @@ import { useDramaHref } from "./links";
 import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaCard, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, DRAMA_SEASONS_MAX, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaCard, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, DRAMA_SEASONS_MAX, DRAMA_SAYINGS_MAX, DRAMA_SCENE_SAYINGS_MAX, type DramaSaying, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
 import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 
@@ -41,6 +41,9 @@ export default function DramaEditor({ id }: { id: string }) {
   const [breakdown, setBreakdown] = useState<number | null>(null); // which episode's scene breakdown is open
   const preview = useRef<HTMLAudioElement | null>(null); // "Play this part" of the background music
   const [previewing, setPreviewing] = useState(false);
+  // The last thing removed, to put back (Adams, 15 Dec 2026: "The way it is displayed just made me delete a line and there's no undo").
+  const [undo, setUndo] = useState<{ what: string; put: (x: DramaSeries) => void; at: number } | null>(null);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 15_000); return () => clearTimeout(t); }, [undo]);
   useEffect(() => () => { preview.current?.pause(); }, []);
   // Songs offered as background music (NotesApp Sounds: our instrumentals and artists' songs they opted in).
   type MusicOption = { id: string; title: string; artist: string; by: string; src: string; length: number };
@@ -115,6 +118,32 @@ export default function DramaEditor({ id }: { id: string }) {
   const episode = (ep: number, f: (x: DramaEpisode) => void) => edit((x) => { f(x.episodes[ep]); return x; });
   const moveScene = (ep: number, from: number, to: number) => episode(ep, (x) => { x.scenes = moveItem(x.scenes, from, to); });
   const addSceneAt = (ep: number, at: number) => episode(ep, (x) => { x.scenes.splice(at, 0, { setting: "", action: "", lines: [] }); });
+// Removes something and offers to put it back: `put` adds it again where it was (or at the end if the list got shorter meanwhile).
+  const removeWithUndo = (what: string, take: (x: DramaSeries) => void, put: (x: DramaSeries) => void) => {
+    edit((x) => { take(x); return x; });
+    setUndo({ what, put, at: Date.now() });
+  };
+  const putBack = <T,>(list: T[] | undefined, at: number, item: T) => { if (list) list.splice(Math.min(at, list.length), 0, structuredClone(item)); };
+  const removeLine = (i: number, j: number, k: number) => {
+    const item = s.episodes[i].scenes[j].lines[k];
+    removeWithUndo(`Line ${k + 1} of scene ${j + 1}`, (x) => { x.episodes[i].scenes[j].lines.splice(k, 1); }, (x) => putBack(x.episodes[i]?.scenes[j]?.lines, k, item));
+  };
+  const removeScene = (i: number, j: number) => {
+    const item = s.episodes[i].scenes[j];
+    removeWithUndo(`Scene ${j + 1} of episode ${i + 1}`, (x) => { x.episodes[i].scenes.splice(j, 1); }, (x) => putBack(x.episodes[i]?.scenes, j, item));
+  };
+  const sayingRows = (list: DramaSaying[], change: (f: (l: DramaSaying[]) => void) => void, remove: (k: number) => void, max: number) => (
+    <div className="space-y-2">
+      {list.map((w, k) => (
+        <div key={k} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+          <input className={input} placeholder="Word" aria-label="Word" value={w.word} maxLength={40} onChange={(e) => change((l) => { l[k].word = e.target.value; })} />
+          <input className={input} placeholder="Say it like" aria-label="Say it like" value={w.say} maxLength={80} onChange={(e) => change((l) => { l[k].say = e.target.value; })} />
+          <button className={small} aria-label={`Remove ${w.word || "word"}`} onClick={() => remove(k)}>Remove</button>
+        </div>
+      ))}
+      {list.length < max && <button className={small} onClick={() => change((l) => { l.push({ word: "", say: "" }); })}>+ Word</button>}
+    </div>
+  );
   const goToScene = (ep: number, sc: number) => document.getElementById(`scene-${ep}-${sc}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n) % 60).padStart(2, "0")}`;
   const stopPreview = () => { preview.current?.pause(); setPreviewing(false); };
@@ -231,7 +260,7 @@ export default function DramaEditor({ id }: { id: string }) {
                 <option value="">Age: guess</option>
                 {DRAMA_AGES.map((a) => <option key={a} value={a}>{AGE_LABEL[a]}</option>)}
               </select>
-              <button className={small} onClick={() => edit((x) => { x.characters.splice(i, 1); return x; })}>Remove</button>
+              <button className={small} onClick={() => { const item = s.characters[i]; removeWithUndo(item.name || "The character", (x) => { x.characters.splice(i, 1); }, (x) => putBack(x.characters, i, item)); }}>Remove</button>
             </div>
           ))}
           {s.characters.length < DRAMA_LIMITS.characters && <button className={small} onClick={() => edit((x) => { x.characters.push({ name: "", role: "", look: "" }); return x; })}>+ Character</button>}
@@ -240,16 +269,12 @@ export default function DramaEditor({ id }: { id: string }) {
 
       <section>
         <h2 className="font-semibold text-white">How to say words</h2>
-        <p className="text-xs text-white/50">Names and words the voices get wrong. Write them the way they sound in English (Nneka → n-neh-kah). Common Nigerian names and words are already known.</p>
-        <div className="mt-3 space-y-2">
-          {(s.sayings ?? []).map((w, i) => (
-            <div key={i} className="flex gap-2">
-              <input className={input} placeholder="Word" value={w.word} maxLength={DRAMA_LIMITS.name} onChange={(e) => edit((x) => { x.sayings![i].word = e.target.value; return x; })} />
-              <input className={input} placeholder="Say it like" value={w.say} maxLength={80} onChange={(e) => edit((x) => { x.sayings![i].say = e.target.value; return x; })} />
-              <button className={small} aria-label="Remove word" onClick={() => edit((x) => { x.sayings!.splice(i, 1); return x; })}>×</button>
-            </div>
-          ))}
-          {(s.sayings?.length ?? 0) < 60 && <button className={small} onClick={() => edit((x) => { (x.sayings ??= []).push({ word: "", say: "" }); return x; })}>+ Word</button>}
+        <p className="text-xs text-white/50">Names and words the voices get wrong, for the whole series. Write them the way they sound in English (Unilag → yoo-nee-lag, agbada → ah-gbah-dah). Only Listen mode uses them: the words on screen stay as you wrote them. Common Nigerian names and words are already known, and each scene can add its own below.</p>
+        <div className="mt-3">
+          {sayingRows(s.sayings ?? [], (f) => edit((x) => { f((x.sayings ??= [])); return x; }), (k) => {
+            const item = s.sayings![k];
+            removeWithUndo(`"${item.word || "Word"}"`, (x) => { x.sayings?.splice(k, 1); }, (x) => putBack((x.sayings ??= []), k, item));
+          }, DRAMA_SAYINGS_MAX)}
         </div>
       </section>
 
@@ -286,7 +311,7 @@ export default function DramaEditor({ id }: { id: string }) {
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#d8b45a]">Episode {i + 1}</span>
             <span className="flex-1" />
-            <button className={small} onClick={() => confirm(`Remove episode ${i + 1}?`) && edit((x) => { x.episodes.splice(i, 1); return x; })}>Remove episode</button>
+            <button className={small} onClick={() => { if (!confirm(`Remove episode ${i + 1}?`)) return; const item = s.episodes[i]; removeWithUndo(`Episode ${i + 1}`, (x) => { x.episodes.splice(i, 1); }, (x) => putBack(x.episodes, i, item)); }}>Remove episode</button>
           </div>
           <input className={`${input} mt-2`} placeholder="Episode title" value={ep.title} onChange={(e) => episode(i, (x) => { x.title = e.target.value; })} />
           <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-white/15 p-3">
@@ -357,13 +382,13 @@ export default function DramaEditor({ id }: { id: string }) {
                     : <span className="absolute inset-0 grid place-items-center p-2 text-center text-[11px] text-white/40">No picture yet</span>}
                 </div>
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-white/50">Scene {j + 1}</span>
                     <span className="flex-1" />
                     <button className={small} aria-label={`Move scene ${j + 1} up`} disabled={!!busy || j === 0} onClick={() => moveScene(i, j, j - 1)}>↑</button>
                     <button className={small} aria-label={`Move scene ${j + 1} down`} disabled={!!busy || j === ep.scenes.length - 1} onClick={() => moveScene(i, j, j + 1)}>↓</button>
                     {ep.scenes.length < DRAMA_LIMITS.scenes && <button className={small} disabled={!!busy} onClick={() => addSceneAt(i, j + 1)}>+ Scene after</button>}
-                    <button className={small} onClick={() => episode(i, (x) => { x.scenes.splice(j, 1); })}>Remove scene</button>
+                    <button className={small} onClick={() => removeScene(i, j)}>Remove scene</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button className={small} disabled={!!busy} onClick={() => run(`draw-${i}-${j}`, { action: "draw", episode: i, scene: j })}>{busy === `draw-${i}-${j}` ? "Drawing…" : sc.image ? "Redraw" : "Draw scene"}</button>
@@ -380,14 +405,25 @@ export default function DramaEditor({ id }: { id: string }) {
                   </div>
                   <input className={input} placeholder="Where and when (Lagos, a bus stop at night)" value={sc.setting} onChange={(e) => scene(i, j, (x) => { x.setting = e.target.value; })} />
                   <textarea className={input} rows={2} placeholder="What we see" value={sc.action} onChange={(e) => scene(i, j, (x) => { x.action = e.target.value; })} />
+                  {/* A phone shows who and the remove button on one row and the line under them, so nothing runs off the screen (Adams,
+                      15 Dec 2026); wider screens keep one row: who, the line, remove. */}
                   {sc.lines.map((l, k) => (
-                    <div key={k} className="flex gap-2">
-                      <input className={`${input} w-28 shrink-0`} placeholder="Who" aria-label="Who says it" list={`cast-${id}`} value={l.who} onChange={(e) => scene(i, j, (x) => { x.lines[k].who = e.target.value; })} />
-                      <textarea className={input} rows={l.text.length > 90 ? 3 : 1} placeholder="Line" value={l.text} maxLength={DRAMA_LIMITS.line} onChange={(e) => scene(i, j, (x) => { x.lines[k].text = e.target.value; })} />
-                      <button className={small} aria-label="Remove line" onClick={() => scene(i, j, (x) => { x.lines.splice(k, 1); })}>×</button>
+                    <div key={k} data-line className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-xl border border-white/10 p-2 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:border-0 sm:p-0">
+                      <input className={input} placeholder="Who" aria-label={`Who says line ${k + 1}`} list={`cast-${id}`} value={l.who} onChange={(e) => scene(i, j, (x) => { x.lines[k].who = e.target.value; })} />
+                      <textarea className={`${input} col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1`} rows={l.text.length > 90 ? 3 : l.text.length > 40 ? 2 : 1} placeholder="Line" aria-label={`Line ${k + 1}`} value={l.text} maxLength={DRAMA_LIMITS.line} onChange={(e) => scene(i, j, (x) => { x.lines[k].text = e.target.value; })} />
+                      <button className={`${small} sm:col-start-3 sm:row-start-1`} aria-label={`Remove line ${k + 1}`} onClick={() => removeLine(i, j, k)}>Remove</button>
                     </div>
                   ))}
                   {sc.lines.length < DRAMA_LIMITS.lines && <button className={small} onClick={() => scene(i, j, (x) => { x.lines.push({ who: "", text: "" }); })}>+ Line</button>}
+                  <details className="rounded-xl border border-white/10 p-2" open={!!sc.sayings?.length}>
+                    <summary className="cursor-pointer text-xs text-white/60">How to say words in this scene{sc.sayings?.length ? ` (${sc.sayings.length})` : ""}</summary>
+                    <p className="my-2 text-xs text-white/40">For this scene only, on top of the series&rsquo; list. Listen mode reads them this way; the words on screen stay as written.</p>
+                    {sayingRows(sc.sayings ?? [], (f) => scene(i, j, (x) => { f((x.sayings ??= [])); if (!x.sayings.length) delete x.sayings; }), (k) => {
+                      const item = sc.sayings![k];
+                      removeWithUndo(`"${item.word || "Word"}" in scene ${j + 1}`, (x) => { const l = x.episodes[i].scenes[j]; l.sayings?.splice(k, 1); if (!l.sayings?.length) delete l.sayings; },
+                        (x) => { const l = x.episodes[i]?.scenes[j]; if (l) putBack((l.sayings ??= []), k, item); });
+                    }, DRAMA_SCENE_SAYINGS_MAX)}
+                  </details>
                 </div>
               </div>
             ))}
@@ -406,6 +442,13 @@ export default function DramaEditor({ id }: { id: string }) {
         <p className="mt-2"><strong className="text-white/80">Coming next:</strong> translations into Pidgin, Yorùbá, Igbo, Hausa, Kiswahili and French.</p>
         <button className="mt-4 text-red-300 underline" disabled={!!busy} onClick={async () => { if (confirm("Delete this series for good?") && (await run("delete", { action: "delete" }, false))) router.push(href("/drama/studio")); }}>Delete series</button>
       </section>
+      {undo && (
+        <div role="status" data-undo className="fixed inset-x-4 bottom-20 z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-white/15 bg-[#1a0d0d] px-4 py-3 text-sm text-white shadow-xl">
+          <span className="flex-1">{undo.what} removed.</span>
+          <button className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-black" onClick={() => { const u = undo; setUndo(null); edit((x) => { u.put(x); return x; }); }}>Undo</button>
+          <button className="text-white/50" aria-label="Close" onClick={() => setUndo(null)}>×</button>
+        </div>
+      )}
     </div>
   );
 }

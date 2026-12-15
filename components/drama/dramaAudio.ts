@@ -1,7 +1,7 @@
 "use client";
 // NotesDrama's Listen mode in the browser: the device's own voices read each panel (lib/drama-voice.ts says who reads what and how),
-// with a sound bed for the place, short sounds the action calls for and soft music for the mood, all made with Web Audio (no files,
-// nothing to pay for). Must be started from a tap (phones only allow sound after one).
+// with a sound bed for the place, short sounds the action calls for and soft music for the mood, made with Web Audio (no files to
+// pay for), apart from the few recordings in RECORDED. Must be started from a tap (phones only allow sound after one).
 import { bedFor, cuesFor, hasMaleVoice, isDawn, moodOf, pickVoice, rankVoices, type Bed, type Cue, type DeviceVoice, type Spoken } from "@/lib/drama-voice";
 
 type Ranked = ReturnType<typeof rankVoices>;
@@ -20,6 +20,9 @@ export function pieces(text: string, max = 220): string[] {
   return out.filter(Boolean);
 }
 
+// Cues played from a recording in public/drama/sounds rather than made with Web Audio.
+export const RECORDED: Partial<Record<Cue, string>> = { rooster: "/drama/sounds/rooster.mp3" };
+
 export class DramaAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -30,6 +33,9 @@ export class DramaAudio {
   private ranked: Ranked = { male: [], female: [], any: [] };
   private device: SpeechSynthesisVoice[] = [];
   private run = 0; // bumped on stop, so old callbacks do nothing
+  // Recorded sounds that replace a made one (Adams, 15 Dec 2026: "Replace rooster crow with this for early morning"). Loaded on the
+  // first Listen tap; until a file has loaded, or if it can't, the made sound plays instead.
+  private files = new Map<Cue, AudioBuffer | "loading" | "failed">();
   // The creator's background music: our own song file, the chosen part looped softly under the voices (lib/drama.ts DramaMusic).
   private music: { el: HTMLAudioElement; gain: GainNode | null; from: number; to: number; key: string } | null = null;
   readonly speaks = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -54,6 +60,7 @@ export class DramaAudio {
       }
     }
     void this.ctx?.resume();
+    for (const [c, url] of Object.entries(RECORDED) as [Cue, string][]) this.loadFile(c, url);
     if (this.speaks) {
       const load = () => {
         this.device = window.speechSynthesis.getVoices();
@@ -368,8 +375,23 @@ export class DramaAudio {
     out.gain.linearRampToValueAtTime(mood === "tense" ? 0.03 : 0.022, c.currentTime + 3);
     this.pad = { mood, stop: () => this.fadeOut(out, oscs) };
   }
+  private loadFile(c: Cue, url: string) {
+    const ctx = this.ctx;
+    if (!ctx || this.files.has(c)) return;
+    this.files.set(c, "loading");
+    fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => new Promise<AudioBuffer>((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then((buf) => this.files.set(c, buf), () => this.files.set(c, "failed"));
+  }
   cue(c: Cue, vol = 1) {
     if (!this.ctx || !this.master) return;
+    const file = this.files.get(c);
+    if (file instanceof AudioBuffer) {
+      const s = this.ctx.createBufferSource(), g = this.gain(0.8 * vol);
+      s.buffer = file; s.connect(g).connect(this.master); s.start();
+      s.onended = () => g.disconnect();
+      return;
+    }
     const ctx = this.ctx, t = ctx.currentTime, out = this.gain(0.0001);
     out.connect(this.master);
     const env = (peak: number, at: number, dur: number) => {

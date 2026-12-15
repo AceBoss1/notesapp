@@ -7,6 +7,7 @@ import { jobsApi } from "@/components/jobs/useAuthUser";
 import { DEFAULT_AVATAR } from "@/lib/admin";
 import type { DramaAuthor, DramaCard } from "@/lib/drama";
 import { useDramaHref } from "./links";
+import { listenTime } from "@/lib/drama-voice";
 
 // The author card (owner, 14 Dec 2026): tapping "by <name>" on a drama opens a short profile in a sheet: picture, name with the
 // same badges NotesApp shows beside every name, a short bio, a link to their NotesApp profile, and their other dramas.
@@ -54,7 +55,7 @@ export default function DramaAuthorCard({ user, ownerUid, ownerName, current, on
                         {s.cover ? <img src={s.cover} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center p-2 text-center text-xs text-white/60">{s.title}</span>}
                       </span>
                       <span className="mt-1 block truncate text-xs font-semibold text-white">{s.title}</span>
-                      <span className="block text-[10px] text-white/50">{s.episodes} episodes</span>
+                      <span className="block text-[10px] text-white/50">{s.episodes} episodes{s.listenSec ? ` · ${listenTime(s.listenSec)}` : ""}</span>
                     </Link>
                   </li>
                 ))}

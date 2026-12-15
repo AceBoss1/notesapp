@@ -5,6 +5,7 @@ import type { User } from "firebase/auth";
 import { useDramaHref } from "./links";
 import { jobsApi } from "@/components/jobs/useAuthUser";
 import type { DramaListCard } from "@/lib/drama";
+import { listenTime } from "@/lib/drama-voice";
 
 // My list (owner, 3 Dec 2026: "notesdrama should have saved that favorites ... in my saved on both the app and notesapp"): the series
 // a member kept with ＋ My list on a series, with how far they got (watched 3 of 12 · up to episode 4). Shown two ways:
@@ -69,7 +70,7 @@ export default function DramaMyList({ user, variant }: { user: User | null | und
               </span>
               <span className="block px-3 pt-2.5">
                 <b className="line-clamp-2 font-ui text-[15px] font-semibold leading-snug text-ink">{s.title}</b>
-                <span className="mt-0.5 block text-xs text-slate">{s.episodes} episodes · {progressText(s)}</span>
+                <span className="mt-0.5 block text-xs text-slate">{s.episodes} episodes{s.listenSec ? ` · ${listenTime(s.listenSec)}` : ""} · {progressText(s)}</span>
               </span>
             </a>
             <div className="flex justify-end px-3 pb-2.5 pt-1">

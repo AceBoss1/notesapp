@@ -11,6 +11,24 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.238.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama editor on a phone: each line shows who says it and a Remove button on one row and the line under them, so nothing runs off the screen." },
+      { kind: "added", text: "NotesDrama editor: removing a line, scene, character, episode or word shows an Undo bar for 15 seconds." },
+      { kind: "added", text: "NotesDrama: each scene can have its own list of how to say words, on top of the series' list. Listen mode reads them that way and the words on screen stay as written. Unilag and other universities, agbada, aso ebi, suya, akara, Lagos and Abuja places and more are now known by default." },
+      { kind: "added", text: "NotesDrama seeds: Beggars Would Ride and The Runaway Arrangement come with a list of how to say their names and words. Seeding again adds it and keeps any change the writer made." },
+      { kind: "changed", text: "NotesDrama player: the sound button sits under the close button and reads Listen On 🔊 or Listen Off 🔇." },
+      { kind: "added", text: "NotesDrama: every series, season and episode shows its total listen time, read at the Listen mode pace, on the cover, the season buttons, the episode list, the home page cards and the profile cards. Locked episodes show theirs too." },
+      { kind: "changed", text: "NotesDrama: early morning scenes play Adams's own rooster recording in place of the made cock crow." },
+      { kind: "added", text: "NotesDrama: a Share button on the cover and on every episode, with Share to Moments, Share to Journals, another app and Copy link. A shared episode link opens on that episode." },
+      { kind: "added", text: "NotesCube: Share now opens the share menu, with Share to Moments and Share to Journals for a public video." },
+      { kind: "fixed", text: "Link previews: a shared NotesDrama series or episode, NotesCube video or ClockIt-Na video now shows its own title, words and picture on WhatsApp and other apps, not the plain product card." },
+      { kind: "added", text: "NotesDrama studio: Hand over a series (with all its seasons) to another writer by @username. Nothing moves until they accept in their studio; then it's theirs, with its author card and the earnings from new unlocks. Offers last 14 days and can be cancelled. Only adult accounts can take one over." },
+    ],
+  },
+  {
     version: "v0.237.0",
     bump: "minor",
     date: "2026-12-14",
