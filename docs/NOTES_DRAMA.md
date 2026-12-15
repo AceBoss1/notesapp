@@ -382,6 +382,9 @@ player reads the episode in view from the scroll position as well as from the vi
 reaction counts. Those are tried three times (now, after 2 and after 6 seconds); until they come, Comment and React say they're loading,
 and if all three fail they say so. Share and auto unlock work either way.
 
+On the creator's own draft the rail shows too (`draft` on DramaReactionBar): Comment, React and Share each say to publish first, since
+nobody else can see a draft. Adams watched his own unpublished drama, saw no buttons and took them to be missing.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
