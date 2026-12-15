@@ -30,7 +30,8 @@ const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
 // sounds under it, while the panel's picture slowly zooms or pans for as long as it is read, then moves on to the next panel by itself.
 type Panel = { kind: "video" | "scene" | "hook"; ep: number; sc?: number };
 const MOVES = ["in", "left", "right", "out"] as const;
-export default function DramaPlayer({ id }: { id: string }) {
+// startEp: the episode to open on (from 0), for a shared episode link (?ep=<n>).
+export default function DramaPlayer({ id, startEp = null }: { id: string; startEp?: number | null }) {
   const href = useDramaHref();
   const user = useAuthUser();
   const rx = useDramaReactions(id, user);
@@ -196,6 +197,16 @@ export default function DramaPlayer({ id }: { id: string }) {
       .then((j) => { counted.current = true; setW(j); })
       .catch((e: Error) => setError(e.message));
   }, [id, user]);
+  // A shared episode link opens on that episode (or on the lock in front of it), once, after the series has loaded.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!w || opened.current || startEp === null || startEp < 1) return;
+    opened.current = true;
+    requestAnimationFrame(() => {
+      const el = scroller.current?.querySelector(`[data-ep="${startEp}"]`) ?? scroller.current?.querySelector("[data-locked]");
+      el?.scrollIntoView();
+    });
+  }, [w, startEp]);
 
   if (error && !w) return <Shell><p className="p-6 text-sm text-red-300">{error}</p></Shell>;
   if (!w) return <Shell><p className="p-6 text-sm text-white/60">Loading…</p></Shell>;

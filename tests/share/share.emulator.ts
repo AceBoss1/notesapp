@@ -70,6 +70,16 @@ const T = "sh"; // ids in this run
   assert.equal(await resolveShareCard(db, { kind: "course", id: `${T}c1` }), null);
   await db.doc(`courses/${T}c1`).update({ status: "published" });
   assert.equal((await resolveShareCard(db, { kind: "course", id: `${T}c1` }))?.path, `/academy/${T}-excel`);
+  // A NotesDrama series and one of its episodes; a draft has no card (Adams, 15 Dec 2026).
+  await user(`${T}_dw`, `${T}dw`);
+  await db.doc(`dramaSeries/${T}d1`).set({ ownerUid: `${T}_dw`, ownerName: "Dee", title: "Market Day", status: "published", cover: "https://cdn.test/d.jpg", episodes: [{ title: "Dawn", hook: "", scenes: [] }] });
+  const dc = await resolveShareCard(db, { kind: "drama", id: `${T}d1~1` });
+  assert.equal(dc?.title, "Episode 1: Dawn · Market Day");
+  assert.equal(dc?.creatorUsername, `${T}dw`);
+  assert.equal(await resolveShareCard(db, { kind: "drama", id: `${T}d1~2` }), null);
+  await db.doc(`dramaSeries/${T}d1`).update({ status: "draft" });
+  assert.equal(await resolveShareCard(db, { kind: "drama", id: `${T}d1` }), null);
+  assert.equal(await resolveShareCard(db, { kind: "cube", id: "no-such-video" }), null);
 
   // Shop items, services and events.
   await db.doc(`storeItems/${T}it1`).set({ ownerUid: `${T}_ada`, title: "Ankara tote", sellable: true, priceKobo: 1_200_000, image: "https://cdn.test/tote.webp", kind: "physical", stock: 0 });

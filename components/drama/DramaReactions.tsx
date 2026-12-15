@@ -7,6 +7,8 @@ import LinkedText from "@/components/LinkedText";
 import { auth } from "@/lib/firebase";
 import { mediaApi } from "@/lib/media-client";
 import { compact } from "@/lib/media-rules";
+import ShareIcon from "@/components/share/ShareIcon";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import {
   DRAMA_COMMENT_MAX, DRAMA_REACTIONS, totalOf, type DramaComment, type DramaCommentThread, type DramaReaction, type DramaReactionSummary, type DramaTarget,
 } from "@/lib/drama-reactions";
@@ -40,12 +42,21 @@ export function useDramaReactions(seriesId: string, user: User | null | undefine
   return { summary, set };
 }
 
+// This page's own address (drama.<domain>/<id> or /drama/<id>), with ?ep=<n> for an episode: its link preview is the episode's.
+const shareUrl = (ep: number) => {
+  if (typeof window === "undefined") return "";
+  const u = new URL(window.location.href);
+  u.search = ""; u.hash = "";
+  if (ep) u.searchParams.set("ep", String(ep));
+  return u.toString();
+};
 const empty = (ep: number): DramaTarget => ({ ep, counts: {}, total: 0, commentsCount: 0, mine: null });
 
 export default function DramaReactionBar({ rx, seriesId, ep, title, className = "" }: { rx: DramaRx; seriesId: string; ep: number; title: string; className?: string }) {
   const [picker, setPicker] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [note, setNote] = useState("");
+  const [sharing, setSharing] = useState(false);
   const s = rx.summary;
   if (!s) return <div className={`h-10 ${className}`} aria-hidden />;
   const t = s.targets.find((x) => x.ep === ep) ?? empty(ep);
@@ -78,6 +89,10 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
         <button type="button" onClick={() => setSheet(true)} aria-label="Comments" className={pill} data-comments-button>
           <span aria-hidden>💬</span>{t.commentsCount ? compact(t.commentsCount) : "Comment"}
         </button>
+        {/* Share (Adams, 15 Dec 2026: "add a share button on each series, episode… share to moments and share to journals"). */}
+        <button type="button" onClick={() => setSharing(true)} aria-label={ep ? `Share episode ${ep}` : "Share this drama"} className={pill} data-share-button>
+          <ShareIcon className="h-4 w-4" />Share
+        </button>
       </div>
       {picker && (
         <div role="menu" aria-label="Reactions" className="absolute bottom-full left-0 z-20 mb-2 flex gap-1 rounded-full border border-white/15 bg-[#120808]/95 p-1.5 shadow-xl">
@@ -88,6 +103,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
         </div>
       )}
       {note && !sheet && <p role="status" className="mt-2 text-xs text-amber-300">{note.startsWith("Sign in") ? <><Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="underline">Sign in</Link> to react or comment.</> : note}</p>}
+      {sharing && <ShareMenu shareRef={{ kind: "drama", id: ep ? `${seriesId}~${ep}` : seriesId }} url={shareUrl(ep)} title={title} onClose={() => setSharing(false)} />}
       {sheet && <CommentsSheet seriesId={seriesId} ep={ep} title={title} refusal={s.refusal} owner={s.owner} onCount={(n) => rx.set({ ...(rx.summary?.targets.find((x) => x.ep === ep) ?? t), commentsCount: n })} onClose={() => setSheet(false)} />}
     </div>
   );

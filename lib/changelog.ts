@@ -21,6 +21,10 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama seeds: Beggars Would Ride and The Runaway Arrangement come with a list of how to say their names and words. Seeding again adds it and keeps any change the writer made." },
       { kind: "changed", text: "NotesDrama player: the sound button sits under the close button and reads Listen On 🔊 or Listen Off 🔇." },
       { kind: "added", text: "NotesDrama: every series, season and episode shows its total listen time, read at the Listen mode pace, on the cover, the season buttons, the episode list, the home page cards and the profile cards. Locked episodes show theirs too." },
+      { kind: "changed", text: "NotesDrama: early morning scenes play Adams's own rooster recording in place of the made cock crow." },
+      { kind: "added", text: "NotesDrama: a Share button on the cover and on every episode, with Share to Moments, Share to Journals, another app and Copy link. A shared episode link opens on that episode." },
+      { kind: "added", text: "NotesCube: Share now opens the share menu, with Share to Moments and Share to Journals for a public video." },
+      { kind: "fixed", text: "Link previews: a shared NotesDrama series or episode, NotesCube video or ClockIt-Na video now shows its own title, words and picture on WhatsApp and other apps, not the plain product card." },
     ],
   },
   {

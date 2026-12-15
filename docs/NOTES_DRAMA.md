@@ -353,6 +353,11 @@ Flash (about $1).
 - The watch page gets `listen` (one value per episode) from the server, because locked episodes reach the page empty. Cards (`toCard`), seasons (`seasonsOf`) and the home page's season covers carry `listenSec`.
 - The sound button sits under the close button: "Listen On 🔊" while voices read, "Listen Off 🔇" otherwise. The episode's reaction bar moved below it.
 
+## Sharing and link previews (Adams, 15 Dec 2026)
+- The reaction bar on the cover and on each episode has a Share button (ShareMenu): Share to Moments, Share to Journals (share kind `drama`, id `<series>` or `<series>~<episode>`), another app and Copy link. An episode's link is the series' address with `?ep=<n>`, and the player opens on that episode.
+- Link previews come from `lib/share-preview-server.ts`: the series' or episode's title, its logline and its cover (sent through Next's resizer so WhatsApp takes it). A draft gets the plain NotesDrama card. NotesCube watch pages and ClockIt-Na's `?v=<post>` use the same helper.
+- Early morning scenes play `public/drama/sounds/rooster.mp3` (Adams's recording) in place of the made cock crow; until it has loaded, or if it can't, the made one plays.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
