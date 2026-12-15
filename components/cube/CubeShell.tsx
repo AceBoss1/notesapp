@@ -5,12 +5,16 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { noteCubePage } from "@/lib/cube/nav-ref";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import { useMember } from "@/lib/member-client";
 import { useFamilyUrl } from "@/lib/use-family-url";
 import { CUBE_TAGLINE } from "@/lib/cube/types";
 import { cubeHref } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
 import { CubeWordmark } from "./ui";
+import { AccountsSheet, rememberAccount } from "./CubeYou";
+import { MoreFromNotesApp } from "./CubeMore";
 
 // The frame every NotesCube page sits in (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts
 // yet)"). NotesCube is a sub-product with its own look and address, like Notes Arcade (components/games/ArcadeShell.tsx): its own top
@@ -65,6 +69,10 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
   useEffect(() => { try { setCollapsed(localStorage.getItem(RAIL_KEY) === "1"); } catch { /* private mode: open rail */ } }, []);
   useEffect(() => { setDrawer(false); setPhoneSearch(false); }, [path, tab, list]);
   useEffect(() => { noteCubePage(window.location.href); }, [raw, tab, list, q]);
+  // Remembered on this browser for the Accounts switcher (components/cube/CubeYou.tsx): name, username and picture only.
+  useEffect(() => {
+    if (user && profile?.username) rememberAccount({ uid: user.uid, username: profile.username, name: profile.displayName || profile.username, avatar: profile.avatar || "" });
+  }, [user, profile]);
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
@@ -81,6 +89,7 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
 
   const channelHref = profile?.username ? cubeHref.channel(profile.username) : "/cube/studio";
   const youNav: NavItem[] = [
+    { href: "/cube/you", label: "You", icon: "library", match: (p) => p === "/cube/you" },
     { href: channelHref, label: "Your channel", icon: "channel", match: (p) => !!profile?.username && p === channelHref },
     { href: "/cube/studio", label: "Studio", icon: "studio", match: (p) => p.startsWith("/cube/studio") },
   ];
@@ -116,6 +125,7 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
       <div className="flex">
         <nav aria-label="NotesCube" className={`cube-rail hidden lg:block ${collapsed ? "w-[76px]" : "w-60"}`}>
           <RailLinks groups={[MAIN_NAV, LIBRARY_NAV, youNav]} path={path} tab={tab} list={list} collapsed={collapsed} />
+          {!collapsed && <MoreFromNotesApp mainSite={mainSite} />}
           {!collapsed && <RailFooter mainSite={mainSite} />}
         </nav>
 
@@ -128,6 +138,7 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
                 <CubeWordmark size={26} />
               </div>
               <RailLinks groups={[MAIN_NAV, LIBRARY_NAV, youNav]} path={path} tab={tab} list={list} collapsed={false} />
+              <MoreFromNotesApp mainSite={mainSite} />
               <RailFooter mainSite={mainSite} />
             </nav>
           </div>
@@ -148,9 +159,18 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
           { ...MAIN_NAV[1] },
           { href: "/cube/studio/upload", label: "Upload", icon: "upload" as const, match: (p: string) => p === "/cube/studio/upload" },
           { ...MAIN_NAV[2], label: "Subs" },
-          { href: "/cube/library", label: "Library", icon: "library" as const, match: (p: string) => p.startsWith("/cube/library") },
+          { href: "/cube/you", label: "You", icon: "library" as const, match: (p: string) => p === "/cube/you" || p.startsWith("/cube/library") || p === "/cube/playlist" },
         ].map((n) => {
           const on = n.match(path, tab, list);
+          // The You tab shows the member's picture once signed in, as YouTube's does.
+          if (n.href === "/cube/you" && user) {
+            return (
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`cube-focus flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10.5px] ${on ? "text-white" : "text-[#9a9a9a]"}`}>
+                <Avatar src={profile?.avatar || user.photoURL || ""} alt="" size={24} className={on ? "!border-white" : "!border-[#555]"} />
+                <span className="truncate">{n.label}</span>
+              </Link>
+            );
+          }
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`cube-focus flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10.5px] ${on ? "text-white" : "text-[#9a9a9a]"}`}>
               <span className={n.icon === "upload" ? "flex h-7 w-10 items-center justify-center rounded-full bg-[#7A0328] text-white" : ""}><CubeIcon name={n.icon} size={n.icon === "upload" ? 20 : 22} filled={on && n.icon !== "upload"} /></span>
@@ -220,6 +240,7 @@ function SearchBox({ autoFocus = false, initial }: { autoFocus?: boolean; initia
 
 function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof useMember>["user"]; profile: ReturnType<typeof useMember>["profile"]; channelHref: string }) {
   const [open, setOpen] = useState(false);
+  const [accounts, setAccounts] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -255,11 +276,15 @@ function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof 
             </div>
           </div>
           <div className="my-1 border-t border-[#2a2a2a]" />
-          <Link role="menuitem" href={channelHref} className="cube-menuitem"><CubeIcon name="channel" size={20} /> Your channel</Link>
-          <Link role="menuitem" href="/cube/studio" className="cube-menuitem"><CubeIcon name="studio" size={20} /> NotesCube Studio</Link>
-          <Link role="menuitem" href="/cube/library?list=history" className="cube-menuitem"><CubeIcon name="history" size={20} /> History</Link>
+          <Link role="menuitem" href="/cube/you" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="library" size={20} /> You</Link>
+          <Link role="menuitem" href={channelHref} onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="channel" size={20} /> Your channel</Link>
+          <Link role="menuitem" href="/cube/studio" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="studio" size={20} /> NotesCube Studio</Link>
+          <Link role="menuitem" href="/cube/library?list=history" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="history" size={20} /> History</Link>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); setAccounts(true); }} className="cube-menuitem w-full text-left"><CubeIcon name="switch" size={20} /> Switch account</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); void signOut(auth); }} className="cube-menuitem w-full text-left"><CubeIcon name="signout" size={20} /> Sign out</button>
         </div>
       )}
+      {accounts && <AccountsSheet onClose={() => setAccounts(false)} />}
     </div>
   );
 }

@@ -169,7 +169,15 @@ export async function library(db: Firestore, viewer: CubeViewer, list: unknown):
     : list === "watch-later" ? db.collection(`cubeWatchLater/${viewer.uid}/items`).orderBy("addedAt", "desc")
     : db.collection("cubeLikes").where("uid", "==", viewer.uid).where("value", "==", 1).orderBy("at", "desc");
   const rows = await src.limit(CUBE_LIBRARY_MAX).get();
-  const ids = rows.docs.map((d) => String(d.data().videoId ?? "")).filter((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x));
+  const out = await visibleViews(db, viewer, rows.docs.map((d) => String(d.data().videoId ?? "")));
+  if (list !== "history") return { videos: out };
+  return { videos: out, historyPaused: (await db.doc(`cubeHistory/${viewer.uid}`).get()).data()?.paused === true };
+}
+
+// The videos with these ids that this viewer may see now, in the order given (the Library lists and playlists). One made private,
+// removed, or by an owner now suspended simply drops out. Blocks are checked only for young owners here (one lookup each).
+export async function visibleViews(db: Firestore, viewer: CubeViewer, rawIds: string[]): Promise<CubeVideoView[]> {
+  const ids = rawIds.filter((x) => /^[A-Za-z0-9_-]{1,64}$/.test(x));
   const vids = ids.length ? (await db.getAll(...ids.map((x) => db.doc(`cubeVideos/${x}`)))).map(snapVideo).filter((v): v is CubeVideoStored => !!v) : [];
   const owners = await ownersOf(db, vids.map((v) => v.channelUid));
   const out: CubeVideoView[] = [];
@@ -179,6 +187,5 @@ export async function library(db: Firestore, viewer: CubeViewer, list: unknown):
     const b = o.young ? await between(db, viewer, { uid: v.channelUid, username: o.channel.username }) : { blocked: false, mutual: false };
     if (canSee({ video: v, viewer, ownerYoung: o.young, mutual: b.mutual, blocked: b.blocked, ownerHidden: o.hidden })) out.push(toView(v, o.channel, viewer.uid));
   }
-  if (list !== "history") return { videos: out };
-  return { videos: out, historyPaused: (await db.doc(`cubeHistory/${viewer.uid}`).get()).data()?.paused === true };
+  return out;
 }

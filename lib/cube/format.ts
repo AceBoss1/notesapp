@@ -182,6 +182,8 @@ export const cubeHref = {
   channel: (username: string) => `/cube/channel/${encodeURIComponent(username)}`,
   search: (q: string) => `/cube/search?q=${encodeURIComponent(q)}`,
   studioVideo: (id: string) => `/cube/studio/videos/${encodeURIComponent(id)}`,
+  you: () => "/cube/you",
+  playlist: (id: string) => `/cube/playlist?id=${encodeURIComponent(id)}`,
 };
 
 // How a ready video or audio plays, and its picture when the creator chose none (a video's Stream poster; audio always has its cover).

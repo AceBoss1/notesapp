@@ -15,6 +15,7 @@ import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui";
+import { SaveDialog } from "./CubePlaylists";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
 // count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the comments, and Up next
@@ -180,9 +181,13 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   const shared = () => { if (signedIn) cubeApi(`/api/cube/videos/${encodeURIComponent(video.id)}/share`, { method: "POST", body: {}, signedIn: true }).catch(() => {}); };
   // Share opens the menu (Adams, 15 Dec 2026): Share to Moments and Share to Journals for a public video, then another app or Copy link.
   function share() { setSharing(true); }
-  async function save() {
+  // Save opens YouTube's Save list (Adams, 15 Dec 2026): Watch later and the member's own playlists (components/cube/CubePlaylists.tsx).
+  const [saving, setSaving] = useState(false);
+  function save() {
     if (!signedIn) { location.href = signInHref(); return; }
-    const saved = !me?.watchLater;
+    setSaving(true);
+  }
+  async function setWatchLater(saved: boolean) {
     onSaved(saved);
     try {
       const r = await cubeApi<{ saved: boolean }>(`/api/cube/videos/${encodeURIComponent(video.id)}/watch-later`, { body: { saved }, signedIn: true });
@@ -210,9 +215,10 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
           label={video.gifts ? `Gift · ${compactCount(video.gifts)}` : "Gift"} onSent={(g) => { onGift(g.quantity); setMsg("Gift sent. Thank you!"); }} />
         <button type="button" onClick={share} className="cube-btn cube-btn-ghost shrink-0"><CubeIcon name="share" size={20} /> Share</button>
         {sharing && <ShareMenu shareRef={video.visibility === "public" && !video.ageRestricted ? { kind: "cube", id: video.id } : null} url={`${location.origin}${cubeHref.watch(video.id)}`} title={video.title} onShared={shared} onClose={() => setSharing(false)} />}
-        <button type="button" onClick={save} aria-pressed={!!me?.watchLater} className="cube-btn cube-btn-ghost shrink-0">
-          <CubeIcon name={me?.watchLater ? "check" : "clock"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /> {me?.watchLater ? "Saved" : "Save"}
+        <button type="button" onClick={save} aria-haspopup="dialog" aria-expanded={saving} className="cube-btn cube-btn-ghost shrink-0">
+          <CubeIcon name={me?.watchLater ? "check" : "playlist"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /> {me?.watchLater ? "Saved" : "Save"}
         </button>
+        {saving && <SaveDialog videoId={video.id} watchLater={!!me?.watchLater} onWatchLater={setWatchLater} onMessage={setMsg} onClose={() => setSaving(false)} />}
       </div>
       <p role="status" aria-live="polite" className={`pointer-events-none absolute right-0 top-full z-10 mt-2 whitespace-nowrap rounded-lg bg-[#f1f1f1] px-3 py-1.5 text-[13px] font-medium text-[#0b0b0b] shadow-lg transition-opacity ${msg ? "opacity-100" : "opacity-0"}`}>{msg}</p>
     </div>

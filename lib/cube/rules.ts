@@ -24,6 +24,10 @@ export const CUBE_PENDING_UPLOADS_MAX = 5;
 export const CUBE_PAGE = 24; // videos per feed / channel / search page
 export const CUBE_COMMENTS_PAGE = 30;
 export const CUBE_LIBRARY_MAX = 100;
+// A member's own playlists (lib/cube/playlists-server.ts): how many, how many videos in one, and how long a name.
+export const CUBE_PLAYLISTS_MAX = 50;
+export const CUBE_PLAYLIST_VIDEOS_MAX = 200;
+export const CUBE_PLAYLIST_TITLE_MAX = 80;
 // The feeds rank in memory over the newest (home, latest) or most recently viewed (trending) public videos: a bounded window, so one
 // request never reads more than this many documents. Past it, home and trending simply end; "latest" pages with a real cursor.
 export const CUBE_FEED_WINDOW = 200;
@@ -44,6 +48,12 @@ export function cleanTitle(v: unknown): string {
   const s = strip(String(v ?? "").replace(/\s+/g, " "), false).trim();
   if (!s) throw new CubeError(400, "Give your video a title.");
   if (s.length > CUBE_TITLE_MAX) throw new CubeError(400, `Titles can be up to ${CUBE_TITLE_MAX} characters.`);
+  return s;
+}
+export function cleanPlaylistTitle(v: unknown): string {
+  const s = strip(String(v ?? "").replace(/\s+/g, " "), false).trim();
+  if (!s) throw new CubeError(400, "Give your playlist a name.");
+  if (s.length > CUBE_PLAYLIST_TITLE_MAX) throw new CubeError(400, `Playlist names can be up to ${CUBE_PLAYLIST_TITLE_MAX} characters.`);
   return s;
 }
 export function cleanDescription(v: unknown): string {

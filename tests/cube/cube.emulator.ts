@@ -13,6 +13,7 @@ import { searchTerms, youngOwner, type CubeViewer } from "../../lib/cube/rules";
 import { finishAudioUpload, publishVideo, refreshVideo, removeVideo, saveChannel, saveVideo, startAudioUpload, startUpload, studio, type CubeDeps } from "../../lib/cube/studio-server";
 import { feed, search } from "../../lib/cube/feed-server";
 import { clearHistory, countView, library, like, progress, setHistoryPaused, watch, watchLater } from "../../lib/cube/watch-server";
+import { createPlaylist, deletePlaylist, getPlaylist, myPlaylists, renamePlaylist, setInPlaylist } from "../../lib/cube/playlists-server";
 import { addComment, listComments } from "../../lib/cube/comments-server";
 import { getChannel, mySubscriptions, subscribe } from "../../lib/cube/channels-server";
 import { cubeAnalytics, trafficSource, watchDelta } from "../../lib/cube/analytics-server";
@@ -417,6 +418,35 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await db.doc("cubeVideos/unl1").update({ visibility: "private" });
   assert.deepEqual((await library(db, V.bob, "watch-later")).videos, []);
   await assert.rejects(library(db, V.bob, "everything"), (e: Error & { status?: number }) => e.status === 400);
+
+  // ── 8b. Playlists (Adams, 15 Dec 2026): my own, private, newest video first ──
+  const plA = (await createPlaylist(db, V.bob, { title: "  Sunday   sermons " }, now)).playlist;
+  assert.equal(plA.title, "Sunday sermons");
+  assert.equal(plA.count, 0);
+  const plB = (await createPlaylist(db, V.bob, { title: "Road trip", videoId: "s1" }, new Date(now.getTime() + 1000))).playlist;
+  assert.equal(plB.count, 1);
+  await rejects(createPlaylist(db, V.bob, { title: "   " }), 400, /name/);
+  await rejects(createPlaylist(db, V.bob, { title: "x".repeat(81) }), 400, /80/);
+  await rejects(createPlaylist(db, V.bob, { title: "Hidden", videoId: "prv1" }), 404);
+  assert.deepEqual(await setInPlaylist(db, V.bob, plA.id, { videoId: "s1", saved: true }, new Date(now.getTime() + 2000)), { saved: true, count: 1 });
+  assert.deepEqual(await setInPlaylist(db, V.bob, plA.id, { videoId: "s2", saved: true }, new Date(now.getTime() + 3000)), { saved: true, count: 2 });
+  assert.deepEqual(await setInPlaylist(db, V.bob, plA.id, { videoId: "s2", saved: true }, new Date(now.getTime() + 3500)), { saved: true, count: 2 }, "saving twice keeps one");
+  await rejects(setInPlaylist(db, V.bob, plA.id, { videoId: "prv1", saved: true }), 404);
+  await rejects(setInPlaylist(db, V.bob, plA.id, { videoId: "s1", saved: "yes" }), 400);
+  assert.deepEqual(ids((await getPlaylist(db, V.bob, plA.id)).videos), ["s2", "s1"], "newest first");
+  const plMine = await myPlaylists(db, V.bob, "s2");
+  assert.deepEqual(plMine.playlists.map((p) => [p.title, p.has]), [["Sunday sermons", true], ["Road trip", false]], "most recently changed first, with whether s2 is in each");
+  // Private: nobody else can open, change or delete my playlist, or even tell it exists.
+  await rejects(getPlaylist(db, V.carol, plA.id), 404);
+  await rejects(setInPlaylist(db, V.carol, plA.id, { videoId: "s1", saved: true }), 404);
+  await rejects(renamePlaylist(db, V.carol, plA.id, "Mine now"), 404);
+  await rejects(deletePlaylist(db, V.carol, plA.id), 404);
+  assert.deepEqual((await myPlaylists(db, V.carol)).playlists, []);
+  assert.equal((await renamePlaylist(db, V.bob, plA.id, "Sermons")).playlist.title, "Sermons");
+  assert.deepEqual(await setInPlaylist(db, V.bob, plA.id, { videoId: "s2", saved: false }), { saved: false, count: 1 });
+  assert.deepEqual(await deletePlaylist(db, V.bob, plB.id), { deleted: true });
+  await rejects(getPlaylist(db, V.bob, plB.id), 404);
+  assert.deepEqual((await myPlaylists(db, V.bob)).playlists.map((p) => p.title), ["Sermons"]);
 
   // ── 9. Delete ──
   assert.deepEqual(await removeVideo(db, V.alice, up.videoId, deps(), now), { removed: true });

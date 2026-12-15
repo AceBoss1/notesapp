@@ -8,6 +8,7 @@ import { cubeHref } from "@/lib/cube/format";
 import { CUBE_CATEGORIES, type CubeVideoView } from "@/lib/cube/types";
 import { CardSkeletonGrid, CubeEmpty, CubeError, VideoCard } from "./ui";
 import { LiveNowRow } from "./CubeLive";
+import { CubeMoreButton } from "./CubeMore";
 
 // NotesCube Home (owner, 2 Dec 2026): Home / Trending / Latest (?tab=), a row of category chips (?category=), and the grid of video cards
 // from GET /api/cube/feed, with "Load more" following the cursor. The tab and category live in the address, so a chip can be shared and
@@ -68,7 +69,8 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
   return (
     <div className="mx-auto max-w-[1800px] px-3 sm:px-5">
       <div className="sticky top-[59px] z-30 -mx-3 bg-[#0b0b0b]/95 px-3 py-3 backdrop-blur sm:-mx-5 sm:px-5">
-        <div className="cube-scroll-x flex gap-2" role="toolbar" aria-label="Show">
+        <div className="flex items-center gap-2">
+        <div className="cube-scroll-x flex min-w-0 flex-1 gap-2" role="toolbar" aria-label="Show">
           {TABS.map((t) => (
             <Link key={t.id} href={cubeHref.home(t.id, category)} aria-current={t.id === tab ? "page" : undefined}
               className={`cube-chip ${t.id === tab ? "" : "!bg-transparent ring-1 ring-[#333]"} ${t.id === "trending" && t.id !== tab ? "!text-[#e8c77d]" : ""}`}>
@@ -80,6 +82,8 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
           {CUBE_CATEGORIES.map((c) => (
             <Link key={c} href={cubeHref.home(tab, c)} aria-current={category === c ? "page" : undefined} className="cube-chip">{c}</Link>
           ))}
+        </div>
+        <CubeMoreButton tab={tab} />
         </div>
       </div>
 

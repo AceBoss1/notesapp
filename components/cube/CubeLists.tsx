@@ -160,11 +160,13 @@ function LibrarySection({ list, full = false }: { list: LibraryList; full?: bool
   const [error, setError] = useState("");
   const [clearing, setClearing] = useState(false);
   const [note, setNote] = useState("");
+  const [paused, setPaused] = useState<boolean | null>(null);
   const load = useCallback(async () => {
     setVideos(null); setError("");
     try {
-      const d = await cubeApi<{ videos: CubeVideoView[] }>(`/api/cube/me/library?list=${list}`, { signedIn: true });
+      const d = await cubeApi<{ videos: CubeVideoView[]; historyPaused?: boolean }>(`/api/cube/me/library?list=${list}`, { signedIn: true });
       setVideos(d.videos ?? []);
+      if (list === "history") setPaused(!!d.historyPaused);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -185,6 +187,19 @@ function LibrarySection({ list, full = false }: { list: LibraryList; full?: bool
     }
   }
 
+  // Pause or resume history, as YouTube's "Pause watch history": while paused, nothing you watch is added (lib/cube/watch-server.ts).
+  async function togglePause() {
+    if (paused === null) return;
+    setNote("");
+    try {
+      const r = await cubeApi<{ paused: boolean }>("/api/cube/me/history", { body: { paused: !paused }, signedIn: true });
+      setPaused(r.paused);
+      setNote(r.paused ? "History is paused. What you watch now won't be added." : "History is on again.");
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  }
+
   const shown = full ? videos : videos?.slice(0, 4);
   const Heading = full ? "h1" : "h2";
   return (
@@ -194,6 +209,7 @@ function LibrarySection({ list, full = false }: { list: LibraryList; full?: bool
         <Heading id={`cube-lib-${list}`} className="text-[18px] font-semibold text-white">{meta.label}</Heading>
         {videos && videos.length > 0 && <span className="text-[13px] text-[#8f8f8f]">{videos.length}</span>}
         <span className="ml-auto flex items-center gap-2">
+          {list === "history" && full && paused !== null && <button type="button" onClick={togglePause} aria-pressed={paused} className="cube-btn cube-btn-ghost"><CubeIcon name={paused ? "play" : "pause"} size={18} /> {paused ? "Turn history on" : "Pause history"}</button>}
           {list === "history" && full && <button type="button" onClick={clearHistory} disabled={clearing || !videos?.length} className="cube-btn cube-btn-ghost"><CubeIcon name="trash" size={18} /> {clearing ? "Clearing…" : "Clear history"}</button>}
           {!full && <Link href={`/cube/library?list=${list}`} className="cube-btn cube-btn-outline !py-1.5 text-[13px]">See all</Link>}
         </span>
