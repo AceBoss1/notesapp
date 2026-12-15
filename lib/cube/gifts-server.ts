@@ -6,7 +6,7 @@ import { keptOffLists } from "../young";
 import { CUBE_TOP_GIFTERS, type CubeComment, type CubeGifter } from "./types";
 import { cubeFanAction, cubeGiftRefusal, cubeGiftTarget, type CubeFanEvent, type CubeGiftTarget } from "./gifts";
 import { CubeError, type CubeViewer } from "./rules";
-import { snapVideo, viewerOf } from "./core-server";
+import { orIndexless, snapVideo, viewerOf } from "./core-server";
 import { visibleVideo } from "./watch-server";
 
 // Gifts and fans on NotesCube, the server part (owner, 2 Dec 2026; pure rules in lib/cube/gifts.ts). No money path of its own: a gift is
@@ -72,9 +72,11 @@ export const cubeShowVideoId = (r: CubeGiftRead) => (r.videoId && r.video && r.v
 // A video's top gifters: most given first. Suspended accounts never show; teens (and adults who kept teen mode's listing protection)
 // only to themselves, as on the weekly boards.
 export async function videoTopGifters(db: Firestore, viewer: Pick<CubeViewer, "uid"> | null, videoId: string): Promise<CubeGifter[]> {
-  const snap = await db.collection("cubeGifters").where("videoId", "==", videoId).orderBy("kobo", "desc").limit(CUBE_TOP_GIFTERS * 4).get();
-  if (snap.empty) return [];
-  const uids = snap.docs.map((d) => String(d.data().fromUid ?? "")).filter(Boolean);
+  const rows = await orIndexless("top gifters", async () => (await db.collection("cubeGifters").where("videoId", "==", videoId).orderBy("kobo", "desc")
+    .limit(CUBE_TOP_GIFTERS * 4).get()).docs.map((d) => d.data()), async () => (await db.collection("cubeGifters").where("videoId", "==", videoId).limit(500).get()).docs
+    .map((d) => d.data()).sort((a, b) => Number(b.kobo ?? 0) - Number(a.kobo ?? 0)).slice(0, CUBE_TOP_GIFTERS * 4));
+  if (!rows.length) return [];
+  const uids = rows.map((r) => String(r.fromUid ?? "")).filter(Boolean);
   const users = await db.getAll(...uids.map((u) => db.doc(`users/${u}`)));
   const out: CubeGifter[] = [];
   users.forEach((s, i) => {

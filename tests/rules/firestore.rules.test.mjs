@@ -2110,10 +2110,11 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
     await setDoc(doc(d, "cubeHistory/bob"), { paused: false });
     await setDoc(doc(d, "cubeHistory/bob/items/v1"), { videoId: "v1", positionSec: 30 });
     await setDoc(doc(d, "cubeWatchLater/bob/items/v1"), { videoId: "v1" });
+    await setDoc(doc(d, "cubePlaylists/bob/lists/p1"), { title: "Mine", videoIds: ["v1"] });
     await setDoc(doc(d, "cubeViews/v1_abc_20261202"), { videoId: "v1" });
     await setDoc(doc(d, "cubeGifters/v1_bob"), { videoId: "v1", fromUid: "bob", kobo: 50000, count: 1 });
   });
-  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
+  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubePlaylists/bob/lists/p1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
   for (const db of [as("alice"), as("bob"), as("boss", { admin: true }), anon()]) {
     for (const p of paths) {
       await assertFails(getDoc(doc(db, p)));
@@ -2123,6 +2124,7 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
     await assertFails(getDocs(query(collection(db, "cubeVideos"), where("visibility", "==", "public"))));
     await assertFails(getDocs(collection(db, "cubeVideos/v1/cubeComments")));
     await assertFails(getDocs(collection(db, "cubeHistory/bob/items")));
+    await assertFails(getDocs(collection(db, "cubePlaylists/bob/lists")));
   }
   // Not even the owner: Alice can't bump her own counters or publish by hand; Bob can't read or rewrite his own history from a browser.
   await assertFails(updateDoc(doc(as("alice"), "cubeVideos/v1"), { views: 999 }));

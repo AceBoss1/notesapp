@@ -11,6 +11,8 @@ import {
 import { FAN_ACTIONS } from "../../lib/fans";
 import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
 import { mainSiteUrl } from "../../lib/host";
+import { CUBE_MORE_EXPLORE, CUBE_MORE_NOTESAPP, CUBE_MORE_PLACES } from "../../lib/cube/more-links";
+import { CUBE_CATEGORIES } from "../../lib/cube/types";
 import { existsSync, readFileSync } from "node:fs";
 import robots from "../../app/robots";
 
@@ -210,7 +212,7 @@ ok("processing: Stream's percentage, and about how long is left once there is a 
 
 ok("pages: served from cache except live (Adams, 15 Dec 2026), reading the address in the browser", () => {
   const page = (p: string) => readFileSync(new URL(`../../app/(cube)/cube/${p}`, import.meta.url), "utf8");
-  const cached = ["page.tsx", "library/page.tsx", "search/page.tsx", "subscriptions/page.tsx", "studio/page.tsx", "studio/upload/page.tsx",
+  const cached = ["page.tsx", "library/page.tsx", "you/page.tsx", "playlist/page.tsx", "search/page.tsx", "subscriptions/page.tsx", "studio/page.tsx", "studio/upload/page.tsx",
     "studio/analytics/page.tsx", "studio/videos/[id]/page.tsx", "channel/[username]/page.tsx", "watch/[id]/page.tsx"];
   for (const p of cached) {
     const src = page(p);
@@ -228,7 +230,47 @@ ok("pages: served from cache except live (Adams, 15 Dec 2026), reading the addre
   assert.match(fetcher, /\$\{SITE_URL\}\$\{path\}/);
   const from = readFileSync(new URL("../../components/cube/FromAddress.tsx", import.meta.url), "utf8");
   assert.match(from, /^"use client";/);
-  for (const name of ["tab", "category", "list", "q", "video", "t"]) assert.match(from, new RegExp(`get\\("${name}"\\)`), name);
+  for (const name of ["tab", "category", "list", "q", "video", "t", "id"]) assert.match(from, new RegExp(`get\\("${name}"\\)`), name);
+});
+
+ok("You page, accounts, playlists and the More button (Adams, 15 Dec 2026), with nothing of a member's in the shared cache", () => {
+  const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+  assert.equal(cubeHref.you(), "/cube/you");
+  assert.equal(cubeHref.playlist("ab_1"), "/cube/playlist?id=ab_1");
+  // On cube.<domain> the short /you and /playlist open NotesCube's pages (not the main site).
+  const mw = read("middleware.ts");
+  assert.match(mw, /search\|subscriptions\|library\|you\|playlist\|studio/);
+  // The pages are static shells marked noindex; the member's data loads in the browser, and every answer it reads says no-store.
+  for (const p of ["app/(cube)/cube/you/page.tsx", "app/(cube)/cube/playlist/page.tsx"]) assert.match(read(p), /robots: \{ index: false, follow: false \}/, p);
+  for (const r of ["app/api/cube/me/playlists/route.ts", "app/api/cube/me/playlists/[id]/route.ts", "app/api/cube/me/playlists/[id]/videos/route.ts"]) {
+    const src = read(r);
+    assert.match(src, /export const dynamic = "force-dynamic";/, r);
+    assert.match(src, /cubeMember\(req\)/, `${r}: signed in`);
+    const answers = src.match(/NextResponse\.json\(await [^;]+;/g) ?? [];
+    assert.ok(answers.length > 0 && answers.every((a) => /headers: NO_STORE/.test(a)), `${r}: every answer is no-store`);
+  }
+  // Playlists are server-only in Firestore, like Watch later.
+  assert.match(read("firestore.rules"), /match \/cubePlaylists\/\{uid\} \{\s*allow read, write: if false;\s*match \/\{sub=\*\*\} \{ allow read, write: if false; \}/);
+  // The You page: View channel, the Accounts sheet, History, Playlists with Watch later and Liked videos, Your videos.
+  const you = read("components/cube/CubeYou.tsx");
+  for (const t of ["View channel", "Accounts", "History", "Playlists", "Watch later", "Liked videos", "Your videos", "New playlist", "Edit channel", "Manage your #NotesApp account", "Sign out"]) assert.ok(you.includes(t), t);
+  assert.match(you, /\/api\/account\/managed/, "the organisations you help run");
+  // Remembered accounts keep name, username and picture only.
+  assert.match(you, /\{ uid: a\.uid, username: a\.username, name: a\.name, avatar: a\.avatar \}/);
+  // The menu and tabs lead there; the watch page's Save opens the Save list.
+  const shell = read("components/cube/CubeShell.tsx");
+  assert.match(shell, /href: "\/cube\/you", label: "You"/);
+  assert.match(shell, /Switch account/);
+  assert.match(shell, /<MoreFromNotesApp mainSite=\{mainSite\} \/>/);
+  assert.match(read("components/cube/CubeWatch.tsx"), /<SaveDialog videoId=\{video\.id\}/);
+  assert.match(read("components/cube/CubeLists.tsx"), /Pause history/);
+  // The More button ends the tab slider, outside the part that scrolls, so it is always in view.
+  const home = read("components/cube/CubeHome.tsx");
+  assert.ok(home.indexOf("<CubeMoreButton") > home.indexOf("CUBE_CATEGORIES.map"), "after the chips");
+  assert.ok(CUBE_MORE_NOTESAPP.some((l) => l.href === "/arcade" && l.label === "Notes Arcade"), "Arcade is in More");
+  for (const l of CUBE_MORE_NOTESAPP) assert.ok(!l.href.startsWith("/cube") && l.href.startsWith("/"), `${l.label} is a main-site path`);
+  for (const l of CUBE_MORE_PLACES) assert.ok(l.href.startsWith("/cube/"), `${l.label} stays on NotesCube`);
+  for (const l of CUBE_MORE_EXPLORE) assert.ok((CUBE_CATEGORIES as readonly string[]).includes(l.category), `${l.category} is a category`);
 });
 
 ok("robots.txt: meta-webindexer kept off the whole site, link previews and other bots as before (Adams, 15 Dec 2026)", () => {

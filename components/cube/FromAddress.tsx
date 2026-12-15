@@ -7,6 +7,7 @@ import CubeChannelView from "@/components/cube/CubeChannelView";
 import CubeWatch from "@/components/cube/CubeWatch";
 import CubeAnalytics from "@/components/cube/CubeAnalytics";
 import { CubeLibrary, CubeSearch, type LibraryList } from "@/components/cube/CubeLists";
+import { CubePlaylistView } from "@/components/cube/CubePlaylists";
 import { CUBE_CATEGORIES, CUBE_NAME } from "@/lib/cube/types";
 import { channelTab } from "@/lib/cube/gifts";
 
@@ -37,6 +38,11 @@ export function CubeLibraryFromAddress() {
   const l = useSearchParams().get("list");
   const list: LibraryList | null = l === "history" || l === "liked" || l === "watch-later" ? l : null;
   return <CubeLibrary key={list ?? "all"} list={list} />;
+}
+
+export function CubePlaylistFromAddress() {
+  const id = String(useSearchParams().get("id") || "").slice(0, 64);
+  return <CubePlaylistView key={id} id={id} />;
 }
 
 export function CubeSearchFromAddress() {
