@@ -10,7 +10,7 @@ import { compact } from "@/lib/media-rules";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import {
-  DRAMA_COMMENT_MAX, DRAMA_REACTIONS, totalOf, type DramaComment, type DramaCommentThread, type DramaReaction, type DramaReactionSummary, type DramaTarget,
+  DRAMA_COMMENT_MAX, DRAMA_REACTIONS, barPosition, totalOf, type DramaComment, type DramaCommentThread, type DramaReaction, type DramaReactionSummary, type DramaTarget,
 } from "@/lib/drama-reactions";
 
 // Reactions and comments on a NotesDrama cover page and each episode (Adams, 14 Dec 2026: "there should be likes, reaction comments on
@@ -70,8 +70,8 @@ const empty = (ep: number): DramaTarget => ({ ep, counts: {}, total: 0, comments
 // draft: the creator watching their own unpublished drama. The rail still shows, so they see where the buttons sit, and each says to
 // publish first (nobody else can see a draft, so there's nothing to react to or share yet).
 export const DRAFT_RAIL_NOTE = "This drama is a draft, so only you can see it. Publish it in your studio and viewers can comment, react and share here.";
-export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra, draft = false }: {
-  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode; draft?: boolean;
+export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra, save, draft = false }: {
+  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode; save?: ReactNode; draft?: boolean;
 }) {
   const [picker, setPicker] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -115,7 +115,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
     const icon = "grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl text-white backdrop-blur hover:bg-white/15";
     const cap = "mt-0.5 text-[11px] font-semibold text-white drop-shadow";
     return (
-      <div className={`relative flex flex-col items-end ${className}`} data-reactions={ep} data-rail="" onClick={(e) => e.stopPropagation()}>
+      <div className={`flex flex-col items-end ${barPosition(className)}`} data-reactions={ep} data-rail="" onClick={(e) => e.stopPropagation()}>
         <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-2" role="group" aria-label={`React to episode ${ep}`}>
           <button type="button" onClick={() => (draft ? setNote(DRAFT_RAIL_NOTE) : rx.summary ? setSheet(true) : setNote(s.refusal ?? ""))} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
             <span className={icon} aria-hidden>💬</span><span className={cap}>{t.commentsCount ? compact(t.commentsCount) : "Comment"}</span>
@@ -128,6 +128,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
           <button type="button" onClick={() => (draft ? setNote(DRAFT_RAIL_NOTE) : setSharing(true))} aria-label={`Share episode ${ep}`} className="flex flex-col items-center" data-share-button>
             <span className={icon} aria-hidden><ShareIcon className="h-5 w-5" /></span><span className={cap}>Share</span>
           </button>
+          {save /* the bookmark (Save to My list and Saved), under Auto unlock */}
         </div>
         {picker_}
         {notes}
@@ -136,7 +137,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
   }
 
   return (
-    <div className={`relative ${className}`} data-reactions={ep} onClick={(e) => e.stopPropagation()}>
+    <div className={barPosition(className)} data-reactions={ep} onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={ep ? `React to episode ${ep}` : "React to this drama"}>
         <button type="button" onClick={() => void react("❤️")} aria-pressed={t.mine === "❤️"} aria-label={t.mine === "❤️" ? "Take back your like" : "Like"} className={pill} data-react="like">
           <span aria-hidden className={t.mine === "❤️" ? "" : "opacity-80 grayscale"}>❤️</span>{t.counts["❤️"] ? compact(t.counts["❤️"]!) : "Like"}
