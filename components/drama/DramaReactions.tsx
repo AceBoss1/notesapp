@@ -28,18 +28,30 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short" });
 };
 
-export type DramaRx = { summary: DramaReactionSummary | null; set: (t: DramaTarget) => void };
-// Loads once the sign-in state is known, so "mine" is right; again when the viewer signs in or out.
+export type DramaRx = { summary: DramaReactionSummary | null; set: (t: DramaTarget) => void; failed?: string };
+// Loads once the sign-in state is known, so "mine" is right; again when the viewer signs in or out. A failed load is tried twice more
+// (after 2 and 6 seconds); after that `failed` says why, so the player's rail can say so instead of standing empty.
 export function useDramaReactions(seriesId: string, user: User | null | undefined): DramaRx {
   const [summary, setSummary] = useState<DramaReactionSummary | null>(null);
+  const [failed, setFailed] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (user === undefined) return;
     let live = true;
-    mediaApi<{ summary: DramaReactionSummary }>(`${API}?series=${encodeURIComponent(seriesId)}`).then((r) => { if (live) setSummary(r.summary); }).catch(() => {});
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (tries: number) => {
+      mediaApi<{ summary: DramaReactionSummary }>(`${API}?series=${encodeURIComponent(seriesId)}`)
+        .then((r) => { if (live) { setSummary(r.summary); setFailed(undefined); } })
+        .catch((e) => {
+          if (!live) return;
+          if (tries < 2) timer = setTimeout(() => load(tries + 1), tries ? 6000 : 2000);
+          else setFailed(e instanceof Error && e.message ? e.message : "Couldn't load the reactions.");
+        });
+    };
+    load(0);
+    return () => { live = false; if (timer) clearTimeout(timer); };
   }, [seriesId, user]);
   const set = useCallback((t: DramaTarget) => setSummary((s) => (s ? { ...s, targets: s.targets.map((x) => (x.ep === t.ep ? t : x)) } : s)), []);
-  return { summary, set };
+  return { summary, set, failed };
 }
 
 // This page's own address (drama.<domain>/<id> or /drama/<id>), with ?ep=<n> for an episode: its link preview is the episode's.
@@ -62,8 +74,8 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
   const [sheet, setSheet] = useState(false);
   const [note, setNote] = useState("");
   const [sharing, setSharing] = useState(false);
-  // The rail always shows (Share and auto unlock work without the counts); until the counts come, Comment and React say they're loading.
-  const s = rx.summary ?? (rail ? { id: seriesId, targets: [], refusal: "Reactions are still loading. Try again in a moment.", owner: false } : null);
+  // The rail always shows (Share and auto unlock work without the counts); until the counts come, Comment and React say why not.
+  const s = rx.summary ?? (rail ? { id: seriesId, targets: [], refusal: rx.failed ? `${rx.failed} Reopen the drama to try again.` : "Reactions are still loading. Try again in a moment.", owner: false } : null);
   if (!s) return <div className={`h-10 ${className}`} aria-hidden />;
   const t = s.targets.find((x) => x.ep === ep) ?? empty(ep);
 
@@ -102,7 +114,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
     return (
       <div className={`relative flex flex-col items-end ${className}`} data-reactions={ep} data-rail="" onClick={(e) => e.stopPropagation()}>
         <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-2" role="group" aria-label={`React to episode ${ep}`}>
-          <button type="button" onClick={() => setSheet(true)} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
+          <button type="button" onClick={() => (rx.summary ? setSheet(true) : setNote(s.refusal ?? ""))} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
             <span className={icon} aria-hidden>💬</span><span className={cap}>{t.commentsCount ? compact(t.commentsCount) : "Comment"}</span>
           </button>
           <button type="button" onClick={() => setPicker((p) => !p)} aria-expanded={picker} aria-label="React" className="flex flex-col items-center" data-react="pick">

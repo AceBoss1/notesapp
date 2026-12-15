@@ -382,6 +382,12 @@ matches it by title (any case, spacing or season). Such a series reads as a draf
 can't be shared, edited, published, handed over or made again, and its creator can only delete it from their studio.
 
 The player's rail shows only on a published drama. Until the reaction counts load it still shows; Comment and React say they're loading.
+### When the rail shows (15 Dec 2026)
+
+Adams saw no rail on a playing, published episode. The rail now shows on every scene of a published drama as soon as it's in view: the
+player reads the episode in view from the scroll position as well as from the visibility observer, and the rail no longer waits for the
+reaction counts. Those are tried three times (now, after 2 and after 6 seconds); until they come, Comment and React say they're loading,
+and if all three fail they say so. Share and auto unlock work either way.
 
 ## Data
 
