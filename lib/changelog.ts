@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.243.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "NotesCube Incognito: turn it on from your picture or the Accounts sheet, and what you watch isn't added to your history. It stays in that browser tab and turns off after an hour unused. Your picture at the top shows the Incognito mark while it's on." },
+      { kind: "added", text: "NotesCube Accounts: Add a child account opens your #NotesApp Family page, where child profiles are made. NotesCube keeps 18+ videos, Studio and Incognito away from child profiles." },
+    ],
+  },
+  {
     version: "v0.242.0",
     bump: "minor",
     date: "2026-12-15",
