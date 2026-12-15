@@ -7,6 +7,7 @@ import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { looksLikeStory } from "@/lib/drama-prose";
 import { ASSIST_LABEL, NANA_STORY_RULE, DRAMA_ASSIST, DRAMA_GENRES, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, type DramaAssist, type DramaCard, type DramaSeries, type DramaSource } from "@/lib/drama";
 import { listenTime } from "@/lib/drama-voice";
+import { HandoverButton, HandoverInbox, type Handovers } from "./DramaHandovers";
 
 // The NotesDrama studio's front: drop an idea, choose how much Nana does, and she builds the series; below it, the creator's own series.
 export default function DramaStudio() {
@@ -28,9 +29,13 @@ export default function DramaStudio() {
   const [error, setError] = useState("");
   const [moved, setMoved] = useState(false); // a whole story pasted into the idea box, moved to "My finished story"
 
+  const [ho, setHo] = useState<Handovers | null>(null);
+  const [tick, setTick] = useState(0); // bumped after a hand-over changes, to load both lists again
   useEffect(() => {
     if (user) jobsApi<{ series: DramaCard[] }>(user, "/api/drama?mine=1").then((j) => setMine(j.series)).catch((e: Error) => setError(e.message));
-  }, [user]);
+    if (user) jobsApi<Handovers>(user, "/api/drama?handovers=1").then(setHo).catch(() => setHo(null));
+  }, [user, tick]);
+  const reload = () => setTick((n) => n + 1);
 
   if (user === undefined) return <p className="text-sm text-white/60">Loading…</p>;
   if (!user) return <p className="text-white/80"><Link href="/login?next=/drama/studio" className="text-[#d8b45a] underline">Sign in</Link> to create a series with Nana.</p>;
@@ -46,6 +51,7 @@ export default function DramaStudio() {
 
   return (
     <div className="space-y-10">
+      <HandoverInbox user={user} ho={ho} reload={reload} />
       <section className="rounded-3xl border border-white/10 bg-white/5 p-5 sm:p-6">
         <div className="flex flex-wrap gap-2" role="tablist">
           {([["idea", "Idea → Nana"], ["story", "My finished story"], ["video", "My video series"]] as const).map(([k, label]) => (
@@ -137,7 +143,7 @@ export default function DramaStudio() {
         {!mine ? <p className="mt-2 text-sm text-white/60">Loading…</p> : !mine.length ? <p className="mt-2 text-sm text-white/60">None yet.</p> : (
           <ul className="mt-3 divide-y divide-white/10 rounded-2xl border border-white/10">
             {mine.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 p-3">
+              <li key={s.id} className="flex flex-wrap items-center gap-3 p-3">
                 {s.cover
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={s.cover} alt="" className="h-16 w-10 rounded-lg object-cover" />
@@ -149,6 +155,7 @@ export default function DramaStudio() {
                 <Link href={href(`/drama/studio/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Edit</Link>
                 <Link href={href(`/drama/${s.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white">Watch</Link>
                 <Link href={href(`/drama/studio/${s.id}/analytics`)} className="rounded-full border border-[#d8b45a]/50 px-3 py-1 text-sm text-[#e8cf8a]">Analytics</Link>
+                <HandoverButton user={user} series={s} offered={!!ho?.outgoing.some((o) => o.seriesId === s.id)} reload={reload} />
               </li>
             ))}
           </ul>

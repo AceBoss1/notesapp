@@ -25,6 +25,7 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama: a Share button on the cover and on every episode, with Share to Moments, Share to Journals, another app and Copy link. A shared episode link opens on that episode." },
       { kind: "added", text: "NotesCube: Share now opens the share menu, with Share to Moments and Share to Journals for a public video." },
       { kind: "fixed", text: "Link previews: a shared NotesDrama series or episode, NotesCube video or ClockIt-Na video now shows its own title, words and picture on WhatsApp and other apps, not the plain product card." },
+      { kind: "added", text: "NotesDrama studio: Hand over a series (with all its seasons) to another writer by @username. Nothing moves until they accept in their studio; then it's theirs, with its author card and the earnings from new unlocks. Offers last 14 days and can be cancelled. Only adult accounts can take one over." },
     ],
   },
   {

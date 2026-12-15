@@ -358,6 +358,12 @@ Flash (about $1).
 - Link previews come from `lib/share-preview-server.ts`: the series' or episode's title, its logline and its cover (sent through Next's resizer so WhatsApp takes it). A draft gets the plain NotesDrama card. NotesCube watch pages and ClockIt-Na's `?v=<post>` use the same helper.
 - Early morning scenes play `public/drama/sounds/rooster.mp3` (Adams's recording) in place of the made cock crow; until it has loaded, or if it can't, the made one plays.
 
+## Handing a series over (Adams, 15 Dec 2026: "Build way to hand over")
+- In the studio, Hand over on a Season 1 offers it, with all its later seasons, to a member by @username (`lib/drama-handover-server.ts`, `dramaHandovers/{seriesId}`, server only). The member gets a bell and sees the offer at the top of their studio with Accept and Decline. Nothing moves until they accept. An offer lasts 14 days, and the writer can cancel it.
+- On accepting, every season's `ownerUid` and `ownerName` change in one transaction and `handedOver` keeps who handed it over and when. The studio, the author card, analytics and every unlock paid from then on go to the new writer; what was already earned stays with the writer who earned it.
+- Only an adult account can take a series over (not a teen or child profile), and never a suspended one. A seeded drama that has been handed over is not reseeded (the seed refuses another member's series).
+- Writing together on one series (co-authors) is still on the 2027 roadmap.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,

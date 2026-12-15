@@ -3,6 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
+import { answerHandover, cancelHandover, myHandovers, offerHandover } from "@/lib/drama-handover-server";
 import {
   DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
@@ -21,6 +22,7 @@ export const maxDuration = 120;
 // GET ?id=<id>&edit=1      → { series } everything, for its creator's editor
 // GET ?id=<id>&analytics=1[&days=30] → DramaAnalytics, for its creator (lib/drama-server.ts)
 // GET ?analytics=all       → { series: DramaOverviewRow[] } the creator's series side by side
+// GET ?handovers=1        → { incoming, outgoing } series offered to this member and by them (lib/drama-handover-server.ts)
 // GET ?list=1              → { series: DramaListCard[] } the signed-in member's My list, with how far they got (also Saved)
 // POST (Authorization: Bearer <ID token>) { action, … }:
 //   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes, agree } → { series, notice? }
@@ -36,6 +38,7 @@ export const maxDuration = 120;
 //   media-remove { id, target: { kind: "cover" | "image" | "scene-video" | "episode-video", episode?, scene? } } → { series }
 //                (takes it off the series and deletes the file)
 //   season { id, of, season } → { series }  (Season `season` (2–20) of the creator's series `of`; of "" makes it a drama of its own again)
+//   handover { id, to: "@username" } → { handover }; handover-cancel { id }; handover-answer { id, accept } → { accepted, moved }
 //   save    { id, series }                               → { series }
 //   develop { id, level: full|outline|fill|polish, agree } → { series, notice? }  (agree: the story rule, once per series)
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
@@ -98,6 +101,11 @@ export async function GET(req: NextRequest) {
     if (author) {
       const user = await who(req);
       return NextResponse.json({ author: await dramaAuthor(db, author, user?.uid) }, { headers: NO_STORE });
+    }
+    if (p.get("handovers")) {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see hand-overs." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json(await myHandovers(db, user.uid), { headers: NO_STORE });
     }
     if (p.get("mine")) {
       const user = await who(req);
@@ -188,6 +196,17 @@ export async function POST(req: NextRequest) {
       case "publish":
       case "unpublish":
         return NextResponse.json({ series: await setPublished(db, user.uid, id, body.action === "publish") }, { headers: NO_STORE });
+      // Handing a series over to another writer (lib/drama-handover-server.ts): offer, cancel, and the other writer's answer.
+      case "handover": {
+        const limited = await rateLimit(req, "drama-handover", user.uid, 20, 3600);
+        if (limited) return limited;
+        return NextResponse.json({ handover: await offerHandover(db, user.uid, id, body.to) }, { headers: NO_STORE });
+      }
+      case "handover-cancel":
+        await cancelHandover(db, user.uid, id);
+        return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      case "handover-answer":
+        return NextResponse.json(await answerHandover(db, user.uid, id, body.accept), { headers: NO_STORE });
       case "delete":
         await deleteSeries(db, user.uid, id);
         return NextResponse.json({ ok: true }, { headers: NO_STORE });
