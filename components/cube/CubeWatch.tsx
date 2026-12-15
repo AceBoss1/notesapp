@@ -16,6 +16,7 @@ import { CubeIcon } from "./icons";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui";
 import { SaveDialog } from "./CubePlaylists";
+import { useIncognito } from "./useIncognito";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
 // count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the comments, and Up next
@@ -55,7 +56,9 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
     cubeApi(`/api/cube/videos/${encodeURIComponent(id)}/view`, { method: "POST", body: { ref: cubeReferrer() } }).catch(() => { /* a missed view never bothers the viewer */ });
   }, [id]);
 
-  const historyOn = !!user && !data?.me?.historyPaused;
+  const incognito = useIncognito().on;
+  // Incognito (lib/cube/incognito.ts) and Pause history both keep your place and the video out of your history.
+  const historyOn = !!user && !data?.me?.historyPaused && !incognito;
   const reportProgress = useCallback((positionSec: number) => {
     if (!historyOn) return;
     cubeApi(`/api/cube/videos/${encodeURIComponent(id)}/progress`, { body: { positionSec }, signedIn: true }).catch(() => {});

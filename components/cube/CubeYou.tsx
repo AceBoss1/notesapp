@@ -13,6 +13,8 @@ import type { CubeChannel, CubePlaylist, CubeVideoView } from "@/lib/cube/types"
 import { CubeIcon } from "./icons";
 import { NewPlaylistForm, PlaylistTile } from "./CubePlaylists";
 import { CubeError, CubeSignIn, RowSkeletons, VideoCard, CubeLayer } from "./ui";
+import { useIncognito } from "./useIncognito";
+import { isKidUid } from "@/lib/kids";
 
 // NotesCube's You page, /cube/you (Adams, 15 Dec 2026: "logged in profile on NotesCube is yet to open", with YouTube's You page): who is
 // signed in with View channel, the Accounts switcher, History in a row, then Playlists (Watch later, Liked videos, your own) and Your
@@ -57,6 +59,7 @@ export function AccountsSheet({ onClose }: { onClose: () => void }) {
   const mainSite = useFamilyUrl("main");
   const [managed, setManaged] = useState<Managed[] | null>(null);
   const [known, setKnown] = useState<CubeKnownAccount[]>([]);
+  const incognito = useIncognito();
   useEffect(() => { setKnown(knownAccounts().filter((a) => a.uid !== user?.uid)); }, [user]);
   useEffect(() => {
     if (!user) return;
@@ -133,6 +136,15 @@ export function AccountsSheet({ onClose }: { onClose: () => void }) {
 
         <div className="mt-2 border-t border-[#2a2a2a] pt-2">
           <button type="button" onClick={() => switchAccount()} className={row}><CubeIcon name="plus" size={20} /> Add or switch account</button>
+          {/* Child profiles live on #NotesApp's Family page (lib/kids.ts): a parent adds one there and NotesCube follows it (no 18+, no
+              Studio, no Incognito). Not offered from a child profile. */}
+          {user && !isKidUid(user.uid) && <a href={`${mainSite}/profile/family`} className={row}><CubeIcon name="child" size={20} /> Add a child account</a>}
+          {incognito.allowed && (
+            <button type="button" onClick={() => { incognito.set(!incognito.on); onClose(); }} className={row} aria-pressed={incognito.on}>
+              <CubeIcon name="incognito" size={20} />
+              <span>{incognito.on ? "Turn off Incognito" : "Turn on Incognito"}<span className="block text-[12px] text-[#8f8f8f]">{incognito.on ? "What you watch is being kept out of your history." : "What you watch isn't added to your history. It turns off after an hour unused."}</span></span>
+            </button>
+          )}
           <a href={`${mainSite}/profile/account`} className={row}><CubeIcon name="settings" size={20} /> Manage your #NotesApp account</a>
           <button type="button" onClick={async () => { await signOut(auth).catch(() => {}); onClose(); }} className={row}><CubeIcon name="signout" size={20} /> Sign out</button>
         </div>
@@ -147,6 +159,7 @@ export default function CubeYou() {
   const { user, profile } = useMember();
   const mainSite = useFamilyUrl("main");
   const [accounts, setAccounts] = useState(false);
+  const incognito = useIncognito();
   const [channel, setChannel] = useState<CubeChannel | null>(null);
   const [history, setHistory] = useState<CubeVideoView[] | null>(null);
   const [historyError, setHistoryError] = useState("");
@@ -220,6 +233,14 @@ export default function CubeYou() {
           <a href={`${mainSite}/profile/account`} className="cube-iconbtn" aria-label="Settings"><CubeIcon name="settings" /></a>
         </span>
       </div>
+
+      {incognito.on && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-[#2a2a2a] bg-[#181818] px-4 py-3" role="status">
+          <CubeIcon name="incognito" size={24} />
+          <p className="min-w-0 flex-1 text-[14px] text-[#e6e6e6]">You're incognito. What you watch isn't added to your history, and it turns off after an hour unused.</p>
+          <button type="button" onClick={() => incognito.set(false)} className="cube-btn cube-btn-outline !py-1.5 text-[13px]">Turn off</button>
+        </div>
+      )}
 
       <header className="flex items-center gap-4">
         <Avatar src={profile?.avatar || user.photoURL || ""} alt="" size={88} square={org} className="!border-[#d4a64a]/50" />
