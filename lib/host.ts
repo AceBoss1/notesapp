@@ -145,6 +145,19 @@ export function isMainHost(hostname: string): boolean {
   return ourRoot(h) !== null || isLocal(h);
 }
 
+// Where "Share to Moments" and "Share to Journals" can't finish on the spot, so they go to the main site's /share page: a member's own
+// domain, and our own addresses that send other pages to the main site (cube.<domain>, life.<domain>, prep.<domain> and the like;
+// Adams, 15 Dec 2026: "Share buttons are there but doesn't share anywhere"). There the draft and the editor are on one address, and
+// sign-in is the main site's. The main site, the app address, drama.<domain> (which serves /write/new and /share itself), localhost
+// and previews finish where they are.
+export function shareAway(hostname: string): boolean {
+  if (!isMainHost(hostname)) return true;
+  const f = ourRoot(hostname);
+  if (!f) return false;
+  const role = roleOf(f);
+  return role !== "main" && role !== "app";
+}
+
 const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 // "https://Notes.Brand.com/path" → "notes.brand.com", or null if it isn't a usable public domain.

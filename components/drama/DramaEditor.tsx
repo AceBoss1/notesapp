@@ -12,7 +12,7 @@ import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/
 // The NotesDrama editor: everything Nana wrote is editable, and Nana can be asked again at any level. Hybrid on purpose: write a scene
 // yourself and ask Nana to fill the rest, or let her write it all and polish the lines. Each scene can be drawn (Cloudflare Workers AI),
 // or the creator uploads their own picture or clip for it, and their own cover; anything uploaded can be deleted again.
-type ImageTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number };
+type ImageTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number } | { kind: "episode-cover"; episode: number };
 type MediaTarget = ImageTarget | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
 const AGE_LABEL: Record<DramaAge, string> = { child: "Child", young: "Young", adult: "Adult", old: "Older" };
 const SOUND_LABEL: Record<string, string> = { ...BED_LABEL, none: "No theme" };
@@ -70,7 +70,7 @@ export default function DramaEditor({ id }: { id: string }) {
       const j = await jobsApi<T>(user, "/api/drama", { id, ...body });
       if (j.series) { setS(j.series); setDirty(false); }
       if (j.notice) setNote(j.notice);
-      if (typeof j.left === "number") setNote(`Scene drawn. ${j.left} pictures left today.`);
+      if (typeof j.left === "number") setNote(`${body.cover === true ? "Episode cover" : "Scene"} drawn. ${j.left} pictures left today.`);
       return j;
     } catch (e) { setError((e as Error).message); return null; } finally { setBusy(""); }
   };
@@ -104,7 +104,7 @@ export default function DramaEditor({ id }: { id: string }) {
       const put = await fetch(start.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
       if (!put.ok) throw new Error("The upload didn't finish. Check your connection and try again.");
       const done = await jobsApi<{ series: DramaSeries }>(user, "/api/drama", { action: "image-done", uploadId: start.uploadId });
-      setS(done.series); setNote(target.kind === "cover" ? "Cover uploaded." : `Picture added to scene ${target.scene + 1}.`);
+      setS(done.series); setNote(target.kind === "cover" ? "Cover uploaded." : target.kind === "episode-cover" ? `Cover added to episode ${target.episode + 1}.` : `Picture added to scene ${target.scene + 1}.`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
   };
   const removeMedia = (target: MediaTarget, what: string, label: string) => confirm(`Delete ${what}? It is removed for good.`) && run(label, { action: "media-remove", target });
@@ -314,6 +314,24 @@ export default function DramaEditor({ id }: { id: string }) {
             <button className={small} onClick={() => { if (!confirm(`Remove episode ${i + 1}?`)) return; const item = s.episodes[i]; removeWithUndo(`Episode ${i + 1}`, (x) => { x.episodes.splice(i, 1); }, (x) => putBack(x.episodes, i, item)); }}>Remove episode</button>
           </div>
           <input className={`${input} mt-2`} placeholder="Episode title" value={ep.title} onChange={(e) => episode(i, (x) => { x.title = e.target.value; })} />
+          {/* The episode's own cover (Adams, 15 Dec 2026: "Episodes do not have anywhere to generate or upload image for episode
+              cover"): on its tile in the episode list, behind its scenes that have no picture, and on links when the episode is shared. */}
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-white/15 p-3" data-episode-cover-row={i}>
+            <div className="relative aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-xl bg-black/40">
+              {ep.cover
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={ep.cover} alt={`Episode ${i + 1} cover`} className="h-full w-full object-cover" />
+                : <span className="absolute inset-0 grid place-items-center p-1 text-center text-[10px] text-white/40">No episode cover</span>}
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-xs text-white/50">{ep.cover ? (ep.coverMine ? "Your own episode cover." : "Drawn by Nana.") : "Upload a picture for this episode, or have Nana draw one from its title and first scene."}</p>
+              <div className="flex flex-wrap gap-2">
+                {imageInput({ kind: "episode-cover", episode: i }, `ep-cover-${i}`, ep.cover ? "Replace cover" : "Upload cover")}
+                <button className={small} disabled={!!busy} onClick={() => run(`ep-draw-${i}`, { action: "draw", episode: i, cover: true })}>{busy === `ep-draw-${i}` ? "Drawing…" : ep.cover && !ep.coverMine ? "Redraw cover" : "Draw cover"}</button>
+                {ep.cover && <button className={small} disabled={!!busy} onClick={() => removeMedia({ kind: "episode-cover", episode: i }, `episode ${i + 1}'s cover`, `ep-cover-remove-${i}`)}>{busy === `ep-cover-remove-${i}` ? "Deleting…" : "Delete cover"}</button>}
+              </div>
+            </div>
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-white/15 p-3">
             {ep.video
               ? <iframe src={streamPlayer(ep.video)} title={`Episode ${i + 1}`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="aspect-[9/16] w-28 rounded-xl border-0 bg-black" />

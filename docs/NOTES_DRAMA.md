@@ -333,6 +333,8 @@ and `dramaReactions/{seriesId}_e{N}` hold the counts; `dramaReacts/{uid}` and `d
 A profile has NotesDrama, ClockIt-Na and NotesCube tabs, each shown only when the member has something there: published dramas
 (`GET /api/drama?username=`, `dramaAuthorByUsername`), ready ClockIt-Na videos (with Media on), or NotesCube channel videos. NotesDrama and
 ClockIt-Na (with Media on) are also in More from NotesApp and Add a shortcut (`lib/account-menu.ts`).
+The All tab (Adams, 15 Dec 2026: "all is supposed to show all not only posts") also shows the first few dramas, NotesCube videos,
+ClockIt-Na videos, courses and events, each with See all. NotesCube lists only public videos that have finished processing.
 
 ## Men's voices (Adams, 14 Dec 2026: "the male voice just looks like a female voice that is tweaked")
 
@@ -357,6 +359,11 @@ Flash (about $1).
 - The reaction bar on the cover and on each episode has a Share button (ShareMenu): Share to Moments, Share to Journals (share kind `drama`, id `<series>` or `<series>~<episode>`), another app and Copy link. An episode's link is the series' address with `?ep=<n>`, and the player opens on that episode.
 - Link previews come from `lib/share-preview-server.ts`: the series' or episode's title, its logline and its cover (sent through Next's resizer so WhatsApp takes it). A draft gets the plain NotesDrama card. NotesCube watch pages and ClockIt-Na's `?v=<post>` use the same helper.
 - Early morning scenes play `public/drama/sounds/rooster.mp3` (Adams's recording) in place of the made cock crow; until it has loaded, or if it can't, the made one plays.
+- Fixes (Adams, 15 Dec 2026: "Share buttons are there but doesn't share anywhere"): the ShareMenu sits at z-[145], above the player (z-[100]), comment sheets (z-[120]) and calls (z-[130]); its sign-in prompt and Moments sheet at z-[150]. On a host that isn't the main or app site (`shareAway` in `lib/host.ts`, e.g. cube.<domain>), Share to Moments or Journals goes to `/share` on the main site so the item isn't lost on a redirect. Share to Moments shows only while `NEXT_PUBLIC_MOMENTS_LIVE` is "true".
+- Reactions, comments and Share now show on every scene of an episode and on its video, not only on the last scene.
+
+## Episode covers (Adams, 15 Dec 2026: "Episodes do not have anywhere to generate or upload image for episode cover")
+Each episode can carry `cover` (an https address), `coverMine` (our own R2 file) and `coverPrompt`. The editor's row under the episode title uploads one (media target `episode-cover`), draws one with Nana (`{action:"draw", episode, cover:true}`, `drawEpisodeCover` in `lib/drama-server.ts`, prompt from `episodeCoverPrompt`), or deletes it. Saving keeps only covers the server already holds; a reseed keeps them; a replaced or deleted cover's file is removed when nothing else uses it. The cover shows on the episode list (dimmed while locked), behind a scene without a picture, and as the picture of that episode's share link.
 
 ## Handing a series over (Adams, 15 Dec 2026: "Build way to hand over")
 - In the studio, Hand over on a Season 1 offers it, with all its later seasons, to a member by @username (`lib/drama-handover-server.ts`, `dramaHandovers/{seriesId}`, server only). The member gets a bell and sees the offer at the top of their studio with Accept and Decline. Nothing moves until they accept. An offer lasts 14 days, and the writer can cancel it.

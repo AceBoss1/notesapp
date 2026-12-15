@@ -11,7 +11,7 @@ import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
-  NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, standInStory, toCard,
+  NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, episodeCoverPrompt, standInStory, toCard,
   type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
 } from "./drama";
 import { episodeListenSeconds, seriesListenSeconds } from "./drama-voice";
@@ -287,6 +287,8 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
   const had = mediaOf(s);
   story.episodes.forEach((e) => {
     if (e.video && !had.videos.has(e.video)) delete e.video;
+    if (e.cover && !had.images.has(e.cover)) { delete e.cover; delete e.coverPrompt; }
+    if (!e.cover || !had.mine.has(e.cover)) delete e.coverMine; else e.coverMine = true;
     e.scenes.forEach((sc) => {
       if (sc.image && !had.images.has(sc.image)) delete sc.image;
       if (!sc.image || !had.mine.has(sc.image)) delete sc.imageMine; else sc.imageMine = true;
@@ -321,6 +323,7 @@ function mediaOf(s: DramaStory & { cover?: string }): { images: Set<string>; min
   const images = new Set<string>(), mine = new Set<string>(), videos = new Set<string>();
   for (const e of s.episodes) {
     if (e.video) videos.add(e.video);
+    if (e.cover) { images.add(e.cover); if (e.coverMine) mine.add(e.cover); }
     for (const sc of e.scenes) {
       if (sc.image) { images.add(sc.image); if (sc.imageMine) mine.add(sc.image); }
       if (sc.video) videos.add(sc.video);
@@ -393,19 +396,15 @@ export const realDrawDeps = (): DrawDeps => ({
 });
 const dayOf = (now: Date) => new Date(now.getTime() + 3_600_000).toISOString().slice(0, 10); // Lagos day
 
-export async function drawScene(db: Firestore, uid: string, id: string, ep: unknown, sc: unknown, deps: DrawDeps = realDrawDeps()): Promise<{ series: DramaSeries; left: number }> {
-  const s = await mine(db, uid, id);
-  const e = Number(ep), n = Number(sc);
-  const scene = Number.isInteger(e) && Number.isInteger(n) ? s.episodes[e]?.scenes[n] : undefined;
-  if (!scene) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
-  if (!scene.setting && !scene.action) throw new DramaError(400, "Say where the scene happens and what we see, so Nana knows what to draw.");
+// Nana draws one picture (Cloudflare Workers AI) and keeps it in R2 under drama/<series>/: shared by a scene's picture and an episode's
+// cover. Counts against the writer's pictures for the day, whichever it is.
+async function drawPicture(db: Firestore, uid: string, id: string, prompt: string, name: string, deps: DrawDeps): Promise<{ url: string; now: Date; done: () => Promise<number> }> {
   const config = dramaImageConfig();
   if (!config) throw new DramaError(503, "Scene pictures aren't switched on yet. Your story is saved; pictures can be added later.");
   const now = deps.now();
   const countRef = db.collection("dramaImageCounts").doc(`${uid}_${dayOf(now)}`);
   const used = Number((await countRef.get()).data()?.count) || 0;
-  if (used >= DRAMA_IMAGES_PER_DAY) throw new DramaError(429, `You've drawn ${DRAMA_IMAGES_PER_DAY} scenes today. You can draw more tomorrow.`);
-  const prompt = scenePrompt(s, scene);
+  if (used >= DRAMA_IMAGES_PER_DAY) throw new DramaError(429, `You've drawn ${DRAMA_IMAGES_PER_DAY} pictures today. You can draw more tomorrow.`);
   const res = await deps.fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.account)}/ai/run/${config.model}`, {
     method: "POST", headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
     body: JSON.stringify({ prompt, steps: 6 }), signal: AbortSignal.timeout(90_000),
@@ -421,14 +420,29 @@ export async function drawScene(db: Firestore, uid: string, id: string, ep: unkn
     if (!res.ok || j.success === false) {
       console.error(`[drama] Cloudflare answered ${res.status}`, msg.slice(0, 200));
       if (res.status === 429 || /neuron|daily free alloc|quota|rate limit|capacity/i.test(msg)) throw new DramaError(429, "Nana has drawn all the pictures she can for today. Please try again tomorrow.");
-      if (/nsfw|safety|policy|not allowed|blocked/i.test(msg)) throw new DramaError(422, "Nana couldn't draw that scene. Try describing it another way.");
+      if (/nsfw|safety|policy|not allowed|blocked/i.test(msg)) throw new DramaError(422, "Nana couldn't draw that. Try describing it another way.");
       throw new DramaError(502, "The picture couldn't be made just now. Please try again in a moment.");
     }
     if (typeof j.result?.image === "string" && j.result.image.length > 100) bytes = Buffer.from(j.result.image, "base64");
   }
   if (!bytes) throw new DramaError(502, "The picture couldn't be made just now. Please try again in a moment.");
   if (bytes[0] === 0x89) type = "image/png"; else if (bytes[0] === 0xff) type = "image/jpeg"; else if (bytes.slice(8, 12).toString() === "WEBP") type = "image/webp";
-  const url = await deps.store(`drama/${id}/${e}-${n}-${now.getTime()}.${type.split("/")[1].replace("jpeg", "jpg")}`, bytes, type);
+  const url = await deps.store(`drama/${id}/${name}-${now.getTime()}.${type.split("/")[1].replace("jpeg", "jpg")}`, bytes, type);
+  const done = async () => {
+    await countRef.set({ uid, count: FieldValue.increment(1), lastAt: now.toISOString() }, { merge: true });
+    return Math.max(0, DRAMA_IMAGES_PER_DAY - used - 1);
+  };
+  return { url, now, done };
+}
+
+export async function drawScene(db: Firestore, uid: string, id: string, ep: unknown, sc: unknown, deps: DrawDeps = realDrawDeps()): Promise<{ series: DramaSeries; left: number }> {
+  const s = await mine(db, uid, id);
+  const e = Number(ep), n = Number(sc);
+  const scene = Number.isInteger(e) && Number.isInteger(n) ? s.episodes[e]?.scenes[n] : undefined;
+  if (!scene) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
+  if (!scene.setting && !scene.action) throw new DramaError(400, "Say where the scene happens and what we see, so Nana knows what to draw.");
+  const prompt = scenePrompt(s, scene);
+  const { url, now, done } = await drawPicture(db, uid, id, prompt, `${e}-${n}`, deps);
   const episodes = s.episodes.map((x, i) => (i !== e ? x : { ...x, scenes: x.scenes.map((y, j) => {
     if (j !== n) return y;
     const { imageMine: _m, ...rest } = y;
@@ -437,8 +451,28 @@ export async function drawScene(db: Firestore, uid: string, id: string, ep: unkn
   const updatedAt = now.toISOString();
   const cover = s.cover && !(s.cover === scene.image && !s.coverMine) ? s.cover : url;
   await db.collection(COL).doc(id).set({ episodes, cover, updatedAt }, { merge: true });
-  await countRef.set({ uid, count: FieldValue.increment(1), lastAt: updatedAt }, { merge: true });
-  return { series: { ...s, episodes, cover, updatedAt }, left: Math.max(0, DRAMA_IMAGES_PER_DAY - used - 1) };
+  const left = await done();
+  return { series: { ...s, episodes, cover, updatedAt }, left };
+}
+
+// An episode's cover, drawn by Nana from the episode (Adams, 15 Dec 2026: "Episodes do not have anywhere to generate or upload image
+// for episode cover"). Replaces the episode's cover; the picture it replaced is deleted unless something else still shows it.
+export async function drawEpisodeCover(db: Firestore, uid: string, id: string, ep: unknown, deps: DrawDeps = realDrawDeps(), media: MediaDeps = realMediaDeps()): Promise<{ series: DramaSeries; left: number }> {
+  const s = await mine(db, uid, id);
+  const e = Number(ep);
+  const episode = Number.isInteger(e) ? s.episodes[e] : undefined;
+  if (!episode) throw new DramaError(404, "That episode wasn't found. Save your changes and try again.");
+  if (!episode.title && !episode.hook && !episode.scenes.some((sc) => sc.setting || sc.action)) throw new DramaError(400, "Give the episode a title or a scene first, so Nana knows what to draw.");
+  const prompt = episodeCoverPrompt(s, episode);
+  const { url, now, done } = await drawPicture(db, uid, id, prompt, `ep${e}-cover`, deps);
+  const old = episode.cover;
+  const episodes = s.episodes.map((x, i) => (i !== e ? x : (({ coverMine: _m, ...rest }) => ({ ...rest, cover: url, coverPrompt: prompt }))(x)));
+  const updatedAt = now.toISOString();
+  await db.collection(COL).doc(id).set({ episodes, updatedAt }, { merge: true });
+  const left = await done();
+  const next = { ...s, episodes, updatedAt };
+  if (old && old !== url && !stillUsed(next, old)) { const k = ownKey(id, old, media); if (k) await media.remove(k).catch(() => undefined); }
+  return { series: next, left };
 }
 
 export async function setPublished(db: Firestore, uid: string, id: string, publish: boolean, now = new Date()): Promise<DramaSeries> {
@@ -469,7 +503,7 @@ export async function deleteSeries(db: Firestore, uid: string, id: string, deps:
 // A picture: the page asks for a one-time upload address for the cover or one scene, puts the file straight into R2 under
 // drama/<series>/, then says it's done; only then does the series point at it (imageDone checks the file is there). A scene video
 // goes to Cloudflare Stream the same way as an episode's (videoStart with a scene). removeMedia takes any of them off and deletes the file.
-export type MediaTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number } | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number };
+export type MediaTarget = { kind: "cover" } | { kind: "image"; episode: number; scene: number } | { kind: "scene-video"; episode: number; scene: number } | { kind: "episode-video"; episode: number } | { kind: "episode-cover"; episode: number };
 export type MediaDeps = {
   presign: (key: string, type: string, size: number) => Promise<string>;
   exists: (key: string) => Promise<{ size: number; type: string } | null>;
@@ -509,7 +543,7 @@ export function readMediaTarget(raw: unknown): MediaTarget | null {
   const ok = (x: number) => Number.isInteger(x) && x >= 0 && x < 1000;
   if (o.kind === "cover") return { kind: "cover" };
   if ((o.kind === "image" || o.kind === "scene-video") && ok(e) && ok(n)) return { kind: o.kind, episode: e, scene: n };
-  if (o.kind === "episode-video" && ok(e)) return { kind: "episode-video", episode: e };
+  if ((o.kind === "episode-video" || o.kind === "episode-cover") && ok(e)) return { kind: o.kind, episode: e };
   return null;
 }
 const sceneAt = (s: DramaSeries, t: { episode: number; scene: number }) => s.episodes[t.episode]?.scenes[t.scene];
@@ -517,8 +551,9 @@ const sceneAt = (s: DramaSeries, t: { episode: number; scene: number }) => s.epi
 export async function imageStart(db: Firestore, uid: string, id: string, rawTarget: unknown, input: { type?: unknown; size?: unknown }, deps: MediaDeps = realMediaDeps(), now = new Date()): Promise<{ uploadId: string; uploadUrl: string }> {
   const s = await mine(db, uid, id);
   const target = readMediaTarget(rawTarget);
-  if (!target || (target.kind !== "cover" && target.kind !== "image")) throw new DramaError(400, "Say where the picture goes: the cover or a scene.");
+  if (!target || (target.kind !== "cover" && target.kind !== "image" && target.kind !== "episode-cover")) throw new DramaError(400, "Say where the picture goes: the cover, an episode or a scene.");
   if (target.kind === "image" && !sceneAt(s, target)) throw new DramaError(404, "That scene wasn't found. Save your changes and try again.");
+  if (target.kind === "episode-cover" && !s.episodes[target.episode]) throw new DramaError(404, "That episode wasn't found. Save your changes and try again.");
   const type = String(input.type ?? ""), size = Number(input.size);
   const ext = DRAMA_IMAGE_TYPES[type];
   if (!ext) throw new DramaError(400, "Use a JPEG, PNG, WebP, AVIF or GIF picture.");
@@ -558,6 +593,12 @@ export async function imageDone(db: Firestore, uid: string, uploadId: unknown, d
     }) }));
     const cover = s.cover && s.cover === old && !s.coverMine ? url : s.cover ?? url;
     patch = { episodes, cover };
+  } else if (target.kind === "episode-cover") {
+    const ep = s.episodes[target.episode];
+    if (!ep) { await deps.remove(key); throw new DramaError(404, "That episode wasn't found. Save your changes and try again."); }
+    old = ep.cover;
+    const episodes = s.episodes.map((e, i) => (i !== target.episode ? e : (({ coverPrompt: _p, ...rest }) => ({ ...rest, cover: url, coverMine: true }))(e)));
+    patch = { episodes };
   } else throw new DramaError(400, "That upload wasn't a picture.");
   await db.collection(COL).doc(s.id).set({ ...patch, updatedAt }, { merge: true });
   await upRef.delete();
@@ -580,6 +621,11 @@ export async function removeMedia(db: Firestore, uid: string, id: string, rawTar
     // Back to a scene picture or an episode's first frame, if there is one; else no cover.
     const fallback = coverFor(s, { ...s, cover: undefined, coverMine: false });
     next = { ...s, cover: fallback, coverMine: undefined };
+  } else if (target.kind === "episode-cover") {
+    const ep = s.episodes[target.episode];
+    if (!ep?.cover) throw new DramaError(404, "That episode has no cover.");
+    file = ep.cover;
+    next = { ...s, episodes: s.episodes.map((e, i) => (i !== target.episode ? e : (({ cover: _c, coverMine: _m, coverPrompt: _p, ...rest }) => rest)(e))) };
   } else if (target.kind === "episode-video") {
     const ep = s.episodes[target.episode];
     if (!ep?.video) throw new DramaError(404, "That episode has no video.");
@@ -701,7 +747,8 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const access = s.episodes.map((_, i) => seasonLocked(episodeAccess(n, i, u, now, creator), i, gate));
   const prices = s.prices ?? cleanPrices(null);
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
-  const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [] }));
+  // A locked episode keeps its cover (a picture on its tile, like a poster), never its scenes.
+  const episodes = s.episodes.map((e, i) => (access[i].state === "open" ? e : { title: e.title, hook: "", scenes: [], ...(e.cover ? { cover: e.cover } : {}) }));
   const listen = s.episodes.map((e) => episodeListenSeconds(e, s.characters, s.sayings ?? []));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const inList = uid ? (await listRef(db, uid, id).get()).exists : false;

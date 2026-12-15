@@ -1,6 +1,7 @@
 // Share to Moments / Share to Journals: the share-target builder (lib/share-targets.ts). Pure, no emulator.
 // Run: npm run test:share → "SHARE OK".
 import assert from "node:assert/strict";
+import { shareAway } from "../../lib/host";
 import { certificateCard, cleanShareRef, courseCard, cubeCard, dramaCard, couponCard, creditLine, eventCard, itemCard, journalCard, journalDraftFromCard, postCard, sessionCard, shareHref, signInHref, siteServiceCard } from "../../lib/share-targets";
 
 // Refs: only known kinds and safe ids; a coupon is seller/CODE, tidied.
@@ -111,6 +112,15 @@ assert.equal(e1.path, "/drama/b2?ep=1");
 assert.equal(e1.id, "b2~1");
 assert.equal(dramaCard("b2", 2, show)!.title, "Episode 2 · Beggars Would Ride · Season 2", "a plain \"Episode 2\" title isn't said twice");
 assert.equal(dramaCard("b2", 3, show), null, "no such episode");
+// An episode with its own cover shows that picture when shared; one without falls back to the series cover.
+const withCover = { ...show, episodes: [{ title: "The Letter", cover: "https://media.notesapp.name.ng/d/ep1.jpg" }, { title: "Episode 2" }] };
+assert.equal(dramaCard("b2", 1, withCover)!.image, "https://media.notesapp.name.ng/d/ep1.jpg");
+assert.equal(dramaCard("b2", 2, withCover)!.image, show.cover);
+assert.equal(dramaCard("b2", null, withCover)!.image, show.cover, "the series keeps its own cover");
+// Where the two choices finish: here on the main site, the app and drama.<domain>; on the main site's /share page from addresses that
+// send other pages there, and from members' own domains (Adams, 15 Dec 2026: "Share buttons are there but doesn't share anywhere").
+for (const h of ["www.notesapp.name.ng", "notesapp.name.ng", "app.notesapp.name.ng", "drama.notesapp.name.ng", "localhost"]) assert.equal(shareAway(h), false, h);
+for (const h of ["cube.notesapp.name.ng", "life.notesapp.name.ng", "prep.notesapp.name.ng", "brand-of-mine.com"]) assert.equal(shareAway(h), true, h);
 assert.equal(dramaCard("b2", null, { ...show, status: "draft" }), null, "a draft has no card");
 const cv = { title: "How to tie gele", visibility: "public", status: "ready", thumbnail: "https://media.notesapp.name.ng/t.jpg" };
 assert.equal(cubeCard("v1", cv, { username: "ada", name: "Ada" })?.path, "/cube/watch/v1");

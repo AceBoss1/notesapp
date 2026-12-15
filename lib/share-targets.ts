@@ -137,15 +137,16 @@ export function mediaCard(id: string, p: { ownerUsername?: string; kind?: string
 // ---- NotesDrama and NotesCube (Adams, 15 Dec 2026: "add a share button on each series, episode, and it should have share to moments
 // and share to journals… Same with ClockIt-Na and cube").
 
-// A published NotesDrama series, or one of its episodes (ep counts from 1). A draft has no card.
-export function dramaCard(id: string, ep: number | null, s: { title?: string; status?: string; cover?: string; ownerName?: string; season?: number; seasonOf?: string; episodes?: { title?: string }[] } | undefined, ownerUsername?: string): ShareCard | null {
+// A published NotesDrama series, or one of its episodes (ep counts from 1), with the episode's own cover when it has one. A draft has
+// no card.
+export function dramaCard(id: string, ep: number | null, s: { title?: string; status?: string; cover?: string; ownerName?: string; season?: number; seasonOf?: string; episodes?: { title?: string; cover?: string }[] } | undefined, ownerUsername?: string): ShareCard | null {
   if (!s || s.status !== "published" || !s.title) return null;
   const n = s.episodes?.length ?? 0;
   if (ep !== null && (ep < 1 || ep > n)) return null;
   const show = `${s.title}${s.seasonOf && s.season ? ` · Season ${s.season}` : ""}`;
   const epTitle = ep !== null ? clean(s.episodes?.[ep - 1]?.title, 80) : "";
   const title = ep === null ? show : `Episode ${ep}${epTitle && !/^episode \d+$/i.test(epTitle) ? `: ${epTitle}` : ""} · ${show}`;
-  return { kind: "drama", id: ep === null ? id : `${id}~${ep}`, title: clean(title, SHARE_TITLE_MAX), path: `/drama/${id}${ep === null ? "" : `?ep=${ep}`}`, image: safeImage(s.cover), creatorUsername: handle(ownerUsername), creatorName: clean(s.ownerName, 80) || undefined, label: ep === null ? SHARE_LABEL.drama : "NotesDrama episode" };
+  return { kind: "drama", id: ep === null ? id : `${id}~${ep}`, title: clean(title, SHARE_TITLE_MAX), path: `/drama/${id}${ep === null ? "" : `?ep=${ep}`}`, image: (ep !== null ? safeImage(s.episodes?.[ep - 1]?.cover) : undefined) ?? safeImage(s.cover), creatorUsername: handle(ownerUsername), creatorName: clean(s.ownerName, 80) || undefined, label: ep === null ? SHARE_LABEL.drama : "NotesDrama episode" };
 }
 
 // A public, ready NotesCube video that a guest may watch (not 18+). The caller checks the creator and blocks (lib/cube/watch-server.ts).

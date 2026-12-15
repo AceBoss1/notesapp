@@ -72,6 +72,9 @@ export function processingProgress(
   if (state === "queued") return { pct: null, minutesLeft: null, text: "Waiting its turn at the video service…" };
   if (state === "downloading") return { pct: null, minutesLeft: null, text: "The video service is receiving the file…" };
   const raw = v?.processingPct;
+  // Stream says it has started but gives 0% for a while on longer videos: show that 0% rather than no number at all (Adams, 15 Dec
+  // 2026: "% processed still not showing").
+  if (state === "inprogress" && raw === 0) return { pct: 0, minutesLeft: null, text: "Processing 0%…" };
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return { pct: null, minutesLeft: null, text: "Processing… usually a few minutes." };
   const pct = Math.min(100, Math.floor(raw));
   if (pct >= 100) return { pct: 100, minutesLeft: 0, text: "Processing 100% · finishing up…" };

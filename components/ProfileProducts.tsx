@@ -13,6 +13,7 @@ import { listenTime } from "@/lib/drama-voice";
 // A profile's NotesDrama, ClockIt-Na and NotesCube tabs (Adams, 14 Dec 2026: "Here too... even cube is missing"), used by
 // components/ProfileTabs.tsx. Each shows only when the member has something there: published dramas (/api/drama?username=), ClockIt-Na
 // videos (their Media posts that are videos, which play on ClockIt-Na), and NotesCube videos on their channel (/api/cube/channels/<username>).
+// `limit` and `inline` draw the first few as a section of the All tab (Adams, 15 Dec 2026: "all is supposed to show all not only posts").
 
 export function useProfileDramas(username: string, on: boolean): DramaCard[] {
   const [list, setList] = useState<DramaCard[]>([]);
@@ -40,11 +41,11 @@ export function useProfileCube(username: string, on: boolean): { channel: CubeCh
 
 const poster = "relative block aspect-[9/16] overflow-hidden rounded-2xl border border-rule bg-ink/90";
 
-export function ProfileDramas({ series }: { series: DramaCard[] }) {
+export function ProfileDramas({ series, limit, inline }: { series: DramaCard[]; limit?: number; inline?: boolean }) {
   return (
-    <div className="mt-5">
+    <div className={inline ? "mt-3" : "mt-5"}>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {series.map((s) => (
+        {series.slice(0, limit ?? series.length).map((s) => (
           <li key={s.id}>
             <Link href={`/drama/${s.id}`} className="group block">
               <span className={poster}>
@@ -58,16 +59,16 @@ export function ProfileDramas({ series }: { series: DramaCard[] }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4"><Link href="/drama" className="font-ui text-sm font-semibold text-crimson hover:underline">More on NotesDrama →</Link></p>
+      {!inline && <p className="mt-4"><Link href="/drama" className="font-ui text-sm font-semibold text-crimson hover:underline">More on NotesDrama →</Link></p>}
     </div>
   );
 }
 
-export function ProfileClockit({ username, videos }: { username: string; videos: MediaPostView[] }) {
+export function ProfileClockit({ username, videos, limit, inline }: { username: string; videos: MediaPostView[]; limit?: number; inline?: boolean }) {
   return (
-    <div className="mt-5">
+    <div className={inline ? "mt-3" : "mt-5"}>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {videos.map((v) => (
+        {videos.slice(0, limit ?? videos.length).map((v) => (
           <li key={v.id}>
             <Link href={clockitHref({ start: v.id })} className={poster} aria-label={v.caption || "Video"}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -77,16 +78,16 @@ export function ProfileClockit({ username, videos }: { username: string; videos:
           </li>
         ))}
       </ul>
-      <p className="mt-4"><Link href={clockitHref({ username })} className="font-ui text-sm font-semibold text-crimson hover:underline">Watch them on 👌 ClockIt-Na →</Link></p>
+      {!inline && <p className="mt-4"><Link href={clockitHref({ username })} className="font-ui text-sm font-semibold text-crimson hover:underline">Watch them on 👌 ClockIt-Na →</Link></p>}
     </div>
   );
 }
 
-export function ProfileCube({ data }: { data: { channel: CubeChannel; videos: CubeVideoView[] } }) {
+export function ProfileCube({ data, limit, inline }: { data: { channel: CubeChannel; videos: CubeVideoView[] }; limit?: number; inline?: boolean }) {
   return (
-    <div className="mt-5">
+    <div className={inline ? "mt-3" : "mt-5"}>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data.videos.map((v) => (
+        {data.videos.slice(0, limit ?? data.videos.length).map((v) => (
           <li key={v.id}>
             <Link href={cubeHref.watch(v.id)} className="group block">
               <span className="relative block aspect-video overflow-hidden rounded-2xl border border-rule bg-ink/90">
@@ -99,7 +100,7 @@ export function ProfileCube({ data }: { data: { channel: CubeChannel; videos: Cu
           </li>
         ))}
       </ul>
-      <p className="mt-4"><Link href={cubeHref.channel(data.channel.username)} className="font-ui text-sm font-semibold text-crimson hover:underline">Open the channel on NotesCube →</Link></p>
+      {!inline && <p className="mt-4"><Link href={cubeHref.channel(data.channel.username)} className="font-ui text-sm font-semibold text-crimson hover:underline">Open the channel on NotesCube →</Link></p>}
     </div>
   );
 }

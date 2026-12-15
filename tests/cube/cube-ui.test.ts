@@ -184,6 +184,8 @@ ok("processing: Stream's percentage, and about how long is left once there is a 
   assert.equal(processingProgress({ processingState: "inprogress" }).pct, null, "no percentage: no number made up");
   assert.equal(processingProgress({ processingState: "queued", processingPct: 0 }).text, "Waiting its turn at the video service…");
   assert.equal(processingProgress({ processingState: "downloading" }).text, "The video service is receiving the file…");
+  // Stream has started but still says 0%: show the 0% (Adams, 15 Dec 2026: "% processed still not showing").
+  assert.deepEqual(processingProgress({ processingState: "inprogress", processingPct: 0 }), { pct: 0, minutesLeft: null, text: "Processing 0%…" });
   // Too early for an estimate: just the percentage.
   assert.equal(processingProgress({ processingPct: 12.7, processingFromPct: 10, processingSince: t0.toISOString() }, at(60_000)).text, "Processing 12%…");
   assert.equal(processingProgress({ processingPct: 30, processingFromPct: 10, processingSince: t0.toISOString() }, at(10_000)).text, "Processing 30%…");

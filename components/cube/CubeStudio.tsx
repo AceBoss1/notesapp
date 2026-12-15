@@ -48,7 +48,7 @@ const VIS_ICON: Record<CubeVisibility, "globe" | "link" | "lock"> = { public: "g
 
 function StatusPill({ v }: { v: CubeVideoDoc }) {
   const tone = v.status === "ready" ? (v.publishedAt ? "bg-[#132016] text-[#a6e3b0]" : "bg-[#2a2210] text-[#e8c77d]") : v.status === "failed" || v.status === "removed" ? "bg-[#2a0f17] text-[#f1b5c3]" : "bg-[#1d1d1d] text-[#d6d6d6]";
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{v.status === "ready" && !v.publishedAt ? "Draft" : v.status === "processing" && typeof v.processingPct === "number" && v.processingPct > 0 ? `Processing ${Math.min(100, Math.floor(v.processingPct))}%` : STATUS_LABEL[v.status]}</span>;
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{v.status === "ready" && !v.publishedAt ? "Draft" : v.status === "processing" && typeof v.processingPct === "number" && (v.processingPct > 0 || v.processingState === "inprogress") ? `Processing ${Math.min(100, Math.floor(v.processingPct))}%` : STATUS_LABEL[v.status]}</span>;
 }
 
 export default function CubeStudio() {

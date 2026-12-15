@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { useMember } from "@/lib/member-client";
 import { api } from "@/lib/moments-client";
-import { MAIN_HOST, isMainHost } from "@/lib/host";
+import { MAIN_HOST, isMainHost, mainSiteUrl, shareAway } from "@/lib/host";
 import { isKidUid } from "@/lib/kids";
 import { MOMENTS_LIVE, MOMENT_DEFAULT_HOURS, MOMENT_HOURS, MOMENT_TEXT_MAX, type MomentHours } from "@/lib/moments-rules";
 import { journalDraftFromCard, shareHref, signInHref, type ShareCard, type ShareRef } from "@/lib/share-targets";
@@ -24,7 +24,10 @@ export const DRAFT_KEY = "notesapp:chatDraft"; // read once by /write/new (also 
 // trap a "fixed" sheet under the site header and the phone's tab bar.
 const Layer = ({ children }: { children: React.ReactNode }) => (typeof document === "undefined" ? null : createPortal(<div data-share-layer="">{children}</div>, document.body));
 
-const onOwnDomain = () => typeof window !== "undefined" && !isMainHost(window.location.hostname);
+const awayHref = (want: "moment" | "journal", ref: ShareRef) => {
+  const h = window.location.hostname;
+  return isMainHost(h) ? mainSiteUrl(h, shareHref(want, ref)) : `https://${MAIN_HOST}${shareHref(want, ref)}`;
+};
 
 export async function fetchShareCard(ref: ShareRef): Promise<ShareCard> {
   const r = await fetch(`/api/share?kind=${ref.kind}&id=${encodeURIComponent(ref.id)}`, { cache: "no-store" });
@@ -55,7 +58,7 @@ export default function ShareToNotesApp({ shareRef, look = "menu", onPicked }: {
 
   async function pick(want: Want) {
     setErr("");
-    if (onOwnDomain()) { window.location.href = `https://${MAIN_HOST}${shareHref(want, shareRef)}`; return; }
+    if (typeof window !== "undefined" && shareAway(window.location.hostname)) { window.location.href = awayHref(want, shareRef); return; }
     if (!who) { setPrompt(want); return; }
     if (want === "moment") { setSheet(true); return; }
     setBusy(true);
@@ -80,7 +83,7 @@ export default function ShareToNotesApp({ shareRef, look = "menu", onPicked }: {
 
 function SignInPrompt({ want, shareRef, onClose }: { want: Want; shareRef: ShareRef; onClose: () => void }) {
   return (
-    <Layer><div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Sign in to share" onClick={onClose}>
+    <Layer><div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Sign in to share" onClick={onClose}>
       <div className="w-full max-w-sm rounded-2xl bg-card p-6 text-left shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-2xl text-ink">Sign in to share</h2>
         <p className="mt-2 text-sm text-slate">{want === "moment" ? "Share to Moments puts this on your picture for your followers, for a day or up to three." : "Share to Journals starts a draft in your journal that quotes this, for you to add your thoughts."} It&apos;s for #NotesApp members.</p>
@@ -146,16 +149,18 @@ export function MomentShareSheet({ shareRef, onClose, inline = false }: { shareR
     </div>
   );
   if (inline) return <div className="flex justify-center">{panel}</div>;
-  return <Layer><div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Share to Moments" onClick={onClose}>{panel}</div></Layer>;
+  return <Layer><div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Share to Moments" onClick={onClose}>{panel}</div></Layer>;
 }
 
-// A share sheet for places that had only "share to another app / copy link": the two #NotesApp choices first, then those.
+// A share sheet for places that had only "share to another app / copy link": the two #NotesApp choices first, then those. It sits
+// above every full-screen player (NotesDrama z-100, ClockIt-Na z-90, comment sheets z-120, calls and audio rooms z-130): at z-90 it
+// opened behind the NotesDrama player, so Share looked like it did nothing (Adams, 15 Dec 2026). Its own sheets sit above it.
 export function ShareMenu({ shareRef, url, title, onClose, onShared }: { shareRef: ShareRef | null; url: string; title: string; onClose: () => void; onShared?: () => void }) {
   const [copied, setCopied] = useState(false);
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const row = "flex w-full items-center gap-2 border-b border-rule px-4 py-3 text-left font-ui text-sm hover:bg-paper";
   return (
-    <Layer><div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share" onClick={onClose}>
+    <Layer><div className="fixed inset-0 z-[145] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share" data-share-menu="" onClick={onClose}>
       <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-card text-ink shadow-xl" onClick={(e) => e.stopPropagation()}>
         <p className="flex items-center justify-between border-b border-rule px-4 py-3"><span className="truncate font-ui text-sm font-bold">Share “{title}”</span><button type="button" onClick={onClose} aria-label="Close" className="pl-3 text-xl leading-none text-slate">×</button></p>
         {shareRef && <ShareToNotesApp shareRef={shareRef} look="menu" onPicked={() => { onShared?.(); onClose(); }} />}
