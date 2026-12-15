@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CubeWatch from "@/components/cube/CubeWatch";
 import { cubePublicGet } from "@/lib/cube/page-fetch";
+import { previewImage, previewMetadata, sharePreview } from "@/lib/share-preview-server";
 import type { CubeMyState, CubeVideoView } from "@/lib/cube/types";
 
 // The NotesCube watch page at /cube/watch/<id> (cube.<domain>/watch/<id>; middleware.ts). Owner, 2 Dec 2026. The title, description and
@@ -11,11 +12,15 @@ type VideoResponse = { video: CubeVideoView; me?: CubeMyState; upNext: CubeVideo
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const id = String(params.id || "").slice(0, 80);
+  // Read straight from the database (lib/share-preview-server.ts, Adams, 15 Dec 2026): asking our own API over HTTP could time out
+  // while a link preview waited, and WhatsApp then showed the plain NotesCube card. The public API is the fallback.
+  const p = await sharePreview("cube", id);
+  if (p) return previewMetadata(p, `/cube/watch/${id}`);
   const d = await cubePublicGet<VideoResponse>(`/api/cube/videos/${encodeURIComponent(id)}`);
   const v = d?.video;
   if (!v || v.ageRestricted) return { title: "Watch", alternates: { canonical: `/cube/watch/${id}` } };
   const description = (v.description || `${v.title}, by ${v.channel.name} on NotesCube.`).replace(/\s+/g, " ").slice(0, 200);
-  const image = v.thumbnail || v.playback?.poster;
+  const image = previewImage(v.thumbnail || v.playback?.poster);
   return {
     title: v.title,
     description,

@@ -8,6 +8,7 @@ import type { MediaPostView } from "@/lib/media-rules";
 import { cubeHref } from "@/lib/cube/format";
 import { clockitHref } from "@/lib/clockit";
 import { compact } from "@/lib/media-rules";
+import { listenTime } from "@/lib/drama-voice";
 
 // A profile's NotesDrama, ClockIt-Na and NotesCube tabs (Adams, 14 Dec 2026: "Here too... even cube is missing"), used by
 // components/ProfileTabs.tsx. Each shows only when the member has something there: published dramas (/api/drama?username=), ClockIt-Na
@@ -52,7 +53,7 @@ export function ProfileDramas({ series }: { series: DramaCard[] }) {
                   : <span className="absolute inset-0 flex items-end p-3 font-ui text-base font-bold text-white">{s.title}</span>}
               </span>
               <span className="mt-2 block font-ui text-sm font-bold text-ink">{s.title}</span>
-              <span className="block text-xs text-slate">{s.episodes} episodes{s.views ? ` · ${compact(s.views)} views` : ""}</span>
+              <span className="block text-xs text-slate">{s.episodes} episodes{s.listenSec ? ` · ${listenTime(s.listenSec)}` : ""}{s.views ? ` · ${compact(s.views)} views` : ""}</span>
             </Link>
           </li>
         ))}

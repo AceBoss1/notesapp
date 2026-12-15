@@ -1,7 +1,7 @@
 // Share to Moments / Share to Journals: the share-target builder (lib/share-targets.ts). Pure, no emulator.
 // Run: npm run test:share → "SHARE OK".
 import assert from "node:assert/strict";
-import { certificateCard, cleanShareRef, courseCard, couponCard, creditLine, eventCard, itemCard, journalCard, journalDraftFromCard, postCard, sessionCard, shareHref, signInHref, siteServiceCard } from "../../lib/share-targets";
+import { certificateCard, cleanShareRef, courseCard, cubeCard, dramaCard, couponCard, creditLine, eventCard, itemCard, journalCard, journalDraftFromCard, postCard, sessionCard, shareHref, signInHref, siteServiceCard } from "../../lib/share-targets";
 
 // Refs: only known kinds and safe ids; a coupon is seller/CODE, tidied.
 assert.deepEqual(cleanShareRef({ kind: "journal", id: "abc_123" }), { kind: "journal", id: "abc_123" });
@@ -94,5 +94,28 @@ assert.ok(journalDraftFromCard(gown, "https://n.test").content.startsWith("> **S
 // Where visitors and members' own domains finish.
 assert.equal(shareHref("moment", { kind: "coupon", id: "ada/SAVE10" }), "/share?to=moment&kind=coupon&id=ada%2FSAVE10");
 assert.equal(signInHref("journal", { kind: "journal", id: "n1" }), "/login?next=%2Fshare%3Fto%3Djournal%26kind%3Djournal%26id%3Dn1");
+
+// NotesDrama series and episodes, and NotesCube videos (Adams, 15 Dec 2026).
+assert.deepEqual(cleanShareRef({ kind: "drama", id: "beggars-would-ride-s1" }), { kind: "drama", id: "beggars-would-ride-s1" });
+assert.deepEqual(cleanShareRef({ kind: "drama", id: "abc~3" }), { kind: "drama", id: "abc~3" });
+assert.equal(cleanShareRef({ kind: "drama", id: "abc~0" }), null);
+assert.equal(cleanShareRef({ kind: "drama", id: "abc~x" }), null);
+const show = { title: "Beggars Would Ride", status: "published", cover: "https://media.notesapp.name.ng/d/c.jpg", ownerName: "Adams", seasonOf: "b1", season: 2, episodes: [{ title: "The Letter" }, { title: "Episode 2" }] };
+const sc = dramaCard("b2", null, show, "adams")!;
+assert.equal(sc.title, "Beggars Would Ride · Season 2");
+assert.equal(sc.path, "/drama/b2");
+assert.equal(sc.creatorUsername, "adams");
+const e1 = dramaCard("b2", 1, show, "adams")!;
+assert.equal(e1.title, "Episode 1: The Letter · Beggars Would Ride · Season 2");
+assert.equal(e1.path, "/drama/b2?ep=1");
+assert.equal(e1.id, "b2~1");
+assert.equal(dramaCard("b2", 2, show)!.title, "Episode 2 · Beggars Would Ride · Season 2", "a plain \"Episode 2\" title isn't said twice");
+assert.equal(dramaCard("b2", 3, show), null, "no such episode");
+assert.equal(dramaCard("b2", null, { ...show, status: "draft" }), null, "a draft has no card");
+const cv = { title: "How to tie gele", visibility: "public", status: "ready", thumbnail: "https://media.notesapp.name.ng/t.jpg" };
+assert.equal(cubeCard("v1", cv, { username: "ada", name: "Ada" })?.path, "/cube/watch/v1");
+assert.equal(cubeCard("v1", { ...cv, visibility: "unlisted" }, undefined), null);
+assert.equal(cubeCard("v1", { ...cv, ageRestricted: true }, undefined), null);
+assert.equal(cubeCard("v1", { ...cv, status: "processing" }, undefined), null);
 
 console.log("SHARE OK");

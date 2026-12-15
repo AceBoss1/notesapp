@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import ClockitFeed from "@/components/clockit/ClockitFeed";
-import { CLOCKIT_NAME, cleanDays, isClockitFeed } from "@/lib/clockit";
+import { CLOCKIT_NAME, cleanDays, clockitHref, isClockitFeed } from "@/lib/clockit";
+import { previewMetadata, sharePreview } from "@/lib/share-preview-server";
 
-export const metadata: Metadata = {
+const PLAIN: Metadata = {
   title: `${CLOCKIT_NAME}: short videos on #NotesApp`,
   description: "👌 ClockIt-Na: short videos from #NotesApp creators, full screen. Each one plays to its end and the next comes up; swipe to move on, remix what you like, and make your own.",
 };
+// A shared video (?v=<post>) previews as itself: its caption, its creator and its picture (Adams, 15 Dec 2026), when it's public.
+export async function generateMetadata({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }): Promise<Metadata> {
+  const v = typeof searchParams.v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(searchParams.v) ? searchParams.v : null;
+  const p = v ? await sharePreview("media", v) : null;
+  return p ? previewMetadata(p, clockitHref({ start: v! })) : PLAIN;
+}
 
 // 👌 ClockIt-Na (lib/clockit.ts, docs/CLOCKIT.md). ?feed=following|trending, ?u=<username> (one creator's videos), ?v=<post> (open on it).
 export default function ClockitPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {

@@ -1,4 +1,4 @@
-import type { DramaGenre, DramaLanguage } from "./drama";
+import { DRAMA_SAYINGS_MAX, type DramaGenre, type DramaLanguage, type DramaSaying } from "./drama";
 
 // Admin → NotesDrama, "Seed dramas" (owner, 14 Dec 2026: "Make the seed happen from admin dashboard when I login @emmanuel"): long
 // dramas Emmanuel wrote, each loaded as one show in seasons (lib/drama-seeds-server.ts). The words never live in this public
@@ -7,19 +7,45 @@ import type { DramaGenre, DramaLanguage } from "./drama";
 export type DramaSeedShow = {
   key: string; title: string; logline: string; genre: DramaGenre; language: DramaLanguage; seasons: number;
   ownerUsername: string; music?: { song: string; from: number; to: number };
+  // How to say the show's names and words (Adams, 15 Dec 2026), on top of the common ones in lib/drama-voice.ts. A first list from the
+  // scripts, for Adams to check: seeding again keeps any he changes in the editor.
+  sayings?: DramaSaying[];
 };
+const say = (list: Record<string, string>): DramaSaying[] => Object.entries(list).map(([word, s]) => ({ word, say: s }));
 
 export const DRAMA_SEED_SHOWS: DramaSeedShow[] = [
   {
     key: "beggars-would-ride", title: "Beggars Would Ride", logline: "If wishes were horses, even beggars would ride. A Nigerian supernatural drama series.",
     genre: "fantasy", language: "en", seasons: 5, ownerUsername: "emmanuel", music: { song: "highlife-beats-1", from: 0, to: 96 },
+    sayings: say({
+      "Arowa": "ah-roh-wah", "Idomi": "ee-doh-mee", "Halima": "hah-lee-mah", "Bamidele": "bah-mee-deh-leh", "Dapo": "dah-paw", "Nwosu": "nwaw-soo",
+      "Ìrètí": "ee-reh-tee", "Àjọ": "ah-jaw", "Agungi": "ah-goon-gee", "Ileru": "ee-leh-roo", "Daramola": "dah-rah-maw-lah", "Oke-Ayo": "aw-keh ah-yaw",
+      "Ago-Oko": "ah-gaw aw-kaw", "Oja-Oba": "aw-jah aw-bah", "Kachi": "kah-chee", "Ashiru": "ah-shee-roo", "Yinka": "yin-kah", "Kelechi": "keh-leh-chee",
+      "Adeoti": "ah-deh-aw-tee", "Kuchigoro": "koo-chee-goh-roh", "Inuwa": "ee-noo-wah", "Ekundayo": "eh-koon-dah-yaw", "Sule": "soo-leh", "Onike": "aw-nee-keh",
+      "Damilola": "dah-mee-law-lah", "Olumide": "aw-loo-mee-deh", "Nwafor": "nwah-for", "Adisa": "ah-dee-sah", "Ronke": "ron-keh", "Nnadi": "n-nah-dee",
+      "Lateef": "lah-teef", "Ikate": "ee-kah-teh", "Bose": "boh-seh", "Ọlọ́run": "aw-law-roon", "alága": "ah-lah-gah", "Gbolahan": "gbaw-lah-han", "Gbenga": "gben-gah",
+    }),
   },
   {
     key: "the-runaway-arrangement", title: "The Runaway Arrangement", logline: "They ran from the wedding. Straight into each other. A drama series set in Lagos and Abuja.",
     genre: "romance", language: "en", seasons: 7, ownerUsername: "emmanuel", music: { song: "highlife-beats-2", from: 0, to: 34 },
+    sayings: say({
+      "Mide": "mee-deh", "Kene": "keh-neh", "Tobe": "toh-beh", "Obiora": "oh-bee-aw-rah", "Bisoye": "bee-shaw-yeh", "Oyenuga": "aw-yeh-noo-gah",
+      "Damola": "dah-maw-lah", "Rukayya": "roo-kai-yah", "Achike": "ah-chee-keh", "Ayomide": "ah-yaw-mee-deh", "Kenechukwu": "keh-neh-chook-woo",
+      "Funmilayo": "foon-mee-lah-yaw", "Kofo": "kaw-faw", "Akanbi": "ah-kahn-bee", "Kayode": "kah-yaw-deh", "Iquo": "ee-kwaw", "Ogbe": "aw-gbeh",
+      "Nnaemeka": "nah-eh-meh-kah", "Ude": "oo-deh", "àdìrẹ": "ah-dee-reh", "Àṣẹ": "ah-sheh", "Inna": "in-nah", "Lamidi": "lah-mee-dee", "Ige": "ee-geh",
+      "Chukwudi": "chook-woo-dee", "Chika": "chee-kah", "Ganiyu": "gah-nee-yoo", "Tolu": "taw-loo", "Adebayo": "ah-deh-bah-yaw", "Ogunleye": "aw-goon-leh-yeh",
+      "Oduya": "aw-doo-yah", "Otedola": "aw-teh-daw-lah", "Adebisi": "ah-deh-bee-see", "Adeyinka": "ah-deh-yin-kah", "Agba": "ah-gbah", "Gbenga": "gben-gah",
+      "Akinwande": "ah-kin-wahn-deh", "Bode": "boh-deh", "Dele": "deh-leh",
+    }),
   },
 ];
 
+// The series' list after seeding: the writer's own entries, then the show's words they haven't set, up to a series' limit.
+export function mergeSayings(mine: DramaSaying[], show: DramaSaying[]): DramaSaying[] {
+  const have = new Set(mine.map((x) => x.word.toLowerCase()));
+  return [...mine, ...show.filter((x) => !have.has(x.word.toLowerCase()))].slice(0, DRAMA_SAYINGS_MAX);
+}
 export const seedSeasonId = (key: string, n: number) => `${key}-s${n}`;
 export const DRAMA_SEED_COVER_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 

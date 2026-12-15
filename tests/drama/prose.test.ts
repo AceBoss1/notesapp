@@ -2,8 +2,8 @@
 // on 14 Dec 2026 and only 4 scenes were kept: a long story must keep every word. Run: npm run test:drama → "DRAMA PROSE OK".
 import assert from "node:assert/strict";
 import { looksLikeProse, looksLikeStory, parseProse } from "../../lib/drama-prose";
-import { DRAMA_LIMITS, SCENE_SOUNDS, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
-import { BEDS, BED_LABEL, CUES, CUE_LABEL, SOUNDS, bedFor, cuesFor, isDawn, sceneThemes, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, voiceSex, hasMaleVoice, readSeconds, sayable } from "../../lib/drama-voice";
+import { DRAMA_LIMITS, SCENE_SOUNDS, toCard, cleanStory, emptyStory, cleanMusic, mergeStory, moveItem, parseScript, pasteEpisode, sceneSummary, storyChars, type DramaStory } from "../../lib/drama";
+import { BEDS, BED_LABEL, CUES, CUE_LABEL, SOUNDS, bedFor, cuesFor, isDawn, sceneThemes, feeling, guessVoice, moodOf, panelScript, pickVoice, planLine, rankVoices, voiceSex, hasMaleVoice, readSeconds, sayable, listenTime, episodeListenSeconds, seriesListenSeconds } from "../../lib/drama-voice";
 
 const STORY = `Episode 3: The Market Letter
 
@@ -115,6 +115,17 @@ assert.equal(sayable("Chiamaka came home.", [{ word: "Chiamaka", say: "Chee-AH-m
 assert.equal(sayable("Ẹ̀gbọ́n"), "Egbon");
 assert.equal(sayable("The oga's sister"), "The aw-gah's sister");
 assert.equal(sayable("Gold is good"), "Gold is good"); // no word inside a word
+// Adams, 15 Dec 2026: "it pronounce uni-lag as spelt instead of uniy-lag. Same with agbada... instead of a-gba-da"
+assert.equal(sayable("She studied at Unilag in an agbada."), "She studied at yoo-nee-lag in an ah-gbah-dah.");
+assert.equal(sayable("UNILAG"), "yoo-nee-lag");
+// A scene's own list wins over the series' list; the words on screen are untouched (panelScript reads only).
+{
+  const sc = { setting: "", action: "Ada at Unilag.", lines: [{ who: "Narrator", text: "Ada smiled." }], sayings: [{ word: "Ada", say: "ah-dah-ah" }] };
+  const said = panelScript(sc, [], [{ word: "Ada", say: "AY-dah" }, { word: "smiled", say: "smiled softly" }]).map((x) => x.text);
+  assert.deepEqual(said, ["ah-dah-ah at yoo-nee-lag.", "ah-dah-ah smiled softly."]);
+  assert.equal(sc.action, "Ada at Unilag.", "the scene's text is unchanged");
+  assert.deepEqual(panelScript({ ...sc, sayings: undefined }, [], [{ word: "Ada", say: "AY-dah" }]).map((x) => x.text)[0], "AY-dah at yoo-nee-lag.");
+}
 // Who reads: the creator's choice, then a guess from the name; age moves pitch; feeling from the tag and punctuation
 const team = [{ name: "Tolu Bakare", role: "", look: "", voice: "female" as const, age: "young" as const }, { name: "Baba Sule", role: "", look: "" }];
 const t = planLine({ who: "Tolu", text: "Hello." }, team);
@@ -298,6 +309,22 @@ Whatever Tola had said, she had said it herself. Chief Bankole-Davies frowned.
   // A theme carries on until the next heading; the writer's pick wins; "none" is silence.
   assert.deepEqual(sceneThemes([{ setting: "Mile 12 Market", action: "" }, { setting: "", action: "She waited." }, { setting: "", action: "Then the rain came down hard.", sound: undefined }, { setting: "Her office, Ikoyi" }, { setting: "", sound: "church" }, { setting: "", sound: "none" }]),
     ["market", "market", "rain", "office", "church", null]);
+}
+
+{
+  // Listen time (Adams, 15 Dec 2026: "each series and episode should display total Listen time").
+  assert.equal(listenTime(20), "under 1 min");
+  assert.equal(listenTime(90), "2 min");
+  assert.equal(listenTime(3600), "1 h");
+  assert.equal(listenTime(13230), "3 h 41 min");
+  const cast = [{ name: "Tolu", role: "lead", look: "" }];
+  const sc = { setting: "Ojota Market", action: "Tolu pushed through the crowd.", lines: [{ who: "Tolu", text: "Mama, the bus was late." }] };
+  const one = episodeListenSeconds({ title: "Ep 1", hook: "", scenes: [sc, sc] }, cast);
+  assert.ok(one >= 10, "two scenes, at least 5 seconds each");
+  assert.equal(episodeListenSeconds({ title: "Video", hook: "", scenes: [sc], video: "abc" }, cast), 0, "an episode with a video plays the video, not the script");
+  const series = { episodes: [{ title: "1", hook: "", scenes: [sc, sc] }, { title: "2", hook: "", scenes: [sc] }], characters: cast, sayings: [] };
+  assert.ok(Math.abs(seriesListenSeconds(series as never) - (one + episodeListenSeconds({ title: "2", hook: "", scenes: [sc] }, cast))) <= 1);
+  assert.equal(toCard({ ...series, id: "x", title: "T", logline: "", genre: "family", language: "en", ownerName: "A", views: 0 } as never).listenSec, seriesListenSeconds(series as never));
 }
 
 console.log("DRAMA PROSE OK");
