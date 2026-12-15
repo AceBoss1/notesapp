@@ -5,6 +5,7 @@ import { GOLD_PRICING } from "@/lib/gold";
 import { formatNaira } from "@/lib/booking-time";
 import { getTierConfig } from "@/lib/tiers";
 import PageHero from "@/components/PageHero";
+import OrgStartButtons from "@/components/OrgStartButtons";
 import { academyApiFrom, enterpriseCoursesPrice, enterpriseFrom, nairaText, planPrice, planRate, pct, seatPacksConfig } from "@/lib/pricing";
 import { loadLivePricing } from "@/lib/pricing-server";
 
@@ -51,7 +52,7 @@ export default async function OrganisationsPage() {
           New organisations get the Business plan free for {ORG_TRIAL_DAYS} days — {planRate("business", "adShare")} ad share, the lower {planRate("business", "session")} commission and the included ✔ once verified. Afterwards
           it&apos;s {planPrice("business")}/month, or the account moves to Free Basic and keeps everything it published. We email you before it ends. Larger bodies can ask about <a href="#enterprise" className="text-crimson underline">Enterprise</a>.
         </p>
-        <Link href="/signup" className="btn-primary mt-4 inline-block">Create an organisation account</Link>
+        <OrgStartButtons />
       </div>
 
       <div id="enterprise" className="card mt-10 p-7">

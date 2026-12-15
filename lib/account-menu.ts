@@ -77,7 +77,9 @@ export function accountMenu(c: MenuCtx): AccountMenu {
           { href: "/profile/publishing", label: c.canPublish ? "Rates and payouts" : "Start publishing", icon: "payouts" },
           { href: "/profile/family", label: "Family: child profiles", icon: "family" },
           { href: "/interests", label: "Your interests", icon: "interests" },
-          ...(c.isOrg ? [{ href: "/organisation", label: "Organisation setup", icon: "org" as const }] : []),
+          // Personal accounts see the way to convert too (owner, 14 Dec 2026: "people who make same mistake should be able to upgrade…
+          // didn't see the button"); before, it was only a line at the foot of Edit profile and on the Jobs page.
+          c.isOrg ? { href: "/organisation", label: "Organisation setup", icon: "org" } : { href: "/organisation", label: "Make this an organisation", icon: "org" },
         ],
       },
       {

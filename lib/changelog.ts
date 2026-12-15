@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.239.0",
+    version: "v0.240.0",
     bump: "minor",
     date: "2026-12-15",
     changes: [
@@ -19,6 +19,15 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "NotesCube upload: once a video is uploaded, the bar and the words show how far processing has got, from Processing 0% upward, instead of stopping at a plain processing note." },
       { kind: "added", text: "NotesDrama: every episode can have its own cover. In the editor, upload one or have Nana draw it from the episode's title and first scene. It shows on the episode list, behind scenes that have no picture, and on that episode's shared link." },
       { kind: "changed", text: "NotesDrama: like, react, comment and share now sit on every scene of an episode, not only at its end." },
+    ],
+  },
+  {
+    version: "v0.239.0",
+    bump: "minor",
+    date: "2026-12-15",
+    changes: [
+      { kind: "added", text: "Signed up as a person but meant to be an organisation? The menu under your picture now has Make this an organisation, and the Organisations page shows a signed-in personal account the same button beside Create an organisation account. Enter your CAC number and the same account, with its posts and followers, becomes an organisation." },
+      { kind: "added", text: "Short how-to videos on five help articles: publishing a journal, setting up your site, turning an account into an organisation, adding a store item and publishing a course. Nana can point you to the video when you ask how to do one of these." },
     ],
   },
   {

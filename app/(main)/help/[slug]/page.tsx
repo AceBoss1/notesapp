@@ -7,6 +7,7 @@ import { articlePath, summaryOf, type KbArticle } from "@/lib/kb";
 import { builtInArticles } from "@/lib/kb-articles";
 import { getArticles } from "@/lib/kb-server";
 import { SITE } from "@/lib/site";
+import { helpVideo, videoLength } from "@/lib/help-videos";
 
 export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 // Each article is rendered on its first visit, then cached (see above).
@@ -25,11 +26,20 @@ export default async function HelpArticlePage({ params }: { params: { slug: stri
   const all = await load();
   const a = all.find((x) => x.slug === params.slug);
   if (!a) notFound();
+  const video = helpVideo(a.slug);
   const related = all.filter((x) => x.category === a.category && x.slug !== a.slug).slice(0, 4);
   return (
     <article className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
       <p className="font-ui text-sm"><Link href="/help" className="text-crimson underline">Help centre</Link> <span className="text-slate">/ {a.category}</span></p>
       <h1 className="mt-4 font-display text-4xl text-ink sm:text-5xl">{a.title}</h1>
+      {video && (
+        <figure className="card mt-8 overflow-hidden">
+          <video controls playsInline preload="metadata" poster={video.poster} className="block w-full bg-black" aria-label={video.title}>
+            <source src={video.src} type="video/mp4" />
+          </video>
+          <figcaption className="px-5 py-3 font-ui text-sm text-slate">Watch it done: {video.title} ({videoLength(video.seconds)}, no sound)</figcaption>
+        </figure>
+      )}
       <div className="card mt-8 p-6 sm:p-8">
         <Markdownish text={a.body} external className="space-y-1 text-base leading-relaxed text-ink [&>p:first-child]:text-lg [&>p:first-child]:text-slate [&_ul]:marker:text-crimson" />
       </div>

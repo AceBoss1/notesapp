@@ -52,6 +52,9 @@ assert.equal(plain.tiles.length, TILE_COUNT);
 assert.ok(![...plain.tiles, ...plain.more].some((t) => ["Go live", "My Cycle", "Shipments"].includes(t.label)));
 assert.ok(!plain.sections[0].items.some((i) => i.label === "Organisation setup"));
 assert.ok(accountMenu({ ...base, isOrg: true }).sections[0].items.some((i) => i.label === "Organisation setup"));
+// A personal account can turn itself into an organisation from the menu (owner, 14 Dec 2026).
+assert.ok(plain.sections[0].items.some((i) => i.label === "Make this an organisation" && i.href === "/organisation"));
+assert.ok(!accountMenu({ ...base, isOrg: true }).sections[0].items.some((i) => i.label === "Make this an organisation"));
 
 // Signed out: no tiles, just help and the apps.
 const out = accountMenu({ ...base, username: null });
