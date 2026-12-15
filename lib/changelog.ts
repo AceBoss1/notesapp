@@ -11,14 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.238.0",
+    version: "v0.239.0",
     bump: "minor",
-<<<<<<< HEAD
-    date: "2026-12-14",
+    date: "2026-12-15",
     changes: [
       { kind: "added", text: "Signed up as a person but meant to be an organisation? The menu under your picture now has Make this an organisation, and the Organisations page shows a signed-in personal account the same button beside Create an organisation account. Enter your CAC number and the same account, with its posts and followers, becomes an organisation." },
       { kind: "added", text: "Short how-to videos on five help articles: publishing a journal, setting up your site, turning an account into an organisation, adding a store item and publishing a course. Nana can point you to the video when you ask how to do one of these." },
-=======
+    ],
+  },
+  {
+    version: "v0.238.0",
+    bump: "minor",
     date: "2026-12-15",
     changes: [
       { kind: "fixed", text: "NotesDrama editor on a phone: each line shows who says it and a Remove button on one row and the line under them, so nothing runs off the screen." },
@@ -32,7 +35,6 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube: Share now opens the share menu, with Share to Moments and Share to Journals for a public video." },
       { kind: "fixed", text: "Link previews: a shared NotesDrama series or episode, NotesCube video or ClockIt-Na video now shows its own title, words and picture on WhatsApp and other apps, not the plain product card." },
       { kind: "added", text: "NotesDrama studio: Hand over a series (with all its seasons) to another writer by @username. Nothing moves until they accept in their studio; then it's theirs, with its author card and the earnings from new unlocks. Offers last 14 days and can be cancelled. Only adult accounts can take one over." },
->>>>>>> origin/main
     ],
   },
   {
