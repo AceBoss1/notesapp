@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.240.1",
+    bump: "patch",
+    date: "2026-12-15",
+    changes: [
+      { kind: "changed", text: "NotesCube: Home, Trending, Latest, search, your library, Studio, channels and watch pages now open from cache, so they appear sooner. Live streams load as before." },
+    ],
+  },
+  {
     version: "v0.240.0",
     bump: "minor",
     date: "2026-12-15",
