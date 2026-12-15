@@ -2,7 +2,7 @@ import { FieldPath, type Firestore } from "firebase-admin/firestore";
 import { bumpCube } from "./analytics-server";
 import type { CubeChannel, CubeVideoView } from "./types";
 import { CUBE_PAGE, CubeError, listable, subscribeRefusal, timeCursor, type CubeViewer } from "./rules";
-import { between, channelFromProfile, ensureChannel, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+import { between, byPublished, channelFromProfile, ensureChannel, orIndexless, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 import { cards } from "./feed-server";
 
 // Channels and subscriptions (owner, 2 Dec 2026). A channel page exists for every member with a username; its cubeChannels doc is made
@@ -38,15 +38,23 @@ export async function getChannel(
   db: Firestore, viewer: CubeViewer | null, username: unknown, cursor: unknown,
 ): Promise<{ channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean } }> {
   const { channel } = await channelFor(db, viewer, username);
-  let q = db.collection("cubeVideos").where("channelUid", "==", channel.uid).where("visibility", "==", "public").where("status", "==", "ready")
-    .orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
   const c = timeCursor(cursor);
-  if (c) q = q.startAfter(c.at, c.id);
-  const snap = await q.limit(CUBE_PAGE).get();
+  const pageOf = await orIndexless("channel page", async () => {
+    let q = db.collection("cubeVideos").where("channelUid", "==", channel.uid).where("visibility", "==", "public").where("status", "==", "ready")
+      .orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
+    if (c) q = q.startAfter(c.at, c.id);
+    return (await q.limit(CUBE_PAGE).get()).docs.map((d) => snapVideo(d)!);
+  }, async () => {
+    // Without the index: the channel's videos by its uid alone (at most 500), then the same filter, order and page in memory.
+    const all = (await db.collection("cubeVideos").where("channelUid", "==", channel.uid).limit(500).get()).docs.map((d) => snapVideo(d)!)
+      .filter((v) => v && v.visibility === "public" && v.status === "ready").sort(byPublished);
+    const from = c ? all.filter((v) => byPublished(v, { publishedAt: c.at, id: c.id }) > 0) : all;
+    return from.slice(0, CUBE_PAGE);
+  });
   // A young owner's page is already limited to people they follow back (channelFor), so their videos list here (young: false); 18+ still
   // follows the viewer.
-  const vids = snap.docs.map((d) => snapVideo(d)!).filter((v) => listable({ ...v, young: false }, viewer));
-  const last = snap.docs.length ? snapVideo(snap.docs[snap.docs.length - 1]) : null;
+  const vids = pageOf.filter((v) => listable({ ...v, young: false }, viewer));
+  const last = pageOf.length ? pageOf[pageOf.length - 1] : null;
   let me: { subscribed: boolean; bell: boolean } | undefined;
   if (viewer) {
     const s = await db.doc(`cubeSubs/${viewer.uid}_${channel.uid}`).get();
@@ -54,7 +62,7 @@ export async function getChannel(
   }
   return {
     channel: toChannel(channel), videos: await cards(db, vids, viewer),
-    ...(snap.size >= CUBE_PAGE && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}), ...(me ? { me } : {}),
+    ...(pageOf.length >= CUBE_PAGE && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}), ...(me ? { me } : {}),
   };
 }
 
@@ -95,9 +103,10 @@ export async function mySubscriptions(db: Firestore, viewer: CubeViewer): Promis
   const channels = chans.filter((c, i) => ok.includes(uids[i]) && c.exists).map((c) => toChannel(c.data() as CubeChannelStored));
   const vids: CubeVideoStored[] = [];
   for (let i = 0; i < ok.length; i += 30) {
-    const s = await db.collection("cubeVideos").where("channelUid", "in", ok.slice(i, i + 30)).where("visibility", "==", "public").where("status", "==", "ready")
-      .orderBy("publishedAt", "desc").limit(50).get();
-    vids.push(...s.docs.map((d) => snapVideo(d)!));
+    const some = ok.slice(i, i + 30);
+    vids.push(...await orIndexless("subscriptions", async () => (await db.collection("cubeVideos").where("channelUid", "in", some).where("visibility", "==", "public").where("status", "==", "ready")
+      .orderBy("publishedAt", "desc").limit(50).get()).docs.map((d) => snapVideo(d)!), async () => (await db.collection("cubeVideos").where("channelUid", "in", some).limit(500).get()).docs
+      .map((d) => snapVideo(d)!).filter((v) => v && v.visibility === "public" && v.status === "ready").sort(byPublished).slice(0, 50)));
   }
   const latest = vids.filter((v) => listable(v, viewer)).sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt))).slice(0, 50);
   return { channels, videos: await cards(db, latest, viewer) };

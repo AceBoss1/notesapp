@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "@/components/IntentLink";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Avatar from "@/components/Avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
@@ -179,4 +180,12 @@ export function CubeSpinner({ label = "Loading…" }: { label?: string }) {
       {label}
     </div>
   );
+}
+
+// A sheet or dialog drawn at the top of NotesCube's page, not where it was opened: the top bar's blur would otherwise hold a fixed
+// sheet inside the bar (a backdrop-filter makes fixed children sit in their parent). Into .cube-root, so the dark colours still apply.
+export function CubeLayer({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => setHost(document.querySelector(".cube-root") ?? document.body), []);
+  return host ? createPortal(children, host) : null;
 }
