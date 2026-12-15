@@ -95,7 +95,22 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     }, { root, threshold: 0.6 });
     // data-away: the cover, the lock and the series' end. No episode is playing there, so the rail under the sound button hides.
     root.querySelectorAll("[data-panel],[data-away]").forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    // The scroll position as well (Adams, 15 Dec 2026: the rail didn't show on a playing episode): the section nearest the top of the
+    // view, read when the scroll settles, so the rail follows the episode even where the observer above never fires.
+    let frame = 0;
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        let best: HTMLElement | null = null;
+        let gap = Infinity;
+        root.querySelectorAll<HTMLElement>("[data-panel],[data-away]").forEach((el) => { const d = Math.abs(el.offsetTop - root.scrollTop); if (d < gap) { gap = d; best = el; } });
+        const el = best as HTMLElement | null;
+        if (el) setCurrent(el.dataset.away !== undefined ? -1 : Number(el.dataset.panel));
+      });
+    };
+    root.addEventListener("scroll", settle, { passive: true });
+    settle();
+    return () => { io.disconnect(); root.removeEventListener("scroll", settle); cancelAnimationFrame(frame); };
   }, [w]);
   // Auto unlock (Adams, 15 Dec 2026: "auto unlock 🔓 toggle on and off"). Off until the viewer turns it on, kept on this device. When on,
   // reaching the locked episode opens it without asking each time: paid for from NotesApp Credit (Bonus Credits first) at the episode

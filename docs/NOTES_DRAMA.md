@@ -375,6 +375,13 @@ Each episode can carry `cover` (an https address), `coverMine` (our own R2 file)
 - While an episode's scene, video or end is in view, one rail sits under Listen On/Off (`DramaReactionBar rail`): 💬 Comment and React (❤️ is the first choice in its picker) on the first row, Auto unlock and Share on the second. It is for the episode in view and replaced the bar on each scene. The cover keeps its own bar; the cover, the lock and the series' end are `data-away`, so the rail hides there.
 - Auto unlock is off until the viewer turns it on (signed in, while an episode is still locked); turning it on asks once and says what it does. It is kept per device (`localStorage` `notesdrama-auto-unlock`). With it on, when the lock comes into view (or Listen mode finishes the last open panel, which then scrolls to the lock and keeps listening), the episode unlocks without the usual question: paid at the episode price from NotesApp Credit (Bonus Credits first) when paying is open (`paidLive`), otherwise its next ad starts. Each episode and each ad is tried once per visit, so a refusal (say, too little Credit) shows its message and doesn't repeat. A season lock or a sign-in lock is never skipped.
 
+### When the rail shows (15 Dec 2026)
+
+Adams saw no rail on a playing, published episode. The rail now shows on every scene of a published drama as soon as it's in view: the
+player reads the episode in view from the scroll position as well as from the visibility observer, and the rail no longer waits for the
+reaction counts. Those are tried three times (now, after 2 and after 6 seconds); until they come, Comment and React say they're loading,
+and if all three fail they say so. Share and auto unlock work either way.
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
