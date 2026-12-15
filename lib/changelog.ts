@@ -20,6 +20,7 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube playlists: press Save under a video to put it in Watch later or a playlist of your own, or make a new playlist there. Only you can see your playlists, and you can rename or delete them." },
       { kind: "added", text: "NotesCube: a More button at the end of the tabs on Home, with your NotesCube places, kinds of video to explore, and the rest of #NotesApp such as Notes Arcade, NotesDrama and Notes Live. The side menu has More from #NotesApp too." },
       { kind: "added", text: "NotesCube History: Pause history, so what you watch isn't added until you turn it back on." },
+      { kind: "fixed", text: "NotesCube: your channel, Studio, the feeds, search and the watch page open again instead of showing a \"query requires an index\" error, and a page that can't load now shows a plain message instead of technical details." },
     ],
   },
   {

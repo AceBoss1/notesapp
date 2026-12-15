@@ -8,7 +8,8 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { NextRequest } from "next/server";
 import { setContentCheckDeps } from "../../lib/content-checks-server";
-import { lagosDay, viewerOf, type CubeVideoStored } from "../../lib/cube/core-server";
+import { byPublished, lagosDay, orIndexless, viewerOf, type CubeVideoStored } from "../../lib/cube/core-server";
+import { friendlyMessage, isMissingIndex } from "../../lib/api-errors";
 import { searchTerms, youngOwner, type CubeViewer } from "../../lib/cube/rules";
 import { finishAudioUpload, publishVideo, refreshVideo, removeVideo, saveChannel, saveVideo, startAudioUpload, startUpload, studio, type CubeDeps } from "../../lib/cube/studio-server";
 import { feed, search } from "../../lib/cube/feed-server";
@@ -418,6 +419,19 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await db.doc("cubeVideos/unl1").update({ visibility: "private" });
   assert.deepEqual((await library(db, V.bob, "watch-later")).videos, []);
   await assert.rejects(library(db, V.bob, "everything"), (e: Error & { status?: number }) => e.status === 400);
+
+  // ── 8a. A Firestore index not deployed yet (Adams, 15 Dec 2026: "9 FAILED_PRECONDITION: The query requires an index" on his channel) ──
+  {
+    const noIndex = Object.assign(new Error("9 FAILED_PRECONDITION: The query requires an index. You can create it here: https://console.firebase.google.com/v1/r/project/x/firestore/indexes?create_composite=abc"), { code: 9 });
+    assert.ok(isMissingIndex(noIndex) && !isMissingIndex(new Error("7 PERMISSION_DENIED")), "a missing index is told apart");
+    assert.equal(await orIndexless("t", async () => { throw noIndex; }, async () => "read without it"), "read without it");
+    assert.equal(await orIndexless("t", async () => "indexed", async () => "no"), "indexed");
+    await assert.rejects(orIndexless("t", async () => { throw new Error("boom"); }, async () => "no"), /boom/, "any other error is thrown as it was");
+    const f = friendlyMessage(noIndex, "/api/cube/channels/x");
+    assert.equal(f.status, 503);
+    assert.ok(!/console\.firebase|FAILED_PRECONDITION|index/i.test(f.message), "members never see the raw error or the console link");
+    assert.deepEqual([{ publishedAt: "a", id: "1" }, { publishedAt: "b", id: "1" }, { publishedAt: "b", id: "2" }].sort(byPublished).map((x) => x.publishedAt + x.id), ["b2", "b1", "a1"]);
+  }
 
   // ── 8b. Playlists (Adams, 15 Dec 2026): my own, private, newest video first ──
   const plA = (await createPlaylist(db, V.bob, { title: "  Sunday   sermons " }, now)).playlist;
