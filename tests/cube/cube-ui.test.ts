@@ -12,6 +12,7 @@ import { FAN_ACTIONS } from "../../lib/fans";
 import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
 import { mainSiteUrl } from "../../lib/host";
 import { existsSync, readFileSync } from "node:fs";
+import robots from "../../app/robots";
 
 let checks = 0;
 const ok = (name: string, fn: () => void) => { fn(); checks++; console.log(`  ok  ${name}`); };
@@ -205,6 +206,42 @@ ok("processing: Stream's percentage, and about how long is left once there is a 
   assert.match(readFileSync(new URL("../../components/cube/CubeStudio.tsx", import.meta.url), "utf8"), /`Processing \$\{Math\.min\(100, Math\.floor\(v\.processingPct\)\)\}%`/);
   const server = readFileSync(new URL("../../lib/cube/studio-server.ts", import.meta.url), "utf8");
   assert.match(server, /processingPct: pct/);
+});
+
+ok("pages: served from cache except live (Adams, 15 Dec 2026), reading the address in the browser", () => {
+  const page = (p: string) => readFileSync(new URL(`../../app/(cube)/cube/${p}`, import.meta.url), "utf8");
+  const cached = ["page.tsx", "library/page.tsx", "search/page.tsx", "subscriptions/page.tsx", "studio/page.tsx", "studio/upload/page.tsx",
+    "studio/analytics/page.tsx", "studio/videos/[id]/page.tsx", "channel/[username]/page.tsx", "watch/[id]/page.tsx"];
+  for (const p of cached) {
+    const src = page(p);
+    // Reading the address or the request's headers on the server builds the page again on every visit (a Vercel function call).
+    assert.doesNotMatch(src, /searchParams|next\/headers|cookies\(|force-dynamic/, p);
+    if (/useSearchParams|FromAddress/.test(src)) assert.match(src, /<Suspense fallback=/, `${p} needs a Suspense boundary`);
+    if (p.includes("[")) assert.match(src, /export function generateStaticParams\(\) \{\s*return \[\];/, `${p} is built on its first visit`);
+  }
+  assert.match(page("watch/[id]/page.tsx"), /export const revalidate = 300;/);
+  assert.match(page("channel/[username]/page.tsx"), /export const revalidate = 300;/);
+  // The live pages are left as they were.
+  assert.doesNotMatch(page("live/[id]/page.tsx"), /generateStaticParams|FromAddress/);
+  const fetcher = readFileSync(new URL("../../lib/cube/page-fetch.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(fetcher, /next\/headers/);
+  assert.match(fetcher, /\$\{SITE_URL\}\$\{path\}/);
+  const from = readFileSync(new URL("../../components/cube/FromAddress.tsx", import.meta.url), "utf8");
+  assert.match(from, /^"use client";/);
+  for (const name of ["tab", "category", "list", "q", "video", "t"]) assert.match(from, new RegExp(`get\\("${name}"\\)`), name);
+});
+
+ok("robots.txt: meta-webindexer kept off the whole site, link previews and other bots as before (Adams, 15 Dec 2026)", () => {
+  const r = robots();
+  const groups = Array.isArray(r.rules) ? r.rules : [r.rules];
+  const meta = groups.find((g) => g.userAgent === "meta-webindexer");
+  assert.ok(meta, "a group for meta-webindexer");
+  assert.equal(meta!.disallow, "/");
+  assert.equal(meta!.allow, undefined);
+  const all = groups.find((g) => g.userAgent === "*");
+  assert.ok(all && ([] as string[]).concat(all.allow ?? []).includes("/"), "everyone else may still read the pages");
+  assert.deepEqual(([] as string[]).concat(all!.disallow ?? []), ["/admin", "/api/"]);
+  assert.ok(!groups.some((g) => ([] as string[]).concat(g.userAgent ?? []).some((u) => /facebookexternalhit|whatsapp|twitterbot|telegrambot/i.test(u))), "no preview bot is named");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);
