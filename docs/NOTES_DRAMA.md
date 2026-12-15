@@ -129,7 +129,7 @@ The counts live in `dramaStats/{seriesId}`. They are updated as people watch, un
 
 "Both notescube and notesdrama should have saved that favorites and stores in my saved on both the app and notesapp."
 
-- **＋ My list** on a published series (not your own) keeps it: `POST /api/drama { action: "mylist", id, add }` → `setInList`. Signed out, the button opens sign-in.
+- **＋ My list** on a published series (your own too, since 15 Dec 2026), or the **Save** bookmark on the player's rail under Share, keeps it: `POST /api/drama { action: "mylist", id, add }` → `setInList`. Signed out, the button opens sign-in.
 - The list is `dramaList/{uid}_{seriesId}` (server only), up to 200 series. `GET /api/drama?id=` says `inList` for a signed-in viewer.
 - `GET /api/drama?list=1` → `myList`: each series with when it was added and how far the member got (from `dramaProgress`). A series unpublished since is left out until it is back.
 - `components/drama/DramaMyList.tsx` shows it two ways:
