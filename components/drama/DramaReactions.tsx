@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { User } from "firebase/auth";
 import Link from "@/components/IntentLink";
 import LinkedText from "@/components/LinkedText";
@@ -52,7 +52,12 @@ const shareUrl = (ep: number) => {
 };
 const empty = (ep: number): DramaTarget => ({ ep, counts: {}, total: 0, commentsCount: 0, mine: null });
 
-export default function DramaReactionBar({ rx, seriesId, ep, title, className = "" }: { rx: DramaRx; seriesId: string; ep: number; title: string; className?: string }) {
+// rail: the player's column under the sound button while an episode plays (Adams, 15 Dec 2026: "below the volume toggle, we can have comment
+// icon, beside it reaction button. Below it; auto unlock toggle on and off and share button"). Comment and React on the first row, `extra`
+// (the auto unlock toggle) and Share on the second. ❤️ is the first choice in React's picker there.
+export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra }: {
+  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode;
+}) {
   const [picker, setPicker] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [note, setNote] = useState("");
@@ -75,6 +80,44 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
   };
   const top = DRAMA_REACTIONS.filter((e) => e !== "❤️" && (t.counts[e] ?? 0) > 0).sort((a, b) => (t.counts[b] ?? 0) - (t.counts[a] ?? 0)).slice(0, 3);
   const pill = "flex items-center gap-1.5 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/15";
+  const reacted = t.total; // in the rail ❤️ counts with the other reactions
+  const picker_ = picker && (
+    <div role="menu" aria-label="Reactions" className={`absolute z-20 flex gap-1 rounded-full border border-white/15 bg-[#120808]/95 p-1.5 shadow-xl ${rail ? "right-0 top-full mt-2" : "bottom-full left-0 mb-2"}`}>
+      {DRAMA_REACTIONS.map((e) => (
+        <button key={e} type="button" role="menuitemradio" aria-checked={t.mine === e} onClick={() => void react(e)}
+          className={`grid h-10 w-10 place-items-center rounded-full text-2xl transition hover:scale-110 ${t.mine === e ? "bg-[#d8b45a]/30" : ""}`}>{e}</button>
+      ))}
+    </div>
+  );
+  const notes = <>
+    {note && !sheet && <p role="status" className={`mt-2 text-xs text-amber-300 ${rail ? "max-w-[9rem] text-right" : ""}`}>{note.startsWith("Sign in") ? <><Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="underline">Sign in</Link> to react or comment.</> : note}</p>}
+    {sharing && <ShareMenu shareRef={{ kind: "drama", id: ep ? `${seriesId}~${ep}` : seriesId }} url={shareUrl(ep)} title={title} onClose={() => setSharing(false)} />}
+    {sheet && <CommentsSheet seriesId={seriesId} ep={ep} title={title} refusal={s.refusal} owner={s.owner} onCount={(n) => rx.set({ ...(rx.summary?.targets.find((x) => x.ep === ep) ?? t), commentsCount: n })} onClose={() => setSheet(false)} />}
+  </>;
+
+  if (rail) {
+    const icon = "grid h-11 w-11 place-items-center rounded-full bg-black/55 text-xl text-white backdrop-blur hover:bg-white/15";
+    const cap = "mt-0.5 text-[11px] font-semibold text-white drop-shadow";
+    return (
+      <div className={`relative flex flex-col items-end ${className}`} data-reactions={ep} data-rail="" onClick={(e) => e.stopPropagation()}>
+        <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-2" role="group" aria-label={`React to episode ${ep}`}>
+          <button type="button" onClick={() => setSheet(true)} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
+            <span className={icon} aria-hidden>💬</span><span className={cap}>{t.commentsCount ? compact(t.commentsCount) : "Comment"}</span>
+          </button>
+          <button type="button" onClick={() => setPicker((p) => !p)} aria-expanded={picker} aria-label="React" className="flex flex-col items-center" data-react="pick">
+            <span className={`${icon} ${t.mine ? "ring-2 ring-[#d8b45a]/70" : ""}`} aria-hidden>{t.mine ?? (top[0] ?? "😊")}</span>
+            <span className={cap}>{reacted ? compact(reacted) : "React"}</span>
+          </button>
+          {extra ?? <span aria-hidden />}
+          <button type="button" onClick={() => setSharing(true)} aria-label={`Share episode ${ep}`} className="flex flex-col items-center" data-share-button>
+            <span className={icon} aria-hidden><ShareIcon className="h-5 w-5" /></span><span className={cap}>Share</span>
+          </button>
+        </div>
+        {picker_}
+        {notes}
+      </div>
+    );
+  }
 
   return (
     <div className={`relative ${className}`} data-reactions={ep} onClick={(e) => e.stopPropagation()}>
@@ -94,17 +137,8 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
           <ShareIcon className="h-4 w-4" />Share
         </button>
       </div>
-      {picker && (
-        <div role="menu" aria-label="Reactions" className="absolute bottom-full left-0 z-20 mb-2 flex gap-1 rounded-full border border-white/15 bg-[#120808]/95 p-1.5 shadow-xl">
-          {DRAMA_REACTIONS.map((e) => (
-            <button key={e} type="button" role="menuitemradio" aria-checked={t.mine === e} onClick={() => void react(e)}
-              className={`grid h-10 w-10 place-items-center rounded-full text-2xl transition hover:scale-110 ${t.mine === e ? "bg-[#d8b45a]/30" : ""}`}>{e}</button>
-          ))}
-        </div>
-      )}
-      {note && !sheet && <p role="status" className="mt-2 text-xs text-amber-300">{note.startsWith("Sign in") ? <><Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="underline">Sign in</Link> to react or comment.</> : note}</p>}
-      {sharing && <ShareMenu shareRef={{ kind: "drama", id: ep ? `${seriesId}~${ep}` : seriesId }} url={shareUrl(ep)} title={title} onClose={() => setSharing(false)} />}
-      {sheet && <CommentsSheet seriesId={seriesId} ep={ep} title={title} refusal={s.refusal} owner={s.owner} onCount={(n) => rx.set({ ...(rx.summary?.targets.find((x) => x.ep === ep) ?? t), commentsCount: n })} onClose={() => setSheet(false)} />}
+      {picker_}
+      {notes}
     </div>
   );
 }
