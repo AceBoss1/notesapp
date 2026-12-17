@@ -173,7 +173,7 @@ async function send(from: string, to: string, giftId: string, extra: Partial<Non
   // A channel gift (no video): the site's gift, a bell that opens the channel, nothing on any video, and counted on Analytics' Gifts
   // received (Adams, 17 Dec 2026: "gifts given on NotesCube is yet to show on analytics").
   const received = async (uid: string) => Object.values(((await db.doc(`cubeStats/${uid}`).get()).data()?.days ?? {}) as Record<string, { gifts?: number; giftKobo?: number }>)
-    .reduce((a, d) => ({ gifts: a.gifts + Number(d.gifts ?? 0), kobo: a.kobo + Number(d.giftKobo ?? 0) }), { gifts: 0, kobo: 0 });
+    .reduce<{ gifts: number; kobo: number }>((a, d) => ({ gifts: a.gifts + Number(d.gifts ?? 0), kobo: a.kobo + Number(d.giftKobo ?? 0) }), { gifts: 0, kobo: 0 });
   const beforeChannel = await received("alice");
   await send("bob", "alice", "jollof", { context: "cube" });
   const afterChannel = await received("alice");
