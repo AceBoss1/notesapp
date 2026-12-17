@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.247.1",
+    bump: "patch",
+    date: "2026-12-17",
+    changes: [
+      { kind: "changed", text: "Home and About: the With thanks block now thanks Cloudflare for Startups for US$100,000 in credits, shows our NKENNEAi Hackathon Special Recognition, and says we've applied to the .tech No Excuses Fund (decision due 15 January 2027)." },
+      { kind: "changed", text: "Partners strip: Cloudflare now reads Storage, video and calls, as part of its startup programme." },
+    ],
+  },
+  {
     version: "v0.247.0",
     bump: "minor",
     date: "2026-12-17",
