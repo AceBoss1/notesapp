@@ -11,6 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.246.0",
+    bump: "minor",
+    date: "2026-12-17",
+    changes: [
+      { kind: "added", text: "NotesDrama: a tab bar along the bottom with Home, Discover, Create, Library and Me." },
+      { kind: "changed", text: "NotesDrama home: search, and tabs for For you, Top charts, New, Categories and Made with Nana. For you opens with the week's most-watched dramas as big slides, then Continue watching, the Top 3 this week, Popular this month and New releases. A small bar at the bottom picks up the last drama you were watching." },
+      { kind: "added", text: "NotesDrama Top charts: the most-played dramas today, this week, this month and of all time." },
+      { kind: "added", text: "NotesDrama Discover: swipe through dramas one a screen, save or share them, and start any from episode 1." },
+      { kind: "added", text: "NotesDrama Library: your Saved dramas and your History, with how far you got and a search." },
+      { kind: "added", text: "NotesDrama Me: your NotesApp Credit with Top up, your shelves and invites, and settings for reading speed, sound, captions, playing the next episode and the language you see first." },
+      { kind: "added", text: "NotesDrama player: a Details sheet with Episodes, Synopsis and More like this, and a ⋮ menu for reading speed, captions, playing the next episode, sharing and reporting a problem." },
+      { kind: "added", text: "NotesDrama studio: add up to 6 tags to a series. They show on its Synopsis and help people find it." },
+      { kind: "added", text: "NotesDrama: your NotesApp Credit shows at the top when you're signed in, and opens your wallet." },
+    ],
+  },
+  {
     version: "v0.245.1",
     bump: "patch",
     date: "2026-12-15",
