@@ -1,0 +1,143 @@
+// Every #NotesApp brand (Adams, 17 Dec 2026: "Update brand page with all our brands including logo pages, also add the brands to our emoji
+// packs"). /brand lists them, each has its own logo page at /brand/<slug> (app/(main)/brand/[slug]/page.tsx), each is an emoji in the
+// "Our brands" pack (lib/emoji-packs.ts), and scripts/brand-pack.mjs puts their marks in the logo pack. To add a brand: add it here
+// with its files under public/, a 96 px emoji picture in public/images/emoji/brands/, then run the logo pack script.
+
+export type BrandMark = {
+  file: string; // served path under public/
+  label: string; // "Icon", "Wordmark"…
+  use: string; // where it goes
+  width: number;
+  height: number;
+  dark?: boolean; // shown on a dark panel (the art has a black or night background, or light lettering)
+  pack?: string; // its path inside the logo pack zip; left out of the pack when missing
+};
+export type BrandColour = { name: string; hex: string };
+
+export type Brand = {
+  slug: string;
+  name: string;
+  kind: string; // the small line over the name: "The platform", "Short dramas"…
+  tagline: string;
+  about: string;
+  href: string; // where the brand lives
+  where: string; // that address written out
+  marks: BrandMark[];
+  glyph?: string; // a brand whose mark is an emoji (ClockIt-Na's 👌), drawn large in place of a picture
+  colours: BrandColour[];
+  emoji: { code: string; label: string; src?: string; glyph?: string };
+  notes: string[];
+};
+
+export const BRANDS: Brand[] = [
+  {
+    slug: "notesapp", name: "NotesApp", kind: "The platform", tagline: "Where Africa publishes, books and gets paid.",
+    about: "The red “na” monogram reads as a notepad tab. The icon goes on app tiles, favicons and avatars; the full wordmark goes where the name needs to be read. Notes Life, Notes Market and Notes Jobs use the NotesApp marks.",
+    href: "/", where: "notesapp.name.ng · naapp.tech",
+    marks: [
+      { file: "/images/brand/notesapp-icon.webp", label: "Icon", use: "Favicons, app tiles, avatars, anywhere space is tight.", width: 891, height: 891, pack: "notesapp/notesapp-icon.webp" },
+      { file: "/images/brand/notesapp-logo-full.webp", label: "Full wordmark", use: "Headers, decks and anywhere the name needs to be read.", width: 800, height: 533, pack: "notesapp/notesapp-logo-full.webp" },
+      { file: "/images/brand/notesapp-icon-alt.webp", label: "Alternate icon", use: "A second cut of the icon for small sizes.", width: 800, height: 800, pack: "notesapp/notesapp-icon-alt.webp" },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Crimson Bright", hex: "#A6093D" }, { name: "Ink", hex: "#1A1210" }, { name: "Paper", hex: "#FBF6F2" }],
+    emoji: { code: ":x-notesapp:", label: "NotesApp", src: "/images/emoji/na.png" },
+    notes: ["naapp.tech is NotesApp's second address: the same brand and the same marks.", "Seasonal and festival versions of the icon are on the main brand page."],
+  },
+  {
+    slug: "notescube", name: "NotesCube", kind: "Video", tagline: "Premium, private by design, African tech.",
+    about: "NotesCube is NotesApp's video platform: channels, uploads, lives and playlists. Its mark is the maroon play cube on a patterned black field, with gold lettering.",
+    href: "/cube", where: "notesapp.name.ng/cube · naapp.tech/cube",
+    marks: [
+      { file: "/images/brand/notescube-icon-512.png", label: "Icon", use: "App icon, favicon and channel avatar.", width: 512, height: 512, pack: "notescube/notescube-icon-512.png" },
+      { file: "/images/brand/notescube-logo.webp", label: "Lockup", use: "Splash screens, banners and decks.", width: 1280, height: 853, dark: true, pack: "notescube/notescube-lockup.webp" },
+      { file: "/images/brand/notescube-wordmark.png", label: "Wordmark", use: "The top bar and anywhere the name sits on a line.", width: 882, height: 160, dark: true, pack: "notescube/notescube-wordmark.png" },
+    ],
+    colours: [{ name: "Black", hex: "#0B0B0B" }, { name: "Maroon", hex: "#7A0328" }, { name: "Maroon Bright", hex: "#9B1035" }, { name: "Gold", hex: "#D4A64A" }],
+    emoji: { code: ":x-notescube:", label: "NotesCube", src: "/images/emoji/brands/notescube.png" },
+    notes: ["The LIVE badge is maroon, never red."],
+  },
+  {
+    slug: "notesdrama", name: "NotesDrama", kind: "Short dramas", tagline: "Premium, addictive short series.",
+    about: "NotesDrama is NotesApp's app for short drama series, told in episodes. Its mark is the play mark in a maroon frame over a gold pattern.",
+    href: "/drama", where: "notesapp.name.ng/drama",
+    marks: [
+      { file: "/drama/icon-512.png", label: "Icon", use: "App icon and favicon.", width: 512, height: 512, pack: "notesdrama/notesdrama-icon-512.png" },
+      { file: "/drama/lockup.webp", label: "Lockup", use: "Splash screens, posters and decks.", width: 880, height: 790, dark: true, pack: "notesdrama/notesdrama-lockup.webp" },
+      { file: "/drama/wordmark.png", label: "Wordmark", use: "Headers and title cards.", width: 794, height: 113, pack: "notesdrama/notesdrama-wordmark.png" },
+    ],
+    colours: [{ name: "Night", hex: "#120808" }, { name: "Maroon", hex: "#9B1B1B" }, { name: "Gold", hex: "#D8B45A" }, { name: "Pale gold", hex: "#E8CF8A" }],
+    emoji: { code: ":x-notesdrama:", label: "NotesDrama", src: "/images/emoji/brands/notesdrama.png" },
+    notes: ["Season covers belong to each show, not to the NotesDrama brand."],
+  },
+  {
+    slug: "clockit-na", name: "ClockIt-Na", kind: "Short videos", tagline: "Short videos, full screen, one after another.",
+    about: "ClockIt-Na is the full-screen feed of short videos, with remixes, gifts and a studio. Its mark is the 👌 sign, written before the name: 👌 ClockIt-Na.",
+    href: "/clockit", where: "notesapp.name.ng/clockit",
+    marks: [], glyph: "👌",
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Ink", hex: "#1A1210" }],
+    emoji: { code: ":x-clockit-na:", label: "ClockIt-Na", glyph: "👌" },
+    notes: ["Write the name with a capital C, a capital I, a hyphen and a capital N: ClockIt-Na.", "ClockIt-Na has no picture logo yet: the 👌 sign beside the name is its mark."],
+  },
+  {
+    slug: "notes-arcade", name: "Notes Arcade", kind: "Games", tagline: "Our own games, free to play.",
+    about: "Notes Arcade is NotesApp's games app. Its mark is the “na” monogram in green. Every game in it is our own build.",
+    href: "/arcade", where: "notesapp.name.ng/arcade",
+    marks: [
+      { file: "/images/brand/arcade-icon-512.png", label: "Icon", use: "App icon, favicon and tournament cards.", width: 512, height: 512, pack: "notes-arcade/notes-arcade-icon-512.png" },
+      { file: "/images/brand/arcade-icon-maskable-512.png", label: "App icon (maskable)", use: "Home-screen icons that phones crop to a shape.", width: 512, height: 512, pack: "notes-arcade/notes-arcade-icon-maskable-512.png" },
+    ],
+    colours: [{ name: "Arcade green", hex: "#2B6A01" }, { name: "Night green", hex: "#17251F" }],
+    emoji: { code: ":x-notes-arcade:", label: "Notes Arcade", src: "/images/emoji/brands/notes-arcade.png" },
+    notes: ["The green monogram is for Notes Arcade only; everywhere else the monogram stays crimson."],
+  },
+  {
+    slug: "notes-academy", name: "Notes Academy", kind: "Courses", tagline: "Courses and certificates from African teachers.",
+    about: "Notes Academy is where members take and teach courses and earn verifiable certificates. Its logo puts the “na” monogram under a graduation cap over an open book.",
+    href: "/academy", where: "notesapp.name.ng/academy",
+    marks: [
+      { file: "/images/academy/notes-academy-logo.webp", label: "Logo", use: "Course pages, certificates and decks.", width: 1536, height: 1024, pack: "notes-academy/notes-academy-logo.webp" },
+      { file: "/images/emoji/academy.svg", label: "Line icon", use: "Small places: menus, badges, chat.", width: 96, height: 96, pack: "notes-academy/notes-academy-line-icon.svg" },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Navy", hex: "#0F2747" }],
+    emoji: { code: ":x-notes-academy:", label: "Notes Academy", src: "/images/emoji/academy.svg" },
+    notes: ["Being a teacher on Notes Academy doesn't make you a NotesApp partner."],
+  },
+  {
+    slug: "naija-exam-prep", name: "Naija Exam Prep", kind: "Exam practice", tagline: "Built for your next breakthrough.",
+    about: "A student rising out of an open book under a graduation cap, with a gold tick. The mark sits on a white rounded square; it's for Naija Exam Prep only.",
+    href: "https://prep.notesapp.name.ng", where: "prep.notesapp.name.ng · prep.naapp.tech",
+    marks: [
+      { file: "/images/exam-prep/icon-512.png", label: "Icon", use: "App icon and favicon.", width: 512, height: 512, pack: "naija-exam-prep/naija-exam-prep-512.png" },
+      { file: "/images/exam-prep/wordmark.png", label: "Wordmark", use: "Headers and printed material.", width: 1200, height: 437, pack: "naija-exam-prep/naija-exam-prep-wordmark.png" },
+    ],
+    colours: [{ name: "Navy", hex: "#0F2747" }, { name: "Green", hex: "#1E8E5A" }, { name: "Gold", hex: "#C9A227" }, { name: "White", hex: "#FFFFFF" }],
+    emoji: { code: ":x-naija-exam-prep:", label: "Naija Exam Prep", src: "/images/emoji/brands/naija-exam-prep.png" },
+    notes: [],
+  },
+  {
+    slug: "nana-ai", name: "Nana AI", kind: "AI helper", tagline: "The #NotesApp helper.",
+    about: "Nana is NotesApp's AI helper, in help, chat, the games and Nana Studio's portraits. The Nana avatar is a friendly robot in crimson and white, wearing the “na” monogram.",
+    href: "/nana", where: "notesapp.name.ng/nana",
+    marks: [
+      { file: "/images/nana/nana.webp", label: "Nana avatar", use: "Help pages, chat and anywhere Nana speaks.", width: 512, height: 512, pack: "nana-ai/nana-avatar.webp" },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "White", hex: "#FFFFFF" }, { name: "Ink", hex: "#1A1210" }],
+    emoji: { code: ":x-nana:", label: "Nana AI", src: "/images/emoji/brands/nana.png" },
+    notes: ["Write it as Nana or Nana AI."],
+  },
+  {
+    slug: "anya", name: "Anya", kind: "Smart glasses", tagline: "Anya Display, Anya Nana and Anya Audio.",
+    about: "Anya is our range of smart glasses. It has no logo of its own yet: write the name in the same type as the words around it, and use the product photos from the Anya page.",
+    href: "/anya", where: "notesapp.name.ng/anya",
+    marks: [
+      { file: "/anya/anya-display-hero.webp", label: "Anya Display", use: "Product photo.", width: 1672, height: 941 },
+      { file: "/anya/anya-nana-hero.webp", label: "Anya Nana", use: "Product photo.", width: 1672, height: 941 },
+      { file: "/anya/anya-audio-hero.webp", label: "Anya Audio", use: "Product photo.", width: 1672, height: 941 },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Ink", hex: "#1A1210" }],
+    emoji: { code: ":x-anya:", label: "Anya", glyph: "👓" },
+    notes: ["Product photos aren't logos: don't crop them into an icon."],
+  },
+];
+
+export const brandBySlug = (slug: string) => BRANDS.find((b) => b.slug === slug);

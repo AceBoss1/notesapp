@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.250.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
     version: "v0.249.0",
     bump: "minor",
     date: "2026-12-17",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "Brand page: every NotesApp brand in one place (NotesApp, NotesCube, NotesDrama, ClockIt-Na, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and Anya), each with its own logo page showing its logos, colours and emoji." },
+      { kind: "changed", text: "The logo pack now has every brand's logos, one folder per brand." },
+      { kind: "added", text: "Our brands emoji pack, free for everyone: each brand's mark to send in messages or react with, like :x-notescube: or :x-notesdrama:." },
     ],
   },
   {
