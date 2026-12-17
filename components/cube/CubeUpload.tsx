@@ -42,11 +42,11 @@ export default function CubeUpload() {
   const coverInput = useRef<HTMLInputElement>(null);
   const cancel = useRef<(() => void) | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { data } = useStudio((d) => !!videoId && !d.videos.some((v) => v.id === videoId && (v.status === "ready" || v.status === "failed" || v.status === "removed")), 5000);
+  const { data } = useStudio((d) => !!videoId && !d.videos.some((v) => v.id === videoId && (v.status === "ready" || v.status === "failed" || v.status === "removed")), 5000, `${videoId ?? ""}|${stage}`);
   const video: CubeVideoDoc | null = (videoId && data?.videos.find((v) => v.id === videoId)) || null;
   // Once the file is up, this bar carries on as Stream's own processing percentage (Adams, 15 Dec 2026: "% processed still not
   // showing"): it used to stop at a full bar with "Stream is processing your video…", and the percentage was only in the details below.
-  const processing = stage === "uploaded" && !audio && video?.status !== "ready" ? processingProgress(video ?? { processingState: "queued" }) : null;
+  const processing = stage === "uploaded" && !audio && video?.status !== "ready" ? processingProgress(video) : null;
   const barPct = stage === "starting" ? 2 : processing ? (processing.pct ?? 0) : pct;
 
   useEffect(() => {
