@@ -19,7 +19,7 @@ export const PARTNERS: { name: string; what: string; logo?: string; wordmark?: b
   { name: "Whogohost (go54)", what: "Domain partner · gold partnership", logo: "/images/partners/whogohost-gold-partner.png" },
   { name: "Paystack", what: "Payments in Naira", logo: "/images/partners/paystack.png" },
   { name: "Paylony", what: "Bank payouts", logo: "/images/partners/paylony.png" },
-  { name: "Cloudflare", what: "Storage and video", logo: "/images/partners/cloudflare.svg" },
+  { name: "Cloudflare", what: "Storage, video and calls · startup programme", logo: "/images/partners/cloudflare.svg" },
   { name: "Google Firebase", what: "Accounts and data", logo: "/images/partners/firebase.svg" },
   { name: "Vercel", what: "Hosting", logo: "/images/partners/vercel.svg" },
   { name: "Resend", what: "Email", logo: "/images/partners/resend.svg" },
