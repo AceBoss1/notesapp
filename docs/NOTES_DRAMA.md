@@ -386,6 +386,9 @@ The real reason it stayed hidden after that: the rail's box had both "absolute" 
 writes .relative after .absolute, so the rail was laid out under the whole player, off the screen. The episode bars before it had the
 same fault. A bar now takes "relative" only when the caller doesn't place it (lib/drama-reactions.ts barPosition).
 
+On the creator's own draft the rail shows too (`draft` on DramaReactionBar): Comment, React and Share each say to publish first, since
+nobody else can see a draft.
+
 ## Home, Discover, Library and Me (Adams, 17 Dec 2026: sample looks for NotesDrama)
 
 Adams sent screenshots of another short-drama app as sample looks. We took the layouts and features only: no names, logos, artwork or

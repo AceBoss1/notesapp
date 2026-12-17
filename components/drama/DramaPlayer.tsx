@@ -459,10 +459,11 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
       {/* Sound sits under the close button and says which way it is (Adams, 15 Dec 2026: "Listen On 🔊 And Listen Off 🔇 Should be below the X close button"). */}
       {panels.length > 0 && <button type="button" onClick={toggleSound} aria-pressed={listening} aria-label={listening ? "Listen on: tap to stop voices" : "Listen off: tap to listen with voices"} data-listen-button
         className={`absolute right-3 top-14 z-10 grid h-9 place-items-center whitespace-nowrap rounded-full px-3 text-sm font-semibold ${listening ? "bg-[#d8b45a] text-black" : "bg-black/60 text-white"}`}>{listening ? "Listen On 🔊" : "Listen Off 🔇"}</button>}
-      {/* Under the sound button while an episode plays (Adams, 15 Dec 2026): comment and react, then auto unlock and share. One rail for the
+      {/* Under the sound button while an episode plays (Adams, 15 Dec 2026): comment and react, then auto unlock and share. On the creator's
+          own draft too, where each button says to publish first (Adams saw none on his draft and took them to be missing). One rail for the
           episode in view, on every scene, its video and its end (it replaced the bar on each scene). */}
-      {series.status === "published" && panels[current] && adFor === null && (
-        <DramaReactionBar rail rx={rx} seriesId={series.id} ep={panels[current].ep + 1} title={`Episode ${panels[current].ep + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-10"
+      {(series.status === "published" || mine) && panels[current] && adFor === null && (
+        <DramaReactionBar rail draft={series.status !== "published"} rx={rx} seriesId={series.id} ep={panels[current].ep + 1} title={`Episode ${panels[current].ep + 1} of ${series.title}`} className="absolute right-3 top-[6.5rem] z-10"
           extra={user && (firstLocked >= 0 || autoUnlock) ? (
             <button type="button" onClick={toggleAuto} aria-pressed={autoUnlock} aria-label={autoUnlock ? "Auto unlock on: tap to turn off" : "Auto unlock off: tap to turn on"} className="flex flex-col items-center" data-auto-unlock>
               <span aria-hidden className={`grid h-11 w-11 place-items-center rounded-full text-xl backdrop-blur ${autoUnlock ? "bg-[#d8b45a] text-black" : "bg-black/55 text-white"}`}>{autoUnlock ? "🔓" : "🔒"}</span>
