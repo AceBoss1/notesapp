@@ -1,0 +1,16 @@
+# The media-images worker: smaller pictures from the media bucket (docs/CLOUDFLARE_MOVE.md stage 1; the rules are lib/media-sizes.ts).
+# Deploy: GitHub Actions → "Deploy media images" → Run workflow (by hand only), or from this folder: npx wrangler deploy
+# It answers on the media bucket's own address. If NEXT_PUBLIC_R2_PUBLIC_URL ever moves (media.naapp.tech), change the route below.
+# Undo: Cloudflare dashboard → Workers & Pages → notesapp-media-images → Settings → Domains & Routes → remove the route (pictures go
+# straight to the bucket again, as before), or delete the worker.
+name = "notesapp-media-images"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [
+  { pattern = "media.notesapp.name.ng/*", zone_name = "notesapp.name.ng" },
+]
+
+[observability]
+enabled = true
