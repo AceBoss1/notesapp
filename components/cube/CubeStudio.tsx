@@ -18,7 +18,10 @@ export type StudioData = { channel: CubeChannel; videos: CubeVideoDoc[] };
 
 // The studio's data, re-read every few seconds while `pollWhile` says so (a video still uploading or processing), so the upload and edit
 // pages see "ready" arrive without a reload. Stops polling when the tab is hidden.
-export function useStudio(pollWhile?: (d: StudioData) => boolean, everyMs = 5000) {
+// `watch`: anything else the poll condition reads (the upload page's video id and stage). The condition is only checked when this
+// changes or new data arrives, so without it a page whose first read came before the upload never asked again (Adams, 17 Dec 2026:
+// "stays forever... doesn't even show progress in %": the upload page sat on its first read and never saw Stream's progress).
+export function useStudio(pollWhile?: (d: StudioData) => boolean, everyMs = 5000, watch?: string) {
   const { user } = useMember();
   const [data, setData] = useState<StudioData | null>(null);
   const [error, setError] = useState("");
@@ -39,7 +42,7 @@ export function useStudio(pollWhile?: (d: StudioData) => boolean, everyMs = 5000
     if (!user || !data || !cond.current?.(data)) return;
     const t = setTimeout(() => { if (document.visibilityState === "visible") load(true); else setData((d) => (d ? { ...d } : d)); }, everyMs);
     return () => clearTimeout(t);
-  }, [user, data, load, everyMs]);
+  }, [user, data, load, everyMs, watch]);
   return { user, data, setData, error, reload: () => load() };
 }
 
