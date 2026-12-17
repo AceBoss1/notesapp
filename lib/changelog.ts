@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.246.2",
+    bump: "patch",
+    date: "2026-12-17",
+    changes: [
+      { kind: "fixed", text: "NotesCube upload: after the file is sent, the page keeps checking on it, so the processing percentage and time left show and Publish unlocks when it's ready. It used to sit on \"Waiting its turn\" for good." },
+    ],
+  },
+  {
     version: "v0.246.1",
     bump: "patch",
     date: "2026-12-15",

@@ -313,4 +313,13 @@ ok("Incognito and Add a child account (Adams, 15 Dec 2026): on for one account, 
   assert.match(shell, /incognito\.on\s*\? <span[^]*name="incognito"/, "the top bar shows the Incognito mark instead of your picture");
 });
 
+ok("the upload page keeps asking about the video it just sent (Adams, 17 Dec 2026: \"stays forever\")", () => {
+  const studio = readFileSync("components/cube/CubeStudio.tsx", "utf8");
+  assert.match(studio, /export function useStudio\(pollWhile\?: \(d: StudioData\) => boolean, everyMs = 5000, watch\?: string\)/);
+  assert.match(studio, /\[user, data, load, everyMs, watch\]/, "the poll condition is checked again when the video id or stage changes");
+  const upload = readFileSync("components/cube/CubeUpload.tsx", "utf8");
+  assert.match(upload, /5000, `\$\{videoId \?\? ""\}\|\$\{stage\}`\)/, "the upload page passes its video id and stage");
+  assert.doesNotMatch(upload, /processingState: "queued" \}/, "no made-up \"waiting its turn\" before the video service has said so");
+});
+
 console.log(`NOTESCUBE UI OK (${checks} groups)`);
