@@ -1,0 +1,57 @@
+name: Deploy cron
+# The cron worker (workers/cron: the site's scheduled jobs on Cloudflare Cron Triggers; docs/CLOUDFLARE_MOVE.md stage 2). Runs by hand
+# only (Actions → Deploy cron → Run workflow): once deployed it calls the live site's jobs on a schedule, so the owner chooses when.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit) and CLOUDFLARE_ACCOUNT_ID; without them the job says so and
+# stops, green. With the repository secret CRON_SECRET (the same value as CRON_SECRET in Vercel) it also sets the worker's secret of that
+# name; without it the worker is deployed but skips the /api/cron/* jobs until the secret is set (workers/cron/README.md).
+on:
+  workflow_dispatch:
+
+concurrency: { group: deploy-cron, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      HAS_CRON_SECRET: ${{ secrets.CRON_SECRET != '' }}
+    steps:
+      - name: No Cloudflare keys yet
+        if: env.HAS_KEYS != 'true'
+        run: echo "::notice title=Cron worker not deployed::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets, then run this workflow again. Nothing was deployed."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEYS == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEYS == 'true'
+        with: { node-version: 22 }
+      - name: Type-check the worker
+        if: env.HAS_KEYS == 'true'
+        run: npx -y -p typescript@5.9.3 tsc -p workers/cron
+      - name: Deploy
+        if: env.HAS_KEYS == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/cron
+          wranglerVersion: "4.40.0"
+          command: deploy
+      # After the deploy, so the worker exists when its secret is set. wrangler-action uploads the names listed under secrets (taking
+      # their values from env) before running its command, which here only lists the worker's secret names (never their values).
+      - name: Set the worker's CRON_SECRET
+        if: env.HAS_KEYS == 'true' && env.HAS_CRON_SECRET == 'true'
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/cron
+          wranglerVersion: "4.40.0"
+          secrets: |
+            CRON_SECRET
+          command: secret list
+      - name: No CRON_SECRET yet
+        if: env.HAS_KEYS == 'true' && env.HAS_CRON_SECRET != 'true'
+        run: echo "::warning title=Cron worker has no CRON_SECRET::Deployed, but the /api/cron/* jobs are skipped until the worker has CRON_SECRET. Add the repository secret CRON_SECRET (the same value as in Vercel) and run this workflow again (workers/cron/README.md)."

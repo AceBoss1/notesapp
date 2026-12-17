@@ -38,6 +38,13 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `LINKEDIN_LOGIN_CLIENT_ID` | no | Optional: a separate LinkedIn app for Sign In with LinkedIn (product "Sign In with LinkedIn using OpenID Connect"). Unset: the publishing app (LINKEDIN_CLIENT_ID/SECRET) is used. The LinkedIn button appears when either pair is set. |
 | `LINKEDIN_LOGIN_CLIENT_SECRET` | **yes** | The secret of LINKEDIN_LOGIN_CLIENT_ID's app. |
 
+## Bot check (Turnstile)
+
+| Setting | Secret | What it does |
+|---|---|---|
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | no | Cloudflare Turnstile site key (Cloudflare → Turnstile → the widget for our domains, managed mode): the "are you a person" check on posting a comment and on job, careers, Ventures and Partner Network applications (lib/turnstile.ts). Works only together with TURNSTILE_SECRET_KEY; with either unset there is no check. Shown only on our own domains (not members' own domains). docs/CLOUDFLARE_MOVE.md, stage 2. |
+| `TURNSTILE_SECRET_KEY` | **yes** | The same Turnstile widget's secret key: the server checks each token with Cloudflare (lib/turnstile-server.ts). If Cloudflare can't be reached the request goes through and the miss is logged, so an outage never locks anyone out. |
+
 ## Storage
 
 | Setting | Secret | What it does |
@@ -115,7 +122,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 
 | Setting | Secret | What it does |
 |---|---|---|
-| `CRON_SECRET` | **yes** | Bearer secret for /api/cron/reminders. |
+| `CRON_SECRET` | **yes** | Bearer secret for /api/cron/reminders, /api/cron/agents and /api/cron/nana-jobs. The cron worker on Cloudflare (workers/cron) sends the same value: keep its Worker secret CRON_SECRET (and the GitHub secret of that name) the same as this one. |
 | `DISCORD_CHANGELOG_WEBHOOK_URL` | **yes** | Discord channel webhook (Server Settings → Integrations → Webhooks) for #announcements: each new changelog release is posted once by the cron job (lib/discord.ts). The URL is a password: keep it only here. |
 
 ## Shared store
