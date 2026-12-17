@@ -6,6 +6,7 @@ import { CubeIcon } from "./icons";
 import { CubeEmpty, CubeError, CubeSignIn } from "./ui";
 import CubePlayer from "./CubePlayer";
 import CubeVideoDetails, { detailsFrom } from "./CubeVideoDetails";
+import { StudioAiCard } from "./CubeAiSummary";
 import { useStudio } from "./CubeStudio";
 
 // Editing one NotesCube video in the studio at /cube/studio/videos/<id> (owner, 2 Dec 2026): a preview, the same details form as the
@@ -36,6 +37,7 @@ export default function CubeEditVideo({ id }: { id: string }) {
         </dl>
       </div>
       <CubeVideoDetails key={v.id} videoId={v.id} video={v} initial={detailsFrom(v)} onSaved={(nv) => { if (nv) setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) }); }} />
+      <StudioAiCard video={v} onSaved={(nv) => setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) })} />
     </div>
   );
 }

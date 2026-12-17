@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMember } from "@/lib/member-client";
 import { audioTypeOf, cubeApi, putFile, readAudioLength, readVideoLength, sendVideoToStream } from "@/lib/cube/client";
-import { CUBE_COVER_ACCEPT, CUBE_UPLOAD_ACCEPT, coverProblem, cubeHref, formatDuration, isAudioFile, processingProgress, titleFromFileName, uploadProblem } from "@/lib/cube/format";
-import { CUBE_MAX_SECONDS, type CubeVideoDoc } from "@/lib/cube/types";
+import { CUBE_COVER_ACCEPT, CUBE_DEFAULT_LIMITS, CUBE_UPLOAD_ACCEPT, coverProblem, cubeHref, formatDuration, gbText, hoursText, isAudioFile, processingProgress, titleFromFileName, uploadProblem } from "@/lib/cube/format";
+import type { CubeVideoDoc } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { CubeSignIn } from "./ui";
 import CubeVideoDetails, { detailsFrom } from "./CubeVideoDetails";
@@ -64,6 +64,8 @@ export default function CubeUpload() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [stage]);
 
+  // The member's own limits (admins change them on Admin → Content → NotesCube); the usual ones until the studio has answered.
+  const lim = data?.limits ?? CUBE_DEFAULT_LIMITS;
   if (user === null) return <CubeSignIn icon="upload" title="Upload to NotesCube">Sign in with your #NotesApp account to upload. Your account is your channel.</CubeSignIn>;
 
   async function choose(f: File | undefined) {
@@ -72,7 +74,7 @@ export default function CubeUpload() {
     const type = audioTypeOf(f), isAudio = isAudioFile(type);
     const d = isAudio ? await readAudioLength(f) : f.type.startsWith("video/") ? await readVideoLength(f) : NaN;
     setDuration(Number.isFinite(d) ? d : 0);
-    const why = uploadProblem({ type: isAudio ? type : f.type, size: f.size, durationSec: d });
+    const why = uploadProblem({ type: isAudio ? type : f.type, size: f.size, durationSec: d }, lim);
     if (why) { setProblem(why); setStage("pick"); setFile(null); return; }
     setAudio(isAudio);
     if (isAudio) { setStage("cover"); return; }
@@ -156,7 +158,7 @@ export default function CubeUpload() {
           </label>
           {problem && <p role="alert" className="mt-4 max-w-md text-[14px] text-[#f1b5c3]">{problem}</p>}
           <ul className="mt-8 space-y-1 text-[12px] text-[#7d7d7d]">
-            <li>Video: MP4, MOV, WebM or MKV · up to 30 GB · up to {CUBE_MAX_SECONDS / 3600} hours long</li>
+            <li>Video: MP4, MOV, WebM or MKV · up to {gbText(lim.maxBytes)} · up to {hoursText(lim.maxSeconds)} long</li>
             <li>Audio (podcasts, sermons, mixes): MP3, M4A, WAV, OGG or FLAC · up to 1 GB · with a cover picture</li>
             <li>Long-form only for now: Shorts are coming later.</li>
             <li>Only upload videos you made or have the rights to.</li>

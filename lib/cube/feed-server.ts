@@ -4,6 +4,8 @@ import {
   CUBE_FEED_WINDOW, CUBE_PAGE, CUBE_SEARCH_WINDOW, channelScore, isCategory, listable, offsetCursor, page, queryWords, rankHome, rankLatest, rankTrending,
   searchScore, timeCursor, type CubeViewer,
 } from "./rules";
+import { MEANING_MIN, blendSearch, nearest } from "./ai";
+import { meaningPool, queryVector, type CubeAiDeps } from "./ai-server";
 import { between, byPublished, channelFromProfile, lagosDay, orIndexless, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 
 // NotesCube's feeds and search (owner, 2 Dec 2026). A scaffold's approach, on purpose:
@@ -75,7 +77,9 @@ async function latest(db: Firestore, viewer: CubeViewer | null, category: string
 
 // Search: the longest query word with array-contains (rules.ts searchTerms), every word scored in memory over a window of
 // CUBE_SEARCH_WINDOW public videos; channels (never a young owner's, never a suspended one) come with the first page only.
-export async function search(db: Firestore, viewer: CubeViewer | null, input: { q?: unknown; cursor?: unknown }): Promise<{ videos: CubeVideoView[]; channels: CubeChannel[]; next?: string }> {
+// Smarter search (Adams, 17 Dec 2026: "Do 1 to 3"): with Workers AI set up (`ai`), videos that are about what was typed join the ones whose
+// words match (lib/cube/ai.ts blendSearch): "how to start a farm" finds a video titled "Poultry business from zero" with no word in common.
+export async function search(db: Firestore, viewer: CubeViewer | null, input: { q?: unknown; cursor?: unknown }, ai?: CubeAiDeps): Promise<{ videos: CubeVideoView[]; channels: CubeChannel[]; next?: string }> {
   const { all, key } = queryWords(input.q);
   if (!key) return { videos: [], channels: [] };
   const offset = offsetCursor(input.cursor);
@@ -83,15 +87,28 @@ export async function search(db: Firestore, viewer: CubeViewer | null, input: { 
     .where("status", "==", "ready").limit(CUBE_SEARCH_WINDOW).get()).docs.map((d) => snapVideo(d)!), async () => (await db.collection("cubeVideos")
     .where("searchTerms", "array-contains", key).limit(500).get()).docs.map((d) => snapVideo(d)!)
     .filter((v) => v.visibility === "public" && v.status === "ready").slice(0, CUBE_SEARCH_WINDOW));
-  const scored = found
+  const words = found
     .filter((v) => listable(v, viewer))
     .map((v) => ({ v, s: searchScore(v, { name: v.channelName, username: v.channelUsername }, all) }))
     .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s || (b.v.views ?? 0) - (a.v.views ?? 0) || a.v.id.localeCompare(b.v.id))
-    .map((x) => x.v);
+    .sort((a, b) => b.s - a.s || (b.v.views ?? 0) - (a.v.views ?? 0) || a.v.id.localeCompare(b.v.id));
+  const meaning = ai ? await meaningMatches(db, viewer, String(input.q ?? ""), ai).catch(() => []) : [];
+  const scored = meaning.length ? blendSearch(words, meaning) : words.map((x) => x.v);
   const p = page(scored, offset);
   const channels = offset ? [] : await searchChannels(db, viewer, input.q, all, key);
   return { videos: await cards(db, p.items, viewer), channels, ...(p.next ? { next: p.next } : {}) };
+}
+
+// The videos closest in meaning to what was typed: at most 40 of the pool, read and held to the same rules as any search result.
+async function meaningMatches(db: Firestore, viewer: CubeViewer | null, q: string, ai: CubeAiDeps): Promise<{ v: CubeVideoStored; sim: number }[]> {
+  const qv = await queryVector(q, ai);
+  if (!qv) return [];
+  const near = nearest(qv, await meaningPool(db), 40, MEANING_MIN);
+  if (!near.length) return [];
+  const docs = await db.getAll(...near.map((n) => db.doc(`cubeVideos/${n.id}`)));
+  const sim = new Map(near.map((n) => [n.id, n.sim]));
+  return docs.map((d) => snapVideo(d)).filter((v): v is CubeVideoStored => !!v && v.visibility === "public" && v.status === "ready" && listable(v, viewer))
+    .map((v) => ({ v, sim: sim.get(v.id) ?? 0 }));
 }
 
 // The channels for a search. Every member with a username has a channel (channels-server channelFor), but a cubeChannels doc is only
