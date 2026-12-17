@@ -43,7 +43,7 @@ import HandleLine from "./HandleLine";
 import { CheckIcon, PhoneIcon, PinIcon, SendIcon, TickIcon, VideoIcon } from "./icons";
 import { placeCall } from "@/components/calls/CallManager";
 import { openGroupCall, useLiveGroupCalls } from "@/components/calls/GroupCall";
-import { groupCallText, present } from "@/lib/group-calls";
+import { GROUP_RELAY_MAX, groupCallText, present } from "@/lib/group-calls";
 import { CALLS_LIVE } from "@/lib/moments-rules";
 import { OFFICIAL_PERSON, isOfficialUid } from "@/lib/official-account";
 import { callLogText } from "@/lib/calls";
@@ -502,8 +502,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
               <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: groupLive.kind, id: groupLive.id })} title={`Join the group ${groupLive.kind === "video" ? "video" : "voice"} call`}
                 className="shrink-0 rounded-full bg-[#2FA36B] px-4 py-2 font-ui text-xs font-bold text-white hover:bg-[#29925F]">📞 Join call</button>
             ) : <>
-              <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "audio" })} aria-label={`Group voice call in ${group.title}`} title="Group voice call (free, up to 6 people)" className={HEADER_BUTTON}><PhoneIcon size={22} /></button>
-              <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "video" })} aria-label={`Group video call in ${group.title}`} title="Group video call (free, up to 4 people)" className={HEADER_BUTTON}><VideoIcon size={24} /></button>
+              <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "audio" })} aria-label={`Group voice call in ${group.title}`} title={`Group voice call (free, up to ${GROUP_RELAY_MAX.audio} people)`} className={HEADER_BUTTON}><PhoneIcon size={22} /></button>
+              <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "video" })} aria-label={`Group video call in ${group.title}`} title={`Group video call (free, up to ${GROUP_RELAY_MAX.video} people)`} className={HEADER_BUTTON}><VideoIcon size={24} /></button>
             </>)}
             {group.adminUids.includes(user?.uid ?? "") && group.scope !== "team" && (
             <button type="button" onClick={() => setShowMembers(true)} title="Manage the group: members, admins, bans, who can send, picture" className="hidden shrink-0 rounded-full border border-rule px-4 py-2 font-ui text-xs font-semibold text-crimson hover:bg-paper sm:inline-flex">⚙️ Manage</button>

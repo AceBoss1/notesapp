@@ -1,6 +1,8 @@
 // Group calls (lib/group-calls.ts): who is still in a call, when it's full, who it rings, and the line it leaves in the chat.
 import assert from "node:assert/strict";
-import { GROUP_CALL_MAX, groupCallText, isFull, present, ringsFor, type GroupCallDoc } from "../../lib/group-calls";
+import {
+  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, capOf, groupCallText, isFull, joinPlan, modeOf, needsRelay, present, relayPullsFor, ringsFor, type GroupCallDoc,
+} from "../../lib/group-calls";
 
 const t0 = Date.parse("2026-10-19T10:00:00Z");
 const at = (s: number) => new Date(t0 + s * 1000).toISOString();
@@ -21,4 +23,44 @@ assert.equal(ringsFor(c, "c", t0 + 50_000), false, "stops after 45 s");
 assert.equal(ringsFor({ ...c, status: "ended" }, "c", t0 + 10_000), false);
 assert.equal(groupCallText("audio", 723, 4), "Group voice call · 12:03 · 4 people");
 assert.equal(groupCallText("video", 5, 1), "Group video call · 0:05");
+
+// Phone to phone up to 3 on video and 5 talking; one more moves the call onto the relay (owner, 17 Dec 2026). Without the relay, the old
+// mesh limits hold (6 talking, 4 on video).
+assert.deepEqual(GROUP_DIRECT_MAX, { audio: 5, video: 3 });
+assert.deepEqual(GROUP_RELAY_MAX, { audio: 30, video: 12 });
+for (const k of ["audio", "video"] as const) {
+  assert.ok(GROUP_DIRECT_MAX[k] < GROUP_CALL_MAX[k] && GROUP_CALL_MAX[k] < GROUP_RELAY_MAX[k], `${k}: direct < mesh fallback < relay`);
+}
+assert.equal(needsRelay("video", 3), false); assert.equal(needsRelay("video", 4), true);
+assert.equal(needsRelay("audio", 5), false); assert.equal(needsRelay("audio", 6), true);
+assert.equal(modeOf({}), "direct", "a call from before the relay is phone to phone");
+assert.equal(modeOf({ mode: "relay" }), "relay");
+assert.equal(capOf({ kind: "video" }), 4); assert.equal(capOf({ kind: "video" }, true), 12);
+assert.equal(capOf({ kind: "audio", mode: "relay" }), 30, "on the relay, the relay's limit even if it's not answering now");
+
+const v = { kind: "video" as const }, a = { kind: "audio" as const };
+assert.deepEqual(joinPlan(v, 2, true), { full: false, cap: 12, relay: false, switch: false }, "a 3rd on video stays phone to phone");
+assert.deepEqual(joinPlan(v, 3, true), { full: false, cap: 12, relay: true, switch: true }, "a 4th on video moves it onto the relay");
+assert.deepEqual(joinPlan(a, 4, true), { full: false, cap: 30, relay: false, switch: false }, "a 5th talking stays phone to phone");
+assert.deepEqual(joinPlan(a, 5, true), { full: false, cap: 30, relay: true, switch: true }, "a 6th talking moves it onto the relay");
+assert.deepEqual(joinPlan(v, 3, false), { full: false, cap: 4, relay: false, switch: false }, "no relay: a 4th on video still fits, phone to phone");
+assert.deepEqual(joinPlan(v, 4, false), { full: true, cap: 4, relay: false, switch: false }, "no relay: a 5th on video doesn't");
+assert.deepEqual(joinPlan(a, 5, false), { full: false, cap: 6, relay: false, switch: false });
+assert.equal(joinPlan(a, 6, false).full, true);
+assert.deepEqual(joinPlan({ ...v, mode: "relay" }, 1, true), { full: false, cap: 12, relay: true, switch: false }, "on the relay for good, even when small");
+assert.deepEqual(joinPlan({ ...v, mode: "relay" }, 1, false), { full: false, cap: 12, relay: true, switch: false });
+assert.equal(joinPlan({ ...v, mode: "relay" }, 11, true).full, false, "the 12th fits");
+assert.equal(joinPlan({ ...v, mode: "relay" }, 12, true).full, true, "the 13th doesn't");
+assert.equal(joinPlan({ ...a, mode: "relay" }, 30, true).full, true);
+assert.equal(joinPlan(v, 4, true).switch, true, "a mesh that stayed phone to phone (the relay was down) moves when it comes back");
+
+const four = { a: person(0), b: person(0), c: person(0), d: person(0) };
+assert.equal(isFull(call(four, "video"), t0, true), false, "4 on video isn't full when the relay can take it");
+assert.equal(isFull({ ...call(four, "video"), mode: "relay" }, t0), false);
+
+// Whom I receive on the relay: people in the call who are sending, not me, keyed by when they went up.
+const rc = { ...call({ a: person(50), b: person(50), c: person(50), d: person(0) }, "video"), mode: "relay" as const, relayed: { a: "t1", b: "t2", d: "t3" } };
+assert.deepEqual(relayPullsFor(rc, "a", t0 + 70_000), [{ uid: "b", key: "b@t2" }], "not me, not c (not sending yet), not d (gone)");
+assert.deepEqual(relayPullsFor({ ...rc, relayed: { a: "t1", b: "t9" } }, "a", t0 + 70_000), [{ uid: "b", key: "b@t9" }], "b reconnected: received anew");
+assert.deepEqual(relayPullsFor({ ...rc, relayed: undefined }, "a", t0 + 70_000), []);
 console.log("ALL OK");

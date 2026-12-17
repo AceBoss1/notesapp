@@ -9,12 +9,14 @@ import { CameraIcon, CrossIcon, MicIcon, SoundSheet, SpeakerIcon } from "@/compo
 import { duration, safetyCode, sdpFingerprint, type CallKind } from "@/lib/calls";
 import { micConstraints } from "@/lib/call-audio";
 import { applySink, useCallAudio } from "@/components/calls/useCallAudio";
-import { GROUP_BEAT_MS, GROUP_CALL_MAX, present, type GroupCallDoc, type GroupLink } from "@/lib/group-calls";
+import { GROUP_BEAT_MS, GROUP_RELAY_MAX, modeOf, present, relayPullsFor, type GroupCallDoc, type GroupLink } from "@/lib/group-calls";
 import { codeChanged, hasTurn, restartsPair } from "@/lib/ice-recovery";
 import { candidateSink, watchRecovery } from "@/components/calls/ice-recovery-client";
 
-// Group calls in a group chat (lib/group-calls.ts): everyone connects straight to everyone else. CallManager keeps the list of live calls
-// in my groups (for ringing, and for the Join button in the chat) and opens this screen.
+// Group calls in a group chat (lib/group-calls.ts): a small call connects everyone straight to everyone else (phone to phone); a bigger
+// one runs through the Cloudflare relay, with one connection per phone (mode "relay"). When the server moves a call onto the relay, every
+// phone here closes its direct connections and reconnects through it. CallManager keeps the list of live calls in my groups (for ringing,
+// and for the Join button in the chat) and opens this screen.
 
 export type LiveGroupCall = GroupCallDoc & { id: string };
 let live: LiveGroupCall[] = [];
@@ -31,6 +33,8 @@ export const openGroupCall = (s: GroupStart) => window.dispatchEvent(new CustomE
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
 // reconnecting: the connection to this person dropped and is being restarted (lib/ice-recovery.ts); stopRecovery ends that watch.
 type Peer = { pc: RTCPeerConnection; stream: MediaStream | null; code: string; linkId: string; reconnecting?: boolean; stopRecovery?: () => void };
+// The server's answer to a relay step (lib/group-calls-server.ts groupRelayStep).
+type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind: "audio" | "video" }[] };
 
 export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: string; onDone: () => void }) {
   const kind = start.kind;
@@ -42,14 +46,17 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
   const [camOff, setCamOff] = useState(false);
   const [secs, setSecs] = useState(0);
   const [codeFor, setCodeFor] = useState("");
+  const [onRelay, setOnRelay] = useState(false);
+  const [moved, setMoved] = useState(false); // the call moved onto the relay while I was in it
   const local = useRef<MediaStream | null>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const leaveRef = useRef<() => void>(() => {});
   const connsRef = useRef<Map<string, Peer>>(new Map());
+  const relayRef = useRef<RTCPeerConnection | null>(null);
   // Where the sound plays (earpiece on voice calls, speaker on video) and which microphone, for every person in the call: lib/call-audio.ts.
   const [micOn, setMicOn] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
-  const sound = useCallAudio({ kind, ready: micOn, stream: local, senders: () => [...connsRef.current.values()].flatMap((p) => p.pc.getSenders()), muted });
+  const sound = useCallAudio({ kind, ready: micOn, stream: local, senders: () => [...[...connsRef.current.values()].map((p) => p.pc), ...(relayRef.current ? [relayRef.current] : [])].flatMap((pc) => pc.getSenders()), muted });
 
   useEffect(() => {
     let over = false, callId = start.id ?? "", myAt = "";
@@ -58,7 +65,16 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     connsRef.current = conns;
     const unsubs: (() => void)[] = [];
     let beat: ReturnType<typeof setInterval> | undefined, tick: ReturnType<typeof setInterval> | undefined;
-    const show = () => setPeers(Object.fromEntries([...conns].map(([u, p]) => [u, { stream: p.stream, code: p.code, reconnecting: p.reconnecting }])));
+    // On the relay: my one connection to Cloudflare, whether my microphone (and camera) went up, and what I receive (by the mid Cloudflare
+    // gave each track). There's no safety code on the relay: the call is encrypted on the way, but the relay is in the middle.
+    let relayMode = false, rpc: RTCPeerConnection | null = null, fresh = true, pushed = false;
+    const relayStreams = new Map<string, MediaStream>();
+    const midToUid = new Map<string, string>();
+    const pulled = new Map<string, { uid: string; mids: string[] }>(); // "uid@when they went up" → the tracks I receive from them
+    const show = () => setPeers({
+      ...Object.fromEntries([...conns].map(([u, p]) => [u, { stream: p.stream, code: p.code, reconnecting: p.reconnecting }])),
+      ...Object.fromEntries([...relayStreams].map(([u, st]) => [u, { stream: st, code: "" }])),
+    });
 
     const drop = (uid: string) => { const p = conns.get(uid); if (!p) return; p.stopRecovery?.(); p.pc.close(); conns.delete(uid); show(); };
     const finish = (message = "") => {
@@ -66,6 +82,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       over = true;
       unsubs.forEach((u) => u()); clearInterval(beat); clearInterval(tick);
       conns.forEach((p) => { p.stopRecovery?.(); p.pc.close(); }); conns.clear();
+      rpc?.close(); rpc = null; relayRef.current = null;
       local.current?.getTracks().forEach((t) => t.stop());
       setNote(message || "You left the call.");
       setTimeout(onDone, message ? 1800 : 300);
@@ -77,6 +94,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     // drop is recovered (lib/ice-recovery.ts): of the two, the smaller uid restarts ICE through the link, the other answers; the relay is
     // forced only when direct restarts fail; the connection goes only when nothing works (under 30 seconds).
     const connect = async (uid: string, link?: { id: string; data: GroupLink }) => {
+      if (relayMode) return; // the call moved onto the relay: no more direct connections
       drop(uid);
       const pc = new RTCPeerConnection({ iceServers: ice });
       const peer: Peer = { pc, stream: null, code: "", linkId: link?.id ?? "" };
@@ -136,6 +154,81 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       }
     };
 
+    // ── The relay ──
+    // Steps with Cloudflare one at a time (each SDP exchange must finish before the next), through our server, as in audio rooms.
+    let queue: Promise<unknown> = Promise.resolve();
+    const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
+    const relay = async (body: Record<string, unknown>): Promise<RelayRes> => {
+      const r = await api<RelayRes>("/api/calls/group", { body: { action: "relay", id: callId, ...body, ...(fresh ? { fresh: true } : {}) } });
+      fresh = false; // the server opened my session: later steps use it
+      return r;
+    };
+    const relayPc = () => {
+      if (rpc) return rpc;
+      const pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: "max-bundle" });
+      pc.ontrack = (e) => {
+        const uid = e.transceiver?.mid ? midToUid.get(e.transceiver.mid) : undefined;
+        if (!uid) return;
+        // One stream per person (their sound, and their camera on a video call), made anew so their tile picks up the new track.
+        const old = relayStreams.get(uid);
+        relayStreams.set(uid, new MediaStream([...(old?.getTracks() ?? []).filter((t) => t.kind !== e.track.kind), e.track]));
+        show();
+      };
+      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" && !over) setNote("Lost the connection to the call's relay. Leave and join again."); };
+      rpc = pc; relayRef.current = pc;
+      return pc;
+    };
+    // My microphone (and camera, on a video call) go up once.
+    const startPush = () => serial(async () => {
+      const mic = local.current?.getAudioTracks()[0];
+      if (pushed || over || !mic) return;
+      const pc = relayPc();
+      const ta = pc.addTransceiver(mic, { direction: "sendonly" });
+      const cam = kind === "video" ? local.current?.getVideoTracks()[0] : undefined;
+      const tv = cam ? pc.addTransceiver(cam, { direction: "sendonly" }) : null;
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const r = await relay({ op: "push", offer: { type: offer.type, sdp: offer.sdp ?? "" }, audioMid: ta.mid, ...(tv ? { videoMid: tv.mid } : {}) });
+      if (r.answer) await pc.setRemoteDescription(r.answer);
+      pushed = true;
+    });
+    // Cloudflare's offer after a pull: answered on the same connection.
+    const takeOffer = async (res: RelayRes) => {
+      if (!res.offer) return;
+      const pc = relayPc();
+      await pc.setRemoteDescription(res.offer);
+      const a = await pc.createAnswer();
+      await pc.setLocalDescription(a);
+      if (res.renegotiate) await relay({ op: "answer", answer: { type: a.type, sdp: a.sdp ?? "" } });
+    };
+    // Receive everyone else in the call who is sending (lib/group-calls.ts relayPullsFor); let go of anyone who left.
+    const relaySync = (c: GroupCallDoc) => serial(async () => {
+      if (over || !relayMode) return;
+      const want = relayPullsFor(c, me);
+      const keys = new Set(want.map((w) => w.key));
+      const gone = [...pulled].filter(([k]) => !keys.has(k));
+      for (const [k, v] of gone) { pulled.delete(k); v.mids.forEach((m) => midToUid.delete(m)); relayStreams.delete(v.uid); }
+      if (gone.length) { show(); await relay({ op: "close", mids: gone.flatMap(([, v]) => v.mids) }).catch(() => {}); }
+      const add = want.filter((w) => !pulled.has(w.key));
+      if (!add.length) return;
+      const res = await relay({ op: "pull", uids: add.map((a) => a.uid) }).catch(() => null); // someone just left: tried again on the next change
+      if (!res?.tracks?.length) return;
+      for (const w of add) {
+        const mids = res.tracks.filter((t) => t.uid === w.uid).map((t) => t.mid);
+        if (!mids.length) continue;
+        pulled.set(w.key, { uid: w.uid, mids }); mids.forEach((m) => midToUid.set(m, w.uid));
+      }
+      await takeOffer(res);
+    }).catch(() => {});
+    // Onto the relay (when I join a call that's on it, or when the server moves the call there): direct connections close, my microphone
+    // (and camera) go up, and I receive the others. If my tracks can't go up, I leave rather than sit in a call nobody hears.
+    const goRelay = (switched: boolean) => {
+      if (relayMode) return;
+      relayMode = true; setOnRelay(true); if (switched) setMoved(true);
+      [...conns.keys()].forEach(drop);
+      startPush().catch((e) => leave(e instanceof Error && e.message ? e.message : "Couldn't connect to the call's relay."));
+    };
+
     (async () => {
       try {
         local.current = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: kind === "video" ? { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
@@ -160,6 +253,12 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
           if (!c || c.status !== "live") { finish("The call has ended."); return; }
           setCall(c);
           if (!c.joined?.[me]) { if (!first) finish("You left the call."); return; }
+          if (modeOf(c) === "relay") {
+            goRelay(!first);
+            if (first) { first = false; myAt = c.joined[me].at; const t0 = Date.now(); tick = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); }
+            void relaySync(c);
+            return;
+          }
           if (first) {
             first = false; myAt = c.joined[me].at;
             // Joining a call that was already going (a start that found one is also a join): I offer to everyone already in it.
@@ -170,7 +269,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
             // People who join after me offer to me.
             unsubs.push(onSnapshot(query(collection(db, "groupCalls", callId, "links"), where("to", "==", me)), (snap) => snap.docChanges().forEach((ch) => {
               const l = ch.doc.data() as GroupLink;
-              if (ch.type === "added" && l.offer && !l.answer && l.at > myAt) void connect(l.from, { id: ch.doc.id, data: l }).catch(() => drop(l.from));
+              if (ch.type === "added" && !relayMode && l.offer && !l.answer && l.at > myAt) void connect(l.from, { id: ch.doc.id, data: l }).catch(() => drop(l.from));
             }), () => {}));
           }
           // Someone left (or their app closed): their connection goes.
@@ -200,7 +299,10 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       <div className="px-6 pt-[calc(env(safe-area-inset-top)_+_1.25rem)] text-center">
         <p className="font-display text-2xl leading-tight lg:text-3xl">{start.title}</p>
         <p className="mt-1 font-mono text-sm text-white/60" aria-live="polite">{status}</p>
-        <p className="mt-1 font-ui text-xs text-white/45">Free group call · phone to phone · up to {GROUP_CALL_MAX[kind]} people · end-to-end encrypted</p>
+        <p className="mt-1 font-ui text-xs text-white/45">{onRelay
+          ? `Free group call · through our relay · up to ${GROUP_RELAY_MAX[kind]} people · encrypted on the way`
+          : "Free group call · phone to phone · end-to-end encrypted"}</p>
+        {moved && !note && <p className="mt-1 font-ui text-xs text-white/60">More people joined, so the call now runs through our relay.</p>}
       </div>
       <div className={`grid flex-1 content-center gap-3 overflow-y-auto p-4 ${tiles}`}>
         <Tile name="You" kind={kind} stream={null} videoRef={localVideo} mirror muted={muted} avatar={call?.joined?.[me]?.avatar ?? ""} />

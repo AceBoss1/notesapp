@@ -1299,6 +1299,9 @@ service cloud.firestore {
           allow update, delete: if false;
         }
       }
+      // Calls on the relay (lib/group-calls.ts, mode "relay"): each person's Cloudflare session id and track names. Server-only: nobody
+      // can read another's session, and every step with Cloudflare goes through /api/calls/group.
+      match /relay/{uid} { allow read, write: if false; }
     }
 
     // Conversations with #NotesApp's official account (@na-notesapp) are ordinary ones whose other participant is its stand-in id

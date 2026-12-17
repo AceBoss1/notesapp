@@ -1244,6 +1244,12 @@ test("group calls: members read the call; a connection is written by the newcome
   await assertFails(updateDoc(doc(a, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "x" } } })); // not your own
   await assertFails(updateDoc(doc(b, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "x" } } }));
   await assertSucceeds(updateDoc(doc(p, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "v=0 restart" } } }));
+  // Calls on the relay: each person's Cloudflare session is server-only, their own included.
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "groupCalls/g1/relay/alice"), { sessionId: "s1", at: "t" }));
+  await assertFails(getDoc(doc(a, "groupCalls/g1/relay/alice")));
+  await assertFails(getDoc(doc(p, "groupCalls/g1/relay/alice")));
+  await assertFails(setDoc(doc(p, "groupCalls/g1/relay/pub"), { sessionId: "mine", at: "t" }));
+  await assertFails(updateDoc(doc(a, "groupCalls/g1"), { mode: "relay" })); // the server moves a call onto the relay
   await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), "groupCalls/g1"), { status: "ended" }));
   await assertFails(addDoc(collection(p, "groupCalls/g1/links/l1/fromCandidates"), { candidate: "late" })); // nothing after it ends
   await assertFails(updateDoc(doc(a, "groupCalls/g1/links/l1"), { restart: { ...restart, n: 2 } })); // no restarts after it ends either

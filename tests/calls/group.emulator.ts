@@ -1,11 +1,13 @@
 // Group calls against the Firestore emulator (lib/group-calls-server.ts): starting rings the others and marks the group, a second start
 // joins instead, 4 people fill a video call, the heartbeat, someone whose app closed is dropped, and the last one out ends it with a line
-// in the chat. Run: npm run test:calls-server → "ALL OK".
+// in the chat. Then the relay (lib/group-calls.ts, mode "relay"): a 4th on video moves the call onto it, only people in the call take steps
+// with it, and when Cloudflare doesn't answer the call stays phone to phone with the old limit. Run: npm run test:calls-server → "ALL OK".
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { beatGroupCall, joinGroupCall, leaveGroupCall, startGroupCall } from "../../lib/group-calls-server";
-import type { GroupCallDoc } from "../../lib/group-calls";
+import { beatGroupCall, groupRelayStep, joinGroupCall, leaveGroupCall, startGroupCall } from "../../lib/group-calls-server";
+import type { GroupCallDoc, GroupRelayRecord } from "../../lib/group-calls";
+import { RelayError, type RelayClient } from "../../lib/rooms-relay-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -63,6 +65,81 @@ const get = async (id: string) => (await db.doc(`groupCalls/${id}`).get()).data(
   const { id: id3 } = await startGroupCall(db, "c", "g_choir", "audio", T(1200), deps);
   assert.notEqual(id3, id2);
   assert.equal((await get(id2)).status, "ended");
+  console.log("mesh ok");
+
+  // The relay: a stand-in for Cloudflare that records what it was asked.
+  const asked: string[] = [];
+  let n = 0;
+  const fake: RelayClient = {
+    async newSession() { asked.push("new"); return `s${++n}`; },
+    async push(sid, _offer, tracks) { asked.push(`push ${sid} ${tracks.map((t) => t.mid).join(",")}`); return { answer: { type: "answer", sdp: "v=0 a" }, tracks: tracks.map((t) => ({ location: "local" as const, ...t })) }; },
+    async pull(sid, tracks) { asked.push(`pull ${sid} ${tracks.map((t) => `${t.sessionId}/${t.trackName}`).join(",")}`); return { offer: { type: "offer", sdp: "v=0 o" }, renegotiate: true, tracks: tracks.map((t, i) => ({ location: "remote" as const, mid: String(10 + i), ...t })) }; },
+    async renegotiate(sid) { asked.push(`answer ${sid}`); },
+    async close(sid, mids) { asked.push(`close ${sid} ${mids.join(",")}`); },
+  };
+  const rdeps = { ...deps, relay: () => fake, relayOk: () => true };
+  const band = ["a", "b", "c", "d", "e", "f"];
+  await db.doc("conversations/g_band").set({ kind: "group", scope: "public", title: "Band", participants: band, adminUids: ["a"], createdAt: T(0).toISOString() });
+  const { id: rid, mode: m0 } = await startGroupCall(db, "a", "g_band", "video", T(2000), rdeps);
+  assert.equal(m0, "direct");
+  assert.equal((await joinGroupCall(db, "b", rid, T(2001), rdeps)).mode, "direct");
+  assert.equal((await joinGroupCall(db, "c", rid, T(2002), rdeps)).mode, "direct", "3 on video: phone to phone");
+  assert.deepEqual(asked, [], "Cloudflare isn't asked while the call stays phone to phone");
+  await fails(groupRelayStep(db, "a", rid, { op: "pull", uids: ["b"] }, T(2002), rdeps), /phone to phone/);
+  const d4 = await joinGroupCall(db, "d", rid, T(2003), rdeps);
+  assert.equal(d4.mode, "relay", "the 4th moves the call onto the relay");
+  assert.deepEqual(d4.others.sort(), ["a", "b", "c"]);
+  assert.deepEqual(asked, ["new"], "after Cloudflare answered");
+  let rc = await get(rid);
+  assert.equal(rc.mode, "relay"); assert.deepEqual(rc.relayed, {}); assert.equal(rc.peak, 4);
+  await joinGroupCall(db, "e", rid, T(2004), rdeps);
+  assert.deepEqual(asked, ["new"], "on the relay already: no new check");
+
+  // Steps: only people in the call; each sends their own tracks through their own session.
+  const offer = { type: "offer", sdp: "v=0 o" };
+  await fails(groupRelayStep(db, "x", rid, { op: "push", offer, audioMid: "0", videoMid: "1" }, T(2005), rdeps), /wasn't found/);
+  await fails(groupRelayStep(db, "f", rid, { op: "push", offer, audioMid: "0", videoMid: "1" }, T(2005), rdeps), /Join the call first/);
+  await fails(groupRelayStep(db, "a", rid, { op: "push", offer, audioMid: "0" }, T(2005), rdeps), /camera's offer/);
+  await fails(groupRelayStep(db, "b", rid, { op: "pull", uids: ["a"] }, T(2005), rdeps), /Nobody else/); // a isn't sending yet
+  asked.length = 0;
+  const pa = await groupRelayStep(db, "a", rid, { op: "push", offer, audioMid: "0", videoMid: "1", fresh: true }, T(2006), rdeps);
+  assert.equal(pa.answer?.type, "answer");
+  assert.deepEqual(asked, ["new", "push s2 0,1"]);
+  const recA = (await db.doc(`groupCalls/${rid}/relay/a`).get()).data() as GroupRelayRecord;
+  assert.equal(recA.sessionId, "s2"); assert.ok(recA.audio?.trackName.startsWith("a-a-")); assert.ok(recA.video?.trackName.startsWith("a-v-"));
+  assert.ok((await get(rid)).relayed?.a, "a is marked as sending");
+  asked.length = 0;
+  const pb = await groupRelayStep(db, "b", rid, { op: "pull", uids: ["a", "b", "f", "x"], fresh: true }, T(2007), rdeps);
+  assert.deepEqual(pb.tracks, [{ uid: "a", mid: "10", kind: "audio" }, { uid: "a", mid: "11", kind: "video" }], "only a: not myself, nor people outside the call");
+  assert.deepEqual(asked, ["new", `pull s3 s2/${recA.audio!.trackName},s2/${recA.video!.trackName}`]);
+  assert.deepEqual(await groupRelayStep(db, "b", rid, { op: "answer", answer: { type: "answer", sdp: "v=0 b" } }, T(2008), rdeps), { ok: true });
+  assert.deepEqual(await groupRelayStep(db, "b", rid, { op: "close", mids: ["10", "11"] }, T(2009), rdeps), { ok: true });
+  assert.deepEqual(asked.slice(-2), ["answer s3", "close s3 10,11"], "through b's own session");
+
+  // Leaving: no longer sending, and the session record goes.
+  await leaveGroupCall(db, "a", rid, T(2010));
+  rc = await get(rid);
+  assert.equal(rc.relayed?.a, undefined);
+  assert.equal((await db.doc(`groupCalls/${rid}/relay/a`).get()).exists, false);
+  await fails(groupRelayStep(db, "a", rid, { op: "pull", uids: ["b"] }, T(2011), rdeps), /Join the call first/);
+  // It stays on the relay, even with fewer people; up to 12 on video.
+  for (const u of ["c", "d", "e"]) await leaveGroupCall(db, u, rid, T(2012));
+  assert.equal((await joinGroupCall(db, "c", rid, T(2013), rdeps)).mode, "relay");
+  assert.equal((await get(rid)).mode, "relay");
+  await leaveGroupCall(db, "b", rid, T(2014)); await leaveGroupCall(db, "c", rid, T(2014));
+  assert.equal((await get(rid)).status, "ended");
+  assert.equal((await db.collection(`groupCalls/${rid}/relay`).get()).size, 0, "the session records are cleared");
+
+  // Cloudflare not answering when the switch is needed: the call stays phone to phone, with the old limit of 4 on video.
+  const down = { ...deps, relayOk: () => true, relay: () => ({ ...fake, newSession: async () => { throw new RelayError("Cloudflare's Realtime service is having trouble"); } }) };
+  const { id: did } = await startGroupCall(db, "a", "g_band", "video", T(3000), down);
+  for (const [i, u] of ["b", "c", "d"].entries()) assert.equal((await joinGroupCall(db, u, did, T(3001 + i), down)).mode, "direct");
+  assert.equal((await get(did)).mode, "direct");
+  await fails(joinGroupCall(db, "e", did, T(3005), down), /full: 4 people/);
+  // Back up: the next one moves the mesh onto the relay.
+  assert.equal((await joinGroupCall(db, "e", did, T(3006), rdeps)).mode, "relay");
+  assert.equal((await get(did)).peak, 5);
+  console.log("relay ok");
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

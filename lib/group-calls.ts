@@ -1,15 +1,29 @@
 import type { CallKind } from "./calls";
 import type { IceRestartAnswer, IceRestartOffer } from "./ice-recovery";
 
-// Free group calls in a group chat, phone to phone (a "mesh"): every person in the call connects straight to every other person, so the
-// call stays encrypted between devices and nothing passes through us. Each phone sends its picture to everyone else, which is why calls
-// are small: up to 6 people talking, up to 4 on video. Bigger meetings need a paid video service (the Community plan, phase 3).
+// Free group calls in a group chat. A small call runs phone to phone (a "mesh", mode "direct"): every person in the call connects straight
+// to every other person, so the call stays end-to-end encrypted between devices and nothing passes through us. Each phone sends its picture
+// to everyone else, which is why the mesh stays small.
 //
-// groupCalls/{id}: who may join (the group's members when it started), who is in it now (`joined`, with a heartbeat), and its status.
-// groupCalls/{id}/links/{auto}: one connection between two people. Whoever joins later offers ({ from: newcomer, to: someone already in }),
-// the other answers; their connection candidates go in fromCandidates / toCandidates.
+// Owner, 17 Dec 2026: "keep cap at 3 group calls for video and 5 for audio... above that goes to relay". So a call is phone to phone while
+// it has up to GROUP_DIRECT_MAX people (3 on video, 5 talking). The person who would make it one more moves the whole call onto the
+// Cloudflare Realtime relay that audio rooms use (lib/rooms-relay-server.ts, mode "relay"): everyone sends their microphone (and camera)
+// up once and receives the others from the relay, so the call can grow to GROUP_RELAY_MAX. A call on the relay stays on it until it ends.
+// When the relay isn't set up, or Cloudflare doesn't answer when the switch is needed, the call stays phone to phone with the old limits
+// (GROUP_CALL_MAX: 6 talking, 4 on video), so nothing is worse than before.
+//
+// groupCalls/{id}: who may join (the group's members when it started), who is in it now (`joined`, with a heartbeat), its status and mode.
+// On the relay, `relayed` marks who is sending (uid → when their tracks went up), so the others know whom to receive.
+// groupCalls/{id}/links/{auto}: one connection between two people (direct only). Whoever joins later offers ({ from: newcomer, to: someone
+// already in }), the other answers; their connection candidates go in fromCandidates / toCandidates.
+// groupCalls/{id}/relay/{uid}: each person's Cloudflare session and track names (GroupRelayRecord). Server-only.
 
+// Phone to phone without the relay (when it isn't set up or doesn't answer): the most a mesh call holds.
 export const GROUP_CALL_MAX: Record<CallKind, number> = { audio: 6, video: 4 };
+// Phone to phone while the call has up to this many people; one more moves it onto the relay.
+export const GROUP_DIRECT_MAX: Record<CallKind, number> = { audio: 5, video: 3 };
+// The most a call on the relay holds (every phone receives everyone else's video on a video call, so video stays smaller).
+export const GROUP_RELAY_MAX: Record<CallKind, number> = { audio: 30, video: 12 };
 export const GROUP_BEAT_MS = 20_000; // each person in the call checks in this often
 export const GROUP_GONE_MS = 60_000; // someone not heard from for this long has left (their app closed or lost the network)
 export const GROUP_RING_MS = 45_000; // members are rung for this long after the call starts
@@ -19,7 +33,12 @@ export type GroupCallDoc = {
   cid: string; kind: CallKind; title: string; startedBy: string; startedByName: string;
   memberUids: string[]; joined: Record<string, GroupCallPerson>; status: "live" | "ended";
   createdAt: string; endedAt?: string; seconds?: number; peak?: number;
+  mode?: GroupCallMode; relayAt?: string; relayed?: Record<string, string>;
 };
+// "direct": phone to phone (a missing mode is direct, as for every call before the relay). "relay": through Cloudflare, for good.
+export type GroupCallMode = "direct" | "relay";
+// groupCalls/{id}/relay/{uid}: one person's Cloudflare session (one RTCPeerConnection in their browser) and the tracks they send.
+export type GroupRelayRecord = { sessionId: string; at: string; audio?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null };
 // restart / restartAnswer: a mid-call ICE restart of this connection (lib/ice-recovery.ts); of the pair, the smaller uid restarts.
 export type GroupLink = { from: string; to: string; at: string; offer?: { type: string; sdp: string }; answer?: { type: string; sdp: string }; restart?: IceRestartOffer; restartAnswer?: IceRestartAnswer };
 
@@ -27,7 +46,28 @@ export type GroupLink = { from: string; to: string; at: string; offer?: { type: 
 export function present(c: Pick<GroupCallDoc, "joined">, now = Date.now()): string[] {
   return Object.entries(c.joined ?? {}).filter(([, p]) => now - Date.parse(p.seen) < GROUP_GONE_MS).map(([uid]) => uid);
 }
-export const isFull = (c: Pick<GroupCallDoc, "joined" | "kind">, now = Date.now()) => present(c, now).length >= GROUP_CALL_MAX[c.kind];
+export const modeOf = (c: Pick<GroupCallDoc, "mode">): GroupCallMode => (c.mode === "relay" ? "relay" : "direct");
+// The most this call can hold: on the relay (or able to move onto it) the relay's limit; phone to phone without the relay, the old limit.
+export const capOf = (c: Pick<GroupCallDoc, "kind" | "mode">, relayOk = false): number =>
+  modeOf(c) === "relay" || relayOk ? GROUP_RELAY_MAX[c.kind] : GROUP_CALL_MAX[c.kind];
+// A call is full when nobody else fits; relayOk: the relay is set up and answering, so a direct call can still move onto it.
+export const isFull = (c: Pick<GroupCallDoc, "joined" | "kind" | "mode">, now = Date.now(), relayOk = false) => present(c, now).length >= capOf(c, relayOk);
+// Whether a call with this many people in it (the newcomer counted) has to run on the relay.
+export const needsRelay = (kind: CallKind, count: number) => count > GROUP_DIRECT_MAX[kind];
+// What happens when someone joins: `others` are the people still in it besides them. full: no room. relay: the call is (or now goes) on
+// the relay; switch: this join moves it there. relayOk as for isFull.
+export function joinPlan(c: Pick<GroupCallDoc, "kind" | "mode">, others: number, relayOk: boolean): { full: boolean; cap: number; relay: boolean; switch: boolean } {
+  const count = others + 1, cap = capOf(c, relayOk);
+  if (count > cap) return { full: true, cap, relay: modeOf(c) === "relay", switch: false };
+  if (modeOf(c) === "relay") return { full: false, cap, relay: true, switch: false };
+  const sw = relayOk && needsRelay(c.kind, count);
+  return { full: false, cap, relay: sw, switch: sw };
+}
+// On the relay: the people whose tracks I should be receiving (in the call, sending, not me), keyed by when they went up, so a person who
+// reconnects (new tracks) is received again.
+export function relayPullsFor(c: Pick<GroupCallDoc, "joined" | "relayed">, me: string, now = Date.now()): { uid: string; key: string }[] {
+  return present(c, now).filter((u) => u !== me && c.relayed?.[u]).map((u) => ({ uid: u, key: `${u}@${c.relayed![u]}` }));
+}
 // A call is ringing for a member who isn't in it, for the first 45 seconds, while someone is still in it.
 export const ringsFor = (c: GroupCallDoc, uid: string, now = Date.now()) =>
   c.status === "live" && c.memberUids.includes(uid) && !present(c, now).includes(uid) && present(c, now).length > 0 && now - Date.parse(c.createdAt) < GROUP_RING_MS;

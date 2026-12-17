@@ -1,6 +1,6 @@
 import { COMMENT_MAX, COMMUNITY_FREE_MEMBERS, POST_MAX, SLOW_MODES, SPACES_MAX } from "./community";
 import { GROUP_MEMBERS_MAX } from "./messages-rules";
-import { GROUP_CALL_MAX } from "./group-calls";
+import { GROUP_DIRECT_MAX, GROUP_RELAY_MAX } from "./group-calls";
 import { DEFAULT_ROOM_FIGURES, ROOM_CHAT_MAX, ROOM_SPEAKERS_MAX, type RoomFigures } from "./rooms";
 import { REPEATS } from "./events";
 import { TICKETS_PER_ORDER_MAX } from "./tickets";
@@ -94,13 +94,13 @@ export function communityFeatures(rooms: RoomFigures = DEFAULT_ROOM_FIGURES): Co
       { label: "People in a Circle", value: `Up to ${GROUP_MEMBERS_MAX}, including whoever sets it up` },
       { label: "Who sets them up", value: "The owner and admins" },
       { label: "Who can be added", value: "Members of the community only" },
-      { label: "Calls in a Circle", value: `Up to ${GROUP_CALL_MAX.audio} on voice, ${GROUP_CALL_MAX.video} on video` },
+      { label: "Calls in a Circle", value: `Up to ${GROUP_RELAY_MAX.audio} on voice, ${GROUP_RELAY_MAX.video} on video` },
       { label: "Plan", value: "Business (the community owner's plan)" },
     ],
     sections: [
       { h: "What's in a Circle", items: [
         "It's a full group chat in Messages: text, photos, videos, voice notes, documents, stickers, replies and reactions, with Media, links and docs in its ⋮ menu.",
-        `Group calls work in a Circle too: tap the phone or camera at the top to ring everyone (up to ${GROUP_CALL_MAX.audio} talking, or ${GROUP_CALL_MAX.video} on video), end-to-end encrypted.`,
+        `Group calls work in a Circle too: tap the phone or camera at the top to ring everyone. Up to ${GROUP_DIRECT_MAX.audio} talking (${GROUP_DIRECT_MAX.video} on video) connect phone to phone, end-to-end encrypted; a bigger call moves onto our relay, for up to ${GROUP_RELAY_MAX.audio} talking or ${GROUP_RELAY_MAX.video} on video.`,
         "Members see the Circles they're in on the community's Circles tab, with Open chat. Admins see every Circle in the community.",
       ] },
       { h: "Setting one up", items: [
