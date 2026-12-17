@@ -5,7 +5,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { WalletError } from "@/lib/wallet-server";
 import { answerHandover, cancelHandover, myHandovers, offerHandover } from "@/lib/drama-handover-server";
 import {
-  DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawEpisodeCover, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
+  DramaError, countView, dramaAuthor, dramaAuthorByUsername, createSeries, dramaAnalytics, dramaOverview, recordProgress, deleteSeries, develop, drawEpisodeCover, drawScene, getSeries, imageDone, imageStart, listMine, removeMedia, listPublished, memberName, myList, myHistory, dramaHome, setInList, paidUnlock, saveSeries, setPublished, setSeason, videoDone, videoStart, watchSeries, watchedAd,
 } from "@/lib/drama-server";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,8 @@ export const maxDuration = 120;
 // GET ?analytics=all       → { series: DramaOverviewRow[] } the creator's series side by side
 // GET ?handovers=1        → { incoming, outgoing } series offered to this member and by them (lib/drama-handover-server.ts)
 // GET ?list=1              → { series: DramaListCard[] } the signed-in member's My list, with how far they got (also Saved)
+// GET ?history=1           → { series: DramaHistoryCard[] } what the signed-in member has watched, newest first (Library, Continue watching)
+// GET ?home=1              → { series: DramaHomeCard[] } the published dramas with their plays for the top charts and their saves
 // POST (Authorization: Bearer <ID token>) { action, … }:
 //   create  { source: idea|story|video, idea, script, title, genre, language, assist, episodes, agree } → { series, notice? }
 //           (agree: the NotesDrama story rule, needed whenever Nana helps)
@@ -88,6 +90,12 @@ export async function GET(req: NextRequest) {
       if (!user) return NextResponse.json({ error: "Sign in to see your analytics." }, { status: 401, headers: NO_STORE });
       return NextResponse.json({ series: await dramaOverview(db, user.uid) }, { headers: NO_STORE });
     }
+    if (p.get("history")) {
+      const user = await who(req);
+      if (!user) return NextResponse.json({ error: "Sign in to see what you've watched." }, { status: 401, headers: NO_STORE });
+      return NextResponse.json({ series: await myHistory(db, user.uid) }, { headers: NO_STORE });
+    }
+    if (p.get("home")) return NextResponse.json({ series: await dramaHome(db) }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
     if (p.get("list")) {
       const user = await who(req);
       if (!user) return NextResponse.json({ error: "Sign in to see your list." }, { status: 401, headers: NO_STORE });
