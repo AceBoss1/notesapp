@@ -3,12 +3,14 @@
 // - Afro culture: our own line drawings (lib/africa-drawings.ts);
 // - Flags: in their own colours (Noto Color Emoji), since a flag in one colour isn't that flag;
 // - the rest: everyday emojis drawn in one colour with Google's Noto Emoji font (open licence, OFL), loaded in app/layout.tsx.
-// Afro culture, Faces and Flags are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
+// - Our brands: each NotesApp brand's own mark as a small picture (lib/brands.ts), in its own colours.
+// Our brands, Afro culture, Faces and Flags are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
 import { AFRICA_DRAWINGS } from "./africa-drawings";
 import type { AccountTier } from "./users";
 import { COUNTRIES, flagCode, flagOf } from "./countries";
+import { BRANDS } from "./brands";
 
-export type PackEmoji = { code: string; label: string; drawing?: string; glyph?: string; flag?: boolean };
+export type PackEmoji = { code: string; label: string; drawing?: string; glyph?: string; flag?: boolean; src?: string };
 export type EmojiPack = { id: string; name: string; free: boolean; emojis: PackEmoji[] };
 
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
@@ -83,6 +85,9 @@ EMOJI_PACKS.splice(2, 0, {
   id: "flags", name: "Flags", free: true,
   emojis: COUNTRIES.map((c) => ({ code: flagCode(c.code), glyph: flagOf(c.code), label: `Flag: ${c.name}`, flag: true })),
 });
+
+// Our brands (Adams, 17 Dec 2026: "add the brands to our emoji packs"): first, and free, so anyone can react with them.
+EMOJI_PACKS.unshift({ id: "brands", name: "Our brands", free: true, emojis: BRANDS.map((b) => ({ ...b.emoji })) });
 
 export const PACK_EMOJI: Record<string, PackEmoji & { pack: string }> = Object.fromEntries(
   EMOJI_PACKS.flatMap((p) => p.emojis.map((e) => [e.code, { ...e, pack: p.id }])),

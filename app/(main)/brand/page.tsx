@@ -1,17 +1,18 @@
 import Image from "next/image";
 import type { Metadata } from "next";
 import { SEASONAL } from "@/lib/brand-marks";
+import { BRANDS } from "@/lib/brands";
 import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import BrandPackDownload from "@/components/BrandPackDownload";
 import { BRAND_FAQ, BRAND_GENERAL, BRAND_INTRO, BRAND_LEGAL, BRAND_PACK, BRAND_PROHIBITED } from "@/lib/brand-guidelines";
 
-const SECTIONS = [["introduction", "Introduction"], ["marks", "Marks"], ["guidelines", "General guidelines"], ["logo-pack", "Logo pack"], ["prohibited", "Prohibited uses"], ["faq", "FAQ"], ["legal", "Legal"]] as const;
+const SECTIONS = [["introduction", "Introduction"], ["marks", "Marks"], ["brands", "Our brands"], ["guidelines", "General guidelines"], ["logo-pack", "Logo pack"], ["prohibited", "Prohibited uses"], ["faq", "FAQ"], ["legal", "Legal"]] as const;
 
 export const metadata: Metadata = {
   title: "Brand",
   description:
-    "The #NotesApp brand system — primary mark, palette, every seasonal/festival logo variant, usage notes, guidelines, the logo pack, prohibited uses, FAQ and legal.",
+    "The #NotesApp brand system — every NotesApp brand and its logo page, the primary mark, palette, every seasonal/festival logo variant, usage notes, guidelines, the logo pack, prohibited uses, FAQ and legal.",
 };
 
 
@@ -76,18 +77,27 @@ export default function BrandPage() {
         </div>
       </div>
 
-      {/* Product marks */}
-      <div className="mt-14">
-        <p className="eyebrow">Product marks</p>
-        <div className="card mt-5 flex flex-col items-center gap-6 p-8 sm:flex-row">
-          <Image src="/images/exam-prep/logo.png" alt="Naija Exam Prep mark" width={120} height={120} className="h-[120px] w-[120px] rounded-[26px] shadow-sm ring-1 ring-rule" />
-          <Image src="/images/exam-prep/wordmark.png" alt="Naija Exam Prep: Built for your next breakthrough." width={1200} height={437} className="h-auto w-full max-w-[330px]" />
-          <div>
-            <p className="font-ui text-sm font-semibold text-ink">Naija Exam Prep</p>
-            <p className="mt-1 max-w-xl text-xs text-slate">A student rising out of an open book under a graduation cap, with a gold tick: “Built for your next breakthrough.” Navy #0F2747, green #1E8E5A and gold #C9A227 on white. The mark sits on a white rounded square; for Naija Exam Prep (prep.notesapp.name.ng) only. Both are in the logo pack.</p>
-          </div>
+      {/* Every brand, each with its own logo page (lib/brands.ts) */}
+      <section id="brands" className="mt-14 scroll-mt-24">
+        <p className="eyebrow">Our brands</p>
+        <p className="mt-3 max-w-2xl text-sm text-slate">Every NotesApp brand has its own logo page with its marks, colours and emoji. Each brand is also an emoji in the Our brands pack in Messages.</p>
+        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {BRANDS.map((b) => {
+            const m = b.marks[0];
+            return (
+              <Link key={b.slug} href={`/brand/${b.slug}`} className="card group flex flex-col items-center p-4 text-center hover:border-crimson">
+                <div className="flex h-24 w-full items-center justify-center">
+                  {b.glyph ? <span aria-hidden className="text-[56px] leading-none">{b.glyph}</span>
+                    : <Image src={m.file} alt="" width={m.width} height={m.height} unoptimized={m.file.endsWith(".svg")} className={`max-h-24 w-auto max-w-full object-contain ${m.dark ? "rounded-lg bg-ink p-1" : ""}`} />}
+                </div>
+                <p className="mt-3 font-ui text-sm font-semibold text-ink">{b.name}</p>
+                <p className="text-xs text-slate">{b.kind}</p>
+                <p className="mt-2 font-ui text-xs font-semibold text-crimson group-hover:underline">Logo page</p>
+              </Link>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
       {/* Campaign graphic */}
       <div className="mt-14">
@@ -182,7 +192,7 @@ export default function BrandPage() {
       {/* Logo pack */}
       <section id="logo-pack" className="mt-14 card scroll-mt-24 p-8">
         <p className="eyebrow">Logo pack</p>
-        <p className="mt-3 max-w-2xl text-sm text-slate">One zip with the icon (PNG and WebP, up to 512 px), the full wordmark, the app icons, the #1MillionNairaNotesAppChallenge artwork, the Naija Exam Prep mark and these guidelines as a text file. Version {BRAND_PACK.version}. The seasonal marks aren&apos;t in it: they&apos;re for NotesApp&apos;s own channels.</p>
+        <p className="mt-3 max-w-2xl text-sm text-slate">One zip with the NotesApp icon (PNG and WebP, up to 512 px), the full wordmark, the app icons, the #1MillionNairaNotesAppChallenge artwork, every brand's logos from its logo page (one folder each) and these guidelines as a text file. Version {BRAND_PACK.version}. The seasonal marks aren&apos;t in it: they&apos;re for NotesApp&apos;s own channels.</p>
         <BrandPackDownload />
       </section>
 
