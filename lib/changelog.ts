@@ -15,7 +15,7 @@ export const CHANGELOG: Release[] = [
     bump: "patch",
     date: "2026-12-17",
     changes: [
-      { kind: "changed", text: "Home and About: the With thanks block now thanks Cloudflare for Startups for US$100,000 in credits, shows our NKENNEAi Hackathon Special Recognition, and says we've applied to the .tech No Excuses Fund (decision due 15 January 2027)." },
+      { kind: "changed", text: "Home and About: the With thanks block now thanks Cloudflare for Startups for US$100,000 in credits, shows our NKENNEAi Hackathon Special Recognition and our founder's NKENNEAi community Founding Member role, and says we've applied to the .tech No Excuses Fund (decision due 15 January 2027)." },
       { kind: "changed", text: "Partners strip: Cloudflare now reads Storage, video and calls, as part of its startup programme." },
     ],
   },

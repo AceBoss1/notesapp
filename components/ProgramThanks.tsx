@@ -36,6 +36,11 @@ const AWARDS: { title: string; when: string; detail: string }[] = [
     detail:
       "For #NotesApp in Kiswahili: journals and lessons translated, read aloud and transcribed with NKENNEAi, so readers in Kenya and across East Africa can read and listen in their own language. Thank you, NKENNEAi.",
   },
+  {
+    title: "Founding Member, NKENNEAi community",
+    when: "December 2026",
+    detail: "NKENNEAi named our founder a Founding Member of its community.",
+  },
 ];
 
 // Applications we name in public, clearly as applied, not won. The owner asked for No Excuses only (17 Dec 2026).
