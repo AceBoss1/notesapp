@@ -43,14 +43,24 @@ const AWARDS: { title: string; when: string; detail: string }[] = [
   },
 ];
 
-// Applications we name in public, clearly as applied, not won. The owner asked for No Excuses only (17 Dec 2026).
-// Remove the line once the decision is in, or move it up as a win.
-const APPLIED: { title: string; detail: string }[] = [
+// Applications we name in public, each with where it stands, never shown as a win. The owner asked for No Excuses (17 Dec 2026)
+// and the US$125,000 SAFE from The Bridge by Entrepreneur First, which was still being prepared then.
+// Remove a line once the decision is in, or move it up as a win.
+const APPLIED: { title: string; status: string; detail: string }[] = [
   {
     title: ".tech No Excuses Fund",
+    status: "Applied, waiting to hear",
     detail: "An equity-free grant. We applied on 25 November 2026, and the fund decides on 15 January 2027.",
   },
+  {
+    title: "The Bridge by Entrepreneur First",
+    status: "Applying",
+    detail: "A US$125,000 SAFE with an 8-week residency. Applications close on 10 January 2027.",
+  },
 ];
+
+// The founder's own work outside #NotesApp, in their words (17 Dec 2026).
+const FOUNDER_NOTE = "Our founder is also a major contributor to GodCode, a programming language.";
 
 // Together, in US dollars: the Claude credit ($1,000), Claude Team at its stated ceiling ($625 a month off for 12 months, per account, not per seat),
 // Moda's stated AI credits ($3,000, which includes the Pro months), Granola Business at list price (10 seats x $14 x 3 months)
@@ -94,15 +104,17 @@ export default function ProgramThanks({ className = "", compact = false }: { cla
           ))}
         </div>
         <div className="card p-5">
-          <p className="font-mono text-[11px] uppercase tracking-eyebrow text-slate">Applied, waiting to hear</p>
+          <p className="font-mono text-[11px] uppercase tracking-eyebrow text-slate">Applications</p>
           {APPLIED.map((a) => (
             <div key={a.title} className="mt-3">
               <p className="font-ui text-base font-bold text-ink">{a.title}</p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-eyebrow text-slate">{a.status}</p>
               <p className="mt-2 text-sm text-slate">{a.detail}</p>
             </div>
           ))}
         </div>
       </div>
+      <p className="mt-4 text-sm text-slate">{FOUNDER_NOTE}</p>
       <p className="mt-4 text-xs text-slate">The total adds each programme&apos;s own stated maximum: $1,000 API credits, Claude Team at up to $625 a month for 12 months (that cap is per account, not per seat), up to $3,000 of Moda AI credits, Granola Business for 10 seats for 3 months at its list price of $14 a seat ($420), and $100,000 of Cloudflare credits for 12 months. It counts credits and free plans only: awards and applications are not in it. Logos and names are the property of their owners and are shown here to thank them. They do not imply endorsement.</p>
     </section>
   );
