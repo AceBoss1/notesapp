@@ -1,7 +1,7 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { CUBE_MAX_SECONDS, type CubeMyState, type CubeVideoView } from "./types";
-import { CUBE_LIBRARY_MAX, CubeError, canSee, listable, staleViewDays, viewCounts, viewKey, type CubeViewer } from "./rules";
-import { between, byPublished, orIndexless, ownersOf, snapVideo, toView, type CubeVideoStored } from "./core-server";
+import { CUBE_LIBRARY_MAX, CubeError, canSee, cubeWatchHref, listable, staleViewDays, viewCounts, viewKey, type CubeViewer } from "./rules";
+import { bellFrom, between, byPublished, orIndexless, ownersOf, snapVideo, toView, type CubeVideoStored } from "./core-server";
 import { cards } from "./feed-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
@@ -87,21 +87,23 @@ export async function countView(
 }
 
 // ── Likes ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// One like or dislike per member per video (cubeLikes/{uid}_{videoId}); 0 takes it back. The counters move in the same transaction.
+// One like or dislike per member per video (cubeLikes/{uid}_{videoId}); 0 takes it back (the doc stays, at 0). The counters move in the same transaction.
 export async function like(db: Firestore, viewer: CubeViewer, id: string, value: unknown, now = new Date()): Promise<{ likes: number; like: 1 | -1 | 0 }> {
   if (value !== 1 && value !== -1 && value !== 0) throw new CubeError(400, "Like, dislike or neither.");
   const { v: video } = await visibleVideo(db, viewer, id);
   const lref = db.doc(`cubeLikes/${viewer.uid}_${id}`), vref = db.doc(`cubeVideos/${id}`);
-  let earns = false;
+  let earns = false, first = false;
   const out = await db.runTransaction(async (t) => {
     const [l, vd] = await Promise.all([t.get(lref), t.get(vref)]);
+    first = value === 1 && !l.exists;
     const old = Number(l.data()?.value ?? 0);
     const v = vd.data() as CubeVideoStored;
     let likes = Number(v.likes ?? 0), dislikes = Number(v.dislikes ?? 0);
     if (old === 1) likes--; else if (old === -1) dislikes--;
     if (value === 1) likes++; else if (value === -1) dislikes++;
     likes = Math.max(0, likes); dislikes = Math.max(0, dislikes);
-    if (value === 0) t.delete(lref); else t.set(lref, { uid: viewer.uid, videoId: id, value, at: now.toISOString() });
+    // Taken back (0), the doc stays at 0 rather than going, so a like that comes back later doesn't ring the creator's bell again.
+    t.set(lref, { uid: viewer.uid, videoId: id, value, at: now.toISOString() });
     if (old !== value) t.update(vref, { likes, dislikes });
     earns = likeEarns(old, value);
     const dl = (value === 1 ? 1 : 0) - (old === 1 ? 1 : 0);
@@ -110,6 +112,9 @@ export async function like(db: Firestore, viewer: CubeViewer, id: string, value:
   });
   // A new like is a reaction: fan points for the creator (lib/fans.ts, 20 a day count; never your own channel).
   if (earns) await cubeFanPoints(db, video.channelUid, viewer.uid, "like", now);
+  // The creator hears about a like (Adams, 17 Dec 2026: "no notifications"): only a new one, from someone else, so liking, taking it
+  // back and liking again rings once while the like stays.
+  if (first && video.channelUid !== viewer.uid) await bellFrom(db, viewer, video.channelUid, "like", (n) => `${n} liked “${video.title}”`, cubeWatchHref(id), now);
   return out;
 }
 

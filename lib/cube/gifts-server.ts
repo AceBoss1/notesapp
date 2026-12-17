@@ -14,6 +14,8 @@ import { visibleVideo } from "./watch-server";
 // sent on, and tallied here inside fulfillPayment's transaction:
 //   cubeVideos/{id}.gifts (count) and .giftKobo (internal), and cubeGifters/{videoId}_{fromUid} (the video's top gifters)
 //   cubeVideos/{id}/cubeComments/{cid}.gifts (count) for a gift to a commenter
+//   cubeStats/{receiverUid} days.gifts / days.giftKobo (Analytics' "Gifts received") for every gift on NotesCube: on a video, on a
+//   comment (the commenter's own analytics) and on a channel page (context "cube"). Until 17 Dec 2026 only video gifts were counted there.
 // Fan points go through lib/fans-server.ts addFanPoints (its daily caps; never for your own channel).
 
 // ── At checkout (app/api/paystack/initialize) ──────────────────────────────────────────────────────────────────────────────────────
@@ -35,10 +37,13 @@ export async function checkCubeGift(db: Firestore, senderUid: string, receiverUi
 }
 
 // ── Inside fulfillPayment's transaction (read first, then write) ───────────────────────────────────────────────────────────────────
-export type CubeGiftRead = { videoId?: string; commentId?: string; video: boolean; videoPublic: boolean; comment: boolean };
-export async function readCubeGift(t: Transaction, db: Firestore, g: CubeGiftTarget | undefined): Promise<CubeGiftRead> {
+export type CubeGiftRead = { videoId?: string; commentId?: string; video: boolean; videoPublic: boolean; comment: boolean; channel?: boolean };
+export async function readCubeGift(t: Transaction, db: Firestore, g: (CubeGiftTarget & { context?: string }) | undefined): Promise<CubeGiftRead> {
   const out: CubeGiftRead = { video: false, videoPublic: false, comment: false };
-  if (!g?.cubeVideoId) return out;
+  if (!g?.cubeVideoId) {
+    if (g?.context === "cube") out.channel = true; // sent from a NotesCube channel page
+    return out;
+  }
   out.videoId = g.cubeVideoId;
   const v = snapVideo(await t.get(db.doc(`cubeVideos/${g.cubeVideoId}`)));
   out.video = !!v && v.status !== "removed";
@@ -50,16 +55,26 @@ export async function readCubeGift(t: Transaction, db: Firestore, g: CubeGiftTar
   return out;
 }
 // A gift on a video adds to its count and, unless sent anonymously, to the sender's line on its top gifters. A gift to a commenter adds
-// to that comment's count only (it isn't the creator's). Nothing when the video or comment has gone since checkout (the money still
-// reaches the receiver, as any gift does).
+// to that comment's count (it isn't the creator's). Either way, and for a gift sent from a channel page, the receiver's analytics count
+// it as a gift received (channel-wide, not on any one video). Nothing when the video or comment has gone since checkout (the money still
+// reaches the receiver, as any gift does), and never for a gift to yourself.
 export function writeCubeGift(t: Transaction, db: Firestore, r: CubeGiftRead, g: { fromUid: string; toUid: string; anonymous: boolean; grossKobo: number; quantity: number; at: string }): void {
-  if (!r.videoId || !r.video || g.fromUid === g.toUid) return;
+  if (g.fromUid === g.toUid) return;
+  const received = { gifts: g.quantity, giftKobo: g.grossKobo };
+  if (r.channel && !r.videoId) {
+    bumpCube(t, db, g.toUid, null, received, new Date(g.at));
+    return;
+  }
+  if (!r.videoId || !r.video) return;
   if (r.commentId) {
-    if (r.comment) t.update(db.doc(`cubeVideos/${r.videoId}/cubeComments/${r.commentId}`), { gifts: FieldValue.increment(g.quantity) });
+    if (r.comment) {
+      t.update(db.doc(`cubeVideos/${r.videoId}/cubeComments/${r.commentId}`), { gifts: FieldValue.increment(g.quantity) });
+      bumpCube(t, db, g.toUid, null, received, new Date(g.at));
+    }
     return;
   }
   t.update(db.doc(`cubeVideos/${r.videoId}`), { gifts: FieldValue.increment(g.quantity), giftKobo: FieldValue.increment(g.grossKobo) });
-  bumpCube(t, db, g.toUid, r.videoId, { gifts: g.quantity, giftKobo: g.grossKobo }, new Date(g.at));
+  bumpCube(t, db, g.toUid, r.videoId, received, new Date(g.at));
   if (!g.anonymous) {
     t.set(db.doc(`cubeGifters/${r.videoId}_${g.fromUid}`), { videoId: r.videoId, fromUid: g.fromUid, kobo: FieldValue.increment(g.grossKobo), count: FieldValue.increment(g.quantity), lastAt: g.at }, { merge: true });
   }

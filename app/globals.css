@@ -148,6 +148,9 @@ html[data-theme="night"] :is([class*="text-crimson"], [class*="border-crimson"],
 html[data-theme="night"] .bg-white:not(:is([data-site-theme], [data-theme-off]) *) { background-color: rgb(var(--c-card)); }
 html[data-theme="night"] .text-black:not(:is([data-site-theme], [data-theme-off]) *) { color: rgb(var(--c-ink)); }
 html[data-theme="night"] [class*="bg-ink"]:not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 20 6 11; }
+/* …but a paper or card panel inside such an overlay (a sheet on a dimmed page, like Send a gift) is a Night panel again: without this its
+   words took the overlay's near-black ink on maroon and could hardly be read (Adams, 17 Dec 2026, the gift sheet on NotesCube). */
+html[data-theme="night"] [class*="bg-ink"] :is(.bg-paper, .bg-card):not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 251 246 242; }
 /* Pale notices (amber, green, red, blue…) become a soft maroon field, and their dark words a light shade of the same colour. */
 html[data-theme="night"] :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-orange-50"], [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"], [class*="bg-red-50"], [class*="bg-red-100"], [class*="bg-rose-50"], [class*="bg-blue-50"], [class*="bg-sky-50"], [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-slate-50"], [class*="bg-slate-100"]):not(:is([data-site-theme], [data-theme-off]) *) { background-color: rgb(var(--c-field)); }
 html[data-theme="night"] :is([class*="text-amber-7"], [class*="text-amber-8"], [class*="text-amber-9"], [class*="text-yellow-7"], [class*="text-yellow-8"], [class*="text-orange-7"], [class*="text-orange-8"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #fcd34d; }

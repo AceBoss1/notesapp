@@ -2107,6 +2107,7 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
     await setDoc(doc(d, "cubeVideos/v1/cubeComments/c1"), { id: "c1", uid: "bob", text: "nice" });
     await setDoc(doc(d, "cubeSubs/bob_alice"), { subscriberUid: "bob", channelUid: "alice", bell: true });
     await setDoc(doc(d, "cubeLikes/bob_v1"), { uid: "bob", videoId: "v1", value: 1 });
+    await setDoc(doc(d, "cubeCommentLikes/bob_c1"), { uid: "bob", videoId: "v1", commentId: "c1", value: 1 });
     await setDoc(doc(d, "cubeHistory/bob"), { paused: false });
     await setDoc(doc(d, "cubeHistory/bob/items/v1"), { videoId: "v1", positionSec: 30 });
     await setDoc(doc(d, "cubeWatchLater/bob/items/v1"), { videoId: "v1" });
@@ -2114,7 +2115,7 @@ test("NotesCube is server-only, reads too: channels, videos, comments, subscript
     await setDoc(doc(d, "cubeViews/v1_abc_20261202"), { videoId: "v1" });
     await setDoc(doc(d, "cubeGifters/v1_bob"), { videoId: "v1", fromUid: "bob", kobo: 50000, count: 1 });
   });
-  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubePlaylists/bob/lists/p1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
+  const paths = ["cubeChannels/alice", "cubeVideos/v1", "cubeVideos/v1/cubeComments/c1", "cubeSubs/bob_alice", "cubeLikes/bob_v1", "cubeCommentLikes/bob_c1", "cubeHistory/bob", "cubeHistory/bob/items/v1", "cubeWatchLater/bob/items/v1", "cubePlaylists/bob/lists/p1", "cubeViews/v1_abc_20261202", "cubeGifters/v1_bob"];
   for (const db of [as("alice"), as("bob"), as("boss", { admin: true }), anon()]) {
     for (const p of paths) {
       await assertFails(getDoc(doc(db, p)));

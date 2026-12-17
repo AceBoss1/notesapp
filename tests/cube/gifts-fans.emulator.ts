@@ -170,8 +170,15 @@ async function send(from: string, to: string, giftId: string, extra: Partial<Non
   assert.equal((await db.doc("cubeVideos/vU").get()).data()!.gifts, 1);
   assert.equal((await db.doc("giftShows/alice").get()).data()!.cubeVideoId, undefined);
 
-  // A channel gift (no video): the site's gift, a bell that opens the channel, nothing on any video.
+  // A channel gift (no video): the site's gift, a bell that opens the channel, nothing on any video, and counted on Analytics' Gifts
+  // received (Adams, 17 Dec 2026: "gifts given on NotesCube is yet to show on analytics").
+  const received = async (uid: string) => Object.values(((await db.doc(`cubeStats/${uid}`).get()).data()?.days ?? {}) as Record<string, { gifts?: number; giftKobo?: number }>)
+    .reduce((a, d) => ({ gifts: a.gifts + Number(d.gifts ?? 0), kobo: a.kobo + Number(d.giftKobo ?? 0) }), { gifts: 0, kobo: 0 });
+  const beforeChannel = await received("alice");
   await send("bob", "alice", "jollof", { context: "cube" });
+  const afterChannel = await received("alice");
+  assert.equal(afterChannel.gifts, beforeChannel.gifts + 1, "a channel gift counts on the channel's analytics");
+  assert.ok(afterChannel.kobo > beforeChannel.kobo);
   const chBell = (await db.collection("notifications").where("recipientUid", "==", "alice").where("type", "==", "gift").get()).docs.map((d) => d.data()).find((b) => b.linkHref === "/cube/channel/alice");
   assert.ok(chBell && /on NotesCube/.test(chBell.message));
   assert.equal((await db.doc("cubeVideos/v1").get()).data()!.gifts, 5);
@@ -182,6 +189,8 @@ async function send(from: string, to: string, giftId: string, extra: Partial<Non
   assert.deepEqual([g4.toUid, g4.context, g4.toKind, g4.cubeVideoId, g4.cubeCommentId], ["carol", "comment", "commenter", "v1", cc.id]);
   assert.equal((await db.doc(`cubeVideos/v1/cubeComments/${cc.id}`).get()).data()!.gifts, 1);
   assert.equal((await db.doc("cubeVideos/v1").get()).data()!.gifts, 5, "the video's count is the creator's gifts only");
+  assert.equal((await received("carol")).gifts, 1, "the commenter's own analytics count it");
+  assert.equal((await received("alice")).gifts, afterChannel.gifts, "not the creator's");
   assert.ok(!(await db.doc("giftShows/carol").get()).data()?.cubeVideoId, "a comment gift doesn't play on the video");
   const listed = (await listComments(db, V.dayo, "v1", undefined)).comments.find((c) => c.id === cc.id)!;
   assert.equal(listed.gifts, 1, "the comment shows its gifts");

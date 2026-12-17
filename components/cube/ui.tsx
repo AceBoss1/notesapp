@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Avatar from "@/components/Avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
+import type { CubeBannerStyle, CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { cubeHref, formatDuration, formatSubscribers, viewsAndAge } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
 import { LiveAvatar } from "./CubeLive";
@@ -26,6 +26,15 @@ export function CubeWordmark({ size = 28, className = "" }: { size?: number; cla
 }
 
 // The channel's ✔ (maroon, or gold for the gold badge) mirrors #NotesApp's; on near-black it needs the light outline.
+// A channel's banner: its own picture, or else the cover it picked (the wire pattern, or the #NotesApp profile cover by Day or Night).
+// The two covers are drawn in fixed colours (CubeShell's .cube-cover-*), so they look the same whatever theme the main site is in.
+export const bannerClass = (style?: CubeBannerStyle) => (style === "day" ? "cube-cover-day" : style === "night" ? "cube-cover-night" : "cube-pattern");
+export function ChannelBanner({ banner, bannerStyle, className = "", alt = "" }: { banner?: string; bannerStyle?: CubeBannerStyle; className?: string; alt?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (banner) return <img src={banner} alt={alt} className={`w-full object-cover ${className}`} />;
+  return <div className={`${bannerClass(bannerStyle)} w-full ${className}`} aria-hidden="true" data-banner-style={bannerStyle || "wire"} />;
+}
+
 export function ChannelTick({ verified, size = 14 }: { verified?: boolean; size?: number }) {
   return verified ? <span className="ml-1 inline-flex align-middle"><VerifiedBadge size={size} onDark /></span> : null;
 }

@@ -12,7 +12,7 @@ import { FAN_ACTIONS } from "../../lib/fans";
 import { GIFT_CONTEXTS, isGiftContext } from "../../lib/gift-catalogue";
 import { mainSiteUrl } from "../../lib/host";
 import { CUBE_MORE_EXPLORE, CUBE_MORE_NOTESAPP, CUBE_MORE_PLACES } from "../../lib/cube/more-links";
-import { CUBE_CATEGORIES } from "../../lib/cube/types";
+import { CUBE_BANNER_STYLES, CUBE_CATEGORIES, isBannerStyle } from "../../lib/cube/types";
 import { CUBE_INCOGNITO_IDLE_MS, incognitoOn } from "../../lib/cube/incognito";
 import { existsSync, readFileSync } from "node:fs";
 import robots from "../../app/robots";
@@ -320,6 +320,32 @@ ok("the upload page keeps asking about the video it just sent (Adams, 17 Dec 202
   const upload = readFileSync("components/cube/CubeUpload.tsx", "utf8");
   assert.match(upload, /5000, `\$\{videoId \?\? ""\}\|\$\{stage\}`\)/, "the upload page passes its video id and stage");
   assert.doesNotMatch(upload, /processingState: "queued" \}/, "no made-up \"waiting its turn\" before the video service has said so");
+});
+
+ok("comment likes, the NotesCube bell, every member's channel, banner covers and a readable gift sheet (Adams, 17 Dec 2026)", () => {
+  const comments = readFileSync("components/cube/CubeComments.tsx", "utf8");
+  assert.match(comments, /function CommentLike\(/, "comments have a like button");
+  assert.match(comments, /aria-pressed=\{on\}|aria-pressed=\{liked\}|aria-pressed=\{c\.liked/, "it says whether you liked it");
+  assert.match(comments, /\/comments\/\$\{encodeURIComponent\(c\.id\)\}\/like|\/comments\/\$\{c\.id\}\/like/, "it saves through the comment's like route");
+  assert.ok(existsSync("app/api/cube/videos/[id]/comments/[commentId]/like/route.ts"));
+  const bell = readFileSync("components/cube/CubeBell.tsx", "utf8");
+  assert.match(bell, /subscribeToNotifications\(uid/, "the bell reads the member's own notifications");
+  assert.match(bell, /markAllRead/);
+  assert.match(bell, /startsWith\("\/cube"\)/, "NotesCube's open here, the rest on the main site");
+  const shell = readFileSync("components/cube/CubeShell.tsx", "utf8");
+  assert.match(shell, /\{user && <CubeBell uid=\{user\.uid\} \/>\}/, "signed in, the top bar has the bell");
+  assert.match(shell, /\.cube-cover-day \{[^}]*africa-day\.svg/);
+  assert.match(shell, /\.cube-cover-night \{[^}]*africa-night\.svg/);
+  assert.deepEqual([...CUBE_BANNER_STYLES], ["wire", "day", "night"]);
+  assert.ok(isBannerStyle("night") && !isBannerStyle("sunset") && !isBannerStyle(undefined));
+  const studio = readFileSync("components/cube/CubeStudio.tsx", "utf8");
+  assert.match(studio, /banner, bannerStyle, links: clean/, "Remove really clears the picture (it used to send nothing)");
+  assert.match(studio, /role="radiogroup"[^]*data-banner-picker/, "three covers to pick from");
+  const feed = readFileSync("lib/cube/feed-server.ts", "utf8");
+  assert.match(feed, /usernames\/\$\{handle\}/, "search finds a member by their @username");
+  assert.match(feed, /where\("username", ">=", handle\)/, "and by the start of it");
+  const css = readFileSync("app/globals.css", "utf8");
+  assert.match(css, /\[class\*="bg-ink"\] :is\(\.bg-paper, \.bg-card\)[^{]*\{ --c-ink: 251 246 242; \}/, "a sheet on a dimmed page keeps light words by Night");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);

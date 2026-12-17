@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.247.0",
+    bump: "minor",
+    date: "2026-12-17",
+    changes: [
+      { kind: "added", text: "NotesCube: you can like comments. The person who wrote the comment is told the first time you like it." },
+      { kind: "added", text: "NotesCube: a bell in the top bar shows your notifications, NotesCube's first and all of #NotesApp a tap away. Likes on your videos and comments and new subscribers now ring it too, beside comments, replies, gifts and new uploads." },
+      { kind: "fixed", text: "NotesCube search finds every member's channel by name or @username, not only channels that had already uploaded or been subscribed to." },
+      { kind: "added", text: "NotesCube channel banners: pick the wire pattern, the #NotesApp profile cover by Day or by Night, or upload your own picture. Removing a picture now really removes it." },
+      { kind: "fixed", text: "NotesCube Analytics: gifts sent from your channel page and gifts on your comments now count under Gifts received, as gifts on your videos already did." },
+      { kind: "fixed", text: "Send a gift by Night: the gift sheet's title, the person's name and the gifts' names and prices are light again, so they can be read on the maroon panel. The same fix reaches other sheets that open over a dimmed page." },
+    ],
+  },
+  {
     version: "v0.246.2",
     bump: "patch",
     date: "2026-12-17",

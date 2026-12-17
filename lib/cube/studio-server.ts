@@ -1,6 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { gateContent } from "../content-checks-server";
-import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, type CubeChannel, type CubeVideoDoc } from "./types";
+import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, isBannerStyle, type CubeChannel, type CubeVideoDoc } from "./types";
 import {
   CUBE_BELL_FANOUT_MAX, CUBE_PENDING_UPLOADS_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
   cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, sniffAudio, uploadRefusal, type CubeViewer,
@@ -327,12 +327,16 @@ export async function removeVideo(db: Firestore, me: CubeViewer, id: string, dep
 }
 
 // ── The channel's own details ──────────────────────────────────────────────────────────────────────────────────────────────────
-export async function saveChannel(db: Firestore, me: CubeViewer, input: { about?: unknown; banner?: unknown; links?: unknown }, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel }> {
+export async function saveChannel(db: Firestore, me: CubeViewer, input: { about?: unknown; banner?: unknown; bannerStyle?: unknown; links?: unknown }, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel }> {
   if (me.suspended || me.kid) throw new CubeError(403, "Your account can't change its channel right now.");
   const ch = await ensureChannel(db, me.uid, now);
   const patch: Record<string, unknown> = {};
   if (input.about !== undefined) patch.about = cleanAbout(input.about);
   if (input.banner !== undefined) patch.banner = cleanPicture(input.banner, deps.mediaBase, "banner");
+  if (input.bannerStyle !== undefined) {
+    if (!isBannerStyle(input.bannerStyle)) throw new CubeError(400, "Pick the wire pattern, the Day cover or the Night cover.");
+    patch.bannerStyle = input.bannerStyle;
+  }
   if (input.links !== undefined) patch.links = cleanLinks(input.links);
   if (typeof patch.about === "string" && patch.about && patch.about !== ch.about) {
     await gateContent(db, { uid: me.uid, kind: "profile", label: "NotesCube channel About", text: patch.about, path: `cubeChannels/${me.uid}`, where: { href: cubeStudioHref }, takedown: { update: { about: "" } } });

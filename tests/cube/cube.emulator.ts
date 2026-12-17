@@ -15,7 +15,7 @@ import { finishAudioUpload, publishVideo, refreshVideo, removeVideo, saveChannel
 import { feed, search } from "../../lib/cube/feed-server";
 import { clearHistory, countView, library, like, progress, setHistoryPaused, watch, watchLater } from "../../lib/cube/watch-server";
 import { createPlaylist, deletePlaylist, getPlaylist, myPlaylists, renamePlaylist, setInPlaylist } from "../../lib/cube/playlists-server";
-import { addComment, listComments } from "../../lib/cube/comments-server";
+import { addComment, likeComment, listComments } from "../../lib/cube/comments-server";
 import { getChannel, mySubscriptions, subscribe } from "../../lib/cube/channels-server";
 import { cubeAnalytics, trafficSource, watchDelta } from "../../lib/cube/analytics-server";
 import { GET as feedRoute } from "../../app/api/cube/feed/route";
@@ -195,6 +195,14 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   await rejects(saveChannel(db, V.alice, { links: [{ url: "http://x.test" }] }, deps()), 400, /https/);
   const sc = await saveChannel(db, V.alice, { about: "Films from Lagos", links: [{ label: "Site", url: "https://alice.test" }], banner: "https://cdn.test/cube/alice/b.webp" }, deps(), now);
   assert.equal(sc.channel.about, "Films from Lagos");
+  // The banner: a picture, or one of three covers; "" takes the picture off (the studio's Remove used to send nothing).
+  assert.equal(sc.channel.banner, "https://cdn.test/cube/alice/b.webp");
+  await rejects(saveChannel(db, V.alice, { bannerStyle: "sunset" }, deps()), 400, /Night cover/);
+  const sb = await saveChannel(db, V.alice, { banner: "", bannerStyle: "night" }, deps(), now);
+  assert.equal(sb.channel.banner, undefined);
+  assert.equal(sb.channel.bannerStyle, "night");
+  assert.equal((await getChannel(db, null, "alice", null)).channel.bannerStyle, "night");
+  assert.equal((await saveChannel(db, V.alice, { bannerStyle: "wire" }, deps(), now)).channel.bannerStyle, undefined, "the wire pattern is the default");
 
   // ── 2. Who sees what ──
   await seed("pub1", { channelUid: "alice", title: "Public one" });
@@ -280,6 +288,15 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   assert.ok(ids(sr.videos).includes("s1"), "a channel's name finds its videos");
   assert.deepEqual((await search(db, V.bob, { q: "tara" })).channels, [], "a teen's channel is never in search");
   assert.deepEqual(await search(db, null, { q: "" }), { videos: [], channels: [] });
+  // Every member's channel, not only those with a NotesCube doc yet (Adams, 17 Dec 2026: "people can't see other people's channels").
+  assert.ok(!(await db.doc("cubeChannels/eve").get()).exists, "Eve hasn't used NotesCube");
+  assert.deepEqual((await search(db, V.bob, { q: "eve" })).channels.map((c) => c.username), ["eve"], "found by name and @username");
+  assert.deepEqual((await search(db, null, { q: "@ev" })).channels.map((c) => c.username), ["eve"], "the start of a username finds it");
+  assert.equal((await search(db, V.bob, { q: "eve" })).channels[0].subscribers, 0);
+  assert.deepEqual((await search(db, V.alice, { q: "eve" })).channels, [], "never across a block");
+  assert.deepEqual((await search(db, null, { q: "sam" })).channels, [], "never a suspended account");
+  assert.deepEqual((await search(db, null, { q: "@tara" })).channels, [], "never a teen's, even by username");
+  assert.ok(!(await db.doc("cubeChannels/eve").get()).exists, "searching makes no doc");
 
   // The feed route: a guest, JSON, no cache.
   const fr = await feedRoute(new NextRequest("http://localhost/api/cube/feed?tab=latest&category=Music", { headers: { "x-forwarded-for": "10.0.0.2" } }));
@@ -338,6 +355,32 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   assert.equal((await db.collection("notifications").where("recipientUid", "==", "alice").where("type", "==", "reply").get()).size, 1, "Alice of Carol's reply to her");
   await rejects(addComment(db, V.kid_k1, "pub1", { text: "hi" }), 403, /child profile/);
   await rejects(addComment(db, V.sam, "pub1", { text: "hi" }), 403, /can't comment/);
+  // Comment likes (Adams, 17 Dec 2026: "comments can't be liked"): one each, taken back, the commenter told once.
+  const cid = c1.comment.id;
+  const likedBy = async (who: CubeViewer | null) => (await listComments(db, who, "pub1", null)).comments.find((c) => c.id === cid)!;
+  assert.deepEqual(await likeComment(db, V.carol, "pub1", cid, true, now), { likes: 1, liked: true });
+  assert.deepEqual(await likeComment(db, V.carol, "pub1", cid, true, now), { likes: 1, liked: true }, "again: no double count");
+  assert.equal((await likedBy(V.carol)).liked, true);
+  assert.equal((await likedBy(V.carol)).likes, 1);
+  assert.equal((await likedBy(V.bob)).liked, undefined, "only your own like shows as yours");
+  assert.deepEqual(await likeComment(db, V.carol, "pub1", cid, false, now), { likes: 0, liked: false });
+  assert.deepEqual(await likeComment(db, V.carol, "pub1", cid, true, now), { likes: 1, liked: true });
+  const lb = (await db.collection("notifications").where("recipientUid", "==", "bob").where("type", "==", "like").get()).docs.map((d) => d.data());
+  assert.equal(lb.length, 1, "liked, unliked and liked again: one bell");
+  assert.match(lb[0].message, /^Carol liked your comment on “Public one”/);
+  assert.equal(lb[0].linkHref, "/cube/watch/pub1");
+  assert.deepEqual(await likeComment(db, V.bob, "pub1", cid, true, now), { likes: 2, liked: true }, "you may like your own comment");
+  assert.equal((await db.collection("notifications").where("recipientUid", "==", "bob").where("type", "==", "like").get()).size, 1, "but you're not told of it");
+  await rejects(likeComment(db, V.kid_k1, "pub1", cid, true), 403, /child profile/);
+  await rejects(likeComment(db, V.carol, "pub1", "nope", true), 404);
+  await rejects(likeComment(db, V.carol, "pub1", cid, "yes" as unknown as boolean), 400);
+  await rejects(likeComment(db, V.eve, "pub1", cid, true), 404, undefined);
+  // A like on a video and a new subscriber ring the creator's bell too, once each.
+  const vb = (await db.collection("notifications").where("recipientUid", "==", "alice").where("type", "==", "like").where("linkHref", "==", "/cube/watch/pub1").get()).docs.map((d) => d.data().message).sort();
+  assert.deepEqual(vb, ["Bob liked “Public one”", "Tina liked “Public one”"], "Bob's dislike and taking it back ring nothing more");
+  const sbells = (await db.collection("notifications").where("recipientUid", "==", "alice").where("type", "==", "subscribe").get()).docs.map((d) => d.data());
+  assert.deepEqual(sbells.map((b) => b.message).sort(), ["Bob subscribed to your NotesCube channel", "Carol subscribed to your NotesCube channel"], "subscribing twice rings once");
+  assert.ok(sbells.every((b) => /^\/cube\/channel\/(bob|carol)$/.test(b.linkHref)));
   await rejects(addComment(db, { ...V.carol, emailVerified: false }, "pub1", { text: "hi" }), 403, /Verify/);
   await rejects(addComment(db, V.bob, "kids1", { text: "hi" }), 403, /made for kids/);
   assert.deepEqual(await listComments(db, null, "kids1", null), { comments: [] }, "no comments shown on a video made for kids");
