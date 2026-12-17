@@ -12,10 +12,13 @@ import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
 import DramaAuthorCard from "./DramaAuthorCard";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import { PREF_KEYS, SPEEDS, compact, moreLikeThis, readSpeed, settingOn, speedLabel, writeSetting, type DramaHomeCard } from "@/lib/drama-home";
+import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/moments-rules";
+import { loadHome } from "./dramaData";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
-type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[]; listen?: number[] };
+type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: Part[]; paidLive: boolean; mine: boolean; progress?: Progress; inList?: boolean; seasons?: DramaSeason[]; listen?: number[]; saves?: number };
 const NO_PROGRESS: Progress = { seen: [], done: [], last: null };
 // Sound is the default (owner, 14 Dec 2026: "Series with audio should play audio automatically on default, except listener mutes then
 // it can suggest a prompt to try non audio version"). A viewer who picks the read version keeps it, in this browser, until they turn
@@ -40,6 +43,22 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const [adFor, setAdFor] = useState<number | null>(null); // the episode an ad is playing for
   const counted = useRef(false);
   const [sheet, setSheet] = useState(false);
+  // The Details sheet's tab (Episodes, Synopsis, More like this) and the ⋮ menu (Adams, 17 Dec 2026: sample looks).
+  const [sheetTab, setSheetTab] = useState<DetailsTab>("episodes");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const openSheet = (t: DetailsTab) => { setSheetTab(t); setMoreOpen(false); setSheet(true); };
+  // The viewer's settings for this device (Me, or the ⋮ menu): reading speed, captions while listening, and going on to the next
+  // episode at an episode's end while listening.
+  const [speed, setSpeed] = useState(1);
+  const [captions, setCaptions] = useState(true);
+  const [autoplay, setAutoplay] = useState(true);
+  const autoplayRef = useRef(true);
+  useEffect(() => {
+    const read = () => { const sp = readSpeed(); setSpeed(sp); if (audio.current) audio.current.speed = sp; setCaptions(settingOn(PREF_KEYS.captions)); const ap = settingOn(PREF_KEYS.autoplay); setAutoplay(ap); autoplayRef.current = ap; };
+    read();
+    window.addEventListener("notesdrama-settings", read);
+    return () => window.removeEventListener("notesdrama-settings", read);
+  }, []);
   const [authorOpen, setAuthorOpen] = useState(false);
   const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
   const scroller = useRef<HTMLDivElement>(null);
@@ -185,6 +204,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
       (line) => setSaid({ panel, line }),
       () => {
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
+        // Play the next episode off: listening stops at the end of this episode.
+        if (next && !autoplayRef.current && panels[panel + 1] && panels[panel + 1].ep !== p.ep) { setListening(false); return; }
         if (next) next.scrollIntoView({ behavior: "smooth" });
         // Auto unlock on: carry on to the lock, which opens the next episode, and keep listening there.
         else if (autoRef.current && scroller.current?.querySelector("[data-locked]")) scroller.current.querySelector("[data-locked]")!.scrollIntoView({ behavior: "smooth" });
@@ -203,6 +224,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     setSoundWait(false); setMuteAsk(false);
     if (on) {
       audio.current ??= new DramaAudio();
+      audio.current.speed = readSpeed();
       audio.current.start();
       const m = w?.series.music;
       audio.current.setMusic(m?.src ? { src: m.src, from: m.from, to: m.to } : null);
@@ -250,7 +272,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     else { writePref(false); listen(true); }
   };
   const goTo = (ep: number) => {
-    setSheet(false);
+    setSheet(false); setMoreOpen(false);
     const el = scroller.current?.querySelector(`[data-ep="${ep}"]`) ?? scroller.current?.querySelector("[data-locked]");
     el?.scrollIntoView({ behavior: "smooth" });
   };
@@ -342,7 +364,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
             )}
             {parts.length > 1 && <p className="mt-2 text-xs text-white/50">Part 1 is free. Then a few short ads unlock each episode, or unlock straight away.</p>}
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSheet(true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" data-episodes-button>☰ Episodes · {series.episodes.length}</button>
+              <button type="button" onClick={() => openSheet("episodes")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black" data-episodes-button>☰ Episodes · {series.episodes.length}</button>
+              <button type="button" onClick={() => openSheet("synopsis")} className="rounded-full border border-white/30 px-4 py-1.5 text-sm text-white" data-details-button>Details</button>
               {progress.last !== null && progress.last + 1 < series.episodes.length && <button type="button" onClick={() => goTo(progress.done.includes(progress.last!) ? progress.last! + 1 : progress.last!)} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">▶ Continue episode {(progress.done.includes(progress.last) ? progress.last + 1 : progress.last) + 1}</button>}
               {user && series.status === "published" && (
                 <button type="button" onClick={toggleList} aria-pressed={!!w.inList} data-mylist-button
@@ -394,7 +417,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
               <div className={`relative space-y-2 p-5 pb-8 ${sc.video ? "pointer-events-none" : ""}`}>
                 {sc.setting && <p className="text-xs uppercase tracking-wider text-[#d8b45a]">{sc.setting}</p>}
                 {sc.action && <p className="text-sm italic text-white/75">{sc.action}</p>}
-                {sc.lines.map((l, n) => {
+                {!(listening && !captions) && sc.lines.map((l, n) => {
                   const now = listening && said?.panel === k && said.line === n;
                   const told = !l.who || l.who === "Narrator";
                   return (
@@ -463,7 +486,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
           } />
       )}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
-        <button type="button" onClick={() => setSheet(true)} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
+        <button type="button" onClick={() => openSheet("episodes")} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
+        <button type="button" onClick={() => { setSheet(false); setMoreOpen(true); }} aria-label="More: speed, captions, share, report" data-more-button className="grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg font-bold leading-none text-white">⋮</button>
       </div>
       {soundWait && !listening && adFor === null && (
         <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
@@ -485,7 +509,13 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
       )}
       {authorOpen && <DramaAuthorCard user={user} ownerUid={series.ownerUid} ownerName={series.ownerName} current={series.seasonOf ?? series.id} onClose={() => setAuthorOpen(false)} />}
       {sheet && <EpisodeSheet w={w} progress={progress} signedIn={!!user} firstLocked={firstLocked} onClose={() => setSheet(false)} onGo={goTo}
-        onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} />}
+        onPay={pay} episodeKobo={series.prices?.episodeKobo ?? DEFAULT_EPISODE_PRICE_KOBO} tab={sheetTab} setTab={setSheetTab}
+        reactions={rx.summary?.targets.find((t) => t.ep === 0)?.total ?? 0} onAuthor={() => { setSheet(false); setAuthorOpen(true); }} />}
+      {moreOpen && <MoreMenu series={series} ep={panels[current]?.ep ?? null} mine={mine} user={user} speed={speed} captions={captions} autoplay={autoplay}
+        onSpeed={(v) => { setSpeed(v); if (audio.current) audio.current.speed = v; writeSetting(PREF_KEYS.speed, String(v)); }}
+        onCaptions={(v) => { setCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); }}
+        onAutoplay={(v) => { setAutoplay(v); autoplayRef.current = v; writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }}
+        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} />}
     </Shell>
   );
 }
@@ -610,9 +640,14 @@ function lockNote(a: EpisodeAccess, partAds: number): string {
   if (a.state === "season") return `Season ${a.season} first`;
   return "";
 }
-function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay, episodeKobo }: {
+// The Details sheet (Adams, 17 Dec 2026: sample looks): the series' poster, genre and counts on top, then three tabs: Episodes (the
+// tiles above, with the seasons as ranges), Synopsis (the logline, the creator's tags, language and writer) and More like this.
+type DetailsTab = "episodes" | "synopsis" | "like";
+const DETAILS_TABS: { id: DetailsTab; label: string }[] = [{ id: "episodes", label: "Episodes" }, { id: "synopsis", label: "Synopsis" }, { id: "like", label: "More like this" }];
+function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay, episodeKobo, tab, setTab, reactions, onAuthor }: {
   w: Watch; progress: Progress; signedIn: boolean; firstLocked: number; onClose: () => void; onGo: (ep: number) => void;
   onPay: (b: Record<string, unknown>, what: string, kobo: number) => void; episodeKobo: number;
+  tab: DetailsTab; setTab: (t: DetailsTab) => void; reactions: number; onAuthor: () => void;
 }) {
   const { series, access, parts } = w;
   const href = useDramaHref();
@@ -625,14 +660,40 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
       <div className="max-h-[82%] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#120808] px-4 pb-6 pt-3" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-lg font-bold text-white">{series.title}</p>
-            <p className="text-xs text-white/55">{series.episodes.length} episodes{total > 0 ? ` · ${listenTime(total)} to listen` : ""} · {counts.watched} watched{counts.started ? ` · ${counts.started} started` : ""} · {counts.locked} locked</p>
+          <div className="flex min-w-0 gap-3">
+            <span className="relative aspect-[9/16] w-14 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#1a0d0d]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {series.cover && <img src={series.cover} alt="" className="h-full w-full object-cover" />}
+            </span>
+            <div className="min-w-0">
+              <p className="line-clamp-2 text-lg font-bold leading-tight text-white">{series.title}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-white/60">
+                <span className="rounded-full bg-[#d8b45a] px-2 py-0.5 font-semibold capitalize text-black">{series.genre}</span>
+                {(series.views ?? 0) > 0 && <span>▶ {compact(series.views)} views</span>}
+                {reactions > 0 && <span>❤️ {compact(reactions)}</span>}
+                {(w.saves ?? 0) > 0 && <span>🔖 {compact(w.saves)} saved</span>}
+              </p>
+              <p className="mt-1 text-xs text-white/55">{series.episodes.length} episodes{total > 0 ? ` · ${listenTime(total)} to listen` : ""} · {counts.watched} watched{counts.started ? ` · ${counts.started} started` : ""} · {counts.locked} locked</p>
+            </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close episodes" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">×</button>
+          <button type="button" onClick={onClose} aria-label="Close details" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">×</button>
         </div>
+        <div className="mt-4 flex gap-5 border-b border-white/10" role="tablist" aria-label="Details">
+          {DETAILS_TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-details-tab={t.id}
+            className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${tab === t.id ? "border-[#d8b45a] text-white" : "border-transparent text-white/55"}`}>{t.label}</button>)}
+        </div>
+        {tab === "synopsis" && <Synopsis series={series} onAuthor={onAuthor} />}
+        {tab === "like" && <MoreLike series={series} />}
+        {tab === "episodes" && <>
+        {(w.seasons?.length ?? 0) > 1 && (
+          <nav className="mt-3 flex flex-wrap gap-2" aria-label="Seasons">
+            {w.seasons!.map((x) => x.id === series.id
+              ? <span key={x.id} aria-current="page" className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-black">Season {x.season} · {x.episodes} ep</span>
+              : <Link key={x.id} href={href(`/drama/${x.id}`)} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/75">Season {x.season} · {x.episodes} ep</Link>)}
+          </nav>
+        )}
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden><div className="h-full rounded-full bg-[#d8b45a]" style={{ width: `${(counts.watched / Math.max(1, series.episodes.length)) * 100}%` }} /></div>
-        <ul className="mt-4 grid grid-cols-4 gap-2" aria-label="Episodes">
+        <ul className="mt-4 grid grid-cols-5 gap-2" aria-label="Episodes">
           {series.episodes.map((_, n) => {
             const t = tileOf(access[n], n, progress);
             const pi = access[n].part;
@@ -689,6 +750,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
             </div>
           </div>
         )}
+        </>}
       </div>
     </div>
   );
@@ -705,5 +767,151 @@ function Credits({ series, onAuthor }: { series: DramaSeries; onAuthor: () => vo
       )}
       <p className="mt-1 text-xs text-white/40">Made with NotesDrama</p>
     </div>
+  );
+}
+
+// Synopsis: what the series is about, the creator's tags, and who made it.
+function Synopsis({ series, onAuthor }: { series: DramaSeries; onAuthor: () => void }) {
+  const rows: [string, React.ReactNode][] = [
+    ["Language", DRAMA_LANGUAGES[series.language]],
+    ["Episodes", String(series.episodes.length)],
+    ["Written by", <button key="by" type="button" onClick={onAuthor} data-author-button className="font-semibold text-white underline decoration-white/40 underline-offset-2">{series.ownerName}</button>],
+    ...(series.publishedAt ? [["Out since", new Date(series.publishedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })] as [string, React.ReactNode]] : []),
+    ...(series.music?.title ? [["Music", `${series.music.title}${series.music.artist ? ` by ${series.music.artist}` : ""}`] as [string, React.ReactNode]] : []),
+  ];
+  return (
+    <div className="mt-4 text-sm" data-synopsis>
+      <p className="leading-relaxed text-white/85">{series.logline || "The writer hasn't added a summary yet."}</p>
+      {(series.tags?.length ?? 0) > 0 && (
+        <>
+          <p className="mt-5 text-xs uppercase tracking-widest text-white/50">Tags</p>
+          <ul className="mt-2 flex flex-wrap gap-2">{series.tags!.map((t) => <li key={t} className="rounded-full border border-white/15 px-3 py-1 text-xs text-white/80">{t}</li>)}</ul>
+        </>
+      )}
+      <dl className="mt-5 divide-y divide-white/10 rounded-2xl border border-white/10">
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 px-3 py-2"><dt className="text-white/55">{k}</dt><dd className="text-right text-white">{v}</dd></div>)}
+      </dl>
+      {series.nanaAssisted && <p className="mt-3 text-[11px] text-white/45">Developed with Nana, NotesApp&rsquo;s AI.</p>}
+    </div>
+  );
+}
+
+// More like this: other dramas of the same genre or with the same tags; the week's most watched when none match.
+function MoreLike({ series }: { series: DramaSeries }) {
+  const href = useDramaHref();
+  const [cards, setCards] = useState<DramaHomeCard[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { loadHome().then(setCards).catch(() => setFailed(true)); }, []);
+  if (failed) return <p className="mt-4 text-sm text-white/60">Couldn&rsquo;t load other dramas just now.</p>;
+  if (!cards) return <p className="mt-4 text-sm text-white/60">Loading…</p>;
+  const like = moreLikeThis(series, cards);
+  const root = series.seasonOf || series.id;
+  const list = like.length ? like : [...cards].filter((c) => (c.seasonOf || c.id) !== root).sort((a, b) => b.plays.weekly - a.plays.weekly).slice(0, 8);
+  if (!list.length) return <p className="mt-4 text-sm text-white/60">No other dramas yet.</p>;
+  return (
+    <>
+      {!like.length && <p className="mt-4 text-xs text-white/50">Nothing close to this one yet. Popular this week:</p>}
+      <ul className="mt-3 divide-y divide-white/10" data-more-like>
+        {list.map((c) => (
+          <li key={c.id}>
+            <Link href={href(`/drama/${c.id}`)} className="flex items-center gap-3 py-2.5">
+              <span className="relative aspect-[9/16] w-12 shrink-0 overflow-hidden rounded-lg bg-[#1a0d0d]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c.cover && <img src={c.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-1 font-semibold text-white">{c.title}</span>
+                <span className="line-clamp-1 text-xs text-white/55">{c.logline}</span>
+                <span className="mt-0.5 block text-[11px] capitalize text-white/45">{c.genre} · {c.episodes} episodes{c.views ? ` · ${compact(c.views)} views` : ""}</span>
+              </span>
+              <span aria-hidden className="text-white/40">›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+// The ⋮ menu (Adams, 17 Dec 2026: sample looks): reading speed, captions while listening, playing on into the next episode, the series'
+// details, sharing the episode in view, and reporting a problem with it to the NotesApp team (it reaches the same review queue as any
+// report of a member, with the series and episode attached).
+function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose }: {
+  series: DramaSeries; ep: number | null; mine: boolean; user: ReturnType<typeof useAuthUser>; speed: number; captions: boolean; autoplay: boolean;
+  onSpeed: (v: number) => void; onCaptions: (v: boolean) => void; onAutoplay: (v: boolean) => void; onDetails: () => void; onClose: () => void;
+}) {
+  const [report, setReport] = useState(false);
+  const [reason, setReason] = useState<ReportReason | "">("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const [err, setErr] = useState("");
+  const share = async () => {
+    const u = new URL(window.location.href);
+    u.search = ""; u.hash = "";
+    if (ep !== null) u.searchParams.set("ep", String(ep + 1));
+    const title = ep !== null ? `Episode ${ep + 1} of ${series.title}` : series.title;
+    try {
+      if (navigator.share) await navigator.share({ title, text: `Watch ${title} on NotesDrama`, url: u.toString() });
+      else { await navigator.clipboard.writeText(u.toString()); setSaid("Link copied."); }
+    } catch { /* closed the share sheet */ }
+  };
+  const send = async () => {
+    if (!reason) { setErr("Choose a reason."); return; }
+    setBusy(true); setErr("");
+    try {
+      await jobsApi(user, "/api/reports", {
+        kind: "person", targetId: series.ownerUid, reason, note, where: "NotesDrama",
+        href: `/drama/${series.id}${ep !== null ? `?ep=${ep + 1}` : ""}`, text: `${series.title}${ep !== null ? `, episode ${ep + 1}` : ""}`,
+      });
+      setReport(false); setSaid("Thank you. The NotesApp team will look at it.");
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/60" onClick={onClose} data-more-menu>
+      <div className="max-h-[85%] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#120808] px-4 pb-6 pt-3" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+        <div className="flex items-center justify-between gap-3">
+          <p className="truncate font-semibold text-white">{ep !== null ? `Episode ${ep + 1} · ` : ""}{series.title}</p>
+          <button type="button" onClick={onClose} aria-label="Close menu" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">×</button>
+        </div>
+        <div className="mt-3 divide-y divide-white/10">
+          <div className="py-3">
+            <p className="text-sm text-white">Reading speed</p>
+            <div className="mt-2 flex gap-2">
+              {SPEEDS.map((v) => <button key={v} type="button" aria-pressed={speed === v} onClick={() => onSpeed(v)} className={`rounded-full px-3 py-1 text-xs font-semibold ${speed === v ? "bg-[#d8b45a] text-black" : "border border-white/20 text-white/75"}`}>{speedLabel(v)}</button>)}
+            </div>
+          </div>
+          <Switch label="Captions while listening" on={captions} set={onCaptions} />
+          <Switch label="Play the next episode" on={autoplay} set={onAutoplay} />
+          <button type="button" onClick={onDetails} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Details and synopsis<span aria-hidden className="text-white/40">›</span></button>
+          <button type="button" onClick={share} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Share {ep !== null ? "this episode" : "the series"}<span aria-hidden className="text-white/40">›</span></button>
+          {!mine && (user
+            ? <button type="button" onClick={() => { setReport((r) => !r); setSaid(""); }} aria-expanded={report} className="flex w-full items-center justify-between py-3 text-left text-sm text-red-300" data-report-button>Report a problem<span aria-hidden className="text-white/40">{report ? "⌃" : "›"}</span></button>
+            : user === null ? <a href={`/login?next=${encodeURIComponent(window.location.pathname)}`} className="flex w-full items-center justify-between py-3 text-sm text-red-300">Sign in to report a problem<span aria-hidden className="text-white/40">›</span></a> : null)}
+        </div>
+        {report && (
+          <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3" data-report-form>
+            <p className="text-xs text-white/60">What&rsquo;s wrong with {ep !== null ? `episode ${ep + 1}` : "this series"}?</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {REPORT_REASONS.map((r) => <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(r)} className={`rounded-full px-3 py-1 text-xs ${reason === r ? "bg-white text-black" : "border border-white/20 text-white/75"}`}>{REPORT_REASON_LABEL[r]}</button>)}
+            </div>
+            <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} rows={3} placeholder="Anything else we should know (optional)" aria-label="Note"
+              className="mt-3 w-full rounded-xl border border-white/15 bg-black/40 p-2 text-sm text-white outline-none placeholder:text-white/35" />
+            {err && <p role="alert" className="mt-2 text-xs text-red-300">{err}</p>}
+            <button type="button" disabled={busy} onClick={send} className="mt-2 rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Send report"}</button>
+          </div>
+        )}
+        {said && <p role="status" className="mt-3 text-sm text-[#e8cf8a]">{said}</p>}
+      </div>
+    </div>
+  );
+}
+function Switch({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+      {label}
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#d8b45a]" : "bg-white/20"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[1.375rem]" : "left-0.5"}`} /></span>
+    </button>
   );
 }

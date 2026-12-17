@@ -12,8 +12,10 @@ import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, episodeCoverPrompt, standInStory, toCard,
-  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo, withdrawnStory, WITHDRAWN_MESSAGE } from "./drama";
+  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaHistoryCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo, withdrawnStory, WITHDRAWN_MESSAGE,
+} from "./drama";
 import { episodeListenSeconds, seriesListenSeconds } from "./drama-voice";
+import { chartPlays, type DramaHomeCard } from "./drama-home";
 
 // NotesDrama on the server (docs/NOTES_DRAMA.md; the rules are lib/drama.ts). Series live in `dramaSeries/{id}`, server only: pages read
 // and write them through /api/drama. A draft is seen by its creator only; a published series by everyone.
@@ -176,7 +178,8 @@ export async function countView(db: Firestore, id: string, now = new Date()): Pr
 //   paidEpisodes / paidParts  paid unlocks                      earnedKobo the creator's share of paid unlocks (credit + Bonus Credits)
 //   people      unique signed-in viewers of the series          buyers     unique viewers who paid to unlock
 // By episode ("eps.<n>"): plays, viewers, completes, adViews, adUnlocks, paid (episodes opened by paying, a part counting each of its).
-export type DramaStatKey = "opens" | "plays" | "viewers" | "completes" | "adViews" | "adUnlocks" | "paidEpisodes" | "paidParts" | "earnedKobo" | "buyers" | "people";
+// saves: viewers who have the series on My list now (up when one adds it, down when one takes it off).
+export type DramaStatKey = "opens" | "plays" | "viewers" | "completes" | "adViews" | "adUnlocks" | "paidEpisodes" | "paidParts" | "earnedKobo" | "buyers" | "people" | "saves";
 type Bump = Partial<Record<DramaStatKey, number>>;
 const statsRef = (db: Firestore, id: string) => db.doc(`dramaStats/${id}`);
 function statsPatch(now: Date, totals: Bump, eps: Record<number, Partial<Record<"plays" | "viewers" | "completes" | "adViews" | "adUnlocks" | "paid", number>>> = {}) {
@@ -304,8 +307,8 @@ export async function saveSeries(db: Firestore, uid: string, id: string, raw: un
   const updatedAt = now.toISOString();
   const cover = coverFor(story, s);
   const coverMine = !!(s.coverMine && cover === s.cover);
-  await db.collection(COL).doc(id).set({ ...story, music: story.music ?? FieldValue.delete(), assist, prices, updatedAt, cover: cover ?? FieldValue.delete(), coverMine: coverMine || FieldValue.delete() }, { merge: true });
-  return { ...s, ...story, music: story.music, assist, prices, updatedAt, cover, coverMine: coverMine || undefined };
+  await db.collection(COL).doc(id).set({ ...story, music: story.music ?? FieldValue.delete(), tags: story.tags ?? FieldValue.delete(), assist, prices, updatedAt, cover: cover ?? FieldValue.delete(), coverMine: coverMine || FieldValue.delete() }, { merge: true });
+  return { ...s, ...story, music: story.music, tags: story.tags, assist, prices, updatedAt, cover, coverMine: coverMine || undefined };
 }
 // The creator's background music, checked against NotesApp Sounds: a song offered for NotesDrama (house instrumentals, or an artist
 // song its artist opted in), with its title, artist and file filled in from the song and the part kept inside it. A song that is no
@@ -704,7 +707,14 @@ const listRef = (db: Firestore, uid: string, id: string) => db.collection("drama
 export const DRAMA_LIST_MAX = 200;
 export async function setInList(db: Firestore, uid: string, id: string, add: unknown, now = new Date()): Promise<{ inList: boolean }> {
   if (typeof add !== "boolean") throw new DramaError(400, "Say whether to add or remove it.");
-  if (!add) { if (/^[\w-]{1,64}$/.test(id)) await listRef(db, uid, id).delete(); return { inList: false }; }
+  if (!add) {
+    if (!/^[\w-]{1,64}$/.test(id)) return { inList: false };
+    const ref = listRef(db, uid, id);
+    // The series' saves count goes down only when a save really went (statsRef: "saves").
+    const gone = await db.runTransaction(async (t) => { if (!(await t.get(ref)).exists) return false; t.delete(ref); return true; });
+    if (gone) await statsRef(db, id).set({ saves: FieldValue.increment(-1), updatedAt: now.toISOString() }, { merge: true }).catch(() => undefined);
+    return { inList: false };
+  }
   const s = await getSeries(db, id, uid);
   if (s.status !== "published") throw new DramaError(409, "Publish the series first.");
   const ref = listRef(db, uid, id);
@@ -712,6 +722,7 @@ export async function setInList(db: Firestore, uid: string, id: string, add: unk
     const n = (await db.collection("dramaList").where("uid", "==", uid).count().get()).data().count;
     if (n >= DRAMA_LIST_MAX) throw new DramaError(409, `Your list holds ${DRAMA_LIST_MAX} series. Remove one first.`);
     await ref.set({ uid, seriesId: id, addedAt: now.toISOString() });
+    await bumpStats(db, id, now, { saves: 1 }).catch(() => undefined);
   }
   return { inList: true };
 }
@@ -732,10 +743,44 @@ export async function myList(db: Firestore, uid: string): Promise<DramaListCard[
   return out.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
 }
 
+// ── Watch history (Adams, 17 Dec 2026: sample looks, Library's History tab and Continue watching on the home page) ──
+// What a member has started, newest first, from dramaProgress (their own documents only, found by uid as My list is). Unpublished or
+// deleted series are left off until they're back.
+export const DRAMA_HISTORY_MAX = 60;
+export async function myHistory(db: Firestore, uid: string): Promise<DramaHistoryCard[]> {
+  const rows = (await db.collection("dramaProgress").where("uid", "==", uid).limit(300).get()).docs
+    .map((d) => ({ id: String(d.data().seriesId ?? ""), at: String(d.data().updatedAt ?? ""), p: readProgress(d.data()) }))
+    .filter((r) => /^[\w-]{1,64}$/.test(r.id) && r.p.seen.length)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, DRAMA_HISTORY_MAX);
+  if (!rows.length) return [];
+  const docs = await db.getAll(...rows.map((r) => db.collection(COL).doc(r.id)));
+  const out: DramaHistoryCard[] = [];
+  rows.forEach((r, i) => {
+    const s = read(r.id, docs[i].data());
+    if (!s || s.status !== "published") return;
+    out.push({ ...toCard(s), watchedAt: r.at, seen: r.p.seen.length, done: r.p.done.length, last: r.p.last });
+  });
+  return out;
+}
+
+// ── The home page (Adams, 17 Dec 2026: sample looks): the published dramas with their plays for the top charts and their saves ──
+// One read of dramaStats per drama on top of the feed; the API caches the answer for a minute like the feed.
+export async function dramaHome(db: Firestore, now = new Date()): Promise<DramaHomeCard[]> {
+  const cards = await listPublished(db, 60);
+  if (!cards.length) return [];
+  const stats = await db.getAll(...cards.map((c) => statsRef(db, c.id)));
+  return cards.map((c, i) => {
+    const d = stats[i].data();
+    return { ...c, plays: chartPlays(d, now), saves: Math.max(0, Number(d?.saves) || 0) };
+  });
+}
+
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
 const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
 export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean; seasons?: DramaSeason[];
+  saves?: number; // viewers who have it on My list (the Details sheet)
   // listen: each episode's listen time in seconds, worked out here from the full script because a locked episode reaches the page empty.
   listen: number[] };
 export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
@@ -753,7 +798,8 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
   const listen = s.episodes.map((e) => episodeListenSeconds(e, s.characters, s.sayings ?? []));
   const progress = uid && !creator ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const inList = uid ? (await listRef(db, uid, id).get()).exists : false;
-  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, listen, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
+  const saves = Math.max(0, Number((await statsRef(db, id).get().catch(() => null))?.data()?.saves) || 0);
+  return { series: { ...s, episodes, idea: creator ? s.idea : "" }, access, parts, listen, saves, paidLive: DRAMA_PAID_UNLOCKS_LIVE, ...(progress ? { progress } : {}), ...(uid ? { inList } : {}), ...(seasons.length ? { seasons } : {}) };
 }
 // A later season's first locked-by-season episode: the earliest season before it that this viewer hasn't fully unlocked (lib/drama-unlock.ts
 // seasonLocked). Seasons the viewer can't see (drafts) don't count. null: nothing to finish first.
@@ -914,7 +960,7 @@ export type DramaAnalytics = {
   earnings: { creditKobo: number; bonusKobo: number; sales: number; adShare: { month: string; shareKobo: number; status: string }[] };
   biggestDrop: { from: number; to: number; lost: number } | null;
 };
-const STAT_KEYS: DramaStatKey[] = ["opens", "plays", "viewers", "completes", "adViews", "adUnlocks", "paidEpisodes", "paidParts", "earnedKobo", "buyers", "people"];
+const STAT_KEYS: DramaStatKey[] = ["opens", "plays", "viewers", "completes", "adViews", "adUnlocks", "paidEpisodes", "paidParts", "earnedKobo", "buyers", "people", "saves"];
 const num = (v: unknown) => Number(v) || 0;
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 

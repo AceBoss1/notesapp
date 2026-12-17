@@ -5,7 +5,7 @@ import { useDramaHref } from "./links";
 import { useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaCard, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, DRAMA_SEASONS_MAX, DRAMA_SAYINGS_MAX, DRAMA_SCENE_SAYINGS_MAX, type DramaSaying, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
+import { DRAMA_AGES, DRAMA_GENRES, NANA_STORY_RULE, DRAMA_LANGUAGES, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_VIDEO_MAX_SECONDS, DRAMA_VOICES, type DramaAge, type DramaAssist, type DramaCard, type DramaEpisode, type DramaScene, type DramaSeries, type DramaVoice, DRAMA_SEASONS_MAX, DRAMA_SAYINGS_MAX, DRAMA_TAGS_MAX, DRAMA_TAG_LEN, DRAMA_SCENE_SAYINGS_MAX, type DramaSaying, cleanMusic, moveItem, pasteEpisode, sceneSummary } from "@/lib/drama";
 import { asWebp } from "@/lib/upload";
 import { BED_LABEL, SOUNDS, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 
@@ -33,6 +33,7 @@ export default function DramaEditor({ id }: { id: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const [s, setS] = useState<DramaSeries | null>(null);
+  const [tagText, setTagText] = useState<string | null>(null); // the tags box as typed, so a comma can be typed before the next tag
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(params.get("notice") ?? "");
@@ -205,6 +206,11 @@ export default function DramaEditor({ id }: { id: string }) {
           <select className={input} value={s.language} onChange={(e) => edit((x) => ({ ...x, language: e.target.value as DramaSeries["language"] }))}>
             {Object.entries(DRAMA_LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+        </label>
+        {/* Tags (Adams, 17 Dec 2026: sample looks): shown on the player's Synopsis tab, and used by search and More like this. */}
+        <label className="text-sm text-white/70 sm:col-span-2">Tags <span className="text-white/40">(up to {DRAMA_TAGS_MAX}, separated by commas, like revenge, Lagos, slow burn)</span>
+          <input className={input} value={tagText ?? (s.tags ?? []).join(", ")} maxLength={DRAMA_TAGS_MAX * (DRAMA_TAG_LEN + 2)} data-tags-input
+            onChange={(e) => { const v = e.target.value; setTagText(v); edit((x) => ({ ...x, tags: v.split(",").map((t) => t.replace(/^#+/, "").trim().slice(0, DRAMA_TAG_LEN)).filter(Boolean).slice(0, DRAMA_TAGS_MAX) })); }} />
         </label>
       </section>
 

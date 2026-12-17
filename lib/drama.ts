@@ -68,7 +68,10 @@ export type DramaStatus = "draft" | "published";
 // series is saved (resolveMusic in lib/drama-server.ts), never taken from the page. null: the creator chose none.
 export type DramaMusic = { song: string; from: number; to: number; title?: string; artist?: string; by?: string; src?: string; length?: number };
 export const DRAMA_MUSIC_MIN_LOOP = 5; // seconds: a shorter loop sounds like a stuck record
-export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[]; sayings?: DramaSaying[]; music?: DramaMusic | null };
+// tags: the creator's own words for the series ("revenge", "Lagos", "slow burn"), shown on the player's Synopsis tab and used by search and
+// "More like this" (Adams, 17 Dec 2026: sample looks for NotesDrama).
+export type DramaStory = { title: string; logline: string; genre: DramaGenre; language: DramaLanguage; characters: DramaCharacter[]; episodes: DramaEpisode[]; sayings?: DramaSaying[]; music?: DramaMusic | null; tags?: string[] };
+export const DRAMA_TAGS_MAX = 6, DRAMA_TAG_LEN = 24;
 export type DramaSeries = DramaStory & {
   id: string; ownerUid: string; ownerName: string; idea: string; assist: DramaAssist; status: DramaStatus; source: DramaSource;
   cover?: string; coverMine?: boolean; createdAt: string; updatedAt: string; publishedAt?: string; views?: number;
@@ -95,8 +98,9 @@ export const DRAMA_VIDEO_MAX_SECONDS = 600; // one episode, up to 10 minutes
 export const DRAMA_SCRIPT_MAX = 300_000; // characters of a pasted story (about ten episodes the length of a 26,000-character one)
 export const isStreamId = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{32}$/.test(v);
 // What the public feed shows of a series.
-export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season"> & {
+export type DramaCard = Pick<DramaSeries, "id" | "title" | "logline" | "genre" | "language" | "ownerName" | "cover" | "publishedAt" | "views" | "seasonOf" | "season" | "tags"> & {
   episodes: number; status?: DramaStatus; listenSec?: number; // listenSec: every episode read aloud (lib/drama-voice.ts listenTime)
+  withNana?: boolean; // Nana helped develop it (nanaAssisted): the home page's Made with Nana tab
   // On the home feed, a drama's published seasons in order, Season 1 first (Adams, 14 Dec 2026: the other seasons' covers should show too).
   seasons?: DramaSeasonCover[];
 };
@@ -106,6 +110,8 @@ export type DramaSeasonCover = { id: string; season: number; cover?: string; epi
 export type DramaAuthor = { uid: string; name: string; username: string | null; avatar: string | null; bio: string; series: DramaCard[] };
 /** A series on a member's My list (lib/drama-server.ts myList): the card, when it was added, and how far they got. */
 export type DramaListCard = DramaCard & { addedAt: string; seen: number; done: number; last: number | null };
+/** A series in a member's watch history (lib/drama-server.ts myHistory): the card, when they last watched, and how far they got. */
+export type DramaHistoryCard = DramaCard & { watchedAt: string; seen: number; done: number; last: number | null };
 export const isGenre = (v: unknown): v is DramaGenre => typeof v === "string" && (DRAMA_GENRES as readonly string[]).includes(v);
 export const isLanguage = (v: unknown): v is DramaLanguage => typeof v === "string" && Object.prototype.hasOwnProperty.call(DRAMA_LANGUAGES, v);
 export const isAssist = (v: unknown): v is DramaAssist => typeof v === "string" && (DRAMA_ASSIST as readonly string[]).includes(v);
@@ -121,6 +127,16 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 // A list of how to say words: word and how it sounds, both filled in, cut to `max` entries.
 export const cleanSayings = (v: unknown, max: number): DramaSaying[] =>
   arr(v).slice(0, max).map((x) => ({ word: clean(obj(x).word, 40), say: clean(obj(x).say, 80) })).filter((x) => x.word && x.say);
+// The creator's tags: one line each, no "#", no repeats (any case), at most DRAMA_TAGS_MAX.
+export function cleanTags(v: unknown): string[] {
+  const out: string[] = [];
+  for (const x of arr(v)) {
+    const t = clean(x, DRAMA_TAG_LEN + 4).replace(/^#+/, "").trim().slice(0, DRAMA_TAG_LEN).trim();
+    if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (out.length >= DRAMA_TAGS_MAX) break;
+  }
+  return out;
+}
 // Pictures are only ever our own R2 addresses (set by the server), never whatever a page sends.
 const httpsUrl = (v: unknown): string | undefined => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) && v.length < 500 ? v : undefined);
 
@@ -139,6 +155,7 @@ export function cleanStory(raw: unknown, fallback: Partial<DramaStory> = {}): Dr
       return { name: clean(o.name, L.name), role: clean(o.role, 120), look: clean(o.look, 240), ...(voice ? { voice } : {}), ...(age ? { age } : {}) };
     }).filter((c) => c.name),
     ...(Array.isArray(r.sayings) ? { sayings: cleanSayings(r.sayings, DRAMA_SAYINGS_MAX) } : fallback.sayings ? { sayings: fallback.sayings } : {}),
+    ...(() => { const t = cleanTags(Array.isArray(r.tags) ? r.tags : fallback.tags); return t.length ? { tags: t } : {}; })(),
     ...(() => { const m = "music" in r ? cleanMusic(r.music) : fallback.music ? cleanMusic(fallback.music) : null; return m ? { music: m } : {}; })(),
     episodes: arr(r.episodes).slice(0, L.episodes).map((e) => {
       const o = obj(e);
@@ -334,6 +351,7 @@ export const toCard = (s: DramaSeries): DramaCard => ({
   id: s.id, title: s.title, logline: s.logline, genre: s.genre, language: s.language, ownerName: s.ownerName,
   cover: s.cover, publishedAt: s.publishedAt, views: s.views ?? 0, episodes: s.episodes.length, listenSec: seriesListenSeconds(s),
   ...(s.seasonOf && s.season ? { seasonOf: s.seasonOf, season: s.season } : {}),
+  ...(s.tags?.length ? { tags: s.tags } : {}), ...(s.nanaAssisted ? { withNana: true } : {}),
 });
 // What a series needs before it can be published: a title, and at least one episode with a scene that has a line.
 export function publishProblem(s: DramaStory): string | null {

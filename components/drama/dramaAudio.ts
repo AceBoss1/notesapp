@@ -33,6 +33,8 @@ export class DramaAudio {
   private ranked: Ranked = { male: [], female: [], any: [] };
   private device: SpeechSynthesisVoice[] = [];
   private run = 0; // bumped on stop, so old callbacks do nothing
+  // How fast Listen reads (the viewer's setting, lib/drama-home.ts SPEEDS): voices speak faster and the pauses between lines shorten.
+  speed = 1;
   // Recorded sounds that replace a made one (Adams, 15 Dec 2026: "Replace rooster crow with this for early morning"). Loaded on the
   // first Listen tap; until a file has loaded, or if it can't, the made sound plays instead.
   private files = new Map<Cue, AudioBuffer | "loading" | "failed">();
@@ -136,15 +138,16 @@ export class DramaAudio {
       // Two men in one scene shouldn't sound the same: a small pitch step per speaker.
       const who = p.who ?? "";
       u.pitch = Math.min(2, Math.max(0, p.plan.pitch + pitchShift + (p.plan.voice === "narrator" ? 0 : ((Math.abs(hash(who + p.plan.voice)) % 5) - 2) * 0.015)));
-      u.rate = p.plan.rate;
+      const sp = Math.min(2, Math.max(0.5, this.speed || 1));
+      u.rate = Math.min(2.5, p.plan.rate * sp);
       u.volume = p.plan.volume;
       let done = false;
-      const go = () => { if (done) return; done = true; this.later(() => next(i + 1), last ? p.plan.pauseAfterMs : 60); };
+      const go = () => { if (done) return; done = true; this.later(() => next(i + 1), last ? Math.round(p.plan.pauseAfterMs / sp) : 60); };
       u.onstart = () => this.duck(true);
       u.onend = go;
       u.onerror = go;
       // If a browser never says it finished, carry on after a generous guess.
-      this.later(go, 2500 + t.length * 120);
+      this.later(go, (2500 + t.length * 120) / Math.min(1, sp));
       window.speechSynthesis.speak(u);
     };
     next(0);
