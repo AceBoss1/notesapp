@@ -36,6 +36,7 @@ export const AD_PLACEMENTS = {
   life: { label: "Notes Life billboards (in the game)", scope: "site", where: "On the roadside billboards in Notes Life, the free life game. Needs a billboard picture as well." },
   arcade: { label: "Notes Arcade (in the games)", scope: "site", where: "In Notes Arcade's free games: the strip under the board of every game (the advert picture, or the title if there's no picture), and Naija Run's roadside billboards if you add a billboard picture." },
   drama: { label: "NotesDrama (unlocking episodes)", scope: "site", where: "In NotesDrama, the adverts a viewer watches to unlock episodes after the free first part: full screen for at least 5 seconds, between episodes. Never in the free part." },
+  cube: { label: "NotesCube (before and during videos)", scope: "site", where: "In NotesCube's sponsored breaks: \u201cSponsored ads coming up\u201d shows for a few seconds, then the advert plays over the video with \u201cSponsored ads... we'll be right back\u201d (its picture for a few seconds, or a video advert that NotesApp adds), before a video starts and every so often in long ones. Never on videos made for kids." },
   arcadesq: { label: "Notes Arcade square spots (in the games)", scope: "site", where: "The square spots in Notes Arcade's games: the middle of the Ludo board and its four yards, and the tiles beside Naija Landlord's dice. Needs a square picture as well." },
 } as const;
 export type AdPlacement = keyof typeof AD_PLACEMENTS;
@@ -72,6 +73,8 @@ export type AdCreative = {
   billboard?: string; // the billboard picture (1600 × 900), for Notes Life and Naija Run's roadside boards
   square?: string; // the square picture (1080 × 1080), for Notes Arcade's square spots
   pin?: string; // shows only in this one spot (forSpot), e.g. "ludo-centre"
+  video?: string; // a video advert's Cloudflare Stream id, for NotesCube's sponsored breaks (lib/cube/ads.ts; added on Admin → Content → NotesCube)
+  videoSec?: number; // its length
   href: string;
   placements: AdPlacement[];
   weight: number; // 1–10, relative share of rotation

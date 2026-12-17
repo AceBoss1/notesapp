@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { removeVideo, saveVideo } from "@/lib/cube/studio-server";
 import { cubeDeps, cubeFail, cubeMember } from "@/lib/cube/api";
+import { cubeAiDeps, freshenMeaning } from "@/lib/cube/ai-server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const limited = await rateLimit(req, "cube-studio-save", me.uid, 60, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
-    return NextResponse.json(await saveVideo(getAdminDb(), me, params.id, body, cubeDeps()));
+    const out = await saveVideo(getAdminDb(), me, params.id, body, cubeDeps());
+    // What the video is about, for smarter search and Up next (lib/cube/ai-server.ts): read again now its words or audience changed.
+    await freshenMeaning(getAdminDb(), params.id, cubeAiDeps()).catch(() => false);
+    return NextResponse.json(out);
   } catch (err) {
     return cubeFail(err, "Couldn't save the video");
   }
@@ -26,7 +30,9 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     const me = await cubeMember(req);
     const limited = await rateLimit(req, "cube-studio-save", me.uid, 60, 600);
     if (limited) return limited;
-    return NextResponse.json(await removeVideo(getAdminDb(), me, params.id, cubeDeps()));
+    const out = await removeVideo(getAdminDb(), me, params.id, cubeDeps());
+    await freshenMeaning(getAdminDb(), params.id, cubeAiDeps()).catch(() => false); // drops it from smarter search
+    return NextResponse.json(out);
   } catch (err) {
     return cubeFail(err, "Couldn't delete the video");
   }

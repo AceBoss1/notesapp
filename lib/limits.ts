@@ -12,7 +12,7 @@ export const LIMIT_TIER_LABEL: Record<AccountTier, string> = { standard: "Free S
 export type LimitKey = "messageAttachmentMB" | "messageAttachmentsPerMessage" | "messageVoiceNoteSeconds" | "momentVideosPerWeek" | "momentsPerDay"
   | "mediaVideosPerWeek" | "mediaVideoMaxSeconds" | "mediaPicturePostsPerDay" | "mediaStorageGB"
   | CourseFlag | "coursesPerMember" | "coursesPerOrganisation" | "courseStorageGB" | "courseVideoHours" | "nanaOperator" | "nanaJobsPerDay" | "agentConnect"
-  | "liveRecording" | "replayPublish";
+  | "liveRecording" | "replayPublish" | "cubeMaxHours" | "cubeUploadsWaiting" | "cubeVideoFileGB";
 // kind "switch": a plan flag, 1 = on and 0 = off (a tick box in Admin → Limits). noLimitAt0: 0 means "no limit" rather than "none".
 export type LimitDef = { key: LimitKey; group: string; label: string; unit: string; min: number; max: number; defaults: Record<AccountTier, number>; kind?: "switch"; noLimitAt0?: boolean };
 
@@ -54,6 +54,11 @@ export const LIMITS: LimitDef[] = [
   // community's admins and moderators, on any plan); Admin's "record every relay room" switch records whatever these say.
   { key: "liveRecording", group: "Audio rooms and live", label: "Host can switch recording on before going live", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
   { key: "replayPublish", group: "Audio rooms and live", label: "Host can publish a recording as a replay", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
+  // NotesCube uploads (Adams, 17 Dec 2026: "The 4 hours limits seems okay but we can add a limit setting in admin dashboard so it can be
+  // reset after we monitor usage"). The defaults are what NotesCube shipped with; Cloudflare Stream takes up to 10 hours and 30 GB a file.
+  { key: "cubeMaxHours", group: "NotesCube", label: "Longest NotesCube video or audio", unit: "hours", min: 1, max: 10, defaults: flat(4) },
+  { key: "cubeUploadsWaiting", group: "NotesCube", label: "NotesCube uploads still finishing at once", unit: "uploads", min: 1, max: 50, defaults: flat(5) },
+  { key: "cubeVideoFileGB", group: "NotesCube", label: "Largest NotesCube video file", unit: "GB", min: 1, max: 30, defaults: flat(30) },
 ];
 
 // Saved by an admin: only the numbers they changed from the defaults need to be here.

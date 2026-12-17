@@ -1,4 +1,5 @@
 "use client";
+import { sized } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
@@ -65,7 +66,7 @@ export default function DramaLibrary() {
                 <Link href={href(`/drama/${s.id}${h.seen && !finished(h) ? `?ep=${ep + 1}` : ""}`)} className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="relative aspect-[9/16] w-14 shrink-0 overflow-hidden rounded-lg bg-[#1a0d0d]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {s.cover && <img src={s.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                    {s.cover && <img src={sized(s.cover, 56)} alt="" loading="lazy" className="h-full w-full object-cover" />}
                     <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden><span className="block h-full bg-[#d8b45a]" style={{ width: `${Math.round((h.done / Math.max(1, h.episodes)) * 100)}%` }} /></span>
                   </span>
                   <span className="min-w-0">

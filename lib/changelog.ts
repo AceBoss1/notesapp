@@ -21,6 +21,18 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.248.0",
+    bump: "minor",
+    date: "2026-12-17",
+    changes: [
+      { kind: "added", text: "NotesCube videos get captions made from what's said in them. Turn them on with the CC button in the player." },
+      { kind: "added", text: "Under each NotesCube video: a short summary and chapters, made by AI from the video's words. Tap a chapter to jump to it. Creators can hide them for a video in Studio." },
+      { kind: "changed", text: "NotesCube search and Up next now find videos about the same thing, not only videos that share words in their titles." },
+      { kind: "added", text: "Sponsored breaks on NotesCube: \u201cSponsored ads coming up\u201d shows a few seconds before a break, and \u201cSponsored ads... we'll be right back\u201d while the advert plays, with Skip after a few seconds. No adverts for children, on videos made for kids, or for a creator watching their own video." },
+      { kind: "added", text: "Admin: NotesCube's longest upload, file size and uploads waiting can be changed per plan, video adverts can be uploaded and managed, and how often breaks come can be set." },
+    ],
+  },
+  {
     version: "v0.247.1",
     bump: "patch",
     date: "2026-12-17",
