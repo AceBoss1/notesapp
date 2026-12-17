@@ -95,7 +95,7 @@ export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "
 });
 export function toChannel(c: CubeChannelStored): CubeChannel {
   return {
-    uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.banner ? { banner: c.banner } : {}), ...(c.about ? { about: c.about } : {}),
+    uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.banner ? { banner: c.banner } : {}), ...(c.bannerStyle && c.bannerStyle !== "wire" ? { bannerStyle: c.bannerStyle } : {}), ...(c.about ? { about: c.about } : {}),
     ...(c.links?.length ? { links: c.links } : {}), subscribers: c.subscribers ?? 0, videos: c.videos ?? 0, ...(c.verified ? { verified: true } : {}), createdAt: c.createdAt,
   };
 }
@@ -149,6 +149,13 @@ export async function bell(db: Firestore, o: { uid: string; type: string; messag
     recipientUid: o.uid, type: o.type, message: o.message.slice(0, 280), read: false, createdAt: now.toISOString(), linkHref: o.linkHref,
     ...(o.actor ? { actorUsername: o.actor.username, actorDisplayName: o.actor.name, actorAvatar: o.actor.avatar } : {}),
   }).catch((e) => console.error("[cube] bell failed", e));
+}
+
+// A bell from a member (their name and picture as their profile has them now), for a like, a comment like or a new subscriber.
+export async function bellFrom(db: Firestore, from: { uid: string; username: string }, toUid: string, type: string, message: (name: string) => string, linkHref: string, now = new Date()) {
+  const u = (await db.doc(`users/${from.uid}`).get().catch(() => null))?.data() ?? {};
+  const name = String(u.displayName || from.username);
+  await bell(db, { uid: toUid, type, message: message(name), linkHref, actor: { username: from.username, name, avatar: String(u.avatar ?? "") } }, now);
 }
 
 // A query that needs a composite index (firestore.indexes.json) still answers if that index isn't deployed yet (Adams, 15 Dec 2026: his

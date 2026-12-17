@@ -16,6 +16,7 @@ import { CubeWordmark } from "./ui";
 import { AccountsSheet, rememberAccount } from "./CubeYou";
 import { useIncognito } from "./useIncognito";
 import { MoreFromNotesApp } from "./CubeMore";
+import CubeBell from "./CubeBell";
 
 // The frame every NotesCube page sits in (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts
 // yet)"). NotesCube is a sub-product with its own look and address, like Notes Arcade (components/games/ArcadeShell.tsx): its own top
@@ -116,6 +117,7 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
               <CubeIcon name="upload" size={20} /> <span>Upload</span>
             </Link></span>
             <span className="sm:hidden"><Link href="/cube/studio/upload" className="cube-iconbtn" aria-label="Upload a video or audio"><CubeIcon name="upload" /></Link></span>
+            {user && <CubeBell uid={user.uid} />}
             <MemberButton user={user} profile={profile} channelHref={channelHref} />
           </div>
         </div>
@@ -307,6 +309,8 @@ function CubeStyles() {
       .cube-root ::selection { background:#7A0328; color:#fff; }
       /* A quiet African-pattern texture: gold and maroon diagonals crossing into small diamonds, like a woven cloth seen from afar. */
       .cube-pattern { background-color:#140b0e; background-image:repeating-linear-gradient(45deg, rgba(212,166,74,.10) 0 1.5px, transparent 1.5px 12px), repeating-linear-gradient(-45deg, rgba(155,16,53,.32) 0 1.5px, transparent 1.5px 12px); }
+      .cube-cover-day { background-color:#fbf6f2; background-image:url("/images/patterns/africa-day.svg"), linear-gradient(135deg, #fbf6f2 0%, #f6e8e0 55%, #f1dfd2 100%); background-size:560px 560px, 100% 100%; }
+      .cube-cover-night { background-color:#3e0517; background-image:url("/images/patterns/africa-night.svg"), linear-gradient(135deg, #5a0820 0%, #3e0517 55%, #2a030f 100%); background-size:560px 560px, 100% 100%; }
       .cube-top { position:sticky; top:0; z-index:40; background-color:rgba(11,11,11,.96); background-image:repeating-linear-gradient(45deg, rgba(212,166,74,.045) 0 1px, transparent 1px 14px), repeating-linear-gradient(-45deg, rgba(122,3,40,.12) 0 1px, transparent 1px 14px); backdrop-filter:blur(8px); }
       /* The band under the top bar: a strip of kente-like blocks in the logo's colours. */
       .cube-band { height:3px; background:repeating-linear-gradient(90deg, #7A0328 0 28px, #d4a64a 28px 34px, #0b0b0b 34px 40px, #9b1035 40px 64px, #d4a64a 64px 68px, #0b0b0b 68px 76px); opacity:.85; }

@@ -13,7 +13,7 @@ import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
 import { CubeGiftButton, NotesAppProfileLink } from "./CubeGift";
 import CubeFans from "./CubeFans";
-import { CardSkeletonGrid, ChannelTick, CubeEmpty, CubeError, VideoCard } from "./ui";
+import { CardSkeletonGrid, ChannelBanner, ChannelTick, CubeEmpty, CubeError, VideoCard } from "./ui";
 
 // A NotesCube channel at /cube/channel/<username> (owner, 2 Dec 2026). One account, one channel: it is the member's (or organisation's)
 // #NotesApp account. The banner, picture, name, @handle, subscribers and videos, Subscribe with the bell, then two tabs: Videos (newest or
@@ -90,12 +90,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
   return (
     <div className="mx-auto max-w-[1400px] px-3 sm:px-6">
       <div className="mt-3 overflow-hidden rounded-2xl">
-        {c.banner ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={c.banner} alt="" className="aspect-[6/1] min-h-[90px] w-full object-cover" />
-        ) : (
-          <div className="cube-pattern aspect-[6/1] min-h-[90px] w-full" aria-hidden="true" />
-        )}
+        <ChannelBanner banner={c.banner} bannerStyle={c.bannerStyle} className="aspect-[6/1] min-h-[90px]" />
       </div>
       <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <ChannelLiveAvatar c={c} />

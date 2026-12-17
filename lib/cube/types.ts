@@ -13,6 +13,7 @@
 //                                                         comments, for journals' collection-group queries; server side only, the API is unchanged)
 //   cubeSubs/{subscriberUid}_{channelUid}   { subscriberUid, channelUid, at, bell }
 //   cubeLikes/{uid}_{videoId}               { uid, videoId, value: 1 | -1, at }
+//   cubeCommentLikes/{uid}_{commentId}      { uid, videoId, commentId, value: 1 | 0, at } (kept at 0 when taken back: one bell, ever)
 //   cubeHistory/{uid}/items/{videoId}       { videoId, watchedAt, positionSec }   private to the member (PRIVATE BY DESIGN)
 //   cubeWatchLater/{uid}/items/{videoId}    { videoId, addedAt }
 //   cubeViews/{videoId}_{visitorKey}_{day}  view dedupe (salted visitor hash, like ads), never an IP
@@ -53,13 +54,20 @@ export const CUBE_AUDIO_MAX_BYTES = 1024 ** 3;
 export const CUBE_COVER_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export const CUBE_COVER_MAX_BYTES = 5 * 1024 * 1024;
 
+// A channel's cover when it has no picture of its own (Adams, 17 Dec 2026): NotesCube's diagonal wire pattern, or one of the two covers
+// #NotesApp profiles use (the African pattern, Day or Night: public/images/patterns/africa-*.svg).
+export const CUBE_BANNER_STYLES = ["wire", "day", "night"] as const;
+export type CubeBannerStyle = (typeof CUBE_BANNER_STYLES)[number];
+export const isBannerStyle = (v: unknown): v is CubeBannerStyle => typeof v === "string" && (CUBE_BANNER_STYLES as readonly string[]).includes(v);
+
 export type CubeChannel = {
   uid: string; // the #NotesApp account (member or organisation)
   username: string;
   name: string;
   handle: string; // shown as @handle; same as username for now
   avatar: string;
-  banner?: string; // a picture URL (R2), optional
+  banner?: string; // a picture URL (R2), optional; when set it wins over bannerStyle
+  bannerStyle?: CubeBannerStyle; // the cover when there's no picture: the wire pattern (default) or a #NotesApp profile cover
   about?: string;
   links?: { label: string; url: string }[];
   subscribers: number;
@@ -121,6 +129,7 @@ export type CubeComment = {
   id: string; videoId: string; uid: string; username: string; name: string; avatar: string;
   text: string; createdAt: string; parentId?: string; likes: number; pinned?: boolean; byCreator?: boolean; removed?: boolean;
   gifts?: number; // gifts sent to the comment's author for this comment
+  liked?: boolean; // the viewer has liked it (only in what the viewer is sent)
 };
 
 /** One of my playlists (private to me): its name, how many videos, the first video's picture, and (Save list) whether a video is in it. */
@@ -140,6 +149,7 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/videos/[id]/share          me                             → { counted: boolean }   fan points for the creator (a share)
 //   GET  /api/cube/videos/[id]/comments?cursor=…                            → { comments: CubeComment[], next?: string }
 //   POST /api/cube/videos/[id]/comments       me  { text, parentId? }        → { comment: CubeComment }
+//   POST /api/cube/videos/[id]/comments/[commentId]/like  me { liked: boolean } → { likes, liked }
 //   GET  /api/cube/channels/[username]?cursor=…                             → { channel: CubeChannel, videos: CubeVideoView[], next?: string, me?: { subscribed, bell } }
 //   POST /api/cube/channels/[username]/subscribe me { subscribed, bell? }    → { subscribed, bell, subscribers }
 //   GET  /api/cube/me/subscriptions           me                             → { channels: CubeChannel[], videos: CubeVideoView[] }  latest from subscriptions
@@ -157,7 +167,7 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail? } → { video }
 //   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
-//   POST /api/cube/studio/channel             { about?, banner?, links? }    → { channel }
+//   POST /api/cube/studio/channel             { about?, banner?, bannerStyle?, links? } → { channel }   banner "" clears the picture
 //   Gifts and fans reuse the site's routes (no NotesCube copies):
 //   GET  /api/gifts/can?uid=…                 (Bearer optional)              → { ok, reason?, message? }   may this viewer gift them
 //   POST /api/paystack/initialize             me  { kind: "gift", username, amountNaira, giftId?, quantity?, message?, anonymous?,

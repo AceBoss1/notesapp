@@ -58,6 +58,7 @@ export type NotificationType =
   | "reminder" // a private reminder that never says what it's about (My Cycle, lib/cycle-server.ts)
   | "arcade" // Notes Arcade: you placed in a tournament (lib/arcade/tournaments-server.ts tellWinners; owner, 24 Nov 2026)
   | "content_check" // AI content checks: a post held or blocked, a review decided (lib/content-checks-server.ts)
+  | "subscribe" // NotesCube: someone subscribed to your channel (lib/cube/channels-server.ts)
   | "nana"; // Nana's inbox: something needs the member, or Nana did something for them (lib/agents)
 
 export type AppNotification = {
