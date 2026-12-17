@@ -50,7 +50,9 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NEXT_PUBLIC_R2_PUBLIC_URL` | no | Public URL of the media bucket (https://media.notesapp.name.ng). |
 | `CLOUDFLARE_STREAM_TOKEN` | **yes** | Cloudflare API token with Stream: Edit, for video lessons of view-only items and courses. Without it only PDF lessons work. |
 | `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream when it isn't R2_ACCOUNT_ID. |
-| `CLOUDFLARE_AI_TOKEN` | **yes** | Cloudflare API token with Workers AI: Read, for moment captions and automatic subtitles in Notes Live Studio (speech to text). Without it neither is offered; trimming pauses still works. |
+| `CLOUDFLARE_AI_TOKEN` | **yes** | Cloudflare API token with Workers AI: Read, for moment captions and automatic subtitles in Notes Live Studio (speech to text), and NotesCube's AI summaries, chapters and smarter search. Without it none of these is offered; trimming pauses and NotesCube's captions (Stream) still work. |
+| `CUBE_AI_TEXT_MODEL` | no | Only to change the Workers AI model that writes NotesCube summaries and chapters from a video's captions (default @cf/meta/llama-3.3-70b-instruct-fp8-fast). Uses CLOUDFLARE_AI_TOKEN. |
+| `CUBE_AI_EMBED_MODEL` | no | Only to change the Workers AI model that reads what a NotesCube video is about, for smarter search and Up next (default @cf/baai/bge-m3). Changing it means pressing “Catch up older videos” on Admin → Content → NotesCube. |
 | `MOMENT_CAPTIONS_MODEL` | no | The Workers AI speech model for moment captions. Defaults to @cf/openai/whisper-large-v3-turbo. |
 
 ## Payments
