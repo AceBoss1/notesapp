@@ -1,4 +1,5 @@
 "use client";
+import { sized } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import { useDramaHref } from "./links";
 import { useEffect, useState } from "react";
@@ -34,7 +35,7 @@ export default function DramaFeed() {
             <div className="relative aspect-[9/16] overflow-hidden rounded-2xl border border-white/10 bg-[#1a0d0d]">
               {s.cover
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={s.cover} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
+                ? <img src={sized(s.cover, 200)} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
                 : <div className="absolute inset-0 flex items-end bg-[radial-gradient(circle_at_30%_20%,#9b1b1b,transparent_60%)] p-3"><p className="text-lg font-bold leading-tight text-white">{s.title}</p></div>}
             </div>
             <div className="px-1 pt-2">

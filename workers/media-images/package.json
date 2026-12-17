@@ -1,0 +1,14 @@
+{
+  "name": "notesapp-media-images",
+  "version": "0.248.0",
+  "private": true,
+  "description": "Smaller pictures from #NotesApp's media bucket through Cloudflare Images. Not part of the Next.js build.",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}

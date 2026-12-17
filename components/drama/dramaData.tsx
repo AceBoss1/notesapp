@@ -1,4 +1,5 @@
 "use client";
+import { sized } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
@@ -70,7 +71,7 @@ export function Poster({ c, sub, rank, className = "", ep }: { c: DramaCard; sub
       <div className="relative aspect-[9/16] overflow-hidden rounded-2xl border border-white/10 bg-[#1a0d0d]">
         {c.cover
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={c.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
+          ? <img src={sized(c.cover, 200)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
           : <div className="absolute inset-0 flex items-end bg-[radial-gradient(circle_at_30%_20%,#9b1b1b,transparent_60%)] p-3"><p className="text-base font-bold leading-tight text-white">{c.title}</p></div>}
         {rank !== undefined && <span aria-hidden className="absolute -bottom-2 left-1 text-6xl font-black italic leading-none text-[#e8cf8a] [-webkit-text-stroke:2px_#0b0505] [text-shadow:0_2px_8px_rgba(0,0,0,0.6)]">{rank}</span>}
         <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">{c.episodes} ep</span>

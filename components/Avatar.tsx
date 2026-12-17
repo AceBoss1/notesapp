@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DEFAULT_AVATAR } from "@/lib/admin";
+import { sized } from "@/lib/media-image";
 
 export default function Avatar({
   src,
@@ -26,7 +27,7 @@ export default function Avatar({
     // support well for local files.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={failed || !src ? DEFAULT_AVATAR : src} // an empty address may never fire onError, so it would show the alt text
+      src={failed || !src ? DEFAULT_AVATAR : sized(src, size)} // an empty address may never fire onError, so it would show the alt text
       alt={alt}
       width={size}
       height={size}
