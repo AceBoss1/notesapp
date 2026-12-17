@@ -1788,6 +1788,7 @@ service cloud.firestore {
     }
     match /cubeSubs/{id} { allow read, write: if false; }
     match /cubeLikes/{id} { allow read, write: if false; }
+    match /cubeCommentLikes/{id} { allow read, write: if false; }
     match /cubeHistory/{uid} {
       allow read, write: if false;
       match /{sub=**} { allow read, write: if false; }

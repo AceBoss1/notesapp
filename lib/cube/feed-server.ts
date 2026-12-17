@@ -4,7 +4,7 @@ import {
   CUBE_FEED_WINDOW, CUBE_PAGE, CUBE_SEARCH_WINDOW, channelScore, isCategory, listable, offsetCursor, page, queryWords, rankHome, rankLatest, rankTrending,
   searchScore, timeCursor, type CubeViewer,
 } from "./rules";
-import { byPublished, lagosDay, orIndexless, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+import { between, byPublished, channelFromProfile, lagosDay, orIndexless, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 
 // NotesCube's feeds and search (owner, 2 Dec 2026). A scaffold's approach, on purpose:
 //   home      the newest CUBE_FEED_WINDOW public videos (by publishedAt), ranked in memory by engagement × a light decay (rules.ts homeScore)
@@ -90,13 +90,53 @@ export async function search(db: Firestore, viewer: CubeViewer | null, input: { 
     .sort((a, b) => b.s - a.s || (b.v.views ?? 0) - (a.v.views ?? 0) || a.v.id.localeCompare(b.v.id))
     .map((x) => x.v);
   const p = page(scored, offset);
-  let channels: CubeChannel[] = [];
-  if (!offset) {
-    const cs = await db.collection("cubeChannels").where("searchTerms", "array-contains", key).limit(20).get();
-    const found = cs.docs.map((d) => d.data() as CubeChannelStored).filter((c) => !c.young && channelScore(c, all) > 0);
-    const owners = await ownersOf(db, found.map((c) => c.uid));
-    channels = found.filter((c) => !owners.get(c.uid)?.hidden && !owners.get(c.uid)?.young)
-      .sort((a, b) => channelScore(b, all) - channelScore(a, all)).slice(0, 5).map(toChannel);
-  }
+  const channels = offset ? [] : await searchChannels(db, viewer, input.q, all, key);
   return { videos: await cards(db, p.items, viewer), channels, ...(p.next ? { next: p.next } : {}) };
+}
+
+// The channels for a search. Every member with a username has a channel (channels-server channelFor), but a cubeChannels doc is only
+// made once they use the studio, upload or get a subscriber, so searching those docs alone left out everyone else (Adams, 17 Dec 2026:
+// "people can't see other people's channels, only theirs"). So members are also found by their @username: the exact one
+// (usernames/{name}) and up to 10 that start with what was typed (users.username, a single-field range, no index needed). Never a
+// suspended account's, a child profile's (no username), a young owner's, or one blocked either way with the viewer.
+const USERNAME = /^[a-z0-9._-]{1,40}$/;
+export async function searchChannels(db: Firestore, viewer: CubeViewer | null, q: unknown, all: string[], key: string): Promise<CubeChannel[]> {
+  const typed = String(q ?? "").trim().replace(/^@/, "").toLowerCase();
+  const handle = USERNAME.test(typed) ? typed : USERNAME.test(key) ? key : "";
+  const [cs, exact, prefix] = await Promise.all([
+    db.collection("cubeChannels").where("searchTerms", "array-contains", key).limit(20).get(),
+    handle ? db.doc(`usernames/${handle}`).get().catch(() => null) : Promise.resolve(null),
+    handle ? db.collection("users").where("username", ">=", handle).where("username", "<", `${handle}\uf8ff`).limit(10).get().catch(() => null) : Promise.resolve(null),
+  ]);
+  const stored = new Map(cs.docs.map((d) => [d.id, d.data() as CubeChannelStored]));
+  const uids = new Set<string>(stored.keys());
+  const exactUid = String(exact?.data()?.uid ?? "");
+  if (exactUid) uids.add(exactUid);
+  prefix?.docs.forEach((d) => uids.add(d.id));
+  if (!uids.size) return [];
+  const ids = Array.from(uids);
+  const missing = ids.filter((uid) => !stored.has(uid));
+  const extra = missing.length ? await db.getAll(...missing.map((uid) => db.doc(`cubeChannels/${uid}`))) : [];
+  extra.forEach((d) => { if (d.exists) stored.set(d.id, d.data() as CubeChannelStored); });
+  const owners = await ownersOf(db, ids);
+  const out: { c: CubeChannelStored; s: number }[] = [];
+  for (const uid of ids) {
+    const o = owners.get(uid);
+    const user = o?.user;
+    if (!o || o.hidden || o.young || !user || user.kid === true || !user.username) continue;
+    const fresh = channelFromProfile(uid, user);
+    const have = stored.get(uid);
+    const c: CubeChannelStored = have ? { ...have, ...fresh } : { ...fresh, subscribers: 0, videos: 0, createdAt: String(user.createdAt ?? new Date(0).toISOString()) };
+    // A username typed in full, or the start of one, finds that member even when the words don't (a username like "ada.lovelace").
+    const named = handle && c.username.toLowerCase().startsWith(handle) ? (c.username.toLowerCase() === handle ? 2 : 1) : 0;
+    const s = channelScore(c, all) + named;
+    if (s > 0) out.push({ c, s });
+  }
+  const shown: CubeChannel[] = [];
+  for (const { c } of out.sort((a, b) => b.s - a.s || (b.c.subscribers ?? 0) - (a.c.subscribers ?? 0) || a.c.uid.localeCompare(b.c.uid))) {
+    if (shown.length >= 5) break;
+    if (viewer && (await between(db, viewer, { uid: c.uid, username: c.username })).blocked) continue;
+    shown.push(toChannel(c));
+  }
+  return shown;
 }

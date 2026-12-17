@@ -63,7 +63,8 @@ export default function CubeComments({ video, signedIn, myUid, myName, myAvatar 
   // Fan badges for everyone in the thread, in the creator's space (one request per set of names, cached a minute).
   const badges = useFanBadges(video.channel.username, (items ?? []).map((c) => c.uid));
   const gifted = (id: string, q: number) => setItems((prev) => prev && prev.map((c) => (c.id === id ? { ...c, gifts: (c.gifts ?? 0) + q } : c)));
-  const ctx: ItemCtx = { creatorUid: video.channelUid, videoId: video.id, myUid, badges, gifted };
+  const liked = (id: string, r: { likes: number; liked: boolean }) => setItems((prev) => prev && prev.map((c) => (c.id === id ? { ...c, likes: r.likes, liked: r.liked } : c)));
+  const ctx: ItemCtx = { creatorUid: video.channelUid, videoId: video.id, myUid, signedIn, badges, gifted, liked };
 
   return (
     <section className="mt-6" aria-labelledby="cube-comments">
@@ -128,7 +129,43 @@ function SignInLink() {
   return <Link href={href} className="cube-focus rounded font-semibold text-[#e8c77d] hover:underline">Sign in</Link>;
 }
 
-type ItemCtx = { creatorUid: string; videoId: string; myUid?: string; badges: Record<string, FanBadge>; gifted: (id: string, quantity: number) => void };
+type ItemCtx = {
+  creatorUid: string; videoId: string; myUid?: string; signedIn: boolean; badges: Record<string, FanBadge>; gifted: (id: string, quantity: number) => void;
+  liked: (id: string, r: { likes: number; liked: boolean }) => void;
+};
+
+// The thumb under a comment (Adams, 17 Dec 2026: "Comments cant be liked"): tap to like, tap again to take it back. It moves at once and
+// goes back if the server says no; signed out, it opens sign-in.
+function CommentLike({ c, ctx }: { c: CubeComment; ctx: ItemCtx }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const on = !!c.liked;
+  async function toggle() {
+    if (!ctx.signedIn) { location.href = `/login?next=${encodeURIComponent(location.pathname)}`; return; }
+    if (busy) return;
+    const before = { likes: c.likes, liked: on };
+    setBusy(true); setErr("");
+    ctx.liked(c.id, { likes: Math.max(0, c.likes + (on ? -1 : 1)), liked: !on });
+    try {
+      const r = await cubeApi<{ likes: number; liked: boolean }>(`/api/cube/videos/${encodeURIComponent(ctx.videoId)}/comments/${encodeURIComponent(c.id)}/like`, { body: { liked: !on }, signedIn: true });
+      ctx.liked(c.id, { likes: Number(r?.likes ?? 0), liked: !!r?.liked });
+    } catch (e) {
+      ctx.liked(c.id, before);
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={on} aria-label={on ? `Unlike (${c.likes} ${c.likes === 1 ? "like" : "likes"})` : `Like this comment (${c.likes} ${c.likes === 1 ? "like" : "likes"})`}
+        className={`cube-focus inline-flex items-center gap-1 rounded-full px-2 py-1 hover:bg-white/10 ${on ? "text-[#d4a64a]" : ""}`} data-comment-like>
+        <CubeIcon name="like" size={16} filled={on} />{c.likes > 0 ? compactCount(c.likes) : ""}
+      </button>
+      {err && <span role="alert" className="text-[#e7a3b3]">{err}</span>}
+    </>
+  );
+}
 
 function Replies({ list, ctx }: { list: CubeComment[]; ctx: ItemCtx }) {
   const [open, setOpen] = useState(false);
@@ -161,7 +198,7 @@ function CommentItem({ c, ctx, onReply, small = false }: { c: CubeComment; ctx: 
         </p>
         <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#e5e5e5]">{c.text}</p>
         <div className="mt-1 flex items-center gap-3 text-[12px] text-[#a3a3a3]">
-          <span className="inline-flex items-center gap-1" aria-label={`${c.likes} ${c.likes === 1 ? "like" : "likes"}`}><CubeIcon name="like" size={16} />{c.likes > 0 ? compactCount(c.likes) : ""}</span>
+          <CommentLike c={c} ctx={ctx} />
           {onReply && <button type="button" onClick={onReply} className="cube-focus rounded-full px-2 py-1 font-semibold text-white hover:bg-white/10">Reply</button>}
           {(c.gifts ?? 0) > 0 && <span className="inline-flex items-center gap-1 text-[#e8c77d]" data-comment-gifts={c.gifts}><span aria-hidden="true">🎁</span>{giftsLabel(c.gifts, compactCount)}</span>}
           {mayGiftComment(c, ctx.myUid) && (

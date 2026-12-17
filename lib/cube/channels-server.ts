@@ -2,7 +2,8 @@ import { FieldPath, type Firestore } from "firebase-admin/firestore";
 import { bumpCube } from "./analytics-server";
 import type { CubeChannel, CubeVideoView } from "./types";
 import { CUBE_PAGE, CubeError, listable, subscribeRefusal, timeCursor, type CubeViewer } from "./rules";
-import { between, byPublished, channelFromProfile, ensureChannel, orIndexless, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+import { bellFrom, between, byPublished, channelFromProfile, ensureChannel, orIndexless, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
+const channelHrefOf = (username: string) => `/cube/channel/${encodeURIComponent(username)}`;
 import { cards } from "./feed-server";
 
 // Channels and subscriptions (owner, 2 Dec 2026). A channel page exists for every member with a username; its cubeChannels doc is made
@@ -77,7 +78,9 @@ export async function subscribe(
   if (why) throw new CubeError(403, why);
   if (input.subscribed) await ensureChannel(db, channel.uid, now);
   const sref = db.doc(`cubeSubs/${viewer.uid}_${channel.uid}`), cref = db.doc(`cubeChannels/${channel.uid}`);
-  return db.runTransaction(async (t) => {
+  let fresh = false;
+  const out = await db.runTransaction(async (t) => {
+    fresh = false;
     const [s, c] = await Promise.all([t.get(sref), t.get(cref)]);
     let subscribers = Number(c.data()?.subscribers ?? 0);
     if (!input.subscribed) {
@@ -86,9 +89,12 @@ export async function subscribe(
     }
     const bell = typeof input.bell === "boolean" ? input.bell : s.data()?.bell === true;
     t.set(sref, { subscriberUid: viewer.uid, channelUid: channel.uid, at: String(s.data()?.at ?? now.toISOString()), bell });
-    if (!s.exists) { subscribers += 1; t.update(cref, { subscribers }); bumpCube(t, db, channel.uid, null, { subs: 1 }, now); }
+    if (!s.exists) { subscribers += 1; t.update(cref, { subscribers }); bumpCube(t, db, channel.uid, null, { subs: 1 }, now); fresh = true; }
     return { subscribed: true, bell, subscribers };
   });
+  // The creator hears about a new subscriber (Adams, 17 Dec 2026: "no notifications"); turning the bell on or off doesn't ring again.
+  if (fresh) await bellFrom(db, viewer, channel.uid, "subscribe", (n) => `${n} subscribed to your NotesCube channel`, channelHrefOf(viewer.username), now);
+  return out;
 }
 
 // The Subscriptions tab: the channels (newest subscriptions first, at most 200) and their latest public videos (at most 50, read 30

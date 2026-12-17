@@ -7,9 +7,9 @@ import { useMember } from "@/lib/member-client";
 import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
 import { compactCount, cubeHref, formatDate, formatDuration } from "@/lib/cube/format";
-import type { CubeChannel, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
+import type { CubeBannerStyle, CubeChannel, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
-import { CubeEmpty, CubeError, CubeSignIn } from "./ui";
+import { ChannelBanner, CubeEmpty, CubeError, CubeSignIn, bannerClass } from "./ui";
 
 // NotesCube Studio at /cube/studio (owner, 2 Dec 2026): the member's own videos, every one of them (private and unlisted too) with the
 // numbers only the creator sees (dislikes included), Edit and Delete, and the channel's settings (about, links, banner). One GET
@@ -194,12 +194,19 @@ function RowActions({ v, deleting, onDelete }: { v: CubeVideoDoc; deleting: bool
   );
 }
 
+const BANNER_CHOICES: { style: CubeBannerStyle; label: string }[] = [
+  { style: "wire", label: "Wire pattern" },
+  { style: "day", label: "Profile cover, Day" },
+  { style: "night", label: "Profile cover, Night" },
+];
+
 // The channel's About, links (up to 5) and banner. The name, picture and @handle are the #NotesApp account's (one account, one channel),
 // changed on the member's profile, not here.
 function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: (c: CubeChannel) => void }) {
   const [about, setAbout] = useState(channel.about || "");
   const [links, setLinks] = useState<{ label: string; url: string }[]>(channel.links?.length ? channel.links : [{ label: "", url: "" }]);
   const [banner, setBanner] = useState(channel.banner || "");
+  const [bannerStyle, setBannerStyle] = useState<CubeBannerStyle>(channel.bannerStyle || "wire");
   const [busy, setBusy] = useState<"" | "save" | "banner">("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -210,7 +217,7 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
     if (bad) { setMsg({ kind: "err", text: `"${bad.url}" isn't a full https:// link.` }); return; }
     setBusy("save"); setMsg(null);
     try {
-      const r = await cubeApi<{ channel: CubeChannel }>("/api/cube/studio/channel", { body: { about: about.slice(0, 1000), banner: banner || undefined, links: clean }, signedIn: true });
+      const r = await cubeApi<{ channel: CubeChannel }>("/api/cube/studio/channel", { body: { about: about.slice(0, 1000), banner, bannerStyle, links: clean }, signedIn: true });
       if (r?.channel) onSaved(r.channel);
       setMsg({ kind: "ok", text: "Channel saved." });
     } catch (err) {
@@ -251,17 +258,29 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
           </fieldset>
         </div>
         <div className="space-y-3">
-          <p className="cube-label">Banner</p>
+          <p className="cube-label" id="cube-banner-label">Banner</p>
           <div className="overflow-hidden rounded-xl">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {banner ? <img src={banner} alt="Channel banner" className="aspect-[6/1] w-full object-cover" /> : <div className="cube-pattern aspect-[6/1] w-full" />}
+            <ChannelBanner banner={banner} bannerStyle={bannerStyle} alt="Channel banner" className="aspect-[6/1]" />
+          </div>
+          {/* Three covers to pick from, or a picture of their own (Adams, 17 Dec 2026). Picking a cover takes the picture off. */}
+          <div role="radiogroup" aria-labelledby="cube-banner-label" className="grid grid-cols-3 gap-2" data-banner-picker>
+            {BANNER_CHOICES.map((o) => {
+              const on = !banner && bannerStyle === o.style;
+              return (
+                <button key={o.style} type="button" role="radio" aria-checked={on} onClick={() => { setBanner(""); setBannerStyle(o.style); }}
+                  className={`cube-focus overflow-hidden rounded-lg border-2 text-left ${on ? "border-[#d4a64a]" : "border-transparent hover:border-[#3a3a3a]"}`}>
+                  <span className={`${bannerClass(o.style)} block aspect-[3/1] w-full`} aria-hidden="true" />
+                  <span className="block bg-[#1d1d1d] px-2 py-1 text-[12px] text-[#e5e5e5]">{o.label}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="flex flex-wrap gap-2">
             <label className="cube-btn cube-btn-ghost cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-[#d4a64a]">
-              {busy === "banner" ? "Uploading…" : banner ? "Change banner" : "Upload a banner"}
+              {busy === "banner" ? "Uploading…" : banner ? "Change picture" : "Upload your own"}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy === "banner"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickBanner(f); }} />
             </label>
-            {banner && <button type="button" className="cube-btn text-[#d6d6d6] hover:bg-white/10" onClick={() => setBanner("")}>Remove</button>}
+            {banner && <button type="button" className="cube-btn text-[#d6d6d6] hover:bg-white/10" onClick={() => setBanner("")}>Use a cover instead</button>}
           </div>
           <p className="text-[11px] text-[#7d7d7d]">A wide picture, 2560×427 works on every screen.</p>
           {msg && <p role={msg.kind === "err" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-[13px] ${msg.kind === "err" ? "bg-[#2a0f17] text-[#f1b5c3]" : "bg-[#132016] text-[#a6e3b0]"}`}>{msg.text}</p>}

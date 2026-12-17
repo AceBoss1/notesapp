@@ -3,7 +3,7 @@ import { bumpCube } from "./analytics-server";
 import { gateContent } from "../content-checks-server";
 import type { CubeComment } from "./types";
 import { CUBE_COMMENTS_PAGE, CubeError, cleanComment, commentRefusal, commentsShown, cubeWatchHref, timeCursor, type CubeViewer } from "./rules";
-import { bell } from "./core-server";
+import { bell, bellFrom } from "./core-server";
 import { firstName, mayReach } from "../young";
 import { visibleVideo } from "./watch-server";
 import { cubeFanPoints } from "./gifts-server";
@@ -31,6 +31,11 @@ export async function listComments(db: Firestore, viewer: CubeViewer | null, id:
       const hidden = new Set(authors.filter((_, i) => blocks[i].exists));
       rows = rows.filter((r) => !hidden.has(r.uid));
     }
+  }
+  // Which of these the viewer has liked (cubeCommentLikes/{uid}_{commentId}, value 1), so the thumb shows filled.
+  if (viewer && rows.length) {
+    const mine = await db.getAll(...rows.map((r) => db.doc(`cubeCommentLikes/${viewer.uid}_${r.id}`)));
+    rows = rows.map((r, i) => (mine[i].data()?.value === 1 ? { ...r, liked: true } : r));
   }
   const last = snap.docs[snap.docs.length - 1];
   return { comments: rows, ...(snap.size >= CUBE_COMMENTS_PAGE && last ? { next: `t:${String(last.data().createdAt)}|${last.id}` } : {}) };
@@ -76,4 +81,39 @@ export async function addComment(db: Firestore, viewer: CubeViewer, id: string, 
   if (v.channelUid !== viewer.uid && v.channelUid !== parentUid) await bell(db, { uid: v.channelUid, type: "comment", message: `${comment.name} commented on “${v.title}”`, linkHref: href, actor }, now);
   if (parentUid && parentUid !== viewer.uid) await bell(db, { uid: parentUid, type: "reply", message: `${comment.name} replied to your comment on “${v.title}”`, linkHref: href, actor }, now);
   return { comment };
+}
+
+// Liking a comment (Adams, 17 Dec 2026: "Comments cant be liked"). cubeCommentLikes/{uid}_{commentId} holds { uid, videoId, commentId,
+// value: 1 | 0, at }; the comment's `likes` moves with it in one transaction. Anyone who can see the video and isn't a child profile or
+// suspended may like, never across a block with the comment's author. The doc stays when a like is taken back (value 0), so the author
+// hears about a like once, the first time, and liking, unliking and liking again doesn't ring their bell each time.
+export async function likeComment(db: Firestore, viewer: CubeViewer, id: string, commentId: string, liked: unknown, now = new Date()): Promise<{ likes: number; liked: boolean }> {
+  if (typeof liked !== "boolean") throw new CubeError(400, "Like or unlike.");
+  if (viewer.kid) throw new CubeError(403, "Likes aren't part of a child profile.");
+  if (viewer.suspended) throw new CubeError(403, "Your account can't like comments right now.");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(commentId)) throw new CubeError(404, "That comment isn't there any more.");
+  const { v } = await visibleVideo(db, viewer, id);
+  if (!commentsShown(v)) throw new CubeError(403, "Comments are off on this video.");
+  const cref = db.doc(`cubeVideos/${id}/cubeComments/${commentId}`), lref = db.doc(`cubeCommentLikes/${viewer.uid}_${commentId}`);
+  const c0 = (await cref.get()).data() as CubeComment | undefined;
+  if (!c0 || c0.removed) throw new CubeError(404, "That comment isn't there any more.");
+  if (c0.uid !== viewer.uid) {
+    const [b1, b2] = await db.getAll(db.doc(`dmBlocks/${c0.uid}_${viewer.uid}`), db.doc(`dmBlocks/${viewer.uid}_${c0.uid}`));
+    if (b1.exists || b2.exists) throw new CubeError(403, "You can't like this comment.");
+  }
+  let first = false;
+  const out = await db.runTransaction(async (t) => {
+    const [l, c] = await Promise.all([t.get(lref), t.get(cref)]);
+    if (!c.exists || c.data()?.removed) throw new CubeError(404, "That comment isn't there any more.");
+    const was = l.data()?.value === 1;
+    let likes = Math.max(0, Number(c.data()?.likes ?? 0));
+    if (was === liked) return { likes, liked };
+    likes = Math.max(0, likes + (liked ? 1 : -1));
+    first = liked && !l.exists;
+    t.set(lref, { uid: viewer.uid, videoId: id, commentId, value: liked ? 1 : 0, at: now.toISOString() });
+    t.update(cref, { likes });
+    return { likes, liked };
+  });
+  if (first && c0.uid !== viewer.uid) await bellFrom(db, viewer, c0.uid, "like", (n) => `${n} liked your comment on “${v.title}”`, cubeWatchHref(id), now);
+  return out;
 }
