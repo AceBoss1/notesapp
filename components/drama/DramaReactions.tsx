@@ -67,8 +67,11 @@ const empty = (ep: number): DramaTarget => ({ ep, counts: {}, total: 0, comments
 // rail: the player's column under the sound button while an episode plays (Adams, 15 Dec 2026: "below the volume toggle, we can have comment
 // icon, beside it reaction button. Below it; auto unlock toggle on and off and share button"). Comment and React on the first row, `extra`
 // (the auto unlock toggle) and Share on the second. ❤️ is the first choice in React's picker there.
-export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra, save }: {
-  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode; save?: ReactNode;
+// draft: the creator watching their own unpublished drama. The rail still shows, so they see where the buttons sit, and each says to
+// publish first (nobody else can see a draft, so there's nothing to react to or share yet).
+export const DRAFT_RAIL_NOTE = "This drama is a draft, so only you can see it. Publish it in your studio and viewers can comment, react and share here.";
+export default function DramaReactionBar({ rx, seriesId, ep, title, className = "", rail = false, extra, save, draft = false }: {
+  rx: DramaRx; seriesId: string; ep: number; title: string; className?: string; rail?: boolean; extra?: ReactNode; save?: ReactNode; draft?: boolean;
 }) {
   const [picker, setPicker] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -114,15 +117,15 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
     return (
       <div className={`flex flex-col items-end ${barPosition(className)}`} data-reactions={ep} data-rail="" onClick={(e) => e.stopPropagation()}>
         <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-2" role="group" aria-label={`React to episode ${ep}`}>
-          <button type="button" onClick={() => (rx.summary ? setSheet(true) : setNote(s.refusal ?? ""))} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
+          <button type="button" onClick={() => (draft ? setNote(DRAFT_RAIL_NOTE) : rx.summary ? setSheet(true) : setNote(s.refusal ?? ""))} aria-label="Comments" className="flex flex-col items-center" data-comments-button>
             <span className={icon} aria-hidden>💬</span><span className={cap}>{t.commentsCount ? compact(t.commentsCount) : "Comment"}</span>
           </button>
-          <button type="button" onClick={() => setPicker((p) => !p)} aria-expanded={picker} aria-label="React" className="flex flex-col items-center" data-react="pick">
+          <button type="button" onClick={() => (draft ? setNote(DRAFT_RAIL_NOTE) : setPicker((p) => !p))} aria-expanded={picker} aria-label="React" className="flex flex-col items-center" data-react="pick">
             <span className={`${icon} ${t.mine ? "ring-2 ring-[#d8b45a]/70" : ""}`} aria-hidden>{t.mine ?? (top[0] ?? "😊")}</span>
             <span className={cap}>{reacted ? compact(reacted) : "React"}</span>
           </button>
           {extra ?? <span aria-hidden />}
-          <button type="button" onClick={() => setSharing(true)} aria-label={`Share episode ${ep}`} className="flex flex-col items-center" data-share-button>
+          <button type="button" onClick={() => (draft ? setNote(DRAFT_RAIL_NOTE) : setSharing(true))} aria-label={`Share episode ${ep}`} className="flex flex-col items-center" data-share-button>
             <span className={icon} aria-hidden><ShareIcon className="h-5 w-5" /></span><span className={cap}>Share</span>
           </button>
           {save /* the bookmark (Save to My list and Saved), under Auto unlock */}

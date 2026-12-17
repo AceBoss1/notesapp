@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.246.1",
+    bump: "patch",
+    date: "2026-12-15",
+    changes: [
+      { kind: "fixed", text: "NotesDrama player: the creator watching their own draft now sees Comment, React and Share under the sound button too, each saying to publish the drama first so viewers can use them." },
+    ],
+  },
+  {
     version: "v0.246.0",
     bump: "minor",
     date: "2026-12-17",
