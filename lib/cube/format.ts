@@ -1,7 +1,7 @@
 // NotesCube's small display helpers (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts yet)").
 // Pure, no browser or server imports, so the pages, the server and tests/cube/cube-ui.test.ts share one way of writing a count, a
 // length or an age. The data model is lib/cube/types.ts.
-import { CUBE_MAX_SECONDS, CUBE_TITLE_MAX, CUBE_AUDIO_TYPES, CUBE_AUDIO_MAX_BYTES, CUBE_COVER_TYPES, CUBE_COVER_MAX_BYTES, type CubeVideoDoc, type CubeVideoView } from "./types";
+import { CUBE_MAX_SECONDS, CUBE_TITLE_MAX, CUBE_AUDIO_TYPES, CUBE_AUDIO_MAX_BYTES, CUBE_COVER_TYPES, CUBE_COVER_MAX_BYTES, type CubeUploadLimits, type CubeVideoDoc, type CubeVideoView } from "./types";
 import { streamPlayer, streamPoster } from "../media-rules";
 
 // 950 → "950", 1_234 → "1.2K", 12_345 → "12K", 1_250_000 → "1.2M". One decimal only under 10 of a unit, rounded down like YouTube, so a card
@@ -111,17 +111,24 @@ export const CUBE_VIDEO_ACCEPT = CUBE_VIDEO_TYPES.join(",");
 /** 30 GB is Stream's own ceiling for one file; long-form at 4 hours fits well under it at sensible bit rates. */
 export const CUBE_MAX_BYTES = 30 * 1024 ** 3;
 
+// "1 hour", "4 hours", "2.5 hours" and "30 GB": the upload limits, which admins can change (Admin → Content → NotesCube, Adams, 17 Dec
+// 2026: "add a limit setting in admin dashboard so it can be reset after we monitor usage").
+export const hoursText = (sec: number) => { const h = Math.round((sec / 3600) * 10) / 10; return `${h} hour${h === 1 ? "" : "s"}`; };
+export const gbText = (bytes: number) => `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;
+/** What an upload may be when the server hasn't said (the studio page passes the member's own limits from the server). */
+export const CUBE_DEFAULT_LIMITS: CubeUploadLimits = { maxSeconds: CUBE_MAX_SECONDS, maxBytes: CUBE_MAX_BYTES, waiting: 5 };
+
 // The reason a picked file can't be uploaded, or "" when it can. `durationSec` is what the browser read from the file (NaN / 0 when it
 // couldn't). Plain words a member can act on.
-export function uploadProblem(f: { type: string; size: number; durationSec?: number }): string {
-  if (isAudioFile(f.type)) return audioProblem(f);
+export function uploadProblem(f: { type: string; size: number; durationSec?: number }, lim: CubeUploadLimits = CUBE_DEFAULT_LIMITS): string {
+  if (isAudioFile(f.type)) return audioProblem(f, lim);
   if (!(CUBE_VIDEO_TYPES as readonly string[]).includes(f.type)) return "That file isn't a video NotesCube can take. Use MP4, MOV, WebM or MKV.";
   if (!(f.size > 0)) return "That file is empty.";
-  if (f.size > CUBE_MAX_BYTES) return "That file is over 30 GB. Export it smaller and try again.";
+  if (f.size > lim.maxBytes) return `That file is over ${gbText(lim.maxBytes)}. Export it smaller and try again.`;
   const d = f.durationSec ?? 0;
   if (!Number.isFinite(d) || d <= 0) return "We couldn't read how long that video is. Try exporting it as an MP4.";
   if (d < 1) return "That video is too short.";
-  if (d > CUBE_MAX_SECONDS) return `That video is longer than ${CUBE_MAX_SECONDS / 3600} hours, NotesCube's limit for one video.`;
+  if (d > lim.maxSeconds) return `That video is longer than ${hoursText(lim.maxSeconds)}, NotesCube's limit for one video.`;
   return "";
 }
 
@@ -130,14 +137,14 @@ export const CUBE_AUDIO_ACCEPT = Object.keys(CUBE_AUDIO_TYPES).join(",");
 export const CUBE_UPLOAD_ACCEPT = `${CUBE_VIDEO_ACCEPT},${CUBE_AUDIO_ACCEPT},.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac`;
 export const CUBE_COVER_ACCEPT = Object.keys(CUBE_COVER_TYPES).join(",");
 export const isAudioFile = (type: string) => type in CUBE_AUDIO_TYPES;
-export function audioProblem(f: { type: string; size: number; durationSec?: number }): string {
+export function audioProblem(f: { type: string; size: number; durationSec?: number }, lim: CubeUploadLimits = CUBE_DEFAULT_LIMITS): string {
   if (!isAudioFile(f.type)) return "That file isn't audio NotesCube can take. Use MP3, M4A, WAV, OGG or FLAC.";
   if (!(f.size > 0)) return "That file is empty.";
   if (f.size > CUBE_AUDIO_MAX_BYTES) return "That audio is over 1 GB. Export it as an MP3 or M4A and try again.";
   const d = f.durationSec ?? 0;
   if (!Number.isFinite(d) || d <= 0) return "We couldn't read how long that audio is. Try exporting it as an MP3.";
   if (d < 1) return "That audio is too short.";
-  if (d > CUBE_MAX_SECONDS) return `That audio is longer than ${CUBE_MAX_SECONDS / 3600} hours, NotesCube's limit for one upload.`;
+  if (d > lim.maxSeconds) return `That audio is longer than ${hoursText(lim.maxSeconds)}, NotesCube's limit for one upload.`;
   return "";
 }
 export function coverProblem(f: { type: string; size: number } | null | undefined): string {

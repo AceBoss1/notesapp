@@ -8,7 +8,9 @@ import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
 import { compactCount, cubeHref, formatDate, formatSubscribers, formatViews, timeAgo } from "@/lib/cube/format";
 import type { CubeMyState, CubeVideoView } from "@/lib/cube/types";
-import CubePlayer from "./CubePlayer";
+import CubePlayer, { type PlayerControl } from "./CubePlayer";
+import CubeAiSummary from "./CubeAiSummary";
+import CubeAds from "./CubeAds";
 import CubeComments from "./CubeComments";
 import { CubeGiftButton, VideoGifts } from "./CubeGift";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
@@ -35,6 +37,7 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
   const viewed = useRef(false);
+  const [control, setControl] = useState<PlayerControl | null>(null);
 
   const load = useCallback(async () => {
     setError(""); setData(null); setMissing(false);
@@ -77,7 +80,8 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
     <div className="mx-auto grid max-w-[1720px] gap-6 sm:px-5 sm:pt-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0">
         <div className="sticky top-[59px] z-20 sm:static">
-          <CubePlayer video={video} startAt={resumeAt} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} />
+          <CubePlayer video={video} startAt={resumeAt} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
+            overlay={<CubeAds video={video} control={control} mine={mine} />} />
         </div>
         <div className="px-3 sm:px-0">
           <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]">{video.title}</h1>
@@ -91,6 +95,7 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           </div>
           <VideoGifts video={video} />
           <GiftShowWatcher uid={video.channelUid} toName={video.channel.name} cubeVideoId={video.id} />
+          <CubeAiSummary video={video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />
           <Description video={video} />
           <div className="lg:hidden"><UpNext videos={upNext} /></div>
           <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />

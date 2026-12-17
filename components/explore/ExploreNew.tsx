@@ -1,4 +1,5 @@
 "use client";
+import { sized } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { DRAMA_LANGUAGES, type DramaCard } from "@/lib/drama";
@@ -116,7 +117,7 @@ export function DramaTab({ q }: { q: string }) {
                 <span className="relative block aspect-[9/16] overflow-hidden rounded-2xl bg-[#1a0d0d]">
                   {s.cover
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={s.cover} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
+                    ? <img src={sized(s.cover, 200)} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
                     : <span className="absolute inset-0 flex items-end bg-[radial-gradient(circle_at_30%_20%,#9b1b1b,transparent_60%)] p-3 font-bold text-white">{s.title}</span>}
                   <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white">{s.episodes} ep</span>
                 </span>
@@ -148,7 +149,7 @@ export function SoundsTab({ q }: { q: string }) {
             <li key={s.id}>
               <Link href={`/sounds/${s.id}`} className="card flex items-center gap-3 p-2.5 hover:border-crimson">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={s.cover} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                <img src={sized(s.cover, 48)} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                 <span className="min-w-0 flex-1"><b className="block truncate font-ui text-sm text-ink">{s.title}</b><span className="block truncate text-xs text-slate">{s.artist} · {mmss(s.durationSec)}</span></span>
                 <span className="text-crimson" aria-hidden>▶</span>
               </Link>

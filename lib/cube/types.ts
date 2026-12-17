@@ -43,8 +43,16 @@ export const CUBE_TITLE_MAX = 100;
 export const CUBE_DESCRIPTION_MAX = 5_000;
 export const CUBE_TAGS_MAX = 15;
 export const CUBE_COMMENT_MAX = 2_000;
-/** Long-form only for now (Shorts later): up to 4 hours, like Stream's own limit (lib/stream.ts STREAM_MAX_SECONDS). */
+/** Long-form only for now (Shorts later): up to 4 hours by default. Admins change it per plan (Admin → Limits, "NotesCube": lib/limits.ts
+ *  cubeMaxHours), up to CUBE_CEILING_SECONDS, the longest Cloudflare Stream takes. */
 export const CUBE_MAX_SECONDS = 4 * 3600;
+export const CUBE_CEILING_SECONDS = 10 * 3600;
+
+/** What one member may upload, from their plan's NotesCube limits (lib/cube/limits-server.ts); the studio sends it to the upload page. */
+export type CubeUploadLimits = { maxSeconds: number; maxBytes: number; waiting: number };
+
+/** A chapter under a video (lib/cube/ai.ts): where it starts, in seconds, and its title. The first starts at 0. */
+export type CubeChapter = { t: number; title: string };
 /** Audio uploads: MP3, M4A/AAC, WAV, OGG/Opus and FLAC, up to 4 hours and 1 GB, with a cover picture up to 5 MB. */
 export const CUBE_AUDIO_TYPES: Record<string, string> = {
   "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "aac",
@@ -111,6 +119,15 @@ export type CubeVideoDoc = {
   processingFromPct?: number;
   processingState?: string;
   processingPct?: number;
+  // Made by AI from the video's own words (Adams, 17 Dec 2026, on the Cloudflare credits: auto captions, AI summaries and chapters):
+  // Cloudflare Stream writes the captions (they show in the player's CC menu), and Workers AI turns them into a short summary and
+  // chapters (lib/cube/ai-server.ts). `aiOff`: the creator hid the summary and chapters (the captions stay in the player).
+  summary?: string;
+  chapters?: CubeChapter[];
+  aiOff?: boolean;
+  // Sent, never stored: the captions, summary or search picture of this video are still being made, so a page that shows it asks the
+  // server to move them on (POST /api/cube/videos/[id]/ai).
+  aiPending?: boolean;
 };
 
 /** Someone on a video's top gifters (the watch page): who sent the creator the most on it. Anonymous gifts never list a name. */
@@ -147,6 +164,8 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/videos/[id]/progress       me  { positionSec }            → { ok: true }   history (private; can be paused/cleared)
 //   POST /api/cube/videos/[id]/watch-later    me  { saved: boolean }         → { saved: boolean }
 //   POST /api/cube/videos/[id]/share          me                             → { counted: boolean }   fan points for the creator (a share)
+//   POST /api/cube/videos/[id]/ai             (anyone who may see it)        → { stage }   moves its captions, summary and chapters on
+//   GET  /api/cube/ads?video=…                (Bearer optional)              → CubeAdPlan   the sponsored ads for this video (lib/cube/ads.ts)
 //   GET  /api/cube/videos/[id]/comments?cursor=…                            → { comments: CubeComment[], next?: string }
 //   POST /api/cube/videos/[id]/comments       me  { text, parentId? }        → { comment: CubeComment }
 //   POST /api/cube/videos/[id]/comments/[commentId]/like  me { liked: boolean } → { likes, liked }
@@ -159,12 +178,12 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/me/playlists/{id}/videos { videoId, saved }  me            → { saved, count }
 //   DELETE /api/cube/me/history               me                             → { cleared: number }
 //   Studio (me, own channel only):
-//   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[] }   incl. private/unlisted, dislikes
+//   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[], limits: CubeUploadLimits }   incl. private/unlisted, dislikes
 //   POST /api/cube/studio/upload              { title, durationSec, size, contentType } → { videoId, uploadUrl }  Stream direct upload (tus/basic)
 //   POST /api/cube/studio/upload              { kind: "audio", title, durationSec, size, contentType, coverType, coverSize }
 //                                             → { videoId, uploadUrl, coverUrl }  two presigned PUTs (the audio, the cover) to R2
 //   POST /api/cube/studio/videos/[id]/finish  audio only, after both PUTs → { video }  checks the files arrived and the audio is audio
-//   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail? } → { video }
+//   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail?, aiOff? } → { video }
 //   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
 //   POST /api/cube/studio/channel             { about?, banner?, bannerStyle?, links? } → { channel }   banner "" clears the picture

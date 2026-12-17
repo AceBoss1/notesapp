@@ -113,6 +113,7 @@ jobs:
       - run: npm run test:nana-jobs
       - run: npm run test:recording
       - run: npm run test:live-rooms
+      - run: npm run test:media-images
       - run: npm run test:giving
       - run: npm run test:gifts
       - run: npm run test:live-tickets

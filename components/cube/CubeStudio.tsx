@@ -7,14 +7,14 @@ import { useMember } from "@/lib/member-client";
 import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
 import { compactCount, cubeHref, formatDate, formatDuration } from "@/lib/cube/format";
-import type { CubeBannerStyle, CubeChannel, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
+import type { CubeBannerStyle, CubeChannel, CubeUploadLimits, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { ChannelBanner, CubeEmpty, CubeError, CubeSignIn, bannerClass } from "./ui";
 
 // NotesCube Studio at /cube/studio (owner, 2 Dec 2026): the member's own videos, every one of them (private and unlisted too) with the
 // numbers only the creator sees (dislikes included), Edit and Delete, and the channel's settings (about, links, banner). One GET
 // /api/cube/studio fills it. A table on a computer, cards on a phone, so nothing scrolls sideways at 375 px.
-export type StudioData = { channel: CubeChannel; videos: CubeVideoDoc[] };
+export type StudioData = { channel: CubeChannel; videos: CubeVideoDoc[]; limits?: CubeUploadLimits };
 
 // The studio's data, re-read every few seconds while `pollWhile` says so (a video still uploading or processing), so the upload and edit
 // pages see "ready" arrive without a reload. Stops polling when the tab is hidden.
@@ -31,7 +31,7 @@ export function useStudio(pollWhile?: (d: StudioData) => boolean, everyMs = 5000
     if (!quiet) setError("");
     try {
       const d = await cubeApi<StudioData>("/api/cube/studio", { signedIn: true });
-      setData({ channel: d.channel, videos: Array.isArray(d.videos) ? d.videos : [] });
+      setData({ channel: d.channel, videos: Array.isArray(d.videos) ? d.videos : [], ...(d.limits ? { limits: d.limits } : {}) });
       setError("");
     } catch (e) {
       if (!quiet) setError((e as Error).message);
