@@ -386,10 +386,51 @@ The real reason it stayed hidden after that: the rail's box had both "absolute" 
 writes .relative after .absolute, so the rail was laid out under the whole player, off the screen. The episode bars before it had the
 same fault. A bar now takes "relative" only when the caller doesn't place it (lib/drama-reactions.ts barPosition).
 
+## Home, Discover, Library and Me (Adams, 17 Dec 2026: sample looks for NotesDrama)
+
+Adams sent screenshots of another short-drama app as sample looks. We took the layouts and features only: no names, logos, artwork or
+show titles from them; everything is NotesDrama's own colours and our own dramas.
+
+- **Tab bar** (`components/drama/DramaNav.tsx`) along the bottom of Home, Discover, Library and Me: Home, Discover, Create (the studio),
+  Library, Me. On `drama.<domain>` the pages are `/discover`, `/library` and `/me` (middleware.ts); on the main site `/drama/…`.
+- **Home** (`DramaHome.tsx`): search (title, logline, writer, genre and tags, every word, accents ignored), then tabs:
+  - *For you*: a hero carousel of the week's most-watched (Play, ＋ My list), Continue watching (from history, with the episode and how
+    far), Top 3 this week (big numbers), Popular this month, New releases, then every series as before (with the seasons rows).
+  - *Top charts*: Today, This week, This month, All time, ranked by plays (`dramaStats.days.<Lagos day>.plays`; all time: `plays`).
+    #1 gets a big card; ties go to the newer series; series with no plays still show after the rest.
+  - *New*, *Categories* (a tile per genre, then a genre's series with a language filter) and *Made with Nana* (`nanaAssisted`).
+  - No adults' tab: NotesDrama stories stay fit for teenagers, and there are child accounts.
+  - A small bar along the bottom resumes the last unfinished drama (× hides it for the visit).
+- **Credit balance**: signed in, the header shows NotesApp Credit plus Bonus Credits (`/api/wallet?brief=1`) and opens the wallet, in
+  place of the sample's coins. Hidden when the wallet isn't open.
+- **Discover** (`DramaDiscover.tsx`): one drama a screen, swiped up: poster, logline, title, genre, language, plays this week; Save,
+  Share and Details on the side; Watch episode 1.
+- **Library** (`DramaLibrary.tsx`): Saved (My list, with Remove) and History (newest first, with how far and when), each with a search.
+  Empty, it says so and shows Trending this week.
+- **Me** (`DramaMe.tsx`): the member, their Credit with Top up and Wallet, History, Saved, Invite friends (`/profile/referrals`), My
+  series, Analytics; settings kept on the device: reading speed (0.75x to 1.5x), start with sound, captions while listening, play the
+  next episode, and the language shown first on Home and Discover; then Help, Contact, Content rules, Terms and Privacy. Changing or
+  deleting the account stays on #NotesApp's account page.
+- **Player**: a **Details** sheet (the ☰ button and a Details button on the cover) with the poster, genre, views, reactions and saves on
+  top and three tabs: Episodes (the tiles, five a row, with the seasons as ranges), Synopsis (logline, the creator's tags, language,
+  writer, date, music) and More like this (same genre or shared tags; the week's most watched when nothing is close). A **⋮ menu**
+  beside ☰: reading speed, captions while listening, play the next episode, details, share the episode in view, and Report a problem.
+  A report goes to the review queue as a report of the writer (`/api/reports`, kind `person`), with the series and episode attached.
+  The rail under Listen (PR 444) is unchanged.
+- **Tags**: a series may carry up to 6 tags of 24 characters (`tags`, studio → Tags); search and More like this use them.
+- **Saves**: `dramaStats.saves` counts viewers who have the series on My list now (up on add, down on a real remove).
+
+Settings keys (`localStorage`): `notesdrama-speed`, `notesdrama-captions`, `notesdrama-autoplay`, `notesdrama-lang`, and the player's own
+`notesdrama-sound`. The sample's video quality and subtitle-language rows aren't built: our episodes have one quality, and translations
+are still to come. Its rewards tab isn't either.
+
+API: `GET /api/drama?home=1` (the feed with each drama's chart plays and saves, cached a minute) and `GET /api/drama?history=1` (the
+signed-in member's history, from `dramaProgress` by `uid`; no new index).
+
 ## Data
 
 `dramaSeries/{id}`: `ownerUid`, `ownerName`, `idea`, `assist`, `status` (draft | published), `title`, `logline`, `genre`, `language`,
-`characters[{ name, role, look, voice?, age? }]`, `episodes[{ title, hook, video?, scenes[{ setting, action, lines[{ who, text, tag? }], image?,
+`tags[]?`, `characters[{ name, role, look, voice?, age? }]`, `episodes[{ title, hook, video?, scenes[{ setting, action, lines[{ who, text, tag? }], image?,
 imageMine?, imagePrompt?, video?, sound? }] }]`, `sayings[{ word, say }]?`, `cover`, `coverMine?`, `views`,
 `createdAt`, `updatedAt`, `publishedAt`. Server only in `firestore.rules`. Index: `status` + `publishedAt` desc.
 Episodes may carry `video` (a Stream id, set by the server only). `source`: idea | story | video.
@@ -415,6 +456,6 @@ member. `dramaUploads/{id}` also holds picture uploads (`kind: "image"`), with t
 - **Writing a drama together (planned for 2027, owner, 14 Dec 2026):** co-writers invited to a series, credited on it and its
   author card, with a share of what it earns, like journal co-authors (`lib/coauthors-server.ts`). Also on `/roadmap`. Today a series has one creator.
 - **Translations:** Nana translates the lines into the other languages; the player picks the viewer's.
-- Reporting and moderation of published series (today: Admin can unpublish by editing the document); likes, follows, comments, share cards.
+- Moderating published series: viewers can report one from the player's ⋮ menu (it reaches the review queue as a report of the writer); Admin still unpublishes by editing the document. Follows.
 - Paying to unlock by card (today: wallet only).
 - Moving a scene keeps its picture only if it stays at the same place; reordering scenes is not in the editor yet.

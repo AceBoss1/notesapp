@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import DramaHeader from "@/components/drama/DramaHeader";
+import DramaNav from "@/components/drama/DramaNav";
 
 // NotesDrama stands alone like Notes Arcade and Notes Life (owner, 2 Dec 2026): its own address (drama.<domain>, middleware.ts), its
 // own header and no #NotesApp site chrome, and it installs as its own app with the NotesDrama icon (public/drama/).
@@ -22,6 +23,7 @@ export default function DramaLayout({ children }: { children: React.ReactNode })
     <div className="min-h-[100dvh] overflow-x-clip bg-[#0b0505] text-white">
       <DramaHeader />
       {children}
+      <DramaNav />
     </div>
   );
 }
