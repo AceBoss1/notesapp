@@ -32,7 +32,7 @@ export const AD_PLACEMENTS = {
   explore: { label: "Explore", scope: "site", where: "On Explore, under the tabs." },
   search: { label: "Search results", scope: "site", where: "In search results (journals matching what was searched), after the 3rd result." },
   course: { label: "Free course pages", scope: "site", where: "On free course pages: under This course includes on a computer, after the curriculum on a phone. Never on paid courses, lessons or certificates." },
-  digest: { label: "Weekly digest email", scope: "site", where: "In the Sunday weekly digest email, in its sponsored slots. Each email sent counts as an impression." },
+  digest: { label: "Monthly digest email", scope: "site", where: "In the monthly digest email, in its sponsored slots. Each email sent counts as an impression." },
   life: { label: "Notes Life billboards (in the game)", scope: "site", where: "On the roadside billboards in Notes Life, the free life game. Needs a billboard picture as well." },
   arcade: { label: "Notes Arcade (in the games)", scope: "site", where: "In Notes Arcade's free games: the strip under the board of every game (the advert picture, or the title if there's no picture), and Naija Run's roadside billboards if you add a billboard picture." },
   drama: { label: "NotesDrama (unlocking episodes)", scope: "site", where: "In NotesDrama, the adverts a viewer watches to unlock episodes after the free first part: full screen for at least 5 seconds, between episodes. Never in the free part." },

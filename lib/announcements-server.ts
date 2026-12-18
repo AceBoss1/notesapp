@@ -28,7 +28,7 @@ const ref = (db: Firestore, id: string) => db.doc(`announcements/${id}`);
 const cleanId = (id: unknown) => { const s = String(id ?? ""); if (!/^[\w-]{1,64}$/.test(s)) throw new AnnouncementError(400, "Which announcement?"); return s; };
 
 // ---- members' choice ----
-// Announcements are on unless switched off. A member who switched the weekly digest off and never chose here is treated as off:
+// Announcements are on unless switched off. A member who switched the monthly digest off and never chose here is treated as off:
 // they told us they want fewer emails.
 export function announcementsWanted(prefs: Record<string, unknown> | undefined): boolean {
   if (prefs?.announcements === false) return false;

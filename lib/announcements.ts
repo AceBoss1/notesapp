@@ -6,7 +6,7 @@ import { REVIEWERS_PATH } from "./prep-reviewers";
 // is written and turned into an email, shared by the composer and the server.
 //
 // One announcement = a bell to every member and an email to members whose email choices allow announcements (emailPrefs/{uid}:
-// `announcements` not false; a member who switched the weekly digest off and never chose here is treated as "no" too). The body is
+// `announcements` not false; a member who switched the monthly digest off and never chose here is treated as "no" too). The body is
 // plain text with a little markdown: "## " starts a heading, "- " a bullet, **bold**, and bare https:// links. "{name}" becomes the
 // member's first name.
 

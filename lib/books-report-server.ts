@@ -31,7 +31,7 @@ const RUNS = "bookReportRuns";
 export const BOOKS_PATH = "/profile/books";
 export const EMAIL_SETTINGS_PATH = "/profile/account#email";
 
-// ---- the seller's choice (emailPrefs/{uid}, shared with the weekly digest), on unless switched off ----
+// ---- the seller's choice (emailPrefs/{uid}, shared with the monthly digest), on unless switched off ----
 export async function booksReportWanted(db: Firestore, uid: string): Promise<boolean> {
   return (await db.doc(`emailPrefs/${uid}`).get()).data()?.booksReport !== false;
 }

@@ -37,7 +37,7 @@ const RUNS = "referralReportRuns";
 export const REFERRALS_PATH = "/profile/referrals";
 export const EMAIL_SETTINGS_PATH = "/profile/account#email";
 
-// ---- the member's choice (emailPrefs/{uid}, shared with the weekly digest) ----
+// ---- the member's choice (emailPrefs/{uid}, shared with the monthly digest) ----
 export async function reportWanted(db: Firestore, uid: string): Promise<boolean> {
   return (await db.doc(`emailPrefs/${uid}`).get()).data()?.referralReport !== false;
 }

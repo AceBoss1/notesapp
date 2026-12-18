@@ -3,7 +3,7 @@
 // A journal has `topics` (1 to MAX_NOTE_TOPICS of these slugs, picked by the writer) and `tags` (its own free hashtags, tidied
 // by normaliseTag). Older journals only have the free-typed `categories` and `tags`: topicsOf() reads those through the
 // aliases below, so every journal lands somewhere. A member's interests are users/{uid}.interests (slugs, saved through
-// /api/account/interests); the feed, the weekly digest and the Topics tab put those first.
+// /api/account/interests); the feed, the monthly digest and the Topics tab put those first.
 // To add a topic: add a row (a new slug never changes), with any spellings people use as aliases.
 export type Topic = { slug: string; label: string; group: TopicGroup; aliases?: string[] };
 export const TOPIC_GROUPS = ["Business and money", "Work and careers", "Tech", "Health and wellbeing", "Learning", "Life and culture", "Society", "Places"] as const;

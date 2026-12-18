@@ -5,12 +5,12 @@ import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
 
 type Status = {
-  on: boolean; forcedByVercel: boolean; switchedAt: string | null; linkSecret: string | null; emailReady: boolean; perRun: number;
-  thisWeek: { id: string; sent: number; done: boolean }; nextSendAt: string;
+  on: boolean; forcedByVercel: boolean; switchedAt: string | null; linkSecret: string | null; emailReady: boolean; perRun: number; viaCloudflare: boolean; room: number;
+  thisMonth: { id: string; sent: number; done: boolean; cappedAt: string | null }; nextSendAt: string;
 };
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
 
-// Admin → Weekly digest: see this week's digest as you'd get it, send it to yourself, and switch the Sunday send on or off
+// Admin → Monthly digest: see this month's digest as you'd get it, send it to yourself, and switch the monthly send on or off
 // (lib/digest-server.ts). Owner and super admins only.
 export default function AdminDigestPage() {
   const { user, loading } = useAdminAuth();
@@ -31,8 +31,8 @@ export default function AdminDigestPage() {
   const ready = !!status?.linkSecret && !!status?.emailReady;
   return (
     <section className="mx-auto max-w-3xl px-4 py-14">
-      <h1 className="font-display text-4xl">Weekly digest</h1>
-      <p className="mt-2 text-sm text-slate">Every Sunday from 5 PM Lagos time, up to ten of the week&apos;s journals to each member with a confirmed email (their interests first, people they follow mixed in, then the week&apos;s most viewed), four Notes Market items, four Notes Academy courses and up to three sponsored slots. Members can unsubscribe from any digest or in Account settings.</p>
+      <h1 className="font-display text-4xl">Monthly digest</h1>
+      <p className="mt-2 text-sm text-slate">The first week of each month, from 5 PM Lagos time on the 1st: up to ten of the month&apos;s journals to each member with a confirmed email (their interests first, people they follow mixed in, then the month&apos;s most viewed), four each from ClockIt-Na, NotesCube and NotesDrama (the month&apos;s most watched), four Notes Market items, four Notes Academy courses and up to three sponsored slots. It goes through Cloudflare, within the month&apos;s email limit; once that&apos;s reached it stops and carries on from there next month. Members can unsubscribe from any digest or in Account settings.</p>
       {error && <p className="mt-4 text-sm text-crimson">{error}</p>}
       {msg && <p className="mt-4 text-sm text-emerald-800">{msg}</p>}
 
@@ -49,7 +49,7 @@ export default function AdminDigestPage() {
               <button
                 disabled={!!busy || (!status.on && !ready)}
                 onClick={() => {
-                  if (!status.on && !confirm(`Turn the weekly digest on? From ${when(status.nextSendAt)} it emails every member with a confirmed email, ${status.perRun} per run (about every 15 minutes). Resend's free plan allows 100 emails a day for everything.`)) return;
+                  if (!status.on && !confirm(`Turn the monthly digest on? From ${when(status.nextSendAt)} it emails every member with a confirmed email, ${status.perRun} per run (about every 15 minutes), ${status.viaCloudflare ? "through Cloudflare, within this month's email limit" : "through Resend, inside the same 100 emails a day as everything else, until Cloudflare is set up"}.`)) return;
                   void run("switch", async () => { setStatus(await call({ action: status.on ? "turn_off" : "turn_on" })); setMsg(status.on ? "Turned off." : "Turned on."); });
                 }}
                 className={`${status.on ? "btn-ghost" : "btn-primary"} !px-5 !py-2 text-sm`}
@@ -59,21 +59,22 @@ export default function AdminDigestPage() {
             )}
           </div>
           <ul className="mt-4 space-y-1 border-t border-rule pt-3 text-sm">
-            <li>{status.emailReady ? "✓" : "✕"} Email (Resend) {status.emailReady ? "is set up" : "isn't set up: add RESEND_API_KEY in Vercel"}</li>
+            <li>{status.emailReady ? "✓" : "✕"} Email {status.emailReady ? "is set up" : "isn't set up: add RESEND_API_KEY in Vercel"}</li>
+            <li>{status.viaCloudflare ? "✓" : "✕"} {status.viaCloudflare ? `Through Cloudflare: ${status.room.toLocaleString("en-GB")} emails left this month (CLOUDFLARE_EMAIL_MONTHLY_LIMIT)` : `Cloudflare isn't set up (CLOUDFLARE_EMAIL_API_TOKEN), so it would share Resend's daily limit: ${status.room} left today`}</li>
             <li>{status.linkSecret ? "✓" : "✕"} Unsubscribe links are signed {status.linkSecret ? `with ${status.linkSecret}` : ": add EMAIL_LINK_SECRET in Vercel"}</li>
-            <li className="text-slate">This week ({status.thisWeek.id}): {status.thisWeek.sent} sent{status.thisWeek.done ? ", finished" : ""} · {status.perRun} per run (DIGEST_PER_RUN)</li>
+            <li className="text-slate">This month ({status.thisMonth.id}): {status.thisMonth.sent} sent{status.thisMonth.done ? ", finished" : status.thisMonth.cappedAt ? ", stopped at the email limit (carries on next month)" : ""} · {status.perRun} per run (DIGEST_PER_RUN)</li>
           </ul>
           {status.switchedAt && <p className="mt-2 text-xs text-slate">Switch last changed {when(status.switchedAt)}.</p>}
         </div>
       )}
 
-      <h2 className="mt-10 font-display text-2xl">This week&apos;s digest</h2>
-      <p className="mt-2 text-sm text-slate">As you would get it. Sending a test works while the digest is off.</p>
+      <h2 className="mt-10 font-display text-2xl">This month&apos;s digest</h2>
+      <p className="mt-2 text-sm text-slate">As you would get it. Sending a test works while the digest is off, and counts toward the month's email limit like any digest.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button disabled={!!busy} onClick={() => run("preview", async () => { const j = await call({ action: "preview" }); setHtml(j.html); })} className="btn-ghost !px-4 !py-2 text-xs">{busy === "preview" ? "Loading…" : "Preview"}</button>
         <button disabled={!!busy} onClick={() => run("test", async () => { const j = await call({ action: "send_test" }); setMsg(`Sent to ${j.to}. Check your inbox (and spam).`); })} className="btn-primary !px-4 !py-2 text-xs">{busy === "test" ? "Sending…" : "Send me a test"}</button>
       </div>
-      {html && <iframe title="Weekly digest preview" srcDoc={html} sandbox="" className="mt-4 h-[900px] w-full rounded border border-rule bg-white" />}
+      {html && <iframe title="Monthly digest preview" srcDoc={html} sandbox="" className="mt-4 h-[900px] w-full rounded border border-rule bg-white" />}
     </section>
   );
 }
