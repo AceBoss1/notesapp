@@ -3,10 +3,12 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { completeMediaPost, deleteMediaPost, myMediaReaction, reactMediaPost, updateMediaPost, viewMediaPost } from "@/lib/media-server";
 import { mediaCaller, mediaDeps, mediaFail, mediaViewer } from "@/lib/media-api";
+import { isBotRequest, viewVisitor } from "@/lib/guest-viewers-server";
 
 export const dynamic = "force-dynamic";
 
-// POST { action: "view" } → counts a view (signed-in viewers, once each), and says the viewer's reaction and the counts.
+// POST { action: "view" } → counts a view (signed-in viewers once each; signed-out visitors once a day), and says the viewer's reaction
+// and the counts.
 // POST { action: "complete" } → a video watched to its end (👌 ClockIt-Na ranks by it): { counted }, once per signed-in member.
 // POST { action: "react", emoji } → one reaction per member (the same one again takes it back): { reaction, reactions, reactionsCount }
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
@@ -28,7 +30,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
     const limited = await rateLimit(req, "media-view", viewer?.uid ?? clientIp(req), 300, 600);
     if (limited) return limited;
-    await viewMediaPost(db, viewer, params.id);
+    // A signed-out visitor's view counts once a day (lib/guest-viewers.ts); crawlers and link previews never count.
+    if (viewer || !isBotRequest(req)) await viewMediaPost(db, viewer, params.id, undefined, viewer ? undefined : viewVisitor(req, null));
     return NextResponse.json({ ok: true, ...(await myMediaReaction(db, viewer, params.id)) });
   } catch (err) {
     return mediaFail(err, "Couldn't do that");
