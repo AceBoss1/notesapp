@@ -6,7 +6,7 @@ import { auth } from "@/lib/firebase";
 import { capi } from "@/components/community/api";
 
 // Whether this viewer sees the 🔴 Go live button: every member while Go live is open (Admin → Limits → Audio rooms → Go live, on by
-// default since v0.254.0), except teen-mode, child, suspended or blocked accounts (lib/profile-lives-server.ts goLiveCheck). Asked once
+// default since v0.255.0), except teen-mode, child, suspended or blocked accounts (lib/profile-lives-server.ts goLiveCheck). Asked once
 // per signed-in account per page load and shared by every button on the page. `why` is the server's reason when they can't.
 type GoLiveState = { show: boolean; why?: string };
 let asked: { uid: string; state: Promise<GoLiveState> } | null = null;

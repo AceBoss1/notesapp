@@ -14,7 +14,7 @@ import type { LiveCard, LiveSummary } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
-// since v0.254.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
+// since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
 
 function useUser(): User | null | undefined {
   const [u, setU] = useState<User | null | undefined>(undefined);

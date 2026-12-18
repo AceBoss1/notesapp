@@ -520,7 +520,7 @@ export default function ClockitStudio() {
             {(["camera", "upload"] as Source[]).map((m) => (
               <button key={m} type="button" onClick={() => { setSource(m); setNote(null); }} className={chip(source === m)}>{m === "camera" ? "Record" : "Upload"}</button>
             ))}
-            {/* LIVE (v0.254.0): Notes Live's Go live setup, for whoever may go live. */}
+            {/* LIVE (v0.255.0): Notes Live's Go live setup, for whoever may go live. */}
             <ClockitGoLiveChip className={chip(false)} />
           </div>
         )}

@@ -11,7 +11,7 @@ import { linkedinLiveStatus } from "./linkedin-live-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
-// (owner, 7 Nov 2026); since v0.254.0 it is open to every member (owner, 18 Dec 2026: "we need to enable going live for everyone"), from
+// (owner, 7 Nov 2026); since v0.255.0 it is open to every member (owner, 18 Dec 2026: "we need to enable going live for everyone"), from
 // their profile, ClockIt-Na and NotesCube, while Admin → Limits → Audio rooms → "Go live" is on (goLiveCheck). Joining is for whoever the
 // host lets watch: everyone signed in, their followers, or their subscribers (rooms-server mayEnter).
 
