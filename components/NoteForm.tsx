@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import NanaAssist from "./NanaAssist";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Note, slugify, createNote, updateNote, slugTaken, getNoteById } from "@/lib/firestore-notes";
+import { Note, slugify, createNote, updateNote, slugTaken, getNoteById, logPublishedFor } from "@/lib/firestore-notes";
 import { reportValue } from "@/lib/growth-client";
 import { deleteField } from "firebase/firestore";
 import { cleanPublishAt, toLocalInput, SCHEDULE_MIN_MINUTES } from "@/lib/scheduled-posts";
@@ -21,6 +21,7 @@ import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";
 import RichTextEditor from "@/components/RichTextEditor";
 import { roleLabelFor, type UserProfile } from "@/lib/users";
 import { resolveAuthorUsername } from "@/lib/journals-directory";
+import { ADMIN_IDENTITIES, keepsWritersByline } from "@/lib/journal-byline";
 import TopicPicker from "@/components/TopicPicker";
 import { SubtopicChips, TopicSuggestions } from "@/components/NanaSuggest";
 import { ensureSubtopics } from "@/lib/subtopics-client";
@@ -31,33 +32,8 @@ import { requestPass } from "@/lib/content-checks-client";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
 import { MAX_NOTE_TAGS, MAX_NOTE_TOPICS, matchTopic, normaliseTag, parseTags, topicLabel, topicsOf } from "@/lib/topics";
 
-// Kept identical to Precheks' own author_role text on purpose — this
-// writes into the shared `notes` document, and Precheks renders
-// author_role verbatim on its own note pages. NotesApp's own framing
-// of these two people (Founder/CEO, Guest Writer) is applied at the
-// UI level only, in lib/admin.ts + app/u/[username]/page.tsx, never
-// written back into shared data.
-const AUTHORS = [
-  {
-    name: "Chimdinma Onwuegbu",
-    role: "Founder & Lead Consultant",
-    avatar: "/images/headshots/chimdinma-onwuegbu-2-professional.jpeg",
-  },
-  {
-    name: "Emmanuel Adams",
-    role: "Business Development Lead",
-    avatar: "/images/headshots/emmanuel-adams-1.jpeg",
-  },
-  {
-    // @na-notesapp — everything cross-posted from the official social
-    // handles. Unlike the other two, this is a genuinely new identity
-    // (not one Precheks already has), so there's no "keep it identical
-    // to Precheks" constraint on its role text.
-    name: "NotesApp",
-    role: "Official Channel",
-    avatar: "/images/brand/notesapp-icon.webp",
-  },
-];
+// The identities an admin can publish under (Admin → Journals) live in lib/journal-byline.ts.
+const AUTHORS = ADMIN_IDENTITIES;
 
 type Props = {
   noteId?: string;
@@ -98,9 +74,12 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
   const [featuredImage, setFeaturedImage] = useState(
     initial?.videoPoster && initial.featured_image === initial.videoPoster ? "" : initial?.featured_image || ""
   );
-  const [authorName, setAuthorName] = useState(
+  const [authorName, setAuthorName] = useState<string>(
     initial?.author || AUTHORS[0].name
   );
+  // An admin opening a member's or an organisation's entry (to fix it, or to publish it for them): the byline stays the
+  // writer's (name, @username, picture, account), whatever an admin identity would be.
+  const keepByline = !self && keepsWritersByline(initial);
   const seenCoEdit = useRef(initial?.coEditedAt); // the co-author save this editor was opened with (or the lead last overrode)
   const [status, setStatus] = useState<"draft" | "published">(
     initial?.status || "draft"
@@ -163,6 +142,19 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
       : self
       ? { name: self.displayName, role: selfRoleLabel(self), avatar: self.avatar }
       : AUTHORS.find((a) => a.name === authorName) || AUTHORS[0];
+    // Byline fields: left out entirely when an admin saves a writer's entry, so updateDoc keeps the writer's own.
+    const byline = keepByline ? {} : {
+      author: author.name,
+      author_role: author.role,
+      author_avatar: author.avatar,
+      ...(org && self
+        ? { authorUid: org.profile.uid, authorUsername: org.profile.username, writerUid: initial?.writerUid ?? self.uid, writerUsername: initial?.writerUsername ?? self.username }
+        : self
+        ? { authorUid: self.uid, authorUsername: self.username }
+        : // an admin publishing under a founder's or @na-notesapp's name: record whose journal it is by username (not by the
+          // display name), so renaming never loses it; the backfill script adds the account id (scripts/backfill-author-uids.ts)
+          resolveAuthorUsername(author.name) ? { authorUsername: resolveAuthorUsername(author.name)! } : {}),
+    };
     const finalSlug = slug || slugify(title);
     let publishAt = "";
     if (later && status === "draft") {
@@ -192,16 +184,7 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
       tags: parseTags([...subTags, ...parseTags(tags)]),
       featured_image: featuredImage || video?.videoPoster || "",
       content,
-      author: author.name,
-      author_role: author.role,
-      author_avatar: author.avatar,
-      ...(org && self
-        ? { authorUid: org.profile.uid, authorUsername: org.profile.username, writerUid: initial?.writerUid ?? self.uid, writerUsername: initial?.writerUsername ?? self.username }
-        : self
-        ? { authorUid: self.uid, authorUsername: self.username }
-        : // an admin publishing under a founder's or @na-notesapp's name: record whose journal it is by username (not by the
-          // display name), so renaming never loses it; the backfill script adds the account id (scripts/backfill-author-uids.ts)
-          resolveAuthorUsername(author.name) ? { authorUsername: resolveAuthorUsername(author.name)! } : {}),
+      ...byline,
       status: forceDraft || checkFirst ? ("draft" as const) : status,
       ...(publishAt ? { publishAt } : initial?.publishAt ? { publishAt: deleteField() } : {}),
       ...(initial?.scheduleError ? { scheduleError: deleteField() } : {}),
@@ -245,6 +228,8 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
           return null;
         }
       }
+      // An admin publishing a writer's entry for them: note which admin did it, in the admin-only log (Admin → Journals shows it).
+      if (keepByline && savedId && payload.status === "published" && initial?.status !== "published") void logPublishedFor(savedId);
       if (payload.status === "published") reportValue("journal"); // growth: a writer's first value (lib/growth-client.ts)
       try {
         localStorage.removeItem(`notesapp:draft:${noteId || "new"}`);
@@ -322,7 +307,16 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
         {tags.trim() && <span className="mt-1 block text-xs text-slate">Saved as {parseTags(tags).map((t) => `#${t}`).join(" ") || "nothing yet"}</span>}
       </label>
 
-      {!self && (
+      {keepByline && (
+        <div className="block">
+          <span className="eyebrow">Author</span>
+          <p className="mt-2 border border-rule bg-card px-4 py-3 font-body text-sm text-ink">
+            {initial?.author || "This member"}{initial?.authorUsername ? ` (@${initial.authorUsername})` : ""}
+            <span className="mt-1 block text-xs text-slate">This is a member&apos;s entry. It stays under their name, @username and picture when you save or publish it.</span>
+          </p>
+        </div>
+      )}
+      {!self && !keepByline && (
       <label className="block">
         <span className="eyebrow">Author</span>
         <select

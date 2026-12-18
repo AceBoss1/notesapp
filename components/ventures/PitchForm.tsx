@@ -10,6 +10,7 @@ import {
   type CallSettings, type MyApplication, type NanaRead,
 } from "@/lib/ventures";
 import NanaReadView from "@/components/ventures/NanaRead";
+import { useTurnstile } from "@/components/Turnstile";
 
 // The Rewrite the Playbook pitch (lib/ventures-server.ts sendPitch), with the member's own pitches below it. Signed in only; the API checks
 // everything again (18 and over, verified email, emerging markets, the call not paused, up to 3 pitches a quarter). Rolling: the team
@@ -36,6 +37,7 @@ export default function PitchForm() {
   const [check, setCheck] = useState<NanaRead | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkErr, setCheckErr] = useState("");
+  const bot = useTurnstile("ventures-apply"); // the "are you a person" check (components/Turnstile.tsx), when it's on
   // Nana's three tests on the draft, privately (lib/ventures-server.ts selfCheck): nothing is kept or sent to the team.
   async function pressureTest() {
     setChecking(true); setCheckErr("");
@@ -58,15 +60,16 @@ export default function PitchForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!bot.ready) { setMsg({ ok: false, text: bot.waitMessage }); return; }
     setBusy(true); setMsg(null);
     try {
-      await call(user!, "POST", { action: "apply", ...f, teamSize: Number(f.teamSize), links: f.links.split(/\s+/).filter(Boolean) });
+      await call(user!, "POST", { action: "apply", ...f, teamSize: Number(f.teamSize), links: f.links.split(/\s+/).filter(Boolean), ...bot.field });
       setF({ ...EMPTY, promoCode: linkCode });
       setMsg({ ok: true, text: "Your pitch is in. It's kept confidential, and a person reads every one. We'll tell you in your NotesApp notifications as it moves on." });
       await load(user!);
       document.getElementById("mine")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't send your pitch." }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); bot.reset(); }
   }
   const withdraw = async (id: string, title: string) => {
     if (!confirm(`Withdraw "${title}"? You can pitch it again while the round is open.`)) return;
@@ -156,6 +159,7 @@ export default function PitchForm() {
             {check && <div className="mt-3"><NanaReadView read={check} who="founder" /></div>}
           </div>
 
+          {bot.box}
           {msg && !msg.ok && <p className="text-sm text-red-700" role="alert">{msg.text}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={busy} className="rounded-full bg-crimson px-7 py-3 font-ui text-sm font-bold text-paper disabled:opacity-50">{busy ? "Sending…" : "Send my pitch"}</button>

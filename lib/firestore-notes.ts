@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -96,7 +97,7 @@ const COLLECTION = "notes";
 
 function withComputed(note: Note): NoteWithComputed {
   // The opening of the post as plain words (no Markdown marks or image links): it is what cards, search and share previews show.
-  const plain = plainText(note.content);
+  const plain = plainText(typeof note.content === "string" ? note.content : "");
   const wordCount = plain.split(" ").filter(Boolean).length;
   return {
     ...note,
@@ -248,6 +249,21 @@ export async function updateNote(
   await updateDoc(doc(db, COLLECTION, id), data);
   invalidateNotesCache();
   if (data.status === "published") notifyJournalMentions(id, data.content);
+}
+
+// Admins publishing a member's entry for them (Admin → Journals): which admin, and when. One document per journal, in an
+// admin-only collection (firestore.rules: notePublishLog), so the published journal itself carries no admin's account. Never
+// blocks the save: a failed write is only logged to the console.
+export type PublishedFor = { noteId: string; byUid: string; byName: string; at: string };
+export async function logPublishedFor(noteId: string): Promise<void> {
+  const me = auth.currentUser;
+  if (!me) return;
+  const row: PublishedFor = { noteId, byUid: me.uid, byName: me.displayName || "", at: new Date().toISOString() };
+  await setDoc(doc(db, "notePublishLog", noteId), row).catch((err) => console.warn("publish log failed:", err));
+}
+export async function getPublishedForLog(): Promise<Map<string, PublishedFor>> {
+  const snap = await getDocs(collection(db, "notePublishLog"));
+  return new Map(snap.docs.map((d) => [d.id, d.data() as PublishedFor]));
 }
 
 export async function deleteNote(id: string): Promise<void> {
