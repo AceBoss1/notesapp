@@ -14,6 +14,7 @@ import { stripFormat, wrapSelection } from "@/lib/message-format";
 import { searchThread } from "@/lib/chat-tools";
 import MessageMenu, { DeleteChoice, MessageInfo, type MenuItem } from "./MessageMenu";
 import ForwardDialog from "./ForwardDialog";
+import { ScheduleCallDialog, ScheduledCallView } from "./ScheduledCall";
 import NotesAppCard from "./NotesAppCard";
 import { SummaryDialog, TranslateDialog, askNana } from "./ChatNana";
 import { parseCardLink } from "@/lib/chat-cards";
@@ -142,6 +143,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const [viewing, setViewing] = useState<{ key: string; start: number; url?: string } | null>(null); // the photo or video open full screen
   const closeViewer = useCallback(() => setViewing(null), []);
   const [library, setLibrary] = useState(false); // Media, links and docs
+  const [scheduling, setScheduling] = useState<{ replyTo?: { id: string; text: string } } | null>(null); // Schedule a call (from the menu, or from one message)
   const [translatingId, setTranslatingId] = useState<string | null>(null); // choosing a language for this message
   const [translations, setTranslations] = useState<Record<string, { label: string; text?: string; error?: string }>>({});
   const [summary, setSummary] = useState<{ context: string; count: number } | null>(null);
@@ -210,7 +212,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const rows: ThreadMessage[] = snap.docs.reverse().map((d) => {
           const m = d.data();
           // A reply to a moment says whether the moment has expired; the moment itself is never in the message.
-          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}) };
+          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}) };
         });
         setMessages(rows);
         // Something new from them while this is open: it's read.
@@ -441,6 +443,14 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     setFiles((f) => [...f, file]);
   }
 
+  // Schedule a call (lib/scheduled-calls.ts): wherever a call could be placed and a message sent. Join on its card starts the ordinary call.
+  const mayScheduleCall = CALLS_LIVE && !blockedByMe && !official && (isGroup ? !!cid && (!group?.sendLocked || group.adminUids.includes(user?.uid ?? "")) : !!who?.uid);
+  const callWithName = group ? group.title : (people[who?.uid ?? ""]?.name || who?.displayName || "them");
+  function joinScheduled(kind: "audio" | "video") {
+    if (isGroup && group && cid) openGroupCall(groupLive ? { cid, title: group.title, kind: groupLive.kind, id: groupLive.id } : { cid, title: group.title, kind });
+    else if (who) placeCall({ toUid: who.uid, kind, name: people[who.uid]?.name || who.displayName, avatar: who.avatar });
+  }
+
   async function toggleBlock() {
     if (!who) return;
     if (!blockedByMe && !confirm(`Block ${who.displayName}? They won't be able to message you or see your moments, and you won't see theirs.`)) return;
@@ -511,6 +521,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           </span>}
           items={[
             { label: "Search in this chat", icon: "🔍", onClick: () => setSearchOpen(true) },
+            { label: "Schedule a call", icon: "📅", onClick: () => setScheduling({}), hidden: !mayScheduleCall },
             { label: "Media, links and docs", icon: "▦", onClick: () => setLibrary(true), hidden: !cid },
             { label: "Summarise with Nana", icon: "✨", onClick: () => { const list = missed.length >= 3 ? missed : messages.slice(-50); setSummary({ context: asLines(list), count: list.length }); } },
             { label: "Select messages", icon: "☑️", onClick: () => setSelected([]) },
@@ -540,6 +551,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           ) : undefined}
           items={[
             { label: "Search in this chat", icon: "🔍", onClick: () => setSearchOpen(true) },
+            { label: "Schedule a call", icon: "📅", onClick: () => setScheduling({}), hidden: !mayScheduleCall },
             { label: "Media, links and docs", icon: "▦", onClick: () => setLibrary(true), hidden: !cid },
             { label: "Summarise with Nana", icon: "✨", onClick: () => { const list = missed.length >= 3 ? missed : messages.slice(-50); setSummary({ context: asLines(list), count: list.length }); } },
             { label: "Select messages", icon: "☑️", onClick: () => setSelected([]) },
@@ -724,14 +736,14 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
                         </p>
                       )}
                       {m.attachments && cid && <MessageAttachments cid={cid} mid={m.id} files={m.attachments} mine={mine} gallery={gallery} voiceText={m.voiceText} />}
-                      {m.text && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><FormattedText text={m.text} linkClass={mine ? "font-semibold text-white underline underline-offset-2" : undefined} /></p>}
+                      {m.scheduledCall && cid && user ? <ScheduledCallView call={m.scheduledCall} cid={cid} uid={user.uid} mine={mine} withName={callWithName} onJoin={joinScheduled} onError={setError} /> : m.text && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><FormattedText text={m.text} linkClass={mine ? "font-semibold text-white underline underline-offset-2" : undefined} /></p>}
                       {translations[m.id] && (
                         <div className={`mt-2 border-t pt-2 text-sm ${mine ? "border-white/30" : "border-rule"}`}>
                           <p className={`mb-0.5 flex items-center gap-2 text-[11px] ${mine ? "text-white/75" : "text-slate"}`}>✨ {translations[m.id].label} · Nana<button type="button" onClick={() => setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n; })} className="underline">Hide</button></p>
                           <p className="whitespace-pre-wrap">{translations[m.id].error ? <span className={mine ? "" : "text-red-700"}>{translations[m.id].error}</span> : translations[m.id].text ?? "Translating…"}</p>
                         </div>
                       )}
-                      {m.text && firstUrl(m.text) && (parseCardLink(firstUrl(m.text)!, KNOWN_ROOTS) ? <NotesAppCard url={firstUrl(m.text)!} user={user ?? null} mine={mine} /> : <LinkPreview url={firstUrl(m.text)!} user={user ?? null} mine={mine} />)}
+                      {m.text && !m.scheduledCall && firstUrl(m.text) && (parseCardLink(firstUrl(m.text)!, KNOWN_ROOTS) ? <NotesAppCard url={firstUrl(m.text)!} user={user ?? null} mine={mine} /> : <LinkPreview url={firstUrl(m.text)!} user={user ?? null} mine={mine} />)}
                       <p className={`mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs lg:text-[11px] ${mine ? "text-white/80" : "text-slate"}`}>{meta(m)}</p>
                     </div>
                     {chips(m)}
@@ -842,14 +854,15 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const isPinned = pinned.some((p) => p.id === m.id);
         const items: MenuItem[] = [
           { label: "Reply", icon: "↩", onClick: () => { setReplyingTo(m); setTimeout(() => box.current?.focus(), 0); }, hidden: blockedByMe },
-          { label: "Forward", icon: "↪", onClick: () => setForwarding([m]), hidden: !!m.deleted || !!m.removed || !!m.call },
-          { label: "Copy", icon: "⧉", onClick: () => copy([m]), hidden: !plain(m) },
+          { label: "Schedule a call", icon: "📅", onClick: () => setScheduling({ replyTo: { id: m.id, text: plain(m) } }), hidden: !mayScheduleCall || !!m.deleted || !!m.removed || !!m.call || !!m.scheduledCall || !!m.pendingRequest },
+          { label: "Forward", icon: "↪", onClick: () => setForwarding([m]), hidden: !!m.deleted || !!m.removed || !!m.call || !!m.scheduledCall },
+          { label: "Copy", icon: "⧉", onClick: () => copy([m]), hidden: !plain(m) || !!m.scheduledCall },
           { label: kept.includes(m.id) ? "Stop keeping" : "Keep", icon: "🔖", onClick: () => keep(m, !kept.includes(m.id)) },
-          { label: "Translate", icon: "🌍", onClick: () => setTranslatingId(m.id), hidden: !m.text },
+          { label: "Translate", icon: "🌍", onClick: () => setTranslatingId(m.id), hidden: !m.text || !!m.scheduledCall },
           { label: isPinned ? "Unpin" : "Pin", icon: "📌", onClick: () => pinMsg(m, !isPinned), hidden: blockedByMe || (isGroup && !amAdmin) },
           { label: "Message info", icon: "ⓘ", onClick: () => setInfo(m.id), hidden: !mine },
           { label: "Select", icon: "☑️", onClick: () => setSelected([m.id]) },
-          { label: "Edit", icon: "✏️", onClick: () => startEdit(m), hidden: !mine || !!m.pendingRequest || !m.text },
+          { label: "Edit", icon: "✏️", onClick: () => startEdit(m), hidden: !mine || !!m.pendingRequest || !m.text || !!m.scheduledCall },
           { label: "Report", icon: "⚑", onClick: () => setReportingMsg(m.id), hidden: !isGroup || mine },
           { label: "Remove (admin)", icon: "🚫", onClick: () => void removeMessage(m), danger: true, hidden: !amAdmin || !!m.removed },
           { label: "Delete", icon: "🗑", onClick: () => setDeleting([m]), danger: true, hidden: mine && !!m.pendingRequest },
@@ -864,6 +877,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const read = others.filter((x) => (readMarks[x.uid] ?? "") >= m.createdAt);
         return <MessageInfo sent={m.createdAt} edited={m.editedAt} readers={read.map((x) => nameOf(x.uid) || x.displayName)} notYet={others.filter((x) => !read.includes(x)).map((x) => nameOf(x.uid) || x.displayName)} onClose={() => setInfo(null)} />;
       })()}
+      {scheduling && mayScheduleCall && <ScheduleCallDialog target={isGroup ? { conversationId: cid! } : { toUid: who!.uid }} withName={callWithName} replyTo={scheduling.replyTo} onDone={() => flash("Call scheduled. It's in the chat.")} onClose={() => setScheduling(null)} />}
       {forwarding && cid && <ForwardDialog cid={cid} messageIds={forwarding.map((m) => m.id)} draftText={forwarding.every((m) => m.from === user?.uid && m.text) ? forwarding.map((m) => m.text).join("\n\n") : undefined} onDone={(note) => { flash(note); setSelected(null); }} onClose={() => setForwarding(null)} />}
       {deleting && (() => {
         const everyone = deleting.every((m) => m.from === user?.uid && !m.pendingRequest && !m.deleted && !m.removed && !m.call);

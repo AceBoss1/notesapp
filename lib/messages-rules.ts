@@ -1,4 +1,5 @@
 // Direct messages: client-safe constants and helpers.
+import type { ScheduledCallCard } from "./scheduled-calls";
 import { EMOJI_PACKS, PACK_EMOJI } from "./emoji-packs";
 
 export const MESSAGE_MAX = 2000;
@@ -30,6 +31,7 @@ export type ThreadMessage = {
   readAt?: string; // when the other person opened it (shown to the sender as a double tick)
   attachments?: AttachmentInfo[];
   call?: { kind: "audio" | "video"; outcome: "declined" | "missed" | "ended" | "failed"; seconds: number; group?: boolean; peak?: number }; // a line recording a call (lib/calls.ts, lib/group-calls.ts)
+  scheduledCall?: ScheduledCallCard; // a call scheduled from the chat, shown as a card with Accept, Decline and Join (lib/scheduled-calls.ts)
   removed?: { by: "admin" | "notesapp"; at: string }; // taken out by a group admin or by #NotesApp after a report: text and files are gone
   editedAt?: string; // changed by its sender (lib/message-edits.ts)
   deleted?: { at: string }; // deleted by its sender
