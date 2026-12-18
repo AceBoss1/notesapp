@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.252.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Messages: schedule a voice or video call from any chat or group (its ⋯ menu, or a message's menu). A call card goes into the chat with the time in each person's own time zone, Accept and Decline, Add to calendar, and Join when it's time." },
+      { kind: "added", text: "A reminder before a scheduled call starts, for everyone who hasn't declined, and a note to everyone if it's cancelled." },
+    ],
+  },
+  {
     version: "v0.251.0",
     bump: "minor",
     date: "2026-12-18",

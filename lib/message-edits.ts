@@ -139,6 +139,7 @@ export async function changeMessage(
   if (!m) throw new MessageError(404, "That message wasn't found.");
   if (m.from !== uid) throw new MessageError(403, "You can only change your own messages.");
   if (m.removed || m.deleted || m.call) throw new MessageError(409, "That message can't be changed.");
+  if (kind === "edit" && m.scheduledCall) throw new MessageError(409, "A scheduled call can't be edited. Cancel it and schedule a new one.");
   if (m.pendingRequest) throw new MessageError(409, "There's already a request waiting for this message.");
   const text = kind === "edit" ? String(newText ?? "").trim() : "";
   if (kind === "edit") {
