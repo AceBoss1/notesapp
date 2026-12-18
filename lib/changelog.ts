@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.257.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Stickers: an Our brands section with the logos of NotesCube, NotesDrama, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and NotesPhone, to send in any chat. Each brand's logo page says so." },
+    ],
+  },
+  {
     version: "v0.254.0",
     bump: "minor",
     date: "2026-12-18",
