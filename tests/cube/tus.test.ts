@@ -53,6 +53,8 @@ const run = (size: number, t: TusTransport, log: { states: TusState[]; progress:
   assert.equal(tusOffset("12.5", 2048), null);
 }
 
+// tsx runs this file as CommonJS, which has no top-level await: the async cases run inside main().
+async function main() {
 // ── A clean upload: every piece once, progress to 1 ──
 {
   const size = TUS_CHUNK * 3 + 1234;
@@ -156,4 +158,6 @@ const run = (size: number, t: TusTransport, log: { states: TusState[]; progress:
   assert.ok(f.log.patches.length < 3);
 }
 
-console.log("CUBE TUS OK");
+}
+
+main().then(() => console.log("CUBE TUS OK"), (e) => { console.error(e); process.exit(1); });
