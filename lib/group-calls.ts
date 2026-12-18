@@ -34,7 +34,14 @@ export type GroupCallDoc = {
   memberUids: string[]; joined: Record<string, GroupCallPerson>; status: "live" | "ended";
   createdAt: string; endedAt?: string; seconds?: number; peak?: number;
   mode?: GroupCallMode; relayAt?: string; relayed?: Record<string, string>;
+  // End-to-end encryption on the relay (lib/e2ee-keys.ts): each person's public key for this call (sent when they join, from a browser
+  // that can encrypt frames), and the media key now in use (its id, who made it, and for whom). Written by the server only.
+  e2ee?: Record<string, E2eePerson>; e2eeKey?: GroupKeyInfo;
 };
+export type E2eePerson = { pub: string; at: string };
+export type GroupKeyInfo = { epoch: number; by: string; members: string[]; at: string };
+// groupCalls/{id}/keys/{uid}: the media key wrapped for that person by the key leader (only they can read it, and only they can unwrap it).
+export type GroupKeyShare = { epoch: number; by: string; wrapped: string; iv: string; at: string };
 // "direct": phone to phone (a missing mode is direct, as for every call before the relay). "relay": through Cloudflare, for good.
 export type GroupCallMode = "direct" | "relay";
 // groupCalls/{id}/relay/{uid}: one person's Cloudflare session (one RTCPeerConnection in their browser) and the tracks they send.
@@ -68,6 +75,22 @@ export function joinPlan(c: Pick<GroupCallDoc, "kind" | "mode">, others: number,
 export function relayPullsFor(c: Pick<GroupCallDoc, "joined" | "relayed">, me: string, now = Date.now()): { uid: string; key: string }[] {
   return present(c, now).filter((u) => u !== me && c.relayed?.[u]).map((u) => ({ uid: u, key: `${u}@${c.relayed![u]}` }));
 }
+// ── End-to-end encryption on the relay (lib/e2ee-keys.ts) ──
+// The people the media key is for: everyone in the call whose browser sent a public key, in uid order.
+export const keyMembers = (c: Pick<GroupCallDoc, "joined" | "e2ee">, now = Date.now()): string[] =>
+  present(c, now).filter((u) => !!c.e2ee?.[u]?.pub).sort();
+// Who makes the media key: the first of them. Everyone (the server too) works it out the same way, without talking.
+export const keyLeader = (c: Pick<GroupCallDoc, "joined" | "e2ee">, now = Date.now()): string | null => keyMembers(c, now)[0] ?? null;
+// A new key is due when the people in the call changed since the last one (someone joined or left), once there are two of them.
+export function needsRekey(c: Pick<GroupCallDoc, "joined" | "e2ee" | "e2eeKey">, now = Date.now()): boolean {
+  const m = keyMembers(c, now);
+  return m.length >= 2 && (!c.e2eeKey || [...c.e2eeKey.members].sort().join("|") !== m.join("|"));
+}
+// Key ids are one byte (lib/e2ee-frame.ts): 0, 1, … 255, 0, …
+export const nextEpoch = (c: Pick<GroupCallDoc, "e2eeKey">) => ((c.e2eeKey?.epoch ?? -1) + 1) & 0xff;
+// Whether these people can all be on the relay: each one's browser sent a public key (it can encrypt frames).
+export const allEncrypt = (c: Pick<GroupCallDoc, "e2ee">, uids: string[]) => uids.every((u) => !!c.e2ee?.[u]?.pub);
+
 // A call is ringing for a member who isn't in it, for the first 45 seconds, while someone is still in it.
 export const ringsFor = (c: GroupCallDoc, uid: string, now = Date.now()) =>
   c.status === "live" && c.memberUids.includes(uid) && !present(c, now).includes(uid) && present(c, now).length > 0 && now - Date.parse(c.createdAt) < GROUP_RING_MS;

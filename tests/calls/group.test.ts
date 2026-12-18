@@ -1,7 +1,8 @@
 // Group calls (lib/group-calls.ts): who is still in a call, when it's full, who it rings, and the line it leaves in the chat.
 import assert from "node:assert/strict";
 import {
-  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, capOf, groupCallText, isFull, joinPlan, modeOf, needsRelay, present, relayPullsFor, ringsFor, type GroupCallDoc,
+  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, allEncrypt, capOf, groupCallText, isFull, joinPlan, keyLeader, keyMembers, modeOf, needsRelay, nextEpoch,
+  needsRekey, present, relayPullsFor, ringsFor, type GroupCallDoc,
 } from "../../lib/group-calls";
 
 const t0 = Date.parse("2026-10-19T10:00:00Z");
@@ -63,4 +64,20 @@ const rc = { ...call({ a: person(50), b: person(50), c: person(50), d: person(0)
 assert.deepEqual(relayPullsFor(rc, "a", t0 + 70_000), [{ uid: "b", key: "b@t2" }], "not me, not c (not sending yet), not d (gone)");
 assert.deepEqual(relayPullsFor({ ...rc, relayed: { a: "t1", b: "t9" } }, "a", t0 + 70_000), [{ uid: "b", key: "b@t9" }], "b reconnected: received anew");
 assert.deepEqual(relayPullsFor({ ...rc, relayed: undefined }, "a", t0 + 70_000), []);
+
+// End-to-end encryption on the relay (lib/e2ee-keys.ts): whom the media key is for, who makes it, and when a new one is due.
+const pub = (u: string) => ({ pub: `pub-${u}`, at: at(0) });
+const ec = { ...call({ c: person(50), b: person(50), a: person(0), d: person(50) }, "video"), mode: "relay" as const, e2ee: { b: pub("b"), c: pub("c"), a: pub("a") } };
+assert.deepEqual(keyMembers(ec, t0 + 30_000), ["a", "b", "c"], "in uid order; d's browser sent no key");
+assert.deepEqual(keyMembers(ec, t0 + 70_000), ["b", "c"], "a is gone");
+assert.equal(keyLeader(ec, t0 + 30_000), "a"); assert.equal(keyLeader(ec, t0 + 70_000), "b", "the next one takes over");
+assert.equal(keyLeader({ ...ec, e2ee: {} }, t0), null);
+assert.equal(needsRekey(ec, t0 + 30_000), true, "no key yet");
+const keyed = { ...ec, e2eeKey: { epoch: 4, by: "a", members: ["c", "a", "b"], at: at(10) } };
+assert.equal(needsRekey(keyed, t0 + 30_000), false, "the same people, in any order");
+assert.equal(needsRekey(keyed, t0 + 70_000), true, "someone left: a new key, so they can't hear what follows");
+assert.equal(needsRekey({ ...keyed, e2ee: { ...keyed.e2ee, d: pub("d") } }, t0 + 30_000), true, "someone joined: a new key, so they can't hear what came before");
+assert.equal(needsRekey({ ...ec, e2ee: { a: pub("a") } }, t0 + 30_000), false, "alone: nobody to send a key to");
+assert.equal(nextEpoch({}), 0); assert.equal(nextEpoch(keyed), 5); assert.equal(nextEpoch({ e2eeKey: { ...keyed.e2eeKey, epoch: 255 } }), 0, "one byte");
+assert.equal(allEncrypt(ec, ["a", "b"]), true); assert.equal(allEncrypt(ec, ["a", "d"]), false);
 console.log("ALL OK");
