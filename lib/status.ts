@@ -22,7 +22,7 @@ import { redis, sharedStoreConfigured } from "./shared-store";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
 import { cloudflareEmail } from "./email";
-import { dailyLimit, EMAIL_DAILY_DOC, emailDay } from "./email-route";
+import { dailyLimit, EMAIL_DAILY_DOC, EMAIL_MONTHLY_DOC, emailDay, emailMonth, monthlyLimit } from "./email-route";
 
 // Server-only service health checks behind /status. Reports only
 // up/slow/down + latency — never error details or config.
@@ -299,20 +299,29 @@ export async function checkServices(): Promise<ServiceStatus[]> {
       ? timed(async (signal) => {
           const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${resend}` }, signal, cache: "no-store" });
           return res.status < 500; // a restricted send-only key returns 401 but proves the API is up
-        }).then((r) => toStatus("email", "Email", "Booking confirmations, reminders, gift receipts and event tickets, the Weekly Digest and the team's report alerts (Resend, and Cloudflare when set up)", r))
-      : Promise.resolve(notConfigured("email", "Email", "Booking confirmations, reminders, gift receipts and event tickets, the Weekly Digest and the team's report alerts (Resend)"))
+        }).then(async (r) => {
+          // How much of today's Resend limit has gone (serverConfig/emailDaily), and how many single emails wait for a later day (emailHeld).
+          const limit = dailyLimit(setting("RESEND_DAILY_LIMIT"));
+          const [today, held] = await Promise.all([
+            getAdminDb().doc(EMAIL_DAILY_DOC).get().then((d) => d.data()).catch(() => undefined),
+            getAdminDb().collection("emailHeld").count().get().then((c) => c.data().count).catch(() => 0),
+          ]);
+          const used = today?.day === emailDay(new Date()) ? Math.min(Number(today.resendSingle) || 0, limit) : 0;
+          return toStatus("email", "Email", `Booking confirmations, reminders, receipts and event tickets, and the team's report alerts (Resend: ${used} of today's ${limit} sent${held ? `; ${held} held for a later day` : ""})`, r);
+        })
+      : Promise.resolve(notConfigured("email", "Email", "Booking confirmations, reminders, receipts and event tickets, and the team's report alerts (Resend)"))
   );
 
   // Email on Cloudflare (lib/email-route.ts): only listed as working once CLOUDFLARE_EMAIL_API_TOKEN and an account id are set. This asks
   // Cloudflare whether the token is active (account tokens, then user tokens); it never sends an email. Without it everything goes
   // through Resend, so trouble here is "slow", not "down".
-  const cfMailName = "Email on Cloudflare", cfMailDesc = "Bulk email (the Weekly Digest, announcements, monthly reports) and single emails past Resend's daily limit (Cloudflare Email Service)";
+  const cfMailName = "Email on Cloudflare", cfMailDesc = "Bulk email (the Monthly Digest, announcements, monthly reports) and priority emails past Resend's daily limit (Cloudflare Email Service)";
   const cfMail = cloudflareEmail();
   checks.push(
     !cfMail
-      ? Promise.resolve(notConfigured("email-cloudflare", cfMailName, `${cfMailDesc} (not set up: everything goes through Resend until CLOUDFLARE_EMAIL_API_TOKEN${setting("CLOUDFLARE_EMAIL_API_TOKEN") ? " and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)" : ""} is set in Vercel)`))
+      ? Promise.resolve(notConfigured("email-cloudflare", cfMailName, `${cfMailDesc} (not set up: everything goes through Resend, within its daily limit, until CLOUDFLARE_EMAIL_API_TOKEN${setting("CLOUDFLARE_EMAIL_API_TOKEN") ? " and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)" : ""} is set in Vercel)`))
       : (async () => {
-          const limit = dailyLimit(setting("RESEND_DAILY_LIMIT"));
+          const limit = monthlyLimit(setting("CLOUDFLARE_EMAIL_MONTHLY_LIMIT"));
           const r = await timed(async (signal) => {
             for (const url of [`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfMail.accountId)}/tokens/verify`, "https://api.cloudflare.com/client/v4/user/tokens/verify"]) {
               const res = await fetch(url, { headers: { Authorization: `Bearer ${cfMail.token}` }, signal, cache: "no-store" });
@@ -321,9 +330,9 @@ export async function checkServices(): Promise<ServiceStatus[]> {
             }
             return false;
           });
-          const today = (await getAdminDb().doc(EMAIL_DAILY_DOC).get().catch(() => null))?.data();
-          const used = today?.day === emailDay(new Date()) ? Number(today.resendSingle) || 0 : 0;
-          const st = toStatus("email-cloudflare", cfMailName, r.ok ? `${cfMailDesc} (ready; ${Math.min(used, limit)} of today's ${limit} single emails have gone through Resend)` : `${cfMailDesc} (Cloudflare didn't accept the token: check CLOUDFLARE_EMAIL_API_TOKEN has Email Sending: Edit; mail falls back to Resend)`, r);
+          const month = (await getAdminDb().doc(EMAIL_MONTHLY_DOC).get().catch(() => null))?.data();
+          const used = month?.month === emailMonth(new Date()) ? Number(month.cloudflare) || 0 : 0;
+          const st = toStatus("email-cloudflare", cfMailName, r.ok ? `${cfMailDesc} (ready; ${Math.min(used, limit).toLocaleString("en-GB")} of this month's ${limit.toLocaleString("en-GB")} sent${used >= limit ? ": bulk email waits for next month" : ""})` : `${cfMailDesc} (Cloudflare didn't accept the token: check CLOUDFLARE_EMAIL_API_TOKEN has Email Sending: Edit; priority emails fall back to Resend, bulk waits)`, r);
           return st.state === "down" ? { ...st, state: "degraded" as ServiceState } : st;
         })()
   );
@@ -341,13 +350,13 @@ export async function checkServices(): Promise<ServiceStatus[]> {
   // this catches the scheduler silently stopping (escrow never released, trials never expiring).
   checks.push(
     getAdminDb().collection("cronRuns").doc("reminders").get().then((snap): ServiceStatus => {
-      const id = "cron", name = "Scheduled jobs", description = "Session and event reminders, plan expiry, order releases, payouts, saved-coupon reminders, moment clean-up, the daily reports digest, the Sunday Weekly Digest, the monthly referrals report and the monthly Business books summary (the 1st, from 8 AM), finishing half-sent announcements and timed-suspension lifts";
+      const id = "cron", name = "Scheduled jobs", description = "Session and event reminders, plan expiry, order releases, payouts, saved-coupon reminders, moment clean-up, the daily reports digest, the Monthly Digest (the first week of each month), the monthly referrals report and the monthly Business books summary (the 1st, from 8 AM), finishing half-sent announcements and timed-suspension lifts";
       const d = snap.data();
       if (!d?.at) return notConfigured(id, name, description);
       const ageMin = (Date.now() - new Date(d.at).getTime()) / 60_000;
       const state: ServiceState = ageMin > CRON_DOWN_MIN ? "down" : ageMin > CRON_SLOW_MIN || d.ok === false ? "degraded" : "operational";
       return { id, name, description, state };
-    }).catch(() => ({ id: "cron", name: "Scheduled jobs", description: "Session and event reminders, plan expiry, order releases, payouts, saved-coupon reminders, moment clean-up, the daily reports digest, the Sunday Weekly Digest, the monthly referrals report and the monthly Business books summary (the 1st, from 8 AM), finishing half-sent announcements and timed-suspension lifts", state: "down" as ServiceState }))
+    }).catch(() => ({ id: "cron", name: "Scheduled jobs", description: "Session and event reminders, plan expiry, order releases, payouts, saved-coupon reminders, moment clean-up, the daily reports digest, the Monthly Digest (the first week of each month), the monthly referrals report and the monthly Business books summary (the 1st, from 8 AM), finishing half-sent announcements and timed-suspension lifts", state: "down" as ServiceState }))
   );
 
   return Promise.all(checks);

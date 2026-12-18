@@ -28,7 +28,7 @@ export const realDeps = (): Deps => ({
   auth: () => getAuth(getAdminApp()),
   notify: async (to, subject, text, url) => {
     const { sendEmail } = await import("./email");
-    return sendEmail({ to, subject, text, action: { label: "Review sign-in methods", url } });
+    return sendEmail({ priority: true, to, subject, text, action: { label: "Review sign-in methods", url } }); // a sign-in security notice
   },
 });
 

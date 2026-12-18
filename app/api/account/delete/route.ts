@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
 
     const counts = await eraseAccount(db, me.uid, privateFilesConfigured() ? deleteObject : undefined, deleteMediaObject);
     if (me.email) {
-      await sendEmail({ to: me.email, subject: "Your #NotesApp account was deleted", text: `Your #NotesApp account and the personal data tied to it have been deleted, as you asked. Payment and order records are kept without your personal details, as the law requires. If this wasn't you, reply via the Contact page right away.\n\n#NotesApp` }).catch(() => {});
+      // priority: it can't wait for tomorrow; holdable false: never kept for a later day, since the account and its data are gone.
+      await sendEmail({ priority: true, holdable: false, to: me.email, subject: "Your #NotesApp account was deleted", text: `Your #NotesApp account and the personal data tied to it have been deleted, as you asked. Payment and order records are kept without your personal details, as the law requires. If this wasn't you, reply via the Contact page right away.\n\n#NotesApp` }).catch(() => {});
     }
     await getAuth(getAdminApp()).deleteUser(me.uid);
     console.info("[account] deleted", me.uid, JSON.stringify(counts));
