@@ -51,12 +51,12 @@ const db = getFirestore();
   // The mark before the title, the logo above the interests box; Market and Academy only when they have something.
   assert.ok(html.includes("/images/brand/icon-192.png") && html.includes("/images/brand/email-logo.png") && !html.includes("#NotesApp</strong> Monthly Digest"));
   assert.ok(!html.includes("FROM NOTES MARKET") && !html.includes("FROM NOTES ACADEMY") && !html.includes("FROM CLOCKIT-NA") && !html.includes("FROM NOTESCUBE") && !html.includes("FROM NOTESDRAMA"));
-  const withMarket = renderDigestHtml({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "120 views this week" }] });
+  const withMarket = renderDigestHtml({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "120 views in the last 30 days" }] });
   assert.ok(withMarket.includes("FROM NOTES MARKET") && withMarket.includes("Excel course") && !withMarket.includes("FROM NOTES ACADEMY"));
   assert.ok(renderDigestText({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "2 bought in the last 30 days" }] }).includes("From Notes Market:"));
   assert.equal(await buildDigest(db, "u_writer", []), null, "nothing to read, nothing sent");
 
-  // Notes Academy: the most viewed courses this week (paid ones with their price); drafts and suspended teachers left out
+  // Notes Academy: the most viewed courses in the last 30 days (paid ones with their price); drafts and suspended teachers left out
   await db.doc("users/u_bad").set({ username: "bad", displayName: "Suspended Teacher", suspended: true });
   await db.doc("courses/c1").set({ ownerUid: "u_writer", title: "Excel in a weekend", slug: "excel-in-a-weekend", status: "published", cover: "/images/shop/ms-excel-beginner-to-advanced.jpg" });
   await db.doc("courses/c2").set({ ownerUid: "u_writer", title: "Writing for the web", slug: "writing-for-the-web", status: "published", cover: "" });
@@ -68,7 +68,7 @@ const db = getFirestore();
   await db.doc("enrolments/c2_u_x").set({ courseId: "c2", uid: "u_x", enrolledAt: "2026-10-12T09:00:00Z", done: {} });
   await db.doc("enrolments/c4_u_ada").set({ courseId: "c4", uid: "u_ada", enrolledAt: "2026-10-12T09:00:00Z", done: {} });
   const courses = await monthCourses(db, now);
-  assert.deepEqual(courses.map((c) => [c.title, c.why, c.price, c.by]), [["Excel in a weekend", "40 views this week", "Free", "Tola Writer"], ["Paid masterclass", "12 views this week", "₦40,000", "Tola Writer"]], "most viewed only; a paid course shows its price");
+  assert.deepEqual(courses.map((c) => [c.title, c.why, c.price, c.by]), [["Excel in a weekend", "40 views in the last 30 days", "Free", "Tola Writer"], ["Paid masterclass", "12 views in the last 30 days", "₦40,000", "Tola Writer"]], "most viewed only; a paid course shows its price");
   assert.match(courses[0].href, /^https:\/\/www\..+\/academy\/excel-in-a-weekend$/); assert.match(courses[0].image ?? "", /^https:\/\/.+\/images\/shop\//); assert.equal(courses[1].image, null);
   const dc = await buildDigest(db, "u_ada", week, [], courses);
   assert.deepEqual(dc!.courses!.map((c) => c.title), ["Paid masterclass", "Excel in a weekend"], "Ada's interest (design) comes first");
