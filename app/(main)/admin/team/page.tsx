@@ -18,7 +18,7 @@ type Person = { uid: string; name: string; email: string; depts?: string[] };
 type Signal = { id: string; label: string; count: number; href: string; urgent?: boolean };
 type MilestoneRow = Milestone & { progress: Progress };
 type Data = {
-  me: string; today: string; items: TeamItem[]; milestones: MilestoneRow[]; people: Person[]; signals: Signal[]; meetings: Meeting[]; teamRoomId: string; prefs: { morningEmail: boolean; morningBell: boolean };
+  me: string; today: string; items: TeamItem[]; milestones: MilestoneRow[]; people: Person[]; signals: Signal[]; meetings: Meeting[]; teamRoomId: string; prefs: { morningBell: boolean };
   snapshot: { registered: number; newLast30Days: number; paidPlans: number; goldBadges: number; processedLast30DaysKobo: number; inEscrowKobo: number; generatedAt: string };
 };
 
@@ -295,7 +295,7 @@ export default function AdminTeamPage() {
   const [showMs, setShowMs] = useState(false);
   const [ms, setMs] = useState({ title: "", metric: "registered" as MetricKey, mode: "gain", target: "", startsOn: "", endsOn: "", ownerUid: "", note: "" });
   const [showLater, setShowLater] = useState(false);
-  const [prefs, setPrefs] = useState({ morningEmail: true, morningBell: true }); // shown at once, saved in the background
+  const [prefs, setPrefs] = useState({ morningBell: true }); // shown at once, saved in the background
   useEffect(() => { if (data) setPrefs(data.prefs); }, [data]);
   const [showMeet, setShowMeet] = useState(false);
   const [meet, setMeet] = useState({ title: "", date: "", time: "10:00", agenda: "", team: "all", memberUids: [] as string[] });
@@ -536,9 +536,8 @@ export default function AdminTeamPage() {
 
       <section className="card mt-10 p-5" aria-labelledby="morning">
         <h2 id="morning" className="font-display text-xl text-ink">Your morning summary</h2>
-        <p className="mt-1 text-xs text-slate">Every morning from 7:00 (Lagos time): your day, the decisions and blockers waiting on the team, the review queues, milestones and today&apos;s meetings. Nothing is sent when there is nothing to read.</p>
+        <p className="mt-1 text-xs text-slate">Every morning from 7:00 (Lagos time), in your bell: your day, the decisions and blockers waiting on the team, the review queues, milestones and today&apos;s meetings. Nothing is sent when there is nothing to read. Team hub summaries and deadline reminders come in the bell only, not by email.</p>
         <div className="mt-3 flex flex-wrap gap-4 text-sm text-ink">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={prefs.morningEmail} onChange={(e) => { setPrefs({ ...prefs, morningEmail: e.target.checked }); void send({ action: "setPrefs", morningEmail: e.target.checked }); }} /> By email</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={prefs.morningBell} onChange={(e) => { setPrefs({ ...prefs, morningBell: e.target.checked }); void send({ action: "setPrefs", morningBell: e.target.checked }); }} /> In the bell</label>
         </div>
       </section>

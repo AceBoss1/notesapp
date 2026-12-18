@@ -23,7 +23,7 @@ const LIVE = [
 const INSIDE = [
   { title: "A work board", body: "Every task in one place: what is moving, what is stuck, and what is waiting on a decision. A plan for today and for the week, with the overdue work first." },
   { title: "Milestones with real numbers", body: "Set a goal such as a number of members or a sales target, and watch progress against it as it happens, without anyone updating a spreadsheet." },
-  { title: "A morning summary", body: "Each person gets a short note, by email and in the bell, with what is due, what is blocked and what changed overnight." },
+  { title: "A morning summary", body: "Each person gets a short note in the bell with what is due, what is blocked and what changed overnight." },
   { title: "A weekly review", body: "The week in numbers and in work, with a place to write what went well, what you learned and what next week is about. The focus lines can turn into next week's tasks." },
   { title: "Comments on every item", body: "Talk about a task where the task is, so the decision and the reason stay together." },
   { title: "Meetings and a team room", body: "Schedule a meeting, give it its own chat room, record the decisions and turn actions into tasks. A team room keeps the everyday conversation in one place." },
