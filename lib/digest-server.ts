@@ -3,7 +3,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { getAdminApp } from "./firebase-admin";
-import { sendEmail } from "./email";
+import { cloudflareEmail, sendEmail } from "./email";
 import { APP_URL, CONTACT_EMAIL, SITE_URL } from "./host";
 import { COMPANY_INFO } from "./site";
 import { DEFAULT_AVATAR } from "./admin";
@@ -58,7 +58,7 @@ export async function digestStatus(db: Firestore, now = new Date()) {
     forcedByVercel: setting("WEEKLY_DIGEST") === "on",
     switchedBy: cfg.data()?.byUid ?? null, switchedAt: cfg.data()?.at ?? null,
     linkSecret: setting("EMAIL_LINK_SECRET") ? "EMAIL_LINK_SECRET" : setting("CRON_SECRET") ? "CRON_SECRET" : null,
-    emailReady: !!setting("RESEND_API_KEY"), perRun: perRun(),
+    emailReady: !!setting("RESEND_API_KEY") || !!cloudflareEmail(), perRun: perRun(),
     thisWeek: { id: week.id, sent: Number(last.data()?.sent) || 0, done: last.data()?.done === true },
     nextSendAt: new Date(next).toISOString(),
   };
@@ -265,6 +265,7 @@ export async function sendDigest(to: string, uid: string, d: DigestEmail): Promi
     to, subject: digestSubject(d), text: renderDigestText(d), html: renderDigestHtml(d),
     // One-click unsubscribe in Gmail, Yahoo and Apple Mail (RFC 8058): they POST to the link.
     headers: { "List-Unsubscribe": `<${url}>, <mailto:${CONTACT_EMAIL}?subject=unsubscribe%20weekly%20digest>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    bulk: true, // through Cloudflare once it's set up, spaced out (lib/email-route.ts)
   });
 }
 

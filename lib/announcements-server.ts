@@ -174,8 +174,8 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
       else if (!wants.get(d.id)) why = "switched off";
       else {
         const e = renderAnnouncementEmail(a, { uid: d.id, name });
-        emailed = await send({ to, subject: e.subject, text: e.text, html: e.html, headers: e.headers });
-        if (!emailed) why = "not accepted by Resend";
+        emailed = await send({ to, subject: e.subject, text: e.text, html: e.html, headers: e.headers, bulk: true });
+        if (!emailed) why = "not accepted by the email service";
       }
       if (emailed) counts.emails++; else counts.noEmail++;
       await mark.update({ bell: true, email: emailed, ...(why ? { noEmail: why } : {}) });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, getUserEmail, verifyAdminRequest } from "@/lib/firebase-admin";
 import { setting } from "@/lib/config";
+import { cloudflareEmail } from "@/lib/email";
 import { checkAnnouncement } from "@/lib/announcements";
 import {
   AnnouncementError, deleteDraft, getAnnouncement, listAnnouncements, renderAnnouncementEmail, saveAnnouncement, seedAnniversaryDraft, sendBatch, sendTest, startSending,
@@ -20,7 +21,7 @@ export const maxDuration = 60;
 async function admin(req: NextRequest) {
   return verifyAdminRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, ""), "super");
 }
-const ready = () => ({ emailReady: !!setting("RESEND_API_KEY"), linkSecret: !!(setting("EMAIL_LINK_SECRET") || setting("CRON_SECRET")) });
+const ready = () => ({ emailReady: !!setting("RESEND_API_KEY") || !!cloudflareEmail(), linkSecret: !!(setting("EMAIL_LINK_SECRET") || setting("CRON_SECRET")) });
 const err = (e: unknown) => {
   if (e instanceof AnnouncementError) return NextResponse.json({ error: e.message }, { status: e.status });
   console.error("[announcements]", e);

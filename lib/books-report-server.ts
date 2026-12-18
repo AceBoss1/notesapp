@@ -132,7 +132,7 @@ export async function monthlyBooksReports(db: Firestore, now = new Date(), deps:
     if (!r) { await marker.update({ status: "skipped" }); continue; }
     const to = await emailOf(uid);
     if (!to) { await marker.update({ status: "no-email" }); continue; }
-    const ok = await send(booksReportEmail(to, r)).catch(() => false);
+    const ok = await send({ ...booksReportEmail(to, r), bulk: true }).catch(() => false);
     await bell({ uid, type: "books", linkHref: `${BOOKS_PATH}?tab=pnl&period=month&back=1`, message: reportBell(r) }).catch(() => {});
     await marker.update({ status: ok ? "sent" : "failed", salesKobo: r.sales.totalKobo, sentAt: new Date().toISOString() });
     if (ok) sent++;

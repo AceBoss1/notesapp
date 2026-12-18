@@ -148,7 +148,7 @@ export async function monthlyReferralReports(db: Firestore, now = new Date(), de
     if (!r) { await marker.update({ status: "skipped" }); continue; }
     const to = await emailOf(uid);
     if (!to) { await marker.update({ status: "no-email" }); continue; }
-    const ok = await send(reportEmail(to, r)).catch(() => false);
+    const ok = await send({ ...reportEmail(to, r), bulk: true }).catch(() => false);
     await bell({ uid, type: "referral", linkHref: REFERRALS_PATH, message: reportBell(r) }).catch(() => {});
     await marker.update({ status: ok ? "sent" : "failed", earnedKobo: r.totals.earnedKobo, sentAt: new Date().toISOString() });
     if (ok) sent++;

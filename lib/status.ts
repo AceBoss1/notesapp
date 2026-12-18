@@ -21,6 +21,8 @@ import { getRoomSettings } from "./rooms-server";
 import { redis, sharedStoreConfigured } from "./shared-store";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
+import { cloudflareEmail } from "./email";
+import { dailyLimit, EMAIL_DAILY_DOC, emailDay } from "./email-route";
 
 // Server-only service health checks behind /status. Reports only
 // up/slow/down + latency — never error details or config.
@@ -297,8 +299,33 @@ export async function checkServices(): Promise<ServiceStatus[]> {
       ? timed(async (signal) => {
           const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${resend}` }, signal, cache: "no-store" });
           return res.status < 500; // a restricted send-only key returns 401 but proves the API is up
-        }).then((r) => toStatus("email", "Email", "Booking confirmations, reminders, gift receipts and event tickets, the Weekly Digest and the team's report alerts (Resend)", r))
+        }).then((r) => toStatus("email", "Email", "Booking confirmations, reminders, gift receipts and event tickets, the Weekly Digest and the team's report alerts (Resend, and Cloudflare when set up)", r))
       : Promise.resolve(notConfigured("email", "Email", "Booking confirmations, reminders, gift receipts and event tickets, the Weekly Digest and the team's report alerts (Resend)"))
+  );
+
+  // Email on Cloudflare (lib/email-route.ts): only listed as working once CLOUDFLARE_EMAIL_API_TOKEN and an account id are set. This asks
+  // Cloudflare whether the token is active (account tokens, then user tokens); it never sends an email. Without it everything goes
+  // through Resend, so trouble here is "slow", not "down".
+  const cfMailName = "Email on Cloudflare", cfMailDesc = "Bulk email (the Weekly Digest, announcements, monthly reports) and single emails past Resend's daily limit (Cloudflare Email Service)";
+  const cfMail = cloudflareEmail();
+  checks.push(
+    !cfMail
+      ? Promise.resolve(notConfigured("email-cloudflare", cfMailName, `${cfMailDesc} (not set up: everything goes through Resend until CLOUDFLARE_EMAIL_API_TOKEN${setting("CLOUDFLARE_EMAIL_API_TOKEN") ? " and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)" : ""} is set in Vercel)`))
+      : (async () => {
+          const limit = dailyLimit(setting("RESEND_DAILY_LIMIT"));
+          const r = await timed(async (signal) => {
+            for (const url of [`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfMail.accountId)}/tokens/verify`, "https://api.cloudflare.com/client/v4/user/tokens/verify"]) {
+              const res = await fetch(url, { headers: { Authorization: `Bearer ${cfMail.token}` }, signal, cache: "no-store" });
+              const body = (await res.json().catch(() => null)) as { success?: boolean; result?: { status?: string } } | null;
+              if (res.ok && body?.success && body.result?.status === "active") return true;
+            }
+            return false;
+          });
+          const today = (await getAdminDb().doc(EMAIL_DAILY_DOC).get().catch(() => null))?.data();
+          const used = today?.day === emailDay(new Date()) ? Number(today.resendSingle) || 0 : 0;
+          const st = toStatus("email-cloudflare", cfMailName, r.ok ? `${cfMailDesc} (ready; ${Math.min(used, limit)} of today's ${limit} single emails have gone through Resend)` : `${cfMailDesc} (Cloudflare didn't accept the token: check CLOUDFLARE_EMAIL_API_TOKEN has Email Sending: Edit; mail falls back to Resend)`, r);
+          return st.state === "down" ? { ...st, state: "degraded" as ServiceState } : st;
+        })()
   );
 
   // Identity checks for the gold badge (Dojah hosted widget) — only once enabled.

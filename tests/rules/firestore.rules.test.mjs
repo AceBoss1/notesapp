@@ -1340,7 +1340,7 @@ test("audio rooms on the relay: Cloudflare sessions, the room settings and the r
   await assertFails(deleteDoc(doc(h, "communityRooms/r2/relay/host")));
   await assertFails(updateDoc(doc(s, "communityRooms/r2"), { [`published.spk`]: "t" })); // only the server marks someone as sending
   await assertFails(updateDoc(doc(h, "communityRooms/r2"), { mode: "p2p" }));
-  for (const path of ["serverConfig/rooms", "serverConfig/roomsRelay", "serverConfig/staffPass"]) {
+  for (const path of ["serverConfig/rooms", "serverConfig/roomsRelay", "serverConfig/staffPass", "serverConfig/emailDaily"]) { // emailDaily: today's Resend count (lib/email-route.ts)
     await assertFails(getDoc(doc(boss, path)));
     await assertFails(setDoc(doc(boss, path), { overrides: {} }));
   }

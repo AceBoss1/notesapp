@@ -2,9 +2,10 @@ import { getAdminDb } from "./firebase-admin";
 import type { NotificationType } from "./notifications";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
+import { dailyLimit, deliver, EMAIL_DAILY_DOC, emailDay, pacer, takeSlot, type CloudflareEmail } from "./email-route";
 
-// Server-only transactional email via Resend's HTTP API (no SDK needed).
-// Without RESEND_API_KEY this logs and no-ops, so booking/payment
+// Server-only transactional email via Resend's HTTP API (no SDK needed), and Cloudflare Email Service once it's set up: which one
+// sends each email is in lib/email-route.ts. Without RESEND_API_KEY (or Cloudflare) this logs and no-ops, so booking/payment
 // flows never fail just because email isn't configured yet.
 //
 // Callers pass plain `text`; every email is also sent as a branded HTML
@@ -83,11 +84,46 @@ ${brand
 </table></td></tr></table></body></html>`;
 }
 
+// Cloudflare Email Service (lib/email-route.ts): set up when CLOUDFLARE_EMAIL_API_TOKEN and an account id (CLOUDFLARE_ACCOUNT_ID, else
+// R2_ACCOUNT_ID) are both set. Without it every email goes through Resend, as before.
+export function cloudflareEmail(): CloudflareEmail | null {
+  const token = (setting("CLOUDFLARE_EMAIL_API_TOKEN") ?? "").trim();
+  const accountId = (setting("CLOUDFLARE_ACCOUNT_ID") || setting("R2_ACCOUNT_ID") || "").trim();
+  return token && accountId ? { token, accountId } : null;
+}
+
+// Takes one of today's Resend slots for a single email (serverConfig/emailDaily, counted per Lagos day in a transaction). If the
+// count can't be read, the email goes through Resend as before (and still moves to Cloudflare if Resend says it's full).
+async function reserveResendSlot(now = new Date()): Promise<boolean> {
+  const limit = dailyLimit(setting("RESEND_DAILY_LIMIT"));
+  if (limit <= 0) return false;
+  try {
+    const db = getAdminDb(), ref = db.doc(EMAIL_DAILY_DOC), day = emailDay(now);
+    return await db.runTransaction(async (t) => {
+      const s = takeSlot((await t.get(ref)).data(), day, limit);
+      if (s.allowed) t.set(ref, { day, resendSingle: s.count, updatedAt: now.toISOString() }, { merge: true });
+      return s.allowed;
+    });
+  } catch (err) {
+    console.error("[email] daily Resend count failed; sending through Resend", err);
+    return true;
+  }
+}
+// Resend said its quota is used up: the rest of today's single emails go straight to Cloudflare.
+async function resendFull(now = new Date()): Promise<void> {
+  const limit = dailyLimit(setting("RESEND_DAILY_LIMIT"));
+  await getAdminDb().doc(EMAIL_DAILY_DOC).set({ day: emailDay(now), resendSingle: limit, resendFullAt: now.toISOString(), updatedAt: now.toISOString() }, { merge: true });
+}
+const paceBulk = pacer();
+
 // `html` replaces the standard branded layout (the weekly digest has its own); `headers` adds mail headers (List-Unsubscribe).
-export async function sendEmail(params: { to: string; subject: string; text: string; action?: EmailAction; bell?: BellNote; brand?: EmailBrand; html?: string; headers?: Record<string, string> }): Promise<boolean> {
+// `bulk`: one of many of the same email (the digest, announcements, monthly reports, follower and invitation batches): it goes through
+// Cloudflare when that's set up, and doesn't use up Resend's daily 100 (lib/email-route.ts).
+export async function sendEmail(params: { to: string; subject: string; text: string; action?: EmailAction; bell?: BellNote; brand?: EmailBrand; html?: string; headers?: Record<string, string>; bulk?: boolean }): Promise<boolean> {
   if (params.bell) await notifyBell({ ...params.bell, message: params.bell.message ?? params.subject });
   const key = setting("RESEND_API_KEY");
-  if (!key) {
+  const cloudflare = cloudflareEmail();
+  if (!key && !cloudflare) {
     console.warn(`[email] RESEND_API_KEY not set — skipped "${params.subject}" to ${params.to}`);
     return false;
   }
@@ -95,16 +131,11 @@ export async function sendEmail(params: { to: string; subject: string; text: str
   // On a member's behalf the sender's name is theirs (the address stays ours until their own domain is verified with Resend).
   const address = /<([^>]+)>/.exec(baseFrom)?.[1] ?? baseFrom;
   const from = params.brand ? `${params.brand.name.replace(/[<>"\r\n]/g, "")} <${address}>` : baseFrom;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: params.to, subject: params.subject, text: params.action && !params.text.includes(params.action.url) ? `${params.text}\n\n${params.action.label}: ${params.action.url}` : params.text, html: params.html ?? renderEmailHtml(params.text, params.action, params.brand), ...(params.headers ? { headers: params.headers } : {}) }),
-    });
-    if (!res.ok) console.error("[email] Resend error", res.status, await res.text().catch(() => ""));
-    return res.ok;
-  } catch (err) {
-    console.error("[email] send failed", err);
-    return false;
-  }
+  const text = params.action && !params.text.includes(params.action.url) ? `${params.text}\n\n${params.action.label}: ${params.action.url}` : params.text;
+  const r = await deliver(
+    { from, to: params.to, subject: params.subject, text, html: params.html ?? renderEmailHtml(params.text, params.action, params.brand), ...(params.headers ? { headers: params.headers } : {}) },
+    !!params.bulk,
+    { fetch, resendKey: key, cloudflare, reserveResendSlot: () => reserveResendSlot(), resendFull: () => resendFull(), pace: paceBulk, log: (l) => console.info(l), error: (l) => console.error(l) },
+  );
+  return r.ok;
 }

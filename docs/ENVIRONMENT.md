@@ -56,7 +56,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `R2_PRIVATE_BUCKET` | no | Private bucket for paid downloads, message files and live recordings (a name). |
 | `NEXT_PUBLIC_R2_PUBLIC_URL` | no | Public URL of the media bucket (https://media.notesapp.name.ng). |
 | `CLOUDFLARE_STREAM_TOKEN` | **yes** | Cloudflare API token with Stream: Edit, for video lessons of view-only items and courses. Without it only PDF lessons work. |
-| `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream when it isn't R2_ACCOUNT_ID. |
+| `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream (and Workers AI and Email Sending) when it isn't R2_ACCOUNT_ID. |
 | `CLOUDFLARE_AI_TOKEN` | **yes** | Cloudflare API token with Workers AI: Read, for moment captions and automatic subtitles in Notes Live Studio (speech to text), and NotesCube's AI summaries, chapters and smarter search. Without it none of these is offered; trimming pauses and NotesCube's captions (Stream) still work. |
 | `CUBE_AI_TEXT_MODEL` | no | Only to change the Workers AI model that writes NotesCube summaries and chapters from a video's captions (default @cf/meta/llama-3.3-70b-instruct-fp8-fast). Uses CLOUDFLARE_AI_TOKEN. |
 | `CUBE_AI_EMBED_MODEL` | no | Only to change the Workers AI model that reads what a NotesCube video is about, for smarter search and Up next (default @cf/baai/bge-m3). Changing it means pressing “Catch up older videos” on Admin → Content → NotesCube. |
@@ -113,11 +113,13 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 |---|---|---|
 | `RESEND_API_KEY` | **yes** | Resend key; without it emails are skipped (bells still arrive). |
 | `EMAIL_FROM` | no | Sender, as #NotesApp <address>. |
+| `CLOUDFLARE_EMAIL_API_TOKEN` | **yes** | Cloudflare API token with Email Sending: Edit (Cloudflare Email Service, beta). With it, bulk email (the weekly digest, announcements, the monthly referrals and books reports, a new event to followers, invitation batches, the Monday week ahead) goes through Cloudflare, and single emails go through Resend only for the first RESEND_DAILY_LIMIT of the day (Lagos time), then Cloudflare (lib/email-route.ts). Uses the account in CLOUDFLARE_ACCOUNT_ID, else R2_ACCOUNT_ID; the domain in EMAIL_FROM must be onboarded in Cloudflare Email Sending. Unset: everything goes through Resend, as before. docs/CLOUDFLARE_MOVE.md, "Email on Cloudflare". |
+| `RESEND_DAILY_LIMIT` | no | How many single (not bulk) emails a day go through Resend before the rest go through Cloudflare (default 100, Resend's free plan; 0 sends them all through Cloudflare). Counted per Lagos day in serverConfig/emailDaily. Only used while CLOUDFLARE_EMAIL_API_TOKEN is set. |
 | `SUPPORT_EMAIL` | no | Where support and error alerts go (default the contact address). |
 | `REPORTS_EMAIL` | no | Where reports of members and content are emailed. |
 | `OWNER_EMAIL` | no | The owner account (the first admin profile if unset). |
 | `WEEKLY_DIGEST` | no | on turns the Sunday weekly digest on (lib/digest-server.ts). Preview first with POST /api/admin/digest. |
-| `DIGEST_PER_RUN` | no | Digests sent per cron run (default 40). Resend's free plan is 100 emails a day for everything. |
+| `DIGEST_PER_RUN` | no | Digests sent per cron run (default 40). Resend's free plan is 100 emails a day for everything; with CLOUDFLARE_EMAIL_API_TOKEN set the digest goes through Cloudflare instead and doesn't count toward it. |
 | `EMAIL_LINK_SECRET` | **yes** | Signs one-click unsubscribe links (falls back to CRON_SECRET; without either the digest doesn't send). |
 
 ## Scheduled jobs

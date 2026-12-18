@@ -76,3 +76,40 @@ it, so an outage never locks anyone out. More: `lib/turnstile.ts`, `docs/ENVIRON
 3. After a day of good runs: pause the cron-job.org jobs (reminders, agents, the status check: switch **Enabled** off) and remove the
    `"crons"` list from `vercel.json` (Claude can do that in a follow-up pull request). Running both for that day is harmless: the
    worker runs 7 minutes after the old times, and each job only does what's still due (`workers/cron/README.md`, "Running alongside").
+
+## Email on Cloudflare
+
+The owner, 18 Dec 2026: "can we retain the first single 100 mails that are not bulk daily go through resend, then after that or if
+bulk happens to be sent goes through Cloudflare". Resend's free plan is 100 emails a day for everything, and the weekly digest alone
+can use that up. `lib/email-route.ts` now decides which service sends each email:
+
+- **Bulk** (the Weekly Digest, announcements, the monthly referrals and Business books reports, a new event to the host's followers,
+  event and meeting invitation batches, the Monday week ahead) goes through **Cloudflare Email Service**, a little spaced out.
+- **Single** emails (bookings, receipts, sign-in links, alerts and the rest) go through **Resend** for the first `RESEND_DAILY_LIMIT`
+  of the day (default 100, counted per Lagos day in `serverConfig/emailDaily`), then through Cloudflare.
+- If Resend says it's full, the email is tried once through Cloudflare; if Cloudflare refuses or can't be reached, a single email is
+  tried once through Resend. The log says which service sent each email (Vercel → Logs, `[email]`).
+- Until `CLOUDFLARE_EMAIL_API_TOKEN` is set, nothing changes: every email goes through Resend, as before.
+
+Unsubscribe headers (one-click List-Unsubscribe) go through Cloudflare too: they're on its list of allowed headers.
+
+**Costs.** Email Service is in beta and isn't on the startup credits' list, so expect to pay for it. Sending to anyone needs the
+**Workers Paid** plan (US$5 a month; only needed if the account isn't on it already). It
+includes 3,000 emails a month, then US$0.35 per 1,000. New accounts start with a small daily sending limit; past it Cloudflare answers
+"too many" and single emails fall back to Resend.
+
+**Owner steps** (merging the code changes nothing until step 4):
+
+1. Cloudflare dashboard → the account: make sure it's on the **Workers Paid** plan (US$5 a month; upgrade only if it isn't).
+2. **Compute** → **Email Service** → **Email Sending** → **Onboard Domain**, for the domain in `EMAIL_FROM` (the part after the @).
+   Add the DNS records it shows (automatic when the domain's DNS is on Cloudflare) and wait until it says the domain is ready.
+3. **Create an API token** (Manage account → Account API Tokens, or My Profile → API Tokens) → Custom token, permission **Account →
+   Email Sending → Edit**, for this account only. Copy it.
+4. Vercel → the project → Settings → Environment Variables (Production): `CLOUDFLARE_EMAIL_API_TOKEN` = the token (mark it
+   Sensitive). The account id is the one already in `CLOUDFLARE_ACCOUNT_ID` (or `R2_ACCOUNT_ID`). Optionally `RESEND_DAILY_LIMIT`
+   if Resend's plan changes. Then **Redeploy**.
+5. Check: `/status` shows **Email on Cloudflare** as working, with how many of today's single emails have gone through Resend. Send
+   yourself a Weekly Digest test from Admin → Digest; Vercel → Logs shows `sent via cloudflare (bulk)`.
+6. Optional, before a big announcement: ask for a higher daily limit under **Manage account** → **Settings** → **Limits**.
+
+To go back to Resend only, remove `CLOUDFLARE_EMAIL_API_TOKEN` and redeploy.
