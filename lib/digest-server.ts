@@ -160,7 +160,7 @@ export async function weekMarket(_db: Firestore, _now = new Date()): Promise<Poo
   const heat = (i: MarketItem) => (week ? i.viewsWeek : i.views);
   return items.filter((i) => heat(i) > 0).sort((a, b) => heat(b) - heat(a)).slice(0, POOL_ITEMS).map((i) => ({
     id: i.id, title: i.title, href: i.href.startsWith("/") ? `${SITE_URL}${i.href}` : i.href, image: abs(i.image, null), price: i.price, by: i.sellerName,
-    why: `${heat(i).toLocaleString("en-GB")} views ${week ? "this week" : "so far"}`, tags: [...(i.topics ?? []), i.category].filter(Boolean), heat: heat(i), ownerUid: i.sellerUid,
+    why: `${heat(i).toLocaleString("en-GB")} views ${week ? "in the last 7 days" : "so far"}`, tags: [...(i.topics ?? []), i.category].filter(Boolean), heat: heat(i), ownerUid: i.sellerUid,
   }));
 }
 
@@ -183,7 +183,7 @@ export async function weekCourses(db: Firestore, now = new Date()): Promise<Pool
   const heat = (id: string, c: FirebaseFirestore.DocumentData) => (anyWeek ? week.get(id) ?? 0 : Number(c.viewCount) || 0);
   return courses.filter(({ id, c }) => ok.has(String(c.ownerUid)) && heat(id, c) > 0).sort((a, b) => heat(b.id, b.c) - heat(a.id, a.c)).slice(0, POOL_ITEMS).map(({ id, c }) => ({
     id, title: String(c.title ?? ""), href: `${SITE_URL}${courseHref(String(c.slug ?? id))}`, image: abs(c.cover, null), price: priceLabel(c), by: name.get(String(c.ownerUid)) || String(c.ownerName ?? ""),
-    why: `${heat(id, c).toLocaleString("en-GB")} views ${anyWeek ? "this week" : "so far"}`, tags: Array.isArray(c.topics) ? c.topics.map(String) : [], heat: heat(id, c), ownerUid: String(c.ownerUid),
+    why: `${heat(id, c).toLocaleString("en-GB")} views ${anyWeek ? "in the last 7 days" : "so far"}`, tags: Array.isArray(c.topics) ? c.topics.map(String) : [], heat: heat(id, c), ownerUid: String(c.ownerUid),
   }));
 }
 
