@@ -20,6 +20,12 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+      { kind: "added", text: "NotesPhone joins the brand page with its own logo page: the “na” monogram in silver, and the name with Notes in crimson and Phone in silver. It's in the logo pack and the Our brands emoji pack (:x-notesphone:) too." },
+      { kind: "changed", text: "Devices page: the NotesPhone section opens with the new NotesPhone logo, linked to its logo page, and the drawn phone shows the silver icon and the NotesPhone name on its screen, on the devices page and in the reservation form." },
+      { kind: "added", text: "Brand guidelines: a Get NotesApp through section names the channel partners who may show our mark beside theirs, and their partner pages link back to it. The guidelines, prohibited uses and FAQ say only listed partners may do so." },
+    ],
+  },
+  {
     version: "v0.249.1",
     bump: "patch",
     date: "2026-12-18",
