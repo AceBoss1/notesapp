@@ -1236,6 +1236,14 @@ test("calls: only the two people read it; caller writes the offer, callee answer
   await assertFails(updateDoc(doc(x, "calls/c1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "x" } } }));
   await assertSucceeds(updateDoc(doc(p, "calls/c1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "v=0 restart" } } }));
   await assertSucceeds(addDoc(collection(a, "calls/c1/callerCandidates"), { candidate: "after the restart" }));
+  // A dropping call moved onto our relay: the move, the public keys and each Cloudflare session are the server's alone.
+  await assertFails(updateDoc(doc(a, "calls/c1"), { mode: "relay" }));
+  await assertFails(updateDoc(doc(a, "calls/c1"), { "e2ee.alice": { pub: "x", at: "t" } }));
+  await assertFails(updateDoc(doc(p, "calls/c1"), { "relayed.pub": "t" }));
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "calls/c1/relay/alice"), { sessionId: "s1", at: "t" }));
+  await assertFails(getDoc(doc(a, "calls/c1/relay/alice"))); // not even their own
+  await assertFails(getDoc(doc(p, "calls/c1/relay/alice")));
+  await assertFails(setDoc(doc(p, "calls/c1/relay/pub"), { sessionId: "mine", at: "t" }));
   await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), "calls/c1"), { status: "ended" }));
   await assertFails(addDoc(collection(a, "calls/c1/callerCandidates"), { candidate: "late" })); // nothing after it ends
   await assertFails(updateDoc(doc(a, "calls/c1"), { restart: { ...restart, n: 2 } })); // no restarts after it ends either
@@ -1278,6 +1286,21 @@ test("group calls: members read the call; a connection is written by the newcome
   await assertFails(updateDoc(doc(a, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "x" } } })); // not your own
   await assertFails(updateDoc(doc(b, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "x" } } }));
   await assertSucceeds(updateDoc(doc(p, "groupCalls/g1/links/l1"), { restartAnswer: { n: 1, answer: { type: "answer", sdp: "v=0 restart" } } }));
+  // Calls on the relay: each person's Cloudflare session is server-only, their own included.
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "groupCalls/g1/relay/alice"), { sessionId: "s1", at: "t" }));
+  await assertFails(getDoc(doc(a, "groupCalls/g1/relay/alice")));
+  await assertFails(getDoc(doc(p, "groupCalls/g1/relay/alice")));
+  await assertFails(setDoc(doc(p, "groupCalls/g1/relay/pub"), { sessionId: "mine", at: "t" }));
+  await assertFails(updateDoc(doc(a, "groupCalls/g1"), { mode: "relay" })); // the server moves a call onto the relay
+  // End-to-end encryption on the relay: each person reads only the key wrapped for them; nobody writes keys or public keys.
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "groupCalls/g1/keys/pub"), { epoch: 1, by: "alice", wrapped: "w", iv: "i", at: "t" }));
+  await assertSucceeds(getDoc(doc(p, "groupCalls/g1/keys/pub")));
+  await assertSucceeds(getDoc(doc(a, "groupCalls/g1/keys/alice"))); // their own, not written yet
+  await assertFails(getDoc(doc(a, "groupCalls/g1/keys/pub"))); // someone else's
+  await assertFails(getDoc(doc(x, "groupCalls/g1/keys/stranger"))); // not in the group
+  await assertFails(setDoc(doc(a, "groupCalls/g1/keys/pub"), { epoch: 2, by: "alice", wrapped: "w", iv: "i", at: "t" }));
+  await assertFails(setDoc(doc(p, "groupCalls/g1/keys/pub"), { epoch: 2, by: "pub", wrapped: "w", iv: "i", at: "t" }));
+  await assertFails(updateDoc(doc(a, "groupCalls/g1"), { "e2ee.alice": { pub: "x", at: "t" } }));
   await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), "groupCalls/g1"), { status: "ended" }));
   await assertFails(addDoc(collection(p, "groupCalls/g1/links/l1/fromCandidates"), { candidate: "late" })); // nothing after it ends
   await assertFails(updateDoc(doc(a, "groupCalls/g1/links/l1"), { restart: { ...restart, n: 2 } })); // no restarts after it ends either

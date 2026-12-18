@@ -2,8 +2,8 @@
 // who restarts, and the helpers for the restart's offer, answer and connection candidates. Run: npm run test:calls → "ALL OK".
 import assert from "node:assert/strict";
 import {
-  ATTEMPT_MS, DIRECT_RESTARTS, GIVE_UP_MS, PASSIVE_GIVE_UP_MS, RECOVER_WAIT_MS, answerFits, candidateFits, codeChanged, freshRecovery, hasTurn,
-  iceUfrag, isReconnecting, restartToAnswer, restartsPair, stepRecovery, type Recovery, type RecoveryAction, type RecoveryOpts,
+  ATTEMPT_MS, DIRECT_RESTARTS, GIVE_UP_MS, PASSIVE_GIVE_UP_MS, RECOVER_WAIT_MS, RELAY_FALLBACK_MS, answerFits, candidateFits, codeChanged, freshRecovery, hasTurn,
+  iceUfrag, isReconnecting, restartToAnswer, restartsPair, stepRecovery, stuck, type Recovery, type RecoveryAction, type RecoveryOpts,
 } from "../../lib/ice-recovery";
 
 const DRIVER: RecoveryOpts = { drives: true, canRelay: true };
@@ -101,6 +101,22 @@ assert.equal(restartToAnswer({ ...offer, offer: { type: "offer", sdp: "" } }, "p
 assert.equal(answerFits({ n: 2, answer: { type: "answer", sdp: "v=0" } }, 2), true);
 assert.equal(answerFits({ n: 1, answer: { type: "answer", sdp: "v=0" } }, 2), false, "an answer to an older restart is ignored");
 assert.equal(answerFits({ n: 0, answer: { type: "answer", sdp: "v=0" } }, 0), false, "no restart waiting");
+
+// ── moving a dropping call onto our relay (step 4): after the first restart had its chance, well before the call would end ──
+assert.ok(RELAY_FALLBACK_MS >= 6_000 && RELAY_FALLBACK_MS <= 8_000, "6 to 8 seconds");
+assert.ok(RELAY_FALLBACK_MS > RECOVER_WAIT_MS, "the first direct restart is tried first");
+assert.ok(RELAY_FALLBACK_MS + 10_000 < GIVE_UP_MS, "time left to move and connect through the relay before giving up");
+{
+  let r: Recovery = freshRecovery();
+  assert.equal(stuck(r, 0), false);
+  r = stepRecovery(r, { type: "state", state: "disconnected" }, 1000, DRIVER).rec;
+  assert.equal(stuck(r, 1000 + RELAY_FALLBACK_MS - 1), false);
+  assert.equal(stuck(r, 1000 + RELAY_FALLBACK_MS), true, "still down after the window");
+  const back = stepRecovery(r, { type: "state", state: "connected" }, 5000, DRIVER).rec;
+  assert.equal(stuck(back, 1000 + RELAY_FALLBACK_MS), false, "it came back: no move");
+  const passive = stepRecovery(freshRecovery(), { type: "state", state: "failed" }, 0, { drives: false, canRelay: true }).rec;
+  assert.equal(stuck(passive, RELAY_FALLBACK_MS), true, "the side that only answers may ask too");
+}
 
 // ── the safety code after a restart ──
 assert.equal(codeChanged("123 456", "123 456"), false);

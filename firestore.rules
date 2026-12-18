@@ -1203,6 +1203,9 @@ service cloud.firestore {
         allow create: if isSignedIn() && callOf().calleeUid == request.auth.uid && live();
         allow update, delete: if false;
       }
+      // A call that moved onto our relay after its direct connection dropped (lib/calls-server.ts callRelayStep): each person's Cloudflare
+      // session id and track names. Server-only, like group calls': every step with Cloudflare goes through /api/calls.
+      match /relay/{uid} { allow read, write: if false; }
     }
 
     // Group calls (lib/group-calls.ts). The server starts, joins and ends them; the group's members may read the call. Each connection between
@@ -1311,6 +1314,15 @@ service cloud.firestore {
           allow create: if inGroupCall() && link().to == request.auth.uid;
           allow update, delete: if false;
         }
+      }
+      // Calls on the relay (lib/group-calls.ts, mode "relay"): each person's Cloudflare session id and track names. Server-only: nobody
+      // can read another's session, and every step with Cloudflare goes through /api/calls/group.
+      match /relay/{uid} { allow read, write: if false; }
+      // End-to-end encryption on the relay (lib/e2ee-keys.ts): the media key wrapped for one person, which only they can unwrap. Written by
+      // the server (from the key leader's share); read only by that person, while they're a member of the group.
+      match /keys/{uid} {
+        allow read: if isSignedIn() && request.auth.uid == uid && request.auth.uid in gcall().memberUids;
+        allow write: if false;
       }
     }
 
