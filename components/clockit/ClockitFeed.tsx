@@ -20,9 +20,11 @@ import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterest
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
+import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
+// Under the tabs, who is live now (components/clockit/ClockitLive.tsx, v0.250.0).
 // Sound starts off (browsers only play sound after a tap); one tap on 🔇 turns it on for the rest of the feed.
 type Props = { feed: Feed; username?: string | null; start?: string | null; days?: number };
 const TABS: Feed[] = ["foryou", "following", "trending"];
@@ -116,6 +118,8 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
               className="grid h-9 w-9 place-items-center rounded-full bg-white/15 backdrop-blur hover:bg-white/25">{prefs.sound ? "🔊" : "🔇"}</button>
             <Link href={CLOCKIT_CREATE_PATH} aria-label="Make a ClockIt" className="grid h-9 w-9 place-items-center rounded-full bg-crimson font-ui text-xl font-bold hover:bg-crimson-bright">+</Link>
           </div>
+          {/* Who is live now (Notes Live's profile lives), with Go live first for whoever may go live; on a creator's videos, their live. */}
+          {feed === "creator" ? (username ? <ClockitCreatorLive username={username} /> : null) : <ClockitLiveRow />}
           {feed === "trending" && (
             <div className="pointer-events-auto mt-2 flex justify-center gap-1.5">
               {TRENDING_DAYS.map((d) => (

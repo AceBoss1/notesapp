@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { CommunityError } from "./community-server";
 import { cleanRoomTitle, isProfileLiveAudience, isStageMode, type ProfileLiveAudience, type RoomDoc, type RoomMode } from "./rooms";
-import { mayWatchProfileLive, posterFor, startProfileRoom, type RoomDeps } from "./rooms-server";
+import { getRoomSettings, mayWatchProfileLive, posterFor, startProfileRoom, type RoomDeps } from "./rooms-server";
 import { hasStaffPass } from "./staff-pass-server";
 import { keptOffLists } from "./young";
 import { notifyBell } from "./email";
@@ -10,16 +10,35 @@ import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
-// same rooms as community and paid lives (lib/rooms-server.ts). Starting one is for #NotesApp team accounts while the staff test pass is
-// on (owner, 7 Nov 2026: "the gate is to stop non-team members from starting a live"); joining is for whoever the host lets watch:
-// everyone signed in, their followers, or their subscribers (rooms-server mayEnter). When it opens to everyone, `mayStart` changes.
+// same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
+// (owner, 7 Nov 2026); since v0.250.0 it is open to every member (owner, 18 Dec 2026: "we need to enable going live for everyone"), from
+// their profile, ClockIt-Na and NotesCube, while Admin → Limits → Audio rooms → "Go live" is on (goLiveCheck). Joining is for whoever the
+// host lets watch: everyone signed in, their followers, or their subscribers (rooms-server mayEnter).
 
-export const PROFILE_LIVE_GATE_TEXT = "Going live from your profile is being tried by the #NotesApp team first. It opens to everyone soon.";
+export const PROFILE_LIVE_GATE_TEXT = "Going live is closed for now. You can still schedule a paid live, or start a room in a community you run.";
+export const LIVE_TEEN_TEXT = "Going live is for members 18 and over. Teen-mode and child accounts can still watch lives.";
+export const LIVE_SUSPENDED_TEXT = "Your account can't go live right now.";
+export const LIVE_BLOCKED_TEXT = "Your account can't go live right now. If you think that's a mistake, write to #NotesApp support.";
 // Followers told when a live starts, at most this many (the most recent follows first); the rest find it on the profile and Live now.
 export const PROFILE_LIVE_NOTIFY_MAX = 2_000;
 
+// Who may start a live now, and why not. The order: a team account on the staff test pass always may (and skips the live limits, as
+// before); a suspended account, a child or teen-mode account, or a member Trust & safety stopped from going live (liveBlocks/{uid},
+// lib/live-safety-server.ts) may not; everyone else may while the "Go live" switch is on (lib/rooms.ts goLiveEveryone, on by default).
+// Any trouble reading the settings counts as on, so a slow settings read never shuts everyone out; the other checks still run.
+export type GoLiveCheck = { ok: true } | { ok: false; why: string };
+export async function goLiveCheck(db: Firestore, uid: string, now = new Date()): Promise<GoLiveCheck> {
+  const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
+  if (u.suspended === true) return { ok: false, why: LIVE_SUSPENDED_TEXT };
+  if (u.kid === true || u.teen === true || uid.startsWith("kid_")) return { ok: false, why: LIVE_TEEN_TEXT };
+  if ((await db.doc(`liveBlocks/${uid}`).get()).exists) return { ok: false, why: LIVE_BLOCKED_TEXT };
+  if (await hasStaffPass(db, uid, now, u)) return { ok: true };
+  const settings = await getRoomSettings(db).catch(() => null);
+  if (settings && settings.goLiveEveryone === 0) return { ok: false, why: PROFILE_LIVE_GATE_TEXT };
+  return { ok: true };
+}
 export async function mayStartProfileLive(db: Firestore, uid: string, now = new Date()): Promise<boolean> {
-  return hasStaffPass(db, uid, now);
+  return (await goLiveCheck(db, uid, now)).ok;
 }
 
 // guests: whether people without an account can watch an Everyone live (docs/GUEST_LIVES.md; on unless the host says no).
@@ -29,9 +48,9 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
-  if (!(await mayStartProfileLive(db, uid, now))) throw new CommunityError(403, PROFILE_LIVE_GATE_TEXT);
+  const gate = await goLiveCheck(db, uid, now);
+  if (!gate.ok) throw new CommunityError(403, gate.why);
   const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
-  if (u.suspended === true) throw new CommunityError(403, "Your account can't go live right now.");
   const hostUsername = String(u.username ?? "");
   if (!hostUsername) throw new CommunityError(400, "Choose a username first (Edit profile).");
   const title = cleanRoomTitle(input.title);

@@ -6,11 +6,13 @@ replays. The owner approved the six mockups as drawn (7 Nov 2026) and it was bui
 
 ## Who can start one, and who can join
 
-- **Starting a live** (the 🔴 Go live button, and the server when a live is opened): only **#NotesApp team accounts**, and only while a super
-  admin has the **staff test pass** on (Admin → Limits, always with an end date, at most 30 days; `lib/staff-pass.ts`). The server checks
-  `hasStaffPass` (pass on, and a team account by `isTeamMember`). Everyone else sees no button; `/lives/start` tells them it's coming soon.
-  Owner, 7 Nov 2026: "the gate is to stop non-team members from starting a live". When the owner opens it to everyone, this rule changes in
-  one place.
+- **Starting a live** (the 🔴 Go live button, and the server when a live is opened): **every member** since v0.250.0 (owner, 18 Dec
+  2026: "we need to enable going live for everyone"), from their profile, ClockIt-Na and NotesCube. The server checks `goLiveCheck`
+  (`lib/profile-lives-server.ts`): never a suspended, teen-mode or child account, or one Trust & safety stopped from going live
+  (`liveBlocks/{uid}`); a team account on the **staff test pass** always may (and skips the live limits, as before); everyone else may
+  while Admin → Limits → Audio rooms → **Go live** (`goLiveEveryone`, on by default) is on. Off puts it back to the team on the pass.
+  Members' lives keep the usual live limits (listener cap, video minutes per live, recording by plan). Before v0.250.0 only team accounts
+  on the pass could start one (owner, 7 Nov 2026: "the gate is to stop non-team members from starting a live").
 - **Joining:** anyone can join a live its host made public (Everyone). Followers-only and subscribers-only lives are for those people.
   Signed-out visitors can watch a public live and are asked to sign in to chat or send a gift (built in v0.193.0, `docs/GUEST_LIVES.md`).
 - Paid lives (`/lives`) and community rooms are not changed by this gate.
@@ -99,3 +101,21 @@ moved to `/lives/paid`; a paid live's own page is still `/lives/<id>`.
   programme inside the player. People without an account get `GuestLive` (feed), which starts watching as the live snaps into view, where
   the host allows guests.
 - Your own live is never joined by scrolling past it: one tap (**Back to your live**) opens it.
+
+## Open to everyone (v0.250.0, owner 18 Dec 2026)
+
+"People can go live from profile, ClockIt-Na, NotesCube and it would be viewed from those places including feed, fyp, explore, NotesLive."
+
+- **Going live from:** the profile (Media tab), the Media studio and the account menu (as before); **ClockIt-Na** (🔴 Go live first in the
+  Live row under the tabs, and **LIVE** beside Record and Upload in the studio, both open `/lives/start?from=clockit`); **NotesCube**
+  (Go live in the studio, `/lives/start?to=cube`, as before, now shown to every member).
+- **Watching from:** the profile (Join the live), the Feed (Live now above the tabs, For you included), Explore (Live now), Notes Live
+  (`/lives`), **ClockIt-Na** (the Live row under For you, Following and Trending; on one creator's videos, Join the live when they're
+  live; `components/clockit/ClockitLive.tsx`) and **NotesCube** (Live now: lives sent to NotesCube first, then every other public live,
+  `lib/cube/live-server.ts`).
+- **Safety:** 🚩 **Report this live** in the Notes Live player's ⋯ menu (a person report on the host, into Admin → Reports); the host
+  and moderators remove people as before; Admin → Content → Notes Live → **Lives on now** (Trust & safety, Product) lists every profile
+  live on now with **End live** and **Stop going live**, and the members who can't go live with **Allow again**
+  (`lib/live-safety-server.ts`, `GET/POST /api/admin/lives`; `liveBlocks` and `liveSafetyLog` are server-only: no rule, so clients
+  can't touch them). Teen-mode and child accounts can watch but never go live. The setup shows a line on the content rules.
+- Picture-in-picture and full screen for lives are their own build.

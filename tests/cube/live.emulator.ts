@@ -38,23 +38,24 @@ async function main() {
   assert.equal(ra.profile.linkedin, undefined, "LinkedIn isn't connected, so the live doesn't go there");
   assert.equal(!!ra.recording, false, "and nothing forces a recording");
 
-  // A plain live (not sent to NotesCube) stays off NotesCube.
+  // A plain public live (not sent to NotesCube) shows too since v0.250.0, after the ones sent to NotesCube.
   const b = await startProfileLive(db, "kemi", { title: "Only on NotesApp" }, new Date(), undefined, tell);
   resetCubeLiveCache();
   const lives = await cubeLiveNow(db);
-  assert.deepEqual(lives.map((l) => l.id), [a.id], "only lives sent out to NotesCube are on NotesCube's Live now");
+  assert.deepEqual(lives.map((l) => l.id), [a.id, b.id], "lives sent out to NotesCube first, then every other public live");
   assert.equal(lives[0].hostUsername, "emma");
   assert.equal(lives[0].audio, true, "no camera up: an audio live, shown with its cover and an Audio badge");
   await db.doc(`communityRooms/${a.id}`).update({ "videoOn.emma": new Date().toISOString() }); resetCubeLiveCache();
   assert.equal((await cubeLiveNow(db))[0].audio, false, "the host's camera is up: a video live");
   // A host kept off lists drops off the list.
   await db.doc("users/emma").update({ suspended: true }); resetCubeLiveCache();
-  assert.deepEqual(await cubeLiveNow(db), []);
+  assert.deepEqual((await cubeLiveNow(db)).map((l) => l.id), [b.id]);
   await db.doc("users/emma").update({ suspended: false }); resetCubeLiveCache();
   // An ended live leaves it.
   await db.doc(`communityRooms/${a.id}`).update({ status: "ended" }); resetCubeLiveCache();
+  assert.deepEqual((await cubeLiveNow(db)).map((l) => l.id), [b.id]);
+  await db.doc(`communityRooms/${b.id}`).update({ status: "ended" }); resetCubeLiveCache();
   assert.deepEqual(await cubeLiveNow(db), []);
-  await db.doc(`communityRooms/${b.id}`).update({ status: "ended" });
 
   // ── LinkedIn connected: the live goes there too, is recorded, and LinkedIn comments come into the chat ──
   linkedin(true);

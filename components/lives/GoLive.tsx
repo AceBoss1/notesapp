@@ -5,20 +5,22 @@ import Link from "@/components/IntentLink";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { capi } from "@/components/community/api";
-import { useGoLive } from "./useGoLive";
+import { useGoLive, useGoLiveWhy } from "./useGoLive";
 import { GoLiveNow } from "./ProfileLive";
 
 type Hosted = { id: string; name: string; avatar?: string; memberCount?: number; role: string };
 type Mine = { id: string; title: string; status: string; startsAt: string };
 
 // Go live (/lives/start): the ways to go live on #NotesApp today, in one place. A paid live (tickets, /lives/new, and the ones already
-// scheduled), or a room in a community you can host in (owner, admin or moderator: opens its Start a room form). A free live from your
-// own profile is the next build (owner, 7 Nov 2026: "link now, build next").
+// scheduled), or a room in a community you can host in (owner, admin or moderator: opens its Start a room form), and the free live from
+// your profile (GoLiveNow), open to every member since v0.250.0 (owner, 18 Dec 2026). ?to=cube (NotesCube) or ?from=clockit (ClockIt-Na)
+// say where they came from.
 export default function GoLive() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [hosted, setHosted] = useState<Hosted[] | null>(null);
   const [mine, setMine] = useState<Mine[]>([]);
   const allowed = useGoLive();
+  const why = useGoLiveWhy();
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => {
     if (!user || !allowed) return;
@@ -29,8 +31,8 @@ export default function GoLive() {
   if (user === undefined) return <p className="text-sm text-slate">Loading…</p>;
   if (user === null) return <p className="card p-6 text-sm"><Link href="/login?next=/lives/start" className="text-crimson underline">Sign in</Link> to go live.</p>;
   if (allowed === null) return <p className="text-sm text-slate">Loading…</p>;
-  // Team accounts only, while the staff test pass is on (Admin → Limits). Paid lives stay open to everyone from Paid lives (/lives).
-  if (!allowed) return <div className="card p-6"><h1 className="font-display text-3xl text-ink">🔴 Go live is coming soon</h1><p className="mt-2 text-sm text-slate">Going live from your profile isn&apos;t open yet. You can still <Link href="/lives/paid" className="text-crimson underline">schedule a paid live</Link>, or start a room in a community you run.</p></div>;
+  // Closed for this member (the server says why: teen mode, a block, or Go live switched off in Admin → Limits).
+  if (!allowed) return <div className="card p-6"><h1 className="font-display text-3xl text-ink">🔴 Go live</h1><p className="mt-2 text-sm text-slate">{why || "You can't go live right now."}</p><p className="mt-2 text-sm text-slate">You can still watch lives on <Link href="/lives" className="text-crimson underline">Notes Live</Link>.</p></div>;
   return (
     <div>
       <h1 className="font-display text-4xl text-ink">🔴 Go live</h1>

@@ -37,6 +37,7 @@ import { studioOf, studioOn } from "@/lib/studio";
 import { createPortal } from "react-dom";
 import GiftButton from "@/components/GiftButton";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
+import ReportDialog from "@/components/moments/ReportDialog";
 import LivePlayer, { FollowPlus, type PlayerLine, type PlayerMore, type PlayerPerson } from "@/components/lives/LivePlayer";
 
 // Audio rooms (lib/rooms.ts): the live rooms on a community's Home, and the room itself. A room runs in the mode it opened with:
@@ -1106,6 +1107,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   useEffect(() => (live.on ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on]);
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.250.0): a "person" report on the host, with the live as where
   const msgs = live.on ? live.msgs : fsMsgs;
   const lines: PlayerLine[] = msgs.map((m) => ({ id: m.id, name: m.ev ? "" : m.from === me ? "You" : m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(!m.ev && showsSources(room?.profile) ? { src: chatSourceOf(m) } : {}) }));
   const hostUsername = room?.profile?.hostUsername || room?.hostUsername || preview?.hostUsername || "";
@@ -1135,6 +1137,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
     ...(giftsOn && room ? room.speakers.filter((u) => u !== me).map((u) => ({ label: `🎁 Gift ${room.joined[u]?.name ?? "a speaker"}`, onClick: () => setGift({ uid: u, name: room.joined[u]?.name ?? "them", kind: "speaker" }) })) : []),
     ...(relay ? [{ label: "🔈 Audio only (data saver)", onClick: toggleAudioOnly, pressed: audioOnly }] : []),
     { label: "🗂 Full room view: stage, chat, people, report", onClick: onClassic },
+    ...(room && room.hostUid !== me ? [{ label: "🚩 Report this live", onClick: () => setReporting(true) }] : []),
     { label: "🎟 Paid lives", href: "/lives/paid" },
   ];
   return (
@@ -1152,6 +1155,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       {room && <LiveEntrance entrance={room.entrance} />}
       {room && <GiftShowWatcher uid={room.hostUid} toName={host.name} />}
       {gift && createPortal(<GiftButton sheetOnly onClose={() => setGift(null)} publisherUid={gift.uid} username={gift.username} toName={gift.name} toKind={gift.kind} context="live" liveId={id} />, document.body)}
+      {reporting && room && createPortal(<ReportDialog kind="person" targetId={room.hostUid} extra={{ where: "a live", href: livePath, text: room.title }} onClose={() => setReporting(false)} />, document.body)}
       {sharing && <ShareMenu shareRef={null} url={`${window.location.origin}${livePath}`} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />}
     </LivePlayer>
   );
