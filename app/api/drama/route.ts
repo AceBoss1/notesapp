@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { guestUnlockKeyOf, isBotRequest, newGuestId, setGuestCookie, viewVisitor } from "@/lib/guest-viewers-server";
 import { WalletError } from "@/lib/wallet-server";
 import { answerHandover, cancelHandover, myHandovers, offerHandover } from "@/lib/drama-handover-server";
 import {
@@ -46,7 +47,8 @@ export const maxDuration = 120;
 //   draw    { id, episode, scene }                        → { series, left }    a scene picture (Cloudflare Workers AI)
 //   draw    { id, episode, cover: true }                  → { series, left }    an episode's cover, drawn the same way
 //   mylist  { id, add: boolean }                         → { inList } add a series to My list, or take it off
-//   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode
+//   ad      { id, episode }                              → as GET ?id: one unlock ad watched for that episode. Signed-out visitors too
+//                                                          (no Authorization): their unlocks go on a guest cookie, set on their first ad
 //   unlock  { id, episode | part }                       → as GET ?id, plus paid: paid from NotesApp Credit / Bonus Credits
 //   progress { id, episode, done }                       → { progress } an episode started / finished (guests too: plays only)
 //   publish | unpublish | delete { id }
@@ -74,8 +76,10 @@ export async function GET(req: NextRequest) {
         if (series.ownerUid !== user?.uid) throw new DramaError(404, "That series wasn't found.");
         return NextResponse.json({ series, mine: true }, { headers: NO_STORE });
       }
-      const w = await watchSeries(db, id, user?.uid);
-      if (p.get("view") === "1" && w.series.status === "published" && w.series.ownerUid !== user?.uid) await countView(db, id);
+      // A signed-out visitor sees the episodes they opened with ads on this device (lib/guest-viewers.ts), and every visitor's view counts
+      // once a day; crawlers and link previews never count.
+      const w = await watchSeries(db, id, user?.uid, undefined, user ? null : guestUnlockKeyOf(req));
+      if (p.get("view") === "1" && w.series.status === "published" && w.series.ownerUid !== user?.uid && !isBotRequest(req)) await countView(db, id, undefined, viewVisitor(req, user?.uid));
       return NextResponse.json({ ...w, mine: !!user && user.uid === w.series.ownerUid }, { headers: NO_STORE });
     }
     // Background music a writer can pick: NotesApp Sounds songs offered for NotesDrama.
@@ -133,10 +137,24 @@ export async function POST(req: NextRequest) {
     const id = String(body.id ?? "");
     // An episode started or finished, for the episode list (watched / not yet) and the creator's analytics. Guests count as plays only.
     if (body.action === "progress") {
+      if (!user && isBotRequest(req)) return NextResponse.json({ progress: null }, { headers: NO_STORE });
       const limited = await rateLimit(req, "drama-progress", user?.uid ?? clientIp(req), 600, 3600);
       if (limited) return limited;
-      return NextResponse.json({ progress: await recordProgress(db, user?.uid ?? null, id, body.episode, body.done) }, { headers: NO_STORE });
+      return NextResponse.json({ progress: await recordProgress(db, user?.uid ?? null, id, body.episode, body.done, undefined, user ? null : guestUnlockKeyOf(req)) }, { headers: NO_STORE });
     }
+    // A signed-out visitor unlocking an episode with ads (Adams, 18 Dec 2026: they "can watch ad unlocked ones"). Their unlocks are kept on
+    // this device's guest cookie, made on their first ad. Crawlers and scripts are turned away; paying stays for members.
+    if (!user && body.action === "ad") {
+      if (isBotRequest(req)) return NextResponse.json({ error: "Sign in to unlock episodes." }, { status: 403, headers: NO_STORE });
+      const limited = await rateLimit(req, "drama-ad-guest", clientIp(req), 300, 3600);
+      if (limited) return limited;
+      const known = guestUnlockKeyOf(req);
+      const fresh = known ? null : newGuestId();
+      const res = NextResponse.json(await watchedAd(db, null, id, body.episode, undefined, known ?? fresh!.key), { headers: NO_STORE });
+      if (fresh) setGuestCookie(req, res, fresh.id);
+      return res;
+    }
+    if (!user && body.action === "unlock") return NextResponse.json({ error: "Sign in to unlock episodes with NotesApp Credit." }, { status: 401, headers: NO_STORE });
     if (!user) return NextResponse.json({ error: "Sign in to create on NotesDrama." }, { status: 401, headers: NO_STORE });
     switch (body.action) {
       case "create": {

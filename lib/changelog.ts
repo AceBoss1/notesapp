@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.255.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
     version: "v0.254.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "NotesDrama: you can unlock episodes with short ads without an account. Your unlocks stay on your device, and paying to unlock still needs you to sign in." },
+      { kind: "changed", text: "ClockIt-Na: views from people who aren't signed in now count, once a day each, on videos anyone can see." },
+      { kind: "changed", text: "NotesDrama: a series' views count once a day for each viewer, so reloading the page no longer adds views. Crawlers and link previews never count, on ClockIt-Na and NotesDrama alike." },
     ],
   },
   {
