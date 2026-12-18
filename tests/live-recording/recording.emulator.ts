@@ -16,6 +16,9 @@ import { DAY_MS, type RecordingDoc, type ReplayDoc } from "../../lib/live-record
 import { RelayError, type RelayClient, type Sdp } from "../../lib/rooms-relay-server";
 import type { RoomDoc } from "../../lib/rooms";
 import { CHALLENGE_POSTER } from "../../lib/rooms-live";
+import { publishCubeReplay, publishCubeReplays } from "../../lib/cube/replays-server";
+import type { CubeDeps } from "../../lib/cube/studio-server";
+import { setContentCheckDeps } from "../../lib/content-checks-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -305,6 +308,41 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   assert.equal((await S.replayForViewer(db, "l1", tp.id, deps)).canWatch, true, "a member");
   await fails(S.shareReplayToJournal(db, "host", tp.id, deps), 409, /inside its community/);
   assert.equal((await S.listedReplays(db, { sort: "new" })).some((x) => x.id === tp.id), false, "not on Explore");
+
+  // ── A public replay of a profile live open to Everyone goes to NotesCube (v0.256.0), published once Stream has it ready ──
+  setContentCheckDeps({ check: async () => [], frames: async () => [] }); // the content checks pass everything here; no frames are fetched
+  const cubeStream = new Map<string, { readyToStream: boolean; duration?: number }>();
+  const streamPub: S.StreamClient = { ...stream, async copyPublic(url, _c, _n, wm) { const uid = `pub${++streamN}`; streamVideos.set(uid, { url, ready: false, ...(wm ? { watermark: wm } : {}) }); cubeStream.set(uid, { readyToStream: false }); return uid; } };
+  const depsPub: S.RecordingDeps = { ...deps, stream: () => streamPub };
+  const cubeDeps: CubeDeps = { mediaBase: "https://cdn.test", stream: { configured: true, create: async () => { throw new Error("no uploads here"); }, get: async (uid) => cubeStream.get(uid) ?? null, remove: async (uid) => { cubeStream.delete(uid); } } };
+  const prof = await R.startProfileRoom(db, "host", { title: "Sunday chat", poster: "", profile: { audience: "everyone", hostUsername: "host", gifts: true, notified: false }, record: true }, new Date(), { relay: () => relay, recording: depsPub });
+  const ridP = (await roomDoc(prof.id)).recording!.rid;
+  await S.ingestChunk(db, ridP, "stage", 1, bytes(2048), depsPub);
+  await R.closeRoom(db, "host", prof.id, new Date(), { recording: depsPub });
+  await S.finalizeRecording(db, ridP, { hadVideo: true }, depsPub);
+  assert.equal((await recDoc(ridP)).cubeVideoId, undefined, "not sent to NotesCube, so nothing is saved there before a replay is published");
+  const pp = await S.publishReplay(db, "host", ridP, { audience: "public" }, depsPub);
+  const cubeId = (await recDoc(ridP)).cubeVideoId!;
+  assert.ok(cubeId, "the public replay is saved to NotesCube");
+  let cv = (await db.doc(`cubeVideos/${cubeId}`).get()).data()!;
+  assert.equal(cv.visibility, "public"); assert.equal(cv.publishWhenReady, true); assert.equal(cv.fromLive.replayId, pp.id); assert.equal(cv.publishedAt, undefined);
+  assert.equal(cv.description.includes("and NotesCube"), false);
+  assert.equal(await publishCubeReplay(db, cubeId, cubeDeps), "waiting", "Stream is still preparing it");
+  cubeStream.set(cv.streamUid, { readyToStream: true, duration: 1800 });
+  assert.equal(await publishCubeReplays(db, cubeDeps), 1);
+  cv = (await db.doc(`cubeVideos/${cubeId}`).get()).data()!;
+  assert.ok(cv.publishedAt, "published on NotesCube"); assert.equal(cv.publishWhenReady, false); assert.equal(cv.status, "ready");
+  assert.equal(await publishCubeReplays(db, cubeDeps), 0, "only once");
+  // Unpublishing the replay takes the NotesCube copy down too.
+  await S.unpublishReplay(db, "host", pp.id, depsPub);
+  cv = (await db.doc(`cubeVideos/${cubeId}`).get()).data()!;
+  assert.equal(cv.status, "removed"); assert.equal(streamVideos.has(cv.streamUid), false, "its Stream copy is removed");
+  assert.equal((await recDoc(ridP)).cubeVideoId, undefined);
+  // A subscribers' replay of a profile live doesn't go to NotesCube.
+  const ps = await S.publishReplay(db, "host", ridP, { audience: "subscribers" }, depsPub);
+  assert.equal((await recDoc(ridP)).cubeVideoId, undefined);
+  await S.unpublishReplay(db, "host", ps.id, depsPub);
+  setContentCheckDeps(null);
 
   // ── The recorder can't start: the room goes on, the host is told, the recording is kept as a failed note ──
   recorderDown = true;

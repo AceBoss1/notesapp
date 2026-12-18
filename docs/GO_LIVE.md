@@ -119,3 +119,16 @@ moved to `/lives/paid`; a paid live's own page is still `/lives/<id>`.
   (`lib/live-safety-server.ts`, `GET/POST /api/admin/lives`; `liveBlocks` and `liveSafetyLog` are server-only: no rule, so clients
   can't touch them). Teen-mode and child accounts can watch but never go live. The setup shows a line on the content rules.
 - Picture-in-picture and full screen for lives are their own build.
+
+## Replays everywhere (v0.256.0, owner 18 Dec 2026: "Yes, add them")
+
+Recording stays the host's choice (off unless they switch it on; everyone in the live is told). What changed is where published replays show:
+
+- **Feed:** a Replays row under Live now (the newest listed replays, the Explore → Replays list), `components/replays/ReplaysStrip.tsx`.
+- **ClockIt-Na:** the newest replays after the lives in the Live row under the tabs (`components/clockit/ClockitLive.tsx`).
+- **NotesCube:** a **public** replay of a profile live open to Everyone is saved to the host's NotesCube channel as a public video
+  (`replayToCube` with `replayId`, `lib/live-recording-server.ts`) and published by the cron as soon as Stream has it ready
+  (`lib/cube/replays-server.ts`, job `cubeReplays`), through the studio's own publish, so the content checks and the subscribers' bell
+  work as for any upload. Unpublishing the replay takes the NotesCube copy down. A live already sent to NotesCube keeps its own private
+  NotesCube copy as before (not made twice). Subscribers-only, community and paid-live replays never go to NotesCube. A NotesCube video
+  replay is a second Stream copy (public playback with the host's mark), so Stream minutes stored roughly double for those replays.

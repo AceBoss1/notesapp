@@ -433,13 +433,18 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
 // missing), "ready" at once, with the live's poster as its cover (else the host's picture, else
 // the NotesCube icon). Never for: a paid live kept for safety only, a live with a teen on stage, or a host in teen mode, kept off lists
 // or suspended. Made once (recording.cubeVideoId, claimed in a transaction); a failed copy lets it go so the cron can try again.
-export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date()): Promise<string | null> {
+// opts.replayId (v0.256.0, owner 18 Dec 2026: replays of every public live go to NotesCube): a public replay the host published from a
+// profile live open to Everyone, sent to NotesCube or not. It is saved PUBLIC and marked publishWhenReady, so it is published (content
+// checks first, as for any upload) as soon as it's ready (lib/cube/replays-server.ts), and goes when the replay is unpublished.
+export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date(), opts: { replayId?: string } = {}): Promise<string | null> {
   const { ref, r } = await readRec(db, rid);
   const voiceOnly = r.hadVideo !== true;
   const src = voiceOnly ? (r.files.mp3?.done ? r.files.mp3 : r.files.audio) : r.files.stage;
   if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || !src?.done) return null;
   const room = (await db.doc(`communityRooms/${r.roomId}`).get()).data() as RoomDoc | undefined;
-  if (!room?.profile?.cube || room.hostUid !== r.hostUid) return null;
+  const fromReplay = !!opts.replayId;
+  if (!room?.profile || room.hostUid !== r.hostUid) return null;
+  if (fromReplay ? room.profile.audience !== "everyone" : !room.profile.cube) return null;
   const host = (await db.doc(`users/${r.hostUid}`).get()).data() ?? {};
   if (host.teen === true || host.keepHidden === true || host.suspended === true) return null;
   const stream = deps.stream(), store = deps.store();
@@ -473,10 +478,10 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
     const at = now.toISOString();
     const day = new Date(r.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
     await vref.set({
-      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp and NotesCube, ${day}.`, tags: ["live"], category: voiceOnly ? "Podcasts" : "Other", visibility: "private",
+      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp${room.profile.cube ? " and NotesCube" : ""}, ${day}.`, tags: ["live"], category: voiceOnly ? "Podcasts" : "Other", visibility: fromReplay ? "public" : "private",
       ...media, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
       young: !!channel.young, searchTerms: videoTerms({ title, tags: ["live"] }, channel), channelName: channel.name, channelUsername: channel.username,
-      fromLive: { roomId: r.roomId, rid: ref.id },
+      fromLive: { roomId: r.roomId, rid: ref.id, ...(fromReplay ? { replayId: opts.replayId } : {}) }, ...(fromReplay ? { publishWhenReady: true } : {}),
     });
     return vref.id;
   } catch (e) {
@@ -522,7 +527,14 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
   const ready = await db.collection("roomRecordings").where("status", "==", "ready").where("readyAt", ">=", new Date(now.getTime() - 2 * 86_400_000).toISOString()).limit(100).get().catch(() => null);
   for (const d of ready?.docs ?? []) {
     const r = d.data() as RecordingDoc;
-    if (r.cubeVideoId || r.hadVideo !== true) continue;
+    if (r.cubeVideoId) continue;
+    // A public replay whose NotesCube copy failed when it was published (v0.256.0): tried again, video or voice.
+    if (r.published && r.replayId && !r.liveEventId) {
+      const rep = (await replayRef(db, r.replayId).get()).data() as ReplayDoc | undefined;
+      if (rep?.audience === "public") await replayToCube(db, d.id, deps, now, { replayId: r.replayId }).catch((e) => console.error("[recording] couldn't save the replay to NotesCube", d.id, e));
+      continue;
+    }
+    if (r.hadVideo !== true) continue;
     await replayToCube(db, d.id, deps, now).catch((e) => console.error("[recording] couldn't save to NotesCube", d.id, e));
   }
   return { deleted, finished };
@@ -602,6 +614,9 @@ export async function publishReplay(db: Firestore, uid: string, rid: unknown, in
   };
   await replayRef(db, id).set(doc);
   await ref.update({ published: true, replayId: id });
+  // A public replay of a profile live open to Everyone also goes to NotesCube (replayToCube checks the live, the host and teen rules).
+  // A live already sent to NotesCube has its own NotesCube copy, so it isn't made twice. Never blocks publishing.
+  if (audience === "public" && !r.liveEventId && !r.cubeVideoId) await replayToCube(db, ref.id, deps, now, { replayId: id }).catch((e) => console.error("[recording] replay to NotesCube", ref.id, e));
   return { id, audience, ...(why ? { why } : {}) };
 }
 async function removeReplay(db: Firestore, replayId: string, deps: Pick<RecordingDeps, "stream">) {
@@ -612,12 +627,34 @@ async function removeReplay(db: Firestore, replayId: string, deps: Pick<Recordin
   if (r.streamUid) await deps.stream().remove(r.streamUid).catch(() => {});
   await ref.delete();
 }
+// The NotesCube copy made from a published replay (replayToCube with replayId) goes with it, and the recording forgets it so a new publish
+// can make another. A copy the host made by sending the live to NotesCube is theirs to keep or delete in the NotesCube studio.
+async function removeCubeReplayCopy(db: Firestore, rid: string, replayId: string, deps: Pick<RecordingDeps, "stream">) {
+  const rec = recRef(db, rid);
+  const cubeId = String((await rec.get()).data()?.cubeVideoId ?? "");
+  if (!cubeId) return;
+  const vref = db.doc(`cubeVideos/${cubeId}`);
+  const v = (await vref.get()).data();
+  if (!v || v.fromLive?.replayId !== replayId) return;
+  // As the NotesCube studio removes a video (lib/cube/studio-server.ts removeVideo): the Stream copy goes, the audio file in the public
+  // bucket goes, and the video is marked removed.
+  if (v.streamUid) await deps.stream().remove(String(v.streamUid)).catch(() => {});
+  if (v.audioKey) {
+    const { cubeDeps } = await import("./cube/api");
+    await cubeDeps().files?.remove(String(v.audioKey)).catch(() => {});
+  }
+  await vref.update({ status: "removed", publishWhenReady: false, updatedAt: new Date().toISOString() });
+  await rec.update({ cubeVideoId: FieldValue.delete() }).catch(() => {});
+  const { recountVideos } = await import("./cube/core-server");
+  await recountVideos(db, String(v.channelUid)).catch(() => {});
+}
 // Unpublishing: the replay and its journal post go. Inside the recording's first keep window the timer restarts; after it, the
 // recording is deleted too.
 export async function unpublishReplay(db: Firestore, uid: string, replayId: unknown, deps: RecordingDeps = realRecordingDeps(), now = new Date()): Promise<{ kept: boolean; keepUntil?: string }> {
   const { r } = await readReplay(db, replayId);
   if (r.hostUid !== uid) throw fail(404, "That replay wasn't found.");
   await removeReplay(db, String(replayId), deps);
+  await removeCubeReplayCopy(db, r.rid, String(replayId), deps).catch((e) => console.error("[recording] NotesCube copy", replayId, e));
   const rec = await recRef(db, r.rid).get();
   const rd = rec.data() as RecordingDoc | undefined;
   if (!rd || rd.status === "deleted") return { kept: false };
