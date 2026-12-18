@@ -10,8 +10,8 @@ import { duration, safetyCode, sdpFingerprint, type CallKind } from "@/lib/calls
 import { micConstraints } from "@/lib/call-audio";
 import { applySink, useCallAudio } from "@/components/calls/useCallAudio";
 import {
-  GROUP_BEAT_MS, GROUP_CALL_MAX, GROUP_RELAY_MAX, allEncrypt, keyMembers, keyTags, keyTurnMs, modeOf, needsRekey, nextEpoch, present, relayPullsFor,
-  type GroupCallDoc, type GroupKeyShare, type GroupLink,
+  GROUP_BEAT_MS, GROUP_CALL_MAX, GROUP_ENDED, GROUP_FULL_NOW, GROUP_REJOIN_FAILED, GROUP_REJOIN_TRIES, GROUP_RELAY_MAX, allEncrypt, keyMembers, keyTags,
+  keyTurnMs, modeOf, needsRekey, nextEpoch, present, rejoinFailure, relayPullsFor, type GroupCallDoc, type GroupKeyShare, type GroupLink,
 } from "@/lib/group-calls";
 import { codeChanged, hasTurn, restartsPair } from "@/lib/ice-recovery";
 import { candidateSink, watchRecovery } from "@/components/calls/ice-recovery-client";
@@ -57,6 +57,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
   const [codeFor, setCodeFor] = useState("");
   const [onRelay, setOnRelay] = useState(false);
   const [moved, setMoved] = useState(false); // the call moved onto the relay while I was in it
+  const [rejoiningUi, setRejoiningUi] = useState(false); // I dropped out (a bad network) and am being put back into the call
   const [canEncrypt] = useState(() => !!E2EE);
   const local = useRef<MediaStream | null>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
@@ -74,7 +75,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const conns = new Map<string, Peer>();
     connsRef.current = conns;
     const unsubs: (() => void)[] = [];
-    let beat: ReturnType<typeof setTimeout> | undefined, tick: ReturnType<typeof setInterval> | undefined;
+    let beat: ReturnType<typeof setTimeout> | undefined, tick: ReturnType<typeof setInterval> | undefined, rejoinTimer: ReturnType<typeof setTimeout> | undefined;
     // On the relay: my one connection to Cloudflare, whether my microphone (and camera) went up, and what I receive (by the mid Cloudflare
     // gave each track). Every frame is encrypted here before it goes up and decrypted when it comes down (frames), with the media key the
     // people in the call agree on (lib/e2ee-keys.ts); the safety code with each person comes from our two public keys (relayCodes).
@@ -94,7 +95,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const finish = (message = "") => {
       if (over) return;
       over = true;
-      unsubs.forEach((u) => u()); clearTimeout(beat); clearInterval(tick);
+      unsubs.forEach((u) => u()); clearTimeout(beat); clearInterval(tick); clearTimeout(rejoinTimer);
       conns.forEach((p) => { p.stopRecovery?.(); p.pc.close(); }); conns.clear();
       rpc?.close(); rpc = null; relayRef.current = null;
       frames?.close(); frames = null;
@@ -106,7 +107,8 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     leaveRef.current = () => leave();
 
     // "Still here", now (lib/group-calls-server.ts beatGroupCall): the server's time of it, or "" when it didn't get through.
-    const beatNow = () => api<{ live: boolean; at?: string }>("/api/calls/group", { body: { action: "beat", id: callId } }).then((r) => (r.live ? r.at ?? "" : "")).catch(() => "");
+    const beatNow = () => api<{ live: boolean; at?: string; rejoin?: boolean }>("/api/calls/group", { body: { action: "beat", id: callId } })
+      .then((r) => { if (r.rejoin) rejoin(); return r.live ? r.at ?? "" : ""; }).catch(() => "");
 
     // ── A dropping phone-to-phone call moves onto the relay (lib/ice-recovery.ts step 4) ──
     // When my connection to someone drops I check in at once (dropMark: the server's time of it), and again when it's still down a few
@@ -233,7 +235,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
         relayStreams.set(uid, new MediaStream([...(old?.getTracks() ?? []).filter((t) => t.kind !== e.track.kind), e.track]));
         show();
       };
-      pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" && !over) setNote("Lost the connection to the call's relay. Leave and join again."); };
+      pc.onconnectionstatechange = () => { if (pc === rpc && pc.connectionState === "failed" && !over) setNote("Lost the connection to the call's relay. Leave and join again."); };
       rpc = pc; relayRef.current = pc;
       return pc;
     };
@@ -365,6 +367,58 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       startPush().catch((e) => leave(e instanceof Error && e.message ? e.message : "Couldn't connect to the call's relay."));
     };
 
+    // ── Dropping out and getting back in (lib/group-calls.ts stayState) ──
+    // When my check-ins didn't reach the server for a minute (a bad network), I was dropped from the call as someone joined. The call goes
+    // on, and my phone is still on this screen, so I join again (through every check a join has: room, and the relay's encryption) as
+    // soon as the call doc or a check-in shows it, without the person doing anything. One attempt at a time; a network that is still
+    // down is tried again until it comes back, anything else the server turns down a few times (GROUP_REJOIN_TRIES) and I give up.
+    // The call's timer keeps running throughout.
+    let rejoining = false, rejoinFails = 0;
+    const rejoin = () => {
+      if (over || rejoining || !callId) return;
+      rejoining = true; setRejoiningUi(true);
+      clearTimeout(rejoinTimer);
+      api<{ others: string[]; iceServers: Ice }>("/api/calls/group", { body: { action: "join", id: callId, ...(ident ? { pub: ident.pub } : {}) } })
+        .then((r) => {
+          ice = r.iceServers;
+          // Back in: the call doc now shows me with a new join time (cameBack). If it somehow doesn't come, I may try again.
+          rejoinTimer = setTimeout(() => { rejoining = false; }, 15_000);
+        })
+        .catch((e) => {
+          if (over) return;
+          const why = rejoinFailure(e instanceof Error ? e.message : "");
+          if (why === "ended") { finish(GROUP_ENDED); return; }
+          if (why === "full") { finish(GROUP_FULL_NOW); return; }
+          if (why === "blocked") { finish((e as Error).message); return; }
+          // A request that never reached the server (fetch throws a TypeError) isn't counted: the network is still coming back.
+          if (!(e instanceof TypeError) && ++rejoinFails >= GROUP_REJOIN_TRIES) { finish(GROUP_REJOIN_FAILED); return; }
+          rejoining = false;
+          rejoinTimer = setTimeout(rejoin, 4_000);
+        });
+    };
+    // The call doc shows me back in with a new join time: like someone joining late. Phone to phone, my old connections go and I offer to
+    // everyone in the call (whoever joins later offers, and the others take offers made after they joined); on the relay, my connection to
+    // it starts afresh: my microphone (and camera) go up again, the others receive me again, and the key leader makes a new media key that
+    // includes me (my public key has a new time: lib/group-calls.ts needsRekey).
+    const cameBack = (c: GroupCallDoc) => {
+      myAt = c.joined[me].at;
+      rejoining = false; rejoinFails = 0; clearTimeout(rejoinTimer); setRejoiningUi(false);
+      setNote(""); // e.g. "Lost the connection to the call's relay": it's being made again
+      if (modeOf(c) === "relay") {
+        if (!relayMode) return; // the call moved onto the relay while I was out: the snapshot's goRelay takes me there
+        [...pulled.values()].forEach((v) => { v.mids.forEach((m) => midToUid.delete(m)); relayStreams.delete(v.uid); });
+        pulled.clear(); midToUid.clear(); relayStreams.clear();
+        const old = rpc; rpc = null; relayRef.current = null; old?.close();
+        pushed = false; fresh = true; sharedFor = ""; rekeyDueSince = 0;
+        show();
+        startPush().catch((e) => leave(e instanceof Error && e.message ? e.message : "Couldn't connect to the call's relay."));
+        return;
+      }
+      [...conns.keys()].forEach(drop);
+      redials.clear(); dropMark.clear(); stuckOn.clear(); moveAsked = false;
+      present(c).filter((u) => u !== me).forEach((u) => { void connect(u).catch(() => drop(u)); });
+    };
+
     (async () => {
       // My key pair for this call (end-to-end encryption on the relay): made before joining, so the server has my public key from the start.
       if (E2EE) ident = await newIdentity().catch(() => null);
@@ -388,10 +442,13 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
         let first = true;
         unsubs.push(onSnapshot(doc(db, "groupCalls", callId), (s) => {
           const c = s.data() as GroupCallDoc | undefined;
-          if (!c || c.status !== "live") { finish("The call has ended."); return; }
+          if (!c || c.status !== "live") { finish(GROUP_ENDED); return; }
           setCall(c);
           latest = c;
-          if (!c.joined?.[me]) { if (!first) finish("You left the call."); return; }
+          // Not in the call: I was dropped for not checking in (a bad network) and am put back in (the server decides whether the call
+          // goes on and has room, by its own clock), or I left myself (on another device).
+          if (!c.joined?.[me]) { if (!first) { if (c.dropped?.[me]) rejoin(); else finish("You left the call."); } return; }
+          if (!first && c.joined[me].at !== myAt) cameBack(c);
           if (modeOf(c) === "relay") {
             goRelay(!first);
             if (first) { first = false; myAt = c.joined[me].at; const t0 = Date.now(); tick = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); }
@@ -413,17 +470,23 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
               if (ch.type === "added" && !relayMode && l.offer && !l.answer && l.at > myAt) void connect(l.from, { id: ch.doc.id, data: l }).catch(() => drop(l.from));
             }), () => {}));
           }
-          // Someone left (or their app closed): their connection goes.
-          const now = present(c);
-          [...conns.keys()].forEach((u) => { if (!now.includes(u)) drop(u); });
+          // Someone left (or was dropped for not checking in): their connection goes. Someone only quiet for a while (no check-in for a
+          // minute: a bad network) keeps theirs, which recovers on its own (or is dialled again) when their network comes back; if their app
+          // closed, it fails and goes by itself.
+          [...conns.keys()].forEach((u) => { if (!c.joined?.[u]) drop(u); });
           tryMove();
-        }, () => finish("The call has ended.")));
+        }, () => finish(GROUP_ENDED)));
         // Checking in every 20 seconds; one that doesn't get through (a weak network) is tried again after 5, so a bad patch doesn't make
         // the others think I've left (60 seconds without one).
         const beatLoop = (ms: number) => {
           beat = setTimeout(() => {
-            api<{ live: boolean }>("/api/calls/group", { body: { action: "beat", id: callId } })
-              .then((r) => { if (!r.live) finish("The call has ended."); else beatLoop(GROUP_BEAT_MS); })
+            api<{ live: boolean; rejoin?: boolean }>("/api/calls/group", { body: { action: "beat", id: callId } })
+              .then((r) => {
+                // Not live: the call is over, or I'm out of it without having been dropped (I left on another device).
+                if (!r.live) { const c = latest; finish(c?.status === "live" && !c.joined?.[me] && !c.dropped?.[me] ? "You left the call." : GROUP_ENDED); return; }
+                if (r.rejoin) rejoin(); // dropped for not checking in, while the call goes on: back in
+                beatLoop(GROUP_BEAT_MS);
+              })
               .catch(() => { if (!over) beatLoop(5_000); });
           }, ms);
         };
@@ -441,7 +504,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
   const toggleCam = useCallback(() => { const c = !camOff; local.current?.getVideoTracks().forEach((t) => { t.enabled = !c; }); setCamOff(c); }, [camOff]);
   const people = call ? present(call).filter((u) => u !== me) : [];
   const count = people.length + 1;
-  const status = note || (!id || !call ? "Connecting…" : people.length ? `${duration(secs)} · ${count} people` : "Waiting for others to join…");
+  const status = note || (!id || !call ? "Connecting…" : rejoiningUi ? "Reconnecting…" : people.length ? `${duration(secs)} · ${count} people` : "Waiting for others to join…");
   const tiles = kind === "video" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3";
 
   return (

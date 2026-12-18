@@ -39,6 +39,9 @@ export type GroupCallDoc = {
   // End-to-end encryption on the relay (lib/e2ee-keys.ts): each person's public key for this call (sent when they join, from a browser
   // that can encrypt frames), and the media key now in use (its id, who made it, and for whom). Written by the server only.
   e2ee?: Record<string, E2eePerson>; e2eeKey?: GroupKeyInfo;
+  // Who was dropped for not checking in (uid → when): joinGroupCall's `gone`, people whose network may come back. Their phone, still on the
+  // call screen, puts them back in (stayState). Cleared when they join again or leave; someone who left themselves never gets one.
+  dropped?: Record<string, string>;
 };
 export type E2eePerson = { pub: string; at: string };
 // members: whom it was made for, as "uid@when their public key was sent" (someone who rejoins with a new key gets a new media key too).
@@ -51,6 +54,14 @@ export type GroupCallMode = "direct" | "relay";
 export type GroupRelayRecord = { sessionId: string; at: string; audio?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null };
 // restart / restartAnswer: a mid-call ICE restart of this connection (lib/ice-recovery.ts); of the pair, the smaller uid restarts.
 export type GroupLink = { from: string; to: string; at: string; offer?: { type: string; sdp: string }; answer?: { type: string; sdp: string }; restart?: IceRestartOffer; restartAnswer?: IceRestartAnswer };
+
+// What the server tells a phone that can't go on (lib/group-calls-server.ts); a phone trying to get back in tells them apart (rejoinFailure).
+export const GROUP_ENDED = "The call has ended.";
+export const GROUP_NOT_FOUND = "That call wasn't found.";
+const GROUP_FULL = "The call is full";
+export const groupFullText = (kind: CallKind, cap: number) => `${GROUP_FULL}: ${cap} people can be on a group ${kind === "video" ? "video" : "voice"} call.`;
+// Someone whose browser can't encrypt frames (lib/e2ee-frame.ts) can't be on the relay: they are told plainly, never sent unencrypted.
+export const E2EE_NEEDED = "This call runs end-to-end encrypted through our relay, which needs a newer browser. Update your browser (or the #NotesApp app) to join.";
 
 // Who is really still in the call (heard from recently).
 export function present(c: Pick<GroupCallDoc, "joined">, now = Date.now()): string[] {
@@ -101,6 +112,32 @@ export function needsRekey(c: Pick<GroupCallDoc, "joined" | "e2ee" | "e2eeKey">,
 export const nextEpoch = (c: Pick<GroupCallDoc, "e2eeKey">) => ((c.e2eeKey?.epoch ?? -1) + 1) & 0xff;
 // Whether these people can all be on the relay: each one's browser sent a public key (it can encrypt frames).
 export const allEncrypt = (c: Pick<GroupCallDoc, "e2ee">, uids: string[]) => uids.every((u) => !!c.e2ee?.[u]?.pub);
+
+// ── Dropping out and getting back in ──
+// Someone whose check-ins didn't reach the server for a minute (a bad network) is dropped from `joined` when the next person joins. Their
+// phone is still on the call screen, so when its network comes back it is put back into the call (it joins again, through every check a
+// join has: room, and the relay's encryption) rather than told the call ended. Only someone who left themselves stays out.
+//   in: still in the call · rejoin: dropped, and the call goes on: join again · out: not in it otherwise (they left, perhaps on another
+//   device, or never joined) · ended: the call is over (or everyone else is gone too, so there's nothing to go back to)
+export type StayState = "in" | "rejoin" | "out" | "ended";
+export function stayState(c: Pick<GroupCallDoc, "status" | "memberUids" | "joined" | "dropped"> | undefined, uid: string, now = Date.now()): StayState {
+  if (!c || c.status !== "live" || !c.memberUids.includes(uid)) return "ended";
+  if (c.joined?.[uid]) return "in";
+  if (!c.dropped?.[uid]) return "out";
+  return present(c, now).length ? "rejoin" : "ended";
+}
+// Why joining again failed: ended or full (told so), blocked (this browser can't encrypt and the call is now on the relay: the server's own
+// words), or retry (the network, or something passing: tried again, a few times).
+export type RejoinFailure = "ended" | "full" | "blocked" | "retry";
+export function rejoinFailure(message: string): RejoinFailure {
+  if (message === GROUP_ENDED || message === GROUP_NOT_FOUND) return "ended";
+  if (message.startsWith(`${GROUP_FULL}:`)) return "full";
+  if (message === E2EE_NEEDED) return "blocked";
+  return "retry";
+}
+export const GROUP_REJOIN_TRIES = 3; // tries the server turned down for another reason (not counting a network that is still down)
+export const GROUP_FULL_NOW = "The call is full now.";
+export const GROUP_REJOIN_FAILED = "You dropped out of the call and couldn't get back in. Join it again from the chat.";
 
 // A call is ringing for a member who isn't in it, for the first 45 seconds, while someone is still in it.
 export const ringsFor = (c: GroupCallDoc, uid: string, now = Date.now()) =>

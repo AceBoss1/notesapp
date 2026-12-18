@@ -3,12 +3,14 @@
 // in the chat. Then the relay (lib/group-calls.ts, mode "relay"): a 4th on video moves the call onto it, only people in the call take steps
 // with it, and when Cloudflare doesn't answer the call stays phone to phone with the old limit. End-to-end encryption on the relay
 // (lib/e2ee-keys.ts): public keys sent with each join, nobody without one on the relay, the key leader's wrapped keys, and a dropping
-// phone-to-phone call moving onto the relay. Run: npm run test:calls-server → "ALL OK".
+// phone-to-phone call moving onto the relay. Dropping out and getting back in: someone dropped for not checking in (a bad network) is told
+// to join again by their next check-in, and joins through the usual checks (room, the relay's encryption). Run: npm run test:calls-server
+// → "ALL OK".
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { beatGroupCall, groupRelayStep, joinGroupCall, leaveGroupCall, startGroupCall } from "../../lib/group-calls-server";
-import type { GroupCallDoc, GroupKeyShare, GroupRelayRecord } from "../../lib/group-calls";
+import { keyTags, needsRekey, rejoinFailure, type GroupCallDoc, type GroupKeyShare, type GroupRelayRecord } from "../../lib/group-calls";
 import { RelayError, type RelayClient } from "../../lib/rooms-relay-server";
 import { newIdentity, newMediaKey, pairWrapKey, shareAad, unwrapMediaKey, wrapMediaKey, type Identity } from "../../lib/e2ee-keys";
 
@@ -202,6 +204,66 @@ const get = async (id: string) => (await db.doc(`groupCalls/${id}`).get()).data(
   assert.deepEqual(await groupRelayStep(db, "a", tid, { op: "move", with: "b" }, T(4009), rdeps), { mode: "relay" }, "both sides may ask: once is enough");
   await fails(joinGroupCall(db, "c", tid, T(4010), rdeps), /newer browser/);
   console.log("encryption ok");
+
+  // Dropping out and getting back in (lib/group-calls.ts stayState): c's network goes for over a minute and c is dropped as d joins. c's
+  // next check-in is told to join again (not that the call ended) while the call goes on; the join has the usual checks.
+  const { id: qid } = await startGroupCall(db, "a", "g_choir", "video", T(5000), deps);
+  await joinGroupCall(db, "b", qid, T(5001)); await joinGroupCall(db, "c", qid, T(5002));
+  for (const u of ["a", "b"]) await beatGroupCall(db, u, qid, T(5050));
+  assert.deepEqual((await joinGroupCall(db, "d", qid, T(5070))).others.sort(), ["a", "b"], "c, quiet for 68 s, is dropped");
+  let q = await get(qid);
+  assert.equal(q.joined.c, undefined); assert.equal(q.dropped?.c, T(5070).toISOString(), "marked as dropped, not as having left");
+  assert.deepEqual(await beatGroupCall(db, "c", qid, T(5075)), { live: true, rejoin: true }, "c's network is back: join again");
+  assert.deepEqual(await beatGroupCall(db, "e", qid, T(5075)), { live: false }, "someone who never joined isn't put in");
+  await joinGroupCall(db, "e", qid, T(5076)); // meanwhile the call fills up (4 on video)
+  const full = await joinGroupCall(db, "c", qid, T(5077)).then(() => "", (e: Error) => e.message);
+  assert.match(full, /full: 4 people/); assert.equal(rejoinFailure(full), "full", "c's phone says the call is full now");
+  await leaveGroupCall(db, "e", qid, T(5078));
+  assert.deepEqual((await joinGroupCall(db, "c", qid, T(5079))).others.sort(), ["a", "b", "d"], "room again: c is back in");
+  q = await get(qid);
+  assert.equal(q.joined.c?.at, T(5079).toISOString(), "a new join time: c offers to everyone, like someone joining late");
+  assert.equal(q.dropped?.c, undefined);
+  assert.deepEqual(await beatGroupCall(db, "c", qid, T(5080)), { live: true, at: T(5080).toISOString() });
+  // Dropped, then left themselves (from another phone): not put back.
+  for (const u of ["a", "b", "d"]) await beatGroupCall(db, u, qid, T(5130));
+  await joinGroupCall(db, "e", qid, T(5145)); // c, quiet since 5080, is dropped again
+  assert.ok((await get(qid)).dropped?.c);
+  assert.deepEqual(await leaveGroupCall(db, "c", qid, T(5146)), { ended: false });
+  assert.equal((await get(qid)).dropped?.c, undefined);
+  assert.deepEqual(await beatGroupCall(db, "c", qid, T(5147)), { live: false }, "c left: their other phone shows that, not a rejoin");
+  // Dropped, and then the call really ends: told it ended.
+  for (const u of ["a", "d", "e"]) await beatGroupCall(db, u, qid, T(5190));
+  await joinGroupCall(db, "f", qid, T(5200)); // b, quiet since 5130, is dropped
+  assert.deepEqual(Object.keys((await get(qid)).dropped ?? {}), ["b"]);
+  assert.deepEqual(await beatGroupCall(db, "b", qid, T(5201)), { live: true, rejoin: true });
+  for (const u of ["a", "d", "e", "f"]) await leaveGroupCall(db, u, qid, T(5202));
+  assert.equal((await get(qid)).status, "ended");
+  assert.deepEqual(await beatGroupCall(db, "b", qid, T(5203)), { live: false }, "the call is over: ended");
+  const over = await joinGroupCall(db, "b", qid, T(5203)).then(() => "", (e: Error) => e.message);
+  assert.match(over, /has ended/); assert.equal(rejoinFailure(over), "ended");
+
+  // On the relay: a dropped person's browser has to be able to encrypt to get back in; once back, they aren't received until their tracks
+  // go up again, and a new media key that includes them is due.
+  const { id: zid } = await startGroupCall(db, "a", "g_band", "video", T(6000), rdeps, P("a"));
+  for (const [i, u] of ["b", "c", "d"].entries()) await joinGroupCall(db, u, zid, T(6001 + i), rdeps, P(u));
+  assert.equal((await get(zid)).mode, "relay");
+  await groupRelayStep(db, "c", zid, { op: "push", offer, audioMid: "0", videoMid: "1", fresh: true }, T(6010), rdeps);
+  assert.ok((await get(zid)).relayed?.c);
+  for (const u of ["a", "b", "d"]) await beatGroupCall(db, u, zid, T(6050));
+  await joinGroupCall(db, "e", zid, T(6075), rdeps, P("e")); // c, quiet since 6002, is dropped
+  let z = await get(zid);
+  assert.equal(z.joined.c, undefined); assert.equal(z.relayed?.c, undefined); assert.equal(z.e2ee?.c, undefined); assert.ok(z.dropped?.c);
+  assert.deepEqual(await beatGroupCall(db, "c", zid, T(6076)), { live: true, rejoin: true });
+  const blocked = await joinGroupCall(db, "c", zid, T(6077), rdeps).then(() => "", (e: Error) => e.message);
+  assert.equal(rejoinFailure(blocked), "blocked", "a browser that can't encrypt can't get back onto the relay");
+  assert.equal((await joinGroupCall(db, "c", zid, T(6078), rdeps, P("c"))).mode, "relay");
+  z = await get(zid);
+  assert.equal(z.joined.c?.at, T(6078).toISOString()); assert.equal(z.e2ee?.c?.at, T(6078).toISOString()); assert.equal(z.dropped?.c, undefined);
+  assert.equal(z.relayed?.c, undefined, "not received until c's tracks go up again");
+  assert.ok(keyTags(z, t0 + 6078_000).includes(`c@${T(6078).toISOString()}`)); assert.equal(needsRekey(z, t0 + 6078_000), true, "a new key that includes c");
+  await groupRelayStep(db, "c", zid, { op: "push", offer, audioMid: "0", videoMid: "1", fresh: true }, T(6079), rdeps);
+  assert.equal((await get(zid)).relayed?.c, T(6079).toISOString(), "c's tracks are up again: the others receive c anew");
+  console.log("rejoin ok");
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

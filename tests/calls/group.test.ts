@@ -1,8 +1,8 @@
 // Group calls (lib/group-calls.ts): who is still in a call, when it's full, who it rings, and the line it leaves in the chat.
 import assert from "node:assert/strict";
 import {
-  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, allEncrypt, capOf, groupCallText, isFull, joinPlan, keyLeader, keyMembers, keyTags, keyTurnMs, REKEY_TURN_MS, modeOf, needsRelay, nextEpoch,
-  needsRekey, present, relayPullsFor, ringsFor, type GroupCallDoc,
+  E2EE_NEEDED, GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_ENDED, GROUP_NOT_FOUND, GROUP_RELAY_MAX, allEncrypt, capOf, groupCallText, groupFullText, isFull, joinPlan, keyLeader,
+  keyMembers, keyTags, keyTurnMs, REKEY_TURN_MS, modeOf, needsRelay, nextEpoch, needsRekey, present, rejoinFailure, relayPullsFor, ringsFor, stayState, type GroupCallDoc,
 } from "../../lib/group-calls";
 
 const t0 = Date.parse("2026-10-19T10:00:00Z");
@@ -85,4 +85,24 @@ assert.equal(needsRekey({ ...keyed, e2ee: { ...keyed.e2ee, b: { pub: "pub-b2", a
 assert.equal(needsRekey({ ...ec, e2ee: { a: pub("a") } }, t0 + 30_000), false, "alone: nobody to send a key to");
 assert.equal(nextEpoch({}), 0); assert.equal(nextEpoch(keyed), 5); assert.equal(nextEpoch({ e2eeKey: { ...keyed.e2eeKey, epoch: 255 } }), 0, "one byte");
 assert.equal(allEncrypt(ec, ["a", "b"]), true); assert.equal(allEncrypt(ec, ["a", "d"]), false);
+
+// Dropping out and getting back in: someone dropped for not checking in (a bad network) while the call goes on is put back in; someone who
+// left themselves (or never joined) isn't; a call that is over (or has nobody else left in it) is over.
+const sc = { ...call({ a: person(50), b: person(50) }), dropped: { c: at(40) } };
+assert.equal(stayState(sc, "a", t0 + 60_000), "in");
+assert.equal(stayState({ ...sc, joined: { a: person(0), b: person(50) } }, "a", t0 + 70_000), "in", "still in, only quiet: the check-in goes through");
+assert.equal(stayState(sc, "c", t0 + 60_000), "rejoin", "dropped while the call goes on: back in");
+assert.equal(stayState(sc, "d", t0 + 60_000), "out", "never joined, or left: not put in");
+assert.equal(stayState({ ...sc, dropped: undefined }, "c", t0 + 60_000), "out", "left after being dropped (the mark is cleared): not put back");
+assert.equal(stayState(sc, "c", t0 + 120_000), "ended", "everyone else is gone too: nothing to go back to");
+assert.equal(stayState({ ...sc, status: "ended" }, "c", t0 + 60_000), "ended");
+assert.equal(stayState({ ...sc, status: "ended" }, "a", t0 + 60_000), "ended");
+assert.equal(stayState(sc, "z", t0 + 60_000), "ended", "not a member");
+assert.equal(stayState(undefined, "c", t0), "ended");
+// Why joining again failed, from the server's words.
+assert.equal(rejoinFailure(GROUP_ENDED), "ended"); assert.equal(rejoinFailure(GROUP_NOT_FOUND), "ended");
+assert.equal(rejoinFailure(groupFullText("video", 4)), "full"); assert.equal(rejoinFailure(groupFullText("audio", 30)), "full");
+assert.equal(groupFullText("video", 4), "The call is full: 4 people can be on a group video call.");
+assert.equal(rejoinFailure(E2EE_NEEDED), "blocked");
+for (const m of ["Failed to fetch", "Too many requests. Try again in a minute.", "Your account can't make calls right now.", ""]) assert.equal(rejoinFailure(m), "retry", m);
 console.log("ALL OK");

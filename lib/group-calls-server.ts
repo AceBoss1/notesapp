@@ -4,8 +4,8 @@ import { MessageError } from "./messages-server";
 import { sendPush, type PushPayload } from "./push-server";
 import { isCallKind } from "./calls";
 import {
-  GROUP_RELAY_MAX, allEncrypt, groupCallText, joinPlan, keyMembers, keyTags, modeOf, needsRelay, nextEpoch, present,
-  type GroupCallDoc, type GroupCallMode, type GroupKeyShare,
+  E2EE_NEEDED, GROUP_ENDED, GROUP_NOT_FOUND, GROUP_RELAY_MAX, allEncrypt, groupCallText, groupFullText, joinPlan, keyMembers, keyTags, modeOf,
+  needsRelay, nextEpoch, present, stayState, type GroupCallDoc, type GroupCallMode, type GroupKeyShare,
 } from "./group-calls";
 import { RelayError, relayClient, relayConfigured, type RelayClient } from "./rooms-relay-server";
 import { clearRelayRecords, relayStep, type RelayStepResult } from "./relay-steps-server";
@@ -16,8 +16,8 @@ import { isPublicKey, isWrapIv, isWrapped } from "./e2ee-keys";
 // browser takes with Cloudflare passes through groupRelayStep below (the Cloudflare token never leaves the server), and the media is
 // end-to-end encrypted by the browsers (lib/e2ee-keys.ts): the server only passes on public keys and wrapped keys it can't open.
 
-// Someone whose browser can't encrypt frames (lib/e2ee-frame.ts) can't be on the relay: they are told plainly, never sent unencrypted.
-export const E2EE_NEEDED = "This call runs end-to-end encrypted through our relay, which needs a newer browser. Update your browser (or the #NotesApp app) to join.";
+// Someone whose browser can't encrypt frames can't be on the relay: E2EE_NEEDED (lib/group-calls.ts).
+export { E2EE_NEEDED };
 
 // relay / relayOk: the Cloudflare Realtime client and whether it's set up (lib/rooms-relay-server.ts); tests pass stand-ins.
 export type GroupCallDeps = { push: (uid: string, p: PushPayload) => Promise<number>; relay: () => RelayClient; relayOk: () => boolean };
@@ -87,18 +87,20 @@ export async function joinGroupCall(db: Firestore, uid: string, id: unknown, now
   }
   return db.runTransaction(async (t) => {
     const c = (await t.get(ref)).data() as GroupCallDoc | undefined;
-    if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, "That call wasn't found.");
-    if (c.status !== "live" || !present(c, now.getTime()).length) throw new MessageError(410, "The call has ended.");
+    if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, GROUP_NOT_FOUND);
+    if (c.status !== "live" || !present(c, now.getTime()).length) throw new MessageError(410, GROUP_ENDED);
     const here = present(c, now.getTime()).filter((u) => u !== uid);
     if (modeOf(c) === "relay" && !pub) throw new MessageError(409, E2EE_NEEDED);
     const plan = joinPlan(c, here.length, relayOk && allEncrypt(c, here));
-    if (plan.full) throw new MessageError(409, `The call is full: ${plan.cap} people can be on a group ${c.kind === "video" ? "video" : "voice"} call.`);
+    if (plan.full) throw new MessageError(409, groupFullText(c.kind, plan.cap));
     const at = now.toISOString();
-    // People who left without saying so (their app closed) are dropped as someone joins.
+    // People who left without saying so (their app closed, or their network is down) are dropped as someone joins. They are marked as
+    // dropped: if it was the network, their phone puts them back in when it comes back (beatGroupCall, lib/group-calls.ts stayState).
     const gone = Object.keys(c.joined).filter((u) => u !== uid && !here.includes(u));
     t.update(ref, {
       [`joined.${uid}`]: { ...me, at, seen: at }, peak: Math.max(c.peak ?? 1, here.length + 1),
-      ...Object.fromEntries(gone.map((u) => [`joined.${u}`, FieldValue.delete()])),
+      ...(c.dropped?.[uid] ? { [`dropped.${uid}`]: FieldValue.delete() } : {}),
+      ...Object.fromEntries(gone.flatMap((u) => [[`joined.${u}`, FieldValue.delete()], [`dropped.${u}`, at]])),
       // My public key for this call (a new one each time I join), or none; people who left lose theirs.
       [`e2ee.${uid}`]: pub ? { pub, at } : FieldValue.delete(),
       ...Object.fromEntries(gone.filter((u) => c.e2ee?.[u]).map((u) => [`e2ee.${u}`, FieldValue.delete()])),
@@ -110,10 +112,14 @@ export async function joinGroupCall(db: Firestore, uid: string, id: unknown, now
 
 // "Still here" every 20 seconds while in the call.
 // at: the server's time of it (a phone whose connection dropped checks in at once and compares: lib/group-calls.ts, GroupCall.tsx).
-export async function beatGroupCall(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ live: boolean; at?: string }> {
+// Someone dropped for not checking in (a bad network) while the call goes on gets rejoin: their phone joins again (lib/group-calls.ts
+// stayState); someone not in it otherwise (who left, or never joined) or a call that is over gets live: false.
+export async function beatGroupCall(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ live: boolean; at?: string; rejoin?: true }> {
   const ref = db.doc(`groupCalls/${String(id ?? "")}`);
   const c = (await ref.get()).data() as GroupCallDoc | undefined;
-  if (!c || c.status !== "live" || !c.joined?.[uid]) return { live: false };
+  const state = stayState(c, uid, now.getTime());
+  if (state === "rejoin") return { live: true, rejoin: true };
+  if (state !== "in") return { live: false };
   const at = now.toISOString();
   await ref.update({ [`joined.${uid}.seen`]: at });
   return { live: true, at };
@@ -124,9 +130,11 @@ export async function leaveGroupCall(db: Firestore, uid: string, id: unknown, no
   const ref = db.doc(`groupCalls/${String(id ?? "")}`);
   const left = await db.runTransaction(async (t) => {
     const c = (await t.get(ref)).data() as GroupCallDoc | undefined;
-    if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, "That call wasn't found.");
+    if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, GROUP_NOT_FOUND);
     if (c.status !== "live") return { last: false };
     if (c.joined?.[uid]) t.update(ref, { [`joined.${uid}`]: FieldValue.delete(), ...(c.e2ee?.[uid] ? { [`e2ee.${uid}`]: FieldValue.delete() } : {}), ...(modeOf(c) === "relay" ? { [`relayed.${uid}`]: FieldValue.delete() } : {}) });
+    // Leaving after being dropped (a bad network): they chose to go, so another phone of theirs still on the call screen isn't put back in.
+    else if (c.dropped?.[uid]) t.update(ref, { [`dropped.${uid}`]: FieldValue.delete() });
     return { last: present(c, now.getTime()).filter((u) => u !== uid).length === 0 };
   });
   // On the relay, their Cloudflare record goes (their session closes when their browser does); the others stop receiving them. Their
@@ -173,8 +181,8 @@ export async function groupRelayStep(db: Firestore, uid: string, id: unknown, bo
   const deps = withDefaults(db, partial);
   const ref = db.doc(`groupCalls/${String(id ?? "")}`);
   const c = (await ref.get()).data() as GroupCallDoc | undefined;
-  if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, "That call wasn't found.");
-  if (c.status !== "live") throw new MessageError(410, "The call has ended.");
+  if (!c || !c.memberUids.includes(uid)) throw new MessageError(404, GROUP_NOT_FOUND);
+  if (c.status !== "live") throw new MessageError(410, GROUP_ENDED);
   if (body.op === "move") return moveGroupCallToRelay(db, uid, ref, c, body, now, deps);
   if (modeOf(c) !== "relay") throw new MessageError(409, "This call runs phone to phone.");
   const here = present(c, now.getTime());
@@ -206,7 +214,7 @@ async function moveGroupCallToRelay(db: Firestore, uid: string, ref: DocumentRef
   }
   return db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data() as GroupCallDoc | undefined;
-    if (!cur || cur.status !== "live") throw new MessageError(410, "The call has ended.");
+    if (!cur || cur.status !== "live") throw new MessageError(410, GROUP_ENDED);
     if (modeOf(cur) === "relay") return { mode: "relay" as const };
     const now2 = present(cur, now.getTime());
     if (!now2.includes(uid)) throw new MessageError(409, "Join the call first.");
