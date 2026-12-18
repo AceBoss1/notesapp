@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  answerFits, candidateFits, freshRecovery, isReconnecting, restartToAnswer, stepRecovery,
+  answerFits, candidateFits, freshRecovery, isReconnecting, restartToAnswer, stepRecovery, stuck,
   type IceRestartAnswer, type IceRestartOffer, type IceServerLike, type Recovery,
 } from "@/lib/ice-recovery";
 
@@ -39,6 +39,9 @@ export type RecoveryHooks = {
   onReconnecting: (on: boolean) => void;
   onRecovered: () => void; // connected again: recompute the safety code
   onGiveUp: () => void;
+  // The connection is still down RELAY_FALLBACK_MS after it dropped: the call may move onto our relay (lib/ice-recovery.ts step 4). Once
+  // per drop; since: when it dropped.
+  onStuck?: (since: number) => void;
 };
 
 export function watchRecovery(h: RecoveryHooks) {
@@ -47,6 +50,7 @@ export function watchRecovery(h: RecoveryHooks) {
   let answered = 0; // the other side's latest restart I answered
   let stopped = false;
   let shown = false;
+  let stuckSaid = false;
   const show = () => { const on = isReconnecting(rec); if (on !== shown) { shown = on; h.onReconnecting(on); } };
 
   // New relay credentials (and, for the forced-relay restart, the relay-only policy) before new paths are gathered. A browser that can't
@@ -78,10 +82,13 @@ export function watchRecovery(h: RecoveryHooks) {
   };
   const feed = (ev: Parameters<typeof stepRecovery>[1]) => {
     if (stopped) return;
-    const r = stepRecovery(rec, ev, Date.now(), { drives: h.drives, canRelay: h.canRelay() });
+    const now = Date.now();
+    const r = stepRecovery(rec, ev, now, { drives: h.drives, canRelay: h.canRelay() });
     rec = r.rec;
     show();
     act(r.action);
+    if (!isReconnecting(rec)) stuckSaid = false;
+    else if (!stuckSaid && !stopped && h.onStuck && stuck(rec, now)) { stuckSaid = true; h.onStuck(rec.since ?? now); }
   };
   const onState = () => feed({ type: "state", state: h.pc.connectionState });
   h.pc.addEventListener("connectionstatechange", onState);

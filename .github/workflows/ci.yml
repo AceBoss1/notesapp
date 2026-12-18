@@ -77,6 +77,7 @@ jobs:
       - run: npm run test:invoices
       - run: npm run test:shipments
       - run: npm run test:logistics
+      # calls: the safety code, group calls, sound, getting a dropped call back, and end-to-end encryption on the relay (tests/calls/*.test.ts)
       - run: npm run test:calls
       - run: npm run test:analytics
       - run: npm run test:sites

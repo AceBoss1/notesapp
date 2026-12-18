@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.253.0",
+    version: "v0.254.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
@@ -21,7 +21,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    version: "v0.252.0",
+    version: "v0.253.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
@@ -29,6 +29,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Full screen, and Exit full screen, on calls, Notes Live, ClockIt-Na and NotesDrama." },
       { kind: "added", text: "Our own video player gets a picture-in-picture button too (P on a keyboard)." },
       { kind: "changed", text: "Captions and the lines in NotesDrama keep 12% off each side of the screen instead of running edge to edge." },
+    ],
+  },
+  {
+    version: "v0.252.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Messages: schedule a voice or video call from any chat or group (its ⋯ menu, or a message's menu). A call card goes into the chat with the time in each person's own time zone, Accept and Decline, Add to calendar, and Join when it's time." },
+      { kind: "added", text: "A reminder before a scheduled call starts, for everyone who hasn't declined, and a note to everyone if it's cancelled." },
     ],
   },
   {
