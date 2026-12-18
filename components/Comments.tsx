@@ -26,6 +26,7 @@ import { adminAccess } from "@/lib/admin-claims";
 import { hasDept } from "@/lib/admin-access";
 import { NA_NOTESAPP_PROFILE } from "@/lib/journals-directory";
 import { getSuspendedUids } from "@/lib/moderation";
+import { useTurnstile } from "@/components/Turnstile";
 
 function CommentRow({
   comment,
@@ -196,6 +197,9 @@ export default function Comments({
   const [suspendedUids, setSuspendedUids] = useState<Set<string>>(new Set());
   const [postError, setPostError] = useState("");
   const [replyError, setReplyError] = useState("");
+  // The "are you a person" check (components/Turnstile.tsx): one for the comment box, one for the reply box that's open.
+  const commentCheck = useTurnstile("comment");
+  const replyCheck = useTurnstile("comment");
 
   const [canModerate, setCanModerate] = useState(false);
   useEffect(() => {
@@ -243,10 +247,11 @@ export default function Comments({
     e.preventDefault();
     const author = authorFor(postAsBrand);
     if (!author || !text.trim()) return;
+    if (!commentCheck.ready) { setPostError(commentCheck.waitMessage); return; }
     setPosting(true);
     setPostError("");
     try {
-      await addComment(noteId, text.trim(), null, postAsBrand && canModerate);
+      await addComment(noteId, text.trim(), null, postAsBrand && canModerate, commentCheck.field);
       setText("");
       await load();
     } catch (err) {
@@ -260,16 +265,18 @@ export default function Comments({
       );
     } finally {
       setPosting(false);
+      commentCheck.reset();
     }
   }
 
   async function handleReplySubmit(parentId: string) {
     const author = authorFor(replyAsBrand);
     if (!author || !replyText.trim()) return;
+    if (!replyCheck.ready) { setReplyError(replyCheck.waitMessage); return; }
     setPostingReply(true);
     setReplyError("");
     try {
-      await addComment(noteId, replyText.trim(), parentId, replyAsBrand && canModerate);
+      await addComment(noteId, replyText.trim(), parentId, replyAsBrand && canModerate, replyCheck.field);
       setReplyText("");
       setReplyingTo(null);
       setReplyAsBrand(false);
@@ -281,6 +288,7 @@ export default function Comments({
       );
     } finally {
       setPostingReply(false);
+      replyCheck.reset();
     }
   }
 
@@ -328,6 +336,7 @@ export default function Comments({
               }
               className="w-full border border-rule bg-card px-4 py-3 font-body focus:border-crimson outline-none"
             />
+            {commentCheck.box && <div className="mt-2">{commentCheck.box}</div>}
             <div className="mt-2 flex items-center justify-between flex-wrap gap-3">
               <button
                 type="submit"
@@ -395,6 +404,7 @@ export default function Comments({
                   Reply
                 </button>
               </div>
+              {replyCheck.box && <div className="mt-2">{replyCheck.box}</div>}
               {canModerate && (
                 <label className="mt-1.5 flex items-center gap-2 font-ui text-xs text-slate">
                   <input

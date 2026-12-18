@@ -3,12 +3,13 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { fail, who } from "@/lib/partner-network-api";
 import { applyPartner, joinPartner, leavePartner, mine, sendLead, tierTerms, withdrawApplication } from "@/lib/partner-network-server";
+import { turnstileGate, withoutTurnstile } from "@/lib/turnstile-server";
 
 export const dynamic = "force-dynamic";
 
 // The NotesApp Partner Network (lib/partner-network.ts).
 // GET → { terms, signedIn, mine: { applications, partners, memberships } | null }
-// POST { action: "apply", track, orgName, website, countries, reach, about, plan, services?, agree: true } → { application }
+// POST { action: "apply", track, orgName, website, countries, reach, about, plan, services?, agree: true, turnstileToken? } → { application }
 //      { action: "withdraw", id }
 //      { action: "lead", partnerId, service, budget, message }     ask a solutions partner for help (Find an expert)
 //      { action: "join", partnerId, ref }                          ask to be verified by an association, join a chapter, or a workplace (code)
@@ -34,7 +35,11 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
-    if (body.action === "apply") return NextResponse.json({ application: await applyPartner(db, me, body) });
+    if (body.action === "apply") {
+      const bot = await turnstileGate(req, body); // the "are you a person" check, when it's on (lib/turnstile-server.ts)
+      if (bot) return bot;
+      return NextResponse.json({ application: await applyPartner(db, me, withoutTurnstile(body)) });
+    }
     if (body.action === "withdraw") { await withdrawApplication(db, me.uid, body.id); return NextResponse.json({ ok: true }); }
     if (body.action === "lead") { await sendLead(db, me, body.partnerId, body); return NextResponse.json({ ok: true }); }
     if (body.action === "join") return NextResponse.json({ status: await joinPartner(db, me, body.partnerId, body) });

@@ -4,10 +4,11 @@ import { getAdminDb, verifyAdminRequest, verifySignedInRequest } from "@/lib/fir
 import { friendlyMessage } from "@/lib/api-errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { CommentError, postComment } from "@/lib/comments-server";
+import { turnstileGate, withoutTurnstile } from "@/lib/turnstile-server";
 
 export const dynamic = "force-dynamic";
 
-// POST { noteId, content, parentCommentId?, asBrand? } → { id }. Comments are written here, not by browsers (lib/comments-server.ts):
+// POST { noteId, content, parentCommentId?, asBrand?, turnstileToken? } → { id }. Comments are written here, not by browsers (lib/comments-server.ts):
 // the name and picture come from the account, and the bells to the journal's author, the person replied to and anyone @mentioned
 // go out from here.
 export async function POST(req: NextRequest) {
@@ -17,7 +18,11 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(req, "comments", uid, 10, 60);
   if (limited) return limited;
   try {
-    const body = await req.json().catch(() => ({}));
+    const raw = await req.json().catch(() => ({}));
+    // The "are you a person" check, when it's on (lib/turnstile-server.ts).
+    const bot = await turnstileGate(req, raw);
+    if (bot) return bot;
+    const body = withoutTurnstile(raw);
     const canModerate = body?.asBrand === true ? await verifyAdminRequest(token, "moderation").then(() => true, () => false) : false;
     return NextResponse.json(await postComment(getAdminDb(), uid, body, canModerate));
   } catch (err) {
