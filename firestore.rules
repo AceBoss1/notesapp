@@ -1190,6 +1190,9 @@ service cloud.firestore {
         allow create: if isSignedIn() && callOf().calleeUid == request.auth.uid && live();
         allow update, delete: if false;
       }
+      // A call that moved onto our relay after its direct connection dropped (lib/calls-server.ts callRelayStep): each person's Cloudflare
+      // session id and track names. Server-only, like group calls': every step with Cloudflare goes through /api/calls.
+      match /relay/{uid} { allow read, write: if false; }
     }
 
     // Group calls (lib/group-calls.ts). The server starts, joins and ends them; the group's members may read the call. Each connection between

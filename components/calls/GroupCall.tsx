@@ -10,7 +10,7 @@ import { duration, safetyCode, sdpFingerprint, type CallKind } from "@/lib/calls
 import { micConstraints } from "@/lib/call-audio";
 import { applySink, useCallAudio } from "@/components/calls/useCallAudio";
 import {
-  GROUP_BEAT_MS, GROUP_CALL_MAX, GROUP_RELAY_MAX, keyMembers, keyTags, keyTurnMs, modeOf, needsRekey, nextEpoch, present, relayPullsFor,
+  GROUP_BEAT_MS, GROUP_CALL_MAX, GROUP_RELAY_MAX, allEncrypt, keyMembers, keyTags, keyTurnMs, modeOf, needsRekey, nextEpoch, present, relayPullsFor,
   type GroupCallDoc, type GroupKeyShare, type GroupLink,
 } from "@/lib/group-calls";
 import { codeChanged, hasTurn, restartsPair } from "@/lib/ice-recovery";
@@ -74,7 +74,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const conns = new Map<string, Peer>();
     connsRef.current = conns;
     const unsubs: (() => void)[] = [];
-    let beat: ReturnType<typeof setInterval> | undefined, tick: ReturnType<typeof setInterval> | undefined;
+    let beat: ReturnType<typeof setTimeout> | undefined, tick: ReturnType<typeof setInterval> | undefined;
     // On the relay: my one connection to Cloudflare, whether my microphone (and camera) went up, and what I receive (by the mid Cloudflare
     // gave each track). Every frame is encrypted here before it goes up and decrypted when it comes down (frames), with the media key the
     // people in the call agree on (lib/e2ee-keys.ts); the safety code with each person comes from our two public keys (relayCodes).
@@ -94,7 +94,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const finish = (message = "") => {
       if (over) return;
       over = true;
-      unsubs.forEach((u) => u()); clearInterval(beat); clearInterval(tick);
+      unsubs.forEach((u) => u()); clearTimeout(beat); clearInterval(tick);
       conns.forEach((p) => { p.stopRecovery?.(); p.pc.close(); }); conns.clear();
       rpc?.close(); rpc = null; relayRef.current = null;
       frames?.close(); frames = null;
@@ -105,10 +105,44 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const leave = (message = "") => { if (callId && !over) api("/api/calls/group", { body: { action: "leave", id: callId } }).catch(() => {}); finish(message); };
     leaveRef.current = () => leave();
 
-    // One connection to one person. `offer` when I'm the newcomer; otherwise the link (with their offer) is answered. Once connected, a
-    // drop is recovered (lib/ice-recovery.ts): of the two, the smaller uid restarts ICE through the link, the other answers; the relay is
-    // forced only when direct restarts fail; the connection goes only when nothing works (under 30 seconds).
-    const connect = async (uid: string, link?: { id: string; data: GroupLink }) => {
+    // "Still here", now (lib/group-calls-server.ts beatGroupCall): the server's time of it, or "" when it didn't get through.
+    const beatNow = () => api<{ live: boolean; at?: string }>("/api/calls/group", { body: { action: "beat", id: callId } }).then((r) => (r.live ? r.at ?? "" : "")).catch(() => "");
+
+    // ── A dropping phone-to-phone call moves onto the relay (lib/ice-recovery.ts step 4) ──
+    // When my connection to someone drops I check in at once (dropMark: the server's time of it), and again when it's still down a few
+    // seconds later (stuck). If they've checked in after my mark, they're still in the call and it's the connection that failed, not their
+    // app that closed: I ask the server to move the whole call onto the relay (end-to-end encrypted), only when every browser here can
+    // encrypt frames. If it can't move (no relay), the connection keeps trying as before and, when nothing works, is dialled again.
+    const dropMark = new Map<string, string>(), stuckOn = new Set<string>();
+    let moveAsked = false;
+    const tryMove = () => {
+      const c = latest;
+      if (moveAsked || relayMode || over || !ident || !c || !allEncrypt(c, present(c))) return;
+      for (const u of stuckOn) {
+        const mark = dropMark.get(u), seen = c.joined?.[u]?.seen;
+        if (!conns.get(u)?.reconnecting || !mark || !seen || seen <= mark) continue;
+        moveAsked = true;
+        api("/api/calls/group", { body: { action: "relay", id: callId, op: "move", with: u } }).catch(() => {});
+        return;
+      }
+    };
+    // A connection that dropped for good (or never connected) is dialled again, by the smaller uid of the two, while both are in the call:
+    // without this, two people whose link failed stayed in the call without hearing each other.
+    const redials = new Map<string, number>();
+    const redial = (uid: string) => {
+      if (relayMode || over || !restartsPair(me, uid) || (redials.get(uid) ?? 0) >= 3) return;
+      redials.set(uid, (redials.get(uid) ?? 0) + 1);
+      setTimeout(() => {
+        if (over || relayMode || conns.has(uid) || !latest || !present(latest).includes(uid)) return;
+        void connect(uid, undefined, new Date().toISOString()).catch(() => drop(uid));
+      }, 2000);
+    };
+
+    // One connection to one person. `offer` when I'm the newcomer (or dialling again: `at` is then now, so they take it); otherwise the
+    // link (with their offer) is answered. Once connected, a drop is recovered (lib/ice-recovery.ts): of the two, the smaller uid restarts
+    // ICE through the link, the other answers; the relay is forced only when direct restarts fail; a call that can move onto our relay
+    // does so when the drop lasts (above); the connection goes only when nothing works (under 30 seconds), and is dialled again.
+    const connect = async (uid: string, link?: { id: string; data: GroupLink }, at?: string) => {
       if (relayMode) return; // the call moved onto the relay: no more direct connections
       drop(uid);
       const pc = new RTCPeerConnection({ iceServers: ice });
@@ -135,12 +169,19 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
               freshIce: async () => { const r = await api<{ iceServers: Ice }>("/api/calls"); ice = r.iceServers; return r.iceServers; },
               sendOffer: (r) => updateDoc(linkRef, { restart: r }),
               sendAnswer: (a) => updateDoc(linkRef, { restartAnswer: a }),
-              flush, onReconnecting: (on) => { peer.reconnecting = on; show(); }, onRecovered: recode,
-              onGiveUp: () => drop(uid),
+              flush, onRecovered: recode,
+              onReconnecting: (on) => {
+                peer.reconnecting = on; show();
+                if (on) void beatNow().then((t) => { if (t) dropMark.set(uid, t); });
+                else { dropMark.delete(uid); stuckOn.delete(uid); }
+              },
+              onStuck: () => { stuckOn.add(uid); void beatNow().then(tryMove); },
+              onGiveUp: () => { drop(uid); redial(uid); },
             });
             peer.stopRecovery = () => recovery?.stop();
           }
-        } else if (pc.connectionState === "failed" && !recovery) drop(uid); // never connected: nothing to recover
+          redials.delete(uid);
+        } else if (pc.connectionState === "failed" && !recovery) { drop(uid); redial(uid); } // never connected: dialled again
       };
       // Both sides follow the link: the answer (for the newcomer), then any restart and its answer.
       const onLink = async (l: GroupLink | undefined) => {
@@ -152,7 +193,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       if (!link) {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        const ref = await addDoc(linkCol, { from: me, to: uid, at: myAt, offer: { type: offer.type, sdp: offer.sdp ?? "" } });
+        const ref = await addDoc(linkCol, { from: me, to: uid, at: at ?? myAt, offer: { type: offer.type, sdp: offer.sdp ?? "" } });
         peer.linkId = ref.id;
         pc.onicecandidate = (e) => { if (e.candidate) addDoc(collection(db, "groupCalls", callId, "links", ref.id, "fromCandidates"), e.candidate.toJSON()).catch(() => {}); };
         unsubs.push(onSnapshot(collection(db, "groupCalls", callId, "links", ref.id, "toCandidates"), (s) => s.docChanges().forEach((ch) => { if (ch.type === "added") void addRemote(ch.doc.data() as RTCIceCandidateInit); })));
@@ -375,8 +416,18 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
           // Someone left (or their app closed): their connection goes.
           const now = present(c);
           [...conns.keys()].forEach((u) => { if (!now.includes(u)) drop(u); });
+          tryMove();
         }, () => finish("The call has ended.")));
-        beat = setInterval(() => { api<{ live: boolean }>("/api/calls/group", { body: { action: "beat", id: callId } }).then((r) => { if (!r.live) finish("The call has ended."); }).catch(() => {}); }, GROUP_BEAT_MS);
+        // Checking in every 20 seconds; one that doesn't get through (a weak network) is tried again after 5, so a bad patch doesn't make
+        // the others think I've left (60 seconds without one).
+        const beatLoop = (ms: number) => {
+          beat = setTimeout(() => {
+            api<{ live: boolean }>("/api/calls/group", { body: { action: "beat", id: callId } })
+              .then((r) => { if (!r.live) finish("The call has ended."); else beatLoop(GROUP_BEAT_MS); })
+              .catch(() => { if (!over) beatLoop(5_000); });
+          }, ms);
+        };
+        beatLoop(GROUP_BEAT_MS);
       } catch (e) {
         finish(e instanceof Error ? e.message : "Couldn't join the call.");
       }

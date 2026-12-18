@@ -31,6 +31,7 @@ export default function CallsPage() {
             <li>Voice calls play through your phone&apos;s earpiece, like a phone call; video calls through the speaker. Tap <strong className="text-ink">Sound</strong> to choose the earpiece, speaker, headphones or Bluetooth (on a computer, which speakers and microphone), in group calls too. On iPhone, AirPods and Bluetooth are picked in Control Centre.</li>
             <li>On a computer, share your screen in a video call: a window, a tab or the whole screen. Phones can&apos;t share their screen.</li>
             <li>Every call leaves a line in the conversation, a missed one rings your bell, and Call back is one tap.</li>
+            <li>On a bad network, a call whose direct connection drops and doesn&apos;t come back within a few seconds moves onto our relay by itself, without ending, still end-to-end encrypted (compare the safety code again). Group calls do the same.</li>
           </ul>
         </section>
 

@@ -109,12 +109,14 @@ export async function joinGroupCall(db: Firestore, uid: string, id: unknown, now
 }
 
 // "Still here" every 20 seconds while in the call.
-export async function beatGroupCall(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ live: boolean }> {
+// at: the server's time of it (a phone whose connection dropped checks in at once and compares: lib/group-calls.ts, GroupCall.tsx).
+export async function beatGroupCall(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ live: boolean; at?: string }> {
   const ref = db.doc(`groupCalls/${String(id ?? "")}`);
   const c = (await ref.get()).data() as GroupCallDoc | undefined;
   if (!c || c.status !== "live" || !c.joined?.[uid]) return { live: false };
-  await ref.update({ [`joined.${uid}.seen`]: now.toISOString() });
-  return { live: true };
+  const at = now.toISOString();
+  await ref.update({ [`joined.${uid}.seen`]: at });
+  return { live: true, at };
 }
 
 // Leaving; the last one out ends the call.

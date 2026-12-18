@@ -43,7 +43,7 @@ const get = async (id: string) => (await db.doc(`groupCalls/${id}`).get()).data(
   console.log("start and join ok");
 
   // Heartbeats: a, b and c keep checking in; d's app closed. Past a minute, d is dropped as e joins.
-  for (const u of ["a", "b", "c"]) assert.deepEqual(await beatGroupCall(db, u, id, T(60)), { live: true });
+  for (const u of ["a", "b", "c"]) assert.deepEqual(await beatGroupCall(db, u, id, T(60)), { live: true, at: T(60).toISOString() });
   assert.deepEqual(await beatGroupCall(db, "e", id, T(60)), { live: false }, "not in the call");
   const r = await joinGroupCall(db, "e", id, T(75));
   assert.deepEqual(r.others.sort(), ["a", "b", "c"]);
