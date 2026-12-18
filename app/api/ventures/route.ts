@@ -4,13 +4,14 @@ import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { friendlyMessage } from "@/lib/api-errors";
 import { quarterOf } from "@/lib/ventures";
 import { VenturesError, callSettings, myPitches, selfCheck, sendPitch, withdrawPitch } from "@/lib/ventures-server";
+import { turnstileGate, withoutTurnstile } from "@/lib/turnstile-server";
 
 export const dynamic = "force-dynamic";
 
 // NotesApp Ventures, Rewrite the Playbook (lib/ventures.ts).
 // GET → { call, quarter, mine } (rolling; mine: the signed-in member's pitches with the team's advice, or [] signed out)
 // POST { action: "apply", kind, sector, stage, region, countries, title, oneLiner, problem, solution, whyYou, traction, teamSize, links,
-//        emergingMarkets: true, agree: true } → { pitch }
+//        emergingMarkets: true, agree: true, turnstileToken? } → { pitch }
 //      { action: "withdraw", id }
 //      { action: "selfcheck", …the pitch fields } → { read }: Nana's three tests on a draft, privately (nothing kept; own Nana allowance)
 async function who(req: NextRequest) {
@@ -45,7 +46,11 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
-    if (body.action === "apply") return NextResponse.json({ pitch: await sendPitch(db, me, body) });
+    if (body.action === "apply") {
+      const bot = await turnstileGate(req, body); // the "are you a person" check, when it's on (lib/turnstile-server.ts)
+      if (bot) return bot;
+      return NextResponse.json({ pitch: await sendPitch(db, me, withoutTurnstile(body)) });
+    }
     if (body.action === "selfcheck") {
       const slow = await rateLimit(req, "ventures-selfcheck", me.uid, 6, 3600);
       if (slow) return slow;

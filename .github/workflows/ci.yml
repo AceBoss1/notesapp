@@ -115,6 +115,9 @@ jobs:
       - run: npm run test:recording
       - run: npm run test:live-rooms
       - run: npm run test:media-images
+      # Cloudflare stage 2: the cron worker's schedule (workers/cron) and the Turnstile check on the server (lib/turnstile-server.ts)
+      - run: npm run test:cron-worker
+      - run: npm run test:turnstile
       - run: npm run test:giving
       - run: npm run test:gifts
       - run: npm run test:live-tickets
