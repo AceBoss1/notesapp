@@ -11,12 +11,18 @@
 //   3. If nothing worked, the call ends GIVE_UP_MS after it dropped (under 30 seconds in all). The side that only answers waits a little
 //      longer (PASSIVE_GIVE_UP_MS), so the restarting side always decides first and ends the call for both.
 // Media goes through the relay only when the direct restarts failed; every ordinary restart lets ICE choose a direct path again.
+//   4. Calls that can use our Cloudflare relay (owner, 18 Dec 2026: "when network is bad call drop rates are high even on 1:1 calls … immediately
+//      it starts dropping it tries to switch to relay and it takes the participants"): when the connection is still down RELAY_FALLBACK_MS
+//      after it dropped (the first restart didn't bring it back), the call is moved onto the relay, end-to-end encrypted, without ending it
+//      (stuck; lib/calls-server.ts moveCallToRelay, lib/group-calls-server.ts groupRelayStep "move"). The steps above keep running meanwhile, so
+//      a call that can't move (no relay, an old browser) recovers or ends exactly as before.
 
 export const RECOVER_WAIT_MS = 2_000;
 export const ATTEMPT_MS = 8_000;
 export const DIRECT_RESTARTS = 2;
 export const GIVE_UP_MS = 28_000;
 export const PASSIVE_GIVE_UP_MS = GIVE_UP_MS + 4_000;
+export const RELAY_FALLBACK_MS = 7_000;
 
 export type IcePhase = "ok" | "waiting" | "restarting" | "over";
 export type Recovery = {
@@ -34,6 +40,8 @@ export type RecoveryOpts = { drives: boolean; canRelay: boolean };
 export const freshRecovery = (): Recovery => ({ phase: "ok", since: null, nextAt: null, restarts: 0, relayTried: false, relay: false });
 // Whether the call screen should say "Reconnecting…".
 export const isReconnecting = (r: Recovery) => r.phase === "waiting" || r.phase === "restarting";
+// Whether a drop has lasted long enough to move the call onto our relay (step 4).
+export const stuck = (r: Recovery, now: number) => isReconnecting(r) && r.since !== null && now - r.since >= RELAY_FALLBACK_MS;
 
 // One step: a connection state change or a clock tick (about once a second) → the new state and what to do now.
 export function stepRecovery(r: Recovery, ev: RecoveryEvent, now: number, o: RecoveryOpts): { rec: Recovery; action: RecoveryAction } {

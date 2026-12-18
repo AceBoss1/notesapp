@@ -15,10 +15,14 @@ import { applySink, useCallAudio } from "@/components/calls/useCallAudio";
 import { candidateSink, watchRecovery } from "@/components/calls/ice-recovery-client";
 import { codeChanged, hasTurn } from "@/lib/ice-recovery";
 import PpmMeter, { type MeterState } from "@/components/ppm/PpmMeter";
+import { newIdentity, pairMediaKey, relaySafetyCode, type Identity } from "@/lib/e2ee-keys";
+import { FrameCrypto, e2eeConfig, e2eeSupport, preferVp8, vp8Offer } from "@/components/calls/e2ee-client";
 import { PPM_ADD_STEP, PPM_BEAT_MS } from "@/lib/ppm";
 
 // Free one-to-one calls in Messages. Mounted once in the main layout: it rings for incoming calls anywhere on the site, and opens the call screen
 // when you start a call from a conversation (placeCall). The two browsers connect directly (WebRTC); calls/{id} only carries the handshake.
+// When the direct connection drops and doesn't come back within a few seconds, both phones move the call onto our relay, end-to-end
+// encrypted, without ending it (lib/ice-recovery.ts step 4, lib/calls-server.ts callRelayStep).
 export const CALL_EVENT = "na-call-start";
 // ppm: a pay-per-minute session's id (lib/ppm.ts): the server makes the call for the session and meters it.
 type Start = { toUid: string; kind: CallKind; name: string; avatar: string; ppm?: string };
@@ -26,6 +30,10 @@ export const placeCall = (s: Start) => window.dispatchEvent(new CustomEvent<Star
 
 type Active = { role: "caller"; start: Start } | { role: "callee"; id: string; kind: CallKind; name: string; avatar: string; ppm?: string };
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
+// The server's answer to a relay step (lib/relay-steps-server.ts).
+type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind: "audio" | "video" }[] };
+// Whether this browser can encrypt frames on our relay (checked once).
+const E2EE = typeof window === "undefined" ? null : e2eeSupport();
 
 export default function CallManager() {
   const [uid, setUid] = useState<string | null>(null);
@@ -181,6 +189,14 @@ function CallScreen({ active, onDone }: { active: Active; onDone: () => void }) 
     let recovery: ReturnType<typeof watchRecovery> | null = null;
     let everConnected = false;
     let lastCode = "";
+    // Our relay, when the direct connection drops (lib/ice-recovery.ts step 4): my key pair for this call (its public half goes to the server
+    // once we're connected, so a move can be quick), the relay connection, the frame encryption, and what I receive.
+    const identP: Promise<Identity | null> = E2EE ? newIdentity().catch(() => null) : Promise.resolve(null);
+    const myUid = auth.currentUser?.uid ?? "";
+    let keySent = false, moveAsked = false, onRelay = false, rpc: RTCPeerConnection | null = null, frames: FrameCrypto | null = null;
+    let freshSession = true, pulledFor = "", pulledMids: string[] = [], remote: MediaStream | null = null;
+    let queue: Promise<unknown> = Promise.resolve();
+    const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
 
     const stop = (message = "") => {
       if (over) return;
@@ -189,6 +205,7 @@ function CallScreen({ active, onDone }: { active: Active; onDone: () => void }) 
       clearInterval(tick); clearTimeout(ringTimer);
       recovery?.stop();
       pc?.close();
+      rpc?.close(); frames?.close();
       local.current?.getTracks().forEach((t) => t.stop());
       screen.current?.stop();
       setPhase("over");
@@ -250,8 +267,10 @@ function CallScreen({ active, onDone }: { active: Active; onDone: () => void }) 
               sendOffer: (r) => updateDoc(doc(db, "calls", id), { restart: r }),
               sendAnswer: (a) => updateDoc(doc(db, "calls", id), { restartAnswer: a }),
               flush, onReconnecting: setReconnecting, onRecovered: recode,
-              onGiveUp: () => end("ended", "The call dropped."),
+              onGiveUp: () => { if (!onRelay) end("ended", "The call dropped."); },
+              onStuck: () => { void askMove(); },
             });
+            void sendKey();
           }
         } else if (st === "failed" && !everConnected) end("failed", "The call couldn't connect.");
       };
@@ -262,12 +281,111 @@ function CallScreen({ active, onDone }: { active: Active; onDone: () => void }) 
         if (c.status === "declined") stop(`${name.split(" ")[0]} declined the call.`);
         else if (c.status === "missed") stop(active.role === "caller" ? "No answer." : "");
         else if (c.status === "ended" || c.status === "failed") stop("Call ended.");
+        else if (c.status === "accepted" && c.mode === "relay") { if (!onRelay) void goRelay(c); else relaySync(c); }
         else if (active.role === "caller" && c.answer && pc && !pc.remoteDescription) {
           setPhase("connecting");
           await pc.setRemoteDescription(c.answer as RTCSessionDescriptionInit).catch(() => end("failed", "The call couldn't connect."));
           await flush();
-        } else if (c.status === "accepted") await recovery?.onSignal(c.restart, c.restartAnswer);
+        } else if (c.status === "accepted" && !onRelay) await recovery?.onSignal(c.restart, c.restartAnswer);
       }));
+    };
+
+    // ── Our relay (lib/calls-server.ts callRelayStep) ──
+    const relay = async (body: Record<string, unknown>): Promise<RelayRes> => {
+      const media = body.op === "push" || body.op === "pull";
+      const r = await api<RelayRes>("/api/calls", { body: { action: "relay", id, ...body, ...(freshSession && media ? { fresh: true } : {}) } });
+      if (media) freshSession = false;
+      return r;
+    };
+    // My public key for this call, once we're connected (only from a browser that can encrypt frames).
+    const sendKey = async () => {
+      const ident = await identP;
+      if (!ident || keySent || over) return;
+      keySent = true;
+      await relay({ op: "key", pub: ident.pub }).catch(() => { keySent = false; });
+    };
+    // Still down a few seconds after the drop: ask to move onto the relay (either phone may ask; the server moves the call once). If it can't
+    // (no relay, or the other browser can't encrypt), the call keeps trying to reconnect directly, as before.
+    const askMove = async () => {
+      if (moveAsked || onRelay || over) return;
+      moveAsked = true;
+      if (!keySent) await sendKey(); // it may not have got through when we connected
+      if (!keySent || over) return;
+      await relay({ op: "move" }).catch(() => {}); // the other phone asks too: whichever comes second finds both keys
+    };
+    const theirUid = (c: CallDoc) => (c.callerUid === myUid ? c.calleeUid : c.callerUid);
+    // Onto the relay: the direct connection closes, my microphone (and camera, or my shared screen) go up encrypted with the key we both
+    // derive from our key pairs, and I receive theirs. The timer, the call and its record carry on.
+    const goRelay = async (c: CallDoc) => {
+      if (onRelay || over) return;
+      onRelay = true;
+      recovery?.stop(); recovery = null;
+      setReconnecting(true);
+      const old = pc; pc = null;
+      if (old) { old.onconnectionstatechange = null; old.ontrack = null; old.onicecandidate = null; old.close(); }
+      ctl.current = null; setTheirShare(false);
+      const ident = await identP, theirPub = c.e2ee?.[theirUid(c)]?.pub;
+      if (!E2EE || !ident || !theirPub || over) { end("ended", "The call dropped."); return; }
+      try {
+        frames = new FrameCrypto(E2EE);
+        frames.setKey(0, await pairMediaKey(ident.privateKey, theirPub, id), true);
+        relaySafetyCode(ident.pub, theirPub).then((code) => { lastCode = code; setCode(code); }).catch(() => {});
+        setHint("Moved onto our relay, still end-to-end encrypted: compare the safety code again."); setTimeout(() => setHint(""), 10_000);
+        const r = new RTCPeerConnection({ iceServers: iceList, bundlePolicy: "max-bundle", ...e2eeConfig(E2EE) });
+        rpc = r; pcRef.current = r;
+        const decrypting = new WeakSet<RTCRtpReceiver>();
+        r.ontrack = (e) => {
+          if (frames && !decrypting.has(e.receiver)) { decrypting.add(e.receiver); try { frames.decrypt(e.receiver, e.track.kind === "video" ? "video" : "audio"); } catch { /* set already */ } }
+          remote = new MediaStream([...(remote?.getTracks() ?? []).filter((t) => t.kind !== e.track.kind), e.track]);
+          if (remoteVideo.current) remoteVideo.current.srcObject = remote;
+          if (remoteAudio.current) remoteAudio.current.srcObject = remote;
+        };
+        let gone: ReturnType<typeof setTimeout> | undefined;
+        r.onconnectionstatechange = () => {
+          const st = r.connectionState;
+          if (st === "connected") { clearTimeout(gone); setReconnecting(false); }
+          else if (st === "failed") end("ended", "The call dropped.");
+          else if (st === "disconnected") { setReconnecting(true); clearTimeout(gone); gone = setTimeout(() => { if (r.connectionState !== "connected") end("ended", "The call dropped."); }, 15_000); }
+        };
+        // Nothing within 20 seconds: the call has dropped after all.
+        setTimeout(() => { if (!over && r.connectionState !== "connected") end("ended", "The call dropped."); }, 20_000);
+        await serial(async () => {
+          const mic = local.current?.getAudioTracks()[0];
+          if (!mic || over) return;
+          const ta = r.addTransceiver(mic, { direction: "sendonly" });
+          frames!.encrypt(ta.sender, "audio");
+          const cam = kind === "video" ? (screen.current ?? local.current?.getVideoTracks()[0]) : undefined;
+          const tv = cam ? r.addTransceiver(cam, { direction: "sendonly" }) : null;
+          const vp8 = tv ? preferVp8(tv) : true;
+          if (tv) frames!.encrypt(tv.sender, "video");
+          const made = await r.createOffer();
+          const offer = vp8 ? made : vp8Offer(made);
+          await r.setLocalDescription(offer);
+          const res = await relay({ op: "push", offer: { type: offer.type, sdp: offer.sdp ?? "" }, audioMid: ta.mid, ...(tv ? { videoMid: tv.mid } : {}) });
+          if (res.answer) await r.setRemoteDescription(res.answer);
+        });
+        relaySync(c);
+      } catch {
+        end("ended", "The call dropped.");
+      }
+    };
+    // Receive the other person once their tracks are up (again, if they reconnected).
+    const relaySync = (c: CallDoc) => {
+      const them = theirUid(c), at = c.relayed?.[them];
+      if (!rpc || !at || at === pulledFor) return;
+      pulledFor = at;
+      void serial(async () => {
+        const r = rpc;
+        if (!r || over) return;
+        if (pulledMids.length) await relay({ op: "close", mids: pulledMids }).catch(() => {});
+        const res = await relay({ op: "pull", uids: [them] }).catch(() => null);
+        if (!res?.tracks?.length || !res.offer) { pulledFor = ""; return; }
+        pulledMids = res.tracks.map((t) => t.mid);
+        await r.setRemoteDescription(res.offer);
+        const a = await r.createAnswer();
+        await r.setLocalDescription(a);
+        if (res.renegotiate) await relay({ op: "answer", answer: { type: a.type, sdp: a.sdp ?? "" } });
+      }).catch(() => { pulledFor = ""; });
     };
 
     (async () => {
