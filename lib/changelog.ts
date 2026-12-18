@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.251.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "NotesPhone joins the brand page with its own logo page: the “na” monogram in silver, and the name with Notes in crimson and Phone in silver. It's in the logo pack and the Our brands emoji pack (:x-notesphone:) too." },
+    ],
+  },
+  {
     version: "v0.249.0",
     bump: "minor",
     date: "2026-12-17",

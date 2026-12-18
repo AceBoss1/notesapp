@@ -126,6 +126,19 @@ export const BRANDS: Brand[] = [
     notes: ["Write it as Nana or Nana AI."],
   },
   {
+    slug: "notesphone", name: "NotesPhone", kind: "Phone", tagline: "A phone with #NotesApp built in.",
+    about: "NotesPhone is our phone, with #NotesApp and Nana built in. Its mark is the “na” monogram in silver, and its name is written with Notes in crimson and Phone in silver (Adams, 18 Dec 2026).",
+    href: "/devices#notesphone", where: "notesapp.name.ng/devices",
+    marks: [
+      { file: "/images/brand/notesphone-icon-512.png", label: "Icon", use: "App icon, the box and anywhere space is tight.", width: 512, height: 512, pack: "notesphone/notesphone-icon-512.png" },
+      { file: "/images/brand/notesphone-wordmark.png", label: "Wordmark", use: "Headers, the box and printed material: Notes in crimson, Phone in silver.", width: 867, height: 127, pack: "notesphone/notesphone-wordmark.png" },
+      { file: "/images/brand/notesphone-lockup.png", label: "Lockup", use: "Banners, decks and the reservation page.", width: 1167, height: 260, pack: "notesphone/notesphone-lockup.png" },
+    ],
+    colours: [{ name: "Silver", hex: "#C9CBCF" }, { name: "Phone silver", hex: "#8A8D93" }, { name: "Crimson", hex: "#7A0328" }, { name: "White", hex: "#FFFFFF" }],
+    emoji: { code: ":x-notesphone:", label: "NotesPhone", src: "/images/emoji/brands/notesphone.png" },
+    notes: ["Notes is always crimson and Phone always silver; don't write the whole name in one colour.", "The silver monogram is for NotesPhone only."],
+  },
+  {
     slug: "anya", name: "Anya", kind: "Smart glasses", tagline: "Anya Display, Anya Nana and Anya Audio.",
     about: "Anya is our range of smart glasses. It has no logo of its own yet: write the name in the same type as the words around it, and use the product photos from the Anya page.",
     href: "/anya", where: "notesapp.name.ng/anya",
