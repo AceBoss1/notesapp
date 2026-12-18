@@ -15,6 +15,8 @@ import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 import { PREF_KEYS, SPEEDS, compact, moreLikeThis, readSpeed, settingOn, speedLabel, writeSetting, type DramaHomeCard } from "@/lib/drama-home";
 import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/moments-rules";
 import { loadHome } from "./dramaData";
+import { FullIcon, ModeButtons, PipIcon, useCanvasPip, useFullscreen, type ModeState } from "@/components/video/ScreenModes";
+import { captionBox, wrapText } from "@/lib/screen-modes";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
@@ -206,7 +208,10 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
         // Play the next episode off: listening stops at the end of this episode.
         if (next && !autoplayRef.current && panels[panel + 1] && panels[panel + 1].ep !== p.ep) { setListening(false); return; }
-        if (next) next.scrollIntoView({ behavior: "smooth" });
+        // With the page hidden (picture-in-picture over another app or tab) the page doesn't scroll or watch what's in view, so the
+        // next panel is set straight away and the scroll jumps there.
+        if (next && document.hidden) { next.scrollIntoView(); setCurrent(panel + 1); }
+        else if (next) next.scrollIntoView({ behavior: "smooth" });
         // Auto unlock on: carry on to the lock, which opens the next episode, and keep listening there.
         else if (autoRef.current && scroller.current?.querySelector("[data-locked]")) scroller.current.querySelector("[data-locked]")!.scrollIntoView({ behavior: "smooth" });
         else setListening(false);
@@ -214,8 +219,23 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening, current, adFor, w, panelKey]);
   useEffect(() => () => audio.current?.stop(), []);
+  // Picture-in-picture (Adams, 18 Dec 2026: "enable picture-in-picture also on ... NotesDrama"): the panel in view, its picture and the line
+  // being said, drawn into a small window that stays on top of other apps and tabs while the voices carry on. Its play and pause
+  // buttons turn the voices on and off. A panel that is a video shows its picture and a line saying it plays in NotesDrama.
+  const shellBox = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(shellBox);
+  const pics = useRef(new Map<string, HTMLImageElement | null>());
+  const pipNow = useRef<{ img?: string; top: string; who: string; text: string; told: boolean }>({ top: "", who: "", text: "", told: true });
+  const listenRef = useRef(listening); listenRef.current = listening;
+  const listenFn = useRef<(on: boolean) => void>(() => undefined);
+  const pip = useCanvasPip((ctx, cw, ch) => drawPipPanel(ctx, cw, ch, pipNow.current, pics.current), {
+    width: 360, height: 640, fps: 4,
+    onOpen: () => { if (!listenRef.current) listenFn.current(true); },
+    onPlay: () => listenFn.current(true), onPause: () => listenFn.current(false),
+  });
+  const pipOn = useRef(false); pipOn.current = pip.on;
   useEffect(() => {
-    const off = () => { if (document.hidden) setListening(false); };
+    const off = () => { if (document.hidden && !pipOn.current) setListening(false); };
     document.addEventListener("visibilitychange", off);
     return () => document.removeEventListener("visibilitychange", off);
   }, []);
@@ -236,6 +256,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     } else audio.current?.stop();
     setListening(on);
   };
+  listenFn.current = (on) => { if (on) writePref(false); listen(on); };
   // Sound starts by itself where the browser allows it: a viewer who tapped their way here (the feed, a link inside NotesApp) has
   // already touched the page, so most phones play at once. Where the phone still holds sound back (a fresh tab, a link from another
   // app, iPhones), the first tap anywhere on the drama starts it, and a "Tap to listen" button says so. A swipe alone doesn't count:
@@ -298,6 +319,18 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const { series, access, parts, mine } = w;
   const seasons = w.seasons ?? [];
   const listenTotal = (w.listen ?? []).reduce((n, x) => n + x, 0); // every episode, locked ones too (worked out on the server)
+  // What the picture-in-picture window shows now (drawn a few times a second from this).
+  {
+    const p = panels[current];
+    const ep = p ? series.episodes[p.ep] : null;
+    const sc = p?.kind === "scene" && ep ? ep.scenes[p.sc!] : null;
+    const line = sc ? sc.lines[listening && said?.panel === current && said.line !== null ? said.line : 0] : undefined;
+    const top = p && ep ? `NotesDrama · Ep ${p.ep + 1}${ep.title ? ` · ${ep.title}` : ""}` : `NotesDrama · ${series.title}`;
+    pipNow.current = !p || !ep ? { img: series.cover, top, who: "", text: series.title, told: true }
+      : p.kind === "hook" ? { img: ep.cover || series.cover, top, who: "", text: ep.hook ?? "", told: true }
+      : p.kind === "video" || sc?.video ? { img: ep.cover || series.cover, top, who: "", text: "This part is a video. Watch it in NotesDrama.", told: true }
+      : { img: sc?.image || ep.cover || series.cover, top, who: line && line.who && line.who !== "Narrator" ? line.who : "", text: line?.text ?? sc?.action ?? sc?.setting ?? "", told: !line?.who || line.who === "Narrator" };
+  }
   const seasonNo = series.seasonOf ? series.season ?? 1 : 1;
   const nextSeason = seasons.find((x) => x.season > seasonNo);
   const speakers = new Set(series.characters.map((c) => c.name));
@@ -323,7 +356,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "unlock", id, ...body })) }); } catch (e) { setError((e as Error).message); }
   };
   return (
-    <Shell>
+    <Shell box={shellBox}>
       <div ref={scroller} className="h-[100dvh] snap-y snap-mandatory overflow-y-auto">
         <section data-away="cover" className="relative flex h-full snap-start flex-col justify-end gap-4 overflow-hidden p-6">
           {/* The poster shown whole (it may carry its own title), over a blurred copy of itself; the details sit under it. */}
@@ -414,7 +447,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                   </div>}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""} · {j + 1}/{ep.scenes.length}</p>
-              <div className={`relative space-y-2 p-5 pb-8 ${sc.video ? "pointer-events-none" : ""}`}>
+              {/* The lines keep 12% off each side (Adams, 18 Dec 2026: "subtitles should not run screen to screen"). */}
+              <div className={`relative space-y-2 px-[12%] pb-8 pt-5 ${sc.video ? "pointer-events-none" : ""}`}>
                 {sc.setting && <p className="text-xs uppercase tracking-wider text-[#d8b45a]">{sc.setting}</p>}
                 {sc.action && <p className="text-sm italic text-white/75">{sc.action}</p>}
                 {!(listening && !captions) && sc.lines.map((l, n) => {
@@ -487,9 +521,12 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
           } />
       )}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
+        {/* Picture-in-picture and full screen: here on a tablet or computer, and in the ⋮ menu everywhere. */}
+        <ModeButtons pip={pip} full={full} className="hidden sm:flex" tone="bg-black/60 hover:bg-black/75" />
         <button type="button" onClick={() => openSheet("episodes")} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
         <button type="button" onClick={() => { setSheet(false); setMoreOpen(true); }} aria-label="More: speed, captions, share, report" data-more-button className="grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg font-bold leading-none text-white">⋮</button>
       </div>
+      {pip.error && <p role="status" className="absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-xs text-white">{pip.error}</p>}
       {soundWait && !listening && adFor === null && (
         <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
       )}
@@ -516,7 +553,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         onSpeed={(v) => { setSpeed(v); if (audio.current) audio.current.speed = v; writeSetting(PREF_KEYS.speed, String(v)); }}
         onCaptions={(v) => { setCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); }}
         onAutoplay={(v) => { setAutoplay(v); autoplayRef.current = v; writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }}
-        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} />}
+        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} pip={pip} full={full} />}
     </Shell>
   );
 }
@@ -600,10 +637,10 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
 }
 
 // Full screen, over the site's header and tab bar, like Shorts; × goes back to the feed.
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, box }: { children: React.ReactNode; box?: React.RefObject<HTMLDivElement> }) {
   const href = useDramaHref();
   return (
-  <div className="fixed inset-0 z-[100] bg-black">
+  <div ref={box} className="fixed inset-0 z-[100] bg-black">
     <div className="relative mx-auto h-full max-w-md">
       {children}
       {/* The NotesDrama mark, see-through, in the middle of every panel and over videos (owner, 14 Dec 2026). It never takes a tap. */}
@@ -837,9 +874,10 @@ function MoreLike({ series }: { series: DramaSeries }) {
 // The ⋮ menu (Adams, 17 Dec 2026: sample looks): reading speed, captions while listening, playing on into the next episode, the series'
 // details, sharing the episode in view, and reporting a problem with it to the NotesApp team (it reaches the same review queue as any
 // report of a member, with the series and episode attached).
-function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose }: {
+function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full }: {
   series: DramaSeries; ep: number | null; mine: boolean; user: ReturnType<typeof useAuthUser>; speed: number; captions: boolean; autoplay: boolean;
   onSpeed: (v: number) => void; onCaptions: (v: boolean) => void; onAutoplay: (v: boolean) => void; onDetails: () => void; onClose: () => void;
+  pip: ModeState & { prepare: () => void }; full: ModeState;
 }) {
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState<ReportReason | "">("");
@@ -883,6 +921,10 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
               {SPEEDS.map((v) => <button key={v} type="button" aria-pressed={speed === v} onClick={() => onSpeed(v)} className={`rounded-full px-3 py-1 text-xs font-semibold ${speed === v ? "bg-[#d8b45a] text-black" : "border border-white/20 text-white/75"}`}>{speedLabel(v)}</button>)}
             </div>
           </div>
+          {pip.supported && <button type="button" onPointerDown={pip.prepare} onClick={() => { pip.toggle(); onClose(); }} data-pip-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span className="flex items-center gap-2"><PipIcon on={pip.on} />{pip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="text-xs text-white/45">{pip.on ? "" : "keeps playing over other apps"}</span></button>}
+          {full.supported && <button type="button" onClick={() => { full.toggle(); onClose(); }} data-fullscreen-button className="flex w-full items-center gap-2 py-3 text-left text-sm text-white">
+            <FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</button>}
           <Switch label="Captions while listening" on={captions} set={onCaptions} />
           <Switch label="Play the next episode" on={autoplay} set={onAutoplay} />
           <button type="button" onClick={onDetails} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Details and synopsis<span aria-hidden className="text-white/40">›</span></button>
@@ -915,4 +957,66 @@ function Switch({ label, on, set }: { label: string; on: boolean; set: (v: boole
       <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#d8b45a]" : "bg-white/20"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[1.375rem]" : "left-0.5"}`} /></span>
     </button>
   );
+}
+
+// One frame of the picture-in-picture window: the panel's picture filling it (or the house red), the episode at the top, and the line
+// being said at the bottom, 12% in from each side like the lines on the page. Pictures are loaded once each, as shareable images;
+// one that can't be (its server doesn't allow it) is left out and the house red shows instead.
+type PipFrame = { img?: string; top: string; who: string; text: string; told: boolean };
+function drawPipPanel(ctx: CanvasRenderingContext2D, cw: number, ch: number, f: PipFrame, pics: Map<string, HTMLImageElement | null>) {
+  ctx.fillStyle = "#0b0505";
+  ctx.fillRect(0, 0, cw, ch);
+  let img: HTMLImageElement | null = null;
+  if (f.img) {
+    if (!pics.has(f.img)) {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onerror = () => pics.set(f.img!, null);
+      im.src = f.img;
+      pics.set(f.img, im);
+    }
+    const im = pics.get(f.img);
+    if (im && im.complete && im.naturalWidth > 0) img = im;
+  }
+  if (img) {
+    const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+    const iw = img.naturalWidth * scale, ih = img.naturalHeight * scale;
+    ctx.drawImage(img, (cw - iw) / 2, (ch - ih) / 2, iw, ih);
+  } else {
+    const g = ctx.createRadialGradient(cw / 2, ch * 0.3, 10, cw / 2, ch * 0.3, ch * 0.7);
+    g.addColorStop(0, "#5a1010"); g.addColorStop(1, "#0b0505");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, ch);
+  shade.addColorStop(0, "rgba(0,0,0,0.55)"); shade.addColorStop(0.25, "rgba(0,0,0,0.1)"); shade.addColorStop(0.55, "rgba(0,0,0,0.25)"); shade.addColorStop(1, "rgba(0,0,0,0.92)");
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, cw, ch);
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#d8b45a";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.fillText(wrapText(f.top, cw - 32, (t) => ctx.measureText(t).width, 1)[0] ?? "", 16, 16);
+  const box = captionBox(cw);
+  const size = 20;
+  ctx.font = `${f.told ? "italic " : ""}500 ${size}px system-ui, sans-serif`;
+  const said = f.who ? `${f.who}: ${f.text}` : f.text;
+  const lines = wrapText(said, box.width, (t) => ctx.measureText(t).width, 6);
+  const lh = size * 1.3;
+  let y = ch - 40 - lines.length * lh;
+  ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 6;
+  lines.forEach((l, n) => {
+    let x = box.left;
+    if (n === 0 && f.who && l.startsWith(`${f.who}:`)) {
+      ctx.fillStyle = "#e2463f";
+      ctx.font = `700 ${size}px system-ui, sans-serif`;
+      ctx.fillText(`${f.who}:`, x, y);
+      x += ctx.measureText(`${f.who}: `).width;
+      ctx.font = `500 ${size}px system-ui, sans-serif`;
+      ctx.fillStyle = "#fff";
+      ctx.fillText(l.slice(f.who.length + 1).trimStart(), x, y);
+    } else {
+      ctx.fillStyle = f.told ? "rgba(255,255,255,0.85)" : "#fff";
+      ctx.fillText(l, x, y);
+    }
+    y += lh;
+  });
+  ctx.shadowBlur = 0;
 }
