@@ -2,12 +2,15 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { SEASONAL } from "@/lib/brand-marks";
 import { BRANDS } from "@/lib/brands";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { directory } from "@/lib/partner-network-server";
+import { DIRECTORY_PATH, TRACK, partnerPath, type PublicPartner } from "@/lib/partner-network";
 import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import BrandPackDownload from "@/components/BrandPackDownload";
 import { BRAND_FAQ, BRAND_GENERAL, BRAND_INTRO, BRAND_LEGAL, BRAND_PACK, BRAND_PROHIBITED } from "@/lib/brand-guidelines";
 
-const SECTIONS = [["introduction", "Introduction"], ["marks", "Marks"], ["brands", "Our brands"], ["guidelines", "General guidelines"], ["logo-pack", "Logo pack"], ["prohibited", "Prohibited uses"], ["faq", "FAQ"], ["legal", "Legal"]] as const;
+const SECTIONS = [["introduction", "Introduction"], ["marks", "Marks"], ["brands", "Our brands"], ["guidelines", "General guidelines"], ["partners", "Partners"], ["logo-pack", "Logo pack"], ["prohibited", "Prohibited uses"], ["faq", "FAQ"], ["legal", "Legal"]] as const;
 
 export const metadata: Metadata = {
   title: "Brand",
@@ -16,7 +19,13 @@ export const metadata: Metadata = {
 };
 
 
-export default function BrandPage() {
+export const revalidate = 3600; // the partner list below changes rarely; an hour, like /partners
+
+export default async function BrandPage() {
+  // Channel partners listed under "Get NotesApp through" (Adams, 18 Dec 2026: "listing under Get NotesApp through should reflect on brand
+  // use guidelines"): the only outsiders who may put our mark beside theirs, so the guidelines name them.
+  let channel: PublicPartner[] = [];
+  try { channel = (await directory(getAdminDb())).filter((p) => p.track === "channel"); } catch { /* none shown until the database answers */ }
   return (
     <>
       <PageHero eyebrow="Company / Brand" title={<>The #NotesApp mark</>}>
@@ -187,6 +196,23 @@ export default function BrandPage() {
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {BRAND_GENERAL.map((g) => <div key={g.t} className="card p-5"><p className="font-ui text-sm font-bold text-ink">{g.t}</p><p className="mt-1 text-sm text-slate">{g.d}</p></div>)}
         </div>
+      </section>
+
+      {/* Partners who may use the brand: the channel partners listed under Get NotesApp through (lib/partner-network.ts) */}
+      <section id="partners" className="mt-14 scroll-mt-24">
+        <p className="eyebrow">{TRACK.channel.directory}</p>
+        <p className="mt-3 max-w-3xl text-sm text-slate">These partners may say &ldquo;Get NotesApp through&rdquo; their name and show our mark beside theirs, on offers agreed with the partnerships team and as these guidelines say. If a company isn&apos;t on this list, it isn&apos;t a NotesApp channel partner.</p>
+        {channel.length ? (
+          <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {channel.map((p) => (
+              <li key={p.id}><Link href={partnerPath(p.id)} className="card flex h-full flex-col p-4 hover:border-crimson">
+                <span className="font-ui text-sm font-semibold text-ink">{p.name}</span>
+                <span className="mt-1 text-xs text-slate">{p.countries}</span>
+              </Link></li>
+            ))}
+          </ul>
+        ) : <p className="mt-4 text-sm text-slate">No channel partners are listed yet.</p>}
+        <p className="mt-3 text-sm"><Link href={`${DIRECTORY_PATH}?track=channel`} className="text-crimson underline">See them in the partner directory</Link></p>
       </section>
 
       {/* Logo pack */}
