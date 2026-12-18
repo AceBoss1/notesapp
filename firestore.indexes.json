@@ -1384,6 +1384,18 @@
       "indexes": []
     },
     {
+      "collectionGroup": "viewOnce",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "dramaUnlocks",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "mediaComments",
       "fieldPath": "uid",
       "indexes": [

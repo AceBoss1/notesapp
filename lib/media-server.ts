@@ -22,6 +22,7 @@ import { mentionedUsernames } from "./mentions-server";
 import { isPictureUrl } from "./profile-pictures";
 import { listPinnedMoments, type MomentDeps, type MomentView } from "./moments-server";
 import { replaysFor } from "./media-replays";
+import { firstViewToday } from "./view-once-server";
 import {
   DOWNLOAD_GIVE_UP_MS, NOT_MARKED_YET, VIDEO_DL_NOT_SET_UP, VIDEO_DL_PREPARING, downloadView, shapeOf, videoDownloadName, withFilename,
   type VideoDownload, type WatermarkSettings,
@@ -511,8 +512,18 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
 }
 
 // Counts each signed-in member once; the owner's own views don't count. (M2's feed adds watch time and completion.)
-export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date()): Promise<void> {
-  if (!viewer) return;
+// A signed-out visitor's view (Adams, 18 Dec 2026: their views count on ClockIt-Na) needs `visitor` (lib/guest-viewers-server.ts
+// viewVisitor): it counts once a day for them, on a post anyone may see. It isn't a song play (members' first views are).
+export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date(), visitor?: string): Promise<void> {
+  if (!viewer) {
+    if (!visitor || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
+    const g = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
+    if (!g) return;
+    const ownerDoc = (await db.doc(`users/${g.ownerUid}`).get()).data();
+    if (!mediaVisible({ owner: ownerDoc, audience: g.audience, status: g.status, rel: await relationOf(db, null, { uid: g.ownerUid, username: g.ownerUsername }) })) return;
+    if (await firstViewToday(db, "media", id, visitor, now)) await db.doc(`mediaPosts/${id}`).update({ viewCount: FieldValue.increment(1) });
+    return;
+  }
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
   if (!p || p.ownerUid === viewer.uid) return;
   const owner = { uid: p.ownerUid, username: p.ownerUsername };

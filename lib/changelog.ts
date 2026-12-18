@@ -11,13 +11,23 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.254.0",
+    version: "v0.255.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
       { kind: "added", text: "Caption settings, like your phone's: a preview, Show captions, caption size (Small to Very large) and style (white on black, black on white, yellow on black, yellow on blue, or no box), and more options for the font, the box behind the words and where captions sit." },
       { kind: "added", text: "Find them in Profile → Account → Captions, NotesDrama's ⋮ menu and Me, and the Aa button on a moment with captions. Your choice is saved on your account and follows you to every device." },
       { kind: "changed", text: "NotesCube videos open with their captions on when you've turned Show captions on." },
+    ],
+  },
+  {
+    version: "v0.254.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "NotesDrama: you can unlock episodes with short ads without an account. Your unlocks stay on your device, and paying to unlock still needs you to sign in." },
+      { kind: "changed", text: "ClockIt-Na: views from people who aren't signed in now count, once a day each, on videos anyone can see." },
+      { kind: "changed", text: "NotesDrama: a series' views count once a day for each viewer, so reloading the page no longer adds views. Crawlers and link previews never count, on ClockIt-Na and NotesDrama alike." },
     ],
   },
   {

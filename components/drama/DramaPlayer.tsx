@@ -616,6 +616,10 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, on
             : <p className="text-[11px] text-white/40">Paying to unlock opens soon.</p>}
         </div>
       )}
+      {/* Signed out (Adams, 18 Dec 2026): the ads work without an account; paying needs one. */}
+      {!signedIn && paidLive && part && part.priceKobo > 0 && (a.state === "ads" || a.state === "wait") && (
+        <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? href("/drama") : window.location.pathname)}`} className="mt-6 text-sm text-white/70 underline">Sign in to unlock it now with NotesApp Credit</Link>
+      )}
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
     </section>
   );
@@ -801,7 +805,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
               {a.state === "season" && <Link href={href(`/drama/${a.seasonId}`)} className="rounded-full bg-[#d8b45a] px-4 py-1.5 text-sm font-semibold text-black">▶ Season {a.season}</Link>}
               {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && <button type="button" onClick={() => onPay({ episode: pick }, `episode ${pick + 1}`, episodeKobo)} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">Unlock now · {naira(episodeKobo)}</button>}
               {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && parts[a.part]?.episodes.length > 1 && <button type="button" onClick={() => onPay({ part: a.part }, `all of part ${a.part + 1}`, parts[a.part].priceKobo)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Part {a.part + 1} · {naira(parts[a.part].priceKobo)}</button>}
-              {!signedIn && a.state !== "season" && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">Sign in</a>}
+              {!signedIn && (a.state === "signin" || (w.paidLive && (a.state === "ads" || a.state === "wait"))) && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">{a.state === "signin" ? "Sign in" : "Sign in to pay"}</a>}
             </div>
           </div>
         )}
