@@ -136,7 +136,7 @@ export async function sendGroupMessage(
     if (!fresh || !(fresh.participants as string[]).includes(fromUid)) throw new MessageError(404, "That group wasn't found.");
     if (fresh.sendLocked === true && !((fresh.adminUids as string[] | undefined) ?? []).includes(fromUid)) throw new MessageError(403, "Only group admins can send messages in this group right now.");
     for (const u of fresh.participants as string[]) if (u !== fromUid && ((fresh.unread?.[u] as number | undefined) ?? 0) === 0) wasQuiet.push(u);
-    t.set(ref.collection("messages").doc(messageId), { from: fromUid, text, createdAt, ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.forwarded ? { forwarded: true } : {}) });
+    t.set(ref.collection("messages").doc(messageId), { from: fromUid, text, createdAt, ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(input.scheduledCall ? { scheduledCall: input.scheduledCall } : {}) });
     const patch: Record<string, unknown> = { lastMessage: { from: fromUid, fromName: me.displayName, text: preview, at: createdAt }, lastMessageAt: createdAt, [`unread.${fromUid}`]: 0 };
     for (const u of others) patch[`unread.${u}`] = FieldValue.increment(1);
     t.update(ref, patch);
