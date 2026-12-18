@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { resolveAuthorUsername } from "./journals-directory";
 import { MAX_NOTE_TAGS, matchTopic, parseTags, topicLabel, topicsOf } from "./topics";
+import { planBylineRepair, type BylineNote, type BylineProfile } from "./journal-byline";
 
 // The one-off fixes for older journals, run from Admin → Maintenance (app/(main)/admin/maintenance) or from the command line
 // (scripts/backfill-author-uids.ts, scripts/backfill-topics.ts). Both only fill what's missing and are safe to re-run; a dry run
@@ -77,7 +78,25 @@ export function firestoreLookups(db: Firestore): Lookups {
   };
 }
 
-export const BACKFILLS = ["author-uids", "topics"] as const;
+// Each journal's writer as their profile is now, for the bylines job. lib/users (roleLabelFor) loads the browser's Firebase, so
+// it's imported only when the job runs.
+export function bylineProfiles(db: Firestore): (uid: string) => Promise<BylineProfile | null> {
+  const cache = new Map<string, BylineProfile | null>();
+  return async (uid) => {
+    if (!cache.has(uid)) {
+      const u = (await db.doc(`users/${uid}`).get()).data();
+      const { roleLabelFor } = await import("./users");
+      cache.set(uid, u ? {
+        username: String(u.username ?? ""), displayName: String(u.displayName ?? ""), avatar: String(u.avatar ?? ""),
+        roleLabel: roleLabelFor({ username: String(u.username ?? ""), role: u.role ?? "reader", accountTier: u.accountTier ?? "standard" } as never),
+        organisation: u.accountKind === "organisation",
+      } : null);
+    }
+    return cache.get(uid)!;
+  };
+}
+
+export const BACKFILLS = ["author-uids", "topics", "bylines"] as const;
 export type Backfill = (typeof BACKFILLS)[number];
 export const isBackfill = (j: unknown): j is Backfill => typeof j === "string" && (BACKFILLS as readonly string[]).includes(j);
 
@@ -106,6 +125,7 @@ const PER_BATCH = 200; // each change is two writes (the journal and its before-
 export async function runBackfill(db: Firestore, job: Backfill, apply: boolean, opts: { planHash?: string; by?: RunBy; backupConfirmed?: boolean } = {}): Promise<BackfillResult> {
   const notes = await db.collection("notes").get();
   const lookups = job === "author-uids" ? firestoreLookups(db) : null;
+  const profiles = job === "bylines" ? bylineProfiles(db) : null;
   const changes: Change[] = [];
   const flags: Flag[] = [];
   const current = new Map<string, Record<string, unknown>>();
@@ -114,7 +134,11 @@ export async function runBackfill(db: Firestore, job: Backfill, apply: boolean, 
     const full = String(n.title ?? "");
     const title = (full.length > 80 ? `${full.slice(0, 79)}…` : full) || "(untitled)";
     const slug = String(n.slug ?? "");
-    if (lookups) {
+    if (profiles) {
+      const { set, unsure } = await planBylineRepair(n as BylineNote, profiles);
+      if (Object.keys(set).length) changes.push({ id: d.id, slug, title, set });
+      for (const note of unsure) flags.push({ id: d.id, slug, title, note });
+    } else if (lookups) {
       const { set, unsure } = await planBackfill(n, lookups);
       if (Object.keys(set).length) changes.push({ id: d.id, slug, title, set });
       for (const note of unsure) flags.push({ id: d.id, slug, title, note });
