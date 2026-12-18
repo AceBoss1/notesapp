@@ -38,6 +38,7 @@ export default async function PartnerPage({ params }: { params: { slug: string }
           </div>
           <p className="mt-2 text-sm text-slate">{t.emoji} {t.label} · {p.countries}{p.members ? ` · ${p.members} member${p.members === 1 ? "" : "s"} on #NotesApp` : ""}</p>
           <p className="mt-5 whitespace-pre-wrap text-ink">{p.blurb}</p>
+          {p.track === "channel" && <p className="mt-4 rounded-xl border border-rule bg-paper px-4 py-3 text-sm text-slate">{p.name} is listed under Get NotesApp through, so it may show the NotesApp mark beside its own as the <Link href="/brand#partners" className="text-crimson underline">brand guidelines</Link> say.</p>}
           <p className="mt-5 flex flex-wrap gap-4 text-sm">
             <Link href={`/u/${p.username}`} className="font-semibold text-crimson underline">@{p.username} on #NotesApp</Link>
             {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-crimson underline">Website ↗</a>}
