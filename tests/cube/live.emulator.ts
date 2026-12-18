@@ -38,7 +38,7 @@ async function main() {
   assert.equal(ra.profile.linkedin, undefined, "LinkedIn isn't connected, so the live doesn't go there");
   assert.equal(!!ra.recording, false, "and nothing forces a recording");
 
-  // A plain public live (not sent to NotesCube) shows too since v0.250.0, after the ones sent to NotesCube.
+  // A plain public live (not sent to NotesCube) shows too since v0.252.0, after the ones sent to NotesCube.
   const b = await startProfileLive(db, "kemi", { title: "Only on NotesApp" }, new Date(), undefined, tell);
   resetCubeLiveCache();
   const lives = await cubeLiveNow(db);

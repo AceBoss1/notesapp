@@ -3,7 +3,7 @@ import type { RoomDoc } from "./rooms";
 import { endRoom } from "./rooms-server";
 import { CommunityError } from "./community-server";
 
-// Trust & safety for lives (v0.250.0, when going live opened to every member; owner, 18 Dec 2026): Admin → Content → Notes Live lists the
+// Trust & safety for lives (v0.252.0, when going live opened to every member; owner, 18 Dec 2026): Admin → Content → Notes Live lists the
 // profile lives on now, can end one, and can stop a member from going live (and take that back). Viewers report a live from the player
 // (a "person" report on the host, lib/reports-server.ts), which lands in Admin → Reports as before.
 // liveBlocks/{uid} { at, byUid, note }: who can't go live (lib/profile-lives-server.ts goLiveCheck reads it). liveSafetyLog: every end,

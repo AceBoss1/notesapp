@@ -35,7 +35,10 @@ export default function DevicesPage() {
 
         <section id="notesphone" aria-labelledby="notesphone-title" className="scroll-mt-24 space-y-10">
           <div>
-            <p className="eyebrow">NotesPhone</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Image src="/images/brand/notesphone-lockup.png" alt="NotesPhone" width={1167} height={260} className="h-12 w-auto sm:h-14" />
+              <Link href="/brand/notesphone" className="font-ui text-xs font-semibold text-crimson underline">Logo page</Link>
+            </div>
             <h2 id="notesphone-title" className="mt-2 font-display text-4xl text-ink">A phone with #NotesApp built in</h2>
             <p className="mt-2 max-w-2xl text-slate">Your journal, calls, Market, Academy, Jobs and Nana from the moment you switch it on. {PARTNER_NAMED ? "Made with our partner Egoras, on CubeOS." : "Made with a phone maker we're partnering with."} The factory makes each phone in batches of {MOQ}: we place the order once {MOQ} people have reserved it.</p>
           </div>

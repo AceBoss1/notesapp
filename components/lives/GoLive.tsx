@@ -13,7 +13,7 @@ type Mine = { id: string; title: string; status: string; startsAt: string };
 
 // Go live (/lives/start): the ways to go live on #NotesApp today, in one place. A paid live (tickets, /lives/new, and the ones already
 // scheduled), or a room in a community you can host in (owner, admin or moderator: opens its Start a room form), and the free live from
-// your profile (GoLiveNow), open to every member since v0.250.0 (owner, 18 Dec 2026). ?to=cube (NotesCube) or ?from=clockit (ClockIt-Na)
+// your profile (GoLiveNow), open to every member since v0.252.0 (owner, 18 Dec 2026). ?to=cube (NotesCube) or ?from=clockit (ClockIt-Na)
 // say where they came from.
 export default function GoLive() {
   const [user, setUser] = useState<User | null | undefined>(undefined);

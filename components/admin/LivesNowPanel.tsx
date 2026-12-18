@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import type { AdminLiveRow, LiveBlockRow } from "@/lib/live-safety-server";
 
-// Admin → Content → Notes Live → Lives on now (v0.250.0, lib/live-safety-server.ts): every profile live on right now (any audience), with
+// Admin → Content → Notes Live → Lives on now (v0.252.0, lib/live-safety-server.ts): every profile live on right now (any audience), with
 // End live, and the members stopped from going live, with a box to add one and Allow again. Trust & safety and Product.
 // Reports on a live (a host reported from the player) are in Admin → Reports, as before.
 const ago = (iso: string) => {

@@ -24,7 +24,7 @@ import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
-// Under the tabs, who is live now (components/clockit/ClockitLive.tsx, v0.250.0).
+// Under the tabs, who is live now (components/clockit/ClockitLive.tsx, v0.252.0).
 // Sound starts off (browsers only play sound after a tap); one tap on 🔇 turns it on for the rest of the feed.
 type Props = { feed: Feed; username?: string | null; start?: string | null; days?: number };
 const TABS: Feed[] = ["foryou", "following", "trending"];
