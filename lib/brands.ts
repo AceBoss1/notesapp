@@ -136,7 +136,7 @@ export const BRANDS: Brand[] = [
     ],
     colours: [{ name: "Silver", hex: "#C9CBCF" }, { name: "Phone silver", hex: "#8A8D93" }, { name: "Crimson", hex: "#7A0328" }, { name: "White", hex: "#FFFFFF" }],
     emoji: { code: ":x-notesphone:", label: "NotesPhone", src: "/images/emoji/brands/notesphone.png" },
-    notes: ["Notes is always crimson and Phone always silver; don't write the whole name in one colour.", "The silver monogram is for NotesPhone only."],
+    notes: ["Notes is crimson and Phone silver; don't write the whole name in one colour.", "On a dark background, such as the phone's own screen, Notes is white and Phone stays silver.", "The silver monogram is for NotesPhone only.", "The devices page and the drawn phone on it use these marks."],
   },
   {
     slug: "anya", name: "Anya", kind: "Smart glasses", tagline: "Anya Display, Anya Nana and Anya Audio.",
