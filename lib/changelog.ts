@@ -11,13 +11,24 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.253.0",
+    version: "v0.254.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
       { kind: "added", text: "NotesDrama: you can unlock episodes with short ads without an account. Your unlocks stay on your device, and paying to unlock still needs you to sign in." },
       { kind: "changed", text: "ClockIt-Na: views from people who aren't signed in now count, once a day each, on videos anyone can see." },
       { kind: "changed", text: "NotesDrama: a series' views count once a day for each viewer, so reloading the page no longer adds views. Crawlers and link previews never count, on ClockIt-Na and NotesDrama alike." },
+    ],
+  },
+  {
+    version: "v0.253.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Picture-in-picture on video calls, group video calls, Notes Live, ClockIt-Na and NotesDrama: keep watching in a small window over other apps and tabs. On ClockIt-Na and NotesDrama it's in the ⋯ menu." },
+      { kind: "added", text: "Full screen, and Exit full screen, on calls, Notes Live, ClockIt-Na and NotesDrama." },
+      { kind: "added", text: "Our own video player gets a picture-in-picture button too (P on a keyboard)." },
+      { kind: "changed", text: "Captions and the lines in NotesDrama keep 12% off each side of the screen instead of running edge to edge." },
     ],
   },
   {

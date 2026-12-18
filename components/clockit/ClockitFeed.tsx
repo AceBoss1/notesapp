@@ -20,6 +20,7 @@ import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterest
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
+import { FullIcon, PipIcon, useFullscreen, useStreamPip, type ModeState } from "@/components/video/ScreenModes";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -94,9 +95,14 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
   const drop = (id: string) => setItems((cur) => cur.filter((x) => x.post.id !== id));
   const close = () => (window.history.length > 1 ? router.back() : router.push("/explore"));
 
+  // Full screen (Adams, 18 Dec 2026): the whole feed, so swiping, the rail and the menus all still work. In the top bar on a computer
+  // and a tablet, and in each video's ⋯ menu everywhere.
+  const root = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(root);
+
   const title = feed === "creator" && owner ? `@${owner.username}` : `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
   return (
-    <div className="fixed inset-0 z-[90] flex justify-center bg-black text-white" data-clockit>
+    <div ref={root} className="fixed inset-0 z-[90] flex justify-center bg-black text-white" data-clockit>
       <div className="relative h-full w-full max-w-[520px]">
         {/* The top bar: close, the tabs (or the creator's name), sound and create. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -112,6 +118,8 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
                 ))}
               </nav>
             )}
+            {full.supported && <button type="button" onClick={full.toggle} aria-pressed={full.on} aria-label={full.on ? "Exit full screen" : "Full screen"} title={full.on ? "Exit full screen" : "Full screen"}
+              className="hidden h-9 w-9 place-items-center rounded-full bg-white/15 backdrop-blur hover:bg-white/25 sm:grid" data-fullscreen-button><FullIcon on={full.on} /></button>}
             <button type="button" onClick={() => setPref({ sound: !prefs.sound })} aria-pressed={prefs.sound} aria-label={prefs.sound ? "Turn sound off" : "Turn sound on"}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/15 backdrop-blur hover:bg-white/25">{prefs.sound ? "🔊" : "🔇"}</button>
             <Link href={CLOCKIT_CREATE_PATH} aria-label="Make a ClockIt" className="grid h-9 w-9 place-items-center rounded-full bg-crimson font-ui text-xl font-bold hover:bg-crimson-bright">+</Link>
@@ -140,7 +148,7 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
                 <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
                   saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
                   onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
-                  autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} />
+                  autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full} />
               )} />
           )}
       </div>
@@ -156,9 +164,10 @@ type SlideProps = {
   item: ClockitItem; active: boolean; paused: boolean; muted: boolean; signedIn: boolean; uid: string | null;
   saved: boolean; onSaved: (on: boolean) => void;
   onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
+  full: ModeState;
 };
 
-function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound }: SlideProps) {
+function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full }: SlideProps) {
   const { post, owner } = item;
   const [mine, setMine] = useState<string | null>(null);
   const [likes, setLikes] = useState(post.reactionsCount);
@@ -204,10 +213,21 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
 
   const video = post.video!;
+  // Picture-in-picture (Adams, 18 Dec 2026: "NotesCube already has it"): the video carries on in a small window over other apps and tabs,
+  // from where it was, and the feed waits; when the window closes the feed carries on from where the small window got to.
+  const control = useRef<{ time: () => number; seek: (sec: number) => void } | null>(null);
+  const spip = useStreamPip({ player: video.player, poster: video.poster, onDone: (at) => { if (at && at > 0) control.current?.seek(at); } });
+  useEffect(() => { if (menu && active) spip.prepare(); }, [menu, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!active && spip.on) spip.close(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startPip = async () => {
+    setMenu(false);
+    if (spip.on) { spip.close(); return; }
+    if (!(await spip.open(control.current?.time() ?? 0, muted))) setNote("Picture-in-picture didn't start. Try again in a moment.");
+  };
   return (
     <>
-      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments}
-        onEnded={onEnded} onStarted={started} />
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || spip.on}
+        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} />
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
       {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
       {/* Tap anywhere on the video to pause or play. */}
@@ -273,6 +293,8 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
             {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
+            {spip.supported && <MenuRow onClick={() => void startPip()}><span className="inline-flex items-center gap-2"><PipIcon on={spip.on} />{spip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="block text-xs font-normal text-slate">Keep watching in a small window while you use other apps.</span></MenuRow>}
+            {full.supported && <MenuRow onClick={() => { full.toggle(); setMenu(false); }}><span className="inline-flex items-center gap-2"><FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</span></MenuRow>}
             <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
             <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>

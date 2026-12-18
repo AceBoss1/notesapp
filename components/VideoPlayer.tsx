@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmtBytes, fmtDuration } from "@/lib/video-rules";
+import { PipIcon, useVideoPip } from "@/components/video/ScreenModes";
 
 // #NotesApp's own video player. Built for data-conscious viewers: nothing downloads until you press play (the poster
 // and the file size are shown up front), it remembers where you stopped, and it works with keyboard, touch and screen
-// readers. Space/K play-pause · ←/→ seek 5 s · M mute · F fullscreen.
+// readers. Space/K play-pause · ←/→ seek 5 s · M mute · F fullscreen · P picture-in-picture.
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 const RESUME_KEY = (src: string) => `na_video_pos:${src}`;
 
@@ -22,6 +23,8 @@ export default function VideoPlayer({ src, poster, duration, size, title }: { sr
   const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
+  // Picture-in-picture (Adams, 18 Dec 2026): keeps playing in a small window over other apps and tabs. Shows once the video has started.
+  const pip = useVideoPip(() => video.current, started);
 
   useEffect(() => {
     const onFs = () => setFull(document.fullscreenElement === wrap.current);
@@ -56,6 +59,7 @@ export default function VideoPlayer({ src, poster, duration, size, title }: { sr
     else if (e.key === "ArrowLeft") { e.preventDefault(); seekBy(-5); }
     else if (e.key.toLowerCase() === "m") setMuted((m) => !m);
     else if (e.key.toLowerCase() === "f") toggleFullscreen();
+    else if (e.key.toLowerCase() === "p") pip.toggle();
   }
 
   function onLoadedMetadata() {
@@ -144,6 +148,7 @@ export default function VideoPlayer({ src, poster, duration, size, title }: { sr
           />
           <button type="button" onClick={cycleSpeed} aria-label="Playback speed" className="w-10 font-mono text-[11px]">{speed}×</button>
           <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} className="w-6 text-base leading-none">{muted ? "🔇" : "🔊"}</button>
+          {pip.supported && <button type="button" onClick={pip.toggle} aria-pressed={pip.on} aria-label={pip.on ? "Leave picture-in-picture" : "Picture-in-picture"} title={pip.on ? "Leave picture-in-picture" : "Picture-in-picture"} className="grid w-6 place-items-center"><PipIcon on={pip.on} /></button>}
           <button type="button" onClick={toggleFullscreen} aria-label={full ? "Exit full screen" : "Full screen"} className="w-6 text-base leading-none">{full ? "⤡" : "⤢"}</button>
         </div>
       )}
