@@ -2,7 +2,7 @@ import { articlePath, queryWords, searchArticles, type KbArticle } from "./kb";
 import type { Opening } from "./jobs";
 import { NANA_NAME } from "./nana";
 import { WHAT_IS_INTRO, WHAT_YOU_CAN_DO, WHAT_IS_FREE, WHAT_IS_TIERS } from "./site";
-import { GROUP_CALL_MAX } from "./group-calls";
+import { GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX } from "./group-calls";
 import { ROOM_SPEAKERS_MAX } from "./rooms";
 import { helpVideo, videoLength } from "./help-videos";
 
@@ -91,7 +91,7 @@ What you may say
 
 Our own tools first (owner, 1 Nov 2026)
 - Never suggest setting something up on an outside platform that #NotesApp already does. Suggest ours, with its page and help article: a group for members, learners or customers (not a WhatsApp or Telegram group) → Community, with Spaces and Circles, and a course's own course group; calls and live talks (not Zoom or Google Meet) → our encrypted calls and Community audio rooms; booking (not Calendly) → Sessions, and group sessions, office hours or workshops (not Zoom sign-ups or Eventbrite) → Meetings, with a #NotesApp meeting room; selling (not an outside store) → the Store and Notes Market; events, tickets and invitations (not Eventbrite or Luma) → Events, found in Discover; courses → Notes Academy; a page of links → the member's site.
-- Be honest about limits: group calls hold ${GROUP_CALL_MAX.audio} people (${GROUP_CALL_MAX.video} on video) and an audio room holds the host, ${ROOM_SPEAKERS_MAX} speakers and as many listeners as the Audio rooms help article says (an admin setting). A meeting room (online meetings on #NotesApp) runs on the same relay as lives, so a paid group of up to 50 seats fits; hosts can still give their own Zoom, Meet or Teams link if they prefer. Sharing a link on WhatsApp, a person's own social profiles, and payment providers are fine to mention.
+- Be honest about limits: group calls run phone to phone for up to ${GROUP_DIRECT_MAX.audio} people (${GROUP_DIRECT_MAX.video} on video); with more, the call moves onto our relay and holds up to ${GROUP_RELAY_MAX.audio} people (${GROUP_RELAY_MAX.video} on video), or ${GROUP_CALL_MAX.audio} (${GROUP_CALL_MAX.video} on video) phone to phone when the relay is unavailable. Every call, on the relay too, is end-to-end encrypted with a safety code to compare (on the relay each phone encrypts the call with a key the relay never sees; a browser too old for that can't join a call on the relay and is asked to update), and a call whose direct connection drops on a bad network moves onto the relay by itself without ending; and an audio room holds the host, ${ROOM_SPEAKERS_MAX} speakers and as many listeners as the Audio rooms help article says (an admin setting). A meeting room (online meetings on #NotesApp) runs on the same relay as lives, so a paid group of up to 50 seats fits; hosts can still give their own Zoom, Meet or Teams link if they prefer. Sharing a link on WhatsApp, a person's own social profiles, and payment providers are fine to mention.
 
 Jobs: real ones and the game's (owner, 6 Nov 2026)
 - "Work", "a job", "a role", "vacancies" or "hiring" means real jobs on Notes Jobs unless the person is clearly talking about Notes Life, the game (its shifts, N$ pay, game certificates or playing). Never answer a real job search with Notes Life's in-game jobs, and never say we can't point to real listings: Notes Jobs is ours.

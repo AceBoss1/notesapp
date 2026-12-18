@@ -1,6 +1,8 @@
 // One-to-one audio and video calls in Messages: free, phone to phone (WebRTC), only between two people who follow each other.
 // The server sets a call up and records how it ended; the two browsers exchange the connection details through calls/{id} and connect
-// directly (or through a relay when a network blocks direct connections). Nothing of the call itself passes through or is kept by us.
+// directly (or through a relay when a network blocks direct connections). When the direct connection drops and doesn't come back within a
+// few seconds, the call moves onto our Cloudflare relay without ending (lib/ice-recovery.ts step 4), still end-to-end encrypted: each
+// phone encrypts every frame with a key the two derive from their own key pairs (lib/e2ee-keys.ts). Nothing of the call is kept by us.
 import type { IceRestartAnswer, IceRestartOffer } from "./ice-recovery";
 
 export type CallKind = "audio" | "video";
@@ -21,6 +23,9 @@ export type CallDoc = {
   // A pay-per-minute session's call (lib/ppm.ts): the session's id. Made by the server for the session's two people (no follow needed);
   // the meter is the server's, from both phones' heartbeats (lib/ppm-server.ts), never this doc's acceptedAt.
   ppm?: string;
+  // On our relay (lib/calls-server.ts callRelayStep): mode "relay" once the call moved there, when, who is sending (uid → when their tracks
+  // went up), and each person's public key for this call (end-to-end encryption on the relay). Written by the server only.
+  mode?: "direct" | "relay"; relayAt?: string; relayed?: Record<string, string>; e2ee?: Record<string, { pub: string; at: string }>;
 };
 
 export type CallLog = { kind: CallKind; outcome: CallEnd; seconds: number };

@@ -7,6 +7,9 @@ import { sendPush, type PushPayload } from "./push-server";
 import { callLogText, isCallKind, settleEnd, type CallDoc, type CallEnd, type CallKind } from "./calls";
 import { setting } from "@/lib/config";
 import { isAutoFollowed } from "./journals-directory";
+import { RelayError, relayClient, relayConfigured, type RelayClient } from "./rooms-relay-server";
+import { clearRelayRecords, relayStep, type RelayStepResult } from "./relay-steps-server";
+import { isPublicKey } from "./e2ee-keys";
 
 export type CallDeps = { push: (uid: string, p: PushPayload) => Promise<number>; bell: typeof notifyBell };
 const defaultDeps = (db: Firestore): CallDeps => ({ push: (uid, p) => sendPush(db, uid, p), bell: notifyBell });
@@ -115,6 +118,7 @@ export async function endCall(db: Firestore, uid: string, id: unknown, asked: un
   if (c.ppm) await (await import("./ppm-server")).ppmCallEnded(db, c.ppm, ref.id, now).catch((e) => console.error("ppm call end", c.ppm, e));
   if (res.c.status === "ringing") await deps.push(c.calleeUid, { title: "", body: "", url: "", kind: "call_end", callId: ref.id, ttl: 60, urgency: "high" }).catch(() => 0); // stops the ringing on their devices
   await clearCandidates(db, ref.id).catch(() => {});
+  if (c.mode === "relay") await clearRelayRecords(db, ref).catch(() => {});
   // The call line in the conversation (created if these two have never written to each other).
   const convRef = db.doc(`conversations/${c.cid}`);
   const text = `📞 ${callLogText({ kind: c.kind, outcome, seconds })}`;
@@ -154,6 +158,60 @@ export async function clearCandidates(db: Firestore, id: string) {
 }
 
 export type { CallKind };
+
+// ── Moving a dropping call onto our relay (lib/ice-recovery.ts step 4), end-to-end encrypted ──
+// POST /api/calls { action: "relay", id, op, … }, only for the two people in a call that's going (accepted):
+//   key   { pub } → { ok }      my public key for this call (lib/e2ee-keys.ts), once; both phones send theirs when the call connects
+//   move  → { mode }            the direct connection dropped and didn't come back: the call moves onto the relay (either phone may ask)
+//   push / pull / answer / close   my steps with Cloudflare (lib/relay-steps-server.ts): one session each, my own tracks up, the other's down
+// The Cloudflare token never leaves the server; each person's session is in calls/{id}/relay/{uid}, which the security rules keep
+// server-only. The move needs the relay set up and answering, and both browsers able to encrypt frames (both keys sent); otherwise the call
+// keeps trying to reconnect directly, as before. The call keeps its id, its timer and its one record.
+export type CallRelayDeps = { relay: () => RelayClient; relayOk: () => boolean };
+export async function callRelayStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date(), partial?: Partial<CallRelayDeps>): Promise<RelayStepResult & { mode?: "relay" }> {
+  const deps: CallRelayDeps = { relay: () => relayClient(), relayOk: relayConfigured, ...(partial ?? {}) };
+  const ref = db.doc(`calls/${String(id ?? "")}`);
+  const c = (await ref.get()).data() as CallDoc | undefined;
+  if (!c || (c.callerUid !== uid && c.calleeUid !== uid)) throw new MessageError(404, "That call wasn't found.");
+  if (c.status === "ringing") throw new MessageError(409, "The call hasn't been answered yet.");
+  if (c.status !== "accepted") throw new MessageError(410, "The call has ended.");
+  const other = uid === c.callerUid ? c.calleeUid : c.callerUid;
+  if (body.op === "key") {
+    if (!isPublicKey(body.pub)) throw new MessageError(400, "The key is missing.");
+    const pub = body.pub;
+    await db.runTransaction(async (t) => {
+      const cur = (await t.get(ref)).data() as CallDoc | undefined;
+      if (!cur || cur.status !== "accepted") throw new MessageError(410, "The call has ended.");
+      const had = cur.e2ee?.[uid]?.pub;
+      if (had && had !== pub) throw new MessageError(409, "Your key for this call is already set.");
+      if (!had) t.update(ref, { [`e2ee.${uid}`]: { pub, at: now.toISOString() } });
+    });
+    return { ok: true };
+  }
+  if (body.op === "move") {
+    if (c.mode === "relay") return { mode: "relay" };
+    if (!deps.relayOk()) throw new MessageError(503, "The relay isn't available.");
+    const bothKeys = (d: CallDoc) => isPublicKey(d.e2ee?.[d.callerUid]?.pub) && isPublicKey(d.e2ee?.[d.calleeUid]?.pub);
+    if (!bothKeys(c)) throw new MessageError(409, "One of your browsers can't use the encrypted relay, so the call keeps reconnecting directly.");
+    try { await deps.relay().newSession(); }
+    catch (e) {
+      console.warn("[calls] relay unavailable for a dropping call:", e instanceof RelayError ? e.why : "could not reach Cloudflare");
+      throw new MessageError(502, "The relay didn't answer.");
+    }
+    return db.runTransaction(async (t) => {
+      const cur = (await t.get(ref)).data() as CallDoc | undefined;
+      if (!cur || cur.status !== "accepted") throw new MessageError(410, "The call has ended.");
+      if (cur.mode !== "relay") t.update(ref, { mode: "relay", relayAt: now.toISOString(), relayed: {} });
+      return { mode: "relay" as const };
+    });
+  }
+  if (c.mode !== "relay") throw new MessageError(409, "This call runs phone to phone.");
+  return relayStep(db, {
+    ref, uid, video: c.kind === "video", log: "calls",
+    mayPull: (want) => (want.includes(other) && c.relayed?.[other] ? [other] : []),
+    stillIn: (cur) => (cur as CallDoc | undefined)?.status === "accepted",
+  }, body, deps.relay(), now);
+}
 
 // Is there a confirmed session between these two, online on #NotesApp, from 15 minutes before it starts until 15 minutes after it ends?
 export const SESSION_CALL_MARGIN_MS = 15 * 60_000;
