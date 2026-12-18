@@ -5,6 +5,7 @@ import { canReviewHiring } from "@/lib/admin-access";
 import { CareersError } from "@/lib/careers";
 import { apply, myCareerApplications } from "@/lib/careers-server";
 import { rateLimit } from "@/lib/rate-limit";
+import { turnstileGate, withoutTurnstile } from "@/lib/turnstile-server";
 
 export const dynamic = "force-dynamic";
 const bearer = (req: NextRequest) => req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST { roleId, coverNote, links?, phone?, city?, consent: true, futureRoles? } with the applicant's NotesApp sign-in → { id, test }.
+// POST { roleId, coverNote, links?, phone?, city?, consent: true, futureRoles?, turnstileToken? } with the applicant's NotesApp sign-in → { id, test }.
 // From someone who reviews hiring it's a test application (lib/careers-server.ts apply).
 export async function POST(req: NextRequest) {
   try {
@@ -30,7 +31,10 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, "careers-apply", me.uid, 10, 86400);
     if (limited) return limited;
     const staff = await verifyAdminAccess(token).catch(() => null);
-    const b = await req.json().catch(() => ({}));
+    const raw = await req.json().catch(() => ({}));
+    const bot = await turnstileGate(req, raw); // the "are you a person" check, when it's on (lib/turnstile-server.ts)
+    if (bot) return bot;
+    const b = withoutTurnstile(raw);
     return NextResponse.json(await apply(getAdminDb(), { uid: me.uid, email: me.email, reviewer: canReviewHiring(staff?.access) }, b.roleId, b));
   } catch (err) {
     if (err instanceof CareersError) return NextResponse.json({ error: err.message }, { status: err.status });
