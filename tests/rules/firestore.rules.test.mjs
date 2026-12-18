@@ -1,5 +1,6 @@
 // Run with:  npm run test:rules   (starts the Firestore emulator; needs Java)
 import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, deleteField, collection, query, where, orderBy, limit, serverTimestamp } from "firebase/firestore";
@@ -322,6 +323,39 @@ test("draft notes are private to their author and admins", async () => {
   await assertFails(getDoc(doc(as("alice"), "notes/draft1")));
   await assertSucceeds(getDoc(doc(as("pub"), "notes/draft1")));
   await assertSucceeds(getDoc(doc(as("boss", { admin: true }), "notes/draft1")));
+});
+
+// My journal and the editor's address check list a writer's own entries with queries, not single reads (lib/firestore-notes.ts).
+test("a writer can list their own drafts, and nobody else's", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const adminDb = ctx.firestore();
+    await setDoc(doc(adminDb, "notes/d1"), { authorUid: "pub", slug: "one", title: "t", status: "draft" });
+    await setDoc(doc(adminDb, "notes/d2"), { authorUid: "alice", slug: "two", title: "t", status: "draft" });
+    await setDoc(doc(adminDb, "notes/t1"), { authorUid: "org1", writerUid: "pub", slug: "three", title: "t", status: "draft" });
+  });
+  const mine = await assertSucceeds(getDocs(query(collection(as("pub"), "notes"), where("authorUid", "==", "pub"))));
+  assert.deepEqual(mine.docs.map((d) => d.id), ["d1"]);
+  const team = await assertSucceeds(getDocs(query(collection(as("pub"), "notes"), where("writerUid", "==", "pub"))));
+  assert.deepEqual(team.docs.map((d) => d.id), ["t1"]);
+  await assertSucceeds(getDocs(query(collection(as("pub"), "notes"), where("slug", "==", "one"), where("authorUid", "==", "pub"))));
+  await assertFails(getDocs(query(collection(as("pub"), "notes"), where("authorUid", "==", "alice"))));
+  await assertFails(getDocs(query(collection(as("pub"), "notes"), where("status", "==", "draft"))));
+});
+
+test("an admin's edit keeps the writer's byline fields; the publish log is admin-only and in the admin's own name", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "notes/m1"), { authorUid: "pub", authorUsername: "pub", author: "Pub", title: "t", status: "draft" });
+  });
+  const boss = as("boss", { admin: true });
+  await assertSucceeds(updateDoc(doc(boss, "notes/m1"), { title: "fixed", status: "published" }));
+  const row = { noteId: "m1", byUid: "boss", byName: "Boss", at: "2026-12-18T21:00:00.000Z" };
+  await assertSucceeds(setDoc(doc(boss, "notePublishLog/m1"), row));
+  await assertSucceeds(getDoc(doc(boss, "notePublishLog/m1")));
+  await assertFails(setDoc(doc(boss, "notePublishLog/m1"), { ...row, byUid: "someone-else" }));
+  await assertFails(setDoc(doc(boss, "notePublishLog/m2"), row));
+  await assertFails(getDoc(doc(as("pub"), "notePublishLog/m1")));
+  await assertFails(setDoc(doc(as("pub"), "notePublishLog/m1"), { ...row, byUid: "pub" }));
+  await assertFails(deleteDoc(doc(boss, "notePublishLog/m1")));
 });
 
 test("suspension details are private; the member can only file an appeal", async () => {

@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.249.1",
+    bump: "patch",
+    date: "2026-12-18",
+    changes: [
+      { kind: "fixed", text: "My journal now shows all your drafts: your own, the ones you wrote for an organisation, and the ones you co-author. They stay there even when your publishing plan has ended, ready for when you publish again." },
+      { kind: "changed", text: "Your own profile's Posts tab points you to My journal for your drafts and scheduled posts, which only you can see." },
+      { kind: "fixed", text: "When an admin saves or publishes a member's journal for them, it now stays under the member's own name, @username and picture, and Admin → Journals shows which admin published it." },
+      { kind: "added", text: "Admin → Maintenance: a fix that finds members' journals that went out under an admin's name by mistake and gives them back their writer's name. It shows the list first, and can be undone." },
+    ],
+  },
+  {
     version: "v0.249.0",
     bump: "minor",
     date: "2026-12-17",
