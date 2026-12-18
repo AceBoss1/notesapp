@@ -74,7 +74,7 @@ export const TRACK: Record<Track, TrackInfo> = {
     label: "Channel and resellers", short: "Channel", emoji: "📦",
     who: "Banks, fintechs, telcos, co-working spaces, business hubs and incubators that bundle #NotesApp into what they already offer.",
     you: ["Offer #NotesApp to your customers or members, with your partner code", "Use the brand as the brand guide says", "Agree bundles and offers with the partnerships team before launching them"],
-    get: ["A listing under Get NotesApp through", "The highest plan shares as your tier rises", "Co-branded offers and launch support"],
+    get: ["A listing under Get NotesApp through, in the directory and in the brand guidelines on the brand page", "The highest plan shares as your tier rises", "Co-branded offers and launch support"],
     reachLabel: "Customers or members", reachHint: "How many customers or members you could tell about #NotesApp.",
     directory: "Get NotesApp through",
   },
