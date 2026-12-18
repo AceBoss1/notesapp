@@ -17,6 +17,9 @@ import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/mo
 import { loadHome } from "./dramaData";
 import { FullIcon, ModeButtons, PipIcon, useCanvasPip, useFullscreen, type ModeState } from "@/components/video/ScreenModes";
 import { captionBox, wrapText } from "@/lib/screen-modes";
+import { useCaptionPrefs } from "@/lib/caption-prefs-client";
+import { captionLook, captionSummary, type CaptionLook } from "@/lib/caption-prefs";
+import { CaptionSheet, captionLineStyle } from "@/components/captions/CaptionSettings";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
@@ -52,11 +55,17 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   // The viewer's settings for this device (Me, or the ⋮ menu): reading speed, captions while listening, and going on to the next
   // episode at an episode's end while listening.
   const [speed, setSpeed] = useState(1);
-  const [captions, setCaptions] = useState(true);
+  // Captions follow the member's caption settings (lib/caption-prefs.ts, Adams 18 Dec 2026): Show captions, and the size, style, font and
+  // place of the lines. Until a member has chosen there, NotesDrama's own "captions while listening" switch on this device still counts.
+  const [cap, setCap] = useCaptionPrefs();
+  const [dramaCaptions, setDramaCaptions] = useState(true);
+  const captions = cap.chosen ? cap.show : dramaCaptions;
+  const look = captionLook(cap);
+  const [capOpen, setCapOpen] = useState(false);
   const [autoplay, setAutoplay] = useState(true);
   const autoplayRef = useRef(true);
   useEffect(() => {
-    const read = () => { const sp = readSpeed(); setSpeed(sp); if (audio.current) audio.current.speed = sp; setCaptions(settingOn(PREF_KEYS.captions)); const ap = settingOn(PREF_KEYS.autoplay); setAutoplay(ap); autoplayRef.current = ap; };
+    const read = () => { const sp = readSpeed(); setSpeed(sp); if (audio.current) audio.current.speed = sp; setDramaCaptions(settingOn(PREF_KEYS.captions)); const ap = settingOn(PREF_KEYS.autoplay); setAutoplay(ap); autoplayRef.current = ap; };
     read();
     window.addEventListener("notesdrama-settings", read);
     return () => window.removeEventListener("notesdrama-settings", read);
@@ -225,10 +234,11 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const shellBox = useRef<HTMLDivElement>(null);
   const full = useFullscreen(shellBox);
   const pics = useRef(new Map<string, HTMLImageElement | null>());
-  const pipNow = useRef<{ img?: string; top: string; who: string; text: string; told: boolean }>({ top: "", who: "", text: "", told: true });
+  const pipNow = useRef<PipFrame>({ top: "", who: "", text: "", told: true });
   const listenRef = useRef(listening); listenRef.current = listening;
   const listenFn = useRef<(on: boolean) => void>(() => undefined);
-  const pip = useCanvasPip((ctx, cw, ch) => drawPipPanel(ctx, cw, ch, pipNow.current, pics.current), {
+  const lookRef = useRef(captionLook(cap)); lookRef.current = captionLook(cap);
+  const pip = useCanvasPip((ctx, cw, ch) => drawPipPanel(ctx, cw, ch, pipNow.current, pics.current, lookRef.current), {
     width: 360, height: 640, fps: 4,
     onOpen: () => { if (!listenRef.current) listenFn.current(true); },
     onPlay: () => listenFn.current(true), onPause: () => listenFn.current(false),
@@ -430,7 +440,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
             const secs = Math.round(readSeconds(panelScript(sc, series.characters, series.sayings)));
             const move = `kb kb-${MOVES[(i * 7 + j) % MOVES.length]}`;
             return (
-            <section key={`${i}-${j}`} data-panel={k} {...active(k)} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className="relative flex h-full snap-start flex-col justify-end overflow-hidden">
+            <section key={`${i}-${j}`} data-panel={k} {...active(k)} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className={`relative flex h-full snap-start flex-col overflow-hidden ${look.place === "top" ? "justify-start pt-12" : look.place === "middle" ? "justify-center" : "justify-end"}`}>
               {/* The picture moves slowly (zoom in or out, pan left or right) for as long as the panel takes to read. */}
               {sc.video
                 ? <iframe src={`${streamPlayer(sc.video)}?preload=true&loop=false`} title={sc.setting || `Episode ${i + 1}, scene ${j + 1}`}
@@ -454,9 +464,14 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                 {!(listening && !captions) && sc.lines.map((l, n) => {
                   const now = listening && said?.panel === k && said.line === n;
                   const told = !l.who || l.who === "Narrator";
+                  // The member's caption look (size, colours, box, font) on top of NotesDrama's own; with a colour of their own, the
+                  // speaker's name takes it too, in bold, so the contrast they chose holds for the whole line.
+                  const own = !look.color && !look.background;
                   return (
                     <p key={n} data-speaking={now || undefined} className={`rounded-lg drop-shadow transition-colors ${told ? "text-[15px] italic text-white/80" : "text-base text-white"} ${now ? "bg-black/55 px-2 py-0.5 ring-1 ring-[#d8b45a]/60" : ""}`}>
-                      {!told && <span className={speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70"}>{l.who}{l.tag ? <span className="font-normal italic text-white/50"> ({l.tag})</span> : null}: </span>}{l.text}
+                      <span style={captionLineStyle(look, told ? 15 : 16)}>
+                        {!told && <span className={own ? (speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70") : "font-bold"}>{l.who}{l.tag ? <span className={`font-normal italic ${own ? "text-white/50" : ""}`}> ({l.tag})</span> : null}: </span>}{l.text}
+                      </span>
                     </p>
                   );
                 })}
@@ -551,9 +566,11 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         reactions={rx.summary?.targets.find((t) => t.ep === 0)?.total ?? 0} onAuthor={() => { setSheet(false); setAuthorOpen(true); }} />}
       {moreOpen && <MoreMenu series={series} ep={panels[current]?.ep ?? null} mine={mine} user={user} speed={speed} captions={captions} autoplay={autoplay}
         onSpeed={(v) => { setSpeed(v); if (audio.current) audio.current.speed = v; writeSetting(PREF_KEYS.speed, String(v)); }}
-        onCaptions={(v) => { setCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); }}
+        onCaptions={(v) => { setDramaCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); setCap({ show: v }); }}
+        captionNote={captionSummary({ ...cap, show: captions })} onCaptionSettings={() => { setMoreOpen(false); setCapOpen(true); }}
         onAutoplay={(v) => { setAutoplay(v); autoplayRef.current = v; writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }}
         onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} pip={pip} full={full} />}
+      {capOpen && <CaptionSheet onClose={() => setCapOpen(false)} />}
     </Shell>
   );
 }
@@ -874,10 +891,10 @@ function MoreLike({ series }: { series: DramaSeries }) {
 // The ⋮ menu (Adams, 17 Dec 2026: sample looks): reading speed, captions while listening, playing on into the next episode, the series'
 // details, sharing the episode in view, and reporting a problem with it to the NotesApp team (it reaches the same review queue as any
 // report of a member, with the series and episode attached).
-function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full }: {
+function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full, captionNote, onCaptionSettings }: {
   series: DramaSeries; ep: number | null; mine: boolean; user: ReturnType<typeof useAuthUser>; speed: number; captions: boolean; autoplay: boolean;
   onSpeed: (v: number) => void; onCaptions: (v: boolean) => void; onAutoplay: (v: boolean) => void; onDetails: () => void; onClose: () => void;
-  pip: ModeState & { prepare: () => void }; full: ModeState;
+  pip: ModeState & { prepare: () => void }; full: ModeState; captionNote: string; onCaptionSettings: () => void;
 }) {
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState<ReportReason | "">("");
@@ -926,6 +943,8 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
           {full.supported && <button type="button" onClick={() => { full.toggle(); onClose(); }} data-fullscreen-button className="flex w-full items-center gap-2 py-3 text-left text-sm text-white">
             <FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</button>}
           <Switch label="Captions while listening" on={captions} set={onCaptions} />
+          <button type="button" onClick={onCaptionSettings} data-caption-settings-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span>Caption size and style<span className="block text-xs text-[#7fb0ff]">{captionNote}</span></span><span aria-hidden className="text-white/40">›</span></button>
           <Switch label="Play the next episode" on={autoplay} set={onAutoplay} />
           <button type="button" onClick={onDetails} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Details and synopsis<span aria-hidden className="text-white/40">›</span></button>
           <button type="button" onClick={share} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Share {ep !== null ? "this episode" : "the series"}<span aria-hidden className="text-white/40">›</span></button>
@@ -963,7 +982,7 @@ function Switch({ label, on, set }: { label: string; on: boolean; set: (v: boole
 // being said at the bottom, 12% in from each side like the lines on the page. Pictures are loaded once each, as shareable images;
 // one that can't be (its server doesn't allow it) is left out and the house red shows instead.
 type PipFrame = { img?: string; top: string; who: string; text: string; told: boolean };
-function drawPipPanel(ctx: CanvasRenderingContext2D, cw: number, ch: number, f: PipFrame, pics: Map<string, HTMLImageElement | null>) {
+function drawPipPanel(ctx: CanvasRenderingContext2D, cw: number, ch: number, f: PipFrame, pics: Map<string, HTMLImageElement | null>, look: CaptionLook) {
   ctx.fillStyle = "#0b0505";
   ctx.fillRect(0, 0, cw, ch);
   let img: HTMLImageElement | null = null;
@@ -994,26 +1013,34 @@ function drawPipPanel(ctx: CanvasRenderingContext2D, cw: number, ch: number, f: 
   ctx.fillStyle = "#d8b45a";
   ctx.font = "600 13px system-ui, sans-serif";
   ctx.fillText(wrapText(f.top, cw - 32, (t) => ctx.measureText(t).width, 1)[0] ?? "", 16, 16);
+  // The member's caption look (lib/caption-prefs.ts): size, colours, the box behind the words, font and where they sit.
   const box = captionBox(cw);
-  const size = 20;
-  ctx.font = `${f.told ? "italic " : ""}500 ${size}px system-ui, sans-serif`;
+  const size = Math.round(20 * look.scale);
+  const family = look.fontFamily ?? "system-ui, sans-serif";
+  ctx.font = `${f.told ? "italic " : ""}500 ${size}px ${family}`;
   const said = f.who ? `${f.who}: ${f.text}` : f.text;
-  const lines = wrapText(said, box.width, (t) => ctx.measureText(t).width, 6);
+  const lines = wrapText(said, box.width, (t) => ctx.measureText(t).width, look.scale > 1.2 ? 5 : 6);
   const lh = size * 1.3;
-  let y = ch - 40 - lines.length * lh;
-  ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 6;
+  const block = lines.length * lh;
+  let y = look.place === "top" ? 48 : look.place === "middle" ? (ch - block) / 2 : ch - 40 - block;
+  const textColour = look.color ?? (f.told ? "rgba(255,255,255,0.85)" : "#fff");
+  if (look.background) {
+    ctx.fillStyle = look.background;
+    lines.forEach((l, n) => { const w = ctx.measureText(l).width; ctx.fillRect(box.left - 6, y + n * lh - 2, w + 12, lh); });
+  }
+  if (look.shadow) { ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 6; }
   lines.forEach((l, n) => {
     let x = box.left;
     if (n === 0 && f.who && l.startsWith(`${f.who}:`)) {
-      ctx.fillStyle = "#e2463f";
-      ctx.font = `700 ${size}px system-ui, sans-serif`;
+      ctx.fillStyle = look.color ?? "#e2463f";
+      ctx.font = `700 ${size}px ${family}`;
       ctx.fillText(`${f.who}:`, x, y);
       x += ctx.measureText(`${f.who}: `).width;
-      ctx.font = `500 ${size}px system-ui, sans-serif`;
-      ctx.fillStyle = "#fff";
+      ctx.font = `500 ${size}px ${family}`;
+      ctx.fillStyle = look.color ?? "#fff";
       ctx.fillText(l.slice(f.who.length + 1).trimStart(), x, y);
     } else {
-      ctx.fillStyle = f.told ? "rgba(255,255,255,0.85)" : "#fff";
+      ctx.fillStyle = textColour;
       ctx.fillText(l, x, y);
     }
     y += lh;
