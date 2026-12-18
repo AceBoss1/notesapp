@@ -6,7 +6,7 @@ import { GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX } from "@/lib/group-c
 
 export const metadata: Metadata = {
   title: "Encrypted calls",
-  description: `Free voice and video calls on #NotesApp, end-to-end encrypted between your devices: one-to-one with anyone you follow who follows you back, and group calls in a group chat (phone to phone for small groups, through our relay for up to ${GROUP_RELAY_MAX.audio} people talking or ${GROUP_RELAY_MAX.video} on video). Check the safety code; share your screen on a computer.`,
+  description: `Free voice and video calls on #NotesApp, end-to-end encrypted between your devices: one-to-one with anyone you follow who follows you back, and group calls in a group chat (phone to phone for small groups, through our relay for up to ${GROUP_RELAY_MAX.audio} people talking or ${GROUP_RELAY_MAX.video} on video, still end-to-end encrypted). Check the safety code; share your screen on a computer.`,
   alternates: { canonical: "/calls" },
 };
 
@@ -40,7 +40,7 @@ export default function CallsPage() {
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate">
             <li>In a group chat, tap the phone (voice) or the camera (video). Everyone in the group is rung with <strong className="text-ink">Join</strong> or <strong className="text-ink">Not now</strong>.</li>
             <li>Up to <strong className="text-ink">{GROUP_DIRECT_MAX.audio} people</strong> on a voice call, or <strong className="text-ink">{GROUP_DIRECT_MAX.video}</strong> on video, connect phone to phone: each phone connects straight to every other one, so the call is end-to-end encrypted.</li>
-            <li>When more people join, the whole call moves onto our relay (run on Cloudflare) and can grow to <strong className="text-ink">{GROUP_RELAY_MAX.audio} people</strong> talking, or <strong className="text-ink">{GROUP_RELAY_MAX.video}</strong> on video. On the relay the call is encrypted on the way, but the relay is in the middle, so it isn&apos;t end-to-end encrypted and there&apos;s no safety code. We still never record it. If the relay isn&apos;t available, the call stays phone to phone for up to {GROUP_CALL_MAX.audio} talking or {GROUP_CALL_MAX.video} on video.</li>
+            <li>When more people join, the whole call moves onto our relay (run on Cloudflare) and can grow to <strong className="text-ink">{GROUP_RELAY_MAX.audio} people</strong> talking, or <strong className="text-ink">{GROUP_RELAY_MAX.video}</strong> on video. On the relay the call is still end-to-end encrypted: each phone encrypts its sound and picture with a key only the people in the call have, a new one whenever someone joins or leaves, so the relay only passes on what it can&apos;t open. If the relay isn&apos;t available, or someone&apos;s browser is too old to encrypt on the relay, the call stays phone to phone for up to {GROUP_CALL_MAX.audio} talking or {GROUP_CALL_MAX.video} on video.</li>
             <li>Missed the start? The chat shows <strong className="text-ink">Join call</strong> while someone is still in it.</li>
             <li>Bigger meetings, for many people at once, come later with <Link href="/community" className="text-crimson underline">Community</Link>.</li>
           </ul>
@@ -57,7 +57,7 @@ export default function CallsPage() {
           <h2 className="mt-2 font-display text-2xl text-ink">Who can call you, and what we keep</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate">
             <li>Only people you follow who follow you back, and who you haven&apos;t blocked, can call you; in a group, only its members.</li>
-            <li>When a network blocks a direct connection, the call passes through Cloudflare&apos;s relay, which can&apos;t listen: it only passes on what&apos;s already encrypted.</li>
+            <li>When a network blocks a direct connection, or a group call moves onto our relay, the call passes through Cloudflare, which can&apos;t listen: it only passes on what your phones already encrypted, and the safety code still proves it.</li>
             <li>We never record calls. We keep a short record (who, voice or video, when, how long, answered or missed), deleted with your account. See the <Link href="/privacy" className="text-crimson underline">Privacy Policy</Link>.</li>
           </ul>
         </section>

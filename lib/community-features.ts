@@ -100,7 +100,7 @@ export function communityFeatures(rooms: RoomFigures = DEFAULT_ROOM_FIGURES): Co
     sections: [
       { h: "What's in a Circle", items: [
         "It's a full group chat in Messages: text, photos, videos, voice notes, documents, stickers, replies and reactions, with Media, links and docs in its ⋮ menu.",
-        `Group calls work in a Circle too: tap the phone or camera at the top to ring everyone. Up to ${GROUP_DIRECT_MAX.audio} talking (${GROUP_DIRECT_MAX.video} on video) connect phone to phone, end-to-end encrypted; a bigger call moves onto our relay, for up to ${GROUP_RELAY_MAX.audio} talking or ${GROUP_RELAY_MAX.video} on video.`,
+        `Group calls work in a Circle too: tap the phone or camera at the top to ring everyone. Up to ${GROUP_DIRECT_MAX.audio} talking (${GROUP_DIRECT_MAX.video} on video) connect phone to phone; a bigger call moves onto our relay, for up to ${GROUP_RELAY_MAX.audio} talking or ${GROUP_RELAY_MAX.video} on video. End-to-end encrypted either way.`,
         "Members see the Circles they're in on the community's Circles tab, with Open chat. Admins see every Circle in the community.",
       ] },
       { h: "Setting one up", items: [

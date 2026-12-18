@@ -1302,6 +1302,12 @@ service cloud.firestore {
       // Calls on the relay (lib/group-calls.ts, mode "relay"): each person's Cloudflare session id and track names. Server-only: nobody
       // can read another's session, and every step with Cloudflare goes through /api/calls/group.
       match /relay/{uid} { allow read, write: if false; }
+      // End-to-end encryption on the relay (lib/e2ee-keys.ts): the media key wrapped for one person, which only they can unwrap. Written by
+      // the server (from the key leader's share); read only by that person, while they're a member of the group.
+      match /keys/{uid} {
+        allow read: if isSignedIn() && request.auth.uid == uid && request.auth.uid in gcall().memberUids;
+        allow write: if false;
+      }
     }
 
     // Conversations with #NotesApp's official account (@na-notesapp) are ordinary ones whose other participant is its stand-in id

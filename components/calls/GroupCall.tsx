@@ -9,14 +9,21 @@ import { CameraIcon, CrossIcon, MicIcon, SoundSheet, SpeakerIcon } from "@/compo
 import { duration, safetyCode, sdpFingerprint, type CallKind } from "@/lib/calls";
 import { micConstraints } from "@/lib/call-audio";
 import { applySink, useCallAudio } from "@/components/calls/useCallAudio";
-import { GROUP_BEAT_MS, GROUP_RELAY_MAX, modeOf, present, relayPullsFor, type GroupCallDoc, type GroupLink } from "@/lib/group-calls";
+import {
+  GROUP_BEAT_MS, GROUP_CALL_MAX, GROUP_RELAY_MAX, keyMembers, keyTags, keyTurnMs, modeOf, needsRekey, nextEpoch, present, relayPullsFor,
+  type GroupCallDoc, type GroupKeyShare, type GroupLink,
+} from "@/lib/group-calls";
 import { codeChanged, hasTurn, restartsPair } from "@/lib/ice-recovery";
 import { candidateSink, watchRecovery } from "@/components/calls/ice-recovery-client";
+import { newIdentity, newMediaKey, pairWrapKey, relaySafetyCode, shareAad, unwrapMediaKey, wrapMediaKey, type Identity } from "@/lib/e2ee-keys";
+import { FrameCrypto, e2eeConfig, e2eeSupport, preferVp8, vp8Offer } from "@/components/calls/e2ee-client";
 
 // Group calls in a group chat (lib/group-calls.ts): a small call connects everyone straight to everyone else (phone to phone); a bigger
 // one runs through the Cloudflare relay, with one connection per phone (mode "relay"). When the server moves a call onto the relay, every
-// phone here closes its direct connections and reconnects through it. CallManager keeps the list of live calls in my groups (for ringing,
-// and for the Join button in the chat) and opens this screen.
+// phone here closes its direct connections and reconnects through it. Either way the call is end-to-end encrypted: phone to phone by
+// WebRTC itself, on the relay by this phone encrypting every frame with a key only the people in the call have (lib/e2ee-keys.ts,
+// components/calls/e2ee-client.ts). CallManager keeps the list of live calls in my groups (for ringing, and for the Join button in the
+// chat) and opens this screen.
 
 export type LiveGroupCall = GroupCallDoc & { id: string };
 let live: LiveGroupCall[] = [];
@@ -35,6 +42,8 @@ type Ice = { urls: string | string[]; username?: string; credential?: string }[]
 type Peer = { pc: RTCPeerConnection; stream: MediaStream | null; code: string; linkId: string; reconnecting?: boolean; stopRecovery?: () => void };
 // The server's answer to a relay step (lib/group-calls-server.ts groupRelayStep).
 type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind: "audio" | "video" }[] };
+// Whether this browser can encrypt frames on the relay (checked once).
+const E2EE = typeof window === "undefined" ? null : e2eeSupport();
 
 export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: string; onDone: () => void }) {
   const kind = start.kind;
@@ -48,6 +57,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
   const [codeFor, setCodeFor] = useState("");
   const [onRelay, setOnRelay] = useState(false);
   const [moved, setMoved] = useState(false); // the call moved onto the relay while I was in it
+  const [canEncrypt] = useState(() => !!E2EE);
   const local = useRef<MediaStream | null>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const leaveRef = useRef<() => void>(() => {});
@@ -66,14 +76,18 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const unsubs: (() => void)[] = [];
     let beat: ReturnType<typeof setInterval> | undefined, tick: ReturnType<typeof setInterval> | undefined;
     // On the relay: my one connection to Cloudflare, whether my microphone (and camera) went up, and what I receive (by the mid Cloudflare
-    // gave each track). There's no safety code on the relay: the call is encrypted on the way, but the relay is in the middle.
+    // gave each track). Every frame is encrypted here before it goes up and decrypted when it comes down (frames), with the media key the
+    // people in the call agree on (lib/e2ee-keys.ts); the safety code with each person comes from our two public keys (relayCodes).
     let relayMode = false, rpc: RTCPeerConnection | null = null, fresh = true, pushed = false;
     const relayStreams = new Map<string, MediaStream>();
+    const relayCodes = new Map<string, { pub: string; code: string }>();
     const midToUid = new Map<string, string>();
     const pulled = new Map<string, { uid: string; mids: string[] }>(); // "uid@when they went up" → the tracks I receive from them
+    let ident: Identity | null = null, frames: FrameCrypto | null = null, latest: GroupCallDoc | null = null;
+    const decrypting = new WeakSet<RTCRtpReceiver>();
     const show = () => setPeers({
       ...Object.fromEntries([...conns].map(([u, p]) => [u, { stream: p.stream, code: p.code, reconnecting: p.reconnecting }])),
-      ...Object.fromEntries([...relayStreams].map(([u, st]) => [u, { stream: st, code: "" }])),
+      ...(relayMode ? Object.fromEntries([...new Set([...relayStreams.keys(), ...relayCodes.keys()])].map((u) => [u, { stream: relayStreams.get(u) ?? null, code: relayCodes.get(u)?.code ?? "" }])) : {}),
     });
 
     const drop = (uid: string) => { const p = conns.get(uid); if (!p) return; p.stopRecovery?.(); p.pc.close(); conns.delete(uid); show(); };
@@ -83,6 +97,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       unsubs.forEach((u) => u()); clearInterval(beat); clearInterval(tick);
       conns.forEach((p) => { p.stopRecovery?.(); p.pc.close(); }); conns.clear();
       rpc?.close(); rpc = null; relayRef.current = null;
+      frames?.close(); frames = null;
       local.current?.getTracks().forEach((t) => t.stop());
       setNote(message || "You left the call.");
       setTimeout(onDone, message ? 1800 : 300);
@@ -159,14 +174,17 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     let queue: Promise<unknown> = Promise.resolve();
     const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
     const relay = async (body: Record<string, unknown>): Promise<RelayRes> => {
-      const r = await api<RelayRes>("/api/calls/group", { body: { action: "relay", id: callId, ...body, ...(fresh ? { fresh: true } : {}) } });
-      fresh = false; // the server opened my session: later steps use it
+      const media = body.op === "push" || body.op === "pull";
+      const r = await api<RelayRes>("/api/calls/group", { body: { action: "relay", id: callId, ...body, ...(fresh && media ? { fresh: true } : {}) } });
+      if (media) fresh = false; // the server opened my session: later steps use it
       return r;
     };
     const relayPc = () => {
       if (rpc) return rpc;
-      const pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: "max-bundle" });
+      const pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: "max-bundle", ...(E2EE ? e2eeConfig(E2EE) : {}) });
       pc.ontrack = (e) => {
+        // Decrypted from the first frame (each receiver once: Cloudflare may reuse a connection slot for someone new).
+        if (frames && !decrypting.has(e.receiver)) { decrypting.add(e.receiver); try { frames.decrypt(e.receiver, e.track.kind === "video" ? "video" : "audio"); } catch { /* set already */ } }
         const uid = e.transceiver?.mid ? midToUid.get(e.transceiver.mid) : undefined;
         if (!uid) return;
         // One stream per person (their sound, and their camera on a video call), made anew so their tile picks up the new track.
@@ -182,11 +200,16 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
     const startPush = () => serial(async () => {
       const mic = local.current?.getAudioTracks()[0];
       if (pushed || over || !mic) return;
+      if (!frames) throw new Error("This browser can't encrypt calls on our relay. Update your browser or app to join.");
       const pc = relayPc();
       const ta = pc.addTransceiver(mic, { direction: "sendonly" });
+      frames.encrypt(ta.sender, "audio"); // before the offer: no frame leaves unencrypted (none leaves at all until a key comes)
       const cam = kind === "video" ? local.current?.getVideoTracks()[0] : undefined;
       const tv = cam ? pc.addTransceiver(cam, { direction: "sendonly" }) : null;
-      const offer = await pc.createOffer();
+      const vp8 = tv ? preferVp8(tv) : true;
+      if (tv) frames.encrypt(tv.sender, "video");
+      const made = await pc.createOffer();
+      const offer = vp8 ? made : vp8Offer(made);
       await pc.setLocalDescription(offer);
       const r = await relay({ op: "push", offer: { type: offer.type, sdp: offer.sdp ?? "" }, audioMid: ta.mid, ...(tv ? { videoMid: tv.mid } : {}) });
       if (r.answer) await pc.setRemoteDescription(r.answer);
@@ -220,16 +243,90 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       }
       await takeOffer(res);
     }).catch(() => {});
+    // ── The media key on the relay (lib/e2ee-keys.ts) ──
+    // When the people in the call change, the first of them (by uid) makes a new key and sends it, wrapped for each other person, through
+    // the server; the others wait their turn in case the first one's app has closed (lib/group-calls.ts keyTurnMs). I take the key sent to
+    // me (groupCalls/{id}/keys/{me}) with the sender's public key as the call shows it, the same one our safety code comes from.
+    const wrapKeys = new Map<string, Promise<CryptoKey>>();
+    const wrapKeyFor = (pub: string) => {
+      let k = wrapKeys.get(pub);
+      if (!k) { k = pairWrapKey(ident!.privateKey, pub, callId); wrapKeys.set(pub, k); k.catch(() => wrapKeys.delete(pub)); }
+      return k;
+    };
+    // lastKeyAt: when the key I send with was made (the server's clock), so a key that arrives late never replaces a newer one.
+    let sharing = false, rekeyDueSince = 0, myShare: (GroupKeyShare & { seen?: boolean }) | null = null, lastKeyAt = "", sharedFor = "";
+    const keyer = async () => {
+      const c = latest;
+      if (!relayMode || over || !c || !ident || !frames || sharing) return;
+      const now = Date.now();
+      if (!needsRekey(c, now)) { rekeyDueSince = 0; return; }
+      const tags = keyTags(c, now).join("|");
+      if (tags === sharedFor) return; // mine is on its way to the call doc
+      if (!rekeyDueSince) rekeyDueSince = now;
+      const turn = keyTurnMs(c, me, now);
+      if (turn === null || now - rekeyDueSince < turn) return;
+      sharing = true;
+      try {
+        const epoch = nextEpoch(c), raw = newMediaKey();
+        const keys = await Promise.all(keyMembers(c, now).filter((u) => u !== me).map(async (u) => {
+          const pub = c.e2ee![u].pub;
+          return { uid: u, pub, ...(await wrapMediaKey(await wrapKeyFor(pub), raw, shareAad(callId, epoch, me, u))) };
+        }));
+        const r = await relay({ op: "share", epoch, keys }) as RelayRes & { at?: string };
+        const at = r.at ?? "";
+        frames?.setKey(epoch, raw, at >= lastKeyAt);
+        if (at >= lastKeyAt) lastKeyAt = at;
+        sharedFor = tags;
+      } catch { /* someone else's key won, or the people changed: tried again on the next change */ }
+      finally { sharing = false; }
+    };
+    const openShare = async () => {
+      const s = myShare, c = latest;
+      if (!s || s.seen || !c || !ident || !frames || s.by === me) return;
+      const pub = c.e2ee?.[s.by]?.pub;
+      if (!pub) return; // the call doc hasn't caught up yet: tried again on its next change
+      try {
+        const raw = await unwrapMediaKey(await wrapKeyFor(pub), s.wrapped, s.iv, shareAad(callId, s.epoch, s.by, me));
+        s.seen = true;
+        frames?.setKey(s.epoch, raw, s.at >= lastKeyAt);
+        if (s.at >= lastKeyAt) lastKeyAt = s.at;
+      } catch { /* not for my key (I rejoined), or the sender's key changed: wait for the next one */ }
+    };
+    // The safety code with each person on the relay, from our two public keys.
+    const recodeRelay = (c: GroupCallDoc) => {
+      if (!ident) return;
+      for (const [u, p] of Object.entries(c.e2ee ?? {})) {
+        if (u === me || relayCodes.get(u)?.pub === p.pub) continue;
+        relaySafetyCode(ident.pub, p.pub).then((code) => {
+          const had = relayCodes.get(u)?.code ?? "";
+          relayCodes.set(u, { pub: p.pub, code });
+          if (codeChanged(had, code)) setCodeFor(u);
+          show();
+        }).catch(() => {});
+      }
+    };
+
     // Onto the relay (when I join a call that's on it, or when the server moves the call there): direct connections close, my microphone
-    // (and camera) go up, and I receive the others. If my tracks can't go up, I leave rather than sit in a call nobody hears.
+    // (and camera) go up encrypted, and I receive the others. If my tracks can't go up, I leave rather than sit in a call nobody hears.
     const goRelay = (switched: boolean) => {
       if (relayMode) return;
       relayMode = true; setOnRelay(true); if (switched) setMoved(true);
       [...conns.keys()].forEach(drop);
+      if (E2EE && ident) {
+        frames = new FrameCrypto(E2EE);
+        unsubs.push(onSnapshot(doc(db, "groupCalls", callId, "keys", me), (s) => {
+          const k = s.data() as GroupKeyShare | undefined;
+          if (k && (!myShare || k.at !== myShare.at || k.epoch !== myShare.epoch)) { myShare = k; void openShare(); }
+        }, () => {}));
+        const keyTimer = setInterval(() => { void keyer(); }, 1000);
+        unsubs.push(() => clearInterval(keyTimer));
+      }
       startPush().catch((e) => leave(e instanceof Error && e.message ? e.message : "Couldn't connect to the call's relay."));
     };
 
     (async () => {
+      // My key pair for this call (end-to-end encryption on the relay): made before joining, so the server has my public key from the start.
+      if (E2EE) ident = await newIdentity().catch(() => null);
       try {
         local.current = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(), video: kind === "video" ? { facingMode: "user", width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
         if (localVideo.current && kind === "video") localVideo.current.srcObject = local.current;
@@ -239,10 +336,10 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
       try {
         let others: string[] = [];
         if (!callId) {
-          const r = await api<{ id: string; joined: boolean; iceServers: Ice }>("/api/calls/group", { body: { action: "start", cid: start.cid, kind } });
+          const r = await api<{ id: string; joined: boolean; iceServers: Ice }>("/api/calls/group", { body: { action: "start", cid: start.cid, kind, ...(ident ? { pub: ident.pub } : {}) } });
           callId = r.id; ice = r.iceServers;
         } else {
-          const r = await api<{ others: string[]; iceServers: Ice }>("/api/calls/group", { body: { action: "join", id: callId } });
+          const r = await api<{ others: string[]; iceServers: Ice }>("/api/calls/group", { body: { action: "join", id: callId, ...(ident ? { pub: ident.pub } : {}) } });
           others = r.others; ice = r.iceServers;
         }
         if (over) { leave(); return; }
@@ -252,10 +349,13 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
           const c = s.data() as GroupCallDoc | undefined;
           if (!c || c.status !== "live") { finish("The call has ended."); return; }
           setCall(c);
+          latest = c;
           if (!c.joined?.[me]) { if (!first) finish("You left the call."); return; }
           if (modeOf(c) === "relay") {
             goRelay(!first);
             if (first) { first = false; myAt = c.joined[me].at; const t0 = Date.now(); tick = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); }
+            recodeRelay(c);
+            void openShare(); void keyer();
             void relaySync(c);
             return;
           }
@@ -300,9 +400,10 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
         <p className="font-display text-2xl leading-tight lg:text-3xl">{start.title}</p>
         <p className="mt-1 font-mono text-sm text-white/60" aria-live="polite">{status}</p>
         <p className="mt-1 font-ui text-xs text-white/45">{onRelay
-          ? `Free group call · through our relay · up to ${GROUP_RELAY_MAX[kind]} people · encrypted on the way`
+          ? `Free group call · through our relay · up to ${GROUP_RELAY_MAX[kind]} people · end-to-end encrypted`
           : "Free group call · phone to phone · end-to-end encrypted"}</p>
-        {moved && !note && <p className="mt-1 font-ui text-xs text-white/60">More people joined, so the call now runs through our relay.</p>}
+        {moved && !note && <p className="mt-1 font-ui text-xs text-white/60">The call moved onto our relay and is still end-to-end encrypted. Tap someone&apos;s picture to compare your safety code.</p>}
+        {!canEncrypt && !onRelay && !note && <p className="mt-1 font-ui text-xs text-white/60">This browser can&apos;t encrypt calls on our relay, so this call stays phone to phone (up to {GROUP_CALL_MAX[kind]} people). Update your browser or app for bigger calls.</p>}
       </div>
       <div className={`grid flex-1 content-center gap-3 overflow-y-auto p-4 ${tiles}`}>
         <Tile name="You" kind={kind} stream={null} videoRef={localVideo} mirror muted={muted} avatar={call?.joined?.[me]?.avatar ?? ""} />

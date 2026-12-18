@@ -9,6 +9,8 @@ import type { IceRestartAnswer, IceRestartOffer } from "./ice-recovery";
 // it has up to GROUP_DIRECT_MAX people (3 on video, 5 talking). The person who would make it one more moves the whole call onto the
 // Cloudflare Realtime relay that audio rooms use (lib/rooms-relay-server.ts, mode "relay"): everyone sends their microphone (and camera)
 // up once and receives the others from the relay, so the call can grow to GROUP_RELAY_MAX. A call on the relay stays on it until it ends.
+// On the relay the call is still end-to-end encrypted (owner, 18 Dec 2026): every frame is encrypted on the phone with a media key the
+// people in the call agree on without the server (lib/e2ee-frame.ts, lib/e2ee-keys.ts), so only browsers that can do that are on it.
 // When the relay isn't set up, or Cloudflare doesn't answer when the switch is needed, the call stays phone to phone with the old limits
 // (GROUP_CALL_MAX: 6 talking, 4 on video), so nothing is worse than before.
 //
@@ -39,6 +41,7 @@ export type GroupCallDoc = {
   e2ee?: Record<string, E2eePerson>; e2eeKey?: GroupKeyInfo;
 };
 export type E2eePerson = { pub: string; at: string };
+// members: whom it was made for, as "uid@when their public key was sent" (someone who rejoins with a new key gets a new media key too).
 export type GroupKeyInfo = { epoch: number; by: string; members: string[]; at: string };
 // groupCalls/{id}/keys/{uid}: the media key wrapped for that person by the key leader (only they can read it, and only they can unwrap it).
 export type GroupKeyShare = { epoch: number; by: string; wrapped: string; iv: string; at: string };
@@ -79,11 +82,19 @@ export function relayPullsFor(c: Pick<GroupCallDoc, "joined" | "relayed">, me: s
 // The people the media key is for: everyone in the call whose browser sent a public key, in uid order.
 export const keyMembers = (c: Pick<GroupCallDoc, "joined" | "e2ee">, now = Date.now()): string[] =>
   present(c, now).filter((u) => !!c.e2ee?.[u]?.pub).sort();
-// Who makes the media key: the first of them. Everyone (the server too) works it out the same way, without talking.
+// Who makes the media key: the first of them, straight away (everyone works it out the same way, without talking). If no new key has come
+// after a few seconds (the leader's app may have closed without leaving), the next one makes it, and so on: keyTurnMs.
+export const REKEY_TURN_MS = 4_000;
+export const keyTurnMs = (c: Pick<GroupCallDoc, "joined" | "e2ee">, me: string, now = Date.now()): number | null => {
+  const i = keyMembers(c, now).indexOf(me);
+  return i < 0 ? null : i * REKEY_TURN_MS;
+};
 export const keyLeader = (c: Pick<GroupCallDoc, "joined" | "e2ee">, now = Date.now()): string | null => keyMembers(c, now)[0] ?? null;
-// A new key is due when the people in the call changed since the last one (someone joined or left), once there are two of them.
+// The same people as GroupKeyInfo.members records them.
+export const keyTags = (c: Pick<GroupCallDoc, "joined" | "e2ee">, now = Date.now()): string[] => keyMembers(c, now).map((u) => `${u}@${c.e2ee![u].at}`);
+// A new key is due when the people in the call changed since the last one (someone joined, left or rejoined), once there are two of them.
 export function needsRekey(c: Pick<GroupCallDoc, "joined" | "e2ee" | "e2eeKey">, now = Date.now()): boolean {
-  const m = keyMembers(c, now);
+  const m = keyTags(c, now);
   return m.length >= 2 && (!c.e2eeKey || [...c.e2eeKey.members].sort().join("|") !== m.join("|"));
 }
 // Key ids are one byte (lib/e2ee-frame.ts): 0, 1, … 255, 0, …

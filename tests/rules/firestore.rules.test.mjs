@@ -1250,6 +1250,15 @@ test("group calls: members read the call; a connection is written by the newcome
   await assertFails(getDoc(doc(p, "groupCalls/g1/relay/alice")));
   await assertFails(setDoc(doc(p, "groupCalls/g1/relay/pub"), { sessionId: "mine", at: "t" }));
   await assertFails(updateDoc(doc(a, "groupCalls/g1"), { mode: "relay" })); // the server moves a call onto the relay
+  // End-to-end encryption on the relay: each person reads only the key wrapped for them; nobody writes keys or public keys.
+  await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "groupCalls/g1/keys/pub"), { epoch: 1, by: "alice", wrapped: "w", iv: "i", at: "t" }));
+  await assertSucceeds(getDoc(doc(p, "groupCalls/g1/keys/pub")));
+  await assertSucceeds(getDoc(doc(a, "groupCalls/g1/keys/alice"))); // their own, not written yet
+  await assertFails(getDoc(doc(a, "groupCalls/g1/keys/pub"))); // someone else's
+  await assertFails(getDoc(doc(x, "groupCalls/g1/keys/stranger"))); // not in the group
+  await assertFails(setDoc(doc(a, "groupCalls/g1/keys/pub"), { epoch: 2, by: "alice", wrapped: "w", iv: "i", at: "t" }));
+  await assertFails(setDoc(doc(p, "groupCalls/g1/keys/pub"), { epoch: 2, by: "pub", wrapped: "w", iv: "i", at: "t" }));
+  await assertFails(updateDoc(doc(a, "groupCalls/g1"), { "e2ee.alice": { pub: "x", at: "t" } }));
   await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), "groupCalls/g1"), { status: "ended" }));
   await assertFails(addDoc(collection(p, "groupCalls/g1/links/l1/fromCandidates"), { candidate: "late" })); // nothing after it ends
   await assertFails(updateDoc(doc(a, "groupCalls/g1/links/l1"), { restart: { ...restart, n: 2 } })); // no restarts after it ends either

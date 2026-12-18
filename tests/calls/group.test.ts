@@ -1,7 +1,7 @@
 // Group calls (lib/group-calls.ts): who is still in a call, when it's full, who it rings, and the line it leaves in the chat.
 import assert from "node:assert/strict";
 import {
-  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, allEncrypt, capOf, groupCallText, isFull, joinPlan, keyLeader, keyMembers, modeOf, needsRelay, nextEpoch,
+  GROUP_CALL_MAX, GROUP_DIRECT_MAX, GROUP_RELAY_MAX, allEncrypt, capOf, groupCallText, isFull, joinPlan, keyLeader, keyMembers, keyTags, keyTurnMs, REKEY_TURN_MS, modeOf, needsRelay, nextEpoch,
   needsRekey, present, relayPullsFor, ringsFor, type GroupCallDoc,
 } from "../../lib/group-calls";
 
@@ -72,11 +72,16 @@ assert.deepEqual(keyMembers(ec, t0 + 30_000), ["a", "b", "c"], "in uid order; d'
 assert.deepEqual(keyMembers(ec, t0 + 70_000), ["b", "c"], "a is gone");
 assert.equal(keyLeader(ec, t0 + 30_000), "a"); assert.equal(keyLeader(ec, t0 + 70_000), "b", "the next one takes over");
 assert.equal(keyLeader({ ...ec, e2ee: {} }, t0), null);
+assert.equal(keyTurnMs(ec, "a", t0 + 30_000), 0, "the leader at once");
+assert.equal(keyTurnMs(ec, "c", t0 + 30_000), 2 * REKEY_TURN_MS, "the others only if no key came");
+assert.equal(keyTurnMs(ec, "d", t0 + 30_000), null, "not someone without a key");
 assert.equal(needsRekey(ec, t0 + 30_000), true, "no key yet");
-const keyed = { ...ec, e2eeKey: { epoch: 4, by: "a", members: ["c", "a", "b"], at: at(10) } };
+assert.deepEqual(keyTags(ec, t0 + 30_000), [`a@${at(0)}`, `b@${at(0)}`, `c@${at(0)}`]);
+const keyed = { ...ec, e2eeKey: { epoch: 4, by: "a", members: keyTags(ec, t0 + 30_000).reverse(), at: at(10) } };
 assert.equal(needsRekey(keyed, t0 + 30_000), false, "the same people, in any order");
 assert.equal(needsRekey(keyed, t0 + 70_000), true, "someone left: a new key, so they can't hear what follows");
 assert.equal(needsRekey({ ...keyed, e2ee: { ...keyed.e2ee, d: pub("d") } }, t0 + 30_000), true, "someone joined: a new key, so they can't hear what came before");
+assert.equal(needsRekey({ ...keyed, e2ee: { ...keyed.e2ee, b: { pub: "pub-b2", at: at(20) } } }, t0 + 30_000), true, "b rejoined with a new key");
 assert.equal(needsRekey({ ...ec, e2ee: { a: pub("a") } }, t0 + 30_000), false, "alone: nobody to send a key to");
 assert.equal(nextEpoch({}), 0); assert.equal(nextEpoch(keyed), 5); assert.equal(nextEpoch({ e2eeKey: { ...keyed.e2eeKey, epoch: 255 } }), 0, "one byte");
 assert.equal(allEncrypt(ec, ["a", "b"]), true); assert.equal(allEncrypt(ec, ["a", "d"]), false);
