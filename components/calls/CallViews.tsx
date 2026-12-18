@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode, type Ref } from "react";
+import { ModeButtons, useFullscreen, useVideoPip } from "@/components/video/ScreenModes";
 import Avatar from "@/components/Avatar";
 import { DEFAULT_AVATAR } from "@/lib/admin";
 import type { CallKind } from "@/lib/calls";
@@ -133,8 +134,20 @@ export function CallStage({ kind, name, avatar, status, live, over, muted, camOf
   const onUp = () => { const d = drag.current; drag.current = null; if (d && !d.moved) setSwapped((v) => !v); };
   const liveVideo = kind === "video" && live;
 
+  // Picture-in-picture of their picture (Adams, 18 Dec 2026), so the call stays on top while you use another app or tab, and full
+  // screen for the whole call. The remote <video> is kept here as well as handed back to CallManager, which attaches the stream.
+  const box = useRef<HTMLDivElement>(null);
+  const remoteEl = useRef<HTMLVideoElement | null>(null);
+  const setRemote = useCallback((el: HTMLVideoElement | null) => {
+    remoteEl.current = el;
+    if (typeof remoteVideo === "function") remoteVideo(el);
+    else if (remoteVideo) (remoteVideo as MutableRefObject<HTMLVideoElement | null>).current = el;
+  }, [remoteVideo]);
+  const pip = useVideoPip(() => remoteEl.current, liveVideo && !over);
+  const full = useFullscreen(box, () => remoteEl.current);
+
   return (
-    <div className="fixed inset-0 z-[130] flex flex-col overflow-hidden bg-ink text-white" style={{ backgroundImage: GLOW_CALL }} role="dialog" aria-modal="true" aria-label={`${kind === "video" ? "Video" : "Voice"} call with ${name}`}>
+    <div ref={box} className="fixed inset-0 z-[130] flex flex-col overflow-hidden bg-ink text-white" style={{ backgroundImage: GLOW_CALL }} role="dialog" aria-modal="true" aria-label={`${kind === "video" ? "Video" : "Voice"} call with ${name}`}>
       {kind === "video" && (() => {
         // Two pictures: one fills the screen, the other is a small tile (top right on phones, bottom right on desktop; draggable; tap to swap).
         // Your own picture is mirrored when it's the front camera. The elements stay put when swapped, only their classes change, so the streams stay attached.
@@ -147,7 +160,7 @@ export function CallStage({ kind, name, avatar, status, live, over, muted, camOf
           <div className={swapped ? small : big} style={swapped ? smallStyle : undefined} {...(swapped ? handlers : {})}>
             {/* A shared screen is shown whole, not cropped to fill. */}
             {/* Muted: their sound plays once, through the <audio> below, so the earpiece/speaker choice applies to it. */}
-            <video ref={remoteVideo} autoPlay playsInline muted className={`h-full w-full ${theirShare ? "bg-black object-contain" : "object-cover"}`} />
+            <video ref={setRemote} autoPlay playsInline muted className={`h-full w-full ${theirShare ? "bg-black object-contain" : "object-cover"}`} />
           </div>
           <div className={swapped ? big : small} style={swapped ? undefined : smallStyle} {...(swapped ? {} : handlers)}>
             {!swapped && <span className="absolute inset-0 flex items-center justify-center font-ui text-sm text-white/60">You</span>}
@@ -156,6 +169,8 @@ export function CallStage({ kind, name, avatar, status, live, over, muted, camOf
         </>;
       })()}
       <audio ref={remoteAudio} autoPlay className="hidden" />
+      {liveVideo && !over && <ModeButtons pip={pip} full={full} className="absolute left-4 top-[calc(env(safe-area-inset-top)_+_1.5rem)] z-30" />}
+      {pip.error && <p role="status" className="absolute left-1/2 top-[calc(env(safe-area-inset-top)_+_4.5rem)] z-30 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 font-ui text-xs">{pip.error}</p>}
       {liveVideo && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-80 bg-gradient-to-t from-black/70 to-transparent" />}
 
       {/* Once a video call is up, the name moves down out of the way of their face. */}

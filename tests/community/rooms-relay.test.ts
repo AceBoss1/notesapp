@@ -22,7 +22,7 @@ const base = (extra: Partial<RoomDoc> = {}): RoomDoc => ({
 // ── settings: defaults, ranges, what an admin may save ──
 assert.deepEqual(ROOM_DEFAULTS, {
   relayOn: 1, relayListeners: ROOM_LISTENERS_MAX_RELAY, p2pListeners: ROOM_LISTENERS_MAX_P2P, chatSlowAbove: 200, chatSlowSeconds: 10,
-  // Go live for every member (lib/profile-lives-server.ts goLiveCheck, v0.253.0)
+  // Go live for every member (lib/profile-lives-server.ts goLiveCheck, v0.254.0)
   goLiveEveryone: 1,
   // Live mode (tests/community/rooms-live.test.ts)
   videoOn: 1, videoBudgetMinutes: 15, videoGraceSeconds: 30, videoNearlyLeftMinutes: 2, videoBurstMinutes: 3, videoTryMinutes: 2, dropPercent: 10, dropWindowMinutes: 2, videoKbps: 600, videoFps: 24, videoHeight: 480,

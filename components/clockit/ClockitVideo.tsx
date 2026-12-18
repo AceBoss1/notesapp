@@ -31,16 +31,18 @@ export type ClockitVideoProps = {
   player: string; poster: string; durationSec: number;
   active: boolean; muted: boolean; paused: boolean;
   onEnded: () => void; onStarted?: () => void;
+  // Where the video is and a way to move it, for picture-in-picture (it starts where the feed was and hands back where it got to).
+  onPlayer?: (p: { time: () => number; seek: (sec: number) => void } | null) => void;
 };
 
-export default function ClockitVideo({ player, poster, durationSec, active, muted, paused, onEnded, onStarted }: ClockitVideoProps) {
+export default function ClockitVideo({ player, poster, durationSec, active, muted, paused, onEnded, onStarted, onPlayer }: ClockitVideoProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const sp = useRef<StreamPlayer | null>(null);
   const [progress, setProgress] = useState(0);
   const [noSdk, setNoSdk] = useState(false);
   const [startMuted] = useState(muted); // the frame's address keeps its first sound setting, so turning sound on doesn't reload it
-  const cbs = useRef({ onEnded, onStarted });
-  cbs.current = { onEnded, onStarted };
+  const cbs = useRef({ onEnded, onStarted, onPlayer });
+  cbs.current = { onEnded, onStarted, onPlayer };
   const state = useRef({ active, muted, paused });
   state.current = { active, muted, paused };
 
@@ -59,10 +61,11 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
       on("timeupdate", () => { const d = p.duration || durationSec; if (d > 0) setProgress(Math.min(1, p.currentTime / d)); });
       on("play", () => { if (!started) { started = true; cbs.current.onStarted?.(); } });
       on("ended", () => { setProgress(1); if (state.current.active) cbs.current.onEnded(); });
+      cbs.current.onPlayer?.({ time: () => Number(p.currentTime) || 0, seek: (t) => { try { p.currentTime = Math.max(0, t); } catch { /* not seekable yet */ } } });
       p.muted = state.current.muted;
       if (state.current.active && !state.current.paused) void Promise.resolve(p.play()).catch(() => {});
     }).catch(() => { if (!off) setNoSdk(true); });
-    return () => { off = true; const p = sp.current; if (p) handlers.forEach(([ev, fn]) => p.removeEventListener(ev, fn)); sp.current = null; };
+    return () => { off = true; const p = sp.current; if (p) handlers.forEach(([ev, fn]) => p.removeEventListener(ev, fn)); sp.current = null; cbs.current.onPlayer?.(null); };
   }, [player]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Play while on screen and not paused; leaving the screen pauses it and sends it back to the start.

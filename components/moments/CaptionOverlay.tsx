@@ -4,14 +4,15 @@ import { useMemo, useRef, useEffect } from "react";
 import { captionAt, captionLines, playhead, type Captions, type Span } from "@/lib/moments-tidy";
 
 // Captions on a moment (docs/MOMENTS_TIDY.md, mockups 4 and 5): the line being said, with the current word marked. Drawn here by the
-// viewer, not burnt into the video, so viewers can turn them off and a wrong line can be taken off after sharing.
+// viewer, not burnt into the video, so viewers can turn them off and a wrong line can be taken off after sharing. They keep 12% off each
+// side of the picture (Adams, 18 Dec 2026: "subtitles should not run screen to screen"; lib/screen-modes.ts CAPTION_SIDE_PCT).
 export function CaptionOverlay({ captions, time }: { captions: Captions; time: number }) {
   const lines = useMemo(() => captionLines(captions.words), [captions.words]);
   const now = captionAt(lines, time);
   if (!now) return null;
   const { style, place } = captions;
   return (
-    <p aria-live="off" className={`pointer-events-none absolute inset-x-4 z-[5] text-center leading-snug text-white ${place === "middle" ? "top-1/2 -translate-y-1/2" : "bottom-10"} ${style === "clean" ? "text-lg font-semibold" : "text-xl font-extrabold"}`}
+    <p aria-live="off" className={`pointer-events-none absolute inset-x-[12%] z-[5] text-center leading-snug text-white ${place === "middle" ? "top-1/2 -translate-y-1/2" : "bottom-10"} ${style === "clean" ? "text-lg font-semibold" : "text-xl font-extrabold"}`}
       style={{ textShadow: "0 2px 6px rgba(0,0,0,.85)" }}>
       {now.line.words.map((w, i) => {
         const on = i === now.word;

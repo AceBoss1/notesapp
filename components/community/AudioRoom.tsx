@@ -1107,7 +1107,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   useEffect(() => (live.on ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on]);
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.253.0): a "person" report on the host, with the live as where
+  const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.254.0): a "person" report on the host, with the live as where
   const msgs = live.on ? live.msgs : fsMsgs;
   const lines: PlayerLine[] = msgs.map((m) => ({ id: m.id, name: m.ev ? "" : m.from === me ? "You" : m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(!m.ev && showsSources(room?.profile) ? { src: chatSourceOf(m) } : {}) }));
   const hostUsername = room?.profile?.hostUsername || room?.hostUsername || preview?.hostUsername || "";

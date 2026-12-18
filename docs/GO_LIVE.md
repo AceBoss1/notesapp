@@ -6,12 +6,12 @@ replays. The owner approved the six mockups as drawn (7 Nov 2026) and it was bui
 
 ## Who can start one, and who can join
 
-- **Starting a live** (the 🔴 Go live button, and the server when a live is opened): **every member** since v0.253.0 (owner, 18 Dec
+- **Starting a live** (the 🔴 Go live button, and the server when a live is opened): **every member** since v0.254.0 (owner, 18 Dec
   2026: "we need to enable going live for everyone"), from their profile, ClockIt-Na and NotesCube. The server checks `goLiveCheck`
   (`lib/profile-lives-server.ts`): never a suspended, teen-mode or child account, or one Trust & safety stopped from going live
   (`liveBlocks/{uid}`); a team account on the **staff test pass** always may (and skips the live limits, as before); everyone else may
   while Admin → Limits → Audio rooms → **Go live** (`goLiveEveryone`, on by default) is on. Off puts it back to the team on the pass.
-  Members' lives keep the usual live limits (listener cap, video minutes per live, recording by plan). Before v0.253.0 only team accounts
+  Members' lives keep the usual live limits (listener cap, video minutes per live, recording by plan). Before v0.254.0 only team accounts
   on the pass could start one (owner, 7 Nov 2026: "the gate is to stop non-team members from starting a live").
 - **Joining:** anyone can join a live its host made public (Everyone). Followers-only and subscribers-only lives are for those people.
   Signed-out visitors can watch a public live and are asked to sign in to chat or send a gift (built in v0.193.0, `docs/GUEST_LIVES.md`).
@@ -102,7 +102,7 @@ moved to `/lives/paid`; a paid live's own page is still `/lives/<id>`.
   the host allows guests.
 - Your own live is never joined by scrolling past it: one tap (**Back to your live**) opens it.
 
-## Open to everyone (v0.253.0, owner 18 Dec 2026)
+## Open to everyone (v0.254.0, owner 18 Dec 2026)
 
 "People can go live from profile, ClockIt-Na, NotesCube and it would be viewed from those places including feed, fyp, explore, NotesLive."
 
