@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, getUserEmail, verifyAdminRequest } from "@/lib/firebase-admin";
-import { buildDigest, digestExtras, digestSponsors, digestStatus, monthPool, sendDigest, setDigestOn, weekCourses, weekMarket } from "@/lib/digest-server";
+import { buildDigest, digestExtras, digestSponsors, digestStatus, monthPool, sendDigest, setDigestOn, monthCourses, monthMarket } from "@/lib/digest-server";
 import { renderDigestHtml } from "@/lib/digest";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     await setDigestOn(db, action === "turn_on", uid);
     return NextResponse.json(await digestStatus(db));
   }
-  const [pool, market, courses, extras] = await Promise.all([monthPool(db), weekMarket(db).catch(() => []), weekCourses(db).catch(() => []), digestExtras(db)]);
+  const [pool, market, courses, extras] = await Promise.all([monthPool(db), monthMarket(db).catch(() => []), monthCourses(db).catch(() => []), digestExtras(db)]);
   // With this month's sponsored slots as you'd get them; a preview or a test never counts as an impression.
   const sponsors = await digestSponsors(db, new Date(), pool).catch(() => undefined);
   const d = await buildDigest(db, uid, pool, market, courses, sponsors, extras);

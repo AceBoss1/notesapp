@@ -16,6 +16,7 @@ import { adConfig } from "./ad-config-server";
 import { spotOn } from "./ad-config";
 import { AD_FOOTER } from "./ads";
 import { getMarket, type MarketItem } from "./shop-directory";
+import { viewsByKind } from "./page-view-buckets";
 import { ACADEMY_LIVE, courseHref, priceLabel } from "./courses";
 import { setting } from "@/lib/config";
 import { clockitFeed } from "./clockit-server";
@@ -42,7 +43,7 @@ import { hearsOnlyFromFollowed } from "./young";
 // What: up to 10 journals published in the last 30 days, the most viewed on the reader's interests (users/{uid}.interests, the hashtags
 // they choose) with people they follow mixed in, then the month's most viewed. Never their own. Then four each from ClockIt-Na (the
 // month's trending short videos: monthClockits), NotesCube (the month's most watched public videos and audio: monthCube) and NotesDrama
-// (the month's most played dramas, and new ones: monthDramas), then Notes Market and Notes Academy (this week's most viewed: weekMarket, weekCourses), each
+// (the month's most played dramas, and new ones: monthDramas), then Notes Market and Notes Academy (the last 30 days' most viewed: monthMarket, monthCourses), each
 // chosen per reader by pickItems. A section with nothing in it is left out.
 // Sponsored: up to 3 slots (Admin → Ads), filled from active boosts and adverts with the digest spot (digestSponsors, fillSlots).
 // Each email sent counts as one impression for what it carried (countSends), within each boost's daily cap and what was
@@ -150,29 +151,28 @@ export async function monthPool(db: Firestore, now = new Date()): Promise<PoolSt
   });
 }
 
-// The Market section's pool, the same for everyone: the 40 most viewed items this week (all-time views when
-// nothing was counted this week), with their topics and category, for pickItems to choose 4 per reader.
+// The Market section's pool, the same for everyone: the 40 most viewed items in the last 30 days (all-time views when
+// nothing was counted in that time), with their topics and category, for pickItems to choose 4 per reader.
 const POOL_ITEMS = 40;
-export async function weekMarket(_db: Firestore, _now = new Date()): Promise<PoolItem[]> {
-  const { items } = await getMarket();
+export async function monthMarket(_db: Firestore, _now = new Date()): Promise<PoolItem[]> {
+  const [{ items }, month] = await Promise.all([getMarket(), viewsByKind("item", 30)]);
   if (!items.length) return [];
-  const week = items.some((i) => i.viewsWeek > 0);
-  const heat = (i: MarketItem) => (week ? i.viewsWeek : i.views);
+  const recent = items.some((i) => (month.get(i.id) ?? 0) > 0);
+  const heat = (i: MarketItem) => (recent ? month.get(i.id) ?? 0 : i.views);
   return items.filter((i) => heat(i) > 0).sort((a, b) => heat(b) - heat(a)).slice(0, POOL_ITEMS).map((i) => ({
     id: i.id, title: i.title, href: i.href.startsWith("/") ? `${SITE_URL}${i.href}` : i.href, image: abs(i.image, null), price: i.price, by: i.sellerName,
-    why: `${heat(i).toLocaleString("en-GB")} views ${week ? "in the last 7 days" : "so far"}`, tags: [...(i.topics ?? []), i.category].filter(Boolean), heat: heat(i), ownerUid: i.sellerUid,
+    why: `${heat(i).toLocaleString("en-GB")} views ${recent ? "in the last 30 days" : "so far"}`, tags: [...(i.topics ?? []), i.category].filter(Boolean), heat: heat(i), ownerUid: i.sellerUid,
   }));
 }
 
-// The Academy section's pool: the 40 most viewed published courses this week (all-time views when nothing was counted this
-// week), with their topics. Courses of suspended teachers are left out. (A week of page views is read, not a month: cheaper, and
-// what's popular now.)
-export async function weekCourses(db: Firestore, now = new Date()): Promise<PoolItem[]> {
+// The Academy section's pool: the 40 most viewed published courses in the last 30 days (all-time views when nothing was counted
+// in that time), with their topics. Courses of suspended teachers are left out.
+export async function monthCourses(db: Firestore, now = new Date()): Promise<PoolItem[]> {
   if (!ACADEMY_LIVE) return [];
   const snap = await db.collection("courses").where("status", "==", "published").get();
   if (snap.empty) return [];
-  const since = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
-  const views = await db.collection("pageViews").where("day", ">=", since(7).slice(0, 10)).get(); // one field, no index needed
+  const since = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const views = await db.collection("pageViews").where("day", ">=", since).get(); // the last 30 days; one field, no index needed
   const week = new Map<string, number>();
   for (const d of views.docs) if (d.data().kind === "course") week.set(String(d.data().id), (week.get(String(d.data().id)) ?? 0) + (Number(d.data().count) || 0));
   const courses = snap.docs.map((d) => ({ id: d.id, c: d.data() }));
@@ -183,7 +183,7 @@ export async function weekCourses(db: Firestore, now = new Date()): Promise<Pool
   const heat = (id: string, c: FirebaseFirestore.DocumentData) => (anyWeek ? week.get(id) ?? 0 : Number(c.viewCount) || 0);
   return courses.filter(({ id, c }) => ok.has(String(c.ownerUid)) && heat(id, c) > 0).sort((a, b) => heat(b.id, b.c) - heat(a.id, a.c)).slice(0, POOL_ITEMS).map(({ id, c }) => ({
     id, title: String(c.title ?? ""), href: `${SITE_URL}${courseHref(String(c.slug ?? id))}`, image: abs(c.cover, null), price: priceLabel(c), by: name.get(String(c.ownerUid)) || String(c.ownerName ?? ""),
-    why: `${heat(id, c).toLocaleString("en-GB")} views ${anyWeek ? "in the last 7 days" : "so far"}`, tags: Array.isArray(c.topics) ? c.topics.map(String) : [], heat: heat(id, c), ownerUid: String(c.ownerUid),
+    why: `${heat(id, c).toLocaleString("en-GB")} views ${anyWeek ? "in the last 30 days" : "so far"}`, tags: Array.isArray(c.topics) ? c.topics.map(String) : [], heat: heat(id, c), ownerUid: String(c.ownerUid),
   }));
 }
 
@@ -449,7 +449,7 @@ export async function sendMonthlyDigests(db: Firestore, now = new Date()): Promi
 
   const pool = await monthPool(db, now);
   if (!pool.length) { await giveBack(0); return 0; }
-  const [market, courses, sponsors, extras] = await Promise.all([weekMarket(db, now).catch(() => []), weekCourses(db, now).catch(() => []), digestSponsors(db, now, pool).catch(() => undefined), digestExtras(db, now, runRef)]);
+  const [market, courses, sponsors, extras] = await Promise.all([monthMarket(db, now).catch(() => []), monthCourses(db, now).catch(() => []), digestSponsors(db, now, pool).catch(() => undefined), digestExtras(db, now, runRef)]);
   const [prefs, auth] = await Promise.all([
     db.getAll(...batch.map((uid) => db.doc(`emailPrefs/${uid}`))),
     getAuth(getAdminApp()).getUsers(batch.map((uid) => ({ uid }))),
