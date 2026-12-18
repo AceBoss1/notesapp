@@ -5,7 +5,7 @@ import Link from "@/components/IntentLink";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useAdminAuth } from "@/lib/useAdminAuth";
-import { getAllNotes, deleteNote, NoteWithComputed } from "@/lib/firestore-notes";
+import { getAllNotes, deleteNote, getPublishedForLog, NoteWithComputed, PublishedFor } from "@/lib/firestore-notes";
 import ProductOverview from "@/components/admin/ProductOverview";
 import ProductSettings from "@/components/admin/ProductSettings";
 
@@ -13,11 +13,14 @@ export default function AdminJournalsPage() {
   const { user, access, loading } = useAdminAuth();
   const [notes, setNotes] = useState<NoteWithComputed[] | null>(null);
   const [error, setError] = useState("");
+  // Which admin published a member's entry for them (the admin-only log; empty until the rules that allow it are deployed).
+  const [publishedFor, setPublishedFor] = useState<Map<string, PublishedFor>>(new Map());
 
   async function load() {
     try {
       const all = await getAllNotes({ publishedOnly: false });
       setNotes(all);
+      getPublishedForLog().then(setPublishedFor).catch(() => setPublishedFor(new Map()));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load journals");
     }
@@ -108,8 +111,13 @@ export default function AdminJournalsPage() {
                   <p className="font-ui font-semibold text-ink">{n.title}</p>
                 </div>
                 <p className="text-xs text-slate mt-1 font-mono">
-                  /{n.slug} · {n.author}
+                  /{n.slug} · {n.author}{n.authorUsername ? ` (@${n.authorUsername})` : ""}
                 </p>
+                {publishedFor.get(n.id) && (
+                  <p className="text-xs text-slate mt-0.5">
+                    Published for them by {publishedFor.get(n.id)!.byName || "an admin"} on {new Date(publishedFor.get(n.id)!.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                )}
               </div>
               <div className="flex gap-4 flex-shrink-0">
                 <Link

@@ -1,0 +1,14 @@
+{
+  "name": "notesapp-cron",
+  "version": "0.248.0",
+  "private": true,
+  "description": "#NotesApp's scheduled jobs on Cloudflare Cron Triggers: calls the site's /api/cron/* addresses on a schedule. Not part of the Next.js build.",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --test-scheduled"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}

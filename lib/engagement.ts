@@ -114,8 +114,9 @@ export async function getRecentCommentsOnNotes(
 
 // Comments are written by the server (POST /api/comments, lib/comments-server.ts), which takes the name and picture from the
 // account and sends the bells (journal author, the person replied to, anyone @mentioned). `asBrand`: a moderator posting as @na-notesapp.
-export async function addComment(noteId: string, content: string, parentCommentId: string | null = null, asBrand = false): Promise<string> {
-  const r = await api<{ id: string }>("/api/comments", { body: { noteId, content, parentCommentId, asBrand } });
+// `check`: the Turnstile field from useTurnstile (components/Turnstile.tsx), when the check is on.
+export async function addComment(noteId: string, content: string, parentCommentId: string | null = null, asBrand = false, check: { turnstileToken?: string } = {}): Promise<string> {
+  const r = await api<{ id: string }>("/api/comments", { body: { noteId, content, parentCommentId, asBrand, ...check } });
   return r.id;
 }
 

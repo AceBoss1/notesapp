@@ -1,0 +1,21 @@
+# The cron worker: #NotesApp's scheduled jobs on Cloudflare Cron Triggers (docs/CLOUDFLARE_MOVE.md stage 2; README.md has the steps).
+# Deploy: GitHub Actions → "Deploy cron" → Run workflow (by hand only), or from this folder: npx wrangler@4.40.0 deploy
+# It has no address of its own (workers_dev = false, no routes): it only calls the site on the schedule below. Which jobs each
+# expression calls is src/jobs.ts (keep the two in step; npm run test:cron-worker checks it). Times are UTC.
+# Undo: Cloudflare dashboard → Workers & Pages → notesapp-cron → Settings → Trigger Events → remove the cron triggers, or delete the
+# worker (then turn the cron-job.org jobs and the vercel.json crons back on).
+name = "notesapp-cron"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+crons = ["7,22,37,52 * * * *", "27 3 * * *", "*/5 * * * *"]
+
+[vars]
+# The site the jobs run on. Any of our domains works (each serves the same deployment); this is the one docs/DEPLOY.md gives for
+# cron-job.org. CRON_SECRET is a secret, not a var: never put it here.
+SITE_URL = "https://www.notesapp.name.ng"
+
+[observability]
+enabled = true
