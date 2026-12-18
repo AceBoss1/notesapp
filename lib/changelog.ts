@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.254.1",
+    bump: "patch",
+    date: "2026-12-18",
+    changes: [
+      { kind: "fixed", text: "NotesCube: a big video upload no longer sits at the same percentage for good when the connection drops. It reconnects and carries on from where it stopped, and waits while you're offline." },
+      { kind: "fixed", text: "NotesCube: the upload link for a big video now lasts 6 hours instead of 30 minutes, so long uploads on slower connections can finish." },
+      { kind: "added", text: "NotesCube: if the upload page closes, choose the same file again and it carries on from where it stopped. The screen stays on while a video uploads." },
+      { kind: "changed", text: "NotesCube: Cancel removes the half-sent video from your studio, so it no longer counts as an upload still finishing." },
+    ],
+  },
+  {
     version: "v0.254.0",
     bump: "minor",
     date: "2026-12-18",

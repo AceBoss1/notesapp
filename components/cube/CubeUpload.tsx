@@ -4,7 +4,8 @@ import Link from "@/components/IntentLink";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMember } from "@/lib/member-client";
-import { audioTypeOf, cubeApi, putFile, readAudioLength, readVideoLength, sendVideoToStream } from "@/lib/cube/client";
+import { audioTypeOf, clearResume, cubeApi, putFile, readAudioLength, readResume, readVideoLength, saveResume, sendVideoToStream, tusUploadedSoFar } from "@/lib/cube/client";
+import type { TusState } from "@/lib/cube/tus";
 import { CUBE_COVER_ACCEPT, CUBE_DEFAULT_LIMITS, CUBE_UPLOAD_ACCEPT, coverProblem, cubeHref, formatDuration, gbText, hoursText, isAudioFile, processingProgress, titleFromFileName, uploadProblem } from "@/lib/cube/format";
 import type { CubeVideoDoc } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
@@ -34,6 +35,11 @@ export default function CubeUpload() {
   const [duration, setDuration] = useState(0);
   const [problem, setProblem] = useState("");
   const [pct, setPct] = useState(0);
+  // A big (tus) upload's connection: sending, reconnecting after a drop, or waiting for the device to come back online (Adams, 18 Dec
+  // 2026: a 454 MB video sat at "Uploading 73%" for over an hour with nothing to say the connection had gone).
+  const [net, setNet] = useState<TusState>("uploading");
+  const [resumed, setResumed] = useState(false);
+  const [big, setBig] = useState(false);
   const [videoId, setVideoId] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const [audio, setAudio] = useState(false);
@@ -64,6 +70,19 @@ export default function CubeUpload() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [stage]);
 
+  // Keep the screen on while a video uploads: a phone that sleeps mid-upload usually drops the connection.
+  useEffect(() => {
+    if (stage !== "uploading" || audio) return;
+    type Lock = { release: () => Promise<void> };
+    const wl = (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } }).wakeLock;
+    if (!wl) return;
+    let lock: Lock | null = null, gone = false;
+    const take = () => { if (document.visibilityState === "visible") wl.request("screen").then((l) => { if (gone) l.release().catch(() => {}); else lock = l; }).catch(() => {}); };
+    take();
+    document.addEventListener("visibilitychange", take);
+    return () => { gone = true; document.removeEventListener("visibilitychange", take); lock?.release().catch(() => {}); };
+  }, [stage, audio]);
+
   // The member's own limits (admins change them on Admin → Content → NotesCube); the usual ones until the studio has answered.
   const lim = data?.limits ?? CUBE_DEFAULT_LIMITS;
   if (user === null) return <CubeSignIn icon="upload" title="Upload to NotesCube">Sign in with your #NotesApp account to upload. Your account is your channel.</CubeSignIn>;
@@ -78,19 +97,36 @@ export default function CubeUpload() {
     if (why) { setProblem(why); setStage("pick"); setFile(null); return; }
     setAudio(isAudio);
     if (isAudio) { setStage("cover"); return; }
-    setStage("starting");
+    setStage("starting"); setNet("uploading"); setResumed(false); setPct(0);
     try {
-      const r = await cubeApi<{ videoId: string; uploadUrl: string; protocol?: "basic" | "tus" }>("/api/cube/studio/upload", { body: { title: titleFromFileName(f.name), durationSec: Math.ceil(d), size: f.size, contentType: f.type }, signedIn: true });
-      if (!r?.videoId || !r.uploadUrl) throw new Error("NotesCube couldn't start the upload. Try again.");
+      // The same big file picked again after the page closed (or after the upload stopped): carry on where Stream got to.
+      const saved = readResume(f);
+      const from = saved ? await tusUploadedSoFar(saved.uploadUrl, f.size) : null;
+      if (saved && from === null) clearResume(f);
+      let r: { videoId: string; uploadUrl: string; protocol?: "basic" | "tus" };
+      if (saved && from !== null) {
+        r = { videoId: saved.videoId, uploadUrl: saved.uploadUrl, protocol: "tus" };
+        setResumed(true);
+      } else {
+        r = await cubeApi<{ videoId: string; uploadUrl: string; protocol?: "basic" | "tus" }>("/api/cube/studio/upload", { body: { title: titleFromFileName(f.name), durationSec: Math.ceil(d), size: f.size, contentType: f.type }, signedIn: true });
+        if (!r?.videoId || !r.uploadUrl) throw new Error("NotesCube couldn't start the upload. Try again.");
+        if (r.protocol === "tus") saveResume(f, { videoId: r.videoId, uploadUrl: r.uploadUrl });
+      }
       setVideoId(r.videoId);
+      setBig(r.protocol === "tus");
       setStage("uploading");
-      const up = sendVideoToStream(r.uploadUrl, f, (x) => setPct(Math.round(x * 100)), r.protocol ?? "basic");
+      const up = sendVideoToStream(r.uploadUrl, f, (x) => setPct(Math.floor(x * 100)), r.protocol ?? "basic", { start: from ?? 0, onState: setNet });
       cancel.current = up.cancel;
       await up.done;
+      clearResume(f);
       setPct(100);
       setStage("uploaded");
     } catch (e) {
-      setProblem((e as Error).message);
+      const err = e as Error;
+      if (err.name === "TusCancelledError" || err.message === "Upload cancelled.") return; // Cancel already put the page back
+      // A link that ran out can't be carried on; anything else can, by picking the same file again (or Try again below).
+      if (err.name === "TusGoneError") clearResume(f);
+      setProblem(err.message);
       setStage("failed");
     } finally {
       cancel.current = null;
@@ -130,7 +166,15 @@ export default function CubeUpload() {
 
   function reset() {
     cancel.current?.();
-    setStage("pick"); setFile(null); setPct(0); setVideoId(null); setProblem(""); setAudio(false); setCover(null);
+    setStage("pick"); setFile(null); setPct(0); setVideoId(null); setProblem(""); setAudio(false); setCover(null); setNet("uploading"); setResumed(false); setBig(false);
+  }
+
+  // Cancel in the middle: stop sending, and take the half-sent video out of the studio so it doesn't count as an upload still finishing.
+  function cancelUpload() {
+    const id = videoId, f = file;
+    reset();
+    if (f) clearResume(f);
+    if (id) cubeApi(`/api/cube/studio/videos/${id}`, { method: "DELETE", signedIn: true }).catch(() => {});
   }
 
   const picking = stage === "pick" || stage === "checking";
@@ -199,15 +243,17 @@ export default function CubeUpload() {
               <CubeIcon name={audio ? "headphones" : "play"} size={20} className="text-[#d4a64a]" />
               <p className="min-w-0 flex-1 truncate text-[14px] text-white">{file?.name}</p>
               <p className="text-[12px] text-[#8f8f8f]">{file ? fmtBytes(file.size) : ""}{duration ? ` · ${formatDuration(duration)}` : ""}</p>
-              {(stage === "uploading" || stage === "starting") && <button type="button" onClick={reset} className="cube-btn text-[13px] text-[#d6d6d6] hover:bg-white/10">Cancel</button>}
+              {(stage === "uploading" || stage === "starting") && <button type="button" onClick={cancelUpload} className="cube-btn text-[13px] text-[#d6d6d6] hover:bg-white/10">Cancel</button>}
+              {stage === "failed" && !audio && file && big && <button type="button" onClick={() => choose(file)} className="cube-btn cube-btn-gold text-[13px]">Try again</button>}
               {stage === "failed" && <button type="button" onClick={reset} className="cube-btn cube-btn-ghost text-[13px]">Choose another file</button>}
             </div>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#232323]" role="progressbar" aria-label={processing ? "Processing" : "Upload progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={barPct} data-bar={processing ? "processing" : "upload"}>
               <div className={`h-full rounded-full transition-[width] motion-reduce:transition-none ${stage === "failed" ? "bg-[#9b1035]" : "bg-gradient-to-r from-[#7A0328] to-[#d4a64a]"} ${processing && processing.pct === null ? "animate-pulse" : ""}`} style={{ width: `${processing && processing.pct === null ? 100 : barPct}%` }} />
             </div>
             <p className="mt-2 text-[12px] text-[#a3a3a3]" role="status" aria-live="polite">
-              {stage === "starting" ? "Starting the upload…" : stage === "uploading" ? `Uploading ${pct}%` : stage === "uploaded" ? (audio ? "Uploaded and checked." : video?.status === "ready" ? "Uploaded and processed." : video?.status === "failed" ? "Stream couldn't process this video." : `Uploaded. ${processing?.text ?? "Processing…"}`) : problem}
+              {stage === "starting" ? "Starting the upload…" : stage === "uploading" ? uploadingText(pct, net, resumed) : stage === "uploaded" ? (audio ? "Uploaded and checked." : video?.status === "ready" ? "Uploaded and processed." : video?.status === "failed" ? "Stream couldn't process this video." : `Uploaded. ${processing?.text ?? "Processing…"}`) : problem}
             </p>
+            {stage === "uploading" && big && <p className="mt-1 text-[12px] text-[#7d7d7d]">Keep this page open. If it closes, choose the same file again and it carries on from where it stopped.</p>}
           </div>
           {stage !== "failed" && (
             <CubeVideoDetails
@@ -222,4 +268,10 @@ export default function CubeUpload() {
       )}
     </div>
   );
+}
+
+function uploadingText(pct: number, net: TusState, resumed: boolean): string {
+  if (net === "offline") return `You're offline. The upload carries on when you're back online (${pct}% sent).`;
+  if (net === "reconnecting") return `The connection dropped. Reconnecting… (${pct}% sent)`;
+  return resumed ? `Carrying on from where it stopped: ${pct}%` : `Uploading ${pct}%`;
 }
