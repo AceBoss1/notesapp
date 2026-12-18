@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ModeButtons, useFullscreen, useVideoPip } from "@/components/video/ScreenModes";
 import { addDoc, collection, doc, onSnapshot, query, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { api } from "@/lib/moments-client";
@@ -506,9 +507,14 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
   const count = people.length + 1;
   const status = note || (!id || !call ? "Connecting…" : rejoiningUi ? "Reconnecting…" : people.length ? `${duration(secs)} · ${count} people` : "Waiting for others to join…");
   const tiles = kind === "video" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3";
+  // Picture-in-picture (Adams, 18 Dec 2026) shows the first person in the call whose camera is on; full screen is the whole call.
+  const box = useRef<HTMLDivElement>(null);
+  const theirVideo = () => Array.from(box.current?.querySelectorAll("video") ?? []).find((v) => v !== localVideo.current && v.srcObject instanceof MediaStream && v.srcObject.getVideoTracks().some((t) => t.readyState === "live")) ?? null;
+  const pip = useVideoPip(theirVideo, kind === "video" && people.length > 0);
+  const full = useFullscreen(box);
 
   return (
-    <div className="fixed inset-0 z-[130] flex flex-col overflow-hidden bg-ink text-white" role="dialog" aria-modal="true" aria-label={`Group ${kind === "video" ? "video" : "voice"} call in ${start.title}`}
+    <div ref={box} className="fixed inset-0 z-[130] flex flex-col overflow-hidden bg-ink text-white" role="dialog" aria-modal="true" aria-label={`Group ${kind === "video" ? "video" : "voice"} call in ${start.title}`}
       style={{ backgroundImage: "radial-gradient(ellipse 70% 55% at 50% 55%, rgba(78,1,25,0.8) 0%, rgba(78,1,25,0.3) 45%, rgba(26,18,16,0) 78%)" }}>
       <div className="px-6 pt-[calc(env(safe-area-inset-top)_+_1.25rem)] text-center">
         <p className="font-display text-2xl leading-tight lg:text-3xl">{start.title}</p>
@@ -526,6 +532,7 @@ export function GroupCallScreen({ start, me, onDone }: { start: GroupStart; me: 
             sinkId={sound.sinkId} code={peers[u]?.code ?? ""} showCode={codeFor === u} onTap={() => setCodeFor((v) => (v === u ? "" : u))} reconnecting={!!peers[u]?.reconnecting} />
         ))}
       </div>
+      <ModeButtons pip={pip} full={kind === "video" ? full : undefined} className="absolute left-4 top-[calc(env(safe-area-inset-top)_+_1.25rem)] z-30" />
       {soundOpen && sound.available && <SoundSheet sound={sound} onClose={() => setSoundOpen(false)} />}
       <div className="flex items-center justify-center gap-5 px-4 pb-[calc(env(safe-area-inset-bottom)_+_1.75rem)] pt-2">
         <Round label={muted ? "Unmute" : "Mute"} pressed={muted} onClick={toggleMute}><MicIcon off={muted} /></Round>

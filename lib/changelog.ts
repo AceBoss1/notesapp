@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.253.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Picture-in-picture on video calls, group video calls, Notes Live, ClockIt-Na and NotesDrama: keep watching in a small window over other apps and tabs. On ClockIt-Na and NotesDrama it's in the ⋯ menu." },
+      { kind: "added", text: "Full screen, and Exit full screen, on calls, Notes Live, ClockIt-Na and NotesDrama." },
+      { kind: "added", text: "Our own video player gets a picture-in-picture button too (P on a keyboard)." },
+      { kind: "changed", text: "Captions and the lines in NotesDrama keep 12% off each side of the screen instead of running edge to edge." },
+    ],
+  },
+  {
     version: "v0.252.0",
     bump: "minor",
     date: "2026-12-18",
