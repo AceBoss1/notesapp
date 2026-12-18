@@ -9,6 +9,7 @@ import {
   type MyApplication, type Service, type Track,
 } from "@/lib/partner-network";
 import { partnersCall } from "./partners-client";
+import { useTurnstile } from "@/components/Turnstile";
 
 // Apply to the NotesApp Partner Network (lib/partner-network-server.ts applyPartner), with the member's own applications below. Signed in
 // only; the API checks everything again (18 and over, verified email, one open application a track, three at most).
@@ -24,6 +25,7 @@ export default function PartnerApplyForm({ initialTrack }: { initialTrack?: Trac
   const [f, setF] = useState<typeof EMPTY>({ ...EMPTY, track: initialTrack ?? "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const bot = useTurnstile("partners-apply"); // the "are you a person" check (components/Turnstile.tsx), when it's on
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   const load = (u: User) => partnersCall<{ mine: Mine }>(u, "/api/partners", "GET").then((j) => setMine(j.mine)).catch(() => setMine(null));
   useEffect(() => { if (user) void load(user); }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,14 +54,15 @@ export default function PartnerApplyForm({ initialTrack }: { initialTrack?: Trac
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!bot.ready) { setMsg({ ok: false, text: bot.waitMessage }); return; }
     setBusy(true); setMsg(null);
     try {
-      await partnersCall(user!, "/api/partners", "POST", { action: "apply", ...f, reach: Number(f.reach) });
+      await partnersCall(user!, "/api/partners", "POST", { action: "apply", ...f, reach: Number(f.reach), ...bot.field });
       setF(EMPTY);
       setMsg({ ok: true, text: "Your application is in. A person on the partnerships team reviews every one; we'll tell you in your NotesApp notifications." });
       await load(user!);
     } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't send your application." }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); bot.reset(); }
   }
   const withdraw = async (id: string) => {
     if (!confirm("Withdraw this application?")) return;
@@ -130,6 +133,7 @@ export default function PartnerApplyForm({ initialTrack }: { initialTrack?: Trac
           <input type="checkbox" checked={f.agree} onChange={set("agree")} className="mt-1" required />
           <span>{AGREE_TEXT} <a href="#terms" className="text-crimson underline">Read the terms</a></span>
         </label>
+        {bot.box}
         {msg && <p role="status" className={`rounded-xl p-3 text-sm ${msg.ok ? "bg-green-50 text-green-800" : "bg-crimson/10 text-crimson"}`}>{msg.text}</p>}
         <button type="submit" disabled={busy} className="rounded-full bg-crimson px-7 py-3 font-ui text-sm font-bold text-paper disabled:opacity-50">{busy ? "Sending…" : "Apply"}</button>
       </form>

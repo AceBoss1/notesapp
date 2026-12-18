@@ -1073,6 +1073,18 @@ service cloud.firestore {
       match /{sub=**} { allow read, write: if false; }
     }
     match /adminViewLog/{id} { allow read, write: if false; }
+    // Which admin published a member's journal for them (Admin → Journals, lib/firestore-notes.ts logPublishedFor). One per
+    // journal, keyed by its id; admins with content or moderation read it and write only their own name to it.
+    match /notePublishLog/{noteId} {
+      allow read: if adminHasAny(['content', 'moderation']);
+      allow create, update: if adminHasAny(['content', 'moderation'])
+        && request.resource.data.keys().hasOnly(['noteId', 'byUid', 'byName', 'at'])
+        && request.resource.data.noteId == noteId
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 120
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      allow delete: if false;
+    }
     // Who gave, removed, renewed or checked each badge (lib/badge-log-server.ts): server only, read by admins through /api/admin/members.
     match /badgeGrants/{id} { allow read, write: if false; }
     match /careerRoles/{id} { allow read, write: if false; } // roles: public fields through /api/public/careers, the rest in the team hub (server only)

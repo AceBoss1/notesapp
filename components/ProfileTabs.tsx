@@ -107,7 +107,7 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
   // Only tabs with something in them (and always the one that's open, say from ?tab= or /u/<username>/media).
   const has: Record<Tab, boolean> = {
     all: true,
-    notes: !suspended && noteCount > 0,
+    notes: !suspended && (noteCount > 0 || (isOwn && !isOfficial)), // your own Posts tab shows even before you publish: it points to your drafts
     media: mediaOn && (isOwn || (media.data?.counts.all ?? 0) > 0),
     gifts: giftsOn,
     store: storeItems.length > 0,
@@ -191,6 +191,8 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
 
       {tab === "notes" && (
         <div className="mt-5">
+          {/* Drafts and scheduled posts are private, so they're never in this list: their own profile points them to My journal. */}
+          {isOwn && !isOfficial && !suspended && <p className="mb-4 text-sm text-slate">Only published entries show here. Your drafts and scheduled posts are in <Link href="/write" className="font-semibold text-crimson underline">My journal</Link>.</p>}
           {isOfficial ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{NOTESAPP_POSTS.map((post) => <NotesAppPostRow key={post.slug} post={post} />)}</div>
           ) : suspended ? (
