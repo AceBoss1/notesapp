@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { jobsApi, useAuthUser } from "./useAuthUser";
 import { REPORT_REASONS, REPORT_REASON_LABEL } from "@/lib/moments-rules";
 import { JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";
+import { useTurnstile } from "@/components/Turnstile";
 
 // Applying for a Notes Jobs job with your NotesApp account, and reporting a job that looks wrong.
 export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobTitle: string; consent: string }) {
@@ -18,6 +19,7 @@ export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobT
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [mine, setMine] = useState<JobApplication | null | undefined>(undefined); // this member's application to this job, if any
+  const check = useTurnstile("job-apply");
   useEffect(() => {
     if (user === undefined) return;
     if (!user) { setMine(null); return; }
@@ -42,12 +44,13 @@ export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobT
   if (done) return <p className="mt-4 text-sm text-green-700" role="status">Your application for {jobTitle} is in. You&apos;ll get a bell when it moves on; see it any time under <Link href="/profile/applications" className="underline">Job applications</Link>.</p>;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!check.ready) { setError(check.waitMessage); return; }
     setBusy(true); setError("");
     try {
-      await jobsApi(user, "/api/jobs/apply", { jobId, coverNote, links: links.split("\n"), phone, city, consent: agree });
+      await jobsApi(user, "/api/jobs/apply", { jobId, coverNote, links: links.split("\n"), phone, city, consent: agree, ...check.field });
       setDone(true);
     } catch (err) { setError(err instanceof Error ? err.message : "Couldn't send your application"); }
-    finally { setBusy(false); }
+    finally { setBusy(false); check.reset(); }
   }
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 text-sm">
@@ -56,6 +59,7 @@ export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobT
       <label>Phone (optional; shared with this organisation)<input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} /></label>
       <label>City (optional)<input value={city} onChange={(e) => setCity(e.target.value)} className={field} /></label>
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" required /> <span>{consent}</span></label>
+      {check.box}
       {error && <p className="text-red-700" role="alert">{error}</p>}
       <button disabled={busy || !agree} className="rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper disabled:opacity-50">{busy ? "Sending…" : "Send my application"}</button>
     </form>

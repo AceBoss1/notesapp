@@ -34,7 +34,7 @@ So the plan moves the pieces that don't need any of that first, and ends with th
 |---|---|---|---|---|
 | 0 | Function region next to Firestore (owner, Vercel settings) | Every signed-in page quicker if they're far apart | Nothing (speed only) | None; can be changed back |
 | 1 | **Pictures**: smaller WebP/AVIF copies from Cloudflare's Lagos data centres (`workers/media-images`, this PR) | Pictures load faster, less data on phones | Nothing directly (pictures already skip Vercel) | Low; undo by removing one route |
-| 2 | Scheduled jobs (cron-job.org and Vercel crons → Workers Cron Triggers) and a bot check (Turnstile) on sign-up and forms | Fewer fake accounts | Fewer function runs from crawlers and jobs | Low |
+| 2 | **Scheduled jobs** (cron-job.org and Vercel crons → Workers Cron Triggers, `workers/cron`) and a **bot check** (Turnstile) on comments and job, careers, Ventures and Partner Network applications (built; both off until the owner steps below) | Fewer bot comments and applications | The cron-job.org and Vercel Cron dependency; fewer function runs from bots | Low; each undone in the dashboard |
 | 3 | The NotesApp mark and picture resizing on upload → a Worker with Cloudflare Images | Uploads finish sooner | The heaviest function time (squoosh) | Medium |
 | 4 | Next.js 14 → 15, still on Vercel | Nothing (same site) | Nothing | Medium; tested on staging |
 | 5 | A Workers-friendly Firestore layer in place of firebase-admin, route by route, still on Vercel | Nothing | Nothing | High; done in small pieces with tests |
@@ -47,3 +47,32 @@ optimisation, data transfer, ISR writes) is the one to take off first.
 
 `workers/media-images/README.md`: enable Images → Transformations on `notesapp.name.ng`, give the GitHub Actions Cloudflare token
 **Workers Routes: Edit** on that zone, then run Actions → **Deploy media images**.
+
+## Stage 2 owner steps
+
+Both parts are off until these are done; merging the code changes nothing for members.
+
+**Bot check (Turnstile).** It guards posting a comment (and a reply) and sending a job, careers, Ventures or Partner Network
+application. Sign-up and sign-in aren't covered: they happen in the browser with Firebase and post nothing to our API first, so there
+is nothing of ours to check them on (that would need Firebase's own App Check or blocking functions, a separate piece of work).
+
+1. Cloudflare dashboard → **Turnstile** → **Add widget**. Name: `NotesApp`. Hostnames: `notesapp.name.ng`, `naapp.tech` and
+   `notesapp.ng` (each covers its subdomains: `www.`, `app.`, `life.` and the rest). Widget mode: **Managed**. Pre-clearance: No.
+   Create, then copy the **Site Key** and the **Secret Key**.
+2. Vercel → the project → Settings → Environment Variables (Production): `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = the site key,
+   `TURNSTILE_SECRET_KEY` = the secret key (mark it Sensitive). Then **Redeploy** (the site key is built into the pages).
+3. Check: open any journal while signed in; a small Cloudflare check appears above **Post Comment** and the comment posts as before.
+
+Either setting unset turns it off again (redeploy after). On members' own domains, previews and localhost there is no check (the
+widget only runs on the hostnames above). If Cloudflare can't be reached, comments and applications go through and the server logs
+it, so an outage never locks anyone out. More: `lib/turnstile.ts`, `docs/ENVIRONMENT.md` ("Bot check").
+
+**Scheduled jobs.** `workers/cron/README.md` has the details.
+
+1. GitHub → the repository → Settings → Secrets and variables → Actions → **New repository secret**: `CRON_SECRET`, the same value as
+   `CRON_SECRET` in Vercel.
+2. GitHub → Actions → **Deploy cron** → Run workflow. Within 15 minutes, Cloudflare → Workers & Pages → **notesapp-cron** → Logs shows
+   lines like `[cron] reminders: 200 in … ms`.
+3. After a day of good runs: pause the cron-job.org jobs (reminders, agents, the status check: switch **Enabled** off) and remove the
+   `"crons"` list from `vercel.json` (Claude can do that in a follow-up pull request). Running both for that day is harmless: the
+   worker runs 7 minutes after the old times, and each job only does what's still due (`workers/cron/README.md`, "Running alongside").
