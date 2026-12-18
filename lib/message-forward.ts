@@ -31,6 +31,7 @@ export async function forwardMessage(
   if (!list.length) throw new MessageError(400, "Choose who to forward it to.");
   if (list.length > FORWARD_MAX) throw new MessageError(400, `You can forward to up to ${FORWARD_MAX} chats at once.`);
   const { m } = await source(db, uid, cid, messageId);
+  if (m.scheduledCall) throw new MessageError(400, "A scheduled call can't be forwarded. Schedule one in the other chat instead.");
   const attachments = (m.attachments as { key: string; name: string; size: number; type: string; kind: string; durationSec?: number }[] | undefined) ?? [];
   if (attachments.length && !files) throw new MessageError(503, "Files can't be forwarded right now.");
   const sent: string[] = [], failed: { id: string; error: string }[] = [];
