@@ -1,8 +1,10 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { CUBE_MAX_SECONDS, type CubeMyState, type CubeVideoView } from "./types";
+import { CUBE_CEILING_SECONDS, type CubeMyState, type CubeVideoView } from "./types";
 import { CUBE_LIBRARY_MAX, CubeError, canSee, cubeWatchHref, listable, staleViewDays, viewCounts, viewKey, type CubeViewer } from "./rules";
 import { bellFrom, between, byPublished, orIndexless, ownersOf, snapVideo, toView, type CubeVideoStored } from "./core-server";
 import { cards } from "./feed-server";
+import { nearest } from "./ai";
+import { meaningPool, videoVector } from "./ai-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
 import { bumpCube, recordWatch, type CubeSource } from "./analytics-server";
@@ -45,8 +47,10 @@ export async function watch(db: Firestore, viewer: CubeViewer | null, id: string
   return { video, ...(me ? { me } : {}), upNext: await upNext(db, viewer, v) };
 }
 
-// Up next: the channel's newest public videos, then the newest in the same category, without the one playing, at most 12.
+// Up next: videos about the same thing first (Adams, 17 Dec 2026: "smarter search and up next"; lib/cube/ai-server.ts, at most 8, from any
+// channel), then the channel's newest public videos, then the newest in the same category, without the one playing, at most 12.
 async function upNext(db: Firestore, viewer: CubeViewer | null, v: CubeVideoStored): Promise<CubeVideoView[]> {
+  const alike = await sameMeaning(db, v).catch(() => [] as CubeVideoStored[]);
   const pub = db.collection("cubeVideos").where("visibility", "==", "public").where("status", "==", "ready");
   const newest = (field: "channelUid" | "category", value: string, n: number) => orIndexless("up next", async () =>
     (await pub.where(field, "==", value).orderBy("publishedAt", "desc").limit(n).get()).docs.map((d) => snapVideo(d)!), async () =>
@@ -55,13 +59,22 @@ async function upNext(db: Firestore, viewer: CubeViewer | null, v: CubeVideoStor
   const [same, cat] = await Promise.all([newest("channelUid", v.channelUid, 10), v.category ? newest("category", v.category, 20) : Promise.resolve([])]);
   const seen = new Set([v.id]);
   const out: CubeVideoStored[] = [];
-  for (const x of [...same, ...cat]) {
+  for (const x of [...alike, ...same, ...cat]) {
     if (seen.has(x.id) || !listable(x, viewer)) continue;
     seen.add(x.id);
     out.push(x);
     if (out.length >= 12) break;
   }
   return cards(db, out, viewer);
+}
+
+const UP_NEXT_MIN = 0.5; // bge-m3 cosine between two videos' words: under this they're rarely about the same thing
+async function sameMeaning(db: Firestore, v: CubeVideoStored): Promise<CubeVideoStored[]> {
+  const vec = await videoVector(db, v.id);
+  if (!vec) return [];
+  const near = nearest(vec, (await meaningPool(db)).filter((r) => r.id !== v.id), 8, UP_NEXT_MIN);
+  if (!near.length) return [];
+  return (await db.getAll(...near.map((n) => db.doc(`cubeVideos/${n.id}`)))).map((d) => snapVideo(d)).filter((x): x is CubeVideoStored => !!x && x.visibility === "public" && x.status === "ready");
 }
 
 // ── Views ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -123,7 +136,7 @@ export async function like(db: Firestore, viewer: CubeViewer, id: string, value:
 // Paused: nothing is written (the route still says ok, so the player doesn't nag).
 export async function progress(db: Firestore, viewer: CubeViewer, id: string, positionSec: unknown, now = new Date()): Promise<{ ok: true }> {
   const pos = Number(positionSec);
-  if (!Number.isFinite(pos) || pos < 0 || pos > CUBE_MAX_SECONDS + 60) throw new CubeError(400, "That isn't a place in the video.");
+  if (!Number.isFinite(pos) || pos < 0 || pos > CUBE_CEILING_SECONDS + 60) throw new CubeError(400, "That isn't a place in the video.");
   const { v } = await visibleVideo(db, viewer, id);
   const iref = db.doc(`cubeHistory/${viewer.uid}/items/${id}`);
   const [h, prev] = await Promise.all([db.doc(`cubeHistory/${viewer.uid}`).get(), iref.get()]);

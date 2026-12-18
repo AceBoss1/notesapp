@@ -5,6 +5,7 @@ import {
   CUBE_CATEGORIES, CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX,
   type CubeCategory, type CubeVideoDoc, type CubeVisibility,
 } from "./types";
+import { gbText, hoursText } from "./format";
 
 export class CubeError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -85,16 +86,16 @@ export function cleanVisibility(v: unknown): CubeVisibility {
   if (!isVisibility(v)) throw new CubeError(400, "Choose public, unlisted or private.");
   return v;
 }
-export function cleanDuration(v: unknown): number {
+export function cleanDuration(v: unknown, maxSec = CUBE_MAX_SECONDS): number {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) throw new CubeError(400, "We couldn't read the video's length.");
-  if (n > CUBE_MAX_SECONDS + 1) throw new CubeError(413, `Videos can be up to ${CUBE_MAX_SECONDS / 3600} hours long.`);
+  if (n > maxSec + 1) throw new CubeError(413, `Videos can be up to ${hoursText(maxSec)} long.`);
   return Math.ceil(n);
 }
-export function cleanSize(v: unknown): number {
+export function cleanSize(v: unknown, maxBytes = CUBE_UPLOAD_MAX_BYTES): number {
   const n = Number(v);
   if (!Number.isInteger(n) || n <= 0) throw new CubeError(400, "That file looks empty.");
-  if (n > CUBE_UPLOAD_MAX_BYTES) throw new CubeError(413, `Videos can be up to ${CUBE_UPLOAD_MAX_BYTES / 1024 ** 3} GB.`);
+  if (n > maxBytes) throw new CubeError(413, `Videos can be up to ${gbText(maxBytes)}.`);
   return n;
 }
 export function cleanContentType(v: unknown): string {

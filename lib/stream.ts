@@ -8,6 +8,8 @@ const accountId = () => setting("CLOUDFLARE_ACCOUNT_ID") || setting("R2_ACCOUNT_
 export const streamConfigured = () => !!setting("CLOUDFLARE_STREAM_TOKEN") && !!accountId();
 export { STREAM_MAX_BYTES } from "./stream-config";
 export const STREAM_MAX_SECONDS = 4 * 3600;
+// The longest video Stream takes at all (its maxDurationSeconds goes up to 36000). NotesCube's own limit is an admin setting under it.
+export const STREAM_CEILING_SECONDS = 10 * 3600;
 
 // Cloudflare Stream refused a request. Kept apart from other errors so its message (e.g. "storage capacity" or a quota) is never
 // mistaken for Firestore running out of its daily quota (lib/api-errors.ts), and so callers can say what really happened.
@@ -68,7 +70,7 @@ export function createSignedDirectUpload(creatorUid: string, maxSeconds: number,
 // player address (lib/cube/rules.ts canSee). `meta.purpose` tells them apart in /admin/stream; `meta.videoId` ties it to cubeVideos.
 export type CubeUpload = { uploadURL: string; uid: string; protocol: "basic" | "tus" };
 export async function createCubeUpload(o: { creatorUid: string; maxSeconds: number; size: number; name: string; videoId: string }): Promise<CubeUpload> {
-  const maxDurationSeconds = Math.max(1, Math.min(STREAM_MAX_SECONDS, Math.round(o.maxSeconds)));
+  const maxDurationSeconds = Math.max(1, Math.min(STREAM_CEILING_SECONDS, Math.round(o.maxSeconds)));
   const meta = { name: o.name, purpose: "cube", videoId: o.videoId };
   if (o.size <= FORM_POST_MAX) {
     const r = await cf<{ uploadURL: string; uid: string }>("/direct_upload", {
@@ -91,6 +93,45 @@ export async function createCubeUpload(o: { creatorUid: string; maxSeconds: numb
     throw new StreamError(res.status, j.errors?.[0]?.code, j.errors?.[0]?.message || `upload request failed (${res.status})`);
   }
   return { uploadURL, uid, protocol: "tus" };
+}
+
+// A sponsored video for NotesCube's ad breaks (lib/cube/ads-server.ts), uploaded by an admin: public playback (adverts are public), a
+// basic one-time address (an advert is short, well under the 200 MB a form post takes). `meta.purpose` "cube-ad" in /admin/stream.
+export function createAdUpload(adminUid: string, maxSeconds: number, name: string) {
+  return cf<{ uploadURL: string; uid: string }>("/direct_upload", {
+    method: "POST",
+    body: JSON.stringify({ maxDurationSeconds: Math.max(1, Math.min(600, Math.round(maxSeconds))), requireSignedURLs: false, creator: adminUid, meta: { name, purpose: "cube-ad" } }),
+  });
+}
+
+// ── Captions made by AI (Stream's generated captions, Workers AI underneath; NotesCube, Adams 17 Dec 2026) ──
+// One caption track per language; once ready it shows in Stream's own player (the CC menu) with nothing else to do. Languages Stream
+// can write: cs, nl, en, fr, de, it, ja, ko, pl, pt, ru, es. The video must be ready first.
+export type StreamCaption = { language: string; status: "inprogress" | "ready" | "error"; generated?: boolean };
+export async function generateCaptions(uid: string, language: string): Promise<void> {
+  try {
+    await cf(`/${encodeURIComponent(uid)}/captions/${encodeURIComponent(language)}/generate`, { method: "POST" });
+  } catch (e) {
+    // A track in that language already there (made earlier, or uploaded by hand) is what we wanted anyway.
+    if (e instanceof StreamError && /already|exist/i.test(e.message)) return;
+    throw e;
+  }
+}
+export async function listCaptions(uid: string): Promise<StreamCaption[]> {
+  const rows = await cf<{ language?: string; status?: string; generated?: boolean }[]>(`/${encodeURIComponent(uid)}/captions`);
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    language: String(r.language ?? ""), generated: r.generated === true,
+    // An uploaded track has no status: it is ready as it is.
+    status: r.status === "inprogress" ? "inprogress" : r.status === "error" ? "error" : "ready",
+  }));
+}
+// The track itself, as WebVTT text (not JSON, so not through cf()).
+export async function captionVtt(uid: string, language: string): Promise<string> {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream/${encodeURIComponent(uid)}/captions/${encodeURIComponent(language)}/vtt`, {
+    headers: { Authorization: `Bearer ${setting("CLOUDFLARE_STREAM_TOKEN")}` }, cache: "no-store",
+  });
+  if (!res.ok) throw new StreamError(res.status, undefined, `captions request failed (${res.status})`);
+  return res.text();
 }
 
 // ── The NotesApp mark and downloads of Media videos (lib/media-mark.ts) ──

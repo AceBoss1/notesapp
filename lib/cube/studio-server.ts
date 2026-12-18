@@ -1,10 +1,13 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { gateContent } from "../content-checks-server";
-import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, isBannerStyle, type CubeChannel, type CubeVideoDoc } from "./types";
+import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, isBannerStyle, type CubeChannel, type CubeUploadLimits, type CubeVideoDoc } from "./types";
 import {
-  CUBE_BELL_FANOUT_MAX, CUBE_PENDING_UPLOADS_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
+  CUBE_BELL_FANOUT_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
   cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, sniffAudio, uploadRefusal, type CubeViewer,
 } from "./rules";
+import { hoursText } from "./format";
+import { cubeLimitsOf } from "./limits-server";
+import { firstAiState } from "./ai";
 import { bell, ensureChannel, orIndexless, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
 
 // The NotesCube studio (owner, 2 Dec 2026): a creator's own channel and videos. How a video gets from a file to the feeds:
@@ -51,7 +54,7 @@ async function ownVideo(db: Firestore, uid: string, id: string): Promise<CubeVid
 // ── The studio page ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // The creator's channel and every video they have (private and unlisted too, dislikes included), newest first. Videos still on their
 // way through Stream are asked about first (at most 10 per visit), so the page shows them moving on.
-export async function studio(db: Firestore, me: CubeViewer, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel; videos: CubeVideoDoc[] }> {
+export async function studio(db: Firestore, me: CubeViewer, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel; videos: CubeVideoDoc[]; limits: CubeUploadLimits }> {
   if (me.kid) throw new CubeError(403, "The studio isn't part of a child profile.");
   const channel = await ensureChannel(db, me.uid, now);
   const mine = await orIndexless("studio", async () => (await db.collection("cubeVideos").where("channelUid", "==", me.uid).orderBy("createdAt", "desc").limit(200).get()).docs
@@ -64,7 +67,7 @@ export async function studio(db: Firestore, me: CubeViewer, deps: CubeDeps, now 
     asked++;
     vids[i] = (await refreshVideo(db, vids[i].id, deps, now)) ?? vids[i];
   }
-  return { channel: toChannel(channel), videos: vids.map(toVideoDoc) };
+  return { channel: toChannel(channel), videos: vids.map(toVideoDoc), limits: await cubeLimitsOf(db, me.uid) };
 }
 
 // ── 1. Upload ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -75,18 +78,20 @@ export async function startUpload(
   if (why) throw new CubeError(403, why);
   // Local and CI have no Stream token: say so plainly, as Media does; every other route still works with seeded videos.
   if (!deps.stream.configured) throw new CubeError(503, "NotesCube uploads aren't switched on yet: our video service isn't set up on this server.");
-  const title = cleanTitle(input.title), durationSec = cleanDuration(input.durationSec), size = cleanSize(input.size), contentType = cleanContentType(input.contentType);
+  const lim = await cubeLimitsOf(db, me.uid);
+  const title = cleanTitle(input.title), durationSec = cleanDuration(input.durationSec, lim.maxSeconds), size = cleanSize(input.size, lim.maxBytes), contentType = cleanContentType(input.contentType);
   const pending = (await db.collection("cubeVideos").where("channelUid", "==", me.uid).where("status", "==", "uploading").count().get()).data().count;
-  if (pending >= CUBE_PENDING_UPLOADS_MAX) throw new CubeError(429, `You have ${pending} uploads that haven't finished. Let them finish (or delete them in the studio) before starting another.`);
+  if (pending >= lim.waiting) throw new CubeError(429, `You have ${pending} uploads that haven't finished. Let them finish (or delete them in the studio) before starting another.`);
   const channel = await ensureChannel(db, me.uid, now);
   const ref = db.collection("cubeVideos").doc();
-  // A little over the length the browser read (it rounds), never over the platform's 4 hours: Stream refuses anything longer.
-  const up = await deps.stream.create({ creatorUid: me.uid, maxSeconds: Math.min(CUBE_MAX_SECONDS, durationSec + 30), size, name: title, videoId: ref.id });
+  // A little over the length the browser read (it rounds), never over the member's limit (admins set it): Stream refuses anything longer.
+  const up = await deps.stream.create({ creatorUid: me.uid, maxSeconds: Math.min(lim.maxSeconds, durationSec + 30), size, name: title, videoId: ref.id });
   const at = now.toISOString();
   const doc: CubeVideoStored = {
     id: ref.id, channelUid: me.uid, title, description: "", tags: [], category: "Other", visibility: "private", status: "uploading", streamUid: up.uid, durationSec,
     views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
     young: !!channel.young, searchTerms: videoTerms({ title, tags: [] }, channel), channelName: channel.name, channelUsername: channel.username, size, contentType,
+    maxSec: lim.maxSeconds,
   };
   await ref.set(doc);
   return { videoId: ref.id, uploadUrl: up.uploadURL, protocol: up.protocol };
@@ -106,7 +111,8 @@ export async function startAudioUpload(
   if (!ext) throw new CubeError(415, "Choose an audio file: MP3, M4A, WAV, OGG or FLAC.");
   const durationSec = Number(input.durationSec);
   if (!Number.isFinite(durationSec) || durationSec <= 0) throw new CubeError(400, "We couldn't read the audio's length.");
-  if (durationSec > CUBE_MAX_SECONDS + 1) throw new CubeError(413, `Audio can be up to ${CUBE_MAX_SECONDS / 3600} hours long.`);
+  const lim = await cubeLimitsOf(db, me.uid);
+  if (durationSec > lim.maxSeconds + 1) throw new CubeError(413, `Audio can be up to ${hoursText(lim.maxSeconds)} long.`);
   const size = Number(input.size);
   if (!Number.isInteger(size) || size <= 0) throw new CubeError(400, "That file looks empty.");
   if (size > CUBE_AUDIO_MAX_BYTES) throw new CubeError(413, "Audio can be up to 1 GB. Export it as an MP3 or M4A.");
@@ -114,7 +120,7 @@ export async function startAudioUpload(
   if (!cext) throw new CubeError(400, "Add a cover picture (JPEG, PNG or WebP): it shows while the audio plays.");
   if (!Number.isInteger(coverSize) || coverSize <= 0 || coverSize > CUBE_COVER_MAX_BYTES) throw new CubeError(413, "The cover can be up to 5 MB.");
   const pending = (await db.collection("cubeVideos").where("channelUid", "==", me.uid).where("status", "==", "uploading").count().get()).data().count;
-  if (pending >= CUBE_PENDING_UPLOADS_MAX) throw new CubeError(429, `You have ${pending} uploads that haven't finished. Let them finish (or delete them in the studio) before starting another.`);
+  if (pending >= lim.waiting) throw new CubeError(429, `You have ${pending} uploads that haven't finished. Let them finish (or delete them in the studio) before starting another.`);
   const channel = await ensureChannel(db, me.uid, now);
   const ref = db.collection("cubeVideos").doc();
   const audioKey = `cube/audio/${me.uid}/${ref.id}.${ext}`, coverKey = `cube/covers/${me.uid}/${ref.id}.${cext}`;
@@ -194,8 +200,13 @@ export async function refreshVideo(db: Firestore, id: string, deps: Pick<CubeDep
     return { ...v, ...live };
   }
   const duration = Number(s.duration ?? v.durationSec ?? 0);
-  if (duration > CUBE_MAX_SECONDS + 1) return fail(`Videos can be up to ${CUBE_MAX_SECONDS / 3600} hours long.`);
-  const patch = { status: "ready" as const, durationSec: Math.round(duration) || v.durationSec || 0, ...(s.size ? { size: Number(s.size) } : {}), updatedAt: now.toISOString() };
+  const maxSec = v.maxSec ?? CUBE_MAX_SECONDS; // the member's limit when they started the upload
+  if (duration > maxSec + 1) return fail(`Videos can be up to ${hoursText(maxSec)} long.`);
+  const patch = {
+    status: "ready" as const, durationSec: Math.round(duration) || v.durationSec || 0, ...(s.size ? { size: Number(s.size) } : {}), updatedAt: now.toISOString(),
+    // Captions, then the summary and chapters, start now (lib/cube/ai-server.ts; the watch page and the studio move them along).
+    ...(v.ai ? {} : { ai: firstAiState(now) }),
+  };
   await ref.update(patch);
   return { ...v, ...patch };
 }
@@ -203,7 +214,7 @@ export async function refreshVideo(db: Firestore, id: string, deps: Pick<CubeDep
 // ── Details ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type SaveInput = {
   title?: unknown; description?: unknown; tags?: unknown; category?: unknown; visibility?: unknown; ageRestricted?: unknown; madeForKids?: unknown;
-  commentsOff?: unknown; thumbnail?: unknown;
+  commentsOff?: unknown; thumbnail?: unknown; aiOff?: unknown;
 };
 const bool = (v: unknown, what: string) => { if (typeof v !== "boolean") throw new CubeError(400, `${what} should be on or off.`); return v; };
 
@@ -219,6 +230,8 @@ export async function saveVideo(db: Firestore, me: CubeViewer, id: string, input
   if (input.ageRestricted !== undefined) patch.ageRestricted = bool(input.ageRestricted, "18+");
   if (input.madeForKids !== undefined) patch.madeForKids = bool(input.madeForKids, "Made for kids");
   if (input.commentsOff !== undefined) patch.commentsOff = bool(input.commentsOff, "Comments off");
+  // The AI summary and chapters (lib/cube/ai-server.ts), hidden from everyone when the creator turns them off.
+  if (input.aiOff !== undefined) patch.aiOff = bool(input.aiOff, "AI summary and chapters off");
   if (input.thumbnail !== undefined) patch.thumbnail = cleanPicture(input.thumbnail, deps.mediaBase, "thumbnail");
   if (v.kind === "audio" && patch.thumbnail === "") throw new CubeError(400, "Audio needs a cover picture: choose another one instead.");
   const next = { ...v, ...patch };
@@ -237,6 +250,8 @@ export async function saveVideo(db: Firestore, me: CubeViewer, id: string, input
     const ch = await ensureChannel(db, me.uid, now);
     patch.searchTerms = videoTerms(next, ch);
   }
+  // What the video is about is read again (its meaning, for search and Up next) once its words or who can see it change.
+  if (textChanged || (patch.category !== undefined && patch.category !== v.category) || (patch.visibility !== undefined && patch.visibility !== v.visibility) || patch.aiOff !== undefined) patch.vecStale = true;
   if (patch.thumbnail === "") delete next.thumbnail;
   const write: Record<string, unknown> = { ...patch, updatedAt: now.toISOString() };
   if (patch.thumbnail === "") write.thumbnail = FieldValue.delete();

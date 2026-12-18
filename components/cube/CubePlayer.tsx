@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 
@@ -9,10 +9,14 @@ import { CubeIcon } from "./icons";
 // never carries the video. Stream's small player SDK (the same one components/moments/CaptionOverlay.tsx loads) tells the page when
 // the video starts and where it is, so the watch page can count one view and keep the member's place. If the SDK is blocked the video
 // still plays; only the view and the progress are reported less precisely (see onReady's fallback).
-type StreamPlayer = { currentTime: number; paused: boolean; addEventListener: (ev: string, fn: () => void) => void; removeEventListener: (ev: string, fn: () => void) => void };
+type StreamPlayer = {
+  currentTime: number; paused: boolean; duration?: number; muted?: boolean;
+  play: () => Promise<void> | void; pause: () => void;
+  addEventListener: (ev: string, fn: () => void) => void; removeEventListener: (ev: string, fn: () => void) => void;
+};
 type StreamFn = (frame: HTMLIFrameElement) => StreamPlayer;
 let sdk: Promise<StreamFn> | null = null;
-function loadSdk(): Promise<StreamFn> {
+export function loadSdk(): Promise<StreamFn> {
   sdk ??= new Promise((resolve, reject) => {
     const w = window as unknown as { Stream?: StreamFn };
     if (w.Stream) return resolve(w.Stream);
@@ -28,12 +32,21 @@ function loadSdk(): Promise<StreamFn> {
 
 export const PROGRESS_EVERY_MS = 15_000;
 
+// What the page can do with the playing video once the player is ready (the chapters jump with seek; the sponsored ads pause and resume
+// it and read where it is). A video's player is Stream's, through its SDK; without the SDK there are no controls and no ads.
+export type PlayerControl = {
+  time: () => number; paused: () => boolean; seek: (sec: number) => void; play: () => void; pause: () => void;
+  on: (ev: "play" | "pause" | "ended" | "timeupdate", fn: () => void) => () => void;
+};
+
 type PlayerProps = {
   video: CubeVideoView;
   startAt?: number;
   onFirstPlay?: () => void;
   onProgress?: (positionSec: number) => void; // every ~15 s while playing, and on pause / end
   onNoSdk?: () => void;
+  onControl?: (c: PlayerControl | null) => void;
+  overlay?: ReactNode; // drawn over the video (the sponsored ads), inside the same box
 };
 
 // Audio (owner, 3 Dec 2026) plays in the page's own <audio> with its cover; videos in Stream's player.
@@ -43,10 +56,10 @@ export default function CubePlayer(props: PlayerProps) {
 
 // The cover, large and square on a blurred copy of itself, with the title and the browser's own audio controls (keyboard and screen
 // readers know them; on phones they also show on the lock screen). The same view and progress reports as a video.
-function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress }: PlayerProps) {
+function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, overlay }: PlayerProps) {
   const el = useRef<HTMLAudioElement>(null);
-  const cbs = useRef({ onFirstPlay, onProgress });
-  cbs.current = { onFirstPlay, onProgress };
+  const cbs = useRef({ onFirstPlay, onProgress, onControl });
+  cbs.current = { onFirstPlay, onProgress, onControl };
   const src = video.playback!.audio!;
   const cover = video.thumbnail || video.playback?.poster || "";
 
@@ -63,7 +76,13 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress }: PlayerProp
     const onStop = () => { report(); if (timer) { clearInterval(timer); timer = null; } };
     const onMeta = () => { if (startAt > 3 && startAt < (a.duration || Infinity) - 3) a.currentTime = startAt; };
     a.addEventListener("play", onPlay); a.addEventListener("pause", onStop); a.addEventListener("ended", onStop); a.addEventListener("loadedmetadata", onMeta);
+    cbs.current.onControl?.({
+      time: () => a.currentTime, paused: () => a.paused, seek: (t) => { a.currentTime = Math.max(0, t); void a.play().catch(() => undefined); },
+      play: () => { void a.play().catch(() => undefined); }, pause: () => a.pause(),
+      on: (ev, fn) => { a.addEventListener(ev, fn); return () => a.removeEventListener(ev, fn); },
+    });
     return () => {
+      cbs.current.onControl?.(null);
       if (timer) clearInterval(timer);
       a.removeEventListener("play", onPlay); a.removeEventListener("pause", onStop); a.removeEventListener("ended", onStop); a.removeEventListener("loadedmetadata", onMeta);
     };
@@ -80,14 +99,15 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress }: PlayerProp
         <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d4a64a]"><CubeIcon name="headphones" size={14} />Audio</p>
         <audio ref={el} src={src} controls preload="metadata" className="w-full max-w-xl" aria-label={`Play ${video.title}`} />
       </div>
+      {overlay}
     </div>
   );
 }
 
-function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk }: PlayerProps) {
+function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const cbs = useRef({ onFirstPlay, onProgress, onNoSdk });
-  cbs.current = { onFirstPlay, onProgress, onNoSdk };
+  const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
+  cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
 
   useEffect(() => {
@@ -108,9 +128,17 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk }: P
       player.addEventListener("play", onPlay);
       player.addEventListener("pause", onStop);
       player.addEventListener("ended", onStop);
+      const p = player;
+      cbs.current.onControl?.({
+        time: () => Number(p.currentTime) || 0, paused: () => !!p.paused,
+        seek: (t) => { p.currentTime = Math.max(0, t); void Promise.resolve(p.play()).catch(() => undefined); },
+        play: () => { void Promise.resolve(p.play()).catch(() => undefined); }, pause: () => p.pause(),
+        on: (ev, fn) => { p.addEventListener(ev, fn); return () => p.removeEventListener(ev, fn); },
+      });
     }).catch(() => { if (live) cbs.current.onNoSdk?.(); });
     return () => {
       live = false;
+      cbs.current.onControl?.(null);
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
@@ -146,6 +174,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk }: P
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />
+      {overlay}
     </div>
   );
 }
