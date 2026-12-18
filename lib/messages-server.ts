@@ -18,6 +18,7 @@ import { stripFormat } from "./message-format";
 import { safeFileName } from "./private-files";
 import { SITE_URL } from "@/lib/host";
 import { OFFICIAL_PERSON, OFFICIAL_UID, isOfficialUid } from "./official-account";
+import type { ScheduledCallCard } from "./scheduled-calls";
 
 export type Notify = (note: { uid: string; type: "message" | "moment"; linkHref: string; message: string }) => Promise<void>;
 
@@ -51,7 +52,8 @@ export type Alerts = {
 const siteUrl = () => SITE_URL;
 const EMAIL_EVERY_MS = 3_600_000; // at most one message email an hour per member (all conversations together)
 
-export type SendInput = { text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; replyToId?: string; forwarded?: boolean };
+// scheduledCall: a scheduled call's card (lib/scheduled-calls-server.ts only, never from a browser's message body).
+export type SendInput = { text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; replyToId?: string; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
 // How the server checks an uploaded file really arrived (a HEAD on the private bucket); injected so it can be tested.
 export type FileDeps = { head: (key: string) => Promise<{ size: number } | null> };
 
@@ -165,7 +167,7 @@ export async function sendMessage(db: Firestore, fromUid: string, toUid: string,
   }
 
   const attachments = ids.length ? await claimAttachments(db, fromUid, ids, files) : [];
-  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded }, now, notify, alerts);
+  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded, scheduledCall: input.scheduledCall }, now, notify, alerts);
 }
 
 // How many messages a member can send @na-notesapp before the team has read them: a reply, a correction and a few more, not a flood
@@ -209,7 +211,7 @@ export async function sendSystemMessage(db: Firestore, fromUid: string, toUid: s
   return deliverDirect(db, fromUid, toUid, fromData, to.data(), { text, attachments: [], ids: [], sticker: "" }, now, notify, alerts);
 }
 
-type Delivery = { text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; replyToId?: string; moment?: MomentRef; forwarded?: boolean };
+type Delivery = { text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; replyToId?: string; moment?: MomentRef; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
 
 // Writes one direct message once its checks have passed (sendMessage's for members, sendSystemMessage's for #NotesApp's own account),
 // then the bell, push and email for a new burst.
@@ -232,7 +234,7 @@ async function deliverDirect(db: Firestore, fromUid: string, toUid: string, from
     if (!conv.exists) {
       t.set(convRef, { participants: [fromUid, toUid].sort(), createdAt, unread: { [fromUid]: 0, [toUid]: 0 } });
     }
-    t.set(msgRef, { from: fromUid, text, createdAt, ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}) });
+    t.set(msgRef, { from: fromUid, text, createdAt, ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
     t.update(convRef, {
       lastMessage: { from: fromUid, text: preview, at: createdAt, ...(input.moment ? { moment: true } : {}) },
       lastMessageAt: createdAt,
@@ -307,7 +309,7 @@ export async function getThread(db: Firestore, uid: string, cid: string, now = n
     const ref = m.momentRef as MomentRef | undefined;
     return {
       id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-      ...(m.removed ? { removed: m.removed } : {}), ...(m.call ? { call: m.call } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}),
+      ...(m.removed ? { removed: m.removed } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}),
       ...(m.attachments ? { attachments: (m.attachments as MessageAttachment[]).map(({ key: _k, ...info }) => info) } : {}),
       // Only whether it has expired — never the moment's content.
       ...(ref ? { moment: { momentId: ref.momentId, expired: isMomentExpired(ref.expiresAt, now) } } : {}),

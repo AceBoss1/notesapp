@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.252.0",
+    version: "v0.253.0",
     bump: "minor",
     date: "2026-12-18",
     changes: [
@@ -19,6 +19,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Lives show in more places: a Live row in ClockIt-Na under For you, Following and Trending, Join the live on a creator's ClockIt-Na videos, and every public live under Live now on NotesCube, as well as the Feed, Explore, profiles and Notes Live." },
       { kind: "added", text: "Report this live, in the ⋯ menu of a live you're watching." },
       { kind: "added", text: "For the #NotesApp team: Lives on now in Admin → Notes Live, to end a live that breaks the rules or stop a member from going live, and a Go live switch in Admin → Limits." },
+    ],
+  },
+  {
+    version: "v0.252.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Messages: schedule a voice or video call from any chat or group (its ⋯ menu, or a message's menu). A call card goes into the chat with the time in each person's own time zone, Accept and Decline, Add to calendar, and Join when it's time." },
+      { kind: "added", text: "A reminder before a scheduled call starts, for everyone who hasn't declined, and a note to everyone if it's cancelled." },
     ],
   },
   {
