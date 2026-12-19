@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.264.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: the admin dashboard's When to grow the infrastructure card watches three more numbers: video watched on NotesCube, ClockIt-Na and NotesDrama in the last 30 days, what Nana's AI costs us a month, and how much use comes from Nigeria. Together they say when our own video server and Lagos data centre are worth starting." },
+    ],
+  },
+  {
     version: "v0.263.1",
     bump: "patch",
     date: "2026-12-19",
