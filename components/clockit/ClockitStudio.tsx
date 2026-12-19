@@ -11,6 +11,7 @@ import { LIMIT_TIER_LABEL } from "@/lib/limits";
 import { DOWNLOADS_NOTE, MARK_NOTE } from "@/lib/media-mark";
 import { loadStudio, mediaApi, sendToStream, videoInfo } from "@/lib/media-client";
 import SongPicker, { SongPlayer } from "@/components/media/SongPicker";
+import { ClockitGoLiveChip } from "./ClockitLive";
 import {
   CLOCKIT_EMOJI, CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
   clipsTotal, cleanText, extensionOf, lookFilter, recordLimit, roomLeft, textY, type LookId, type TextPlace, type TextStyleId,
@@ -519,6 +520,8 @@ export default function ClockitStudio() {
             {(["camera", "upload"] as Source[]).map((m) => (
               <button key={m} type="button" onClick={() => { setSource(m); setNote(null); }} className={chip(source === m)}>{m === "camera" ? "Record" : "Upload"}</button>
             ))}
+            {/* LIVE (v0.255.0): Notes Live's Go live setup, for whoever may go live. */}
+            <ClockitGoLiveChip className={chip(false)} />
           </div>
         )}
       </div>

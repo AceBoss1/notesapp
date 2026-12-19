@@ -11,11 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.255.0",
+    version: "v0.256.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.255.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Every member can now go live: from your profile, from ClockIt-Na (LIVE beside Record and Upload) and from NotesCube. Members in teen mode can still watch lives." },
+      { kind: "added", text: "Lives show in more places: a Live row in ClockIt-Na under For you, Following and Trending, Join the live on a creator's ClockIt-Na videos, and every public live under Live now on NotesCube, as well as the Feed, Explore, profiles and Notes Live." },
+      { kind: "added", text: "Report this live, in the ⋯ menu of a live you're watching." },
+      { kind: "added", text: "For the #NotesApp team: Lives on now in Admin → Notes Live, to end a live that breaks the rules or stop a member from going live, and a Go live switch in Admin → Limits." },
     ],
   },
   {

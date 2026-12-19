@@ -3,6 +3,7 @@
 import ContentProductPage from "@/components/admin/ContentProductPage";
 import ProductSettings from "@/components/admin/ProductSettings";
 import RecordingSettingsPanel from "@/components/admin/RecordingSettingsPanel";
+import LivesNowPanel from "@/components/admin/LivesNowPanel";
 import { hasDept } from "@/lib/admin-access";
 import { LIVE_AHEAD_MAX_DAYS, LIVE_AHEAD_MIN_MS, LIVE_OPEN_EARLY_MS, LIVE_PRICE_MAX_KOBO, LIVE_PRICE_MIN_KOBO, LIVE_RESUME_MS } from "@/lib/live-tickets";
 
@@ -27,6 +28,7 @@ export default function AdminLivesPage() {
             { label: "The host can open the room early by", value: `${LIVE_OPEN_EARLY_MS / 60_000} minutes` },
             { label: "A live that dropped can be reopened for", value: `${LIVE_RESUME_MS / 60_000} minutes` },
           ]}>
+          {(hasDept(access, "moderation") || hasDept(access, "product")) && <LivesNowPanel user={user} />}
           {hasDept(access, "product") && <div className="mt-6"><RecordingSettingsPanel user={user} /></div>}
         </ProductSettings>
       )} />
