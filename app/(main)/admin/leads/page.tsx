@@ -16,7 +16,8 @@ const KINDS: { id: Kind; label: string }[] = [
   { id: "all", label: "Everything" }, { id: "messages", label: "Messages" }, { id: "feedback", label: "Feedback" }, { id: "volunteers", label: "Exam Prep reviewers" }, { id: "books", label: "Business books waitlist" }, { id: "devices", label: "Smart devices" },
 ];
 const SERVER_KINDS: Record<string, Kind> = { feedback: "feedback", volunteer: "volunteers", "books-waitlist": "books", "device-reservation": "devices" };
-const ofKind = (l: Lead, k: Kind) => k === "all" || (k === "messages" ? !(l.category in SERVER_KINDS) : SERVER_KINDS[l.category] === k);
+// Anya interest sent as a contact-form message (topic "anya") is a message and Smart devices interest both, so it shows in both tabs.
+const ofKind = (l: Lead, k: Kind) => k === "all" || (k === "messages" ? !(l.category in SERVER_KINDS) : SERVER_KINDS[l.category] === k || (k === "devices" && l.category === "anya"));
 const pill = (on: boolean) => `rounded-full px-4 py-1.5 font-ui text-xs font-semibold transition-colors ${on ? "bg-crimson text-paper" : "border border-rule text-ink hover:border-crimson"}`;
 const small = "border border-rule px-3 py-1.5 font-ui text-xs font-semibold hover:border-crimson disabled:opacity-50";
 
@@ -32,11 +33,12 @@ export default function AdminLeadsPage() {
   const [filter, setFilter] = useState<"all" | Lead["status"]>("all");
   const [kind, setKind] = useState<Kind>("all");
   const [deviceCounts, setDeviceCounts] = useState<Record<string, number> | null>(null);
+  const [fromMessages, setFromMessages] = useState<{ fromMessages: Record<string, number>; anyaUnnamed: number } | null>(null);
 
   // Through /api/admin/leads: senders' emails and phones arrive masked (lib/pii.ts); Show reveals an email with a logged reason.
   function reload() {
     call()
-      .then((j) => { setLeads(j.leads); setCommunity(j.community ?? null); setCan(j.can ?? { approve: false, seed: false }); setDeviceCounts(j.devices ?? null); })
+      .then((j) => { setLeads(j.leads); setCommunity(j.community ?? null); setCan(j.can ?? { approve: false, seed: false }); setDeviceCounts(j.devices ?? null); setFromMessages(j.devicesFromMessages ?? null); })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load leads"));
   }
   const act = async (label: string, body: Record<string, unknown>, done?: (j: Record<string, unknown>) => string) => {
@@ -141,13 +143,15 @@ export default function AdminLeadsPage() {
               {DEVICES.map((d) => { const n = deviceCounts[d.id] ?? 0; const pct = d.moq ? Math.min(100, Math.round((n / d.moq) * 100)) : 0; const reached = !!d.moq && n >= d.moq; return (
                 <li key={d.id}>
                   <p className="flex justify-between gap-2"><b className="text-ink">{d.name}</b><span className="text-slate">{d.moq ? `${n} of ${d.moq}${reached ? ": reached" : ""}` : `${n} reserved`}</span></p>
+                  {!!fromMessages?.fromMessages[d.id] && <p className="text-right text-[11px] text-slate">{fromMessages.fromMessages[d.id]} of them by contact-form message</p>}
                   {d.moq && <div className="mt-1 h-2 overflow-hidden rounded-full bg-field" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.name}: ${n} of ${d.moq}`}><div className={`h-full ${reached ? "bg-emerald-600" : "bg-crimson"}`} style={{ width: `${pct}%` }} /></div>}
                 </li>
               ); })}
             </ul>
           )}
+          {!!fromMessages?.anyaUnnamed && <p className="text-slate">Anya, no model named: <b className="text-ink">{fromMessages.anyaUnnamed}</b> {fromMessages.anyaUnnamed === 1 ? "person" : "people"} by contact-form message</p>}
           <div><p className="eyebrow">Colours asked for (in the list below)</p><ul className="mt-1 flex flex-wrap gap-x-4 text-slate">{Object.entries(devices.reduce<Record<string, number>>((m, l) => { const k = `${deviceName(l.device!.model)}: ${colourLabel(l.device!.colour, l.device!.model)}`; m[k] = (m[k] ?? 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k}>{k}: <b className="text-ink">{n}</b></li>)}</ul></div>
-          <p className="text-xs text-slate">From <a className="text-crimson underline" href={DEVICES_PATH}>Notes Smart Devices</a> (devices.&lt;domain&gt;). Free reservations, binding on no one. The counts are exact; the list below shows the latest 500 leads.</p>
+          <p className="text-xs text-slate">From <a className="text-crimson underline" href={DEVICES_PATH}>Notes Smart Devices</a> (devices.&lt;domain&gt;). Free reservations, binding on no one. The counts also take in Anya interest sent as a message on the contact form, once per person and model, and not again for a model that person reserved here. The counts are exact; the list below shows the latest 500 leads.</p>
         </div>
       )}
 
