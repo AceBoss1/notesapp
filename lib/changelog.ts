@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.255.1",
+    version: "v0.256.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "NotesCube: the upload link for a big video now lasts 6 hours instead of 30 minutes, so long uploads on slower connections can finish." },
       { kind: "added", text: "NotesCube: if the upload page closes, choose the same file again and it carries on from where it stopped. The screen stays on while a video uploads." },
       { kind: "changed", text: "NotesCube: Cancel removes the half-sent video from your studio, so it no longer counts as an upload still finishing." },
+    ],
+  },
+  {
+    version: "v0.256.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Caption settings, like your phone's: a preview, Show captions, caption size (Small to Very large) and style (white on black, black on white, yellow on black, yellow on blue, or no box), and more options for the font, the box behind the words and where captions sit." },
+      { kind: "added", text: "Find them in Profile → Account → Captions, NotesDrama's ⋮ menu and Me, and the Aa button on a moment with captions. Your choice is saved on your account and follows you to every device." },
+      { kind: "changed", text: "NotesCube videos open with their captions on when you've turned Show captions on." },
     ],
   },
   {
