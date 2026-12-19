@@ -72,12 +72,12 @@ export function NewCode({ lock, lockCid, onDone, onCancel, intro }: { lock: Chat
   );
 }
 
-export function LockSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function LockSheet({ title, onClose, children, icon = "🔒" }: { title: string; onClose: () => void; children: React.ReactNode; icon?: string }) {
   return createPortal(
     <div className="fixed inset-0 z-[130] flex items-end justify-center bg-ink/30 sm:items-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-sm rounded-t-3xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-display text-2xl text-ink"><span aria-hidden="true">🔒</span>{title}</h2>
+          <h2 className="flex items-center gap-2 font-display text-2xl text-ink"><span aria-hidden="true">{icon}</span>{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full text-xl hover:bg-paper">×</button>
         </div>
         {children}

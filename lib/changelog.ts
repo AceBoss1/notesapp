@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.267.4",
+    version: "v0.268.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
+    ],
+  },
+  {
+    version: "v0.268.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Disappearing messages: in a chat's Contact info, or a group's menu for its admins, choose 24 hours, 7 days or 90 days, and new messages in that chat disappear for everyone after that time, with their pictures and files. Everyone sees a line saying who turned it on or off, and a ⏱ on each message that will go." },
     ],
   },
   {
