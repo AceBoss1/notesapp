@@ -6,6 +6,8 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { isPlacement, AD_PLACEMENTS } from "@/lib/ads";
 import { lagosDay, loadActiveAds } from "@/lib/ads-server";
 import { setting } from "@/lib/config";
+import { countItemAd } from "@/lib/ad-earnings-server";
+import { AD_ITEM_PRODUCT, isAdItemKind } from "@/lib/ad-earnings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,8 @@ export const dynamic = "force-dynamic";
 //   * A click only counts if the same visitor already has an impression today.
 //   * Bots/previews are skipped by user-agent; the endpoint is rate-limited.
 //   * /admin/ads flags publishers with abnormal click rates for review.
+//   * Per item (lib/ad-earnings.ts): an advert shown on a NotesCube video, after a ClockIt-Na video or at the end of a journal names the
+//     item ({ item: { kind, id } }), and the counted event also goes to that item's adItemStats, for the creator's and admins' analytics.
 // Still not bulletproof against a determined attacker rotating IPs — that is why
 // ad-share payouts must be held and reviewed (see docs/BUILD_LOG.md), not automatic.
 export async function POST(req: NextRequest) {
@@ -26,7 +30,7 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(req, "ad-track", clientIp(req), 90, 60);
   if (limited) return limited;
   try {
-    const { adId, event, placement, publisherUid } = await req.json().catch(() => ({}));
+    const { adId, event, placement, publisherUid, item } = await req.json().catch(() => ({}));
     if ((event !== "impression" && event !== "click") || !isPlacement(placement) || typeof adId !== "string") {
       return NextResponse.json({ error: "Invalid event." }, { status: 400 });
     }
@@ -48,11 +52,18 @@ export async function POST(req: NextRequest) {
     }
     const field = event === "impression" ? "impressions" : "clicks";
     const inc = FieldValue.increment(1);
-    const writes = [
+    const writes: Promise<unknown>[] = [
       db.doc(`adStats/${adId}_${day}`).set({ adId, day, [field]: inc, byPlacement: { [placement]: { [field]: inc } } }, { merge: true }),
     ];
     if (AD_PLACEMENTS[placement].scope === "publisher" && typeof publisherUid === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(publisherUid)) {
       writes.push(db.doc(`adPublisherStats/${publisherUid}_${day}`).set({ publisherUid, day, [field]: inc }, { merge: true }));
+    }
+    // The item it was shown on, when the spot is that item's own (a NotesCube break on its video, a ClockIt-Na slide after its video, the
+    // end of a journal). NotesDrama counts its finished unlock ads itself (lib/drama-server.ts recordAd).
+    const kind = item && typeof item === "object" ? (item as { kind?: unknown }).kind : undefined;
+    const itemId = item && typeof item === "object" ? (item as { id?: unknown }).id : undefined;
+    if (isAdItemKind(kind) && kind !== "drama" && AD_ITEM_PRODUCT[kind].placement === placement && typeof itemId === "string") {
+      writes.push(countItemAd(db, kind, itemId, event, day).then(() => undefined).catch(() => undefined));
     }
     await Promise.all(writes);
     return NextResponse.json({ ok: true, counted: true });

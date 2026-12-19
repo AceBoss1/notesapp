@@ -1871,6 +1871,7 @@ service cloud.firestore {
     // Creator analytics (lib/cube/analytics-server.ts): counts only, server-written, read through /api/cube/studio/analytics.
     match /cubeStats/{id} { allow read, write: if false; }
     match /cubeVideoStats/{id} { allow read, write: if false; }
+    match /adItemStats/{id} { allow read, write: if false; } // ads on each journal, NotesCube or ClockIt-Na video and NotesDrama series (lib/ad-earnings-server.ts), read by the server for analytics
     // A video's top gifters (lib/cube/gifts-server.ts, written with the gift's payment): through /api/cube only.
     match /cubeGifters/{id} { allow read, write: if false; }
     // What each public video is about (lib/cube/ai-server.ts: numbers from its words, for smarter search and Up next): server only.

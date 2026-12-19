@@ -281,7 +281,7 @@ export default async function JournalDetail({
       {/* The author's recommendations: here on phones and narrow layouts (the sidebar has them on a computer). */}
       {authorProfile?.uid && authorProfile.username && <RecommendationsCard subjectUid={authorProfile.uid} username={authorProfile.username} name={authorProfile.displayName} profileBase={site ? SITE_URL : ""} className={`card mt-8 p-5 ${wide ? "lg:hidden" : ""}`} />}
 
-      <AdSlot placement="post" publisher={authorProfile ?? undefined} publisherUid={authorProfile?.uid} />
+      <AdSlot placement="post" publisher={authorProfile ?? undefined} publisherUid={authorProfile?.uid} item={{ kind: "post", id: note.id }} />
 
       <Comments noteId={note.id} slug={note.slug} title={note.title} noteAuthor={note.author} linkProfiles={!site} creatorUsername={linkedUsername || note.authorUsername || undefined} />
 

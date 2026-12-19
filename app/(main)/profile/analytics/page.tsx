@@ -8,13 +8,15 @@ import PageHero from "@/components/PageHero";
 import SoundsSummary from "@/components/sounds/SoundsSummary";
 import SelectBox from "@/components/ui/SelectBox";
 import { formatNaira } from "@/lib/booking-time";
+import AdEarningsPanel, { useAdEarnings } from "@/components/analytics/AdEarningsPanel";
+import { AD_ITEM_KINDS, AD_ITEM_PRODUCT, isAdItemKind, type AdItemKind } from "@/lib/ad-earnings";
 import { LOW_STOCK, RANGE_DAYS, SOURCE_LABEL, change, salesCsv, type Report } from "@/lib/analytics";
 
 // Your analytics (lib/analytics.ts, docs/SITES.md phase 1): what you earned, orders and customers, best sellers and stock, bookings, visits and
 // promotion, for 7 days on every plan, 30 and 90 days with customers and the download on Pro, and visits by page and source on Business.
 type Account = { uid: string; username: string; name: string };
 type Data = { report: Report; tier: string; ranges: number[]; accounts: Account[]; can: { customers: boolean; download: boolean; visits: boolean } };
-const TABS = [["overview", "Overview"], ["sales", "Sales"], ["orders", "Orders"], ["products", "Products"], ["customers", "Customers"], ["visits", "Visits"], ["promotion", "Promotion"]] as const;
+const TABS = [["overview", "Overview"], ["sales", "Sales"], ["orders", "Orders"], ["products", "Products"], ["customers", "Customers"], ["visits", "Visits"], ["promotion", "Promotion"], ["adshare", "Ad share"]] as const;
 type Tab = (typeof TABS)[number][0];
 const KIND: Record<string, string> = {
   order: "Store orders", digital: "Downloads", booking: "Sessions", subscription: "Subscriptions", gift: "Gifts", course: "Courses",
@@ -74,6 +76,14 @@ export default function AnalyticsPage() {
   const [days, setDays] = useState(7);
   const [as, setAs] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
+  const [adKind, setAdKind] = useState<AdItemKind>("post");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("tab") === "adshare") setTab("adshare");
+    const k = q.get("kind");
+    if (isAdItemKind(k)) setAdKind(k);
+  }, []);
+  const adShare = useAdEarnings(adKind, days, !!user && tab === "adshare");
   const [metric, setMetric] = useState<"earned" | "orders" | "visits">("earned");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -268,6 +278,18 @@ export default function AnalyticsPage() {
                   </div>
                 )}
                 <p className="text-xs text-slate">Visits are counted once per visitor per page every 30 minutes (store items and courses once a day), not counting your own, and only from the day analytics started.</p>
+              </div>
+            )}
+
+            {tab === "adshare" && (
+              <div className="mt-3 space-y-4">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Product">
+                  {AD_ITEM_KINDS.map((k) => (
+                    <button key={k} type="button" onClick={() => setAdKind(k)} aria-pressed={adKind === k}
+                      className={`rounded-full border px-3.5 py-1.5 font-ui text-[13px] ${adKind === k ? "border-crimson bg-crimson font-semibold text-paper" : "border-rule bg-card text-slate hover:text-ink"}`}>{AD_ITEM_PRODUCT[k].name}</button>
+                  ))}
+                </div>
+                <AdEarningsPanel data={adShare.data} error={adShare.error} tone="light" title={`${AD_ITEM_PRODUCT[adKind].name} ad share`} />
               </div>
             )}
 
