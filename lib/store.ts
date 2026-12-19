@@ -220,8 +220,9 @@ function clean(input: StoreItemInput) {
   };
 }
 
-const passFor = (d: { title: string; subtitle?: string; image: string; images?: string[] }) =>
-  requestPass("store_item", { title: d.title, subtitle: d.subtitle ?? "", image: d.image, images: d.images ?? [] });
+// Everything a buyer reads goes into the check, exactly as it will be saved (firestore.rules storeChecked compares each field).
+const passFor = (d: { title: string; subtitle?: string; image: string; images?: string[]; price?: string; badge?: string; cta?: string; link?: string; shipsFrom?: string; options?: unknown[] }) =>
+  requestPass("store_item", { title: d.title, subtitle: d.subtitle ?? "", image: d.image, images: d.images ?? [], price: d.price ?? "", badge: d.badge ?? "", cta: d.cta ?? "", link: d.link ?? "", shipsFrom: d.shipsFrom ?? "", options: d.options ?? [] });
 
 export async function addStoreItem(uid: string, input: StoreItemInput): Promise<string> {
   const now = new Date().toISOString();
