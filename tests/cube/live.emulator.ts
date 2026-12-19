@@ -174,7 +174,7 @@ async function main() {
 
   // ── Highlights on ClockIt-Na (Adams, 19 Dec 2026) ──
   // The busy part of the chat is kept when a recorded live on ClockIt-Na ends (the chat itself goes).
-  const h = await startProfileLive(db, "kemi", { title: "Kemi's highlight live" }, new Date(t0), undefined, tell);
+  const h = await startProfileLive(db, "kemi", { title: "Kemi's highlight live", destinations: { cube: true } }, new Date(t0), undefined, tell);
   await db.doc(`communityRooms/${h.id}`).update({ recording: { on: true, rid: "recHigh01", status: "on" } });
   const hroom = (await db.doc(`communityRooms/${h.id}`).get()).data()!;
   const hline = (sec: number, ev?: string) => db.collection(`communityRooms/${h.id}/chat`).add({ from: "ada", name: "Ada", avatar: "", text: "wow", at: new Date(Date.parse(hroom.createdAt) + sec * 1000).toISOString(), ...(ev ? { ev } : {}) });
@@ -185,6 +185,7 @@ async function main() {
   assert.equal((await db.collection(`communityRooms/${h.id}/chat`).get()).size, 0, "the chat still goes when the live ends");
   await rec("recHigh01", h.id, "kemi", { startedAt: hroom.createdAt } as Partial<RecordingDoc>);
   const hv = (await replayToCube(db, "recHigh01", deps, new Date(t0 + 3_700_000)))!;
+  assert.ok(hv); assert.equal((await db.doc(`cubeVideos/${hv}`).get()).data()!.highlightDue, true);
   const clips: { sourceUid: string; start: number; end: number; creator: string }[] = [];
   const removed: string[] = [];
   const hdeps: HighlightDeps = { async clip(o) { clips.push({ sourceUid: o.sourceUid, start: o.start, end: o.end, creator: o.creator }); return `clip${clips.length}`; }, async remove(uid) { removed.push(uid); } };
