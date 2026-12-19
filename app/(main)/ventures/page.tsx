@@ -102,7 +102,7 @@ export default async function VenturesPage() {
             <ul className="mt-5 space-y-3 text-sm text-paper/90">
               {PERKS.map((p) => <li key={p} className="flex gap-3"><span className="text-[#F4B860]" aria-hidden="true">★</span>{p}</li>)}
             </ul>
-            <p className="mt-5 text-xs text-paper/60">The team sends perks once your pitch is received and read.</p>
+            <p className="mt-5 text-xs text-paper/75">The team sends perks once your pitch is received and read.</p>
           </div>
         </div>
       </section>

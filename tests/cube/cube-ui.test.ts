@@ -359,7 +359,7 @@ ok("comment likes, the NotesCube bell, every member's channel, banner covers and
   assert.match(feed, /usernames\/\$\{handle\}/, "search finds a member by their @username");
   assert.match(feed, /where\("username", ">=", handle\)/, "and by the start of it");
   const css = readFileSync("app/globals.css", "utf8");
-  assert.match(css, /\[class\*="bg-ink"\] :is\(\.bg-paper, \.bg-card\)[^{]*\{ --c-ink: 251 246 242; \}/, "a sheet on a dimmed page keeps light words by Night");
+  assert.match(css, /\[class\*="bg-ink"\] :is\(\.bg-paper, \.bg-card(, \.bg-white)?\)[^{]*\{ --c-ink: 251 246 242; \}/, "a sheet on a dimmed page (paper, card or white) keeps light words by Night");
 });
 
 ok("premieres and scheduled lives: when, a countdown, and the pages that show them (Adams, 19 Dec 2026)", () => {

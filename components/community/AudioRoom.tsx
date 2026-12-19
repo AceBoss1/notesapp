@@ -1367,7 +1367,7 @@ export function Person({ name, avatar, big, talking, badge, hand, micOff, action
       {menu && actions.length > 0 && (
         <div role="menu" className="absolute top-full z-20 mt-1 flex min-w-[10rem] flex-col overflow-hidden rounded-2xl bg-white py-1 text-left shadow-xl">
           {actions.map((a) => (
-            <button key={a.label} role="menuitem" type="button" disabled={busy} onClick={() => { setMenu(false); a.run(); }} className={`whitespace-nowrap px-4 py-2 text-left font-ui text-xs font-semibold hover:bg-black/5 ${/Remove/.test(a.label) ? "text-[#C1121F]" : "text-ink"}`}>{a.label}</button>
+            <button key={a.label} role="menuitem" type="button" disabled={busy} onClick={() => { setMenu(false); a.run(); }} className={`whitespace-nowrap px-4 py-2 text-left font-ui text-xs font-semibold hover:bg-black/5 ${/Remove/.test(a.label) ? "text-red-700" : "text-ink"}`}>{a.label}</button>
           ))}
         </div>
       )}

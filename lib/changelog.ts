@@ -19,6 +19,19 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.259.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Night: crimson buttons, chips and switches inside a card with a crimson edge no longer turn light pink with white words on them (Go live: Everyone, Approve, My profile picture and the switches)." },
+      { kind: "fixed", text: "Go live: the Stage choice (Solo, Approve, Open) can be read in Day and Night. Two of its buttons showed no words and its notes were grey on black." },
+      { kind: "fixed", text: "Night: pale and gold boxes and buttons (notices, tips, NotesDrama's gold buttons, white chips over pictures) keep their dark words instead of ivory words on a light box." },
+      { kind: "fixed", text: "Night: light buttons and search boxes on crimson banners (Help, Track) show dark words again, and dark overlays that fade over pictures stay dark." },
+      { kind: "fixed", text: "Faint words made easier to read: the footer, the home page's dark section, Ventures, Pricing, order steps and a few coloured notes that went dark on maroon at Night." },
+      { kind: "changed", text: "NotesDrama looks the same by Night as by Day, as NotesCube does." },
+    ],
+  },
+  {
     version: "v0.259.1",
     bump: "patch",
     date: "2026-12-19",
