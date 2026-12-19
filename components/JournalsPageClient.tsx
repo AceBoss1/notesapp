@@ -26,6 +26,7 @@ import { useWeeklyViews } from "@/lib/weekly-views-client";
 import { useSavedJournals } from "@/lib/saved-journals-client";
 import { byMostViewed, type Shelfable } from "@/lib/discovery";
 import { LiveNowStrip } from "@/components/lives/ProfileLive";
+import ReplaysStrip from "@/components/replays/ReplaysStrip";
 import FeedCard from "@/components/feed/FeedCard";
 import { followsTopic, mergeNewestFirst, type Entry, type MixItem, type MixPage } from "@/lib/feed-mix";
 import { toMillis } from "@/lib/dates";
@@ -229,6 +230,7 @@ export default function JournalsPageClient() {
       <div className="min-w-0">
         <div className="sticky top-[65px] z-30 lg:hidden">{tabsRow}</div>
         <LiveNowStrip className="mb-4" />
+        <ReplaysStrip className="mb-4 px-4 lg:px-0" />
         <div className="lg:mb-5"><MomentsStrip look="feed" /></div>
         <div className="overflow-hidden lg:rounded-2xl lg:border lg:border-rule lg:bg-card">
           <div className="hidden lg:block">{tabsRow}</div>

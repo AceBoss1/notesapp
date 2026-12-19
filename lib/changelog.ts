@@ -11,13 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.261.6",
+    version: "v0.262.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's sponsored breaks: the boxes behind \u201cSponsored ads coming up\u201d, \u201cSponsored ads... we'll be right back\u201d, Skip, Tap for sound and the advertiser's name are half as dark, so they cover less of the video. ClockIt-Na's sponsored slide too." },
       { kind: "added", text: "For our team: each video advert on Admin → Content → NotesCube says whether it's showing now, and if not, why (switched off, still preparing, not started, ended, its spots switched off, or missing from the advert list)." },
       { kind: "fixed", text: "For our team: switching a video advert off on Admin → Content → NotesCube works on the first tap for every advert." },
+    ],
+  },
+  {
+    version: "v0.262.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Replays of lives now show in the Feed, under Live now, and in ClockIt-Na's Live row." },
+      { kind: "added", text: "When you publish a replay of a public live for everyone, it's also posted to your NotesCube channel. Unpublish the replay and it comes off NotesCube too." },
     ],
   },
   {

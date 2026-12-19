@@ -5,11 +5,13 @@ import Link from "@/components/IntentLink";
 import { capi } from "@/components/community/api";
 import { useGoLive } from "@/components/lives/useGoLive";
 import type { LiveCard } from "@/lib/profile-lives-server";
+import { ReplayRing, useRecentReplays } from "@/components/replays/ReplaysStrip";
 
 // Lives in ClockIt-Na (owner, 18 Dec 2026: "People can go live from profile, ClockIt-Na, NotesCube and it would be viewed from those
 // places"). The lives are Notes Live's own profile lives (lib/profile-lives-server.ts), so going live from here opens the usual setup
 // (/lives/start?from=clockit) and watching opens the live itself (/live/<id>, the Notes Live feed). Nothing new is stored.
-// - ClockitLiveRow: under the tabs, who is live now as rings (the busiest first), with 🔴 Go live first for whoever may go live.
+// - ClockitLiveRow: under the tabs, who is live now as rings (the busiest first), with 🔴 Go live first for whoever may go live, then the
+//   newest replays of lives (v0.262.0, components/replays/ReplaysStrip.tsx).
 // - ClockitGoLiveChip: LIVE beside Record and Upload in the studio.
 // - ClockitCreatorLive: on one creator's videos (?u=), "LIVE now · Join" when that creator is live and the viewer may join.
 
@@ -37,14 +39,15 @@ function Ring({ avatar, name }: { avatar: string; name: string }) {
 export function ClockitLiveRow() {
   const [lives, setLives] = useState<LiveCard[]>([]);
   const goLive = useGoLive();
+  const replays = useRecentReplays(10);
   useEffect(() => {
     let on = true;
     loadLives().then((l) => on && setLives(l));
     return () => { on = false; };
   }, []);
-  if (!lives.length && !goLive) return null;
+  if (!lives.length && !goLive && !replays.length) return null;
   return (
-    <ul className="pointer-events-auto mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Live now" data-clockit-live>
+    <ul className="pointer-events-auto mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Live now and replays" data-clockit-live>
       {goLive && (
         <li className="shrink-0"><Link href={CLOCKIT_GO_LIVE_PATH} className="flex w-14 flex-col items-center text-center" aria-label="Go live">
           <span className="grid h-12 w-12 place-items-center rounded-full border-2 border-dashed border-white/60 bg-white/10 font-ui text-lg">🔴</span>
@@ -63,6 +66,12 @@ export function ClockitLiveRow() {
           <span className="mt-1.5 w-full truncate font-ui text-[10px] font-bold">Notes Live</span>
         </Link></li>
       )}
+      {replays.map((r) => (
+        <li key={`r-${r.id}`} className="shrink-0"><Link href={`/replays/${r.id}`} className="flex w-14 flex-col items-center text-center" title={r.title} aria-label={`Replay: ${r.title} by @${r.hostUsername}`}>
+          <ReplayRing avatar={r.hostAvatar} name={r.hostUsername || r.hostName} size={48} dark />
+          <span className="mt-1.5 w-full truncate font-ui text-[10px] font-bold">{r.hostUsername || r.hostName}</span>
+        </Link></li>
+      ))}
     </ul>
   );
 }
