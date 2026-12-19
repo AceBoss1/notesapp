@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cubeApi } from "@/lib/cube/client";
 import { formatDuration } from "@/lib/cube/format";
 import { HTML_LANG, TRANSLATE_LANGUAGES } from "@/lib/translate";
-import type { CubeTranslation } from "@/lib/cube/translate-server";
+import type { CubeCaptionsPart, CubeTranslation } from "@/lib/cube/translate-server";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { LanguageSheet, TranslateButton } from "@/components/nana/TranslateWithNana";
 import type { PlayerControl } from "./CubePlayer";
@@ -16,18 +16,46 @@ export default function CubeTranslate({ video, signedIn, tr, onDone }: { video: 
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
+  const run = useRef(0); // a newer language, or Show original, stops the parts of the older one
+  const api = (body: object) => cubeApi<CubeTranslation & CubeCaptionsPart>(`/api/cube/videos/${encodeURIComponent(video.id)}/translate`, { body, signedIn: true });
+  // The words first (shown at once), then the captions a part at a time (lib/cube/translate-server.ts), so a long film never runs
+  // past one request's time limit. A part that fails can be tried again from where it stopped.
+  async function captions(t: CubeTranslation, from: number) {
+    const mine = ++run.current;
+    let next = from, parts = t.parts ?? 1;
+    setProgress({ done: next, of: parts }); setErr("");
+    try {
+      for (;;) {
+        const r = await api({ to: t.lang, part: next });
+        if (run.current !== mine) return;
+        if (r.captions === "pending" && typeof r.next === "number") { next = r.next; parts = r.parts ?? parts; setProgress({ done: next, of: parts }); continue; }
+        onDone({ ...t, captions: r.captions, lines: r.lines, cut: r.cut, next: undefined, parts: undefined });
+        break;
+      }
+      setProgress(null);
+    } catch (e) {
+      if (run.current !== mine) return;
+      setProgress(null);
+      onDone({ ...t, captions: "pending", next, parts });
+      setErr(`${(e as Error).message} The captions stopped part of the way; tap Try again to carry on.`);
+    }
+  }
   async function pick(to: string) {
-    setBusy(true); setErr("");
-    try { onDone(await cubeApi<CubeTranslation>(`/api/cube/videos/${encodeURIComponent(video.id)}/translate`, { body: { to }, signedIn: true })); }
+    run.current++;
+    setBusy(true); setErr(""); setProgress(null);
+    let t: CubeTranslation | null = null;
+    try { t = await api({ to }); onDone(t); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
+    if (t?.captions === "pending") void captions(t, t.next ?? 0);
   }
   const open = () => { if (!signedIn) { location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`; return; } setPicking(true); };
   return (
     <div className="mt-2" data-cube-translate>
-      <TranslateButton dark small lang={tr?.lang ?? null} busy={busy} onOpen={open} onOriginal={() => onDone(null)} />
-      {busy && <p className="mt-1 text-[12px] text-[#a3a3a3]">Nana is translating{video.kind ? "" : " the captions too"}. A long video takes a little while the first time.</p>}
-      {tr && !busy && (
+      <TranslateButton dark small lang={tr?.lang ?? null} busy={busy} onOpen={open} onOriginal={() => { run.current++; setProgress(null); setErr(""); onDone(null); }} />
+      {progress && <p className="mt-1 text-[12px] text-[#a3a3a3]" role="status">Nana is translating the captions: part {Math.min(progress.done + 1, progress.of)} of {progress.of}. You can keep watching.</p>}
+      {tr && !busy && !progress && tr.captions !== "pending" && (
         <p className="mt-1 text-[12px] text-[#a3a3a3]">
           {tr.captions === "track" ? `Captions in ${TRANSLATE_LANGUAGES[tr.lang]} are on in the player (CC to change).`
             : tr.captions === "lines" ? `The player can't show ${TRANSLATE_LANGUAGES[tr.lang]} captions, so they're below.`
@@ -36,6 +64,7 @@ export default function CubeTranslate({ video, signedIn, tr, onDone }: { video: 
         </p>
       )}
       {err && <p role="alert" className="mt-1 text-[12px] text-red-300">{err}</p>}
+      {err && tr?.captions === "pending" && !progress && <button type="button" onClick={() => void captions(tr, tr.next ?? 0)} className="cube-focus mt-1 rounded-full border border-white/25 px-2.5 py-0.5 text-[11.5px] font-semibold text-white">Try again</button>}
       {picking && <LanguageSheet dark current={tr?.lang} onPick={(l) => void pick(l)} onClose={() => setPicking(false)} />}
     </div>
   );
