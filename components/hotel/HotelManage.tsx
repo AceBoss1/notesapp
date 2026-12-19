@@ -508,7 +508,7 @@ function Plans({ home, run }: { home: Home; run: Run }) {
           <div key={a.id} className="card p-4 text-sm">
             <p className="font-ui font-bold">{a.emoji} {a.name}</p>
             <p className="mt-1 text-slate">{a.blurb}</p>
-            {a.on && <p className="mt-1 text-xs font-semibold text-[#17694a]">On until {new Date(a.until!).toLocaleDateString("en-GB")}</p>}
+            {a.on && <p className="mt-1 text-xs font-semibold text-emerald-700">On until {new Date(a.until!).toLocaleDateString("en-GB")}</p>}
             {o && !o.ready && <p className="mt-2 rounded-lg bg-[#FFF4D6] px-2 py-1.5 text-xs text-[#5a4300]">Not set up yet. {o.what}</p>}
             {owner && (!o || o.ready) && <button className={`${btn} mt-2`} onClick={() => user && startCheckout(user, { kind: "hotel_addon", addon: a.id }, { amountKobo: a.priceKobo }).catch((e) => setErr(e.message))}>{a.on ? "Add a month" : "Add it"} · {naira(a.priceKobo)} a month</button>}
             {a.id === "whatsapp" && a.on && owner && home.ready.whatsapp && (
