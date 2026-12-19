@@ -3708,3 +3708,14 @@ Department list is now ticks ("Departments"), `cleanDoc` (`lib/staff-ops.ts`) ta
 dropped, the first also stored as `dept`) and falls back to the single `dept`, and `updateDoc` keeps the document's departments when an edit
 doesn't send them and removes `depts` when it stops being a department document. New-version reminders (`tellScope`) reach every ticked
 department. Tests: `test:hr` (`cleanDoc` and `canSeeDoc` for two departments). After deploy: Edit the memo, tick Executive, Save.
+
+## Translate with Nana on long NotesCube videos (v0.270.2, 19 Dec 2026)
+
+Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
+track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's
+timeout page isn't JSON, so the page showed its generic error. Now `cubeTranslation` returns the title, description, summary and
+chapters with `captions: "pending"` and a part count, and the page sends `{ to, part }` for each part (`cubeCaptionsPart`, 250 lines a
+part, `maxDuration` 120); the last part reads every kept line back (no new calls), uploads the track and returns "track" or "lines".
+`CubeTranslate` shows "part n of m" and Try again from the part that failed. `BATCH_CHARS` 6,000 → 3,000 and up to 8 calls at once, so
+a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
+read-back, kept track for the next viewer, lines when Stream refuses).

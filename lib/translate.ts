@@ -50,7 +50,7 @@ export const HTML_LANG: Record<TranslateLang, string> = { en: "en", pcm: "pcm", 
 export const SEGMENT_MAX = 2_000; // characters in one piece
 export const SEGMENTS_MAX = 400; // pieces in one request
 export const REQUEST_MAX_CHARS = 24_000; // characters in one request, all pieces together
-export const BATCH_CHARS = 6_000; // characters sent to the model in one call
+export const BATCH_CHARS = 3_000; // characters sent to the model in one call: small enough that a call answers in seconds
 
 // The pieces as they will be sent: text, trimmed, each cut at SEGMENT_MAX. Null when there is nothing to translate or too much.
 export function cleanSegments(raw: unknown): string[] | null {
