@@ -23,6 +23,13 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama: Translate with Nana in the ⋮ menu shows each episode's lines in your language as you reach it. The voice still reads the original lines." },
       { kind: "changed", text: "Messages: Translate with Nana now offers Kiswahili, Luganda and French as well, and works on a scheduled call's topic." },
       { kind: "changed", text: "Translate with Nana replaces the Kiswahili-only journal and voice-note translation by NKENNEAi. The editor's Offer this journal in Kiswahili option is gone, because every free journal can now be translated." },
+    version: "v0.261.5",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "The content check on shop items now covers everything a buyer reads: the price as shown, the badge, the button and where it goes, where it ships from and the options, not only the title, description and photos." },
+      { kind: "fixed", text: "The content check on profiles now covers your links and work lines too, not only your name, bio and picture. A new profile starts with an empty bio." },
+      { kind: "fixed", text: "A child profile can't comment, message or post a moment, even by calling the site's API directly." },
     ],
   },
   {
