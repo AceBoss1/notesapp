@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
+import { readCaptionPrefs } from "@/lib/caption-prefs-client";
+import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -106,6 +108,11 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, o
 
 function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // Show captions (the member's caption settings, lib/caption-prefs.ts; Adams, 18 Dec 2026): once a member has chosen it, the video opens
+  // with its captions on. Stream's player takes that only as it loads, so it's read once, before the player is drawn; its look stays
+  // Stream's own (the CC menu in the player changes the rest).
+  const [track, setTrack] = useState<string | null | undefined>(undefined);
+  useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
@@ -142,7 +149,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
-  }, [iframe]);
+  }, [iframe, track]); // track: the player is only drawn once the caption choice is read
 
   const poster = video.thumbnail || video.playback?.poster;
   if (!iframe) {
@@ -163,17 +170,18 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
   if (poster) q.set("poster", poster);
   if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
+  if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   return (
     <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
-      <iframe
+      {track !== undefined && <iframe
         ref={frame}
         src={src}
         title={video.title}
         className="absolute inset-0 h-full w-full border-0"
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
-      />
+      />}
       {overlay}
     </div>
   );

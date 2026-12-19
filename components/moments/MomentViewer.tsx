@@ -19,6 +19,9 @@ import ReportDialog from "./ReportDialog";
 import ShareLinkCard from "@/components/share/ShareLinkCard";
 import { IconCc, IconChevron, IconClose, IconEye, IconHeart, IconMic, IconRepost, IconSound } from "./icons";
 import { Switch } from "./tidy-parts";
+import { useCaptionPrefs } from "@/lib/caption-prefs-client";
+import { captionLook } from "@/lib/caption-prefs";
+import { CaptionSheet } from "@/components/captions/CaptionSettings";
 
 const STILL_MS = 6000; // how long an image or text moment stays before the next one
 
@@ -42,9 +45,14 @@ export default function MomentViewer({ moments, onClose, onChanged, groups, onSe
   const [frac, setFrac] = useState(0); // how much of the moment now showing has played (0 to 1): fills its bar
   // Captions (lib/moments-tidy.ts): where the sound that carries them has got to, and whether this viewer wants to see them.
   const [heard, setHeard] = useState(0);
-  const [cc, setCc] = useState(true);
+  // Show captions and their look follow the member's caption settings (lib/caption-prefs.ts, Adams 18 Dec 2026); until they've chosen
+  // there, the Moments switch on this device still counts.
+  const [cap, setCap] = useCaptionPrefs();
+  const [tidyCc, setTidyCc] = useState(true);
+  const cc = cap.chosen ? cap.show : tidyCc;
+  const [capOpen, setCapOpen] = useState(false);
   const [muted, setMuted] = useState(false);
-  useEffect(() => { setCc(tidyPrefs().cc); }, []);
+  useEffect(() => { setTidyCc(tidyPrefs().cc); }, []);
   const videoEl = useRef<HTMLVideoElement>(null);
   const viewed = useRef(new Set<string>()); // a moment is counted as seen once per time the viewer is open, however often this re-renders
   const advances = useRef<number[]>([]); // when we last moved on: a runaway loop closes the viewer instead of hammering the device
@@ -162,7 +170,7 @@ export default function MomentViewer({ moments, onClose, onChanged, groups, onSe
   });
   const repost = () => act(async () => { await api(`/api/moments/${m.id}`, { body: { action: "reshare" } }); setNote("Reshared to your moments."); onChanged?.(); });
   const uncaption = () => act(async () => { await api(`/api/moments/${m.id}`, { body: { action: "uncaption" } }); setItems(items.map((x) => (x.id === m.id ? { ...x, captions: undefined } : x))); });
-  const toggleCc = () => { setCc(!cc); saveTidyPrefs({ cc: !cc }); };
+  const toggleCc = () => { setTidyCc(!cc); saveTidyPrefs({ cc: !cc }); setCap({ show: !cc }); };
   const bars = (onStage: boolean) => (
     <div className={`flex gap-1.5 ${onStage ? "absolute inset-x-4 top-4 z-10 hidden lg:flex" : "lg:hidden"}`} aria-hidden>
       {/* One bar per moment: the maroon part is what has played, the rest is still to come. */}
@@ -260,13 +268,15 @@ export default function MomentViewer({ moments, onClose, onChanged, groups, onSe
             {/* A NotesApp Sounds song: softer under a video or a voice-over, paused with the moment. A moment in a run of parts restarts it. */}
             {m.songId && <SongPlayer key={`song-${m.id}`} songId={m.songId} under={m.kind === "video" || !!m.audioUrl} paused={paused || muted} />}
           </div>
-          {m.captions && cc && <><div className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-2/5 bg-gradient-to-t from-black/70 to-transparent" /><CaptionOverlay captions={m.captions} time={heard} /></>}
+          {m.captions && cc && <><div className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-2/5 bg-gradient-to-t from-black/70 to-transparent" /><CaptionOverlay captions={m.captions} time={heard} look={captionLook(cap)} /></>}
           {(m.captions || canMute) && (
             <div className="absolute bottom-24 right-3 z-10 flex flex-col gap-2 lg:bottom-28">
               {m.captions && <button type="button" onClick={toggleCc} aria-pressed={cc} aria-label={cc ? "Hide captions" : "Show captions"} title={cc ? "Hide captions" : "Show captions"} className={`flex h-11 w-11 items-center justify-center rounded-full bg-white shadow ${cc ? "text-crimson outline outline-2 outline-crimson" : "text-slate"}`}><IconCc /></button>}
+              {m.captions && <button type="button" onClick={() => { setPaused(true); setCapOpen(true); }} aria-label="Caption size and style" title="Caption size and style" data-caption-settings-button className="flex h-11 w-11 items-center justify-center rounded-full bg-white font-ui text-sm font-bold text-ink shadow">Aa</button>}
               {canMute && <button type="button" onClick={() => setMuted(!muted)} aria-pressed={muted} aria-label={muted ? "Turn the sound on" : "Turn the sound off"} className={`flex h-11 w-11 items-center justify-center rounded-full bg-white shadow ${muted ? "text-slate line-through" : "text-ink"}`}><IconSound /></button>}
             </div>
           )}
+          {capOpen && <CaptionSheet onClose={() => { setCapOpen(false); setPaused(false); }} />}
           {m.songId && <p className="absolute inset-x-0 bottom-3 z-10 flex justify-center font-ui text-xs font-semibold text-white/90 drop-shadow"><SongTag songId={m.songId} /></p>}
         </div>
 
