@@ -80,6 +80,7 @@ jobs:
       - name: Score (chrF++ and BLEU against the human translations)
         run: |
           python3 scripts/translate-eval.py --score $(ls results/*/*.jsonl) | tee scores.md
+          echo "::group::All translations"; cat results/*/*.jsonl; echo "::endgroup::"
           { echo "## Swahili and Luganda: Sunflower vs Nana"; echo; cat scores.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: translate-eval, path: "scores.md\nresults/" }

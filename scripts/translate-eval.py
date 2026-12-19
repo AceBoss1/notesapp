@@ -14,7 +14,7 @@ The Claude side uses the exact prompt of lib/translate.ts (PR 474: translateSyst
 numbered-JSON batches of about 6,000 characters and the same model as Nana Pearl (claude-haiku-5-5), so it measures what members
 would get. Sunflower is asked the way its model card shows ("Translate from English to Luganda: ...", one sentence a call).
 """
-import argparse, json, os, random, re, sys, time, urllib.request
+import argparse, json, os, random, re, sys, time, urllib.error, urllib.request
 
 PAIRS = {"lug": ("en-lug", "Luganda"), "swa": ("en-swa", "Swahili")}
 NANA_KEYS = {"en": "en", "lug": "lg", "swa": "sw"}
@@ -61,7 +61,11 @@ def post(url, body, headers, timeout=600):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.loads(r.read())
-        except Exception as e:  # noqa: BLE001 — retried, then reported on the row
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:300]
+            if attempt == 3 or e.code in (400, 401, 403, 404):
+                raise RuntimeError(f"HTTP {e.code}: {detail}") from None
+        except Exception:  # noqa: BLE001 — retried, then reported on the row
             if attempt == 3:
                 raise
             time.sleep(5 * (attempt + 1))
@@ -88,7 +92,8 @@ def run_sunflower(rows, url, model):
             }, {})
             r["hyp"] = strip_think(j["choices"][0]["message"]["content"]).split("\n")[0].strip()
         except Exception as e:  # noqa: BLE001
-            r["hyp"], r["error"] = "", str(e)[:200]
+            r["hyp"], r["error"] = "", str(e)[:300]
+            print(f"sunflower call failed: {r['error']}", file=sys.stderr, flush=True)
         r["seconds"] = round(time.time() - t0, 2)
         yield r
 
@@ -116,7 +121,8 @@ def run_claude(rows, model):
                 a, b = text.find("{"), text.rfind("}")
                 out = json.loads(text[a:b + 1]) if a >= 0 and b > a else {}
             except Exception as e:  # noqa: BLE001
-                err = str(e)[:200]
+                err = str(e)[:300]
+                print(f"claude call failed: {err}", file=sys.stderr, flush=True)
             per = round((time.time() - t0) / len(batch), 2)
             for i, it in enumerate(batch):
                 it["hyp"] = str(out.get(str(i + 1), "")).strip()
