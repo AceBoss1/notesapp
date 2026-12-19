@@ -3669,6 +3669,24 @@ now have anchors), and rules fixed in the code are listed with their values. Not
 v0.235.0) gains Analytics and Settings and opens to content, moderation and product staff; Seeds stays super-only (its card and API check). Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
 (`content-stats.emulator.ts`: every reader against documents shaped like the app's, and the hourly snapshot). Nothing to deploy.
 
+## Translate with Nana everywhere (v0.263.0, 19 Dec 2026)
+
+Adams asked for Translate with Nana in place of Translate to NKENNEAi, on Claude, in Igbo, Yorùbá, Hausa and Pidgin plus Kiswahili,
+Luganda and French, in journals, chat, calls, audio, NotesCube, ClockIt-Na and NotesDrama. `lib/translate.ts` (pure): the eight
+languages and how each is named to the model, pieces and their limits, batches of about 6,000 characters, the numbered-JSON prompt and
+its parser, journals' Markdown read into blocks (moved from the old `lib/kiswahili.ts`), and WebVTT cues. `lib/translate-server.ts`:
+`translateSegments` through `runAi` (own key, else Pearl metered), up to four batches at once, a broken batch retried piece by piece;
+shared pieces kept in `nanaTranslations/{sha256(lang, words)}` (translation only, 120 days). Surfaces: `components/nana/TranslateWithNana.tsx`
+(button, eight-language sheet, `useNanaTranslate`), `components/JournalTranslate.tsx` (every free journal; premium stays with subscribers),
+`components/messages/ChatNana.tsx` and `Thread.tsx` (eight languages, scheduled calls' topic), `components/messages/VoiceNoteNana.tsx` with
+`lib/voice-note-server.ts` (Workers AI transcript in 30-second pieces via `splitWav`, then Nana), `components/cube/CubeTranslate.tsx` with
+`lib/cube/translate-server.ts` (title, description, summary, chapters; English captions translated and uploaded with `uploadCaptions`,
+the player reopened on that track at the same second), ClockIt-Na's caption, and NotesDrama's ⋮ menu (`episodeTexts`/`translatedEpisode`
+in `lib/drama.ts`, the episode in view translated as it is reached). Removed: `lib/kiswahili*.ts`, `/api/kiswahili/*`, the NKENNEAi admin
+page and the editor's Kiswahili option; help article `translate-with-nana` (the old slug redirects). Not built: live speech translation
+during calls (calls have no chat), Translate on comments. Not checked live: Stream's acceptance of caption tags for Pidgin, Luganda,
+Yorùbá, Igbo and Hausa.
+
 **Three numbers for our own video server and Lagos data centre (v0.264.0, 19 Dec 2026)** — Adams asked for the three numbers from the
 plan for local infrastructure (NotesApp's own video server in the seed round, a Lagos data centre in the Series A) on the admin dashboard.
 `gatherTriggers` (`lib/ops-metrics-server.ts`) adds a sixth card, `local`, labelled with the two new Na- names (**Na-Herald**, the video
