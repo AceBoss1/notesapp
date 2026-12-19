@@ -1548,6 +1548,10 @@ service cloud.firestore {
     match /tierCharges/{id} {
       allow read, write: if false;
     }
+    // One record per payment webhook delivery we handled (lib/webhook-events.ts): server-only.
+    match /webhookEvents/{id} {
+      allow read, write: if false;
+    }
 
     // Boost campaigns: the buyer (and admins) can read their stats; only the server writes.
     match /boosts/{boostId} {
