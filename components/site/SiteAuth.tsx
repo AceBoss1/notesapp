@@ -7,6 +7,7 @@ import { signUpProfile, isUsernameTaken } from "@/lib/users";
 import { throwawayError } from "@/lib/throwaway-emails-client";
 import { followJournal } from "@/lib/follows";
 import { MANDATORY_JOURNALS, isReservedUsername } from "@/lib/journals-directory";
+import { protectedNameIn, protectedNameMessage } from "@/lib/protected-names";
 import { useSite } from "./SiteContext";
 import { NameBadgeIcons } from "@/components/PersonName";
 import PasswordInput from "@/components/PasswordInput";
@@ -83,6 +84,8 @@ function AuthModal({ mode, setMode, onDone, onClose }: { mode: Mode; setMode: (m
     if (!agreed) return setError("Please accept the Terms and Privacy Policy to continue.");
     if (clean.length < 3) return setError("Username must be at least 3 characters (letters, numbers, _).");
     if (isReservedUsername(clean)) return setError("That username isn't available.");
+    const protectedHit = protectedNameIn(displayName || clean) ?? protectedNameIn(clean);
+    if (protectedHit) return setError(protectedNameMessage(protectedHit));
     setBusy(true);
     try {
       if (await isUsernameTaken(clean)) { setError("That username is already taken."); return; }

@@ -13,6 +13,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { requestPass } from "./content-checks-client";
+import { protectedNameIn, protectedNameMessage } from "./protected-names";
 import { User as FirebaseUser } from "firebase/auth";
 import { db } from "./firebase";
 import { ADMIN_PROFILES, SocialLinks } from "./admin";
@@ -308,6 +309,19 @@ export async function signUpProfile(params: {
   const { uid, email, username, displayName } = params;
   const w = cleanWork(params.work);
   const usernameRef = doc(db, USERNAMES, username);
+  const admin0 = ADMIN_PROFILES[email];
+  // No company's or public body's name (lib/protected-names.ts; firestore.rules refuse it too), and the name goes through the AI
+  // content check before the profile exists, like any later change of name (19 Dec 2026).
+  const shownName = admin0?.displayName || displayName;
+  if (!admin0) {
+    const hit = protectedNameIn(shownName) ?? protectedNameIn(username);
+    if (hit) throw new Error(protectedNameMessage(hit));
+  }
+  const social = admin0?.social || params.social || {};
+  const checkPass = admin0 ? null : await requestPass("profile", {
+    displayName: shownName, bio: "", avatar: "/images/headshots/default-avatar.png", social,
+    industry: w.industry ?? "", jobTitle: w.jobTitle ?? "", workplace: w.workplace ?? "",
+  });
 
   await runTransaction(db, async (tx) => {
     const existing = await tx.get(usernameRef);
@@ -322,6 +336,7 @@ export async function signUpProfile(params: {
       bio: admin?.bio || "",
       avatar: admin?.avatar || "/images/headshots/default-avatar.png",
       social: admin?.social || params.social || {},
+      ...(checkPass ? { checkPass } : {}),
       role: admin ? "admin" : "reader",
       createdAt: new Date().toISOString(),
       accountTier: admin ? "basic" : "standard",
@@ -373,6 +388,14 @@ export async function updateProfile(
 ): Promise<void> {
   // AI content checks: a new name, bio, picture, links or work lines are checked first (firestore.rules ask for the pass, for exactly
   // what is saved). Throws if it breaks the rules.
+  if (data.displayName !== undefined) {
+    const hit = protectedNameIn(data.displayName);
+    if (hit) {
+      // Allowed only for that organisation once its registration is confirmed (firestore.rules verifiedOrg).
+      const me = (await getDoc(doc(db, USERS, uid))).data() as { accountKind?: string; org?: { rcStatus?: string } } | undefined;
+      if (!(me?.accountKind === "organisation" && me.org?.rcStatus === "verified")) throw new Error(protectedNameMessage(hit));
+    }
+  }
   const shown = (["displayName", "bio", "avatar", "social", "industry", "jobTitle", "workplace", "experience"] as const).some((k) => data[k] !== undefined);
   const checkPass = shown
     ? await requestPass("profile", { displayName: data.displayName, bio: data.bio, avatar: data.avatar, social: data.social, industry: data.industry, jobTitle: data.jobTitle, workplace: data.workplace, experience: data.experience })
