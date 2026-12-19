@@ -109,6 +109,17 @@ export function rankTrending<T extends RankInput>(items: T[], now: Date, days: n
 }
 
 // The viewer's own videos in For you and Trending say so, in place of why they were picked.
+// The badge on the creator's picture in the feed's rail (Adams, 19 Dec 2026: "a + (if viewer is not following creator) on it by
+// bottom-center which changes to a ticked ✔ after a person clicks the plus sign which is actually a follow button"): + while you don't
+// follow them (signed out too, where it leads to sign-in), ✔ once you tap it (on all their videos in this feed), nothing on your own
+// videos or for someone you already followed before the feed loaded.
+export type FollowBadge = "plus" | "tick" | null;
+export function followBadge(o: { mine: boolean; following: boolean; justFollowed: boolean }): FollowBadge {
+  if (o.mine) return null;
+  if (o.justFollowed) return "tick";
+  return o.following ? null : "plus";
+}
+
 export const OWN_WHY = "Your video";
 export function markOwn<T extends { ownerUid: string; why: string }>(items: T[], viewerUid: string | null): T[] {
   return viewerUid ? items.map((x) => (x.ownerUid === viewerUid ? { ...x, why: OWN_WHY } : x)) : items;
@@ -178,3 +189,10 @@ export const roomLeft = (clips: number[], limit: number) => Math.max(0, limit - 
 // The recorder's file type: the first the browser can make. MP4 where it can (Safari, newer Chrome), else WebM, which Stream takes too.
 export const RECORDER_TYPES = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] as const;
 export const extensionOf = (mime: string) => (mime.startsWith("video/mp4") ? "mp4" : "webm");
+
+// ── Subtitles ──
+// Adams, 19 Dec 2026: "momemts have awesome subtitle that I want on ClockIt-Na as well". The Moments captions (lib/moments-tidy.ts,
+// docs/MOMENTS_TIDY.md): written from the video's sound in the studio, read through and fixed by the creator, kept on the post and drawn
+// by the feed with the word being said marked. A ClockIt can run to 10 minutes, so it keeps more words than a 90-second moment.
+export const CLOCKIT_CAPTION_WORDS = 1600; // 10 minutes of fast speech
+

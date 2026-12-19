@@ -27,8 +27,11 @@ const btn = "flex w-full items-center justify-center gap-3 rounded-full border b
 // has an account is never merged: the person is asked to sign in to it first and link the new way from Account settings.
 // `afterPassword` says whether the form beside it can sign in with a password right now (the login form), so Google can be linked
 // the moment they do.
-export default function SocialSignIn({ onSignedIn, verb = "Continue", afterPassword = false, divider = false, className = "" }: {
+export default function SocialSignIn({ onSignedIn, verb = "Continue", afterPassword = false, divider = false, className = "", locked = false, onTry }: {
   onSignedIn: (user: User, needsProfile: boolean) => Promise<void> | void;
+  locked?: boolean; // the buttons wait for something on the page (a booking page's "create an account for me" tick)
+  onTry?: (provider: "google" | "linkedin") => void; // just before Google or LinkedIn opens
+
   verb?: "Continue" | "Sign up";
   afterPassword?: boolean;
   divider?: boolean; // an "or" line above the buttons
@@ -66,11 +69,11 @@ export default function SocialSignIn({ onSignedIn, verb = "Continue", afterPassw
     <div className={className}>
       {divider && <div className="mb-4 flex items-center gap-3 text-xs text-slate" aria-hidden="true"><span className="h-px flex-1 bg-rule" />or<span className="h-px flex-1 bg-rule" /></div>}
       <div className="grid gap-3">
-        <button type="button" onClick={() => handle(continueWithGoogle(), "google")} disabled={!!busy} className={btn}>
+        <button type="button" onClick={() => { onTry?.("google"); void handle(continueWithGoogle(), "google"); }} disabled={!!busy || locked} className={btn}>
           <GoogleMark /> {busy === "google" ? "Waiting for Google…" : `${verb} with Google`}
         </button>
         {linkedin && (
-          <button type="button" onClick={() => { setBusy("linkedin"); setError(""); startLinkedIn("signin").catch((e) => { setBusy(""); setError(e instanceof Error ? e.message : "Couldn't open LinkedIn"); }); }} disabled={!!busy} className={btn}>
+          <button type="button" disabled={!!busy || locked} onClick={() => { onTry?.("linkedin"); setBusy("linkedin"); setError(""); startLinkedIn("signin").catch((e) => { setBusy(""); setError(e instanceof Error ? e.message : "Couldn't open LinkedIn"); }); }} className={btn}>
             <LinkedInMark /> {busy === "linkedin" ? "Opening LinkedIn…" : `${verb} with LinkedIn`}
           </button>
         )}

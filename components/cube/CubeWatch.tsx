@@ -24,8 +24,8 @@ import { useIncognito } from "./useIncognito";
 import { UpcomingStage, isWaiting } from "./CubeUpcoming";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
-// count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the comments, and Up next
-// beside the player on a computer or under it on a phone. One GET /api/cube/videos/[id] fills it; the member's own state (`me`) comes
+// count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the AI summary, the comments, and Up next
+// beside the player on a computer or under the comments on a phone (owner, 19 Dec 2026: summary below the views panel, comments above Up next). One GET /api/cube/videos/[id] fills it; the member's own state (`me`) comes
 // back when their token is sent, so the request waits for Firebase to answer first.
 // A view is reported once, when the video first plays (the server counts one per visitor per day). Signed-in members' place is saved
 // every ~15 s while it plays (POST progress), unless they paused their history: history is private by design and theirs to stop.
@@ -120,10 +120,10 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           <VideoGifts video={video} />
           <GiftShowWatcher uid={video.channelUid} toName={video.channel.name} cubeVideoId={video.id} />
           {tr && <CubeTranslatedLines tr={tr} control={control} />}
-          {!scheduled && <CubeAiSummary video={tr ? { ...video, ...(tr.summary ? { summary: tr.summary } : {}), ...(tr.chapters ? { chapters: tr.chapters } : {}) } : video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
           <Description video={tr ? { ...video, description: tr.description } : video} scheduled={scheduled} />
-          <div className="lg:hidden"><UpNext videos={upNext} /></div>
+          {!scheduled && <CubeAiSummary video={tr ? { ...video, ...(tr.summary ? { summary: tr.summary } : {}), ...(tr.chapters ? { chapters: tr.chapters } : {}) } : video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
           <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />
+          <div className="lg:hidden"><UpNext videos={upNext} /></div>
         </div>
       </div>
       <aside className="hidden min-w-0 lg:block" aria-label="Up next"><UpNext videos={upNext} /></aside>

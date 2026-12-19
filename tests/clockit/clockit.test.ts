@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -150,5 +150,13 @@ const cm = (id: string, at: string, parentId?: string): MediaComment => ({ id, p
 const order = threadOrder([cm("c3", "2026-12-11T03:00:00Z"), cm("r2", "2026-12-11T02:30:00Z", "c1"), cm("r1", "2026-12-11T02:00:00Z", "c1"), cm("c1", "2026-12-11T01:00:00Z"), cm("o", "2026-12-11T04:00:00Z", "gone")]);
 assert.deepEqual(order.map((g) => g.top.id), ["c3", "c1", "o"], "newest first; a reply whose comment isn't loaded stands alone");
 assert.deepEqual(order[1].replies.map((r) => r.id), ["r1", "r2"], "replies oldest first under their comment");
+
+// ── The follow badge on the creator's picture ──
+assert.equal(followBadge({ mine: false, following: false, justFollowed: false }), "plus", "not following: +");
+assert.equal(followBadge({ mine: false, following: false, justFollowed: true }), "tick", "tapped +: ✔");
+assert.equal(followBadge({ mine: false, following: true, justFollowed: true }), "tick", "the ✔ stays after the tap");
+assert.equal(followBadge({ mine: false, following: true, justFollowed: false }), null, "already followed: no badge");
+assert.equal(followBadge({ mine: true, following: false, justFollowed: false }), null, "never on your own videos");
+assert.equal(followBadge({ mine: true, following: false, justFollowed: true }), null);
 
 console.log("ALL OK");

@@ -68,6 +68,9 @@ export default async function BookingPage() {
             </div>
           ))}
         </div>
+        <p className="mt-6 rounded-2xl border border-rule bg-card p-4 text-sm text-ink">
+          Just want people to book a short, free call with you? Make a <Link href="/profile/book-a-call" className="font-semibold text-crimson underline">Book a call link</Link> and share it on LinkedIn, WhatsApp or X: it previews with your photo, your name and your title.
+        </p>
         <div className="mt-8 overflow-x-auto rounded-2xl border border-rule">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead><tr className="bg-crimson text-white"><th className="px-4 py-3" /><th className="px-4 py-3">Events</th><th className="px-4 py-3">Meetings</th><th className="px-4 py-3">Sessions</th></tr></thead>
