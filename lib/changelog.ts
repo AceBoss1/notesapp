@@ -20,6 +20,11 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+      { kind: "fixed", text: "New accounts can no longer take a company's or public body's name, such as a courier, bank, payment app or government agency, as their display name or username, so nobody can pose as them. An organisation can use its own name once we confirm its registration." },
+      { kind: "fixed", text: "A new account's name now goes through the same content check as any later change of name." },
+    ],
+  },
+  {
     version: "v0.264.0",
     bump: "minor",
     date: "2026-12-19",
