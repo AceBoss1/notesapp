@@ -142,7 +142,7 @@ export default function BookCallClient({ link, host }: { link: PublicLink; host:
   return (
     // min-w-0 all the way down: the row of days scrolls sideways inside its card, so the page itself never gets wider than the phone.
     <div className="flex w-full min-w-0 flex-col gap-6">
-      <div className="card min-w-0 overflow-hidden p-5">
+      <div id="times" className="card min-w-0 scroll-mt-20 overflow-hidden p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-ui text-lg font-bold text-ink">Pick a day</h2>
           <p className="text-xs text-slate">{link.minutes} minutes · {kindWords(link.kind)} on #NotesApp</p>
