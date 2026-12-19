@@ -147,7 +147,7 @@ function cloudflareStream(): StreamClient {
   };
 }
 // Transcription is a pluggable step, off until REPLAY_TRANSCRIBE names a provider. The one we have is NKENNEAi's speech to text (the
-// same account as the Kiswahili voice notes), limited to files under its 25 MB limit.
+// account that once made our Kiswahili journals), limited to files under its 25 MB limit. Translation itself is Translate with Nana now.
 function settingTranscriber(): Transcriber | null {
   const p = transcriptionProvider();
   const key = (setting("NKENNE_API_KEY") || "").trim();

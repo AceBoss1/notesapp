@@ -155,7 +155,7 @@ export async function gatherTriggers(db: Firestore, now = new Date()): Promise<T
   return [
     t("limits", 1, "Jobs cut off by the time limit, and partners blocking our calls", "Any, repeatedly (3 or more in 30 days)", [
       { label: "Scheduled runs cut off, 30 days", value: hasJobs ? fmtInt(cut) : "not measured yet", status: hasJobs ? against(cut, LINES.stage1Events, 1 / LINES.stage1Events) : "unknown" },
-      { label: "Partner calls blocked, 30 days", value: fmtInt(blocks), status: against(blocks, LINES.stage1Events, 1 / LINES.stage1Events), note: blocks ? "NKENNEAi's firewall" : undefined },
+      { label: "Partner calls blocked, 30 days", value: fmtInt(blocks), status: against(blocks, LINES.stage1Events, 1 / LINES.stage1Events), note: blocks ? "a partner's firewall" : undefined },
     ]),
     t("money", 2, "Ledger entries, and time to build the finance report", "About 50,000 entries, or a report over 30 seconds", [
       { label: "Ledger entries", value: fmtInt(ledger), status: against(ledger, LINES.ledgerEntries) },

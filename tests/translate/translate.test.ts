@@ -1,12 +1,38 @@
-// Kiswahili journals (lib/kiswahili.ts), the NKENNEAi client (lib/nkenne.ts) and the WAV encoder (lib/wav.ts). The API is a
-// stand-in `fetch` here (no network, no tokens): these test our side of each call. Run: npm run test:kiswahili → "ALL OK".
+// Translate with Nana (lib/translate.ts: languages, pieces, batches, the numbered answer, journals' blocks, captions), the WAV encoder
+// and splitter (lib/wav.ts), and the NKENNEAi client (lib/nkenne.ts, still used for replay transcripts). No network, no tokens.
+// Run: npm run test:translate → "ALL OK".
 import assert from "node:assert/strict";
-import { audioParts, blocksOf, plainInline, sourceOf, translateAll, MAX_SOURCE_CHARS } from "../../lib/kiswahili";
+import {
+  TRANSLATE_LANGS, TRANSLATE_LANGUAGES, PROMPT_NAMES, MAX_SOURCE_CHARS, REQUEST_MAX_CHARS, SEGMENT_MAX, batches, blocksOf, cleanSegments, isTranslateLang,
+  numbered, parseNumbered, plainInline, sourceOf, translateTask, vttCues, vttOf,
+} from "../../lib/translate";
 import { NkenneError, cleanKey, isFirewallPage, speak, transcribe, translateSpeech, translateText, voices } from "../../lib/nkenne";
-import { encodeWav, resample, wavSeconds } from "../../lib/wav";
+import { encodeWav, resample, splitWav, wavSeconds } from "../../lib/wav";
 
 (async () => {
-  // Markdown → words only: links keep their text, images and code go, headings/lists/quotes keep their kind
+  // the eight languages Adams asked for, in one list, used by chats too
+  assert.deepEqual(TRANSLATE_LANGS, ["en", "pcm", "yo", "ig", "ha", "sw", "lg", "fr"]);
+  assert.equal(TRANSLATE_LANGUAGES.lg, "Luganda"); assert.equal(TRANSLATE_LANGUAGES.sw, "Kiswahili"); assert.equal(TRANSLATE_LANGUAGES.fr, "French");
+  for (const l of TRANSLATE_LANGS) { assert.ok(isTranslateLang(l)); assert.ok(PROMPT_NAMES[l].length > 3); }
+  assert.ok(!isTranslateLang("de")); assert.ok(!isTranslateLang("toString")); assert.ok(!isTranslateLang(undefined));
+  assert.match(translateTask("lg", ["Hello"]), /Luganda/);
+
+  // pieces: trimmed, cut at SEGMENT_MAX; nothing, too many or too much is refused
+  assert.deepEqual(cleanSegments([" Hi ", "", 3]), ["Hi", "", "3"]);
+  assert.equal(cleanSegments([]), null); assert.equal(cleanSegments(["", "  "]), null); assert.equal(cleanSegments("hi"), null);
+  assert.equal(cleanSegments(["x".repeat(SEGMENT_MAX + 50)])![0].length, SEGMENT_MAX);
+  assert.equal(cleanSegments(Array.from({ length: 20 }, () => "y".repeat(SEGMENT_MAX))), null, `over ${REQUEST_MAX_CHARS} characters`);
+
+  // batches by size, in order; a single long piece is a batch of its own
+  assert.deepEqual(batches(["aaaa", "bbbb", "cc", "dddddddd"], 8), [[0, 1], [2], [3]]);
+  assert.deepEqual(batches(["a"], 8), [[0]]);
+
+  // the numbered answer: keys 1..n, extra words around it ignored, a missing or wrong key is a failure
+  assert.equal(numbered(["A", "B\nC"]), JSON.stringify({ 1: "A", 2: "B\nC" }));
+  assert.deepEqual(parseNumbered('Here you go: {"1": " Bawo ", "2": "Ẹ ṣé"}', 2), ["Bawo", "Ẹ ṣé"]);
+  assert.equal(parseNumbered('{"1": "Bawo"}', 2), null); assert.equal(parseNumbered("no json", 1), null); assert.equal(parseNumbered('{"1": 3}', 1), null); assert.equal(parseNumbered('["a"]', 1), null);
+
+  // journals: Markdown to words only; links keep their text, images and code go, headings/lists/quotes keep their kind
   assert.equal(plainInline("Read **this** and [the guide](https://x.ng/a) ![pic](a.png) `npm i`"), "Read this and the guide npm i");
   const md = "# Five questions\n\nShort, honest answers\nfrom three therapists.\n\n- Ask about fees\n- Ask about *time*\n\n> Be kind to yourself\n\n```\ncode here\n```\n\n![x](y.png)\n\n---\n\n## The first session";
   assert.deepEqual(blocksOf(md), [
@@ -16,14 +42,11 @@ import { encodeWav, resample, wavSeconds } from "../../lib/wav";
   const long = sourceOf("T", Array.from({ length: 50 }, () => "word ".repeat(100)).join("\n\n"));
   assert.equal(long.cut, true); assert.ok(long.blocks.reduce((n, b) => n + b.text.length, 0) <= MAX_SOURCE_CHARS);
 
-  // one call per block, in order (NKENNEAi merges paragraph breaks, so blocks are never sent together)
-  const asked: string[] = [];
-  const done = await translateAll(["One", "Two", "Three"], async (t) => { asked.push(t); return ` sw:${t} `; });
-  assert.deepEqual(done, { out: ["sw:One", "sw:Two", "sw:Three"], calls: 3 }); assert.deepEqual(asked, ["One", "Two", "Three"]);
-
-  // audio parts: title first, never over the limit, long blocks cut at sentence ends
-  const parts = audioParts("Kichwa", ["Sentensi ya kwanza. Sentensi ya pili.", "x".repeat(900)], 300);
-  assert.equal(parts[0].startsWith("Kichwa"), true); assert.ok(parts.every((p) => p.length <= 300));
+  // captions: times kept, tags dropped, cues with no words skipped; written back as WebVTT
+  const cues = vttCues("WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\n<c>Hello</c> everyone\n\n00:00:04.000 --> 00:00:05.000\n\n\n00:00:05.000 --> 00:00:07.000 align:start\nWelcome back");
+  assert.deepEqual(cues, [{ start: "00:00:01.000", end: "00:00:03.500", text: "Hello everyone" }, { start: "00:00:05.000", end: "00:00:07.000", text: "Welcome back" }]);
+  assert.equal(vttOf([{ start: "00:00:01.000", end: "00:00:02.000", text: "Ẹ kú àbọ̀ --> wa" }]), "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nẸ kú àbọ̀ → wa\n");
+  assert.deepEqual(vttCues(vttOf(cues)), cues);
 
   // the client: the documented paths, headers and bodies; NKENNEAi's errors become messages a member can read
   const calls: { url: string; init: RequestInit }[] = [];
@@ -54,9 +77,13 @@ import { encodeWav, resample, wavSeconds } from "../../lib/wav";
   await assert.rejects(transcribe(cfg(fake(413, "{}")), wav, "swahili"), /too long/);
   await assert.rejects(transcribe(cfg((async () => { throw new Error("ECONNRESET"); }) as unknown as typeof fetch), wav, "swahili"), (e: unknown) => e instanceof NkenneError && e.status === 0);
 
-  // WAV: 16 kHz mono 16-bit, and its length read back; anything else is refused before a token is spent
+  // WAV: 16 kHz mono 16-bit, its length read back, and cut into pieces for the speech model
   const w = encodeWav(resample(new Float32Array(48000 * 2), 48000));
   assert.equal(wavSeconds(w), 2); assert.equal(wavSeconds(new ArrayBuffer(10)), null); assert.equal(wavSeconds(new TextEncoder().encode("x".repeat(60)).buffer), null);
+  const seventy = encodeWav(new Float32Array(16000 * 70).map((_, i) => Math.sin(i / 10) * 0.5));
+  const pieces = splitWav(seventy, 30);
+  assert.deepEqual(pieces.map((p) => wavSeconds(p)), [30, 30, 10]);
+  assert.deepEqual(splitWav(new ArrayBuffer(8)), []);
 
   for (const v of ["nk_live_abc123", " nk_live_abc123\n", "\"nk_live_abc123\"", "Bearer nk_live_abc123", "'nk_live_abc123' "]) assert.equal(cleanKey(v), "nk_live_abc123", `key ${JSON.stringify(v)}`);
 assert.equal(cleanKey(undefined), "");

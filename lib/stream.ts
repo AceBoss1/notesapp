@@ -143,6 +143,18 @@ export async function captionVtt(uid: string, language: string): Promise<string>
   return res.text();
 }
 
+// A caption track we wrote ourselves (Translate with Nana, lib/cube/translate-server.ts): uploaded as WebVTT, it shows in Stream's own
+// player's CC menu next to the generated English one. Uploading again in the same language replaces it.
+export async function uploadCaptions(uid: string, language: string, vtt: string): Promise<void> {
+  const form = new FormData();
+  form.append("file", new Blob([vtt], { type: "text/vtt" }), `${language}.vtt`);
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream/${encodeURIComponent(uid)}/captions/${encodeURIComponent(language)}`, {
+    method: "PUT", headers: { Authorization: `Bearer ${setting("CLOUDFLARE_STREAM_TOKEN")}` }, body: form,
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.success === false) throw new StreamError(res.status, j.errors?.[0]?.code, j.errors?.[0]?.message || `caption upload failed (${res.status})`);
+}
+
 // ── The NotesApp mark and downloads of Media videos (lib/media-mark.ts) ──
 // MP4 downloads of one video: switched on, read, switched off. Stream answers { default: { status, url, percentComplete } }.
 export type StreamDownload = { status: "inprogress" | "ready" | "error"; url: string };

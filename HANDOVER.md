@@ -1705,3 +1705,17 @@ Chef Adams (food, @chef_adams), itel Energy (through @clickam), Candellux Imperi
 website in `CANDELLUX`), Digital Witch (Ekwutosi Cynthia Okeh; `DIGITAL_WITCH`). Their details live in `lib/life/catalog.ts`;
 their pictures in `public/images/life/partners/` and `public/images/life/billboards/`. In-game prices are game prices;
 Notesville Naira is never cashed out.
+
+174. **Translate with Nana (v0.263.0; Adams, 19 Dec 2026: "add swahili and luganda via claude too and remove the translate to NKENNEAi
+    and put up translate with nana in every place needed... oh also add French"):** nothing to deploy. One list of eight languages in
+    `lib/translate.ts`; `POST /api/nana/translate` (journals, ClockIt-Na captions, NotesDrama lines; pieces kept in the server-only
+    `nanaTranslations` collection by a hash of language and words, 120 days, so a public text costs once per language); chats keep
+    `/api/nana/assist` (nothing kept); voice notes `GET|POST /api/nana/voice` (Workers AI speech model, `CLOUDFLARE_AI_TOKEN`, then Nana;
+    kept on the message as `voiceText.{i}.{transcript|lang}`); NotesCube `POST /api/cube/videos/[id]/translate` (Stream's English track
+    translated and uploaded as a caption track in that language, `cubeTranslations/{id}_{lang}` server-only; a language Stream refuses
+    comes back as lines under the video). Paid like other Nana help (own AI key first, else Pearl from the member's allowance and credit);
+    `NANA_TRANSLATE_DAILY` (default 80 calls a day on our key), `VOICE_NOTE_MODEL` optional. Removed: the Kiswahili journal and voice-note
+    routes, Admin → Kiswahili (NKENNEAi), the editor's Offer this journal in Kiswahili. `NKENNE_API_KEY` is only for `REPLAY_TRANSCRIBE`
+    now. Not checked live: whether Stream takes caption uploads tagged `pcm`, `lg`, `yo`, `ig` or `ha` (if not, those languages show as
+    lines under the video). Optional: a TTL policy on `nanaTranslations.expireAt` in the Firebase console, so old translations are deleted.
+    Tests: `test:translate`, `test:translate-server` (replace `test:kiswahili*`).

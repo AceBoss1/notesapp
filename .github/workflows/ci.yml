@@ -68,7 +68,7 @@ jobs:
       - run: npm run test:host
       - run: npm run test:ads
       - run: npm run test:cardtap
-      - run: npm run test:kiswahili
+      - run: npm run test:translate
       - run: npm run test:exam-prep
       - run: npm run test:life-social
       - run: npm run test:young
@@ -138,7 +138,7 @@ jobs:
       - run: npm run test:pii-server
       - run: npm run test:credits
       - run: npm run test:cardtap-server
-      - run: npm run test:kiswahili-server
+      - run: npm run test:translate-server
       - run: npm run test:exam-prep-server
       - run: npm run test:life-social-server
       - run: npm run test:young-server
