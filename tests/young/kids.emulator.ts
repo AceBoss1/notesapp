@@ -5,6 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { addKid, enterKid, exitKid, kidMe, lifeGate, listKids, removeKid, sendKidReports, updateKid } from "../../lib/kids-server";
 import { richList } from "../../lib/life/server";
+import { postComment } from "../../lib/comments-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -62,6 +63,11 @@ const rejects = (p: Promise<unknown>, re: RegExp) => assert.rejects(p, (e: Error
   assert.equal(await sendKidReports(db, new Date("2026-10-25T16:30:00Z"), send), 1);
   assert.equal(await sendKidReports(db, new Date("2026-10-25T19:00:00Z"), send), 0, "once");
   assert.equal(mails[0].to, "mum@family.test"); assert.match(mails[0].text, /Ada-Star answered 2 questions this week and got 1 right/);
+
+  // Reading journals, never commenting, even through the API directly (security audit NA-SEC-12)
+  await db.doc("notes/kidread").set({ authorUid: "u_other", title: "A story", content: "Words", status: "published" });
+  await rejects(postComment(db, kuid, { noteId: "kidread", content: "hello" }, false), /child profile can't comment/);
+  assert.equal((await db.collection("notes/kidread/comments").get()).size, 0);
 
   // Deleting the profile deletes everything in it
   await removeKid(db, "u_mum", kid.id);
