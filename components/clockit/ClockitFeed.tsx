@@ -169,7 +169,9 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
                 if (!sl) return null;
                 if (sl.kind === "ad") {
                   const ad = ads?.length ? ads[sl.n % ads.length] : undefined;
-                  return ad ? <AdSlide ad={ad} active={active} paused={paused} muted={!prefs.sound} onTap={() => setPaused((p) => !p)} onEnded={ended} onSound={() => setPref({ sound: true })} /> : null;
+                  const before = slides[n - 1];
+                  const afterId = before?.kind === "video" ? items[before.i]?.post.id : undefined;
+                  return ad ? <AdSlide ad={ad} afterId={afterId} active={active} paused={paused} muted={!prefs.sound} onTap={() => setPaused((p) => !p)} onEnded={ended} onSound={() => setPref({ sound: true })} /> : null;
                 }
                 const i = sl.i;
                 return (
@@ -191,12 +193,14 @@ function Centre({ children }: { children: React.ReactNode }) {
 
 // A sponsored slide: the advert's video (Stream's player, like any ClockIt) or its picture, with "Sponsored: NotesApp Ads", the advertiser
 // and Visit advertiser. Counted once when it first fills the screen, and on a click, like every advert (/api/ads/track, spot "clockit").
-function track(adId: string, event: "impression" | "click") {
-  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "clockit" })], { type: "application/json" })); } catch { /* never breaks the feed */ }
+// The slide counts on the video just before it (the one the viewer watched to get there), for that creator's and admins' analytics
+// (lib/ad-earnings.ts).
+function track(adId: string, event: "impression" | "click", afterId?: string) {
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "clockit", ...(afterId ? { item: { kind: "clockit", id: afterId } } : {}) })], { type: "application/json" })); } catch { /* never breaks the feed */ }
 }
-function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: Ad; active: boolean; paused: boolean; muted: boolean; onTap: () => void; onEnded: () => void; onSound: () => void }) {
+function AdSlide({ ad, afterId, active, paused, muted, onTap, onEnded, onSound }: { ad: Ad; afterId?: string; active: boolean; paused: boolean; muted: boolean; onTap: () => void; onEnded: () => void; onSound: () => void }) {
   const counted = useRef(false);
-  useEffect(() => { if (active && !counted.current) { counted.current = true; track(ad.id, "impression"); } }, [active, ad.id]);
+  useEffect(() => { if (active && !counted.current) { counted.current = true; track(ad.id, "impression", afterId); } }, [active, ad.id, afterId]);
   // A picture advert moves on after a few seconds on screen (a pause holds it); a video advert when it ends.
   const end = useRef(onEnded);
   end.current = onEnded;
@@ -226,7 +230,7 @@ function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: A
         <p className="font-ui text-xs font-semibold text-white/75">Sponsored: NotesApp Ads</p>
         <p className="mt-1 font-ui text-[15px] font-bold">{ad.title}</p>
         {ad.text && <p className="mt-0.5 text-sm text-white/80">{ad.text}</p>}
-        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click")}
+        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click", afterId)}
           className="mt-3 block rounded-full bg-crimson py-2.5 text-center font-ui text-sm font-bold hover:bg-crimson-bright">Visit advertiser</a>
       </div>
     </>
