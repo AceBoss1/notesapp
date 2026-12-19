@@ -15,6 +15,8 @@ env:
 
 jobs:
   sunflower:
+    # A commit whose message has [claude only] reruns just the Claude side.
+    if: ${{ !contains(github.event.head_commit.message, '[claude only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
