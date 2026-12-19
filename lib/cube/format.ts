@@ -92,7 +92,9 @@ export function processingProgress(
 }
 
 // "1.2K views · 3 days ago": the line under a card's channel name. The published date counts (when it went public), else created.
-export function viewsAndAge(v: { views: number; publishedAt?: string; createdAt: string }, now?: Date): string {
+export function viewsAndAge(v: { views: number; publishedAt?: string; createdAt: string; kind?: CubeVideoDoc["kind"]; startsAt?: string }, now?: Date): string {
+  // A premiere still waiting or a scheduled live: when it starts instead (it has no views or age yet).
+  if (v.kind === "live" || (v.startsAt && Date.parse(v.startsAt) > (now ?? new Date()).getTime())) return upcomingLabel(v);
   const age = timeAgo(v.publishedAt || v.createdAt, now);
   return age ? `${formatViews(v.views)} · ${age}` : formatViews(v.views);
 }
@@ -103,6 +105,28 @@ export function formatDate(iso: string | undefined): string {
   if (!Number.isFinite(t)) return "";
   return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 }
+
+// ---- Premieres and scheduled lives (Adams, 19 Dec 2026) ----
+// "Sat 20 Dec, 8:00 PM": when a premiere plays or a live starts. The pages pass no zone (the viewer's own clock); the server's bells and
+// share cards pass "Africa/Lagos" and add "WAT".
+export function formatStart(iso: string | undefined, timeZone?: string): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  // Built from the parts, so every browser's and server's date library writes it the same way.
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, ...(timeZone ? { timeZone } : {}) })
+    .formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod ?? "").toUpperCase()}${timeZone === "Africa/Lagos" ? " WAT" : ""}`;
+}
+// The countdown on a premiere or scheduled live: "3 days 4 hours", "5:07:09", "0:42", or "" once the time has come.
+export function countdown(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const s = Math.ceil(ms / 1000);
+  const days = Math.floor(s / 86400);
+  if (days >= 1) { const h = Math.floor((s % 86400) / 3600); return `${days} ${plural(days, "day")}${h ? ` ${h} ${plural(h, "hour")}` : ""}`; }
+  return formatDuration(s);
+}
+// The line on a card or page: "Premieres Sat 20 Dec, 8:00 PM", "Live Sat 20 Dec, 8:00 PM".
+export const upcomingLabel = (v: Pick<CubeVideoDoc, "kind" | "startsAt">, timeZone?: string) => `${v.kind === "live" ? "Live" : "Premieres"} ${formatStart(v.startsAt, timeZone)}`;
 
 // ---- Upload checks, before anything is sent (the server and Stream check again) ----
 // Long-form video in the formats Stream takes; a phone's own recordings (MP4, MOV) are the usual case.
@@ -189,6 +213,7 @@ export const cubeHref = {
   channel: (username: string) => `/cube/channel/${encodeURIComponent(username)}`,
   search: (q: string) => `/cube/search?q=${encodeURIComponent(q)}`,
   studioVideo: (id: string) => `/cube/studio/videos/${encodeURIComponent(id)}`,
+  scheduleLive: () => "/cube/studio/schedule-live",
   you: () => "/cube/you",
   playlist: (id: string) => `/cube/playlist?id=${encodeURIComponent(id)}`,
 };

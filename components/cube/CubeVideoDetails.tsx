@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
-import { cubeHref, formatDuration, parseTags, processingProgress } from "@/lib/cube/format";
+import { cubeHref, formatDuration, formatStart, parseTags, processingProgress } from "@/lib/cube/format";
 import {
   CUBE_CATEGORIES, CUBE_DESCRIPTION_MAX, CUBE_TAGS_MAX, CUBE_TITLE_MAX, type CubeCategory, type CubeVideoDoc, type CubeVisibility,
 } from "@/lib/cube/types";
@@ -31,7 +31,7 @@ const VISIBILITY: { id: CubeVisibility; label: string; note: string; icon: "glob
 
 export default function CubeVideoDetails({ videoId, video, initial, uploading, onSaved }: {
   videoId: string | null; // null while the upload is still being set up: the form fills in, Save waits
-  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility" | "kind" | "processingPct" | "processingSince" | "processingFromPct" | "processingState"> & { thumbnail?: string } | null;
+  video: Pick<CubeVideoDoc, "status" | "durationSec" | "publishedAt" | "visibility" | "kind" | "processingPct" | "processingSince" | "processingFromPct" | "processingState"> & { thumbnail?: string; startsAt?: string; reminders?: number } | null;
   initial: DetailsValue;
   uploading?: boolean; // the file is still on its way to Stream
   onSaved?: (v: CubeVideoDoc | null, published: boolean) => void;
@@ -47,6 +47,13 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
   const published = !!video?.publishedAt;
   const ready = video?.status === "ready";
   const titleOk = d.title.trim().length > 0;
+  // A premiere (Adams, 19 Dec 2026: "schedule a video drop date like a premiere"): published with a time instead of now. Its page and
+  // link work at once (likes, comments, Remind me); it plays at its time. It needs a cover of its own and is public or unlisted.
+  const [when, setWhen] = useState<"now" | "premiere">("now");
+  const [premiereAt, setPremiereAt] = useState(() => defaultStart());
+  const hasCover = !!(d.thumbnail || (video?.kind === "audio" && video?.thumbnail));
+  const premiereProblem = when !== "premiere" ? "" : !hasCover ? "Upload a cover (thumbnail) for the premiere: it's what people see and share until it plays."
+    : d.visibility === "private" ? "A premiere is public or unlisted, so people can find it before it plays." : startProblem(premiereAt);
 
   function body() {
     return {
@@ -61,9 +68,10 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
     setBusy(publish ? "publish" : "save"); setMsg(null);
     try {
       let r = await cubeApi<{ video: CubeVideoDoc }>(`/api/cube/studio/videos/${encodeURIComponent(videoId)}`, { body: body(), signedIn: true });
-      if (publish) r = await cubeApi<{ video: CubeVideoDoc }>(`/api/cube/studio/videos/${encodeURIComponent(videoId)}/publish`, { method: "POST", body: {}, signedIn: true });
+      const premiere = publish && when === "premiere";
+      if (publish) r = await cubeApi<{ video: CubeVideoDoc }>(`/api/cube/studio/videos/${encodeURIComponent(videoId)}/publish`, { method: "POST", body: premiere ? { startsAt: new Date(premiereAt).toISOString() } : {}, signedIn: true });
       setDirty(false);
-      setMsg({ kind: "ok", text: publish ? (d.visibility === "private" ? "Published privately. Only you can watch it." : "Published. Your video is live on NotesCube.") : "Saved." });
+      setMsg({ kind: "ok", text: premiere ? `Premiere scheduled for ${formatStart(r?.video?.startsAt)}. Share the link below: people can like, comment and set a reminder now.` : publish ? (d.visibility === "private" ? "Published privately. Only you can watch it." : "Published. Your video is live on NotesCube.") : "Saved." });
       onSaved?.(r?.video ?? null, publish);
     } catch (e) {
       setMsg({ kind: "err", text: (e as Error).message });
@@ -186,6 +194,29 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
           </div>
         </fieldset>
 
+        {!published && (
+          <fieldset className="cube-card p-4" data-cube-when>
+            <legend className="sr-only">When it goes out</legend>
+            <p className="mb-2 text-[13px] font-semibold text-white" aria-hidden="true">When it goes out</p>
+            <div className="space-y-2">
+              {([["now", "Publish when I press Publish", "It plays as soon as it's published."], ["premiere", "Premiere at a set time", "Its page and link go up now, so people can like, comment, share, subscribe and tap Remind me. It plays at its time."]] as const).map(([id, label, note]) => (
+                <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-2.5 ${when === id ? "border-[#d4a64a] bg-[#d4a64a]/10" : "border-[#2a2a2a] hover:bg-white/5"}`}>
+                  <input type="radio" name="cube-when" value={id} checked={when === id} onChange={() => setWhen(id)} className="mt-1 accent-[#d4a64a]" />
+                  <span><span className="block text-[14px] font-semibold text-white">{label}</span><span className="block text-[12px] text-[#a3a3a3]">{note}</span></span>
+                </label>
+              ))}
+            </div>
+            {when === "premiere" && (
+              <div className="mt-3">
+                <label htmlFor="cube-premiere-at" className="cube-label">Premiere date and time (your time)</label>
+                <input id="cube-premiere-at" type="datetime-local" className="cube-input" value={premiereAt} min={localInput(new Date(Date.now() + 15 * 60_000).toISOString())} onChange={(e) => setPremiereAt(e.target.value)} />
+                {premiereProblem ? <p className="mt-1 text-[12px] text-[#f1b5c3]">{premiereProblem}</p> : <p className="mt-1 text-[12px] text-[#a3a3a3]">{formatStart(new Date(premiereAt).toISOString())}</p>}
+              </div>
+            )}
+          </fieldset>
+        )}
+        {published && video?.startsAt && video.status === "ready" && <PremiereCard videoId={videoId!} video={video} onSaved={(v) => onSaved?.(v, true)} />}
+
         {msg && <p role={msg.kind === "err" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-[13px] ${msg.kind === "err" ? "bg-[#2a0f17] text-[#f1b5c3]" : "bg-[#132016] text-[#a6e3b0]"}`}>{msg.text}</p>}
 
         <div className="flex flex-wrap gap-2">
@@ -194,8 +225,8 @@ export default function CubeVideoDetails({ videoId, video, initial, uploading, o
           ) : (
             <>
               <button type="button" onClick={() => save(false)} disabled={!videoId || !titleOk || !!busy} className="cube-btn cube-btn-ghost">{busy === "save" ? "Saving…" : "Save draft"}</button>
-              <button type="submit" disabled={!videoId || !titleOk || !!busy || !ready || uploading} className="cube-btn cube-btn-maroon flex-1" title={!ready ? "Publish unlocks when processing is done" : undefined}>
-                {busy === "publish" ? "Publishing…" : "Publish"}
+              <button type="submit" disabled={!videoId || !titleOk || !!busy || !ready || uploading || !!premiereProblem} className="cube-btn cube-btn-maroon flex-1" title={!ready ? "Publish unlocks when processing is done" : undefined}>
+                {busy === "publish" ? (when === "premiere" ? "Scheduling…" : "Publishing…") : when === "premiere" ? "Schedule premiere" : "Publish"}
               </button>
             </>
           )}
@@ -217,6 +248,71 @@ function Toggle({ id, checked, onChange, label, note, disabled }: { id: string; 
         className={`cube-focus relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${checked ? "bg-[#7A0328]" : "bg-[#3a3a3a]"}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all motion-reduce:transition-none ${checked ? "left-[22px]" : "left-0.5"}`} />
       </button>
+    </div>
+  );
+}
+
+// ── Premieres and scheduled lives: picking a time ─────────────────────────────────────────────────────────────────────────────
+// A datetime-local value ("2026-12-20T20:00") in this device's time zone, from an ISO time.
+export function localInput(iso: string | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t);
+  return new Date(t - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+// Tomorrow at the next whole hour: the time the form starts on.
+export function defaultStart(): string {
+  const d = new Date(Date.now() + 86_400_000);
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1);
+  return localInput(d.toISOString());
+}
+// The server checks again (lib/cube/rules.ts cleanStartsAt): at least 15 minutes ahead, at most 180 days.
+export function startProblem(local: string): string {
+  const t = Date.parse(local);
+  if (!local || !Number.isFinite(t)) return "Pick a date and time.";
+  if (t < Date.now() + 14 * 60_000) return "Pick a time at least 15 minutes from now.";
+  if (t > Date.now() + 180 * 86_400_000) return "Pick a time within the next 180 days.";
+  return "";
+}
+
+// A premiere that's scheduled: when it plays, move it, or release it now.
+function PremiereCard({ videoId, video, onSaved }: { videoId: string; video: { startsAt?: string; reminders?: number }; onSaved: (v: CubeVideoDoc) => void }) {
+  const waiting = !!video.startsAt && Date.parse(video.startsAt) > Date.now();
+  const [at, setAt] = useState(() => localInput(video.startsAt));
+  const [busy, setBusy] = useState<"" | "move" | "now">("");
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const problem = startProblem(at);
+  async function go(body: Record<string, unknown>, kind: "move" | "now") {
+    if (kind === "now" && !confirm("Release the premiere now? It starts playing for everyone straight away.")) return;
+    setBusy(kind); setMsg(null);
+    try {
+      const r = await cubeApi<{ video: CubeVideoDoc }>(`/api/cube/studio/videos/${encodeURIComponent(videoId)}/schedule`, { body, signedIn: true });
+      onSaved(r.video);
+      setMsg({ kind: "ok", text: kind === "now" ? "Released. It's playing on NotesCube now." : `Moved to ${formatStart(r.video.startsAt)}. People with a reminder were told.` });
+    } catch (e) {
+      setMsg({ kind: "err", text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
+  }
+  if (!waiting) return <div className="cube-card p-4 text-[13px] text-[#d6d6d6]"><p className="font-semibold text-white">Premiered</p><p className="mt-1">{formatStart(video.startsAt)}</p></div>;
+  return (
+    <div className="cube-card space-y-3 p-4" data-cube-premiere-card>
+      <div>
+        <p className="text-[13px] font-semibold text-white">Premiere</p>
+        <p className="mt-1 text-[13px] text-[#e8c77d]">Plays {formatStart(video.startsAt)}{(video.reminders ?? 0) > 0 ? ` · ${video.reminders} waiting` : ""}</p>
+      </div>
+      <div>
+        <label htmlFor="cube-premiere-move" className="cube-label">Move it to</label>
+        <input id="cube-premiere-move" type="datetime-local" className="cube-input" value={at} onChange={(e) => setAt(e.target.value)} />
+        {at !== localInput(video.startsAt) && problem && <p className="mt-1 text-[12px] text-[#f1b5c3]">{problem}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!!busy || !!problem || at === localInput(video.startsAt)} onClick={() => go({ startsAt: new Date(at).toISOString() }, "move")} className="cube-btn cube-btn-ghost">{busy === "move" ? "Moving…" : "Change time"}</button>
+        <button type="button" disabled={!!busy} onClick={() => go({ now: true }, "now")} className="cube-btn cube-btn-maroon">{busy === "now" ? "Releasing…" : "Release now"}</button>
+      </div>
+      {msg && <p role={msg.kind === "err" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-[13px] ${msg.kind === "err" ? "bg-[#2a0f17] text-[#f1b5c3]" : "bg-[#132016] text-[#a6e3b0]"}`}>{msg.text}</p>}
     </div>
   );
 }
