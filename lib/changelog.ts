@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.267.2",
+    version: "v0.267.4",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "added", text: "For our team: Admin → Payments can now save Paystack's own codes on subscriptions started before 19 December, with a preview first that changes nothing. Before, this needed a script run from a computer." },
+    ],
+  },
+  {
+    version: "v0.267.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture doesn't load now plays without it instead of showing \u201cposter value should be a valid encoded URL\u201d, and Trending shows the ClockIt-Na mark in place of a broken picture." },
     ],
   },
   {
