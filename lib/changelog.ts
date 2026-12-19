@@ -11,12 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.270.2",
+    version: "v0.270.3",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared. The card shows what your page shows: your photo, title, the line about it, your role and the address you shared (naapp.tech or notesapp.name.ng)." },
       { kind: "fixed", text: "Book a call link: on a phone, the booking page no longer runs wider than the screen (the row of days scrolls on its own), and the note at the bottom sits on the left." },
+    ],
+  },
+  {
+    version: "v0.270.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
+      { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
     ],
   },
   {
