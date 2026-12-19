@@ -21,6 +21,7 @@ import { cubeAnalytics, trafficSource, watchDelta } from "../../lib/cube/analyti
 import { GET as feedRoute } from "../../app/api/cube/feed/route";
 import { POST as uploadRoute } from "../../app/api/cube/studio/upload/route";
 import { GET as watchRoute } from "../../app/api/cube/videos/[id]/route";
+import { CUE_PART, cubeCaptionsPart, cubeTranslation, type CubeTranslateDeps } from "../../lib/cube/translate-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -626,6 +627,53 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   // Deleting audio removes its files.
   await removeVideo(db, V.eve, au.videoId, adeps(), now);
   assert.ok(filesRemoved.includes(ad0.audioKey!) && filesRemoved.includes(ad0.coverKey!));
+
+  // ── Translate with Nana: the words at once, then the captions in parts (a feature film no longer runs past one request's limit) ──
+  process.env.ANTHROPIC_API_KEY = "sk-ant-test-standin";
+  const cueCount = CUE_PART * 2 + 100;
+  const vtt = `WEBVTT\n\n${Array.from({ length: cueCount }, (_, i) => `00:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}.000 --> 00:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}.900\nLine ${i}`).join("\n\n")}\n`;
+  let aiCalls = 0, uploads: { lang: string; vtt: string }[] = [], refuseUpload = false;
+  const trDeps: CubeTranslateDeps = {
+    nana: { now: () => now, complete: async (a: { messages: { content: unknown }[] }) => {
+      aiCalls++;
+      const body = String(a.messages[0].content);
+      const pieces = JSON.parse(body.slice(body.indexOf("{"))) as Record<string, string>;
+      return { text: JSON.stringify(Object.fromEntries(Object.entries(pieces).map(([k, v]) => [k, `[yo] ${v}`]))), refused: false };
+    } },
+    stream: {
+      ready: true,
+      list: async () => [{ language: "en", status: "ready" as const }, ...uploads.map((u) => ({ language: u.lang, status: "ready" as const }))],
+      vtt: async () => vtt,
+      upload: async (_uid, lang, text) => { if (refuseUpload) throw new Error("language not supported"); uploads.push({ lang, vtt: text }); },
+    },
+  };
+  await seed("tr1", { channelUid: "alice", title: "Love Circle", summary: "A story of trust.", chapters: [{ t: 0, title: "The gate" }] });
+  await rejects(cubeTranslation(db, null, "tr1", "yo", trDeps), 401, /Sign in/);
+  const first = await cubeTranslation(db, V.bob, "tr1", "yo", trDeps);
+  assert.equal(first.title, "[yo] Love Circle"); assert.equal(first.summary, "[yo] A story of trust."); assert.equal(first.chapters![0].title, "[yo] The gate");
+  assert.equal(first.captions, "pending"); assert.equal(first.parts, 3); assert.equal(first.next, 0);
+  const tp0 = await cubeCaptionsPart(db, V.bob, "tr1", "yo", 0, trDeps);
+  assert.deepEqual([tp0.captions, tp0.next], ["pending", 1]);
+  const tp1 = await cubeCaptionsPart(db, V.bob, "tr1", "yo", 1, trDeps);
+  assert.deepEqual([tp1.captions, tp1.next], ["pending", 2]);
+  const callsBeforeLast = aiCalls;
+  const tp2 = await cubeCaptionsPart(db, V.bob, "tr1", "yo", 2, trDeps);
+  assert.equal(tp2.captions, "track");
+  assert.equal(uploads.length, 1); assert.equal(uploads[0].lang, "yo");
+  assert.equal((uploads[0].vtt.match(/-->/g) ?? []).length, cueCount); assert.match(uploads[0].vtt, /\[yo\] Line 0\n/); assert.match(uploads[0].vtt, new RegExp(`\\[yo\\] Line ${cueCount - 1}\\n`));
+  assert.ok(aiCalls - callsBeforeLast <= 2, "the last part makes only its own lines; the earlier parts are read back from what was kept");
+  // the next viewer in that language: the track is there, nothing to make
+  const again = await cubeTranslation(db, V.alice, "tr1", "yo", trDeps);
+  assert.equal(again.captions, "track");
+  await rejects(cubeCaptionsPart(db, V.bob, "tr1", "yo", 9, trDeps), 400, /part/);
+  // a language the player won't take as a track comes back as lines, from the kept translations
+  refuseUpload = true;
+  const ha = await cubeTranslation(db, V.bob, "tr1", "ha", trDeps);
+  let part: Awaited<ReturnType<typeof cubeCaptionsPart>> = { captions: "pending", next: 0 };
+  while (part.captions === "pending") part = await cubeCaptionsPart(db, V.bob, "tr1", "ha", part.next!, trDeps);
+  assert.equal(ha.captions, "pending"); assert.equal(part.captions, "lines"); assert.equal(part.lines!.length, cueCount);
+  // English is the track already
+  assert.equal((await cubeTranslation(db, V.bob, "tr1", "en", trDeps)).captions, "track");
 
   console.log("CUBE SERVER OK");
   process.exit(0);

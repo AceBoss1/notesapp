@@ -11,12 +11,47 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.269.1",
+    version: "v0.271.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "NotesCube: older videos whose preview picture doesn't load now play instead of showing \u201cposter value should be a valid encoded URL\u201d, and their tiles show the next picture or the NotesCube pattern instead of a broken picture." },
       { kind: "fixed", text: "ClockIt-Na: a video whose preview picture fails reconnects its player cleanly, so it still plays to its end and the next one comes up." },
+    ],
+  },
+  {
+    version: "v0.271.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: subtitles, like on Moments. Turn on Subtitles when you post a ClockIt and what you say is written on your video, each word lighting up as you say it. Check subtitles shows them on your video so you can fix any word and pick a look (Clean, Bold word or Colour word) and a place. Only the sound is sent to be written down, and it isn't kept." },
+      { kind: "added", text: "ClockIt-Na: videos with subtitles show them as they play, in your caption size and style. More has Subtitles on or off and Subtitle size and style, and on your own video, Remove subtitles from this video." },
+    ],
+  },
+  {
+    version: "v0.270.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
+      { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
+    ],
+  },
+  {
+    version: "v0.270.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.270.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Book a call link: in your menu, Business and jobs \u2192 Book a call link gives you a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X (or pinned to your LinkedIn profile's Featured section), it shows a #NotesApp card with your photo, your name and your title." },
+      { kind: "added", text: "Booking without a sign-up form: someone new ticks a box agreeing that #NotesApp makes an account for them, then continues with Google or LinkedIn and books. The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other." },
     ],
   },
   {

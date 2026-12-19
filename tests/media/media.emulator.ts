@@ -160,6 +160,22 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   const stuck = (await refreshVideo(db, vp4.id, deps, dayOn))!;
   assert.equal(stuck.status, "rejected", "not ready after a day: rejected"); assert.match(String(stuck.rejectedReason), /never finished uploading/);
   assert.equal((await mediaQuota(db, "u_tunde", "pro")).videos.used, 1, "its slot is given back");
+  // Subtitles (👌 ClockIt-Na, 19 Dec 2026): the Moments captions on a video, cut to its length; the owner can take them off.
+  const vc = await startMediaVideo(db, T, "pro", { durationSec: 30, size: 1000 }, deps);
+  const vcp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vc.uploadId, captions: { words: [{ w: "Hello", s: 0.5, e: 0.9 }, { w: "Lagos", s: 1, e: 1.4, u: true }, { w: "late", s: 45, e: 46 }], style: "colour", place: "middle" } }, deps);
+  assert.deepEqual(vcp.captions?.words.map((w) => w.w), ["Hello", "Lagos"], "a word after the video ends is dropped");
+  assert.deepEqual([vcp.captions?.style, vcp.captions?.place, vcp.captions?.of], ["colour", "middle", "video"]);
+  assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions.words.length, 2, "kept on the post");
+  const vcOff = await updateMediaPost(db, T, vcp.id, { captions: null }, deps);
+  assert.equal(vcOff.captions, undefined); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions, undefined, "taken off");
+  stream.set(await uidOf(vcp.id), { readyToStream: false, state: "error" });
+  await refreshVideo(db, vcp.id, deps); // gives its slot back
+  const vn = await startMediaVideo(db, T, "pro", { durationSec: 30, size: 1000 }, deps);
+  const vnp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vn.uploadId, captions: { words: "nope" } }, deps);
+  assert.equal(vnp.captions, undefined, "no real words: no subtitles");
+  stream.set(await uidOf(vnp.id), { readyToStream: false, state: "error" });
+  await refreshVideo(db, vnp.id, deps);
+  assert.equal((await mediaQuota(db, "u_tunde", "pro")).videos.used, 1);
 
   // ── Who can see: everyone / followers / subscribers, and blocks ──
   const fp = await createMediaPost(db, T, "pro", { kind: "pictures", audience: "followers", pictureKeys: [put("media/u_tunde/f.webp")] }, deps);
