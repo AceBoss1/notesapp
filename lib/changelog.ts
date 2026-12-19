@@ -11,11 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.266.0",
+    version: "v0.267.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
       { kind: "added", text: "Disappearing messages: in a chat's Contact info, or a group's menu for its admins, choose 24 hours, 7 days or 90 days, and new messages in that chat disappear for everyone after that time, with their pictures and files. Everyone sees a line saying who turned it on or off, and a ⏱ on each message that will go." },
+    ],
+  },
+  {
+    version: "v0.266.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Reply on every message in Admin → Leads, as the #NotesApp team or as yourself. Before you write, it says how your answer will reach them." },
+      { kind: "added", text: "For our team: a reply as the team goes to the member's Messages from @na-notesapp, and their answer comes to the #NotesApp inbox. A reply as yourself goes from your own account, so the chat is in your Messages too." },
+      { kind: "added", text: "For our team: someone without a #NotesApp account gets the reply by email, and so does a member Messages can't reach from you, such as an under-18 member who doesn't follow you. Every answer stays on the lead, with who sent it and how." },
+      { kind: "changed", text: "For our team: in the #Nana-HR inbox, a reply sent as yourself now also goes to your Messages chat with the applicant. If Messages can't take it, it stays on their application and says why." },
     ],
   },
   {

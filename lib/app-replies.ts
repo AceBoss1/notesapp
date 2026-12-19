@@ -25,7 +25,19 @@ export type Reply = {
   id: string; kind: AppKind; applicationId: string; from: ReplyFrom; text: string; createdAt: string;
   byUsername?: string; // "me": who sent it (and for HR, owner or Nana-HR replies, kept for the reviewers only)
   label: string; // what the reader sees as the sender
+  inMessages?: boolean; // reviewers only: a reply sent as yourself that was also put in your Messages chat with the applicant
+  messages?: { copied: boolean; note: string; href?: string }; // only in the answer to the send itself: whether it reached Messages
 };
+
+// A reply on #NotesApp's own roles sent as yourself ("me") also goes to your Messages chat with the applicant (owner, 19 Dec 2026: "the
+// chat appears on my chat if I respond to hr inbox ... as self"), under a line saying which application it's about. It must fit one
+// message (MESSAGE_MAX, lib/messages-rules.ts); a longer reply is cut there and points to the application for the rest.
+export function messagesCopyText(title: string, text: string, max = 2_000): string {
+  const head = `About your application for ${title}:\n\n`;
+  if (head.length + text.length <= max) return head + text;
+  const tail = "… (the rest is on your application)";
+  return head + text.slice(0, Math.max(0, max - head.length - tail.length)).trimEnd() + tail;
+}
 
 export const cleanReplyText = (v: unknown, max = REPLY_MAX) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
 
