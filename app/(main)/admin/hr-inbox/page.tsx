@@ -25,7 +25,7 @@ export default function HrInboxPage() {
       <h1 className="mt-6 font-display text-4xl">#Nana-HR inbox</h1>
       <p className="mt-3 max-w-2xl text-sm text-slate">
         What applicants to #NotesApp&apos;s own roles write back to the hiring team. Answer as HR, ask Nana-HR for a draft to read, edit and
-        send (she never sends on her own), or answer as yourself. The applicant gets a bell either way. Applications themselves are in{" "}
+        send (she never sends on her own), or answer as yourself, which also puts it in your Messages chat with them. The applicant gets a bell either way. Applications themselves are in{" "}
         <Link href="/admin/team/hr" className="text-crimson underline">Nana-HR &amp; hiring</Link>.
       </p>
       <HrInbox kind="career" load={load} endpoint="/api/admin/hr-inbox" fullHref={hubHref} />

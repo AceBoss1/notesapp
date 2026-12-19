@@ -5,6 +5,8 @@ import { hasDept } from "@/lib/admin-access";
 import type { Lead } from "@/lib/leads";
 import { LeadError, approveVolunteer, declineVolunteer, deviceCounts, reviewersCommunityLink, seedReviewersCommunity } from "@/lib/leads-server";
 import { PrepError } from "@/lib/exam-prep-server";
+import { leadReplyOptions, replyToLead } from "@/lib/lead-replies-server";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,9 @@ export const dynamic = "force-dynamic";
 //   "read" | "archived" | "delete"     any lead
 //   "approve" | "decline" { note? }    a volunteer: reviewer access for their subjects (needs Editorial, which runs Naija Exam Prep)
 //   "seed_community" (no id)           makes the Naija Exam Prep Reviewers community once (owner and super admins; you run it)
+//   "reply_options"                    how an answer as the team and as you would reach them (Messages or email), before writing
+//   "reply" { as: "team"|"me", text }  answers (lib/lead-replies-server.ts): as #NotesApp (@na-notesapp in Messages, or email) or as
+//                                      you (your own Messages, or email); kept on the lead as replies
 async function staff(req: NextRequest) {
   return verifyAdminRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, ""), ["support", "growth"]).then(() => true, () => false);
 }
@@ -25,19 +30,29 @@ export async function GET(req: NextRequest) {
   if (!(await staff(req))) return no();
   const db = getAdminDb();
   const caller = await verifyAdminAccess(bearer(req));
-  const [snap, community, devices] = await Promise.all([db.collection("leads").orderBy("createdAt", "desc").limit(500).get(), reviewersCommunityLink(db).catch(() => null), deviceCounts(db).catch(() => null)]);
+  const [snap, community, devices] = await Promise.all([db.collection("leads").orderBy("createdAt", "desc").limit(500).get(), reviewersCommunityLink(db).catch(() => null), deviceCounts(db).catch((e) => { console.error("[leads] device counts", e); return null; })]);
   const leads = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Lead);
   return NextResponse.json({
-    leads: maskContacts(leads), community, devices,
+    leads: maskContacts(leads), community,
+    // Smart devices: each device's count (form reservations plus Anya contact-form messages), and how much came from messages.
+    devices: devices?.counts ?? null, devicesFromMessages: devices ? { fromMessages: devices.fromMessages, anyaUnnamed: devices.anyaUnnamed } : null,
     can: { approve: hasDept(caller.access, "content"), seed: caller.access.role === "super" },
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
   if (!(await staff(req))) return no();
-  const { id, action, note } = (await req.json().catch(() => ({}))) as { id?: unknown; action?: unknown; note?: unknown };
+  const { id, action, note, as, text } = (await req.json().catch(() => ({}))) as { id?: unknown; action?: unknown; note?: unknown; as?: unknown; text?: unknown };
   const db = getAdminDb();
   try {
+    if (action === "reply_options" || action === "reply") {
+      const caller = await verifyAdminAccess(bearer(req));
+      if (action === "reply_options") return NextResponse.json(await leadReplyOptions(db, id, caller.uid));
+      const limited = await rateLimit(req, "lead-reply", caller.uid, 30, 3600);
+      if (limited) return limited;
+      const me = (await db.doc(`users/${caller.uid}`).get()).data();
+      return NextResponse.json(await replyToLead(db, id, { uid: caller.uid, name: String(me?.displayName || me?.username || "#NotesApp") }, { as, text }));
+    }
     if (action === "seed_community" || action === "approve" || action === "decline") {
       const caller = await verifyAdminAccess(bearer(req));
       const me = (await db.doc(`users/${caller.uid}`).get()).data();
