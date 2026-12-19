@@ -40,6 +40,12 @@ export default function GoLive() {
 
       <GoLiveNow />
 
+      <section className="card mt-4 p-5" data-schedule-free-live>
+        <h2 className="font-ui text-lg font-bold text-ink">📅 Schedule a free live</h2>
+        <p className="mt-1 text-sm text-slate">Pick a time and a cover, and get a link straight away on NotesCube. People can like, comment, share, subscribe and set a reminder before it starts. You go live from it at its time.</p>
+        <Link href="/cube/studio/schedule-live" className="btn-ghost mt-4 inline-block">Schedule a live on NotesCube</Link>
+      </section>
+
       <section className="card mt-4 p-5">
         <h2 className="font-ui text-lg font-bold text-ink">🎟 A paid live</h2>
         <p className="mt-1 text-sm text-slate">Sell tickets (early bird, normal and late prices), pick who can buy, and go live at the time you set. You open it from its page.</p>

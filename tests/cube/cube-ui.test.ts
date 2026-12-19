@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {
   compactCount, cubeHref, formatDuration, formatSubscribers, formatViews, parseTags, timeAgo, titleFromFileName, uploadProblem, viewsAndAge, processingProgress,
-  CUBE_MAX_BYTES,
+  CUBE_MAX_BYTES, countdown, formatStart, upcomingLabel,
 } from "../../lib/cube/format";
 import {
   channelTab, channelTabHref, cubeFanAction, cubeGiftRefusal, cubeGiftTarget, giftsLabel, likeEarns, mayGiftComment, notesAppProfilePath,
@@ -360,6 +360,31 @@ ok("comment likes, the NotesCube bell, every member's channel, banner covers and
   assert.match(feed, /where\("username", ">=", handle\)/, "and by the start of it");
   const css = readFileSync("app/globals.css", "utf8");
   assert.match(css, /\[class\*="bg-ink"\] :is\(\.bg-paper, \.bg-card(, \.bg-white)?\)[^{]*\{ --c-ink: 251 246 242; \}/, "a sheet on a dimmed page (paper, card or white) keeps light words by Night");
+});
+
+ok("premieres and scheduled lives: when, a countdown, and the pages that show them (Adams, 19 Dec 2026)", () => {
+  assert.equal(formatStart("2026-12-20T19:00:00Z", "Africa/Lagos"), "Sun 20 Dec, 8:00 PM WAT");
+  assert.equal(upcomingLabel({ startsAt: "2026-12-20T19:00:00Z" }, "Africa/Lagos"), "Premieres Sun 20 Dec, 8:00 PM WAT");
+  assert.equal(upcomingLabel({ kind: "live", startsAt: "2026-12-20T19:00:00Z" }, "Africa/Lagos"), "Live Sun 20 Dec, 8:00 PM WAT");
+  assert.equal(formatStart(undefined), "");
+  assert.equal(countdown(0), "");
+  assert.equal(countdown(-5), "");
+  assert.equal(countdown(42_000), "0:42");
+  assert.equal(countdown((5 * 3600 + 7 * 60 + 9) * 1000), "5:07:09");
+  assert.equal(countdown((3 * 86400 + 4 * 3600 + 30) * 1000), "3 days 4 hours");
+  assert.equal(countdown(86_400_000), "1 day");
+  const now = new Date("2026-12-19T12:00:00Z");
+  assert.match(viewsAndAge({ views: 0, createdAt: now.toISOString(), publishedAt: "2026-12-20T19:00:00Z", startsAt: "2026-12-20T19:00:00Z" }, now), /^Premieres /, "a card says when, not views");
+  assert.match(viewsAndAge({ views: 0, createdAt: now.toISOString(), kind: "live", startsAt: "2026-12-20T19:00:00Z" }, now), /^Live /);
+  assert.equal(cubeHref.scheduleLive(), "/cube/studio/schedule-live");
+  const watchPage = readFileSync("components/cube/CubeWatch.tsx", "utf8");
+  assert.match(watchPage, /<UpcomingStage/, "the watch page shows the cover and countdown in place of the player");
+  const home = readFileSync("components/cube/CubeHome.tsx", "utf8");
+  assert.match(home, /<ComingUpRow/, "Home has a Coming up row");
+  const server = readFileSync("lib/cube/core-server.ts", "utf8");
+  assert.match(server, /premiereWaiting\(v\)\) \{ delete out\.playback/, "nothing plays before its time");
+  const cron = readFileSync("app/api/cron/reminders/route.ts", "utf8");
+  assert.match(cron, /sweepUpcoming\(db\)/, "the reminders job sends the bells");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);

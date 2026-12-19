@@ -8,6 +8,7 @@ import CubePlayer from "./CubePlayer";
 import CubeVideoDetails, { detailsFrom } from "./CubeVideoDetails";
 import { StudioAiCard } from "./CubeAiSummary";
 import { useStudio } from "./CubeStudio";
+import { ScheduledLiveManage } from "./CubeScheduleLive";
 
 // Editing one NotesCube video in the studio at /cube/studio/videos/<id> (owner, 2 Dec 2026): a preview, the same details form as the
 // upload page, and its numbers. The video comes from the member's studio list (GET /api/cube/studio), which includes private and unlisted
@@ -19,6 +20,20 @@ export default function CubeEditVideo({ id }: { id: string }) {
   if (!data) return <div className="mx-auto max-w-[1200px] space-y-4 px-3 py-6 sm:px-6" aria-busy="true" aria-label="Loading"><div className="cube-shimmer h-8 w-60 rounded" /><div className="cube-shimmer h-80 rounded-2xl" /></div>;
   const v = data.videos.find((x) => x.id === id);
   if (!v) return <CubeEmpty title="That video isn't in your studio" action={<Link href="/cube/studio" className="cube-btn cube-btn-maroon">Back to Studio</Link>}>It may have been deleted, or it belongs to another channel.</CubeEmpty>;
+
+  // A scheduled live (lib/cube/upcoming-server.ts) has no file: its link, its time, Go live now, and its words and cover.
+  if (v.kind === "live") {
+    return (
+      <div className="mx-auto max-w-[1200px] px-3 py-4 sm:px-6">
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <Link href="/cube/studio" className="cube-iconbtn" aria-label="Back to Studio"><CubeIcon name="back" /></Link>
+          <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold text-white">Scheduled live</h1>
+        </div>
+        {v.publishedAt ? <ScheduledLiveManage v={v} onSaved={(nv) => setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) })} />
+          : <p className="cube-card p-4 text-[14px] text-[#d6d6d6]">{v.status === "failed" ? "This live was taken down by our content check. See your account page to ask for a review." : "Our content check is looking at this live's words and cover. It goes up once that's done."}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1200px] px-3 py-4 sm:px-6">

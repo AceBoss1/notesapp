@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.257.2",
+    version: "v0.259.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
@@ -21,6 +21,17 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "Night: light buttons and search boxes on crimson banners (Help, Track) show dark words again, and dark overlays that fade over pictures stay dark." },
       { kind: "fixed", text: "Faint words made easier to read: the footer, the home page's dark section, Ventures, Pricing, order steps and a few coloured notes that went dark on maroon at Night." },
       { kind: "changed", text: "NotesDrama looks the same by Night as by Day, as NotesCube does." },
+    ],
+  },
+  {
+    version: "v0.259.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "NotesCube: schedule a live. Pick a time and a cover in the Studio (Schedule a live) and get a link straight away. People can like, comment, share, subscribe and tap Remind me before it starts, and you go live from it at its time. Its page then takes people into the live, and to the replay afterwards." },
+      { kind: "added", text: "NotesCube: premieres. When you publish a video, audio, film or episode, choose Premiere at a set time. Its page, cover and link go up at once for likes, comments and reminders, and it plays and joins the feeds at its time. You can move it or release it early." },
+      { kind: "added", text: "NotesCube: a Coming up row on Home, on each channel and in Subscriptions, with a countdown on each page. People who tap Remind me hear about an hour before and again as it starts; subscribers with the bell on hear when it's scheduled and when a premiere starts." },
+      { kind: "added", text: "Go live: a Schedule a free live option that opens NotesCube's scheduling." },
     ],
   },
   {

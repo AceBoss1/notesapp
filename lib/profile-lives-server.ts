@@ -8,6 +8,7 @@ import { notifyBell } from "./email";
 import { sendPushToMany } from "./push-server";
 import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
+import { linkScheduledLive, scheduledLiveFor } from "./cube/upcoming-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
@@ -45,7 +46,9 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 // destinations: { cube?, linkedin? } (lib/live-destinations.ts): where else it goes out; linkedinPost: the LinkedIn live's post link, for its
 // comments. LinkedIn is honoured only when it's connected (lib/linkedin-live-server.ts), and a LinkedIn live is always recorded (the recorder
 // is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
-export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown };
+// scheduled: a NotesCube scheduled live this live is (lib/cube/upcoming-server.ts): it goes out to NotesCube for Everyone, its cover is the
+// poster unless the host picked another, its title is the default, and its page sends people into the live.
+export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
   const gate = await goLiveCheck(db, uid, now);
@@ -53,14 +56,16 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
   const hostUsername = String(u.username ?? "");
   if (!hostUsername) throw new CommunityError(400, "Choose a username first (Edit profile).");
-  const title = cleanRoomTitle(input.title);
+  const scheduled = input.scheduled ? await scheduledLiveFor(db, uid, input.scheduled, now).catch((e: Error & { status?: number }) => { throw new CommunityError(e.status ?? 400, e.message); }) : null;
+  const title = cleanRoomTitle(scheduled && !String(input.title ?? "").trim() ? scheduled.title : input.title);
   if (title.length < 3) throw new CommunityError(400, "Give your live a title, like Sunday chat.");
-  const audience: ProfileLiveAudience = isProfileLiveAudience(input.audience) ? input.audience : "everyone";
+  const audience: ProfileLiveAudience = scheduled ? "everyone" : isProfileLiveAudience(input.audience) ? input.audience : "everyone";
   const notify = input.notify !== false;
-  // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet).
+  // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet). A scheduled
+  // live's cover unless they chose another.
   const src = input.poster?.source;
-  const poster = !src || src === "profile" ? String(u.avatar ?? "") : await posterFor(db, uid, src, input.poster?.url);
-  const dest = cleanDestinations(input.destinations, linkedinLiveStatus().stream);
+  const poster = scheduled && (!src || src === "profile") ? String(scheduled.thumbnail ?? "") : !src || src === "profile" ? String(u.avatar ?? "") : await posterFor(db, uid, src, input.poster?.url);
+  const dest = { ...cleanDestinations(input.destinations, linkedinLiveStatus().stream), ...(scheduled ? { cube: true } : {}) };
   if (dest.cube && audience !== "everyone") throw new CommunityError(400, "A live on NotesCube is for everyone: choose Everyone, or leave NotesCube off.");
   const postUrn = dest.linkedin ? linkedinPostUrn(input.linkedinPost) : null;
   const r = await startProfileRoom(db, uid, {
@@ -72,6 +77,8 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   }, now, deps, { stageMode: isStageMode(input.stageMode) ? input.stageMode : "approve", mods: input.mods });
   let told = 0;
   if (notify) told = await tell(db, { roomId: r.id, hostUid: uid, hostUsername, hostName: String(u.displayName || hostUsername), title, audience }).catch((e) => { console.error("[profile-live] telling followers", e); return 0; });
+  // Its NotesCube page now sends people into the live, and people who asked for a reminder (and don't follow the host) hear it's on.
+  if (scheduled) told += await linkScheduledLive(db, scheduled, r.id, hostUsername, now).catch((e) => { console.error("[profile-live] scheduled live", e); return 0; });
   return { ...r, told };
 }
 

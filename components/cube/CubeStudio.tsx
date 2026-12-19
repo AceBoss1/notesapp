@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMember } from "@/lib/member-client";
 import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
-import { compactCount, cubeHref, formatDate, formatDuration } from "@/lib/cube/format";
+import { compactCount, cubeHref, formatDate, formatDuration, formatStart } from "@/lib/cube/format";
 import type { CubeBannerStyle, CubeChannel, CubeUploadLimits, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { ChannelBanner, CubeEmpty, CubeError, CubeSignIn, bannerClass } from "./ui";
@@ -50,6 +50,10 @@ export const STATUS_LABEL: Record<CubeVideoStatus, string> = { uploading: "Uploa
 const VIS_ICON: Record<CubeVisibility, "globe" | "link" | "lock"> = { public: "globe", unlisted: "link", private: "lock" };
 
 function StatusPill({ v }: { v: CubeVideoDoc }) {
+  // A premiere waiting or a scheduled live (lib/cube/upcoming-server.ts): when it goes out.
+  const waiting = v.status === "ready" && !!v.publishedAt && !!v.startsAt && (v.kind === "live" ? !v.liveRoomId : Date.parse(v.startsAt) > Date.now());
+  if (waiting) return <span className="inline-block rounded-full bg-[#2a1a10] px-2 py-0.5 text-[11px] font-semibold normal-case text-[#f0d79a]">{v.kind === "live" ? "Live" : "Premieres"} {formatStart(v.startsAt)}</span>;
+  if (v.kind === "live" && v.liveRoomId) return <span className="inline-block rounded-full bg-[#132016] px-2 py-0.5 text-[11px] font-semibold text-[#a6e3b0]">Went live</span>;
   const tone = v.status === "ready" ? (v.publishedAt ? "bg-[#132016] text-[#a6e3b0]" : "bg-[#2a2210] text-[#e8c77d]") : v.status === "failed" || v.status === "removed" ? "bg-[#2a0f17] text-[#f1b5c3]" : "bg-[#1d1d1d] text-[#d6d6d6]";
   return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{v.status === "ready" && !v.publishedAt ? "Draft" : v.status === "processing" && typeof v.processingPct === "number" && (v.processingPct > 0 || v.processingState === "inprogress") ? `Processing ${Math.min(100, Math.floor(v.processingPct))}%` : STATUS_LABEL[v.status]}</span>;
 }
@@ -81,6 +85,7 @@ export default function CubeStudio() {
         {data?.channel && <Link href={cubeHref.channel(data.channel.username)} className="cube-focus rounded text-[13px] text-[#e8c77d] hover:underline">View your channel</Link>}
         <Link href="/cube/studio/analytics" className="cube-focus ml-auto rounded text-[13px] text-[#e8c77d] hover:underline">Analytics</Link>
         <CubeGoLive />
+        <Link href={cubeHref.scheduleLive()} className="cube-btn cube-btn-ghost" data-cube-schedule-live><CubeIcon name="clock" size={18} /> Schedule a live</Link>
         <Link href="/cube/studio/upload" className="cube-btn cube-btn-maroon"><CubeIcon name="upload" size={18} /> Upload</Link>
       </div>
 
@@ -178,6 +183,7 @@ function StudioThumb({ v }: { v: CubeVideoDoc }) {
       {v.thumbnail ? <img src={v.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="cube-pattern block h-full w-full" />}
       {v.durationSec ? <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1 font-mono text-[10px] text-white">{formatDuration(v.durationSec)}</span> : null}
       {v.kind === "audio" ? <span className="absolute left-1 top-1 flex items-center rounded bg-black/85 p-0.5 text-[#d4a64a]" title="Audio"><CubeIcon name="headphones" size={12} /><span className="sr-only">Audio</span></span> : null}
+      {v.kind === "live" ? <span className="absolute left-1 top-1 rounded bg-[#7A0328] px-1 text-[9px] font-extrabold uppercase text-white">Live</span> : null}
     </span>
   );
 }

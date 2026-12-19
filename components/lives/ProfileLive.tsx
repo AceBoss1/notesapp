@@ -48,6 +48,19 @@ export function GoLiveNow() {
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("to") === "cube") setToCube(true); }, []);
+  // Going live from a NotesCube scheduled live (?scheduled=<id>; lib/cube/upcoming-server.ts): its title and cover, for Everyone, on NotesCube.
+  const [scheduled, setScheduled] = useState<{ id: string; title: string; cover: string } | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("scheduled");
+    if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+    fetch(`/api/cube/videos/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const v = d?.video;
+      if (!v || v.kind !== "live") return;
+      setScheduled({ id, title: String(v.title ?? ""), cover: String(v.thumbnail ?? "") });
+      setTitle((t) => t || String(v.title ?? "").slice(0, 120));
+      setAudience("everyone"); setToCube(true);
+    }).catch(() => {});
+  }, []);
   useEffect(() => { capi<{ linkedin: { stream: boolean; comments: boolean } }>("/api/lives?destinations=1").then((r) => setLi(r.linkedin)).catch(() => setLi({ stream: false, comments: false })); }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -58,7 +71,7 @@ export function GoLiveNow() {
     try {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}),
+        destinations: { cube: toCube, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
       });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
@@ -70,24 +83,31 @@ export function GoLiveNow() {
     <section className="card mt-6 border-crimson p-5" aria-labelledby="golive-now">
       <h2 id="golive-now" className="font-ui text-lg font-bold text-ink">🔴 Go live now · free</h2>
       <p className="mt-1 text-sm text-slate">From your profile, no ticket and no community. {audience === "everyone" ? (guests ? "Anyone can watch, with or without an account; joining in needs one." : "Anyone signed in can join.") : `Only your ${audience} can join.`}</p>
+      {scheduled && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-rule bg-card p-3 text-sm text-ink" data-golive-scheduled>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {scheduled.cover && <img src={scheduled.cover} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />}
+          <span>Your scheduled live on NotesCube. Its cover is the poster, and people who set a reminder are told it&apos;s on.</span>
+        </div>
+      )}
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="What's it about? e.g. Sunday chat" aria-label="Title"
         className="mt-4 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
         {PROFILE_LIVE_AUDIENCES.map((a) => (
-          <button key={a} type="button" role="radio" aria-checked={audience === a} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
+          <button key={a} type="button" role="radio" aria-checked={audience === a} disabled={!!scheduled && a !== "everyone"} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}
       </div>
       {/* A light panel, as StageModeChoice is drawn for light cards: on the old black box its unpicked choices were ink on ink (blank) and its notes grey on black. */}
       <div className="mt-4 rounded-xl border border-rule bg-paper p-3 text-ink"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
-      <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>
+      {!scheduled && <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>}
       <div className="mt-4 rounded-xl border border-rule p-3" role="group" aria-labelledby="golive-where">
         <p id="golive-where" className="text-xs font-bold text-ink">Where it goes out</p>
         <p className="mt-0.5 text-xs text-slate">Comments from every place come into one chat, each marked with where it came from.</p>
         <label className="mt-2 flex items-center gap-2.5 text-sm text-ink"><input type="checkbox" checked disabled className="h-4 w-4 accent-crimson" /> <b>#NotesApp</b> <span className="text-xs text-slate">always</span></label>
         <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
-          <input type="checkbox" checked={toCube} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
+          <input type="checkbox" checked={toCube} disabled={!!scheduled} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
           <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows first under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
         </label>
         <label className={`mt-1.5 flex items-start gap-2.5 text-sm ${li?.stream ? "text-ink" : "text-slate"}`}>
