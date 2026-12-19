@@ -820,6 +820,8 @@ At the top of every conversation is the person's picture, their name with any ba
 
 ${MOMENTS_LIVE ? `**Moments:** share a picture, a video of up to 90 seconds or a line of text on your profile picture for 24, 48 or 72 hours. Followers see them in the Moments row on [Journals](/journals); you choose whether only followers, or everyone, can see yours. In teen mode a moment is seen only by people you follow who follow you back, never publicly and never by anyone signed out; only people you follow can reply to it or @mention you in theirs, and nobody can reshare it. Pictures and videos in moments carry the [NotesApp mark](/help/notesapp-mark) and your @username, added as they upload. A moment is not your profile picture: to change your picture, tap + on your own picture and choose **Update profile picture**, or go to [Edit profile](/profile/edit).
 
+**The share sheet:** tap **Share** on anything on #NotesApp and the people you chat with come first, most recent first: tap a picture to send the link into that chat (it then says Sent). Next come **Share to Moments** and **Share to Journals**, then other apps, **Copy link** and a **QR code**. A profile shared from a chat's contact info works the same way.
+
 **Share to Moments:** on a journal, a course, a shop item, a service (someone's 1:1 sessions or a service on their site), a public event, a certificate, a coupon or a public community post, tap **Share** and choose **Share to Moments**. You see its card (title, cover, the price for an item or a service, and who made it), can add a caption, pick 24, 48 or 72 hours and tap **Post**. The moment links to the item and credits its creator ("Shared from @name"); the same people see it as your other moments, it counts towards your moments for the day, and in teen mode it is only for people you follow back. It isn't offered on drafts, members-only posts or anything you can't see.` : ""}`)]
       : []),
     ...(MESSAGES_LIVE
@@ -1073,7 +1075,7 @@ A moment is what other apps call a status or a story: a picture, a video or a li
 
 **A moment does not change your profile picture.** If you were trying to change your picture, tap the same **+** and choose **Update profile picture** instead, or use [Edit profile](/profile/edit) (see [Changing your profile picture](/help/profile-pictures-and-links)).
 
-**Seeing moments:** tap **View my moments** on the same menu to see yours and who viewed them. Other people's moments are in the Moments row on [Journals](/journals), or tap their picture. Who can see yours, teen mode and sharing a journal or item to Moments are explained in [Messages, group chats and moments](/help/messages-moments-groups).
+**Seeing moments:** tap **View my moments** on the same menu to see yours and who viewed them. Other people's moments are in the Moments row on [Journals](/journals). Anyone with moments up that you can see has a crimson ring round their picture (round for a person, a rounded square for an organisation) in your chats, their contact info, their profile, the journal feed and comments: tap the ringed picture to watch. Who can see yours, teen mode and sharing a journal or item to Moments are explained in [Messages, group chats and moments](/help/messages-moments-groups).
 `)] : []),
     A("verify-your-email", "Verify your email: resend the verification link", "Getting started", `
 When you sign up we send a link to your email address. Until you open it, a yellow bar at the top of #NotesApp says **Verify your email to send messages, make calls and pay on #NotesApp**.
