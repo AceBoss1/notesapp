@@ -322,6 +322,20 @@ ok("the upload page keeps asking about the video it just sent (Adams, 17 Dec 202
   assert.doesNotMatch(upload, /processingState: "queued" \}/, "no made-up \"waiting its turn\" before the video service has said so");
 });
 
+ok("a big upload that loses its connection carries on instead of sitting at 73% (Adams, 18 Dec 2026)", () => {
+  const client = readFileSync("lib/cube/client.ts", "utf8");
+  assert.match(client, /runTus\(/, "tus uploads go through the tested loop in lib/cube/tus.ts");
+  assert.match(client, /const STALL_MS = 45_000/, "a piece that sends nothing for 45 s is dropped and sent again");
+  assert.match(client, /addEventListener\("online"/, "waits for the device to come back online");
+  const upload = readFileSync("components/cube/CubeUpload.tsx", "utf8");
+  assert.match(upload, /readResume\(f\)[^]*tusUploadedSoFar\(/, "picking the same file again carries on where Stream got to");
+  assert.match(upload, /wakeLock/, "the screen stays on while a video uploads");
+  assert.match(upload, /method: "DELETE"/, "Cancel takes the half-sent video out of the studio");
+  assert.match(upload, /Reconnecting…/);
+  const stream = readFileSync("lib/stream.ts", "utf8");
+  assert.match(stream, /`expiry \$\{b64\(expiry\)\}`/, "the tus link asks for STREAM_TUS_LINK_HOURS instead of Stream's 30-minute default");
+});
+
 ok("comment likes, the NotesCube bell, every member's channel, banner covers and a readable gift sheet (Adams, 17 Dec 2026)", () => {
   const comments = readFileSync("components/cube/CubeComments.tsx", "utf8");
   assert.match(comments, /function CommentLike\(/, "comments have a like button");
