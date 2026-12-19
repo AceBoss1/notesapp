@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { User } from "firebase/auth";
+import { TRANSLATE_LABEL, TRANSLATE_LANGS, TRANSLATE_LANGUAGES } from "@/lib/translate";
 
-// Nana in a conversation: a summary of what you missed, and a message translated into English, Pidgin, Yorùbá, Igbo or Hausa. Both use
-// /api/nana/assist (your own AI account if connected, else #NotesApp's daily allowance); nothing is stored.
-export const LANGS = [
-  { key: "en", label: "English" }, { key: "pcm", label: "Pidgin" }, { key: "yo", label: "Yorùbá" }, { key: "ig", label: "Igbo" }, { key: "ha", label: "Hausa" },
-] as const;
+// Nana in a conversation: a summary of what you missed, and Translate with Nana on any message, into English, Pidgin, Yorùbá, Igbo, Hausa,
+// Kiswahili, Luganda or French (lib/translate.ts). Both use /api/nana/assist (your own AI account if connected, else #NotesApp's daily
+// allowance); nothing is stored.
+export const LANGS = TRANSLATE_LANGS.map((key) => ({ key, label: TRANSLATE_LANGUAGES[key] }));
 
 export async function askNana(user: User, body: Record<string, unknown>): Promise<string> {
   const r = await fetch("/api/nana/assist", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ surface: "chat", ...body }) });
@@ -54,14 +54,14 @@ export function TranslateDialog({ onPick, onClose }: { onPick: (lang: string, la
   let last = "";
   try { last = localStorage.getItem("notesapp:translateTo") ?? ""; } catch {}
   return (
-    <Shell title="Translate into" onClose={onClose}>
+    <Shell title={TRANSLATE_LABEL} onClose={onClose}>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {LANGS.map((l) => (
           <button key={l.key} type="button" onClick={() => { try { localStorage.setItem("notesapp:translateTo", l.key); } catch {} onPick(l.key, l.label); onClose(); }}
             className={`rounded-xl border px-4 py-3 text-left font-ui text-sm font-semibold ${last === l.key ? "border-crimson bg-crimson/10 text-crimson" : "border-rule text-ink hover:bg-paper"}`}>{l.label}</button>
         ))}
       </div>
-      <p className="mt-3 text-xs text-slate">Translated by Nana. Machine translation can miss nuance.</p>
+      <p className="mt-3 text-xs text-slate">Choose the language. Translated by Nana, our AI helper; machine translation can miss nuance.</p>
     </Shell>
   );
 }
