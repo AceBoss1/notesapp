@@ -13,7 +13,7 @@ import { CubeIcon } from "./icons";
 import type { LiveCard } from "@/lib/profile-lives-server";
 
 // Notes Live on NotesCube (owner, 3 Dec 2026: "build the Live features on that branch"). A host who ticks NotesCube under "Where it goes
-// out" when going live (components/lives/ProfileLive.tsx) shows here: a "Live now" row on Home, a red LIVE ring on their picture on
+// out" when going live (components/lives/ProfileLive.tsx) shows here first, then every other public live (v0.255.0): a "Live now" row on Home, a red LIVE ring on their picture on
 // video cards and on their channel, and the live itself at /cube/live/<id> (cube.<domain>/live/<id>). The live is the same Notes Live
 // room: chat typed here is marked NotesCube in the host's Studio (lib/live-destinations.ts). The list is GET /api/cube/live
 // (lib/cube/live-server.ts), read once and shared by every card on the page, again after 30 seconds.

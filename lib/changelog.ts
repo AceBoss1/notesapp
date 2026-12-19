@@ -11,13 +11,24 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.255.0",
+    version: "v0.256.0",
     bump: "minor",
-    date: "2026-12-18",
+    date: "2026-12-19",
     changes: [
       { kind: "added", text: "Caption settings, like your phone's: a preview, Show captions, caption size (Small to Very large) and style (white on black, black on white, yellow on black, yellow on blue, or no box), and more options for the font, the box behind the words and where captions sit." },
       { kind: "added", text: "Find them in Profile → Account → Captions, NotesDrama's ⋮ menu and Me, and the Aa button on a moment with captions. Your choice is saved on your account and follows you to every device." },
       { kind: "changed", text: "NotesCube videos open with their captions on when you've turned Show captions on." },
+    ],
+  },
+  {
+    version: "v0.255.0",
+    bump: "minor",
+    date: "2026-12-18",
+    changes: [
+      { kind: "added", text: "Every member can now go live: from your profile, from ClockIt-Na (LIVE beside Record and Upload) and from NotesCube. Members in teen mode can still watch lives." },
+      { kind: "added", text: "Lives show in more places: a Live row in ClockIt-Na under For you, Following and Trending, Join the live on a creator's ClockIt-Na videos, and every public live under Live now on NotesCube, as well as the Feed, Explore, profiles and Notes Live." },
+      { kind: "added", text: "Report this live, in the ⋯ menu of a live you're watching." },
+      { kind: "added", text: "For the #NotesApp team: Lives on now in Admin → Notes Live, to end a live that breaks the rules or stop a member from going live, and a Go live switch in Admin → Limits." },
     ],
   },
   {

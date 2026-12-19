@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
-import { liveNow, mayStartProfileLive, profileLiveLobby, profileLiveOf, profileLiveSummary, startProfileLive } from "@/lib/profile-lives-server";
+import { goLiveCheck, liveNow, profileLiveLobby, profileLiveOf, profileLiveSummary, startProfileLive } from "@/lib/profile-lives-server";
 import { rateLimit } from "@/lib/rate-limit";
 import { linkedinLiveStatus, syncLinkedInComments } from "@/lib/linkedin-live-server";
 import { CommunityError } from "@/lib/community-server";
@@ -36,7 +36,10 @@ export async function GET(req: NextRequest) {
     // 7 Nov 2026: "only for the team after I turn it on in admin"). Everyone else doesn't see it yet.
     // ?destinations=1 → where a live can go out (docs/CUBE_LIVE.md): NotesCube always; LinkedIn only once it's connected.
     if (q.get("destinations")) return NextResponse.json({ cube: true, linkedin: linkedinLiveStatus() }, { headers: { "Cache-Control": "no-store" } });
-    if (q.get("golive")) return NextResponse.json({ show: !!uid && (await mayStartProfileLive(db, uid).catch(() => false)) }, { headers: { "Cache-Control": "no-store" } });
+    if (q.get("golive")) {
+      const gate = uid ? await goLiveCheck(db, uid).catch(() => ({ ok: false as const, why: "" })) : { ok: false as const, why: "" };
+      return NextResponse.json(gate.ok ? { show: true } : { show: false, ...(gate.why ? { why: gate.why } : {}) }, { headers: { "Cache-Control": "no-store" } });
+    }
     // Free lives from profiles (lib/profile-lives-server.ts): ?live_now=1 (public ones on now) · ?profile=<username> (that member's live, if
     // any, and whether this viewer may join) · ?live=<roomId> (its lobby) · ?summary=<roomId> (the host's summary).
     const noStore = { headers: { "Cache-Control": "no-store" } };
@@ -68,7 +71,7 @@ export async function POST(req: NextRequest) {
     const b = await req.json().catch(() => ({}));
     switch (b.action) {
       case "create": return NextResponse.json({ event: await createLiveEvent(db, uid, b) });
-      // A free live from the member's profile (team accounts while the staff test pass is on): opens the room, tells followers.
+      // A free live from the member's profile (every member who may go live, goLiveCheck): opens the room, tells followers.
       case "go_live": return NextResponse.json({ ...(await startProfileLive(db, uid, b)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "start": return NextResponse.json({ ...(await startPaidLive(db, uid, b.id, undefined, undefined, { stageMode: b.stageMode, mods: b.mods })), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       // The host's room, every few seconds while a LinkedIn live is on: new LinkedIn comments into the chat (lib/linkedin-live-server.ts).
