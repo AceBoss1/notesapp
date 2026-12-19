@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CareersError, SEED_ROLES, cleanApplication, cleanRole, nextStatusAllowed } from "../../lib/careers";
 import { ROLE_PRESETS, ambassadorAgreement, announcement, cleanTerms, contractorAgreement, draftsFor, offerLetter, optionGrant, presetTerms } from "../../lib/hr-drafts";
 import { COMPANY_INFO } from "../../lib/site";
+import { canSeeDoc, cleanDoc } from "../../lib/staff-ops";
 
 // The five seeded vacancies the owner asked for, each with requirements Nana-HR can check against.
 assert.deepEqual(SEED_ROLES.map((r) => r.seedKey), ["cmo", "ua-lead", "partnerships-lead", "care-lead", "safety-lead", "community-strategist", "chief-of-staff", "executive-assistant", "campus-ambassador"]);
@@ -135,5 +136,15 @@ const cosOffer = offerLetter(cleanTerms({ ...presetTerms("chief-of-staff"), arra
 assert.match(cosOffer, /You will join as Chief of Staff and Senior Executive Assistant\. You report to the Chief Executive Officer/);
 assert.match(cosOffer, /₦\[amount\]/);
 assert.doesNotMatch(cosOffer, /Nora|Bawa|150,000|₦50,000/);
+
+// The staff library: a document can open to several departments (v0.264.1).
+const two = cleanDoc({ title: "Memo", category: "brief", scope: "dept", depts: ["engineering", "executive", "engineering", "nonsense"] });
+assert.deepEqual([two.dept, two.depts], ["engineering", ["engineering", "executive"]], "ticks kept in order, repeats and unknowns dropped");
+assert.deepEqual(cleanDoc({ title: "Memo", category: "brief", scope: "dept", dept: "finance" }).depts, ["finance"], "the single department still works");
+assert.throws(() => cleanDoc({ title: "Memo", category: "brief", scope: "dept", depts: [] }), /department/);
+assert.equal(cleanDoc({ title: "Memo", category: "brief", scope: "all", depts: ["finance"] }).depts, undefined, "everyone on staff carries no departments");
+const memo = { ...two, receivers: [], createdByUid: "ceo" };
+assert.ok(canSeeDoc(memo, { uid: "x", access: { role: "admin", depts: ["executive"] } }), "the second department can open it");
+assert.ok(!canSeeDoc(memo, { uid: "y", access: { role: "admin", depts: ["finance"] } }));
 
 console.log("ALL OK");
