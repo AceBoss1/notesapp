@@ -46,7 +46,7 @@ The hooks:
 - **One video:** headline tiles, the **retention** line (share still watching at each 5%, hover for the time, plus a note where half have left), each day, and sources.
 - Periods: 7, 28, 90 days or a year. Anything else falls back to 28.
 
-## Ad share (v0.268.0)
+## Ad share (v0.269.0)
 
 Adams, 19 Dec 2026: Analytics in the NotesCube profile menu, ad-share earnings in analytics, per-video ads on the admin dashboard, labelled as
 estimates with when the real earnings come, and the same for ClockIt-Na, NotesDrama and journals.

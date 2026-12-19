@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.268.0",
+    version: "v0.269.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube: Analytics in the profile menu, and Channel analytics shows the sponsored breaks on each video. NotesCube and ClockIt-Na don't share ad revenue with creators yet, so they show the ads and no amount." },
       { kind: "added", text: "NotesDrama: your analytics shows the unlock ads on each series with your estimated 60% share. ClockIt-Na's studio has an Analytics link." },
       { kind: "added", text: "Admin → Content (Journals, NotesCube, ClockIt-Na, NotesDrama): ads and estimated creator share for each item, with NotesCube's gifts beside them." },
+    ],
+  },
+  {
+    version: "v0.268.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Disappearing messages: in a chat's Contact info, or a group's menu for its admins, choose 24 hours, 7 days or 90 days, and new messages in that chat disappear for everyone after that time, with their pictures and files. Everyone sees a line saying who turned it on or off, and a ⏱ on each message that will go." },
     ],
   },
   {
