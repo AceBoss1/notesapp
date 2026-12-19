@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.267.4",
+    version: "v0.268.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.268.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Disappearing messages: in a chat's Contact info, or a group's menu for its admins, choose 24 hours, 7 days or 90 days, and new messages in that chat disappear for everyone after that time, with their pictures and files. Everyone sees a line saying who turned it on or off, and a ⏱ on each message that will go." },
     ],
   },
   {
