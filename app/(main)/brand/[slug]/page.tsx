@@ -84,7 +84,7 @@ export default function BrandLogoPage({ params }: { params: { slug: string } }) 
           <span className="text-4xl leading-none"><Emoji e={b.emoji.code} /></span>
           <div>
             <p className="font-ui text-sm font-semibold text-ink">In chat: <span className="font-mono text-[13px]">{b.emoji.code}</span></p>
-            <p className="mt-1 text-xs text-slate">{b.name} is in the Our brands emoji pack, free for every member: in Messages, open Emoji and pick Our brands, or type the code.</p>
+            <p className="mt-1 text-xs text-slate">{b.name} is in the Our brands emoji pack, free for every member: in Messages, open Emoji and pick Our brands, or type the code.{b.marks.some((m) => m.sticker !== false) ? " Its logos are stickers too, under Our brands in Stickers." : ""}</p>
           </div>
         </section>
 

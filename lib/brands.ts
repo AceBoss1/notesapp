@@ -1,6 +1,6 @@
 // Every #NotesApp brand (Adams, 17 Dec 2026: "Update brand page with all our brands including logo pages, also add the brands to our emoji
 // packs"). /brand lists them, each has its own logo page at /brand/<slug> (app/(main)/brand/[slug]/page.tsx), each is an emoji in the
-// "Our brands" pack (lib/emoji-packs.ts), and scripts/brand-pack.mjs puts their marks in the logo pack. To add a brand: add it here
+// "Our brands" pack (lib/emoji-packs.ts) and its logos are chat stickers (lib/stickers.ts), and scripts/brand-pack.mjs puts their marks in the logo pack. To add a brand: add it here
 // with its files under public/, a 96 px emoji picture in public/images/emoji/brands/, then run the logo pack script.
 
 export type BrandMark = {
@@ -11,6 +11,7 @@ export type BrandMark = {
   height: number;
   dark?: boolean; // shown on a dark panel (the art has a black or night background, or light lettering)
   pack?: string; // its path inside the logo pack zip; left out of the pack when missing
+  sticker?: false; // left out of the chat stickers (lib/stickers.ts): light art on a clear background, a duplicate or a product photo
 };
 export type BrandColour = { name: string; hex: string };
 
@@ -50,7 +51,7 @@ export const BRANDS: Brand[] = [
     marks: [
       { file: "/images/brand/notescube-icon-512.png", label: "Icon", use: "App icon, favicon and channel avatar.", width: 512, height: 512, pack: "notescube/notescube-icon-512.png" },
       { file: "/images/brand/notescube-logo.webp", label: "Lockup", use: "Splash screens, banners and decks.", width: 1280, height: 853, dark: true, pack: "notescube/notescube-lockup.webp" },
-      { file: "/images/brand/notescube-wordmark.png", label: "Wordmark", use: "The top bar and anywhere the name sits on a line.", width: 882, height: 160, dark: true, pack: "notescube/notescube-wordmark.png" },
+      { file: "/images/brand/notescube-wordmark.png", label: "Wordmark", use: "The top bar and anywhere the name sits on a line.", width: 882, height: 160, dark: true, sticker: false, pack: "notescube/notescube-wordmark.png" },
     ],
     colours: [{ name: "Black", hex: "#0B0B0B" }, { name: "Maroon", hex: "#7A0328" }, { name: "Maroon Bright", hex: "#9B1035" }, { name: "Gold", hex: "#D4A64A" }],
     emoji: { code: ":x-notescube:", label: "NotesCube", src: "/images/emoji/brands/notescube.png" },
@@ -84,7 +85,7 @@ export const BRANDS: Brand[] = [
     href: "/arcade", where: "notesapp.name.ng/arcade",
     marks: [
       { file: "/images/brand/arcade-icon-512.png", label: "Icon", use: "App icon, favicon and tournament cards.", width: 512, height: 512, pack: "notes-arcade/notes-arcade-icon-512.png" },
-      { file: "/images/brand/arcade-icon-maskable-512.png", label: "App icon (maskable)", use: "Home-screen icons that phones crop to a shape.", width: 512, height: 512, pack: "notes-arcade/notes-arcade-icon-maskable-512.png" },
+      { file: "/images/brand/arcade-icon-maskable-512.png", label: "App icon (maskable)", use: "Home-screen icons that phones crop to a shape.", width: 512, height: 512, sticker: false, pack: "notes-arcade/notes-arcade-icon-maskable-512.png" },
     ],
     colours: [{ name: "Arcade green", hex: "#2B6A01" }, { name: "Night green", hex: "#17251F" }],
     emoji: { code: ":x-notes-arcade:", label: "Notes Arcade", src: "/images/emoji/brands/notes-arcade.png" },
@@ -96,7 +97,7 @@ export const BRANDS: Brand[] = [
     href: "/academy", where: "notesapp.name.ng/academy",
     marks: [
       { file: "/images/academy/notes-academy-logo.webp", label: "Logo", use: "Course pages, certificates and decks.", width: 1536, height: 1024, pack: "notes-academy/notes-academy-logo.webp" },
-      { file: "/images/emoji/academy.svg", label: "Line icon", use: "Small places: menus, badges, chat.", width: 96, height: 96, pack: "notes-academy/notes-academy-line-icon.svg" },
+      { file: "/images/emoji/academy.svg", label: "Line icon", use: "Small places: menus, badges, chat.", width: 96, height: 96, sticker: false, pack: "notes-academy/notes-academy-line-icon.svg" },
     ],
     colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Navy", hex: "#0F2747" }],
     emoji: { code: ":x-notes-academy:", label: "Notes Academy", src: "/images/emoji/academy.svg" },
@@ -143,9 +144,9 @@ export const BRANDS: Brand[] = [
     about: "Anya is our range of smart glasses. It has no logo of its own yet: write the name in the same type as the words around it, and use the product photos from the Anya page.",
     href: "/anya", where: "notesapp.name.ng/anya",
     marks: [
-      { file: "/anya/anya-display-hero.webp", label: "Anya Display", use: "Product photo.", width: 1672, height: 941 },
-      { file: "/anya/anya-nana-hero.webp", label: "Anya Nana", use: "Product photo.", width: 1672, height: 941 },
-      { file: "/anya/anya-audio-hero.webp", label: "Anya Audio", use: "Product photo.", width: 1672, height: 941 },
+      { file: "/anya/anya-display-hero.webp", label: "Anya Display", use: "Product photo.", width: 1672, height: 941, sticker: false },
+      { file: "/anya/anya-nana-hero.webp", label: "Anya Nana", use: "Product photo.", width: 1672, height: 941, sticker: false },
+      { file: "/anya/anya-audio-hero.webp", label: "Anya Audio", use: "Product photo.", width: 1672, height: 941, sticker: false },
     ],
     colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Ink", hex: "#1A1210" }],
     emoji: { code: ":x-anya:", label: "Anya", glyph: "👓" },
