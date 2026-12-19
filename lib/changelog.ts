@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "#1MillionNairaNotesAppChallenge, ready for launch: enrol from your challenge dashboard, follow your views and new followers against the bars, and once you pass them every live you start counts, from your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Everyone in the live sees the count. It opens when the team switches it on; until then the banner still says coming soon." },
+      { kind: "added", text: "Challenge prizes: after a winning live you pick the followers who share ₦250,000 in Bonus Credits. Every prize waits for an identity check (NIN and a face match, with no fee for the challenge) and has a 30 day claim window." },
+    ],
+  },
+  {
     version: "v0.270.2",
     bump: "patch",
     date: "2026-12-19",

@@ -1,0 +1,77 @@
+# #1MillionNairaNotesAppChallenge (v0.272.0)
+
+The rules as decided are in `docs/BUILD_LOG.md` ("Planned: #1MillionNairaNotesAppChallenge") and on `/challenge`. This is how they are built.
+Owner's ask, 19 Dec 2026: "can we activate the million naira challenge? Build anything needed that is not built." And: "lives can start on
+ClockIt-Na or cube or any place on notesapp that allows live to start... all count."
+
+**It is built and switched off.** Nothing counts, nobody can enrol, and the banner, home hero and `/challenge` say "coming soon" until a
+super admin presses **Open the challenge** in Admin → Growth → **#1MillionNaira Challenge** (`/admin/challenge`).
+
+## How it works
+
+- **Settings** (`serverConfig/challenge`, `lib/challenge.ts` `DEFAULT_CHALLENGE`): `open` (the switch), `autoGrant` (off), and every number
+  from the decided rules: 100,000 views and 10,000 new followers to unlock, 2,000 counted viewers in one live, 5 minutes, 7-day account age,
+  10 paid winners a Lagos calendar month, 30-day claim window, 7-day cash hold, ₦250,000 credit + ₦500,000 cash + ₦250,000 followers' pool
+  (₦5,000 to ₦25,000 each), one free badge month, bot score 3 flagged / 5 held out, review above 25%, pause above 50%. Super admins edit them.
+- **Enrolling** (`/profile/challenge`, `POST /api/challenge {action:"enrol"}`): adults only, verified email, a username, not suspended.
+- **Views** (`allTimeViews`): the daily owner rollup (`ownerViews`: journals, profile, store items, courses), Media posts, NotesCube videos and
+  NotesDrama series, all-time.
+- **New followers** (`recountEntry`): follows of the influencer since enrolling, each decided once in `challengeEntries/{uid}/followers`:
+  the account was created after enrolling and came through the influencer's `/r/` link or followed within 24 hours of signing up; it is
+  at least 7 days old with a verified email (waits while newer); not a teen, child, suspended or linked account; then the bot score. At the
+  bar, every counted follower is checked as still following. The cron recounts enrolled influencers hourly; the dashboard has Count again.
+- **Lives** (every live is a room in `lib/rooms-server.ts`, so a live started from the profile, ClockIt-Na, NotesCube, Notes Live or a
+  community counts the same): a relay listener's beat adds watch time to their `people/` doc (`watchMs`, no extra write); leaving keeps it in
+  `communityRooms/{id}/watchTime/{uid}`; rooms on the live-rooms worker already keep `listenTime`. The host's beat decides once whether the
+  live is a challenge live (`challenge` on the room) and then counts it every 5 minutes: the raw number watching 5+ minutes until it reaches
+  the bar, then every viewer is checked. The room shows "🏆 1,240 / 2,000 counted". At the end, `endRoom` keeps the watch time and the last
+  minutes' comments (`keepAtEnd`) before `people/` and `chat/` are deleted, and the cron does the final count with the pick list.
+- **Counted viewer:** signed in (guests never count), at least 7 days old when the live started, not the host, a teen, a child, suspended or
+  linked (same payout bank account), and a bot score under 5. Points: throwaway email 5, unverified email 5, empty profile 2, a burst of 20+
+  sign-ups from the influencer's link within 10 minutes 3, watch time identical to 50+ accounts 3, the same comment 3+ times 2.
+- **The win** (`recordWin`): the first live to reach the bar; the first `monthlySlots` of the month by the time they reached it are paid, one
+  win per influencer ever. Later ones that month are recorded as **waitlisted** (not paid; the influencer can still win another month).
+  Over 25% flagged or held out → **review** (prizes wait); over 50% held out → the influencer is **paused** too.
+- **Prizes** (`challengePrizes`): the influencer's credit (₦250,000 NotesApp Credit + a gold ✔ month) and cash (₦500,000), and each picked
+  follower's Bonus Credits (+ a maroon ✔ month). Each waits for the identity check (Dojah NIN + face match: a passed gold identity
+  application counts, otherwise **Check my identity** on the dashboard opens the Dojah widget with no deposit, and the webhook records it on
+  `challengeIdentity/{uid}`). Then:
+  - credit and follower prizes: **Finance grants** each one in the admin page (or they grant themselves once `autoGrant` is switched on);
+  - cash: **never automatic.** After the identity check and the 7-day hold, Finance presses **Approve cash**, which writes a held ledger
+    entry (`ledger/challenge_<prize>`, kind `challenge`, `needsApproval`); Finance then releases it in Admin → Payments like any payout.
+  - a prize not claimed within 30 days expires; an admin can cancel any unpaid prize.
+- **Picks** (`savePicks`): from followers who watched 5+ minutes and scored 0 to 2, ranked by shares, then likes, then comments in the last
+  5 minutes of the live; ₦5,000 to ₦25,000 each, up to ₦250,000; once, within 30 days.
+- **Dashboard:** numbers only (bars, pending, a "not counted" number, this month's places, wins, prizes and days left), never who wasn't
+  counted or why. **Admin:** every flagged, held-out and ineligible viewer with the reasons, Clear / Send to review / Cancel win, Announce
+  on `/challenge`, Pause / Disqualify / Restore an influencer with the reason, Recount, Grant, Approve cash, Cancel prize, and a log.
+
+Collections are all server-only (no client rule): `challengeEntries` (+`followers`), `challengeMonths`, `challengeWins` (+`viewers`),
+`challengePrizes`, `challengeIdentity`, `challengeLog`, and in rooms `watchTime/` and `challenge/`. No new Firestore indexes.
+
+## Not checked yet (the platform doesn't collect them)
+
+A device id per account (the "same device as more than 3 accounts" rule and one counted viewer per device), the sign-up network range
+("more than 5 accounts from one /24 in 24 hours"), a shared phone, recovery email or card with the influencer, and more than 5 likes,
+shares or comments within 10 seconds (likes and shares are kept once per person). Views include an owner viewing their own journals
+(the owner rollup doesn't leave them out). Each needs its own build before it can count.
+
+## Decisions for the owner
+
+1. Live video is already open to every adult member (v0.255.0), so passing the bars now means "your lives start to count" rather than
+   "the LIVE button turns on" (the page says so).
+2. A live that reaches the bar after the month's 10 places are taken is recorded but not paid, and doesn't use the influencer's one win.
+3. `/challenge` says followers' Bonus Credits can be spent on calls, but Bonus Credits can't pay for calls today (boosts, ads and badges only).
+   Either the page or the wallet rule should change.
+4. Bonus Credits expire after 90 days, like other Bonus Credits.
+5. VAT and tax on the prizes (waiting for the accountant, per the compliance register).
+6. Whether credits and badges should grant themselves after the identity check (`autoGrant`, off for now).
+
+## Going live
+
+1. Merge, deploy. No rules or index changes to deploy.
+2. Dojah: `NEXT_PUBLIC_DOJAH_WIDGET_PERSONAL` and `DOJAH_WEBHOOK_SECRET` must be set (they are for the gold badge).
+3. Admin → Growth → #1MillionNaira Challenge → **Open the challenge** (super admin). The banner, hero and `/challenge` change within 5 minutes.
+4. Update the roadmap's "coming soon" line and announce it.
+
+Tests: `npm run test:challenge` (the rules), `npm run test:challenge-server` (end to end on the emulator).

@@ -2127,6 +2127,8 @@ Challenge dashboard (decided): an influencer's public followers list stays exact
 
 Still open: VAT and tax treatment of the prizes (see the VAT and tax entry in the compliance register; waiting for the accountant). Nothing in the challenge is built yet; it all depends on live video.
 
+**Built in v0.272.0 (19 Dec 2026), switched off until a super admin opens it:** see `docs/CHALLENGE.md` for how each rule is built, what isn't checked yet and the open decisions.
+
 ## Scaffold: Moments and direct messages (built, switched off)
 
 Moments are short-lived pictures, videos or text that sit on top of a member's profile picture (like WhatsApp Status). Replies go to a direct-message inbox, so both were built together. Nothing shows until you switch them on.

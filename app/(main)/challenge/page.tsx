@@ -2,23 +2,24 @@ import Link from "@/components/IntentLink";
 import Image from "next/image";
 import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
+import ChallengeStatus from "@/components/challenge/ChallengeStatus";
 
 export const metadata: Metadata = {
   title: "#1MillionNairaNotesAppChallenge",
   description:
-    "Coming soon: the #1MillionNairaNotesAppChallenge for influencers. Reach 100k views and 10k followers to unlock LIVE video, then hit 2k registered members watching one live to open a ₦1,000,000 giveaway.",
+    "The #1MillionNairaNotesAppChallenge for influencers. Reach 100k views and 10k followers to unlock LIVE video, then hit 2k registered members watching one live to open a ₦1,000,000 giveaway.",
 };
 
 const STEPS = [
   {
     n: "1",
     title: "Reach the bar",
-    body: "100,000 views and 10,000 followers, and the 10,000 must be new: people who joined #NotesApp through you after you enrolled, not members who were already here. Hit both and the LIVE video button turns on for your account.",
+    body: "100,000 views and 10,000 followers, and the 10,000 must be new: people who joined #NotesApp through you after you enrolled, not members who were already here. Hit both and your lives start to count.",
   },
   {
     n: "2",
     title: "Go live",
-    body: "Start a live on #NotesApp for your audience. Only registered #NotesApp members count towards your live audience.",
+    body: "Start a live on #NotesApp for your audience, from anywhere a live can start: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Only registered #NotesApp members count towards your live audience.",
   },
   {
     n: "3",
@@ -53,7 +54,7 @@ const PRIZES = [
 export default function ChallengePage() {
   return (
     <>
-      <PageHero eyebrow="Coming Soon · For influencers" title={<>#1MillionNairaNotesAppChallenge</>}>
+      <PageHero eyebrow="For influencers" title={<>#1MillionNairaNotesAppChallenge</>}>
         <p>Bring your audience to #NotesApp, go live, and open a ₦1,000,000 giveaway — for you and for the followers who show up.</p>
       </PageHero>
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -108,15 +109,7 @@ export default function ChallengePage() {
         </ul>
       </section>
 
-      <section className="mt-12 card border-dashed p-7">
-        <span className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">Not live yet</span>
-        <p className="mt-3 text-sm text-slate">
-          The challenge opens when live video does. Until then, nothing here can be claimed. We&apos;ll confirm the full rules before launch, including how views, followers and live audiences are counted and checked, and amounts and conditions may change before then.
-        </p>
-        <p className="mt-3 text-sm text-slate">
-          Want to be first to know? <Link href="/signup" className="text-crimson underline underline-offset-2">Create your #NotesApp account</Link> and keep an eye on the <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link> and <Link href="/changelog" className="text-crimson underline underline-offset-2">changelog</Link>.
-        </p>
-      </section>
+      <ChallengeStatus />
     </div>
     </>
   );

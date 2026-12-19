@@ -117,6 +117,7 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/merch", label: "Merch", need: ["finance", "support"], group: "Money" },
   { href: "/admin/discounts", label: "Discount codes", need: ["marketing", "growth", "finance"], group: "Growth" },
   { href: "/admin/referrals", label: "Referrals", need: ["marketing", "growth", "finance"], group: "Growth" },
+  { href: "/admin/challenge", label: "#1MillionNaira Challenge", need: ["marketing", "growth", "moderation", "finance"], group: "Growth" },
   { href: "/admin/ads", label: "Ads", need: ["marketing", "growth", "finance"], group: "Growth" },
   { href: "/admin/ad-share", label: "Ad share", need: ["finance"], group: "Money" },
   { href: "/admin/help", label: "Help & Nana", need: ["support", "product"], group: "People & Trust" },

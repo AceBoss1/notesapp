@@ -25,6 +25,7 @@ import { hasStaffPass, roomOnPass } from "./staff-pass-server";
 import { liveEntrance } from "./fans-server";
 import { holdsLiveTicket, markLiveEnded } from "./live-door-server";
 import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./room-events-server";
+import { beatWatchMs, keepAtEnd, keepWatchTime, maybeCheckLive } from "./challenge-server";
 import type { LiveRecordChoice } from "./live-tickets";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
@@ -254,7 +255,7 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
     const edgeN = r.edge ? edgeCount(await readEdgeState(db, ref.id), now.getTime()) : null;
     if (!listenerPresent(before, r, now.getTime()) && Math.max(await activeListeners(ref, now), edgeN ?? 0) >= cap) throw new CommunityError(409, roomFullText(cap));
     const arriving = !listenerPresent(before, r, now.getTime());
-    await pref.set({ ...me, at: before?.at ?? at, seen: at, ...(before?.chatAt ? { chatAt: before.chatAt } : {}), ...(before?.edgeIn ? { edgeIn: true } : {}) } satisfies RoomPersonDoc);
+    await pref.set({ ...me, at: before?.at ?? at, seen: at, ...(before?.chatAt ? { chatAt: before.chatAt } : {}), ...(before?.edgeIn ? { edgeIn: true } : {}), ...(before?.watchMs ? { watchMs: before.watchMs } : {}) } satisfies RoomPersonDoc);
     await recount(db, ref.id, now).catch(() => null);
     if (arriving) await announceEntrance(db, ref, r.hostUid, uid, "in", now);
     if (arriving && uid !== r.hostUid) await noteJoin(db, ref.id, uid, now).catch(() => {}); // "@ada joined" in the chat
@@ -299,7 +300,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
     return hands && Object.keys(hands).length ? { hands } : {};
   };
   if (listener && listenerPresent({ ...listener, seen: "" }, r, now.getTime())) return { live: true, ...(await modHands()) };
-  if (listener) await pref.update({ seen: now.toISOString() });
+  if (listener) { const ms = beatWatchMs(listener.seen, now); await pref.update({ seen: now.toISOString(), ...(ms ? { watchMs: FieldValue.increment(ms) } : {}) }); } // watchMs: the challenge's watch time
   else await ref.update({ [`joined.${uid}.seen`]: now.toISOString() });
   if (r.mode === "relay" && countDue(r, now.getTime())) await recount(db, ref.id, now).catch(() => null);
   if (uid === r.hostUid) await flushJoins(db, ref.id, now).catch(() => {}); // joins grouped during a rush (lib/room-events-server.ts)
@@ -307,6 +308,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   // Listeners' beats never touch it, so a big room costs nothing more.
   // On the live-rooms worker the host also gets the raised hands it reported (so they still show if the host's socket is down).
   if (r.mode === "relay" && uid === r.hostUid) {
+    await maybeCheckLive(db, ref.id, r, now).catch((e) => console.error("[rooms] challenge count", e)); // #1MillionNairaNotesAppChallenge
     const hands = r.edge ? (await readEdgeState(db, ref.id)).hands : undefined;
     return { live: true, host: await hostLiveFor(db, ref.id, r, deps.relay, now), ...(hands && Object.keys(hands).length ? { hands } : {}) };
   }
@@ -329,6 +331,8 @@ export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = n
     await stopPush(db, ref.id, uid, deps).catch(() => {});
     await stopVideo(db, ref.id, uid, deps.relay, now).catch(() => {});
     await ref.collection("relay").doc(uid).delete().catch(() => {});
+    // A challenge live: the time they watched is kept (lib/challenge-server.ts), since their people doc goes.
+    if (r.challenge === true) await keepWatchTime(db, ref.id, uid, Number(((await peopleOf(ref).doc(uid).get()).data() as RoomPersonDoc | undefined)?.watchMs) || 0).catch(() => {});
     await peopleOf(ref).doc(uid).delete().catch(() => {});
     await recount(db, ref.id, now).catch(() => null);
   }
@@ -809,6 +813,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   if (ended.edge) await tellLiveRoom(id, { op: "end" });
   // A recorded room: the recorder stops and sends what's left; the 30-day keep timer starts (lib/live-recording-server.ts).
   if (ended.recording?.on) await stopRoomRecording(db, ended, now, deps.recording).catch((e) => console.error("[rooms] recording didn't stop", e));
+  // A challenge live: watch time and comment counts are kept before people/ and chat/ go; the cron counts it (lib/challenge-server.ts).
+  if (ended.challenge) await keepAtEnd(db, id, ended, now).catch((e) => console.error("[rooms] challenge end", e));
   for (let more = true; more;) {
     const chat = await db.collection(`communityRooms/${id}/chat`).limit(400).get();
     if (!chat.empty) { const b = db.batch(); chat.docs.forEach((d) => b.delete(d.ref)); await b.commit(); }

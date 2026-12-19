@@ -1,0 +1,140 @@
+// The #1MillionNairaNotesAppChallenge end to end on the emulator (lib/challenge-server.ts): closed until switched on; enrolling; views
+// and new followers counted to the bar; a live counted while it's on and after it ends; the win, the month's places and the review;
+// picks; identity before anything is granted; credits and badges granted once; cash only into the payout ledger as a held entry that
+// needs approval, after the hold. Run: npm run test:challenge-server.
+import assert from "node:assert/strict";
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+initializeApp({ projectId: "demo-notesapp" });
+const db = getFirestore();
+
+(async () => {
+  const C = await import("../../lib/challenge-server");
+  const deps = { auth: async (uids: string[]) => new Map(uids.map((u) => [u, { emailVerified: !u.startsWith("unv"), emailDomain: u.startsWith("throw") ? "mailinator.com" : "gmail.com" }])) };
+  const day = 86_400_000;
+  const T0 = new Date("2027-01-05T09:00:00Z");
+  const at = (d: number) => new Date(T0.getTime() + d * day);
+  const old = "2026-06-01T00:00:00Z";
+  await db.doc("users/host").set({ username: "host", createdAt: old, displayName: "Host" });
+
+  // Closed: nobody can enrol.
+  await assert.rejects(C.enrol(db, { uid: "host", emailVerified: true }, T0, deps), /isn't open/);
+  await C.saveChallengeSettings(db, "admin1", { open: true, viewsBar: 10, followersBar: 2, liveBar: 3, monthlySlots: 1, liveCheckMinutes: 1 }, T0);
+  await assert.rejects(C.enrol(db, { uid: "host", emailVerified: false }, T0, deps), /Verify/);
+  await db.doc("users/teen").set({ username: "teen", teen: true, createdAt: old });
+  await assert.rejects(C.enrol(db, { uid: "teen", emailVerified: true }, T0, deps), /adults/);
+  let e = await C.enrol(db, { uid: "host", emailVerified: true }, T0, deps);
+  assert.equal(e.status, "enrolled");
+
+  // Views (all-time, across what they publish) and new followers.
+  await db.doc("ownerViews/host_20261201").set({ uid: "host", count: 6 });
+  await db.doc("mediaPosts/m1").set({ ownerUid: "host", viewCount: 5 });
+  const follower = async (id: string, created: Date, followed: Date, viaLink: boolean, extra: Record<string, unknown> = {}) => {
+    await db.doc(`users/${id}`).set({ username: id, displayName: id, createdAt: created.toISOString(), ...extra });
+    await db.doc(`follows/${id}_host`).set({ followerUid: id, username: "host", followedAt: followed.toISOString() });
+    if (viaLink) await db.doc(`referrals/${id}`).set({ uid: id, referredBy: "host", referredAt: created.toISOString() });
+  };
+  await follower("f1", at(0.1), at(0.2), true);
+  await follower("f2", at(0.1), at(0.15), false); // followed within 24 hours of signing up
+  await follower("f3", at(0.1), at(3), false); // followed days later, not through the link: not new
+  await db.doc("users/oldmember").set({ username: "oldmember", createdAt: old });
+  await db.doc("follows/oldmember_host").set({ followerUid: "oldmember", username: "host", followedAt: at(0.3).toISOString() });
+  await follower("throw1", at(0.1), at(0.2), true); // a throwaway email: held out
+  e = await C.recountEntry(db, "host", at(1), deps);
+  assert.equal(e.views, 11); assert.equal(e.followers, 0, "too new to count yet"); assert.equal(e.followersPending, 3);
+  e = await C.recountEntry(db, "host", at(8), deps);
+  assert.equal(e.followers, 2); assert.equal(e.followersHeld, 1); assert.equal(e.status, "unlocked", "both bars passed");
+  const dash0 = await C.dashboard(db, "host", at(8));
+  assert.equal(dash0.notCounted, 1); assert.equal(JSON.stringify(dash0).includes("throw1"), false, "the dashboard never names who wasn't counted");
+
+  // A live, counted while it's on.
+  const L = at(9);
+  const room = { cid: "", communityName: "", title: "My challenge live", hostUid: "host", hostName: "Host", speakers: [], hands: {}, joined: {}, status: "live", mode: "relay", createdAt: L.toISOString(), profile: { audience: "everyone", hostUsername: "host", gifts: true, notified: false } };
+  await db.doc("communityRooms/live1").set(room);
+  for (const v of ["v1", "v2", "v3", "v4"]) {
+    await db.doc(`users/${v}`).set({ username: v, displayName: v, createdAt: old });
+    await db.doc(`follows/${v}_host`).set({ followerUid: v, username: "host", followedAt: old });
+  }
+  await db.doc("users/vteen").set({ username: "vteen", createdAt: old, teen: true });
+  await db.doc("users/vshort").set({ username: "vshort", createdAt: old });
+  const watch = async (uid: string, ms: number) => db.doc(`communityRooms/live1/watchTime/${uid}`).set({ ms });
+  await watch("v1", 6 * 60_000); await watch("v2", 7 * 60_000); await watch("vteen", 9 * 60_000); await watch("vshort", 60_000);
+  await db.doc("communityRooms/live1/people/v3").set({ name: "v3", at: L.toISOString(), seen: L.toISOString(), watchMs: 5 * 60_000 });
+  await C.maybeCheckLive(db, "live1", room as never, new Date(L.getTime() + 10 * 60_000), deps);
+  let r = (await db.doc("communityRooms/live1").get()).data()!;
+  assert.equal(r.challenge, true); assert.equal(r.challengeCount, 3, "v1, v2 and v3 (not the teen, not the one who watched a minute)");
+  let w = (await db.doc("challengeWins/live1").get()).data()!;
+  assert.equal(w.status, "open"); assert.equal(w.slot, 1); assert.equal(w.counted, 3);
+  assert.equal((await db.doc("challengeEntries/host").get()).data()!.status, "won");
+  let prizes = (await db.collection("challengePrizes").where("uid", "==", "host").get()).docs.map((d) => d.data());
+  assert.deepEqual(prizes.map((p) => p.kind).sort(), ["cash", "credit"]);
+  assert.ok(prizes.every((p) => p.status === "waiting_identity"), "nothing moves before the identity check");
+
+  // The end: comments kept, then the final count by the cron, with the pick list.
+  const end = new Date(L.getTime() + 30 * 60_000);
+  await db.doc("communityRooms/live1/chat/c1").set({ from: "v2", text: "hello", at: new Date(end.getTime() - 60_000).toISOString() });
+  await db.doc("communityRooms/live1/marks/share_v1").set({ at: new Date(end.getTime() - 60_000).toISOString() });
+  await db.doc("communityRooms/live1").update({ status: "ended", endedAt: end.toISOString() });
+  await C.keepAtEnd(db, "live1", { ...room, challenge: true } as never, end);
+  await C.sweepChallenge(db, new Date(end.getTime() + 60_000), deps);
+  w = (await db.doc("challengeWins/live1").get()).data()!;
+  assert.equal(w.final, true);
+  const picks = await C.pickList(db, "host", "live1");
+  assert.deepEqual(picks.map((p) => p.uid), ["v1", "v2", "v3"], "shares first, then comments");
+  await assert.rejects(C.savePicks(db, "host", "live1", [{ uid: "vteen", kobo: 5_000_00 }], end), /can't be picked/);
+  await assert.rejects(C.savePicks(db, "host", "live1", [{ uid: "v1", kobo: 30_000_00 }], end), /between/);
+  await assert.rejects(C.savePicks(db, "v1", "live1", [{ uid: "v2", kobo: 5_000_00 }], end), /not found/);
+  assert.deepEqual(await C.savePicks(db, "host", "live1", [{ uid: "v1", kobo: 25_000_00 }, { uid: "v2", kobo: 5_000_00 }], end), { picked: 2, kobo: 30_000_00 });
+  await assert.rejects(C.savePicks(db, "host", "live1", [{ uid: "v3", kobo: 5_000_00 }], end), /already picked/);
+
+  // A follower: identity first, then granted once (autoGrant is off: a person grants it).
+  await assert.rejects(C.grantPrize(db, "fin1", "live1_f_v1", end), /identity/);
+  await db.doc("badgeRequests/v1").set({ kind: "identity", track: "personal", dojah: { passed: true, terminal: true } });
+  await C.onIdentityPassed(db, "v1", end);
+  assert.equal((await db.doc("challengePrizes/live1_f_v1").get()).data()!.status, "ready");
+  await C.grantPrize(db, "fin1", "live1_f_v1", end);
+  await C.grantPrize(db, "fin1", "live1_f_v1", end); // twice: still once
+  const wv1 = (await db.doc("wallets/v1").get()).data()!;
+  assert.equal(wv1.bonusLots.reduce((n: number, l: { kobo: number }) => n + l.kobo, 0), 25_000_00);
+  assert.ok((await db.doc("users/v1").get()).data()!.badgeUntil, "a free maroon month");
+
+  // The influencer: a challenge identity check (no gold application), then the credit, then the cash after the hold.
+  await assert.rejects(C.approveCash(db, "fin1", "live1_cash", end), /identity/);
+  assert.equal(await C.recordChallengeIdentity(db, "host", { passed: true, terminal: true }), false, "no check started: ignored");
+  await db.doc("challengeIdentity/host").set({ uid: "host", startedAt: end.toISOString() });
+  assert.equal(await C.recordChallengeIdentity(db, "host", { passed: true, terminal: true }), true);
+  await C.onIdentityPassed(db, "host", end);
+  await C.grantPrize(db, "fin1", "live1_credit", end);
+  assert.equal((await db.doc("wallets/host").get()).data()!.creditKobo, 250_000_00);
+  const hu = (await db.doc("users/host").get()).data()!;
+  assert.equal(hu.goldBadge.kind, "identity"); assert.ok(hu.goldUntil);
+  await assert.rejects(C.grantPrize(db, "fin1", "live1_cash", end), /ledger/);
+  await assert.rejects(C.approveCash(db, "fin1", "live1_cash", end), /hold/);
+  await C.approveCash(db, "fin1", "live1_cash", new Date(end.getTime() + 8 * day));
+  const led = (await db.doc("ledger/challenge_live1_cash").get()).data()!;
+  assert.deepEqual([led.kind, led.status, led.netKobo, led.needsApproval], ["challenge", "held", 500_000_00, true], "held for Finance to release; nothing sent");
+
+  // The month's places: a second winner this month is recorded but not paid (one place a month in this test).
+  await db.doc("users/host2").set({ username: "host2", createdAt: old });
+  await db.doc("challengeEntries/host2").set({ uid: "host2", username: "host2", enrolledAt: T0.toISOString(), status: "unlocked", views: 99, followers: 9, followersFlagged: 0, followersHeld: 0, followersPending: 0 });
+  const room2 = { ...room, hostUid: "host2", profile: { ...room.profile, hostUsername: "host2" } };
+  await db.doc("communityRooms/live2").set(room2);
+  for (const v of ["v1", "v2", "v3"]) await db.doc(`communityRooms/live2/watchTime/${v}`).set({ ms: 10 * 60_000 });
+  await C.maybeCheckLive(db, "live2", room2 as never, new Date(L.getTime() + 10 * 60_000), deps);
+  assert.equal((await db.doc("challengeWins/live2").get()).data()!.status, "waitlisted");
+  assert.equal((await db.doc("challengeEntries/host2").get()).data()!.status, "unlocked", "their one win isn't used");
+
+  // Review decisions: cancelling a win cancels its unclaimed prizes and frees the place.
+  await C.decideWin(db, "mod1", "live1", "review", "a report came in", end);
+  await assert.rejects(C.grantPrize(db, "fin1", "live1_f_v2", end), /review/);
+  await assert.rejects(C.decideWin(db, "mod1", "live1", "cancel", "", end), /why/);
+  await C.decideWin(db, "mod1", "live1", "cancel", "bought viewers", end);
+  assert.equal((await db.doc("challengePrizes/live1_f_v2").get()).data()!.status, "cancelled");
+  assert.equal((await db.doc("challengeMonths/" + w.month).get()).data()!.taken, 0);
+
+  // Closed again: lives aren't counted.
+  await C.saveChallengeSettings(db, "admin1", { open: false }, end);
+  assert.equal(await C.challengeLiveFor(db, { hostUid: "host2" }), false);
+  console.log("CHALLENGE SERVER OK");
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
