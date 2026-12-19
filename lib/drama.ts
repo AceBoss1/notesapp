@@ -495,3 +495,18 @@ export function episodeCoverPrompt(story: DramaStory, ep: DramaEpisode): string 
     people && `People: ${people}`, DRAMA_STYLE,
   ].filter(Boolean).join(". "), 1200);
 }
+
+// Translate with Nana (lib/translate.ts; Adams, 19 Dec 2026): an episode's words as pieces, in a fixed order (title, hook, then each
+// scene's setting, action and lines), and the episode rebuilt from their translation. Names, pictures, videos and sounds stay; the
+// voice still reads the original lines.
+export function episodeTexts(ep: DramaEpisode): string[] {
+  return [ep.title, ep.hook, ...ep.scenes.flatMap((sc) => [sc.setting, sc.action, ...sc.lines.map((l) => l.text)])];
+}
+export function translatedEpisode(ep: DramaEpisode, out: string[]): DramaEpisode {
+  let k = 2;
+  const next = (was: string) => { const v = out[k++]; return typeof v === "string" && v ? v : was; };
+  return {
+    ...ep, title: out[0] || ep.title, hook: out[1] || ep.hook,
+    scenes: ep.scenes.map((sc) => ({ ...sc, setting: next(sc.setting), action: next(sc.action), lines: sc.lines.map((l) => ({ ...l, text: next(l.text) })) })),
+  };
+}

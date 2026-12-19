@@ -10,6 +10,8 @@ import { compactCount, cubeHref, formatDate, formatSubscribers, formatViews, tim
 import type { CubeMyState, CubeVideoView } from "@/lib/cube/types";
 import CubePlayer, { type PlayerControl } from "./CubePlayer";
 import CubeAiSummary from "./CubeAiSummary";
+import CubeTranslate, { CubeTranslatedLines } from "./CubeTranslate";
+import type { CubeTranslation } from "@/lib/cube/translate-server";
 import CubeAds from "./CubeAds";
 import CubeComments from "./CubeComments";
 import { CubeGiftButton, VideoGifts } from "./CubeGift";
@@ -39,6 +41,11 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const [missing, setMissing] = useState(false);
   const viewed = useRef(false);
   const [control, setControl] = useState<PlayerControl | null>(null);
+  // Translate with Nana (components/cube/CubeTranslate.tsx): the words shown in the language chosen, and where the player was when
+  // a new caption track made it reload.
+  const [tr, setTr] = useState<CubeTranslation | null>(null);
+  const [trAt, setTrAt] = useState<number | null>(null);
+  useEffect(() => { setTr(null); setTrAt(null); }, [id]);
 
   const load = useCallback(async () => {
     setError(""); setData(null); setMissing(false);
@@ -95,12 +102,13 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
             <UpcomingStage video={video} me={me} signedIn={!!user} mine={mine} onTime={refresh}
               onReminder={(reminded, reminders) => setData((d) => d && { ...d, video: { ...d.video, reminders }, me: { ...(d.me ?? defaultMe()), reminded } })} />
           ) : (
-            <CubePlayer video={video} startAt={resumeAt} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
+            <CubePlayer video={video} startAt={trAt ?? resumeAt} captionLang={tr?.captions === "track" ? tr.lang : null} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
               overlay={<CubeAds video={video} control={control} mine={mine} />} />
           )}
         </div>
         <div className="px-3 sm:px-0">
-          <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]">{video.title}</h1>
+          <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]" lang={tr ? tr.lang : undefined}>{tr?.title || video.title}</h1>
+          {!scheduled && <CubeTranslate video={video} signedIn={!!user} tr={tr} onDone={(t) => { if (control && (t?.captions === "track" || tr?.captions === "track")) setTrAt(Math.floor(control.time())); setTr(t); }} />}
           {video.visibility !== "public" && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-[#c9a3ad]"><CubeIcon name={video.visibility === "private" ? "lock" : "link"} size={14} /> {video.visibility === "private" ? "Private: only you can see this" : "Unlisted: anyone with the link can watch"}</p>
           )}
@@ -111,8 +119,9 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           </div>
           <VideoGifts video={video} />
           <GiftShowWatcher uid={video.channelUid} toName={video.channel.name} cubeVideoId={video.id} />
-          {!scheduled && <CubeAiSummary video={video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
-          <Description video={video} scheduled={scheduled} />
+          {tr && <CubeTranslatedLines tr={tr} control={control} />}
+          {!scheduled && <CubeAiSummary video={tr ? { ...video, ...(tr.summary ? { summary: tr.summary } : {}), ...(tr.chapters ? { chapters: tr.chapters } : {}) } : video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
+          <Description video={tr ? { ...video, description: tr.description } : video} scheduled={scheduled} />
           <div className="lg:hidden"><UpNext videos={upNext} /></div>
           <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />
         </div>

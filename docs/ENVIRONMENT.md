@@ -60,6 +60,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `CLOUDFLARE_AI_TOKEN` | **yes** | Cloudflare API token with Workers AI: Read, for moment captions and automatic subtitles in Notes Live Studio (speech to text), and NotesCube's AI summaries, chapters and smarter search. Without it none of these is offered; trimming pauses and NotesCube's captions (Stream) still work. |
 | `CUBE_AI_TEXT_MODEL` | no | Only to change the Workers AI model that writes NotesCube summaries and chapters from a video's captions (default @cf/meta/llama-3.3-70b-instruct-fp8-fast). Uses CLOUDFLARE_AI_TOKEN. |
 | `CUBE_AI_EMBED_MODEL` | no | Only to change the Workers AI model that reads what a NotesCube video is about, for smarter search and Up next (default @cf/baai/bge-m3). Changing it means pressing “Catch up older videos” on Admin → Content → NotesCube. |
+| `VOICE_NOTE_MODEL` | no | The Workers AI speech model that writes down voice notes for Translate with Nana. Defaults to MOMENT_CAPTIONS_MODEL, else @cf/openai/whisper-large-v3-turbo. |
 | `MOMENT_CAPTIONS_MODEL` | no | The Workers AI speech model for moment captions. Defaults to @cf/openai/whisper-large-v3-turbo. |
 
 ## Payments
@@ -101,11 +102,11 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NANA_LITE_KEY` | **yes** | The key the Nana Lite worker requires: the same value as its secret (cd workers/nana-lite && npx wrangler secret put NANA_LITE_KEY). |
 | `EXAM_PREP_PASS_KEY` | **yes** | A P-256 private key (PKCS#8 PEM, or its base64) that signs the offline pass for saved packs with paid questions. Make one with: node -e "const{generateKeyPairSync:g}=require('crypto');console.log(g('ec',{namedCurve:'P-256'}).privateKey.export({type:'pkcs8',format:'pem'}))". Without it, only free questions can be saved for offline use. |
 
-## Kiswahili (NKENNEAi)
+## Replay transcripts (NKENNEAi)
 
 | Setting | Secret | What it does |
 |---|---|---|
-| `NKENNE_API_KEY` | **yes** | NKENNEAi developer API key (Developer Tools → API Keys): Kiswahili reading, listening and voice-note translation. Without it the Kiswahili buttons don't show. |
+| `NKENNE_API_KEY` | **yes** | NKENNEAi developer API key: only for replay transcripts when REPLAY_TRANSCRIBE names nkenne-english or nkenne-swahili. Translation is Translate with Nana now (19 Dec 2026), not NKENNEAi. |
 | `NKENNE_API_URL` | no | NKENNEAi API base address; defaults to https://developers-api.nkenne.ai. |
 
 ## Email
@@ -149,6 +150,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NANA_DAILY_LIMIT` | no | Nana's daily answers across the site. |
 | `NANA_CHAT_PER_USER_DAILY` | no | Nana chat answers per member a day. |
 | `NANA_ASSIST_DAILY` | no | Writing-help uses per member a day. |
+| `NANA_TRANSLATE_DAILY` | no | Translate with Nana: calls on #NotesApp's AI account per member a day (default 80). What is already kept for a language costs nothing. |
 | `AVATAR_IMAGE_PROVIDER` | no | Nana's avatar maker (docs/AVATAR_MAKER.md): which image model draws the avatars and Nana AI portraits: openai, gemini, or cloudflare (Workers AI, free within Cloudflare's daily allowance). Unset: the maker says it isn't set up. |
 | `AVATAR_IMAGE_KEY` | **yes** | The API key of AVATAR_IMAGE_PROVIDER's account: an OpenAI API key, a Google AI key, or a Cloudflare API token with the Workers AI permission (the account is CLOUDFLARE_ACCOUNT_ID, else R2_ACCOUNT_ID). |
 | `AVATAR_IMAGE_MODEL` | no | Only to change the image model (defaults: gpt-image-1 for openai, gemini-2.5-flash-image for gemini, @cf/black-forest-labs/flux-2-klein-4b for cloudflare; lib/avatar-maker.ts). |

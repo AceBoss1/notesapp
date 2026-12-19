@@ -284,10 +284,12 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       el?.animate([{ backgroundColor: "rgba(166, 9, 61, 0.14)" }, { backgroundColor: "rgba(166, 9, 61, 0)" }], { duration: 1800, easing: "ease-out" });
     }, 50);
   }
+  // Translate with Nana (lib/translate.ts): a message's words, or a scheduled call's topic (the call card shows that, not the text).
+  const translatable = (m: ThreadMessage) => (m.scheduledCall ? m.scheduledCall.topic?.trim() || "" : "") || stripFormat(m.text || "");
   async function translate(m: ThreadMessage, lang: string, label: string) {
     if (!user) return;
     setTranslations((t) => ({ ...t, [m.id]: { label } }));
-    try { const text = await askNana(user, { task: "translate", text: stripFormat(m.text), language: lang }); setTranslations((t) => ({ ...t, [m.id]: { label, text } })); }
+    try { const text = await askNana(user, { task: "translate", text: translatable(m), language: lang }); setTranslations((t) => ({ ...t, [m.id]: { label, text } })); }
     catch (e) { setTranslations((t) => ({ ...t, [m.id]: { label, error: e instanceof Error ? e.message : "Couldn't translate it." } })); }
   }
   // The chat as plain lines for Nana's summary: "Ada: …", oldest first.
@@ -858,7 +860,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           { label: "Forward", icon: "↪", onClick: () => setForwarding([m]), hidden: !!m.deleted || !!m.removed || !!m.call || !!m.scheduledCall },
           { label: "Copy", icon: "⧉", onClick: () => copy([m]), hidden: !plain(m) || !!m.scheduledCall },
           { label: kept.includes(m.id) ? "Stop keeping" : "Keep", icon: "🔖", onClick: () => keep(m, !kept.includes(m.id)) },
-          { label: "Translate", icon: "🌍", onClick: () => setTranslatingId(m.id), hidden: !m.text || !!m.scheduledCall },
+          { label: "Translate with Nana", icon: "✨", onClick: () => setTranslatingId(m.id), hidden: !!m.deleted || !!m.removed || !translatable(m) },
           { label: isPinned ? "Unpin" : "Pin", icon: "📌", onClick: () => pinMsg(m, !isPinned), hidden: blockedByMe || (isGroup && !amAdmin) },
           { label: "Message info", icon: "ⓘ", onClick: () => setInfo(m.id), hidden: !mine },
           { label: "Select", icon: "☑️", onClick: () => setSelected([m.id]) },
