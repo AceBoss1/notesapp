@@ -38,8 +38,8 @@ service cloud.firestore {
     // A self-serve paid/free-basic-publisher account, or an internal
     // staff/volunteer designation — either grants publish permission
     // over one's own notes. Deliberately does NOT include role==
-    // 'admin' — admin is covered separately by isAdmin() (the 2
-    // hardcoded founder emails) everywhere this is checked; keeping
+    // 'admin' — admin is covered separately by isAdmin() (the `admin`
+    // custom claim only; never an email address) everywhere this is checked; keeping
     // them separate here means this function's meaning stays exactly
     // "the self-serve or internal-writer path," not "any of the three
     // ways in." Mirrors lib/users.ts's canPublish() — keep both in

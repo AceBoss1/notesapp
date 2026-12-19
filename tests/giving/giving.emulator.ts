@@ -16,6 +16,7 @@ import { autoReleasePayouts } from "../../lib/payouts";
 import { quoteGift } from "../../lib/giving";
 import { quoteTickets, showCode } from "../../lib/tickets";
 
+process.env.AUTO_PAYOUTS = "on"; // automatic payouts run only when switched on (lib/payouts.ts)
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 const fails = async (p: Promise<unknown>, status: number, re?: RegExp) => { await assert.rejects(p, (e: unknown) => (e instanceof C.CommunityError || e instanceof E.EventError) && e.status === status && (!re || re.test(e.message)), `expected ${status} ${re ?? ""}`); };
