@@ -3701,7 +3701,7 @@ crossed only when most use is from Nigeria, otherwise as getting close. `Trigger
 Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
 connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
 
-**Library documents for several departments (v0.268.0, 19 Dec 2026)** — Adams added the founder's memo on our own video server and
+**Library documents for several departments (v0.269.0, 19 Dec 2026)** — Adams added the founder's memo on our own video server and
 Lagos data centre to Admin → Team → Library for Engineering and wanted Executive to see it too, but the form let a document open to one
 department only. The data already allowed more (`StaffDoc.depts`, used by seeded documents, and `canSeeDoc` checks it), so the form's
 Department list is now ticks ("Departments"), `cleanDoc` (`lib/staff-ops.ts`) takes `depts` (kept in order, repeats and unknown keys

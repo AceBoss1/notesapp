@@ -9,6 +9,7 @@ import { forwardMessage, keepMessage } from "@/lib/message-forward";
 import { rateLimit } from "@/lib/rate-limit";
 import { MESSAGES_PER_MINUTE } from "@/lib/messages-rules";
 import { messagePerson } from "@/lib/official-account";
+import { setDisappear } from "@/lib/disappearing-server";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   try {
     const me = await authed(req, "messages");
     const body = await req.json().catch(() => ({}));
+    // Disappearing messages (lib/disappearing.ts): { action: "disappear", after: "24h" | "7d" | "90d" | null }.
+    if (body.action === "disappear") return NextResponse.json(await setDisappear(getAdminDb(), me.uid, params.id, body.after ?? null));
     if (body.action === "mute") { await setMute(getAdminDb(), me.uid, params.id, body.muted === true); return NextResponse.json({ ok: true }); }
     const del = privateFilesConfigured() ? deleteObject : undefined;
     if (body.action === "pin") return NextResponse.json(await pinMessage(getAdminDb(), me.uid, params.id, String(body.messageId ?? ""), body.pin !== false));
