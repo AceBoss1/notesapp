@@ -3668,3 +3668,17 @@ elsewhere are links (Video storage, Content checks, Recordings, Shops, Payments,
 now have anchors), and rules fixed in the code are listed with their values. NotesDrama's page (`/admin/drama`, added with its Seeds in
 v0.235.0) gains Analytics and Settings and opens to content, moderation and product staff; Seeds stays super-only (its card and API check). Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
 (`content-stats.emulator.ts`: every reader against documents shaped like the app's, and the hourly snapshot). Nothing to deploy.
+
+**Three numbers for our own video server and Lagos data centre (v0.264.0, 19 Dec 2026)** — Adams asked for the three numbers from the
+plan for local infrastructure (NotesApp's own video server in the seed round, a Lagos data centre in the Series A) on the admin dashboard.
+`gatherTriggers` (`lib/ops-metrics-server.ts`) adds a sixth card, `local`, labelled with the two new Na- names (**Na-Herald**, the video
+server; **Na-Citadel**, the data centre; both added to `docs/ENGINEERING_GUIDE.md`'s names). Video watched: Stream minutes viewed in the
+last 30 days and by viewer country, from Cloudflare's GraphQL analytics (`videoWatched`; new setting `CLOUDFLARE_ANALYTICS_TOKEN` with
+Account Analytics: Read, falling back to `CLOUDFLARE_STREAM_TOKEN`), line 10 million minutes. AI spend: `nanaSpend/{YYYY-MM}` (allowance
+plus credit, Lagos months) at Admin → Pricing's dollar rate, this month so far and last month, line US$15,000; content checks and Workers AI
+aren't metered yet, and the note says so. Use from Nigeria: `/api/perf` now adds one to `perfcc:<day>` (Redis hash, 35 days, in memory
+without Redis) for the country of each sampled page timing, from Vercel's geolocation or the `na_cc` cookie; only the count is kept. Falls
+back to the share of video minutes watched in Nigeria. Line 70%. `localStatus` (`lib/ops-metrics.ts`) reads video or AI over its line as
+crossed only when most use is from Nigeria, otherwise as getting close. `Trigger.stage` takes a name as well as a number (`stageLabel`).
+Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
+connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
