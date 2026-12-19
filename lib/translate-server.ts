@@ -15,8 +15,8 @@ import { PROMPT_NAMES, TRANSLATE_ENGINE, batches, isTranslateLang, parseNumbered
 // Private words (a message, a voice note) are never kept here: `shared: false`.
 
 const KEEP_DAYS = 120;
-const PARALLEL = 4;
-export const perUserTranslateLimit = () => Math.max(1, Number(setting("NANA_TRANSLATE_DAILY")) || 80); // calls on our account a day
+const PARALLEL = 8; // a full request (REQUEST_MAX_CHARS) is one round of calls at once, well inside a minute
+export const perUserTranslateLimit = () => Math.max(1, Number(setting("NANA_TRANSLATE_DAILY")) || 300); // calls on our account a day (a long video's captions are a few dozen)
 // Claude's keys stay as they were first made; another engine's include its name, so moving a language to it starts afresh.
 const keyOf = (to: TranslateLang, text: string) => {
   const engine = TRANSLATE_ENGINE[to];

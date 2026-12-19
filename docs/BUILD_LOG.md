@@ -3700,3 +3700,14 @@ back to the share of video minutes watched in Nigeria. Line 70%. `localStatus` (
 crossed only when most use is from Nigeria, otherwise as getting close. `Trigger.stage` takes a name as well as a number (`stageLabel`).
 Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
 connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
+
+## Translate with Nana on long NotesCube videos (v0.264.1, 19 Dec 2026)
+
+Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
+track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's
+timeout page isn't JSON, so the page showed its generic error. Now `cubeTranslation` returns the title, description, summary and
+chapters with `captions: "pending"` and a part count, and the page sends `{ to, part }` for each part (`cubeCaptionsPart`, 250 lines a
+part, `maxDuration` 120); the last part reads every kept line back (no new calls), uploads the track and returns "track" or "lines".
+`CubeTranslate` shows "part n of m" and Try again from the part that failed. `BATCH_CHARS` 6,000 → 3,000 and up to 8 calls at once, so
+a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
+read-back, kept track for the next viewer, lines when Stream refuses).
