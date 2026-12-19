@@ -4,6 +4,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { ADMIN_PROFILES } from "@/lib/admin";
 import { isReservedUsername, SYNTHETIC_USERNAMES } from "@/lib/journals-directory";
+import { protectedNameIn, protectedNameMessage } from "@/lib/protected-names";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest) {
     if (!me) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
     if (me.role === "admin") return NextResponse.json({ error: "Founder usernames can't be changed here." }, { status: 403 });
     if (me.suspended) return NextResponse.json({ error: "Suspended accounts can't change username." }, { status: 403 });
+    // A company's or public body's name (lib/protected-names.ts), unless this is that organisation, confirmed.
+    const hit = protectedNameIn(next);
+    if (hit && !(me.accountKind === "organisation" && me.org?.rcStatus === "verified")) return NextResponse.json({ error: protectedNameMessage(hit) }, { status: 400 });
     const prev = String(me.username);
     if (prev === next) return NextResponse.json({ error: "That's already your username." }, { status: 400 });
     if (me.usernameChangedAt) {
