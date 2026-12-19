@@ -65,6 +65,8 @@ import { useChatTranslate } from "@/lib/chat-translate-client";
 import { differs, keptTranslation, textHash, toTranslate, wordsOf } from "@/lib/chat-translate";
 import { TRANSLATE_LANGS, TRANSLATE_LANGUAGES } from "@/lib/translate";
 import { lastLang, rememberLang } from "@/lib/translate-client";
+import DisappearSheet from "./DisappearSheet";
+import { DISAPPEAR, noticeText, settingOf, type DisappearKey } from "@/lib/disappearing";
 
 const FORWARD_MANY = 10; // messages forwarded together from a selection
 
@@ -161,6 +163,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const [showOriginal, setShowOriginal] = useState<string[]>([]); // Translate messages: the ones shown as written
   const [autoTexts, setAutoTexts] = useState<Record<string, string>>({}); // lang:message:fingerprint → translation (until the kept one arrives)
   const [autoError, setAutoError] = useState("");
+  const [disappear, setDisappear] = useState<DisappearKey | null>(null); // disappearing messages: the chat's timer (lib/disappearing.ts)
+  const [pickTimer, setPickTimer] = useState(false);
   const asked = useRef(new Set<string>());
   const openedMark = useRef<string | null>(null); // where you had read up to when you opened the chat (for "N new · Summarise")
   const openedAt = useRef("");
@@ -233,7 +237,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const rows: ThreadMessage[] = snap.docs.reverse().map((d) => {
           const m = d.data();
           // A reply to a moment says whether the moment has expired; the moment itself is never in the message.
-          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}), ...(m.nanaText ? { nanaText: m.nanaText } : {}) };
+          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}), ...(m.nanaText ? { nanaText: m.nanaText } : {}), ...(m.notice ? { notice: m.notice } : {}), ...(m.expireAt ? { disappears: true } : {}) };
         });
         setMessages(rows);
         // Something new from them while this is open: it's read.
@@ -248,6 +252,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     const uid = user.uid;
     const a = onSnapshot(doc(db, "conversations", cid), (d) => {
       setPinned((d.data()?.pinned as { id: string; by: string; at: string }[] | undefined) ?? []);
+      setDisappear(settingOf(d.data())?.after ?? null);
       const marks = (d.data()?.readMarker as Record<string, string> | undefined) ?? {};
       if (openedMark.current === null) { openedMark.current = marks[uid] ?? ""; openedAt.current = new Date().toISOString(); }
       setReadMarks(marks);
@@ -341,8 +346,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     catch (e) { setTranslations((t) => ({ ...t, [m.id]: { label, error: e instanceof Error ? e.message : "Couldn't translate it." } })); }
   }
   // The chat as plain lines for Nana's summary: "Ada: …", oldest first.
-  const asLines = (list: ThreadMessage[]) => list.filter((x) => !x.deleted && !x.removed && !x.call).map((x) => `${nameOf(x.from)}: ${plain(x)}`).join("\n");
-  const missed = messages.filter((x) => openedMark.current !== null && x.from !== user?.uid && x.createdAt > openedMark.current && x.createdAt <= openedAt.current && !x.call && !x.deleted && !x.removed);
+  const asLines = (list: ThreadMessage[]) => list.filter((x) => !x.deleted && !x.removed && !x.call && !x.notice).map((x) => `${nameOf(x.from)}: ${plain(x)}`).join("\n");
+  const missed = messages.filter((x) => openedMark.current !== null && x.from !== user?.uid && x.createdAt > openedMark.current && x.createdAt <= openedAt.current && !x.call && !x.notice && !x.deleted && !x.removed);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 1800); };
   const nameOf = (uid: string) => (uid === user?.uid ? "You" : people[uid]?.name || "Member");
   const plain = (m: ThreadMessage) => stripFormat(m.text || "") || (m.sticker ? "[Sticker]" : m.attachments?.length ? m.attachments.map((a) => `[${a.name}]`).join(" ") : "");
@@ -593,6 +598,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
             { label: group.adminUids.includes(user?.uid ?? "") && group.scope !== "team" ? "Group settings" : "", icon: "⚙️", onClick: () => setShowMembers(true), hidden: !(group.adminUids.includes(user?.uid ?? "") && group.scope !== "team") },
             { label: "Create group", icon: "➕", href: "/messages/new-group", divider: true },
             { label: muted ? "Unmute notifications" : "Mute notifications", icon: muted ? "🔔" : "🔕", onClick: toggleMute },
+            { label: disappear ? `Disappearing messages: ${DISAPPEAR[disappear].label}` : "Disappearing messages", icon: "⏱", onClick: () => setPickTimer(true), hidden: !cid || group.scope === "team" || !group.adminUids.includes(user?.uid ?? "") },
             { label: isLockedChat ? "Unlock chat" : "Lock chat", icon: "🔐", onClick: () => toggleLock(), hidden: !lock.allowed || !cid },
             { label: autoTr.lang ? `Stop translating (${TRANSLATE_LANGUAGES[autoTr.lang]})` : "Translate messages", icon: "🌐", onClick: () => (autoTr.lang ? autoTr.set(null) : setPickLang(true)), hidden: !cid },
             { label: "Leave group", icon: "↪", danger: true, hidden: group.scope === "team", onClick: () => { if (confirm("Leave this group? You won't see its messages any more.")) api(`/api/messages/groups/${cid}`, { body: { action: "leave" } }).then(() => { window.location.href = "/messages"; }).catch((e) => setError(e.message)); } },
@@ -647,6 +653,11 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           <button type="button" onClick={() => setSummary({ context: asLines(missed), count: missed.length })} className="shrink-0 rounded-full bg-crimson-deep px-3.5 py-1.5 font-ui text-xs font-bold text-white hover:bg-crimson">✨ Summarise</button>
         </div>
       )}
+      {disappear && (() => {
+        const mayChange = !group || (group.scope !== "team" && group.adminUids.includes(user?.uid ?? ""));
+        const line = <>⏱ Disappearing messages are on: new messages go {DISAPPEAR[disappear].label} after they&apos;re sent.</>;
+        return <div className="mx-4 mt-3 shrink-0 text-center text-xs text-slate lg:mx-7">{mayChange ? <button type="button" onClick={() => setPickTimer(true)} className="hover:underline">{line}</button> : line}</div>;
+      })()}
       {pinned.length > 0 && (
         <div className="mx-4 mt-3 shrink-0 space-y-1 rounded-xl border border-rule bg-card px-3 py-2 text-xs lg:mx-7 lg:bg-paper">
           {pinned.map((p) => { const pm = messages.find((x) => x.id === p.id); return (
@@ -684,6 +695,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
               isPinned && <span aria-label="Pinned" className="inline-flex"><PinIcon size={12} /></span>,
               kept.includes(msg.id) && <span aria-label="Kept" title="Kept: in Saved → From chats">🔖</span>,
               msg.editedAt && <span className="italic">edited</span>,
+              msg.disappears && <span aria-label="Disappearing message" title="Disappearing message: it goes when the chat's timer is up">⏱</span>,
               <span key="sent" className="inline-flex items-center gap-1">{mine && <span aria-label="Sent"><TickIcon /></span>}{stamp(msg.createdAt)}</span>,
               mine && msg.readAt && <span className="inline-flex items-center gap-1"><span aria-label="Read"><TickIcon read /></span>{stamp(msg.readAt)}</span>,
               replyButton(msg),
@@ -726,6 +738,11 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           if (m.removed) return (
             <div key={m.id} id={`m-${m.id}`} className={`my-2 flex ${mine ? "justify-end" : "justify-start"}`}>
               <span className="rounded-full border border-dashed border-rule px-3 py-1.5 text-xs italic text-slate">🚫 {REMOVED_TEXT[m.removed.by]}{!mine && person?.name ? ` (was from ${firstName(person)})` : ""} · {stamp(m.createdAt)}</span>
+            </div>
+          );
+          if (m.notice) return (
+            <div key={m.id} id={`m-${m.id}`} className="my-3 flex justify-center">
+              <span className="max-w-[85%] rounded-xl border border-rule bg-card px-3 py-1.5 text-center text-xs text-slate lg:bg-paper">⏱ {noticeText(m.notice.after && m.notice.after in DISAPPEAR ? (m.notice.after as DisappearKey) : null, m.from === user?.uid ? "You" : person?.name || "Someone")}</span>
             </div>
           );
           if (m.call) {
@@ -969,6 +986,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           person={{ uid: who.uid, username: who.username, name: people[who.uid]?.name || who.displayName, avatar: who.avatar, isOrg: !!people[who.uid]?.isOrg, badges: people[who.uid] ? { level: people[who.uid]!.level, goldKind: people[who.uid]!.goldKind, team: !!people[who.uid]!.team } : undefined }}
           canCall={CALLS_LIVE && !blockedByMe && !official} blockedByMe={blockedByMe} muted={muted} momentsLive={MOMENTS_LIVE}
           keptHere={kept.length} mediaHere={gallery.length + messages.reduce((n, m) => n + (m.deleted || m.removed ? 0 : (m.attachments ?? []).filter((f) => f.kind === "document").length), 0)}
+          disappear={disappear} onDisappear={() => setPickTimer(true)}
           lock={lock} translateLang={autoTr.lang} setTranslateLang={(l) => { setShowOriginal([]); setAutoError(""); autoTr.set(l); }}
           onClose={() => setContactOpen(false)}
           onCall={(kind) => { setContactOpen(false); placeCall({ toUid: who.uid, kind, name: people[who.uid]?.name || who.displayName, avatar: who.avatar }); }}
@@ -978,8 +996,9 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
           onMoments={() => { setContactOpen(false); void viewMoments(); }} onError={setError}
         />
       )}
+      {pickTimer && cid && <DisappearSheet cid={cid} current={disappear} group={isGroup} onClose={() => setPickTimer(false)} onError={setError} />}
       {pickLang && (
-        <LockSheet title="Translate messages" onClose={() => setPickLang(false)}>
+        <LockSheet title="Translate messages" icon="🌐" onClose={() => setPickLang(false)}>
           <p className="text-sm text-ink">Show everyone else&apos;s messages in this chat in:</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {TRANSLATE_LANGS.map((l) => <button key={l} type="button" onClick={() => { rememberLang(l); setShowOriginal([]); setAutoError(""); autoTr.set(l); setPickLang(false); }} className={`rounded-xl border px-4 py-3 text-left font-ui text-sm font-semibold ${lastLang() === l ? "border-crimson bg-crimson/10 text-crimson" : "border-rule text-ink hover:bg-paper"}`}>{TRANSLATE_LANGUAGES[l]}</button>)}

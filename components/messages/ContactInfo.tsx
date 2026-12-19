@@ -14,6 +14,7 @@ import type { ChatLock } from "@/lib/chat-lock-client";
 import type { ContactInfo as Info, GroupRow } from "@/lib/contact-info-server";
 import type { PresenceStatus } from "@/lib/social-graph";
 import type { NameBadges } from "@/lib/name-badges";
+import { DISAPPEAR, type DisappearKey } from "@/lib/disappearing";
 import GroupAvatar from "./GroupAvatar";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import MomentAvatar from "@/components/moments/MomentAvatar";
@@ -30,6 +31,7 @@ export type ContactPerson = { uid: string; username: string; name: string; avata
 export default function ContactInfo(p: {
   user: User; cid: string; person: ContactPerson; status?: PresenceStatus; official: boolean;
   canCall: boolean; blockedByMe: boolean; muted: boolean; keptHere: number; mediaHere: number; momentsLive: boolean;
+  disappear: DisappearKey | null; onDisappear: () => void;
   lock: ChatLock; translateLang: TranslateLang | null; setTranslateLang: (l: TranslateLang | null) => void;
   onClose: () => void; onCall: (kind: "audio" | "video") => void; onSearch: () => void; onLibrary: () => void;
   onMute: () => void; onBlock: () => void; onReport: () => void; onMoments: () => void; onError: (e: string) => void;
@@ -111,6 +113,7 @@ export default function ContactInfo(p: {
           <section className="mt-2 divide-y divide-rule bg-card">
             <Row icon={p.muted ? "🔕" : "🔔"} label="Mute notifications" hint={p.muted ? "On: no device notifications for this chat" : undefined} toggle={p.muted} onClick={p.onMute} />
             <Row icon="🖼️" label="Chat background" href="/profile/account#chat-background" chevron />
+            {!p.official && <Row icon="⏱" label="Disappearing messages" hint={p.disappear ? `On: new messages go after ${DISAPPEAR[p.disappear].label}` : "Off"} onClick={p.onDisappear} chevron />}
             {lock.allowed && <Row icon="🔐" label="Chat lock" hint="Lock and hide this chat on this device." toggle={locked} onClick={toggleLock} />}
             <Row icon="🌐" label="Translate messages" hint={p.translateLang ? `${first}'s messages show in ${TRANSLATE_LANGUAGES[p.translateLang]}, by Nana. Tap to change.` : `Show ${first}'s messages in your language, by Nana.`} toggle={!!p.translateLang} onClick={toggleTranslate} onHint={p.translateLang ? () => setPicking(true) : undefined} />
           </section>
@@ -151,7 +154,7 @@ export default function ContactInfo(p: {
 
       {sharing && <ShareMenu shareRef={{ kind: "profile", id: person.username }} url={`${window.location.origin}/u/${person.username}`} title={person.name} onClose={() => setSharing(false)} />}
       {picking && (
-        <LockSheet title="Translate messages" onClose={() => setPicking(false)}>
+        <LockSheet title="Translate messages" icon="🌐" onClose={() => setPicking(false)}>
           <p className="text-sm text-ink">Show {first}&apos;s messages in:</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {TRANSLATE_LANGS.map((l) => {
