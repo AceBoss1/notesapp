@@ -55,7 +55,7 @@ export async function pictureData(src: string): Promise<string | null> {
   } catch { return null; }
 }
 
-export type BookCardFace = { title: string; minutes: number; kind: CallKind; name: string; headline?: string; avatar?: string; address: string };
+export type BookCardFace = { title: string; about?: string; minutes: number; kind: CallKind; name: string; headline?: string; avatar?: string; address: string };
 
 // The card as PNG bytes. Drawn in full first; if that fails (a picture or font the renderer can't take), again with no pictures and the
 // renderer's own font, so a link preview always gets a card. Rendering is awaited here, so a failure is caught rather than breaking the
@@ -74,6 +74,8 @@ export async function bookCard(face: BookCardFace, plain = false): Promise<Image
   const serif = has("Newsreader") ? "Newsreader" : "serif", sans = has("Inter") ? "Inter" : "sans-serif";
   const title = face.title.length > 70 ? `${face.title.slice(0, 69)}…` : face.title;
   const big = title.length > 52 ? 52 : title.length > 34 ? 62 : 76;
+  // The line the member wrote about it, as on their page (shortened to fit two lines).
+  const about = (face.about || "").length > 110 ? `${(face.about || "").slice(0, 109)}…` : face.about || "";
   const initials = face.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "NA";
   // The dotted texture, as in the sample: a grid of small dots on the left and right edges.
   const dots = (left: number, top: number, cols: number, rows: number) => Array.from({ length: cols * rows }, (_, i) => (
@@ -92,7 +94,8 @@ export async function bookCard(face: BookCardFace, plain = false): Promise<Image
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", fontFamily: serif, fontStyle: "italic", fontSize: 44, color: GOLD, lineHeight: 1.1 }}>{cardKicker(face.minutes, face.kind)}</div>
             <div style={{ display: "flex", fontSize: big, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.5, color: PAPER, marginTop: 14, maxWidth: 660 }}>{title}</div>
-            <div style={{ display: "flex", marginTop: 34 }}>
+            {about ? <div style={{ display: "flex", fontSize: 24, lineHeight: 1.3, color: MUTED, marginTop: 14, maxWidth: 640 }}>{about}</div> : null}
+            <div style={{ display: "flex", marginTop: about ? 24 : 34 }}>
               <div style={{ display: "flex", alignItems: "center", background: PAPER, color: DEEP, fontSize: 30, fontWeight: 700, borderRadius: 999, padding: "14px 40px" }}>Book a call</div>
             </div>
           </div>
