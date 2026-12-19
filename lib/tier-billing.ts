@@ -2,6 +2,7 @@ import { getAdminDb } from "./firebase-admin";
 import { logBadge, logBadgeIn } from "./badge-log-server";
 import { isPromoSource } from "./promos";
 import { FieldValue } from "firebase-admin/firestore";
+import { codesOf, findSubscriptionDocs, subEventOf, type PaystackSubEvent } from "./paystack-subscriptions";
 import { createPlan, disableSubscription, verifyTransaction, pricePaidKobo } from "./paystack";
 import { TIERS, BADGE_PRICE_KOBO } from "./tiers";
 import { ensurePricing } from "./pricing-server";
@@ -104,12 +105,12 @@ export type GoldSubscription = BadgeSubscription & { kind: "endorsement" | "iden
 // Recurring charge on a platform plan. Returns true if it was one of ours.
 export async function fulfillTierRenewal(data: {
   reference: string;
-  customer?: { email?: string };
+  customer?: { email?: string; customer_code?: string };
   plan?: { plan_code?: string } | null;
 }): Promise<boolean> {
-  const planCode = data.plan?.plan_code;
-  const email = data.customer?.email;
-  if (!planCode || !email) return false;
+  const ev: PaystackSubEvent = subEventOf(data);
+  const planCode = ev.planCode;
+  if (!planCode || (!ev.email && !ev.customerCode)) return false;
   const db = getAdminDb();
   const planSnap = await db.collection("platformPlans").where("planCode", "==", planCode).limit(1).get();
   if (planSnap.empty) return false;
@@ -122,42 +123,71 @@ export async function fulfillTierRenewal(data: {
   const tx = await verifyTransaction(data.reference);
   if (tx.status !== "success") return true;
 
-  const subs = await db.collection(isGold ? "goldSubscriptions" : isBadge ? "badgeSubscriptions" : "tierSubscriptions").where("planCode", "==", planCode).where("email", "==", email).limit(1).get();
-  if (subs.empty) return true;
-  const doc = subs.docs[0];
+  // The member's record, by Paystack's codes first (security audit NA-SEC-02, lib/paystack-subscriptions.ts).
+  const subs = await findSubscriptionDocs(db, isGold ? "goldSubscriptions" : isBadge ? "badgeSubscriptions" : "tierSubscriptions", "email", ev);
+  if (!subs.length) return true;
+  const doc = subs[0];
+  const codes = codesOf({ customerCode: ev.customerCode });
+  // tierCharges/{reference} is created in the same transaction as the new period, so two deliveries of one charge arriving together
+  // can't both add a period (security audit NA-SEC-01).
   if (isBadge) {
-    const b = doc.data() as BadgeSubscription;
-    const end = periodEndFrom(Math.max(Date.now(), new Date(b.currentPeriodEnd).getTime()), "monthly");
-    const bb = db.batch();
-    bb.update(doc.ref, { status: "active", currentPeriodEnd: end });
-    bb.set(db.doc(`users/${b.uid}`), isGold ? { goldUntil: end } : { badgeUntil: end }, { merge: true });
-    bb.set(seen, { reference: data.reference, uid: b.uid, kind: isGold ? "gold" : "badge", amountKobo: pricePaidKobo(tx), at: new Date().toISOString() });
-    logBadgeIn(db, bb, { uid: b.uid, badge: isGold ? "gold" : "maroon", action: "renewed", how: "payment", byUid: "system", byName: "", ref: data.reference });
-    await bb.commit();
+    await db.runTransaction(async (t) => {
+      if ((await t.get(seen)).exists) return;
+      const b = (await t.get(doc.ref)).data() as BadgeSubscription | undefined;
+      if (!b) return;
+      const end = periodEndFrom(Math.max(Date.now(), new Date(b.currentPeriodEnd).getTime()), "monthly");
+      t.update(doc.ref, { status: "active", currentPeriodEnd: end, ...codes });
+      t.set(db.doc(`users/${b.uid}`), isGold ? { goldUntil: end } : { badgeUntil: end }, { merge: true });
+      t.create(seen, { reference: data.reference, uid: b.uid, kind: isGold ? "gold" : "badge", amountKobo: pricePaidKobo(tx), at: new Date().toISOString() });
+      logBadgeIn(db, t, { uid: b.uid, badge: isGold ? "gold" : "maroon", action: "renewed", how: "payment", byUid: "system", byName: "", ref: data.reference });
+    });
     return true;
   }
-  const sub = doc.data() as TierSubscription;
-  const base = Math.max(Date.now(), new Date(sub.currentPeriodEnd).getTime());
-  const batch = db.batch();
-  batch.update(doc.ref, { status: "active", currentPeriodEnd: periodEndFrom(base, sub.interval) });
-  // A renewal keeps a free trial of a higher plan running (lib/trials.ts); lastPaidAt lets the account try another plan later.
-  const u = (await db.doc(`users/${sub.uid}`).get()).data();
-  const higherTrial = !!u?.trialUntil && new Date(u.trialUntil).getTime() > Date.now() && rankOf(u.trialTier) > rankOf(sub.tier);
-  batch.update(db.doc(`users/${sub.uid}`), { ...(higherTrial ? {} : { accountTier: sub.tier }), lastPaidAt: new Date().toISOString() });
-  batch.set(seen, { reference: data.reference, uid: sub.uid, kind: "tier", amountKobo: pricePaidKobo(tx), at: new Date().toISOString() });
-  if (sub.referralFirst || sub.couponFirst) batch.update(doc.ref, { subscriptionPending: false });
-  await batch.commit();
+  const applied = await db.runTransaction(async (t) => {
+    if ((await t.get(seen)).exists) return null;
+    const sub = (await t.get(doc.ref)).data() as TierSubscription | undefined;
+    if (!sub) return null;
+    // A renewal keeps a free trial of a higher plan running (lib/trials.ts); lastPaidAt lets the account try another plan later.
+    const u = (await t.get(db.doc(`users/${sub.uid}`))).data();
+    const base = Math.max(Date.now(), new Date(sub.currentPeriodEnd).getTime());
+    t.update(doc.ref, { status: "active", currentPeriodEnd: periodEndFrom(base, sub.interval), ...codes, ...(sub.referralFirst || sub.couponFirst ? { subscriptionPending: false } : {}) });
+    const higherTrial = !!u?.trialUntil && new Date(u.trialUntil).getTime() > Date.now() && rankOf(u.trialTier) > rankOf(sub.tier);
+    t.update(db.doc(`users/${sub.uid}`), { ...(higherTrial ? {} : { accountTier: sub.tier }), lastPaidAt: new Date().toISOString() });
+    t.create(seen, { reference: data.reference, uid: sub.uid, kind: "tier", amountKobo: pricePaidKobo(tx), at: new Date().toISOString() });
+    return sub;
+  });
   // 20% to whoever brought this member, for 12 months from their first real payment (lib/referrals-server.ts).
-  await recordPlanEarning(db, sub.uid, data.reference, pricePaidKobo(tx), `${sub.tier === "pro" ? "Pro" : "Business"} plan`).catch((e) => console.error("plan earning", data.reference, e));
+  if (applied) await recordPlanEarning(db, applied.uid, data.reference, pricePaidKobo(tx), `${applied.tier === "pro" ? "Pro" : "Business"} plan`).catch((e) => console.error("plan earning", data.reference, e));
   return true;
 }
 
-export async function markTierCancelled(planCode: string, email: string): Promise<void> {
+// subscription.disable / subscription.not_renew for a platform plan, badge or gold: the record Paystack's codes name, never every
+// record sharing the plan and the email (security audit NA-SEC-02).
+export async function markTierCancelled(ev: PaystackSubEvent): Promise<number> {
   const db = getAdminDb();
+  let n = 0;
   for (const col of ["tierSubscriptions", "badgeSubscriptions", "goldSubscriptions"]) {
-    const subs = await db.collection(col).where("planCode", "==", planCode).where("email", "==", email).get();
-    await Promise.all(subs.docs.map((d) => (d.data().status === "active" ? d.ref.update({ status: "cancelled" }) : null)));
+    const subs = await findSubscriptionDocs(db, col, "email", ev);
+    for (const d of subs) if (d.data().status === "active") { await d.ref.update({ status: "cancelled", ...codesOf(ev) }); n++; }
   }
+  return n;
+}
+
+// subscription.create: Paystack has made the subscription behind a plan payment. Its codes go on our record (found by the customer
+// code we kept at the first payment, or the email for an older record), so the cancellation later names exactly this one.
+export async function attachSubscriptionCodes(ev: PaystackSubEvent): Promise<number> {
+  if (!ev.subscriptionCode) return 0;
+  const db = getAdminDb();
+  const lookup = { planCode: ev.planCode, email: ev.email, customerCode: ev.customerCode }; // not by the new code: no record has it yet
+  let n = 0;
+  for (const [col, field] of [["subscriptions", "subscriberEmail"], ["tierSubscriptions", "email"], ["badgeSubscriptions", "email"], ["goldSubscriptions", "email"]] as const) {
+    const subs = await findSubscriptionDocs(db, col, field, lookup);
+    // One record per customer and plan; if the email alone finds more than one, the codes can't be given to any of them safely.
+    if (subs.length !== 1) { if (subs.length > 1) console.warn("[paystack] subscription.create matched more than one record", { col, planCode: ev.planCode }); continue; }
+    await subs[0].ref.update(codesOf(ev));
+    n++;
+  }
+  return n;
 }
 
 // Business/Enterprise include the badge, so a running ₦999 add-on would

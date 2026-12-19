@@ -83,6 +83,7 @@ test("money collections are never client-writable", async () => {
     ["goldSubscriptions/alice", { uid: "alice", status: "active" }],
     ["merchOrders/ref1", { uid: "alice", status: "delivered" }],
     ["tierCharges/x", {}],
+    ["webhookEvents/paystack_charge.success_1", { status: "done" }],
     ["boosts/new", { publisherUid: "alice", impressionsPurchased: 999999 }],
     ["gifts/new", { toUid: "alice", fromUid: "alice" }],
     ["pageViews/note_x_20260930", { count: 999999 }],
