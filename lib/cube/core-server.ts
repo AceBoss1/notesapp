@@ -3,7 +3,7 @@ import { badgeLevel, type UserProfile } from "../users";
 import { playbackOf } from "./format";
 import type { CubeChannel, CubeVideoDoc, CubeVideoView } from "./types";
 import type { CubeAiState } from "./ai";
-import { CubeError, channelTerms, searchTerms, viewerFlags, youngOwner, type CubeViewer } from "./rules";
+import { CubeError, channelTerms, premiereWaiting, searchTerms, viewerFlags, youngOwner, type CubeViewer } from "./rules";
 
 // Shared by lib/cube/*-server.ts (NotesCube; owner, 2 Dec 2026): the stored shapes, who is looking, channels made from the #NotesApp
 // profile, and the views the pages get. Every cube collection is server-only (firestore.rules), so these are the only readers.
@@ -26,10 +26,12 @@ export type CubeVideoStored = CubeVideoDoc & {
   // Captions, summary and chapters (lib/cube/ai-server.ts): where the work is (stage), which caption language, when the next step may
   // run (next) and how many tries; vecAt / vecStale: when the video's meaning was last read and whether its words changed since.
   ai?: CubeAiState; vecAt?: string; vecStale?: boolean;
+  // Premieres and scheduled lives (lib/cube/upcoming-server.ts): the hour-before and starting bells went out (once each per time).
+  hourBelled?: boolean; soonBelled?: boolean;
 };
 export type { CubeAiState } from "./ai";
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale", "hourBelled", "soonBelled"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 
@@ -142,6 +144,8 @@ export function toView(v: CubeVideoStored, channel: ChannelBits, viewerUid: stri
   if (v.aiOff) { delete out.summary; delete out.chapters; }
   // failedReason (why Stream or a check refused it) is extra to the contract's CubeVideoDoc: the studio shows it, nobody else gets it.
   if (!mine) { delete out.streamUid; if (out.status !== "ready") delete out.audioUrl; delete (out as { failedReason?: string }).failedReason; }
+  // A premiere waiting for its time doesn't play for anyone yet (the creator previews it in the studio), and a scheduled live has no file.
+  if (v.kind === "live" || premiereWaiting(v)) { delete out.playback; delete out.audioUrl; delete out.streamUid; delete out.chapters; delete out.summary; if (!v.thumbnail) delete out.thumbnail; }
   return out;
 }
 export const snapVideo = (d: FirebaseFirestore.DocumentSnapshot) => (d.exists ? ({ ...(d.data() as CubeVideoStored), id: d.id }) : null);
@@ -149,7 +153,10 @@ export const snapVideo = (d: FirebaseFirestore.DocumentSnapshot) => (d.exists ? 
 // The channel's public video count (the contract's CubeChannel.videos), counted rather than incremented so a visibility change, a
 // removal or a re-publish can never make it drift.
 export async function recountVideos(db: Firestore, uid: string): Promise<number> {
-  const n = (await db.collection("cubeVideos").where("channelUid", "==", uid).where("visibility", "==", "public").where("status", "==", "ready").count().get()).data().count;
+  const pub = db.collection("cubeVideos").where("channelUid", "==", uid).where("visibility", "==", "public").where("status", "==", "ready");
+  // Scheduled lives aren't videos (lib/cube/upcoming-server.ts), so they don't count.
+  const [all, lives] = await Promise.all([pub.count().get(), pub.where("kind", "==", "live").count().get().catch(() => null)]);
+  const n = Math.max(0, all.data().count - (lives?.data().count ?? 0));
   await db.doc(`cubeChannels/${uid}`).set({ videos: n }, { merge: true });
   return n;
 }

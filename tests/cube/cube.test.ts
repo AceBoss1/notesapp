@@ -8,7 +8,7 @@ import {
   viewKey, viewerFlags, youngOwner, CUBE_UPLOAD_MAX_BYTES, type CubeViewer, type SeeInput,
 } from "../../lib/cube/rules";
 import { audioProblem, coverProblem, isAudioFile, playbackOf, uploadProblem as uploadProblemA } from "../../lib/cube/format";
-import { sniffAudio } from "../../lib/cube/rules";
+import { sniffAudio, cleanStartsAt, comingUp, liveStateOf, premiereWaiting, scheduledVisibility } from "../../lib/cube/rules";
 import { CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX } from "../../lib/cube/types";
 
 const throws = (f: () => unknown, re: RegExp) => assert.throws(f, (e: Error) => e instanceof CubeError && re.test(e.message));
@@ -196,6 +196,43 @@ assert.equal(channelScore({ name: "Chef Tolu", username: "tolu" }, ["ada"]), 0);
   assert.deepEqual(playbackOf({ status: "ready", kind: "audio", audioUrl: "https://cdn.test/a.mp3", thumbnail: "https://cdn.test/c.jpg" }), { playback: { audio: "https://cdn.test/a.mp3", poster: "https://cdn.test/c.jpg" } });
   assert.deepEqual(playbackOf({ status: "uploading", kind: "audio", thumbnail: "https://cdn.test/c.jpg" }), {}, "nothing plays until checked");
   assert.equal(playbackOf({ status: "ready", streamUid: "s1" }).playback?.iframe, "https://iframe.videodelivery.net/s1");
+}
+
+// ── Premieres and scheduled lives (Adams, 19 Dec 2026: "schedule a live with a cover image and link is generated"; "schedule a video drop
+// date like a premiere") ──
+{
+  const t0 = new Date("2026-12-19T12:00:00Z");
+  const at = (min: number) => new Date(t0.getTime() + min * 60_000).toISOString();
+  const pub = { visibility: "public" as const, status: "ready" as const, publishedAt: at(-60) };
+  // A premiere waiting is not in any list; at its time it is.
+  assert.equal(premiereWaiting({ startsAt: at(30) }, t0), true);
+  assert.equal(premiereWaiting({ startsAt: at(-1) }, t0), false);
+  assert.equal(premiereWaiting({}, t0), false);
+  assert.equal(listable({ ...pub, publishedAt: at(30), startsAt: at(30) }, null, t0), false, "a premiere waits out of the lists");
+  assert.equal(listable({ ...pub, publishedAt: at(-5), startsAt: at(-5) }, null, t0), true, "and joins them at its time");
+  assert.equal(listable({ ...pub, kind: "live", startsAt: at(30) }, null, t0), false, "a scheduled live is never a video in the lists");
+  // Who may see its page is the usual rule: a waiting premiere and a scheduled live are published.
+  assert.equal(canSee({ video: { ...pub, publishedAt: at(30), channelUid: "alice" }, viewer: null, ownerYoung: false, mutual: false, blocked: false }), true);
+  // A live: upcoming, live, ended, missed.
+  assert.equal(liveStateOf({ startsAt: at(30) }, null, t0), "upcoming");
+  assert.equal(liveStateOf({ startsAt: at(-30) }, null, t0), "upcoming", "the host may be a little late");
+  assert.equal(liveStateOf({ startsAt: at(-7 * 60) }, null, t0), "missed");
+  assert.equal(liveStateOf({ startsAt: at(-10), liveRoomId: "r1" }, "live", t0), "live");
+  assert.equal(liveStateOf({ startsAt: at(-10), liveRoomId: "r1" }, "ended", t0), "ended");
+  assert.equal(comingUp({ kind: "live", startsAt: at(-10) }, t0), true);
+  assert.equal(comingUp({ kind: "live", startsAt: at(-10), liveRoomId: "r1" }, t0), false);
+  assert.equal(comingUp({ startsAt: at(10) }, t0), true);
+  assert.equal(comingUp({ startsAt: at(-10) }, t0), false);
+  // The time: 15 minutes to 180 days ahead, to the minute.
+  assert.equal(cleanStartsAt(at(60) , t0), at(60));
+  assert.equal(cleanStartsAt("2026-12-19T13:00:42.123Z", t0), "2026-12-19T13:00:00.000Z");
+  throws(() => cleanStartsAt(at(5), t0), /15 minutes/);
+  throws(() => cleanStartsAt(at(181 * 24 * 60), t0), /180 days/);
+  throws(() => cleanStartsAt("soon", t0), /date and time/);
+  throws(() => cleanStartsAt(undefined, t0), /date and time/);
+  assert.equal(scheduledVisibility(undefined), "public");
+  assert.equal(scheduledVisibility("unlisted"), "unlisted");
+  throws(() => scheduledVisibility("private"), /public or unlisted/);
 }
 
 console.log("CUBE OK");

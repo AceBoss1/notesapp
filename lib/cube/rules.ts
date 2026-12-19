@@ -2,8 +2,8 @@
 // details may be, who sees a video, how the feeds rank, how search scores, who may comment, and which views count. No Firestore, no
 // Stream: lib/cube/*-server.ts does the reading and writing and asks these. Tested by tests/cube/cube.test.ts (npm run test:cube).
 import {
-  CUBE_CATEGORIES, CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX,
-  type CubeCategory, type CubeVideoDoc, type CubeVisibility,
+  CUBE_AHEAD_MAX_DAYS, CUBE_AHEAD_MIN_MS, CUBE_CATEGORIES, CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_LIVE_MISSED_MS, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX,
+  type CubeCategory, type CubeLiveState, type CubeVideoDoc, type CubeVisibility,
 } from "./types";
 import { gbText, hoursText } from "./format";
 
@@ -186,9 +186,37 @@ export function canSee(o: SeeInput): boolean {
 }
 // The feeds, search, a channel's list, Up next and Subscriptions: public videos only (unlisted is "anyone with the link"), never a
 // young owner's, never 18+ for guests, kids or teens. Blocks and suspended owners are checked per page by the server.
-export function listable(v: Pick<CubeVideoDoc, "visibility" | "status" | "publishedAt" | "ageRestricted"> & { young?: boolean }, viewer: Pick<CubeViewer, "teen" | "kid"> | null): boolean {
-  if (!isPublished(v) || v.visibility !== "public" || v.young === true) return false;
+// A premiere still waiting and a scheduled live are never in these lists: they have their own "Coming up" rows (lib/cube/upcoming-server.ts).
+export function listable(v: Pick<CubeVideoDoc, "visibility" | "status" | "publishedAt" | "ageRestricted" | "kind" | "startsAt"> & { young?: boolean }, viewer: Pick<CubeViewer, "teen" | "kid"> | null, now: Date = new Date()): boolean {
+  if (!isPublished(v) || v.visibility !== "public" || v.young === true || v.kind === "live" || premiereWaiting(v, now)) return false;
   return !(v.ageRestricted && (!viewer || viewer.teen || viewer.kid));
+}
+
+// ── Premieres and scheduled lives (Adams, 19 Dec 2026) ─────────────────────────────────────────────────────────────────────────
+// A premiere waits until its time: its page, likes, comments and Remind me work, but it doesn't play and isn't in the lists yet.
+export const premiereWaiting = (v: Pick<CubeVideoDoc, "kind" | "startsAt">, now: Date = new Date()) =>
+  v.kind !== "live" && !!v.startsAt && Date.parse(v.startsAt) > now.getTime();
+// Where a scheduled live is: live (its room is on), ended (its room ended), missed (never started, long after its time) or upcoming.
+export function liveStateOf(v: Pick<CubeVideoDoc, "startsAt" | "liveRoomId">, roomStatus: "live" | "ended" | null, now: Date = new Date()): CubeLiveState {
+  if (v.liveRoomId) return roomStatus === "live" ? "live" : "ended";
+  return v.startsAt && now.getTime() - Date.parse(v.startsAt) > CUBE_LIVE_MISSED_MS ? "missed" : "upcoming";
+}
+// Still coming up, for the Coming up rows and Remind me: a premiere waiting, or a scheduled live not yet started and not missed.
+export const comingUp = (v: Pick<CubeVideoDoc, "kind" | "startsAt" | "liveRoomId">, now: Date = new Date()) =>
+  v.kind === "live" ? !v.liveRoomId && liveStateOf(v, null, now) === "upcoming" : premiereWaiting(v, now);
+// The time a creator picks, as an ISO time: at least CUBE_AHEAD_MIN_MS ahead (reminders run every 15 minutes), at most CUBE_AHEAD_MAX_DAYS.
+export function cleanStartsAt(v: unknown, now: Date = new Date()): string {
+  const t = typeof v === "string" && v.length <= 40 ? Date.parse(v) : NaN;
+  if (!Number.isFinite(t)) throw new CubeError(400, "Pick a date and time.");
+  if (t < now.getTime() + CUBE_AHEAD_MIN_MS - 60_000) throw new CubeError(400, "Pick a time at least 15 minutes from now.");
+  if (t > now.getTime() + CUBE_AHEAD_MAX_DAYS * 86_400_000) throw new CubeError(400, `Pick a time within the next ${CUBE_AHEAD_MAX_DAYS} days.`);
+  return new Date(Math.floor(t / 60_000) * 60_000).toISOString();
+}
+// A scheduled item is for people to find before it starts, so it is public or unlisted, never private.
+export function scheduledVisibility(v: unknown): "public" | "unlisted" {
+  if (v === undefined || v === null || v === "public") return "public";
+  if (v === "unlisted") return "unlisted";
+  throw new CubeError(400, "A premiere or scheduled live is public or unlisted, so people can find it before it starts.");
 }
 
 // ── What members may do ────────────────────────────────────────────────────────────────────────────────────────────────────────
