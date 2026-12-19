@@ -45,6 +45,8 @@ jobs:
         with: { name: sunflower, path: out/ }
 
   claude:
+    # A commit whose message has [sunflower only] skips the Claude side.
+    if: ${{ !contains(github.event.head_commit.message, '[sunflower only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
