@@ -102,7 +102,8 @@ def run_sunflower(rows, url, model):
 
 def run_claude(rows, model):
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip().strip('"').strip("'").strip()
-    print(f"Claude key: {len(key)} characters, starts like an Anthropic key: {key.startswith('sk-ant-')}", flush=True)
+    print(f"Claude key: {len(key)} characters, starts like an Anthropic key: {key.startswith('sk-ant-')}, "
+          f"kind: {next((k for p, k in [('sk-ant-api', 'API key'), ('sk-ant-admin', 'Admin key (cannot call models)'), ('sk-ant-oat', 'Claude subscription sign-in token, not an API key')] if key.startswith(p)), 'other')}", flush=True)
     if not key:
         sys.exit("ANTHROPIC_API_KEY is not set: the Claude side was skipped.")
     groups = {}
