@@ -592,7 +592,8 @@ export async function issuePass(db: Firestore, uid: string, kind: unknown, body:
       next.jobTitle, next.workplace, next.industry,
       ...((next.experience as { title?: string; org?: string }[]) ?? []).map((e) => `${e?.title ?? ""} ${e?.org ?? ""}`.trim()),
     ].filter(Boolean).join("\n");
-    gate = { uid, kind, label: next.displayName || String(u.username ?? ""), text: textChanged ? [next.displayName, next.bio, extraText].filter(Boolean).join("\n\n") : "", pictures: next.avatar && next.avatar !== String(u.avatar ?? "") ? [next.avatar] : [] };
+    gate = { uid, kind, label: next.displayName || String(u.username ?? ""), text: textChanged ? [next.displayName, next.bio, extraText].filter(Boolean).join("\n\n") : "", pictures: next.avatar && next.avatar !== String(u.avatar ?? "") && !next.avatar.startsWith("/") ? [next.avatar] : [] };
+    // (A path on this site, such as the default picture a new profile starts with, is one of our own files and needs no check.)
   } else throw new ContentAdminError(400, "Which kind of post?");
   const r = await gateContent(db, gate);
   if (r.status === "off") return { passId: null, status: "off" };
