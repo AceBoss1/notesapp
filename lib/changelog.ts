@@ -11,11 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.265.2",
+    version: "v0.266.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
+    ],
+  },
+  {
+    version: "v0.266.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Reply on every message in Admin → Leads, as the #NotesApp team or as yourself. Before you write, it says how your answer will reach them." },
+      { kind: "added", text: "For our team: a reply as the team goes to the member's Messages from @na-notesapp, and their answer comes to the #NotesApp inbox. A reply as yourself goes from your own account, so the chat is in your Messages too." },
+      { kind: "added", text: "For our team: someone without a #NotesApp account gets the reply by email, and so does a member Messages can't reach from you, such as an under-18 member who doesn't follow you. Every answer stays on the lead, with who sent it and how." },
+      { kind: "changed", text: "For our team: in the #Nana-HR inbox, a reply sent as yourself now also goes to your Messages chat with the applicant. If Messages can't take it, it stays on their application and says why." },
     ],
   },
   {
