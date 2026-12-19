@@ -133,7 +133,8 @@ npm run test:rules                 # Firestore rules (needs Java; starts the emu
 npm run test:life                  # Notes Life economy
 npm run test:messages              # message edits
 npm run test:mentions              # @mention bells
-npm run test:digest                # weekly digest
+npm run test:digest                # monthly digest (emulator)
+npm run test:digest-month          # monthly digest: schedule and sections (no emulator)
 npm run test:authors               # journal author backfill
 npm run test:shared                # shared rate limits and cache
 npm run test:topics                # topics, hashtags and the topic backfill

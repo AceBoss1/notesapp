@@ -1625,7 +1625,7 @@ All of these are on the team hub board with departments and dates (`lib/team-see
 | Demo data | `scripts/seed-demo.ts` (emulators only; `NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST`, `NEXT_PUBLIC_AUTH_EMULATOR_HOST`), see `docs/STAGING.md` |
 | Courses | `docs/COURSES.md`; free courses (v0.42.0): `lib/courses.ts` (shapes, limits, YouTube ids, `ACADEMY_LIVE`), `lib/courses-server.ts` (every write), `lib/courses-client.ts`, `app/api/academy/*`, `app/api/public/academy`, `components/academy/*`, pages `/academy`, `/academy/teach`, `/academy/[slug]`, `/academy/[slug]/[lessonId]`; tests `npm run test:courses`, `test:courses-server`; paid courses build on view-only lessons (`components/LessonsEditor.tsx`, `lib/stream.ts`, `lib/private-files.ts`); the Enterprise Courses and Academy API prices are `coursePackages` in `lib/pricing.ts` (Admin → Pricing) |
 | Paid add-ons | The team hub, company finance tools, the investor data room and LinkedIn advertising: in internal testing, then paid add-ons for Business and Enterprise. Said the same way on `/pricing`, `/roadmap`, `/teams`, `/advertise`, `/organisations` and the help article `paid-add-ons` (`lib/kb-articles.ts`) |
-| Weekly digest | template `lib/digest.ts`, sending `lib/digest-server.ts`, cron job `weeklyDigest`, `app/api/digest/unsubscribe`, `app/api/account/email-prefs`, `app/api/admin/digest`, `app/(main)/admin/digest`, `components/EmailSettings.tsx` |
+| Monthly digest (weekly until 18 Dec 2026) | template `lib/digest.ts`, sending `lib/digest-server.ts`, cron job `monthlyDigest`, `app/api/digest/unsubscribe`, `app/api/account/email-prefs`, `app/api/admin/digest`, `app/(main)/admin/digest`, `components/EmailSettings.tsx` |
 | Partner API | `app/api/v1/*` behind `v1()` in `lib/api-v1.ts` (key, API access, plan, rate limit), keys `lib/api-keys.ts`, docs `lib/api-docs.ts` (the /docs page), webhooks `lib/webhooks.ts`; image uploads `app/api/v1/uploads` (presigned R2, `api/<uid>/`, v0.125.0) |
 | Hotel kit | `lib/hotel.ts` (rules), `lib/hotel-server.ts`, `lib/hotel-pay-server.ts` (money), `lib/hotel-pos-server.ts` (Moniepoint, WhatsApp), `lib/hotel-nana-server.ts`, `components/hotel/*`, `/api/hotel`, `/api/public/hotel`, pages `/profile/hotel`, `/till`, `/hotel/<code>`, `/hotels`, the site's `/hotel`; `docs/HOTEL_KIT.md` |
 | Money | Paystack `app/api/paystack/*`, `lib/payments.ts`; wallet `lib/wallet*.ts`; Paylony (in progress) `lib/paylony.ts`; team ledger in the admin area |
@@ -1653,7 +1653,8 @@ npm run test:rules             # Firestore rules, 54 tests (needs Java)
 npm run test:life              # Notes Life economy; prints "ALL OK"
 npm run test:messages          # message edit/delete rules
 npm run test:mentions          # @mention bells; prints "ALL OK"
-npm run test:digest            # weekly digest; prints "ALL OK"
+npm run test:digest            # monthly digest (emulator); prints "ALL OK"
+npm run test:digest-month      # monthly digest's schedule, place across months and new sections (no emulator)
 npm run test:preview           # link-preview safety (no emulator; listens on port 80)
 npm run test:authors           # journal author backfill
 npm run test:shared            # shared rate limits and cache (a stand-in Upstash)

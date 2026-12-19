@@ -140,6 +140,7 @@ export async function autoReleasePayouts(opts: { transfer?: typeof initiateTrans
         // Gift money (gift earnings, and gifts to a community): a bell only, never an email (owner, 7 Nov 2026: "no gift email, to any party").
         if (!to || l.kind === "gift_payout" || l.kind === "giving") await notifyBell(bell);
         else await sendEmail({
+          priority: true, // money on its way to the member
           to,
           subject: what.subject,
           text: `Your earnings of ${formatNaira(l.netKobo)} ${what.for} are being paid to your bank account now. Transfers usually arrive within minutes.\nReference: ${l.reference}\n\n#NotesApp`,

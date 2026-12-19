@@ -35,7 +35,7 @@ const people = [{ uid: "u_boss", name: "Boss", email: "" }, { uid: "u_ada", name
 
   // Deadline reminders: one per person.
   const sent: string[] = [];
-  const deps: DigestDeps = { bell: async (uid) => { sent.push(uid); }, email: async () => {}, emailOf: async () => null, people: async () => people };
+  const deps: DigestDeps = { bell: async (uid) => { sent.push(uid); }, people: async () => people }; // bells only: no team hub emails
   await db.doc(`teamItems/${id}`).update({ due: "2026-10-18", remindedDays: [] });
   assert.equal(await sendWorkReminders(db, new Date("2026-10-17T09:00:00Z"), deps), 3);
   assert.deepEqual(sent.sort(), ["u_ada", "u_chi", "u_tunde"]);

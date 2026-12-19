@@ -34,8 +34,12 @@ const nextConfig = {
   },
   // Short addresses for promo codes (lib/promos.ts): the code typed after any of our addresses, including the Arcade's
   // (arcade.notesapp.name.ng/DAVIDO-at-34, as on the poster), opens the offer page.
+  // The digest's help article moved when the digest went monthly (18 Dec 2026): links in old emails and posts still land on it.
   async redirects() {
-    return ["/DAVIDO-at-34", "/davido-at-34", "/DAVIDO-AT-34", "/davido", "/Davido", "/DAVIDO"].map((source) => ({ source, destination: "/offers/DAVIDO-at-34", permanent: false }));
+    return [
+      ...["/DAVIDO-at-34", "/davido-at-34", "/DAVIDO-AT-34", "/davido", "/Davido", "/DAVIDO"].map((source) => ({ source, destination: "/offers/DAVIDO-at-34", permanent: false })),
+      { source: "/help/weekly-digest", destination: "/help/monthly-digest", permanent: true },
+    ];
   },
   // Google sign-in's helper pages, served on our own addresses (NEXT_PUBLIC_FIREBASE_AUTH_ON_SITE, lib/firebase.ts).
   async rewrites() {

@@ -2,7 +2,7 @@ import { getAdminDb } from "./firebase-admin";
 import { ttlCacheBy } from "./ttl-cache";
 
 // Server-only. The pageViews day buckets (pageViews/{kind}_{id}_{day}: kind, id, day, count) of the last `days` days, read once and shared
-// for 10 minutes by everything that ranks by recent visits: Trending, discovery shelves, Notes Market, the weekly digest and trending
+// for 10 minutes by everything that ranks by recent visits: Trending, discovery shelves, Notes Market, the monthly digest and trending
 // replays. Each of those used to read the whole window on its own (Query insights, 9 Nov 2026: 150 reads of ~207 buckets a day, about
 // 31,000 document reads, most of the project's daily reads). Up to 10 minutes stale, which ranking doesn't notice.
 export type ViewBucket = { kind: string; id: string; day: string; count: number };
