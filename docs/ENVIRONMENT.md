@@ -75,7 +75,8 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `PAYLONY_WEBHOOK_KEY` | **yes** | Paylony webhook key. |
 | `PAYLONY_ENCRYPTION_KEY` | **yes** | Paylony encryption key. |
 | `PAYLONY_CARDTAP_TERMINAL_ID` | no | Our CardTap terminal ID (Paylony dashboard): wallet top-ups with CardTap are offered only when this and PAYLONY_SECRET_KEY are set. |
-| `AUTO_PAYOUTS` | no | off pauses automatic payout release. |
+| `AUTO_PAYOUTS` | no | on lets the hourly job send payouts that are due by itself. Unset or anything else pauses it (since v0.262.2; it used to run unless set to off): they then wait for someone to release them in Admin → Payments. |
+| `AUTO_PAYOUTS_RUN_CAP_NAIRA` | no | The most, in naira, one automatic payout run may send (for example 2000000). The run stops before going over it and emails Support; the rest wait for the next run or Admin → Payments. Unset: no limit. |
 | `ACCOUNT_DATA_KEY` | **yes** | Encrypts stored bank details, Granola and social tokens, connected AI keys and My Cycle (and signs its unlock cookie): base64 of 32 random bytes, made once. Without it My Cycle stays off. |
 
 ## Hotel kit

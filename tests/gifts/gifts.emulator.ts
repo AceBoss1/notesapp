@@ -14,6 +14,7 @@ import { payFromWallet } from "../../lib/wallet-server";
 import { commissionRateFor } from "../../lib/tiers";
 import { GIFT_SETTINGS, dailyId, giftUplift, lagosDayOf, lagosWeekOf, upliftedRate, weekBefore, withdrawRoute } from "../../lib/gift-catalogue";
 
+process.env.AUTO_PAYOUTS = "on"; // automatic payouts run only when switched on (lib/payouts.ts)
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 const user = (uid: string, extra = {}) => Promise.all([

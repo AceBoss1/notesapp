@@ -21,6 +21,7 @@ import { slotLockId } from "../../lib/paystack";
 import { sessionStart, weekdayOf } from "../../lib/booking-time";
 import type { PpmSessionDoc } from "../../lib/ppm";
 
+process.env.AUTO_PAYOUTS = "on"; // automatic payouts run only when switched on (lib/payouts.ts)
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 const deps = { push: async () => 1, bell: async () => {} } as unknown as CallDeps;
