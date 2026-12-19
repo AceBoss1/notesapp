@@ -6,6 +6,7 @@ import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
+import { ComingUpRow } from "./CubeUpcoming";
 import { CardSkeletonGrid, ChannelRow, CubeEmpty, CubeError, CubeSignIn, RowSkeletons, VideoCard, VideoRow } from "./ui";
 
 // NotesCube's list pages (owner, 2 Dec 2026): Search, Subscriptions and the Library (History, Liked videos, Watch later). Each one loads
@@ -117,6 +118,7 @@ export function CubeSubscriptions() {
               </Link>
             ))}
           </div>
+          <div className="mt-5"><ComingUpRow query="subs=1" signedIn={!!user} /></div>
           <h2 className="mb-4 mt-5 text-[16px] font-semibold text-white">Latest</h2>
           {data.videos.length === 0 ? <p className="text-[14px] text-[#8f8f8f]">No new videos from your channels yet.</p> : <div className="cube-grid">{data.videos.map((v) => <VideoCard key={v.id} v={v} now={now} />)}</div>}
         </>
