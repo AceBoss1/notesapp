@@ -57,6 +57,13 @@ import { isGroupId, type GroupInfo } from "@/lib/messages-rules";
 import { usePresence } from "@/lib/presence-client";
 import { isThreadRoute } from "@/lib/chrome";
 import { asWebp } from "@/lib/upload";
+import ContactInfo from "./ContactInfo";
+import { ChatLockGate, CodeEntry, LockSheet, NewCode } from "./ChatLockPad";
+import { useChatLock } from "@/lib/chat-lock-client";
+import { useChatTranslate } from "@/lib/chat-translate-client";
+import { differs, keptTranslation, textHash, toTranslate, wordsOf } from "@/lib/chat-translate";
+import { TRANSLATE_LANGS, TRANSLATE_LANGUAGES } from "@/lib/translate";
+import { lastLang, rememberLang } from "@/lib/translate-client";
 
 const FORWARD_MANY = 10; // messages forwarded together from a selection
 
@@ -147,6 +154,13 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const [translatingId, setTranslatingId] = useState<string | null>(null); // choosing a language for this message
   const [translations, setTranslations] = useState<Record<string, { label: string; text?: string; error?: string }>>({});
   const [summary, setSummary] = useState<{ context: string; count: number } | null>(null);
+  const [contactOpen, setContactOpen] = useState(false); // the contact info panel (one-to-one chats; components/messages/ContactInfo.tsx)
+  const [lockStep, setLockStep] = useState<null | "new" | "code-to-lock" | "code-to-unlock">(null); // locking a group chat from ⋮
+  const [pickLang, setPickLang] = useState(false); // choosing the language for Translate messages (a group, from ⋮)
+  const [showOriginal, setShowOriginal] = useState<string[]>([]); // Translate messages: the ones shown as written
+  const [autoTexts, setAutoTexts] = useState<Record<string, string>>({}); // lang:message:fingerprint → translation (until the kept one arrives)
+  const [autoError, setAutoError] = useState("");
+  const asked = useRef(new Set<string>());
   const openedMark = useRef<string | null>(null); // where you had read up to when you opened the chat (for "N new · Summarise")
   const openedAt = useRef("");
   const [pinned, setPinned] = useState<{ id: string; by: string; at: string }[]>([]);
@@ -158,17 +172,23 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const isGroup = !!group || (!!cid && isGroupId(cid)); // known from the id, so a message sent before the details arrive still goes to the group
   const groupLive = useLiveGroupCalls().find((c) => c.cid === cid && present(c).length > 0) ?? null; // a group call someone is in, in this group, now
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  // Chat lock (lib/chat-lock.ts): a locked chat stays shut on this device, loading nothing, until the secret code is typed.
+  const lock = useChatLock(user?.uid);
+  const isLockedChat = lock.locked(cid);
+  const shut = isLockedChat && !lock.isOpen;
+  // Translate messages (lib/chat-translate.ts), switched on per chat on this device.
+  const autoTr = useChatTranslate(user?.uid, cid);
   useEffect(() => { if (user) api<{ maxBytes: number; maxCount: number; maxVoiceSeconds: number }>("/api/messages/attachments").then(setAllowed).catch(() => {}); }, [user]);
 
   // Who it's with, and whether you've blocked them (this also marks the conversation read).
   const loadMeta = useCallback(() => {
-    if (!user || !cid) return;
+    if (!user || !cid || shut) return;
     api<{ kind: "direct" | "group"; with?: Who; blockedByMe?: boolean; muted?: boolean; group?: GroupInfo; members?: GroupMember[]; banned?: GroupMember[] }>(`/api/messages/${cid}`).then((r) => {
       setMuted(r.muted === true);
       if (r.kind === "group" && r.group) { setGroup({ ...r.group, members: r.members ?? [] }); setBanned(r.banned ?? []); return; }
       if (r.with) { setWho(r.with); setBlockedByMe(r.blockedByMe === true); }
     }).catch((e) => setError(e.message));
-  }, [user, cid]);
+  }, [user, cid, shut]);
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
   // Names, pictures and badges for both people (the badge shows beside the name, as everywhere else).
@@ -204,7 +224,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
 
   // The messages themselves, live: they appear as they arrive. Only the two people in a conversation can read it (firestore.rules).
   useEffect(() => {
-    if (!user || !cid) return;
+    if (!user || !cid || shut) return;
     const uid = user.uid;
     return onSnapshot(
       query(collection(db, `conversations/${cid}/messages`), orderBy("createdAt", "desc"), limit(100)),
@@ -212,7 +232,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const rows: ThreadMessage[] = snap.docs.reverse().map((d) => {
           const m = d.data();
           // A reply to a moment says whether the moment has expired; the moment itself is never in the message.
-          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}) };
+          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}), ...(m.nanaText ? { nanaText: m.nanaText } : {}) };
         });
         setMessages(rows);
         // Something new from them while this is open: it's read.
@@ -220,10 +240,10 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       },
       (e) => setError(e.message)
     );
-  }, [user, cid]);
+  }, [user, cid, shut]);
   // Pinned messages (on the conversation, the same for everyone in it) and who is typing (conversations/{cid}/typing/{uid}).
   useEffect(() => {
-    if (!user || !cid) return;
+    if (!user || !cid || shut) return;
     const uid = user.uid;
     const a = onSnapshot(doc(db, "conversations", cid), (d) => {
       setPinned((d.data()?.pinned as { id: string; by: string; at: string }[] | undefined) ?? []);
@@ -236,7 +256,34 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     const b = onSnapshot(collection(db, `conversations/${cid}/typing`), (snap) => setTyping(Object.fromEntries(snap.docs.filter((d) => d.id !== uid).map((d) => [d.id, Number(d.data().at) || 0]))), () => {});
     const t = setInterval(() => setTick((n) => n + 1), 2000); // "typing…" fades by itself
     return () => { a(); b(); k(); h(); clearInterval(t); openedMark.current = null; if (lastTyped.current) deleteDoc(doc(db, `conversations/${cid}/typing/${uid}`)).catch(() => {}); };
-  }, [user, cid]);
+  }, [user, cid, shut]);
+  // Using a locked chat keeps it open (it locks again 10 minutes after the last use, or when the tab closes).
+  useEffect(() => { if (isLockedChat && lock.isOpen) lock.touch(); }, [isLockedChat, lock, all.length, text]);
+  // Translate messages: the other person's recent messages, asked for in one go; each translation is then kept on its message.
+  useEffect(() => {
+    const lang = autoTr.lang;
+    if (!lang || !user || !cid || shut) return;
+    const ids = toTranslate(messages, user.uid, lang, asked.current);
+    if (!ids.length) return;
+    const t = setTimeout(() => {
+      const prints = Object.fromEntries(ids.map((id) => { const m = messages.find((x) => x.id === id); return [id, m ? textHash(wordsOf(m)) : ""]; }));
+      ids.forEach((id) => asked.current.add(`${lang}:${id}`));
+      setAutoError("");
+      api<{ texts: Record<string, string> }>(`/api/messages/${cid}/translate`, { body: { messageIds: ids, to: lang } })
+        .then((r) => setAutoTexts((a) => ({ ...a, ...Object.fromEntries(Object.entries(r.texts).map(([id, v]) => [`${lang}:${id}:${prints[id] ?? ""}`, v])) })))
+        .catch((e) => setAutoError(e instanceof Error ? e.message : "Nana couldn't translate this chat just now."));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [autoTr.lang, messages, user, cid, shut, autoError]);
+  // The words to show in place of a message's own when Translate messages is on (null: show it as written).
+  const autoTextOf = (m: ThreadMessage): string | null => {
+    const lang = autoTr.lang;
+    if (!lang || m.from === user?.uid) return null;
+    const w = wordsOf(m);
+    if (!w) return null;
+    const t = keptTranslation(m, lang) ?? autoTexts[`${lang}:${m.id}:${textHash(w)}`] ?? null;
+    return t && differs(t, w) ? t : null;
+  };
   // Telling the others you're typing: at most every 3 seconds while you type; cleared when you send.
   function typed(v: string) {
     setText(v);
@@ -461,6 +508,13 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't update the block."); }
   }
 
+  // Chat lock from a group's ⋮ (a one-to-one chat has it in Contact info): the code first, then the lock.
+  function toggleLock() {
+    if (!cid) return;
+    if (isLockedChat) { if (lock.isOpen) { lock.lockChat(cid, false); flash("Chat unlocked"); } else setLockStep("code-to-unlock"); return; }
+    if (!lock.hasCode) setLockStep("new"); else if (lock.isOpen) { lock.lockChat(cid, true); flash("Chat locked on this device"); } else setLockStep("code-to-lock");
+  }
+
   async function toggleMute() {
     if (!cid) return;
     try { await api(`/api/messages/${cid}`, { body: { action: "mute", muted: !muted } }); setMuted(!muted); }
@@ -485,6 +539,12 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   // site's bars, just fills the page. On desktop it is a card beside the list, as tall as the window allows, scrolling inside.
   const frame = embedded ? "card" : `${isThreadRoute(pathname) ? "h-[100dvh]" : "min-h-[calc(100dvh-9rem)]"} bg-paper lg:h-[calc(100dvh-7.5rem)] lg:min-h-0 lg:rounded-xl2 lg:border lg:border-rule lg:bg-card`;
   const back = embedded ? undefined : "/messages";
+  if (shut && user) return (
+    <div className={`relative flex flex-col ${frame}`}>
+      <p className="shrink-0 border-b border-rule bg-card px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] font-ui text-sm text-slate lg:rounded-t-xl2 lg:px-7 lg:pt-5"><Link href="/messages" className="font-semibold text-crimson hover:underline">← Messages</Link> · Locked chat</p>
+      <ChatLockGate lock={lock} user={user} />
+    </div>
+  );
   const limits = allowed ? `${allowed.maxCount} file${allowed.maxCount === 1 ? "" : "s"}, ${formatBytes(allowed.maxBytes)} each` : "";
   // What the full-screen viewer and Media, links and docs can do here.
   const chatMedia: ChatMedia | null = user && cid ? {
@@ -532,15 +592,17 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
             { label: group.adminUids.includes(user?.uid ?? "") && group.scope !== "team" ? "Group settings" : "", icon: "⚙️", onClick: () => setShowMembers(true), hidden: !(group.adminUids.includes(user?.uid ?? "") && group.scope !== "team") },
             { label: "Create group", icon: "➕", href: "/messages/new-group", divider: true },
             { label: muted ? "Unmute notifications" : "Mute notifications", icon: muted ? "🔔" : "🔕", onClick: toggleMute },
+            { label: isLockedChat ? "Unlock chat" : "Lock chat", icon: "🔐", onClick: () => toggleLock(), hidden: !lock.allowed || !cid },
+            { label: autoTr.lang ? `Stop translating (${TRANSLATE_LANGUAGES[autoTr.lang]})` : "Translate messages", icon: "🌐", onClick: () => (autoTr.lang ? autoTr.set(null) : setPickLang(true)), hidden: !cid },
             { label: "Leave group", icon: "↪", danger: true, hidden: group.scope === "team", onClick: () => { if (confirm("Leave this group? You won't see its messages any more.")) api(`/api/messages/groups/${cid}`, { body: { action: "leave" } }).then(() => { window.location.href = "/messages"; }).catch((e) => setError(e.message)); } },
           ]}
         />
       ) : who ? (
         <ThreadHeader
           back={back}
-          avatar={<Link href={`/u/${who.username}`} className="shrink-0"><Avatar src={who.avatar} alt={who.displayName} size={48} square={!!people[who.uid]?.isOrg} /></Link>}
-          title={<><Link href={`/u/${who.username}`} className="truncate hover:underline">{people[who.uid]?.name || who.displayName}</Link><NameBadgeIcons username={who.username} size={16} badges={people[who.uid] ? { level: people[who.uid]!.level, goldKind: people[who.uid]!.goldKind, team: !!people[who.uid]!.team } : undefined} /></>}
-          subtitle={<HandleLine username={who.username} status={presence.statuses[who.uid]} />}
+          avatar={<button type="button" onClick={() => setContactOpen(true)} aria-label={`Contact info for ${people[who.uid]?.name || who.displayName}`} className="shrink-0 rounded-full"><Avatar src={who.avatar} alt={who.displayName} size={48} square={!!people[who.uid]?.isOrg} /></button>}
+          title={<><button type="button" onClick={() => setContactOpen(true)} className="truncate text-left hover:underline">{people[who.uid]?.name || who.displayName}</button><NameBadgeIcons username={who.username} size={16} badges={people[who.uid] ? { level: people[who.uid]!.level, goldKind: people[who.uid]!.goldKind, team: !!people[who.uid]!.team } : undefined} /></>}
+          subtitle={<button type="button" onClick={() => setContactOpen(true)} className="block w-full min-w-0 text-left"><HandleLine username={who.username} status={presence.statuses[who.uid]} /></button>}
           actions={CALLS_LIVE && !blockedByMe && !official ? (
             <span className="flex shrink-0 items-center gap-0.5 lg:gap-3">
               <button type="button" onClick={() => placeCall({ toUid: who.uid, kind: "audio", name: people[who.uid]?.name || who.displayName, avatar: who.avatar })} aria-label={`Voice call ${who.displayName}`} title="Voice call (free)" className={HEADER_BUTTON}>
@@ -551,19 +613,15 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
               </button>
             </span>
           ) : undefined}
+          // Profile, moments, media, mute, chat lock, Translate messages, groups, Block and Report are in Contact info.
           items={[
+            { label: "Contact info", icon: "ⓘ", onClick: () => setContactOpen(true), hidden: !cid },
             { label: "Search in this chat", icon: "🔍", onClick: () => setSearchOpen(true) },
             { label: "Schedule a call", icon: "📅", onClick: () => setScheduling({}), hidden: !mayScheduleCall },
-            { label: "Media, links and docs", icon: "▦", onClick: () => setLibrary(true), hidden: !cid },
             { label: "Summarise with Nana", icon: "✨", onClick: () => { const list = missed.length >= 3 ? missed : messages.slice(-50); setSummary({ context: asLines(list), count: list.length }); } },
             { label: "Select messages", icon: "☑️", onClick: () => setSelected([]) },
-            { label: "Chat background", icon: "🖼️", href: "/profile/account#chat-background" },
-            { label: "View profile", icon: "👤", href: `/u/${who.username}`, divider: true },
-            { label: "View moments", icon: "✨", onClick: viewMoments, hidden: !MOMENTS_LIVE || official },
-            { label: "Create group", icon: "➕", href: "/messages/new-group", divider: true },
-            { label: muted ? "Unmute notifications" : "Mute notifications", icon: muted ? "🔔" : "🔕", onClick: toggleMute },
-            { label: blockedByMe ? "Unblock" : "Block", icon: "⛔", onClick: toggleBlock, danger: !blockedByMe },
-            { label: "Report", icon: "⚑", onClick: () => setReporting(true), danger: true },
+            { label: blockedByMe ? "Unblock" : "Block", icon: "⛔", onClick: toggleBlock, danger: !blockedByMe, hidden: !!cid, divider: true },
+            { label: "Report", icon: "⚑", onClick: () => setReporting(true), danger: true, hidden: !!cid },
           ]}
         />
       ) : (
@@ -738,7 +796,14 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
                         </p>
                       )}
                       {m.attachments && cid && <MessageAttachments cid={cid} mid={m.id} files={m.attachments} mine={mine} gallery={gallery} voiceText={m.voiceText} />}
-                      {m.scheduledCall && cid && user ? <ScheduledCallView call={m.scheduledCall} cid={cid} uid={user.uid} mine={mine} withName={callWithName} onJoin={joinScheduled} onError={setError} /> : m.text && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><FormattedText text={m.text} linkClass={mine ? "font-semibold text-white underline underline-offset-2" : undefined} /></p>}
+                      {m.scheduledCall && cid && user ? <ScheduledCallView call={m.scheduledCall} cid={cid} uid={user.uid} mine={mine} withName={callWithName} onJoin={joinScheduled} onError={setError} /> : m.text && (() => {
+                        const auto = autoTextOf(m);
+                        const asWritten = showOriginal.includes(m.id);
+                        return <>
+                          {auto && !asWritten ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{auto}</p> : <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><FormattedText text={m.text} linkClass={mine ? "font-semibold text-white underline underline-offset-2" : undefined} /></p>}
+                          {(auto || (asWritten && autoTr.lang)) && <p className="mt-1 text-[11px] text-slate">🌐 {asWritten ? "As written" : `Translated into ${TRANSLATE_LANGUAGES[autoTr.lang!]} by Nana`} · <button type="button" onClick={() => setShowOriginal((l) => (asWritten ? l.filter((x) => x !== m.id) : [...l, m.id]))} className="underline">{asWritten ? "Show translation" : "Show original"}</button></p>}
+                        </>;
+                      })()}
                       {translations[m.id] && (
                         <div className={`mt-2 border-t pt-2 text-sm ${mine ? "border-white/30" : "border-rule"}`}>
                           <p className={`mb-0.5 flex items-center gap-2 text-[11px] ${mine ? "text-white/75" : "text-slate"}`}>✨ {translations[m.id].label} · Nana<button type="button" onClick={() => setTranslations((t) => { const n = { ...t }; delete n[m.id]; return n; })} className="underline">Hide</button></p>
@@ -769,6 +834,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       </div>
       <div className={`shrink-0 lg:border-t lg:border-rule lg:px-7 lg:pb-5 lg:pt-4 ${embedded ? "" : "pb-[env(safe-area-inset-bottom)]"}`}>
         {error && <p className="px-4 pb-2 text-sm text-red-700 lg:px-0" role="alert">{error}</p>}
+        {autoError && autoTr.lang && <p className="px-4 pb-2 text-sm text-red-700 lg:px-0" role="alert">🌐 {autoError} <button type="button" onClick={() => { asked.current.clear(); setAutoError(""); }} className="font-semibold underline">Try again</button> · <button type="button" onClick={() => { autoTr.set(null); setAutoError(""); }} className="font-semibold underline">Turn off</button></p>}
         {toast && <p className="px-4 pb-2 text-center text-sm font-semibold text-emerald-800 lg:px-0" role="status">{toast}</p>}
         {selected && (() => {
           const list = messages.filter((x) => selected.includes(x.id));
@@ -894,6 +960,42 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       {reporting && cid && <ReportDialog kind="conversation" targetId={cid} onClose={() => setReporting(false)} />}
       {reportingMsg && cid && <ReportDialog kind="conversation" targetId={cid} messageId={reportingMsg} onClose={() => setReportingMsg(null)} />}
       {library && user && chatMedia && <ChatLibrary user={user} onClose={() => setLibrary(false)} />}
+      {contactOpen && user && cid && who && !group && (
+        <ContactInfo
+          user={user} cid={cid} official={official} status={presence.statuses[who.uid]}
+          person={{ uid: who.uid, username: who.username, name: people[who.uid]?.name || who.displayName, avatar: who.avatar, isOrg: !!people[who.uid]?.isOrg, badges: people[who.uid] ? { level: people[who.uid]!.level, goldKind: people[who.uid]!.goldKind, team: !!people[who.uid]!.team } : undefined }}
+          canCall={CALLS_LIVE && !blockedByMe && !official} blockedByMe={blockedByMe} muted={muted} momentsLive={MOMENTS_LIVE}
+          keptHere={kept.length} mediaHere={gallery.length + messages.reduce((n, m) => n + (m.deleted || m.removed ? 0 : (m.attachments ?? []).filter((f) => f.kind === "document").length), 0)}
+          lock={lock} translateLang={autoTr.lang} setTranslateLang={(l) => { setShowOriginal([]); setAutoError(""); autoTr.set(l); }}
+          onClose={() => setContactOpen(false)}
+          onCall={(kind) => { setContactOpen(false); placeCall({ toUid: who.uid, kind, name: people[who.uid]?.name || who.displayName, avatar: who.avatar }); }}
+          onSearch={() => { setContactOpen(false); setSearchOpen(true); }}
+          onLibrary={() => { setContactOpen(false); setLibrary(true); }}
+          onMute={() => void toggleMute()} onBlock={() => void toggleBlock()} onReport={() => setReporting(true)}
+          onMoments={() => { setContactOpen(false); void viewMoments(); }} onError={setError}
+        />
+      )}
+      {pickLang && (
+        <LockSheet title="Translate messages" onClose={() => setPickLang(false)}>
+          <p className="text-sm text-ink">Show everyone else&apos;s messages in this chat in:</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {TRANSLATE_LANGS.map((l) => <button key={l} type="button" onClick={() => { rememberLang(l); setShowOriginal([]); setAutoError(""); autoTr.set(l); setPickLang(false); }} className={`rounded-xl border px-4 py-3 text-left font-ui text-sm font-semibold ${lastLang() === l ? "border-crimson bg-crimson/10 text-crimson" : "border-rule text-ink hover:bg-paper"}`}>{TRANSLATE_LANGUAGES[l]}</button>)}
+          </div>
+          <p className="mt-3 text-xs text-slate">Nana, our AI helper, translates them from your Nana allowance (or your own AI account), and Show original is under each one. Set on this device only.</p>
+        </LockSheet>
+      )}
+      {lockStep === "new" && user && cid && (
+        <LockSheet title="Lock this chat" onClose={() => setLockStep(null)}>
+          <NewCode lock={lock} lockCid={cid} onDone={() => { setLockStep(null); flash("Chat locked on this device"); }} onCancel={() => setLockStep(null)} />
+          <p className="mt-3 text-xs text-slate">A locked chat leaves your Messages list on this device and opens with this code. Nobody is told, and the chat is open as usual on your other devices.</p>
+        </LockSheet>
+      )}
+      {(lockStep === "code-to-lock" || lockStep === "code-to-unlock") && user && cid && (
+        <LockSheet title={lockStep === "code-to-lock" ? "Lock this chat" : "Unlock this chat"} onClose={() => setLockStep(null)}>
+          <p className="mb-3 text-sm text-ink">Type your secret code.</p>
+          <CodeEntry lock={lock} user={user} onOpen={() => { lock.lockChat(cid, lockStep === "code-to-lock"); flash(lockStep === "code-to-lock" ? "Chat locked on this device" : "Chat unlocked"); setLockStep(null); }} />
+        </LockSheet>
+      )}
       {viewing && cid && <MediaViewer key={viewing.key} cid={cid} items={gallery} start={viewing.start} firstUrl={viewing.url} onClose={closeViewer} />}
     </div>
     </ChatMediaContext.Provider>

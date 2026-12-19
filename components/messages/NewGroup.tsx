@@ -18,6 +18,11 @@ export default function NewGroup() {
   const sending = useRef(false); // set at once, so a double tap can't start the group twice before the button greys out
   const [error, setError] = useState<string | null>(null);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  // "Create group with …" in a chat's contact info opens this with that person already in the list.
+  useEffect(() => {
+    const w = new URLSearchParams(window.location.search).get("with")?.trim().replace(/^@/, "") ?? "";
+    if (/^[a-z0-9._-]{1,40}$/i.test(w)) setNames((n) => (n.trim() ? n : `@${w}`));
+  }, []);
 
   if (user === null) return <p className="text-slate"><Link href="/login" className="text-crimson underline">Sign in</Link> to start a group.</p>;
   const usernames = names.split(/[\s,]+/).map((n) => n.replace(/^@/, "")).filter(Boolean);

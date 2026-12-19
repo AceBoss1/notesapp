@@ -19,16 +19,29 @@ self.addEventListener("push", (event) => {
     event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => (list.some((c) => c.visibilityState === "visible" && c.focused) ? undefined : ring(data))));
     return;
   }
-  event.waitUntil(
-    self.registration.showNotification(data.title || "#NotesApp", {
-      body: data.body || "",
+  event.waitUntil(lockedChat(data.url).then((locked) =>
+    self.registration.showNotification(locked ? "#NotesApp" : data.title || "#NotesApp", {
+      // Chat lock (lib/chat-lock.ts): a chat locked on this device gets a notification that doesn't say who it's from.
+      body: locked ? "New message" : data.body || "",
       icon: "/images/brand/notesapp-icon.webp",
       badge: "/images/brand/notesapp-icon.webp",
       tag: data.url || "notesapp", // one notification per conversation
       data: { url: data.url || "/messages" },
-    })
+    }))
   );
 });
+
+// The chats locked on this device, as lib/chat-lock-client.ts keeps them for this worker.
+async function lockedChat(url) {
+  const m = /^\/messages\/([^/?#]+)/.exec(url || "");
+  if (!m) return false;
+  try {
+    const c = await caches.open("notesapp-chat-lock");
+    const r = await c.match("/__chat-lock.json");
+    const j = r ? await r.json() : null;
+    return !!(j && Array.isArray(j.cids) && j.cids.includes(decodeURIComponent(m[1])));
+  } catch (e) { return false; }
+}
 
 async function ring(data) {
   const tag = `call-${data.callId}`;
