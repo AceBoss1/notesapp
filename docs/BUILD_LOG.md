@@ -3701,7 +3701,7 @@ crossed only when most use is from Nigeria, otherwise as getting close. `Trigger
 Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
 connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
 
-## Translate with Nana on long NotesCube videos (v0.264.2, 19 Dec 2026)
+## Translate with Nana on long NotesCube videos (v0.265.1, 19 Dec 2026)
 
 Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
 track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's

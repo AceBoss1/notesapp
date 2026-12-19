@@ -11,12 +11,23 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.264.2",
+    version: "v0.265.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
       { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
+    ],
+  },
+  {
+    version: "v0.265.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Messages: tap a person's picture or name at the top of a chat for Contact info: their picture, name, bio and quick buttons to call, search the chat or share their profile, then this chat's media and kept messages, notifications, background, groups in common, Create group with them, Add to a group, and Block and Report." },
+      { kind: "added", text: "Chat lock: lock a chat with a secret code on this device. It leaves your Messages list for Locked chats, opens with your code, and its notifications don't say who wrote. You can hide the Locked chats row and type the code in Search instead." },
+      { kind: "added", text: "Translate messages: turn it on for a chat and the other person's messages show in your language, translated by Nana in any of the eight languages, with Show original under each one." },
+      { kind: "changed", text: "Messages: the menu at the top of a one-to-one chat is shorter. View profile, View moments, Create group, Mute, Media, links and docs, Block and Report are in Contact info now." },
     ],
   },
   {
