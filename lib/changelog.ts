@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.268.1",
+    version: "v0.268.2",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.268.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
     ],
   },
   {
