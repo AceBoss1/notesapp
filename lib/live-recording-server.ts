@@ -433,7 +433,7 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
 // missing), "ready" at once, with the live's poster as its cover (else the host's picture, else
 // the NotesCube icon). Never for: a paid live kept for safety only, a live with a teen on stage, or a host in teen mode, kept off lists
 // or suspended. Made once (recording.cubeVideoId, claimed in a transaction); a failed copy lets it go so the cron can try again.
-// opts.replayId (v0.256.0, owner 18 Dec 2026: replays of every public live go to NotesCube): a public replay the host published from a
+// opts.replayId (v0.257.0, owner 18 Dec 2026: replays of every public live go to NotesCube): a public replay the host published from a
 // profile live open to Everyone, sent to NotesCube or not. It is saved PUBLIC and marked publishWhenReady, so it is published (content
 // checks first, as for any upload) as soon as it's ready (lib/cube/replays-server.ts), and goes when the replay is unpublished.
 export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date(), opts: { replayId?: string } = {}): Promise<string | null> {
@@ -528,7 +528,7 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
   for (const d of ready?.docs ?? []) {
     const r = d.data() as RecordingDoc;
     if (r.cubeVideoId) continue;
-    // A public replay whose NotesCube copy failed when it was published (v0.256.0): tried again, video or voice.
+    // A public replay whose NotesCube copy failed when it was published (v0.257.0): tried again, video or voice.
     if (r.published && r.replayId && !r.liveEventId) {
       const rep = (await replayRef(db, r.replayId).get()).data() as ReplayDoc | undefined;
       if (rep?.audience === "public") await replayToCube(db, d.id, deps, now, { replayId: r.replayId }).catch((e) => console.error("[recording] couldn't save the replay to NotesCube", d.id, e));

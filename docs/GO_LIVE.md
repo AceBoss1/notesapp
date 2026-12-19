@@ -120,7 +120,7 @@ moved to `/lives/paid`; a paid live's own page is still `/lives/<id>`.
   can't touch them). Teen-mode and child accounts can watch but never go live. The setup shows a line on the content rules.
 - Picture-in-picture and full screen for lives are their own build.
 
-## Replays everywhere (v0.256.0, owner 18 Dec 2026: "Yes, add them")
+## Replays everywhere (v0.257.0, owner 18 Dec 2026: "Yes, add them")
 
 Recording stays the host's choice (off unless they switch it on; everyone in the live is told). What changed is where published replays show:
 
