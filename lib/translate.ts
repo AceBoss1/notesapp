@@ -26,6 +26,12 @@ export type TranslateLang = keyof typeof TRANSLATE_LANGUAGES;
 export const TRANSLATE_LANGS = Object.keys(TRANSLATE_LANGUAGES) as TranslateLang[];
 export const isTranslateLang = (v: unknown): v is TranslateLang => typeof v === "string" && Object.prototype.hasOwnProperty.call(TRANSLATE_LANGUAGES, v);
 
+// Which engine translates into each language. Claude for all eight today; Adams is comparing another model for Kiswahili and Luganda
+// (19 Dec 2026), so a language can be moved to a new engine here alone (add it to ENGINES in lib/translate-server.ts). Kept
+// translations are stored per engine, so a language that moves gets fresh ones.
+export type TranslateEngine = "claude";
+export const TRANSLATE_ENGINE: Record<TranslateLang, TranslateEngine> = { en: "claude", pcm: "claude", yo: "claude", ig: "claude", ha: "claude", sw: "claude", lg: "claude", fr: "claude" };
+
 // How each language is named to the model: plain names can be ambiguous ("Pidgin", "Ganda").
 export const PROMPT_NAMES: Record<TranslateLang, string> = {
   en: "English",

@@ -3,7 +3,7 @@
 // Run: npm run test:translate → "ALL OK".
 import assert from "node:assert/strict";
 import {
-  TRANSLATE_LANGS, TRANSLATE_LANGUAGES, PROMPT_NAMES, MAX_SOURCE_CHARS, REQUEST_MAX_CHARS, SEGMENT_MAX, batches, blocksOf, cleanSegments, isTranslateLang,
+  TRANSLATE_ENGINE, TRANSLATE_LANGS, TRANSLATE_LANGUAGES, PROMPT_NAMES, MAX_SOURCE_CHARS, REQUEST_MAX_CHARS, SEGMENT_MAX, batches, blocksOf, cleanSegments, isTranslateLang,
   numbered, parseNumbered, plainInline, sourceOf, translateTask, vttCues, vttOf,
 } from "../../lib/translate";
 import { NkenneError, cleanKey, isFirewallPage, speak, transcribe, translateSpeech, translateText, voices } from "../../lib/nkenne";
@@ -16,6 +16,7 @@ import { encodeWav, resample, splitWav, wavSeconds } from "../../lib/wav";
   for (const l of TRANSLATE_LANGS) { assert.ok(isTranslateLang(l)); assert.ok(PROMPT_NAMES[l].length > 3); }
   assert.ok(!isTranslateLang("de")); assert.ok(!isTranslateLang("toString")); assert.ok(!isTranslateLang(undefined));
   assert.match(translateTask("lg", ["Hello"]), /Luganda/);
+  for (const l of TRANSLATE_LANGS) assert.equal(TRANSLATE_ENGINE[l], "claude", `${l} is translated by Claude today`);
 
   // pieces: trimmed, cut at SEGMENT_MAX; nothing, too many or too much is refused
   assert.deepEqual(cleanSegments([" Hi ", "", 3]), ["Hi", "", "3"]);

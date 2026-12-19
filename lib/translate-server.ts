@@ -4,7 +4,7 @@ import { setting } from "@/lib/config";
 import { NanaError } from "./nana";
 import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./nana-server";
 import { memberTier, type Meter } from "./nana-meter";
-import { PROMPT_NAMES, batches, isTranslateLang, parseNumbered, translateSystem, translateTask, type TranslateLang } from "./translate";
+import { PROMPT_NAMES, TRANSLATE_ENGINE, batches, isTranslateLang, parseNumbered, translateSystem, translateTask, type TranslateLang } from "./translate";
 
 // Server-only. Translate with Nana (lib/translate.ts): pieces of text in, the same pieces in another language out, from Claude through
 // runAi (the member's own AI account first, else #NotesApp's Pearl, paid from their Nana allowance and credit).
@@ -17,7 +17,11 @@ import { PROMPT_NAMES, batches, isTranslateLang, parseNumbered, translateSystem,
 const KEEP_DAYS = 120;
 const PARALLEL = 4;
 export const perUserTranslateLimit = () => Math.max(1, Number(setting("NANA_TRANSLATE_DAILY")) || 80); // calls on our account a day
-const keyOf = (to: TranslateLang, text: string) => createHash("sha256").update(`${to}\u0000${text}`).digest("hex").slice(0, 40);
+// Claude's keys stay as they were first made; another engine's include its name, so moving a language to it starts afresh.
+const keyOf = (to: TranslateLang, text: string) => {
+  const engine = TRANSLATE_ENGINE[to];
+  return createHash("sha256").update(`${engine === "claude" ? "" : `${engine}\u0000`}${to}\u0000${text}`).digest("hex").slice(0, 40);
+};
 
 export type TranslateResult = { texts: string[]; kept: number; made: number; via?: "own" | "platform" };
 
@@ -39,10 +43,30 @@ export async function translateSegments(db: Firestore, uid: string, texts: strin
   const missing = out.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
   if (!missing.length) return { texts: out as string[], kept, made: 0 };
 
+  const todo = missing.map((i) => texts[i]);
+  const engine = ENGINES[TRANSLATE_ENGINE[to]];
+  const made = await engine({ db, uid, to, texts: todo, deps });
+  missing.forEach((i, k) => { out[i] = made.texts[k] || texts[i]; });
+  if (opts.shared) {
+    const expireAt = new Date(now.getTime() + KEEP_DAYS * 86_400_000);
+    const batch = db.batch();
+    for (const i of missing) batch.set(refs[i]!, { to, text: out[i], at: now.toISOString(), expireAt });
+    await batch.commit().catch((e) => console.error("[translate] keeping failed", e instanceof Error ? e.message : e));
+  }
+  return { texts: out as string[], kept, made: missing.length, via: made.via };
+}
+
+// The engines (TRANSLATE_ENGINE in lib/translate.ts): pieces in, the same pieces translated out, in order.
+type EngineArgs = { db: Firestore; uid: string; to: TranslateLang; texts: string[]; deps: NanaDeps };
+type Engine = (a: EngineArgs) => Promise<{ texts: string[]; via?: "own" | "platform" }>;
+
+// Claude, through runAi: the member's own AI account first, else #NotesApp's Pearl, metered.
+const claudeEngine: Engine = async ({ db, uid, to, texts: todo, deps }) => {
+  const now = deps.now();
+  const res: string[] = todo.map(() => "");
+  let via: "own" | "platform" | undefined;
   const system: SystemBlock[] = [{ type: "text", text: translateSystem(), cache_control: { type: "ephemeral" } }];
   const meter: Meter = { uid, tier: await memberTier(db, uid), gem: "pearl", effort: "low" };
-  let via: "own" | "platform" | undefined;
-  const todo = missing.map((i) => texts[i]);
   const one = async (group: number[]) => {
     const pieces = group.map((g) => todo[g]);
     const ran = await runAi(db, deps, now, uid, {
@@ -62,16 +86,11 @@ export async function translateSegments(db: Firestore, uid: string, texts: strin
         got.push(r[0]);
       }
     }
-    group.forEach((g, k) => { out[missing[g]] = got![k] || texts[missing[g]]; });
+    group.forEach((g, k) => { res[g] = got![k] || todo[g]; });
   };
   // A few batches at once, so a long caption track is minutes of words in seconds, not one call after another.
   const groups = batches(todo);
   for (let k = 0; k < groups.length; k += PARALLEL) await Promise.all(groups.slice(k, k + PARALLEL).map(one));
-  if (opts.shared) {
-    const expireAt = new Date(now.getTime() + KEEP_DAYS * 86_400_000);
-    const batch = db.batch();
-    for (const i of missing) batch.set(refs[i]!, { to, text: out[i], at: now.toISOString(), expireAt });
-    await batch.commit().catch((e) => console.error("[translate] keeping failed", e instanceof Error ? e.message : e));
-  }
-  return { texts: out as string[], kept, made: missing.length, via };
-}
+  return { texts: res, via };
+};
+const ENGINES: Record<string, Engine> = { claude: claudeEngine };
