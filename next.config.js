@@ -25,6 +25,8 @@ const nextConfig = {
       "/api/moments": ["./node_modules/next/dist/server/lib/squoosh/**", "./assets/fonts/Inter-*.ttf"],
       "/api/messages/file/reuse": ["./node_modules/next/dist/server/lib/squoosh/**", "./assets/fonts/Inter-*.ttf"],
       "/api/video": ["./assets/fonts/Inter-*.ttf"],
+      // A Book a call link's share card (lib/book-card.tsx): the fonts, our mark, and Next's WebP decoder for members' WebP photos.
+      "/book/[username]/card.png": ["./assets/fonts/Inter-*.ttf", "./assets/fonts/Newsreader-400-italic.ttf", "./public/images/brand/notesapp-icon.png", "./node_modules/next/dist/server/lib/squoosh/**"],
     },
   },
   // pdf.js (the view-only PDF viewer, components/PdfViewer.tsx) has an optional Node "canvas" import it never uses in the browser.

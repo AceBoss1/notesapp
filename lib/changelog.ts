@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.270.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared." },
+    ],
+  },
+  {
     version: "v0.270.0",
     bump: "minor",
     date: "2026-12-19",

@@ -9,7 +9,7 @@ import BookCallClient from "@/components/book/BookCallClient";
 
 // A member's "Book a call with me" page (lib/book-call.ts): their photo, name, the title and line they wrote, then their open times.
 // Anyone can open it, signed in or not; LinkedIn's, WhatsApp's and X's previews read the title, the line and the share card
-// (./opengraph-image.tsx) from here without signing in. Refreshed every two minutes; the times themselves load fresh in the browser.
+// (./card.png/route.ts) from here without signing in. Refreshed every two minutes; the times themselves load fresh in the browser.
 export const revalidate = 120;
 export async function generateStaticParams() { return []; }
 
@@ -21,12 +21,15 @@ export async function generateMetadata({ params }: { params: { username: string 
   const title = l.title;
   const description = l.about || `${minutesWords(l.minutes)} ${kindWords(l.kind).toLowerCase()} with ${l.displayName} on #NotesApp. Pick a time that suits you.`;
   const url = `${SITE_URL}${BOOK_PATH}/${l.username}`;
+  const card = `${url}/card.png${l.version ? `?v=${l.version}` : ""}`;
   return {
     title: `${title} · ${l.displayName}`,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, type: "website", siteName: "#NotesApp" },
-    twitter: { card: "summary_large_image", title, description },
+    // The share card (./card.png/route.ts), named outright with its size, as LinkedIn's crawler likes it. ?v= changes when the link does,
+    // so a preview cached by LinkedIn or WhatsApp is fetched again after an edit.
+    openGraph: { title, description, url, type: "website", siteName: "#NotesApp", images: [{ url: card, secureUrl: card, width: 1200, height: 630, type: "image/png", alt: `${title}, with ${l.displayName}` }] },
+    twitter: { card: "summary_large_image", title, description, images: [card] },
   };
 }
 
