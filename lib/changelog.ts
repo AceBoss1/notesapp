@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.265.0",
+    version: "v0.266.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,17 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "For our team: a reply as the team goes to the member's Messages from @na-notesapp, and their answer comes to the #NotesApp inbox. A reply as yourself goes from your own account, so the chat is in your Messages too." },
       { kind: "added", text: "For our team: someone without a #NotesApp account gets the reply by email, and so does a member Messages can't reach from you, such as an under-18 member who doesn't follow you. Every answer stays on the lead, with who sent it and how." },
       { kind: "changed", text: "For our team: in the #Nana-HR inbox, a reply sent as yourself now also goes to your Messages chat with the applicant. If Messages can't take it, it stays on their application and says why." },
+    ],
+  },
+  {
+    version: "v0.265.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Messages: tap a person's picture or name at the top of a chat for Contact info: their picture, name, bio and quick buttons to call, search the chat or share their profile, then this chat's media and kept messages, notifications, background, groups in common, Create group with them, Add to a group, and Block and Report." },
+      { kind: "added", text: "Chat lock: lock a chat with a secret code on this device. It leaves your Messages list for Locked chats, opens with your code, and its notifications don't say who wrote. You can hide the Locked chats row and type the code in Search instead." },
+      { kind: "added", text: "Translate messages: turn it on for a chat and the other person's messages show in your language, translated by Nana in any of the eight languages, with Show original under each one." },
+      { kind: "changed", text: "Messages: the menu at the top of a one-to-one chat is shorter. View profile, View moments, Create group, Mute, Media, links and docs, Block and Report are in Contact info now." },
     ],
   },
   {
