@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { BRANDS } from "../../lib/brands";
+import { BRAND_STICKERS, STICKERS, stickerById } from "../../lib/stickers";
 import { EMOJI_PACKS, PACK_EMOJI, lockedPackIn, packUnlocked } from "../../lib/emoji-packs";
 import { AFRICA_DRAWINGS } from "../../lib/africa-drawings";
 import { NOTESAPP_EMOJI, emojiAsText, isNotesAppEmoji, isReaction, packCodesIn } from "../../lib/messages-rules";
@@ -40,6 +41,12 @@ for (const b of BRANDS) {
   for (const m of b.marks) assert.ok(existsSync(`public${m.file}`), `${b.name}'s ${m.label} file exists`);
 }
 assert.equal(new Set(BRANDS.map((b) => b.slug)).size, BRANDS.length, "brand slugs are unique");
+// …and their logos are chat stickers (lib/stickers.ts), each with a unique id and a file that exists.
+const stickerIds = STICKERS.map((x) => x.id);
+assert.equal(new Set(stickerIds).size, stickerIds.length, "sticker ids are unique");
+for (const b of BRANDS.filter((x) => x.slug !== "notesapp" && x.marks.some((m) => m.sticker !== false)))
+  assert.ok(BRAND_STICKERS.some((x) => x.id.startsWith(`brand-${b.slug}-`)), `${b.name} has a sticker`);
+for (const x of BRAND_STICKERS) assert.ok(stickerById(x.id) && existsSync(`public${x.src}`), `${x.id} is sendable and its file exists`);
 assert.equal(emojiAsText("Watch it on :x-notescube:"), "Watch it on NotesCube");
 
 // Free packs for everyone; the rest with Pro and above.

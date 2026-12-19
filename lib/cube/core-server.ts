@@ -19,7 +19,7 @@ export type CubeVideoStored = CubeVideoDoc & {
   size?: number; contentType?: string; failedReason?: string; giftKobo?: number;
   // Saved from a Notes Live sent out to NotesCube (lib/live-recording-server.ts replayToCube): which room and recording.
   fromLive?: { roomId: string; rid: string; replayId?: string };
-  // A published public replay saved to NotesCube (v0.257.0): published by the cron as soon as Stream has it ready (lib/cube/replays-server.ts).
+  // A published public replay saved to NotesCube (v0.258.0): published by the cron as soon as Stream has it ready (lib/cube/replays-server.ts).
   publishWhenReady?: boolean;
   // Audio uploads: where the file and its cover are in R2 (removed with the upload).
   audioKey?: string; coverKey?: string; coverSize?: number;

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import type { ReplayCard } from "@/lib/live-recording-server";
 
-// Replays of lives in the Feed and ClockIt-Na (v0.257.0; owner, 18 Dec 2026: "Yes, add them"): the newest listed replays (the same list as
+// Replays of lives in the Feed and ClockIt-Na (v0.258.0; owner, 18 Dec 2026: "Yes, add them"): the newest listed replays (the same list as
 // Explore → Replays, GET /api/replays?list=new, cached at the edge for five minutes), as rings with a REPLAY tag. Each opens the replay's
 // own page (/replays/<id>), which checks who may watch. Nothing shows when there are none.
 let shared: { at: number; p: Promise<ReplayCard[]> } | null = null;

@@ -11,12 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.257.0",
+    version: "v0.258.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
       { kind: "added", text: "Replays of lives now show in the Feed, under Live now, and in ClockIt-Na's Live row." },
       { kind: "added", text: "When you publish a replay of a public live for everyone, it's also posted to your NotesCube channel. Unpublish the replay and it comes off NotesCube too." },
+    ],
+  },
+  {
+    version: "v0.257.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Stickers: an Our brands section with the logos of NotesCube, NotesDrama, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and NotesPhone, to send in any chat. Each brand's logo page says so." },
     ],
   },
   {
