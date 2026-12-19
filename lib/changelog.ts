@@ -11,13 +11,23 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.261.1",
+    version: "v0.261.6",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's sponsored breaks: the boxes behind \u201cSponsored ads coming up\u201d, \u201cSponsored ads... we'll be right back\u201d, Skip, Tap for sound and the advertiser's name are half as dark, so they cover less of the video. ClockIt-Na's sponsored slide too." },
       { kind: "added", text: "For our team: each video advert on Admin → Content → NotesCube says whether it's showing now, and if not, why (switched off, still preparing, not started, ended, its spots switched off, or missing from the advert list)." },
       { kind: "fixed", text: "For our team: switching a video advert off on Admin → Content → NotesCube works on the first tap for every advert." },
+    ],
+  },
+  {
+    version: "v0.261.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "A plan, badge or creator subscription renewal is counted once, even when the payment provider sends word of it twice at the same moment." },
+      { kind: "fixed", text: "Cancelling a subscription now stops exactly that subscription, found by the payment provider's own subscription and customer codes rather than by email address." },
+      { kind: "fixed", text: "For our team: when a creator's ad-share payout has gone out but its statement couldn't be marked paid, the payout is flagged for Finance instead of the statement staying Pending with no sign of why." },
     ],
   },
   {
