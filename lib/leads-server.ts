@@ -6,7 +6,7 @@ import { notifyBell, sendEmail } from "./email";
 import { PREP_URL, SITE_URL } from "./host";
 import { checkFeedback, feedbackMessage } from "./feedback";
 import { BOOKS_PATH, checkWaitlist, waitlistMessage } from "./books-waitlist";
-import { DEVICES, DEVICES_NAME, DEVICES_PATH, checkReservation, colourLabel, deviceById, reservationMessage } from "./devices";
+import { DEVICES, DEVICES_NAME, DEVICES_PATH, anyaModelsIn, checkReservation, colourLabel, deviceById, reservationMessage } from "./devices";
 import { DEVICES_URL } from "./host";
 import { REVIEWERS_COMMUNITY, REVIEWERS_COMMUNITY_ID, REVIEWERS_COMMUNITY_SEED, checkVolunteer, examsLabel, subjectKeysFor, subjectName, volunteerMessage } from "./prep-reviewers";
 import { allSubjects, createInvite, ensureCatalog, type Reviewer } from "./exam-prep-server";
@@ -83,11 +83,42 @@ export async function submitDeviceReservation(db: Firestore, raw: unknown, who: 
   if (who.uid) await notifyBell({ uid: who.uid, type: "devices", linkHref: DEVICES_PATH, message: `${d.name} is reserved for you. Reserving is free; we'll tell you the price and date before anyone pays.` });
   return { id: r.id, again: !!first };
 }
-// How many have reserved each device (Admin → Leads → Smart devices): counted on the server, so it isn't capped by the list's 500.
-export async function deviceCounts(db: Firestore): Promise<Record<string, number>> {
-  const q = db.collection("leads").where("category", "==", "device-reservation");
-  const counts = await Promise.all(DEVICES.map(async (d) => [d.id, (await q.where("device.model", "==", d.id).count().get()).data().count] as const));
-  return Object.fromEntries(counts);
+// How many want each device (Admin → Leads → Smart devices): counted on the server, so it isn't capped by the list's 500.
+// counts: reservations from the form, plus Anya interest that came as a contact-form message (topic "anya"), by the models the message
+// names (anyaModelsIn). A message counts once per person (email) and model, and not at all for a model that person also reserved
+// on the form, so nobody is counted twice. fromMessages: how much of each count came from messages; anyaUnnamed: people who wrote
+// about Anya without naming a model. Nothing is written or moved: the messages stay where they are.
+export type DeviceTally = { counts: Record<string, number>; fromMessages: Record<string, number>; anyaUnnamed: number };
+export async function deviceCounts(db: Firestore): Promise<DeviceTally> {
+  const leads = db.collection("leads");
+  const q = leads.where("category", "==", "device-reservation");
+  const [form, anya] = await Promise.all([
+    Promise.all(DEVICES.map(async (d) => [d.id, (await q.where("device.model", "==", d.id).count().get()).data().count] as const)),
+    leads.where("category", "==", "anya").limit(2000).get(),
+  ]);
+  const counts: Record<string, number> = Object.fromEntries(form);
+  const fromMessages: Record<string, number> = {};
+  // Each person's messages together: the models they named, across all their messages.
+  const people = new Map<string, Set<string>>();
+  for (const doc of anya.docs) {
+    const l = doc.data() as { email?: unknown; message?: unknown };
+    const email = String(l.email ?? "").trim().toLowerCase() || `lead:${doc.id}`;
+    const named = people.get(email) ?? new Set<string>();
+    for (const m of anyaModelsIn(String(l.message ?? ""))) named.add(m);
+    people.set(email, named);
+  }
+  let anyaUnnamed = 0;
+  for (const [email, named] of Array.from(people)) {
+    const mine = email.includes("@") ? await q.where("email", "==", email).limit(20).get() : null;
+    const reserved = new Set((mine?.docs ?? []).map((d) => String(d.data().device?.model ?? "")));
+    if (!named.size) { if (!reserved.size) anyaUnnamed++; continue; }
+    for (const m of Array.from(named)) {
+      if (reserved.has(m)) continue;
+      counts[m] = (counts[m] ?? 0) + 1;
+      fromMessages[m] = (fromMessages[m] ?? 0) + 1;
+    }
+  }
+  return { counts, fromMessages, anyaUnnamed };
 }
 
 // ---- the reviewer sign-up ----

@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.266.1",
+    version: "v0.265.2",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
+    ],
+  },
+  {
+    version: "v0.265.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Admin → Leads → Smart devices now counts Anya interest sent as a message on the contact form, by the models each message names, and lists those messages too. Each person counts once per model, and not again for a model they also reserved on Notes Smart Devices. The messages stay where they are." },
+      { kind: "changed", text: "Contact form: choosing the Anya topic now points you to the free reservation on Notes Smart Devices, and you can still send a message." },
     ],
   },
   {
