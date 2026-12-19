@@ -12,6 +12,7 @@ import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
 import DramaAuthorCard from "./DramaAuthorCard";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import ClockitVideo from "@/components/clockit/ClockitVideo";
 import { PREF_KEYS, SPEEDS, compact, moreLikeThis, readSpeed, settingOn, speedLabel, writeSetting, type DramaHomeCard } from "@/lib/drama-home";
 import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/moments-rules";
 import { loadHome } from "./dramaData";
@@ -625,10 +626,13 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, on
   );
 }
 
-// One unlock ad, full screen, at least DRAMA_AD_SECONDS before it can be closed as watched. Uses the NotesDrama advert spot.
+// One unlock ad, full screen, at least DRAMA_AD_SECONDS before it can be closed as watched. Uses the NotesDrama advert spot: its picture, or
+// a video advert (Adams, 19 Dec 2026: "drama is supposed to load video ads too"), which plays muted until "Tap for sound" (browsers only
+// play sound after a tap), in Stream's player like ClockIt-Na's videos.
 function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const [ad, setAd] = useState<Ad | null | undefined>(undefined);
   const [left, setLeft] = useState(DRAMA_AD_SECONDS);
+  const [muted, setMuted] = useState(true);
   useEffect(() => { loadAds("drama").then((l) => setAd(weightedOrder(l.ads)[0] ?? null)); }, []);
   // The view and any click count for the advertiser and the month's ad revenue per view (adStats), like any other ad spot.
   const track = (event: "impression" | "click", adId: string) => {
@@ -642,6 +646,19 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         <span>{ad ? "Sponsored: NotesApp Ads" : "Advert"}</span>
         <button onClick={onClose} className="text-white/60">Cancel</button>
       </div>
+      {ad?.video ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <ClockitVideo player={ad.video} poster={ad.image ?? ""} durationSec={ad.videoSec ?? 15} active muted={muted} paused={false} onEnded={() => undefined} />
+            {muted && <button type="button" onClick={() => setMuted(false)} className="absolute right-3 top-3 z-10 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold text-white">Tap for sound</button>}
+          </div>
+          <a href={ad.href} onClick={() => track("click", ad.id)} target="_blank" rel="noopener sponsored" className="block px-6 pt-3 text-center">
+            <p className="text-lg font-semibold text-white">{ad.title}</p>
+            {ad.text && <p className="text-sm text-white/70">{ad.text}</p>}
+            <span className="mt-1 inline-block text-sm text-[#e8cf8a] underline">Visit advertiser</span>
+          </a>
+        </div>
+      ) : (
       <a href={ad?.href || "#"} onClick={() => ad && track("click", ad.id)} target="_blank" rel="noopener sponsored" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         {ad?.image
           // eslint-disable-next-line @next/next/no-img-element
@@ -650,6 +667,7 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         <p className="text-lg font-semibold text-white">{ad?.title ?? "Thanks for watching: ads keep NotesDrama free."}</p>
         {ad?.text && <p className="text-sm text-white/70">{ad.text}</p>}
       </a>
+      )}
       <div className="p-4">
         <button disabled={left > 0} onClick={onDone} className="w-full rounded-full bg-[#9b1b1b] py-3 font-semibold text-white disabled:opacity-50">{left > 0 ? `Continue in ${left}` : "Continue"}</button>
       </div>
