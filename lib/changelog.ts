@@ -26,6 +26,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.262.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "For our team: automatic payouts now run only when they're switched on, and can have a limit per run. When a run reaches the limit it stops and tells Support, and the rest wait for the next run or Admin → Payments." },
+    ],
+  },
+  {
     version: "v0.262.1",
     bump: "patch",
     date: "2026-12-19",
