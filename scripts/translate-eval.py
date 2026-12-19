@@ -13,6 +13,8 @@ English<->Luganda and English<->Swahili. They are downloaded when the test runs 
 The Claude side uses the exact prompt of lib/translate.ts (PR 474: translateSystem, translateTask, PROMPT_NAMES), the same
 numbered-JSON batches of about 6,000 characters and the same model as Nana Pearl (claude-haiku-5-5), so it measures what members
 would get. Sunflower is asked the way its model card shows ("Translate from English to Luganda: ...", one sentence a call).
+
+Rerun 19 Dec 2026 after the Claude key was fixed.
 """
 import argparse, json, os, random, re, sys, time, urllib.error, urllib.request
 
