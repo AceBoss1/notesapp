@@ -21,6 +21,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.261.5",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "The content check on shop items now covers everything a buyer reads: the price as shown, the badge, the button and where it goes, where it ships from and the options, not only the title, description and photos." },
+      { kind: "fixed", text: "The content check on profiles now covers your links and work lines too, not only your name, bio and picture. A new profile starts with an empty bio." },
+      { kind: "fixed", text: "A child profile can't comment, message or post a moment, even by calling the site's API directly." },
+    ],
+  },
+  {
     version: "v0.261.3",
     bump: "patch",
     date: "2026-12-19",
