@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.256.1",
+    version: "v0.257.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "NotesCube: the upload link for a big video now lasts 6 hours instead of 30 minutes, so long uploads on slower connections can finish." },
       { kind: "added", text: "NotesCube: if the upload page closes, choose the same file again and it carries on from where it stopped. The screen stays on while a video uploads." },
       { kind: "changed", text: "NotesCube: Cancel removes the half-sent video from your studio, so it no longer counts as an upload still finishing." },
+    ],
+  },
+  {
+    version: "v0.257.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Stickers: an Our brands section with the logos of NotesCube, NotesDrama, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and NotesPhone, to send in any chat. Each brand's logo page says so." },
     ],
   },
   {

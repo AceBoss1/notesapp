@@ -1,10 +1,15 @@
 "use client";
 
-import { MOMENT_PACKS, STICKERS, type Sticker } from "@/lib/stickers";
+import { BRAND_STICKERS, MOMENT_PACKS, STICKERS, type Sticker } from "@/lib/stickers";
 
-// Stickers: the moment packs first (lib/stickers.ts MOMENT_PACKS, each with its name), then the #NotesApp icons from /brand.
-const MOMENT_IDS = new Set(MOMENT_PACKS.flatMap((p) => p.stickers.map((s) => s.id)));
-const SECTIONS: { name: string; stickers: Sticker[] }[] = [...MOMENT_PACKS, { name: "#NotesApp", stickers: STICKERS.filter((s) => !MOMENT_IDS.has(s.id)) }];
+// Stickers: the moment packs first (lib/stickers.ts MOMENT_PACKS, each with its name), then #NotesApp's own icons from /brand, then our
+// other brands' logos (BRAND_STICKERS).
+const OTHER_IDS = new Set([...MOMENT_PACKS.flatMap((p) => p.stickers.map((s) => s.id)), ...BRAND_STICKERS.map((s) => s.id)]);
+const SECTIONS: { name: string; stickers: Sticker[] }[] = [
+  ...MOMENT_PACKS,
+  { name: "#NotesApp", stickers: STICKERS.filter((s) => !OTHER_IDS.has(s.id)) },
+  { name: "Our brands", stickers: BRAND_STICKERS },
+];
 // The sticker half of the composer's Emoji · Stickers panel (EmojiStickerPicker): picking one sends it straight away.
 export function StickerPanel({ onPick }: { onPick: (id: string) => void }) {
   return (
