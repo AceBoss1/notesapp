@@ -11,12 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.264.1",
+    version: "v0.264.2",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "Admin → Leads → Smart devices now counts Anya interest sent as a message on the contact form, by the models each message names, and lists those messages too. Each person counts once per model, and not again for a model they also reserved on Notes Smart Devices. The messages stay where they are." },
       { kind: "changed", text: "Contact form: choosing the Anya topic now points you to the free reservation on Notes Smart Devices, and you can still send a message." },
+    ],
+  },
+  {
+    version: "v0.264.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "New accounts can no longer take a company's or public body's name, such as a courier, bank, payment app or government agency, as their display name or username, so nobody can pose as them. An organisation can use its own name once we confirm its registration." },
+      { kind: "fixed", text: "A new account's name now goes through the same content check as any later change of name." },
     ],
   },
   {
