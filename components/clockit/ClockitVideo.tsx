@@ -48,6 +48,10 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
   const sp = useRef<StreamPlayer | null>(null);
   const [progress, setProgress] = useState(0);
   const [noSdk, setNoSdk] = useState(false);
+  // A poster that doesn't load (Stream has no picture for that video) is left out of the player's address too, since Stream's player
+  // then shows "poster value should be a valid encoded URL" in place of the video (Adams, 19 Dec 2026).
+  const [posterOk, setPosterOk] = useState(true);
+  useEffect(() => setPosterOk(true), [poster]);
   const [startMuted] = useState(muted); // the frame's address keeps its first sound setting, so turning sound on doesn't reload it
   const cbs = useRef({ onEnded, onStarted, onPlayer, onTime });
   cbs.current = { onEnded, onStarted, onPlayer, onTime };
@@ -98,7 +102,7 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
   const params = new URLSearchParams({ preload: "auto", controls: "false", loop: "false", letterboxColor: "black" });
   // Only a full address goes to Stream's player (lib/screen-modes.ts streamPosterUrl): an empty or site-relative one breaks it.
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
-  if (posterUrl) params.set("poster", posterUrl);
+  if (posterUrl && posterOk) params.set("poster", posterUrl);
   if (noSdk) { params.set("autoplay", active && !paused ? "true" : "false"); params.set("muted", "true"); }
   else params.set("muted", startMuted ? "true" : "false");
   // The frame is only re-made when the SDK is missing and the play state changes (its address carries autoplay then).
@@ -107,7 +111,7 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
     <div className="absolute inset-0 bg-black">
       {/* The poster first, so a slow network shows the picture straight away. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {poster && <img src={poster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-contain" />}
+      {poster && posterOk && <img src={poster} alt="" aria-hidden onError={() => setPosterOk(false)} className="absolute inset-0 h-full w-full object-contain" />}
       <iframe ref={frame} key={noSdk ? src : player} src={src} title="Video" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen
         className="pointer-events-none absolute inset-0 h-full w-full border-0" />
       <div className="absolute inset-x-0 bottom-0 z-10 h-[3px] bg-white/20" aria-hidden><div className="h-full bg-white/90 transition-[width] duration-200 ease-linear" style={{ width: `${progress * 100}%` }} /></div>
