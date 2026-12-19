@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.257.0",
+    version: "v0.258.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.257.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Stickers: an Our brands section with the logos of NotesCube, NotesDrama, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and NotesPhone, to send in any chat. Each brand's logo page says so." },
     ],
   },
   {
