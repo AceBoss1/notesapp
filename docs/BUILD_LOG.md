@@ -3701,8 +3701,15 @@ crossed only when most use is from Nigeria, otherwise as getting close. `Trigger
 Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
 connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
 
-<<<<<<< HEAD
-## Translate with Nana on long NotesCube videos (v0.268.2, 19 Dec 2026)
+**Library documents for several departments (v0.269.0, 19 Dec 2026)** — Adams added the founder's memo on our own video server and
+Lagos data centre to Admin → Team → Library for Engineering and wanted Executive to see it too, but the form let a document open to one
+department only. The data already allowed more (`StaffDoc.depts`, used by seeded documents, and `canSeeDoc` checks it), so the form's
+Department list is now ticks ("Departments"), `cleanDoc` (`lib/staff-ops.ts`) takes `depts` (kept in order, repeats and unknown keys
+dropped, the first also stored as `dept`) and falls back to the single `dept`, and `updateDoc` keeps the document's departments when an edit
+doesn't send them and removes `depts` when it stops being a department document. New-version reminders (`tellScope`) reach every ticked
+department. Tests: `test:hr` (`cleanDoc` and `canSeeDoc` for two departments). After deploy: Edit the memo, tick Executive, Save.
+
+## Translate with Nana on long NotesCube videos (v0.269.1, 19 Dec 2026)
 
 Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
 track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's
@@ -3712,12 +3719,3 @@ part, `maxDuration` 120); the last part reads every kept line back (no new calls
 `CubeTranslate` shows "part n of m" and Try again from the part that failed. `BATCH_CHARS` 6,000 → 3,000 and up to 8 calls at once, so
 a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
 read-back, kept track for the next viewer, lines when Stream refuses).
-=======
-**Library documents for several departments (v0.269.0, 19 Dec 2026)** — Adams added the founder's memo on our own video server and
-Lagos data centre to Admin → Team → Library for Engineering and wanted Executive to see it too, but the form let a document open to one
-department only. The data already allowed more (`StaffDoc.depts`, used by seeded documents, and `canSeeDoc` checks it), so the form's
-Department list is now ticks ("Departments"), `cleanDoc` (`lib/staff-ops.ts`) takes `depts` (kept in order, repeats and unknown keys
-dropped, the first also stored as `dept`) and falls back to the single `dept`, and `updateDoc` keeps the document's departments when an edit
-doesn't send them and removes `depts` when it stops being a department document. New-version reminders (`tellScope`) reach every ticked
-department. Tests: `test:hr` (`cleanDoc` and `canSeeDoc` for two departments). After deploy: Edit the memo, tick Executive, Save.
->>>>>>> origin/main
