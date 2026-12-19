@@ -22,6 +22,7 @@ export type ScheduledCallCard = {
   status: "scheduled" | "cancelled";
   rsvp?: Record<string, Rsvp>; // uid → their answer (the organiser is going, so never in here)
   cancelledAt?: string;
+  booked?: boolean; // booked through the other person's "Book a call" link (lib/book-call.ts): they're down as going
 };
 
 export const CALL_MINUTES = [15, 30, 45, 60, 90, 120] as const;

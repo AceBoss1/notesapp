@@ -59,7 +59,7 @@ own videos. Impressions and clicks go to `/api/ads/track` like every advert; Adm
   remixes / gifts / downloads switches. Posting uses the usual Media video route (`/api/media/video`, Stream, `/api/media/posts`);
   recordings say 720×1280 so Stream lays the 9:16 mark.
 - Signed out → sign in; a plan without videos, a used-up week or Stream switched off → a short note and See plans.
-- **Subtitles** (v0.268.0; Adams, 19 Dec 2026: "momemts have awesome subtitle that I want on ClockIt-Na as well"): the Moments
+- **Subtitles** (v0.271.0; Adams, 19 Dec 2026: "momemts have awesome subtitle that I want on ClockIt-Na as well"): the Moments
   captions (`docs/MOMENTS_TIDY.md`, `lib/moments-tidy.ts`), offered on the details screen when Moments captions are switched on
   (`GET /api/moments/captions`). The video's sound is read on the device (`readSound`) and sent a piece at a time to the same speech
   route (`POST /api/moments/captions`, counted with Moments in `momentCaptionUse`, nothing kept), up to `CLOCKIT_CAPTION_WORDS` (1,600

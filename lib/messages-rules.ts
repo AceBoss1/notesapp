@@ -39,7 +39,9 @@ export type ThreadMessage = {
   reactions?: Record<string, string>; // uid → one of REACTIONS (one each; lib/message-edits.ts)
   forwarded?: boolean; // sent on from another chat (lib/message-forward.ts)
   voiceText?: Record<string, Record<string, string>>; // per voice note: its transcript and Translate with Nana versions (lib/voice-note-server.ts)
-  nanaText?: Record<string, { h: string; text: string; at?: string }>; // Translate messages: the words in each language asked for (lib/chat-translate.ts)
+  nanaText?: Record<string, { h: string; text: string; at?: string }>;
+  notice?: { kind: "disappear"; after: string | null }; // a line saying who changed disappearing messages (lib/disappearing.ts)
+  disappears?: boolean; // written while disappearing messages were on: it goes when its time is up // Translate messages: the words in each language asked for (lib/chat-translate.ts)
 };
 
 // #NotesApp's own emojis: typed as :na:, :academy: or :football: and drawn as small pictures inside #NotesApp (components/NotesAppEmoji.tsx),

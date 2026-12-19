@@ -93,6 +93,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
           { href: "/profile/referrals", label: "Referrals", icon: "referral" },
           { href: "/affiliates", label: "Promote and earn", icon: "affiliate" },
           { href: "/events", label: "Events", icon: "events" },
+          { href: "/profile/book-a-call", label: "Book a call link", icon: "calendar" }, // lib/book-call.ts
           { href: "/profile/tasks", label: "My tasks", icon: "tasks" },
           { href: "/profile/applications", label: "My job search", icon: "jobsearch" },
           ...(c.isOrg ? [{ href: "/profile/jobs", label: "Jobs you post", icon: "jobs" as const }] : []),
