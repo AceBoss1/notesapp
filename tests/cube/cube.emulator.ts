@@ -663,7 +663,7 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   assert.equal((uploads[0].vtt.match(/-->/g) ?? []).length, cueCount); assert.match(uploads[0].vtt, /\[yo\] Line 0\n/); assert.match(uploads[0].vtt, new RegExp(`\\[yo\\] Line ${cueCount - 1}\\n`));
   assert.ok(aiCalls - callsBeforeLast <= 2, "the last part makes only its own lines; the earlier parts are read back from what was kept");
   // the next viewer in that language: the track is there, nothing to make
-  const again = await cubeTranslation(db, V.eve, "tr1", "yo", trDeps);
+  const again = await cubeTranslation(db, V.alice, "tr1", "yo", trDeps);
   assert.equal(again.captions, "track");
   await rejects(cubeCaptionsPart(db, V.bob, "tr1", "yo", 9, trDeps), 400, /part/);
   // a language the player won't take as a track comes back as lines, from the kept translations
