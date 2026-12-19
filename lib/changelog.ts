@@ -22,6 +22,23 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.270.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
+      { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
+    ],
+  },
+  {
+    version: "v0.270.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
     version: "v0.270.0",
     bump: "minor",
     date: "2026-12-19",
