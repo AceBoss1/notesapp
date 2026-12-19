@@ -221,7 +221,7 @@ function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: A
       {active && muted && ad.video && (
         <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
       )}
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10" role="region" aria-label="Sponsored">
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/45 to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10" role="region" aria-label="Sponsored">
         <p className="font-ui text-xs font-semibold text-white/75">Sponsored: NotesApp Ads</p>
         <p className="mt-1 font-ui text-[15px] font-bold">{ad.title}</p>
         {ad.text && <p className="mt-0.5 text-sm text-white/80">{ad.text}</p>}
