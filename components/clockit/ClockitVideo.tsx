@@ -71,7 +71,7 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
       if (state.current.active && !state.current.paused) void Promise.resolve(p.play()).catch(() => {});
     }).catch(() => { if (!off) setNoSdk(true); });
     return () => { off = true; const p = sp.current; if (p) handlers.forEach(([ev, fn]) => p.removeEventListener(ev, fn)); sp.current = null; cbs.current.onPlayer?.(null); };
-  }, [player]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [player, posterOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Play while on screen and not paused; leaving the screen pauses it and sends it back to the start.
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
       {/* The poster first, so a slow network shows the picture straight away. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {poster && posterOk && <img src={poster} alt="" aria-hidden onError={() => setPosterOk(false)} className="absolute inset-0 h-full w-full object-contain" />}
-      <iframe ref={frame} key={noSdk ? src : player} src={src} title="Video" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen
+      <iframe ref={frame} key={noSdk ? src : `${player}|${posterOk}`} src={src} title="Video" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen
         className="pointer-events-none absolute inset-0 h-full w-full border-0" />
       <div className="absolute inset-x-0 bottom-0 z-10 h-[3px] bg-white/20" aria-hidden><div className="h-full bg-white/90 transition-[width] duration-200 ease-linear" style={{ width: `${progress * 100}%` }} /></div>
     </div>
