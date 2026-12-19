@@ -41,7 +41,23 @@ const db = getFirestore();
   await S.submitDeviceReservation(db, { ...base, model: "anya-nana", colour: "pink" }, { uid: null }, send as never);
   const last = sent[sent.length - 1];
   assert.match(last.subject, /Anya Nana is reserved/); assert.match(last.text, /in Pink/); assert.doesNotMatch(last.text, /500/);
-  assert.deepEqual(await S.deviceCounts(db), { "e-pro": 2, "e-ultra": 1, "e-ultra-plus": 0, "e-prestige": 0, "anya-display": 0, "anya-nana": 1, "anya-audio": 0 });
+  const t0 = await S.deviceCounts(db);
+  assert.deepEqual(t0.counts, { "e-pro": 2, "e-ultra": 1, "e-ultra-plus": 0, "e-prestige": 0, "anya-display": 0, "anya-nana": 1, "anya-audio": 0 });
+  assert.deepEqual(t0.fromMessages, {}); assert.equal(t0.anyaUnnamed, 0);
+
+  // Anya interest sent as a contact-form message (topic "anya") is counted by the models it names, once per person and model, and
+  // not again for a model that person reserved on the form. The messages themselves are left as they are.
+  const msg = (email: string, message: string) => db.collection("leads").add({ name: "Test", email, category: "anya", message, status: "new", createdAt: "2026-11-16T10:00:00.000Z" });
+  await msg("Chi@x.test", "I'd like to be among the first to try Anya.\n\nThe model I'm most interested in is all 3:Display, Nana or Audio");
+  await msg("chi@x.test", "The model I'm most interested in is: Nana"); // the same person again: no second count
+  await msg("ada@x.test", "The model I'm most interested in is: Nana and Audio"); // Ada reserved Anya Nana on the form already
+  await msg("eze@x.test", "Tell me more about Anya"); // no model named
+  await msg("ada@x.test", "When is Anya coming?"); // no model, but Ada is already counted
+  const t = await S.deviceCounts(db);
+  assert.deepEqual(t.counts, { "e-pro": 2, "e-ultra": 1, "e-ultra-plus": 0, "e-prestige": 0, "anya-display": 1, "anya-nana": 2, "anya-audio": 2 });
+  assert.deepEqual(t.fromMessages, { "anya-display": 1, "anya-nana": 1, "anya-audio": 2 });
+  assert.equal(t.anyaUnnamed, 1);
+  assert.equal((await db.collection("leads").where("category", "==", "anya").get()).size, 5, "the messages stay");
   console.log("DEVICES SERVER OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

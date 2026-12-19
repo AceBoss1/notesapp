@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { submitLead, LeadCategory, LEAD_CATEGORIES } from "@/lib/leads";
 import FeedbackForm from "@/components/FeedbackForm";
 
+// The Anya topic points people to the free reservation form on Notes Smart Devices, where Admin → Leads → Smart devices counts them
+// (a message on this topic is counted there too, by the models it names).
+const RESERVE_ANYA = "/devices?model=anya-display#reserve";
+
 
 export default function ContactForm() {
   const [name, setName] = useState("");
@@ -93,6 +97,12 @@ export default function ContactForm() {
           ))}
         </select>
       </label>
+
+      {category === "anya" && (
+        <p className="border border-crimson/30 bg-crimson/5 px-4 py-3 text-sm text-ink">
+          Want to be among the first to try Anya? <a href={RESERVE_ANYA} className="font-semibold text-crimson underline">Reserve the model you&apos;d like on Notes Smart Devices</a>: it&apos;s free and doesn&apos;t commit you to buy. You can still send us a message below; tell us which model (Display, Nana or Audio).
+        </p>
+      )}
 
       <label className="block">
         <span className="eyebrow">Message</span>
