@@ -2,6 +2,8 @@
 
 import { auth } from "@/lib/firebase";
 import { apiError } from "@/lib/content-checks";
+import { STREAM_TUS_LINK_HOURS } from "@/lib/stream-config";
+import { runTus, tusOffset, type TusReply, type TusState, type TusTransport } from "./tus";
 
 // The NotesCube pages' one way to call app/api/cube/** (the routes and shapes are in lib/cube/types.ts). Like lib/moments-client.ts
 // api(), with one difference: guests may browse public videos (owner, 2 Dec 2026), so the Bearer token is sent when someone is signed
@@ -37,43 +39,20 @@ export async function cubeApi<T>(path: string, init: { method?: string; body?: u
 
 // Sends the picked file straight to Cloudflare Stream at the one-time address POST /api/cube/studio/upload gave, with progress from 0
 // to 1. Our server never carries the video's bytes. Up to 200 MB it's a basic form post (like Media's sendToStream); bigger files are a
-// resumable tus upload in 50 MB pieces (protocol "tus"), so a long video survives a dropped piece: each piece is retried up to 3 times
-// from the offset Stream says it has.
-export function sendVideoToStream(uploadUrl: string, file: File, onProgress: (fraction: number) => void, protocol: "basic" | "tus" = "basic"): { done: Promise<void>; cancel: () => void } {
-  let x = new XMLHttpRequest();
-  let cancelled = false;
+// resumable tus upload (protocol "tus", lib/cube/tus.ts): 16 MB pieces, a piece that stops moving is dropped and sent again from where
+// Stream says it got to, and the upload waits while the device is offline. `start` carries on an upload begun earlier (the page was
+// closed and the same file picked again: resumeRecord below); `onState` says when it is reconnecting or waiting for a connection.
+export function sendVideoToStream(
+  uploadUrl: string, file: File, onProgress: (fraction: number) => void, protocol: "basic" | "tus" = "basic",
+  opts: { start?: number; onState?: (s: TusState) => void } = {},
+): { done: Promise<void>; cancel: () => void } {
   if (protocol === "tus") {
-    const CHUNK = 50 * 1024 * 1024;
-    const req = (method: string, headers: Record<string, string>, body?: Blob, base = 0) => new Promise<XMLHttpRequest>((resolve, reject) => {
-      x = new XMLHttpRequest();
-      x.open(method, uploadUrl);
-      x.setRequestHeader("Tus-Resumable", "1.0.0");
-      for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
-      if (body) x.upload.onprogress = (e) => onProgress(Math.min(1, (base + e.loaded) / file.size));
-      x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x) : reject(new Error("The video upload failed. Try again.")));
-      x.onerror = () => reject(new Error("The video upload failed. Check your connection and try again."));
-      x.onabort = () => reject(new Error("Upload cancelled."));
-      x.send(body ?? null);
-    });
-    const done = (async () => {
-      let offset = 0, tries = 0;
-      while (offset < file.size) {
-        if (cancelled) throw new Error("Upload cancelled.");
-        try {
-          const r = await req("PATCH", { "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" }, file.slice(offset, offset + CHUNK), offset);
-          offset = Number(r.getResponseHeader("Upload-Offset")) || offset + CHUNK;
-          tries = 0;
-        } catch (e) {
-          if (cancelled || ++tries > 3) throw e;
-          const h = await req("HEAD", {}).catch(() => null); // where Stream got to
-          const o = Number(h?.getResponseHeader("Upload-Offset"));
-          if (Number.isFinite(o) && o >= 0) offset = o;
-        }
-      }
-      onProgress(1);
-    })();
-    return { done, cancel: () => { cancelled = true; x.abort(); } };
+    let cancelled = false;
+    const t = xhrTus(uploadUrl);
+    const done = runTus({ size: file.size, slice: (a, b) => file.slice(a, b), transport: t.transport, start: opts.start, onProgress, onState: opts.onState, cancelled: () => cancelled });
+    return { done, cancel: () => { cancelled = true; t.abort(); } };
   }
+  const x = new XMLHttpRequest();
   const done = new Promise<void>((resolve, reject) => {
     x.open("POST", uploadUrl);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
@@ -85,6 +64,85 @@ export function sendVideoToStream(uploadUrl: string, file: File, onProgress: (fr
     x.send(form);
   });
   return { done, cancel: () => x.abort() };
+}
+
+// A piece that has sent nothing (and got no answer) for this long is treated as a dropped connection. Phones on slow data still send
+// something every few seconds; a connection that died while the screen was off sends nothing at all.
+const STALL_MS = 45_000;
+const HEAD_MS = 20_000;
+
+// The tus transport for lib/cube/tus.ts, made of XMLHttpRequests (the browser's own upload progress, which fetch() doesn't give).
+function xhrTus(uploadUrl: string): { transport: TusTransport; abort: () => void } {
+  let current: XMLHttpRequest | null = null;
+  const send = (method: "PATCH" | "HEAD", headers: Record<string, string>, body: Blob | null, onSent?: (bytes: number) => void) => new Promise<TusReply>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    current = x;
+    let last = Date.now(), stalled = false;
+    const timer = setInterval(() => { if (Date.now() - last > (body ? STALL_MS : HEAD_MS)) { stalled = true; x.abort(); } }, 2000);
+    const end = () => { clearInterval(timer); if (current === x) current = null; };
+    x.open(method, uploadUrl);
+    x.setRequestHeader("Tus-Resumable", "1.0.0");
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    if (body) x.upload.onprogress = (e) => { last = Date.now(); onSent?.(e.loaded); };
+    x.onprogress = () => { last = Date.now(); };
+    x.onreadystatechange = () => { last = Date.now(); };
+    x.onload = () => {
+      end();
+      resolve({ status: x.status, offset: tusOffset(x.getResponseHeader("Upload-Offset"), Number.MAX_SAFE_INTEGER), length: tusOffset(x.getResponseHeader("Upload-Length"), Number.MAX_SAFE_INTEGER) });
+    };
+    x.onerror = () => { end(); reject(new Error("connection failed")); };
+    x.onabort = () => { end(); reject(new Error(stalled ? "connection stalled" : "aborted")); };
+    x.send(body);
+  });
+  return {
+    transport: {
+      patch: (offset, body, onSent) => send("PATCH", { "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" }, body, onSent),
+      head: () => send("HEAD", {}, null),
+      online: () => typeof navigator === "undefined" || navigator.onLine !== false,
+      waitOnline: () => new Promise<void>((resolve) => {
+        const go = () => { window.removeEventListener("online", go); clearInterval(poll); resolve(); };
+        // The "online" event, and a look every 10 seconds in case a browser misses it.
+        const poll = setInterval(() => { if (navigator.onLine !== false) go(); }, 10_000);
+        window.addEventListener("online", go);
+      }),
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    },
+    abort: () => current?.abort(),
+  };
+}
+
+// Where Stream got to with an upload begun earlier, or null when it can't be carried on (the link ran out, the video was deleted, it's a
+// different file, or Stream can't be reached).
+export async function tusUploadedSoFar(uploadUrl: string, size: number): Promise<number | null> {
+  try {
+    const r = await xhrTus(uploadUrl).transport.head();
+    if (r.status < 200 || r.status >= 300) return null;
+    if (r.length !== null && r.length !== undefined && r.length !== size) return null;
+    const at = tusOffset(r.offset, size);
+    return at !== null && at < size ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+// A big upload the page was closed in the middle of: remembered on this device by the file's name and size, so picking the same file
+// again carries on (Stream keeps the part already sent until the link runs out, STREAM_TUS_LINK_HOURS after it was made).
+export type ResumeRecord = { videoId: string; uploadUrl: string; at: number };
+const resumeKey = (f: { name: string; size: number }) => `cube-upload:${f.size}:${f.name}`;
+export function readResume(f: { name: string; size: number }): ResumeRecord | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(resumeKey(f)) ?? "null") as ResumeRecord | null;
+    if (!r?.videoId || !r.uploadUrl || !(Date.now() - r.at < STREAM_TUS_LINK_HOURS * 3600_000 - 5 * 60_000)) return null;
+    return r;
+  } catch {
+    return null;
+  }
+}
+export function saveResume(f: { name: string; size: number }, r: Omit<ResumeRecord, "at">) {
+  try { localStorage.setItem(resumeKey(f), JSON.stringify({ ...r, at: Date.now() })); } catch { /* private mode: no carrying on */ }
+}
+export function clearResume(f: { name: string; size: number }) {
+  try { localStorage.removeItem(resumeKey(f)); } catch { /* nothing kept */ }
 }
 
 // A video file's length in seconds, read by the browser before uploading (the server and Stream check it again).
