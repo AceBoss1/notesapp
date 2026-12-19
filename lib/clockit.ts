@@ -109,6 +109,17 @@ export function rankTrending<T extends RankInput>(items: T[], now: Date, days: n
 }
 
 // The viewer's own videos in For you and Trending say so, in place of why they were picked.
+// The badge on the creator's picture in the feed's rail (Adams, 19 Dec 2026: "a + (if viewer is not following creator) on it by
+// bottom-center which changes to a ticked ✔ after a person clicks the plus sign which is actually a follow button"): + while you don't
+// follow them (signed out too, where it leads to sign-in), ✔ once you tap it (on all their videos in this feed), nothing on your own
+// videos or for someone you already followed before the feed loaded.
+export type FollowBadge = "plus" | "tick" | null;
+export function followBadge(o: { mine: boolean; following: boolean; justFollowed: boolean }): FollowBadge {
+  if (o.mine) return null;
+  if (o.justFollowed) return "tick";
+  return o.following ? null : "plus";
+}
+
 export const OWN_WHY = "Your video";
 export function markOwn<T extends { ownerUid: string; why: string }>(items: T[], viewerUid: string | null): T[] {
   return viewerUid ? items.map((x) => (x.ownerUid === viewerUid ? { ...x, why: OWN_WHY } : x)) : items;
