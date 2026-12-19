@@ -9,7 +9,7 @@ import { parseNanaScore, scoreCriteria, type NanaScore } from "./jobs";
 import { SCREEN_SYSTEM } from "./careers-server";
 import { TEST_PREFIX } from "./careers";
 import {
-  INTENT_MAX, REPLIES_MAX, REPLY_DRAFT_SYSTEM, cleanReplyText, draftPrompt, sendAsAllowed, senderLabel,
+  INTENT_MAX, REPLIES_MAX, REPLY_DRAFT_SYSTEM, cleanReplyText, draftPrompt, messagesCopyText, sendAsAllowed, senderLabel,
   type AppKind, type Reply, type ReplyFrom,
 } from "./app-replies";
 import type { Interview } from "./interviews";
@@ -62,7 +62,26 @@ const toReply = (id: string, d: FirebaseFirestore.DocumentData, forReviewer: boo
   label: String(d.label ?? ""),
   // The applicant sees @username only on a reply sent as a person; who pressed send on an HR or Nana-HR reply stays with the reviewers.
   ...(d.byUsername && (forReviewer || d.from === "me") ? { byUsername: String(d.byUsername) } : {}),
+  ...(forReviewer && d.messagesCid ? { inMessages: true } : {}),
 });
+
+// A reply on #NotesApp's own roles sent as yourself also goes to your Messages chat with the applicant (lib/app-replies.ts
+// messagesCopyText). It's an ordinary message from your account (lib/messages-server.ts sendMessage), so every member rule holds: an
+// under-18 applicant gets it only if they follow you, and a block stops it. When it can't go, the reply is still on their application
+// and the note says why. Never on a test application (the person testing is the applicant) or a firm's job (firms don't answer as people).
+async function copyToMessages(db: Firestore, v: Viewer, c: Ctx, text: string, now: Date): Promise<{ copied: boolean; note: string; href?: string; cid?: string }> {
+  try {
+    const { sendMessage } = await import("./messages-server"); // loaded here, like the other heavy modules
+    const r = await sendMessage(db, v.uid, c.applicantUid, { text: messagesCopyText(c.title, text) }, now);
+    return { copied: true, note: "Also in your Messages chat with them.", href: `/messages/${r.conversationId}`, cid: r.conversationId };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    const why = /only gets messages from people they follow/i.test(msg)
+      ? "they only take messages from people they follow (under-18 members always do)"
+      : msg.replace(/\.$/, "").toLowerCase() || "Messages couldn't take it";
+    return { copied: false, note: `Sent on their application, but not to Messages: ${why}.` };
+  }
+}
 
 const appPath = (kind: AppKind, appId: string) => `${kind === "career" ? "careerApplications" : "jobApplications"}/${appId}`;
 
@@ -136,15 +155,22 @@ export async function sendReply(db: Firestore, v: Viewer, input: { kind?: unknow
     lastReplyAt: now.toISOString(), lastReplyFrom: from === "applicant" ? "applicant" : "team",
     ...(c.reviewer ? { hrReadAt: now.toISOString(), hrReadBy: v.uid } : {}), // answering means it's been read
   }).catch(() => {});
+  let messages: Reply["messages"];
   if (c.reviewer) {
     await notifyBell({ uid: c.applicantUid, type: c.bellType, linkHref: "/profile/applications", message: `${c.test ? TEST_PREFIX : ""}${label} replied about your application for ${c.title}.` }).catch(() => {});
+    if (from === "me" && c.kind === "career" && !c.test && c.applicantUid !== v.uid) {
+      const copy = await copyToMessages(db, v, c, text, now);
+      if (copy.cid) await ref.update({ messagesCid: copy.cid }).catch(() => {});
+      messages = { copied: copy.copied, note: copy.note, ...(copy.href ? { href: copy.href } : {}) };
+    }
   } else {
     const { uids, href } = await hiringBells(db, c).catch(() => ({ uids: [] as string[], href: "" }));
     const message = `${c.test ? TEST_PREFIX : ""}${c.applicantName || "An applicant"} replied about ${c.title}${c.kind === "job" ? ` at ${c.org}` : ""}.`;
     // On a test application the person testing is both sides, so they hear it too.
     for (const uid of uids) if (uid !== v.uid || c.test) await notifyBell({ uid, type: c.bellType, linkHref: href, message }).catch(() => {});
   }
-  return toReply(ref.id, doc, c.reviewer);
+  const reply = toReply(ref.id, { ...doc, ...(messages?.href ? { messagesCid: true } : {}) }, c.reviewer);
+  return messages ? { ...reply, messages } : reply;
 }
 
 // A reply drafted by Nana-HR from the reviewer's instruction, for them to read, edit and send. Nothing is sent or saved here.

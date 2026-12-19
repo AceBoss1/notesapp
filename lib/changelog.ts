@@ -11,11 +11,47 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.266.0",
+    version: "v0.268.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
       { kind: "added", text: "For our team: a document in the Team hub library can open to several departments at once. Tick each department that should see it when adding or editing it." },
+    ],
+  },
+  {
+    version: "v0.267.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture doesn't load now plays without it instead of showing \u201cposter value should be a valid encoded URL\u201d, and Trending shows the ClockIt-Na mark in place of a broken picture." },
+    ],
+  },
+  {
+    version: "v0.267.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: sponsored video adverts and some videos (live replays among them) showed \u201cposter value should be a valid encoded URL\u201d on black instead of playing. They play now; the same fix covers NotesCube, NotesDrama's video adverts and picture-in-picture." },
+    ],
+  },
+  {
+    version: "v0.266.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Reply on every message in Admin → Leads, as the #NotesApp team or as yourself. Before you write, it says how your answer will reach them." },
+      { kind: "added", text: "For our team: a reply as the team goes to the member's Messages from @na-notesapp, and their answer comes to the #NotesApp inbox. A reply as yourself goes from your own account, so the chat is in your Messages too." },
+      { kind: "added", text: "For our team: someone without a #NotesApp account gets the reply by email, and so does a member Messages can't reach from you, such as an under-18 member who doesn't follow you. Every answer stays on the lead, with who sent it and how." },
+      { kind: "changed", text: "For our team: in the #Nana-HR inbox, a reply sent as yourself now also goes to your Messages chat with the applicant. If Messages can't take it, it stays on their application and says why." },
+    ],
+  },
+  {
+    version: "v0.265.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Admin → Leads → Smart devices now counts Anya interest sent as a message on the contact form, by the models each message names, and lists those messages too. Each person counts once per model, and not again for a model they also reserved on Notes Smart Devices. The messages stay where they are." },
+      { kind: "changed", text: "Contact form: choosing the Anya topic now points you to the free reservation on Notes Smart Devices, and you can still send a message." },
     ],
   },
   {
