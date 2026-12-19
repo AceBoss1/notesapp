@@ -37,7 +37,7 @@ export default async function BookPage({ params }: { params: { username: string 
   const l = await load(params.username);
   if (!l) return notFound();
   return (
-    <div className="min-h-[70vh] bg-paper">
+    <div className="min-h-[70vh] w-full min-w-0 max-w-[100vw] overflow-x-hidden bg-paper">
       <section className="bg-gradient-to-br from-[#2A000D] via-crimson to-crimson-bright text-paper">
         <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-10 sm:flex-row sm:items-center">
           <Avatar src={l.avatar} alt={l.displayName} size={96} className="ring-4 ring-[#E2B659]" />
@@ -49,7 +49,7 @@ export default async function BookPage({ params }: { params: { username: string 
           </div>
         </div>
       </section>
-      <section className="mx-auto max-w-3xl px-6 py-8">
+      <section className="mx-auto w-full min-w-0 max-w-3xl px-4 py-8 sm:px-6">
         <BookCallClient link={l} host={MAIN_HOST} />
       </section>
     </div>

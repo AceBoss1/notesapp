@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared." },
+      { kind: "fixed", text: "Book a call link: on a phone, the booking page no longer runs wider than the screen (the row of days scrolls on its own), and the note at the bottom sits on the left." },
     ],
   },
   {
