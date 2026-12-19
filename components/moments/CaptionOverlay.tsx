@@ -9,7 +9,8 @@ import type { CaptionLook } from "@/lib/caption-prefs";
 // side of the picture (Adams, 18 Dec 2026: "subtitles should not run screen to screen"; lib/screen-modes.ts CAPTION_SIDE_PCT).
 // `look`: the viewer's own caption settings (lib/caption-prefs.ts): size, colours, the box behind the words, font and place, over the
 // creator's look. The word being said stays marked in the creator's style.
-export function CaptionOverlay({ captions, time, look }: { captions: Captions; time: number; look?: CaptionLook }) {
+// `box`: where the line sits, in place of the moment's own sides and places (ClockIt-Na keeps it clear of its rail and its caption).
+export function CaptionOverlay({ captions, time, look, box }: { captions: Captions; time: number; look?: CaptionLook; box?: (place: "middle" | "lower" | "top") => string }) {
   const lines = useMemo(() => captionLines(captions.words), [captions.words]);
   const now = captionAt(lines, time);
   if (!now) return null;
@@ -20,7 +21,7 @@ export function CaptionOverlay({ captions, time, look }: { captions: Captions; t
   if (look?.color) lineStyle.color = look.color;
   if (look?.fontFamily) lineStyle.fontFamily = look.fontFamily;
   return (
-    <p aria-live="off" className={`pointer-events-none absolute inset-x-[12%] z-[5] text-center leading-snug text-white ${place === "middle" ? "top-1/2 -translate-y-1/2" : place === "top" ? "top-20" : "bottom-10"} ${style === "clean" ? "font-semibold" : "font-extrabold"}`}
+    <p aria-live="off" className={`pointer-events-none absolute z-[5] text-center leading-snug text-white ${box ? box(place === "middle" || place === "top" ? place : "lower") : `inset-x-[12%] ${place === "middle" ? "top-1/2 -translate-y-1/2" : place === "top" ? "top-20" : "bottom-10"}`} ${style === "clean" ? "font-semibold" : "font-extrabold"}`}
       style={lineStyle}>
       <span style={look?.background ? { background: look.background, padding: "0.1em 0.35em", borderRadius: "0.25em", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" } : undefined}>
       {now.line.words.map((w, i) => {

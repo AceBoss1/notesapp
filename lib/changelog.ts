@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.271.0",
+    version: "v0.272.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Messages: Share on a person's contact info opens the same share sheet, and a profile can now be shared to Moments or a journal draft." },
       { kind: "changed", text: "Moments: anyone with moments up wears an outer 3D crimson ring on their picture (round for a person, a rounded square for an organisation) in the chat list, the chat header, contact info, profiles, the journal feed, comments and the Moments row. Tap the ringed picture to watch." },
       { kind: "changed", text: "NotesDrama: Share on Discover and in the player's menu opens the #NotesApp share sheet instead of the phone's own." },
+    ],
+  },
+  {
+    version: "v0.271.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: subtitles, like on Moments. Turn on Subtitles when you post a ClockIt and what you say is written on your video, each word lighting up as you say it. Check subtitles shows them on your video so you can fix any word and pick a look (Clean, Bold word or Colour word) and a place. Only the sound is sent to be written down, and it isn't kept." },
+      { kind: "added", text: "ClockIt-Na: videos with subtitles show them as they play, in your caption size and style. More has Subtitles on or off and Subtitle size and style, and on your own video, Remove subtitles from this video." },
     ],
   },
   {
