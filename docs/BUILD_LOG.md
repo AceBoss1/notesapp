@@ -3709,7 +3709,7 @@ dropped, the first also stored as `dept`) and falls back to the single `dept`, a
 doesn't send them and removes `depts` when it stops being a department document. New-version reminders (`tellScope`) reach every ticked
 department. Tests: `test:hr` (`cleanDoc` and `canSeeDoc` for two departments). After deploy: Edit the memo, tick Executive, Save.
 
-## Translate with Nana on long NotesCube videos (v0.270.1, 19 Dec 2026)
+## Translate with Nana on long NotesCube videos (v0.270.2, 19 Dec 2026)
 
 Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
 track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's
