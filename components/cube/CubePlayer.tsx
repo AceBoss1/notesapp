@@ -5,6 +5,7 @@ import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
+import { streamPosterUrl } from "@/lib/screen-modes";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -171,7 +172,8 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   }
 
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
-  if (poster) q.set("poster", poster);
+  const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
+  if (posterUrl) q.set("poster", posterUrl);
   if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
