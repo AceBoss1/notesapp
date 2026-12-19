@@ -1,7 +1,7 @@
 // Notes Smart Devices (lib/devices.ts): what a reservation keeps, each device's colours, and the count toward a phone's minimum order.
 // Run: npm run test:devices.
 import assert from "node:assert/strict";
-import { DEVICES, FAMILIES, MOQ, PARTNER_NAMED, checkReservation, colourLabel, deviceName, moqProgress, reservationMessage } from "../../lib/devices";
+import { DEVICES, FAMILIES, MOQ, PARTNER_NAMED, anyaModelsIn, checkReservation, colourLabel, deviceName, moqProgress, reservationMessage } from "../../lib/devices";
 
 const ok = { name: "  Ada  Obi ", email: " Ada@Example.com ", model: "e-pro", colour: "crimson", city: "Lagos", notify: true };
 const r = checkReservation(ok);
@@ -38,4 +38,14 @@ assert.equal(reservationMessage({ model: "e-prestige", colour: "gold", city: "Ab
 assert.deepEqual(moqProgress(0), { count: 0, left: MOQ, reached: false, pct: 0 });
 assert.deepEqual(moqProgress(MOQ - 1).reached, false);
 assert.deepEqual(moqProgress(MOQ + 30), { count: MOQ + 30, left: 0, reached: true, pct: 100 });
+
+// Anya interest sent as a contact-form message: the models it names, read from its "model" line when it has one.
+const all = ["anya-display", "anya-nana", "anya-audio"];
+assert.deepEqual(anyaModelsIn("I'd like to be among the first to try Anya.\n\nThe model I'm most interested in is all 3:Display, Nana or Audio\nWhere I am: Lagos"), all);
+assert.deepEqual(anyaModelsIn("The model I'm most interested in is: Nana\nWhat I'd use it for: translation at the market"), ["anya-nana"]);
+assert.deepEqual(anyaModelsIn("Model: Display and Audio, please"), ["anya-display", "anya-audio"]);
+assert.deepEqual(anyaModelsIn("The model I'm most interested in is: not sure yet\nWhat I'd use it for: Nana AI in meetings"), [], "only the model line counts when there is one");
+assert.deepEqual(anyaModelsIn("I want the Audio ones for my dad"), ["anya-audio"]);
+assert.deepEqual(anyaModelsIn("Please tell me more about Anya"), []);
+assert.deepEqual(anyaModelsIn("I'd take all of them"), all);
 console.log("DEVICES OK");

@@ -33,7 +33,12 @@ phones is fine with them, and the R&D cost of the expandable lens.
   `lib/leads-server.ts`): a lead of category `device-reservation`, one per device per email (a colour is checked against that device's own colours). A thank-you email, and a bell for a
   signed-in member. Rate limited to 6 an hour per address and per member. Browsers can't write these leads directly (`firestore.rules`).
 - **Admin → Leads → Smart devices:** each device's reservations (counted on the server), the phones' against the 500, and the colours asked for.
-- Anya's old interest leads (contact topic "anya") stay in Admin → Leads; the topic still exists on the contact form.
+- Anya interest sent as a contact-form message (topic "anya": every Anya lead before 19 Nov, and the topic is still on the form) is
+  counted in Admin → Leads → Smart devices by the models the message names (`anyaModelsIn` in `lib/devices.ts`: the "model" line
+  first; "all 3" means every model), once per person (email) and model, and not again for a model that person reserved on the form
+  (`deviceCounts` in `lib/leads-server.ts`). People who named no model show as "Anya, no model named". The messages are never moved
+  or changed, and they show in both the Messages and Smart devices tabs. On the contact form, the Anya topic points to the reservation
+  form first (`components/ContactForm.tsx`). (v0.264.1)
 - No price, no date and no payment anywhere until the partner confirms them. The help article says not to trust anyone asking for
   money for a NotesPhone or Anya today.
 
