@@ -22,7 +22,7 @@ import { CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, clockitHref } from "@
 type Filter = "all" | "videos" | "pictures" | "album" | "replays";
 
 export default function CreatorMedia({ data, isOwn, onChanged }: { data: Data | null | undefined; isOwn: boolean; onChanged?: () => void }) {
-  const goLive = useGoLive(); // 🔴 Go live: team accounts while the staff test pass is on (Admin → Limits)
+  const goLive = useGoLive(); // 🔴 Go live: every member who may go live (lib/profile-lives-server.ts goLiveCheck)
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<ViewerItem | null>(null);
   const [moments, setMoments] = useState<MomentView[] | null>(null);

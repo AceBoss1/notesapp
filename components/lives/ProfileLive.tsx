@@ -13,8 +13,8 @@ import type { PosterSource } from "@/lib/rooms-live";
 import type { LiveCard, LiveSummary } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
 
-// 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is for #NotesApp team
-// accounts while the staff test pass is on (the server checks); joining follows the host's choice of who can watch.
+// 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
+// since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
 
 function useUser(): User | null | undefined {
   const [u, setU] = useState<User | null | undefined>(undefined);
@@ -87,7 +87,7 @@ export function GoLiveNow() {
         <label className="mt-2 flex items-center gap-2.5 text-sm text-ink"><input type="checkbox" checked disabled className="h-4 w-4 accent-crimson" /> <b>#NotesApp</b> <span className="text-xs text-slate">always</span></label>
         <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
           <input type="checkbox" checked={toCube} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
-          <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
+          <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows first under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
         </label>
         <label className={`mt-1.5 flex items-start gap-2.5 text-sm ${li?.stream ? "text-ink" : "text-slate"}`}>
           <input type="checkbox" checked={toLinkedIn} disabled={!li?.stream} onChange={(e) => setToLinkedIn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="linkedin" />
@@ -107,7 +107,7 @@ export function GoLiveNow() {
       </div>
       {err && <p className="mt-2 text-sm text-crimson" role="alert">{err}</p>}
       <button type="button" disabled={busy || title.trim().length < 3} onClick={start} className="btn-primary mt-3 w-full disabled:opacity-50">{busy ? "Going live…" : "🔴 Go live"}</button>
-      <p className="mt-2 text-center text-xs text-slate">Team test: only the #NotesApp team can go live from a profile for now. Nothing is recorded unless you switch it on.</p>
+      <p className="mt-2 text-center text-xs text-slate">Lives follow the <Link href="/content-rules" className="underline">content rules</Link>. Anyone watching can report a live, and #NotesApp can end one that breaks them. Nothing is recorded unless you switch it on.</p>
     </section>
   );
 }
