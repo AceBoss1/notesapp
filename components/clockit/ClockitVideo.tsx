@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { streamPosterUrl } from "@/lib/screen-modes";
 
 // One ClockIt-Na video: Cloudflare Stream's own player (adaptive quality on slow networks, the NotesApp mark already in the frames), with
 // no controls of its own. Stream's small player SDK (the one components/cube/CubePlayer.tsx loads) lets the feed play it when it fills
@@ -94,7 +95,10 @@ export default function ClockitVideo({ player, poster, durationSec, active, mute
     return () => { clearInterval(tick); clearTimeout(end); };
   }, [noSdk, active, paused, durationSec]);
 
-  const params = new URLSearchParams({ preload: "auto", controls: "false", loop: "false", letterboxColor: "black", poster });
+  const params = new URLSearchParams({ preload: "auto", controls: "false", loop: "false", letterboxColor: "black" });
+  // Only a full address goes to Stream's player (lib/screen-modes.ts streamPosterUrl): an empty or site-relative one breaks it.
+  const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
+  if (posterUrl) params.set("poster", posterUrl);
   if (noSdk) { params.set("autoplay", active && !paused ? "true" : "false"); params.set("muted", "true"); }
   else params.set("muted", startMuted ? "true" : "false");
   // The frame is only re-made when the SDK is missing and the play state changes (its address carries autoplay then).
