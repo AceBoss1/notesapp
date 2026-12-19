@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.268.2",
+    version: "v0.269.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.269.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: a document in the Team hub library can open to several departments at once. Tick each department that should see it when adding or editing it." },
     ],
   },
   {

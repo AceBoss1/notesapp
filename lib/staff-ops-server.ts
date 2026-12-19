@@ -73,10 +73,12 @@ export async function updateDoc(db: Firestore, me: Me, id: unknown, input: DocIn
   need(s.exists, "That document wasn't found.", 404);
   const cur = toDoc(s.id, s.data()!);
   if (input.archived !== undefined && Object.keys(input).length === 1) { await ref.update({ archived: input.archived === true, updatedAt: now.toISOString() }); return; }
-  const clean = cleanDoc({ title: input.title ?? cur.title, category: input.category ?? cur.category, description: input.description ?? cur.description, scope: input.scope ?? cur.scope, dept: input.dept ?? cur.dept, receivers: input.receivers ?? cur.receivers, requiresAck: input.requiresAck ?? cur.requiresAck });
+  // Departments: the ticks sent now; else, when only the single department is sent, that one; else what the document had.
+  const depts = input.depts ?? (input.dept !== undefined ? [input.dept] : cur.depts?.length ? cur.depts : cur.dept ? [cur.dept] : undefined);
+  const clean = cleanDoc({ title: input.title ?? cur.title, category: input.category ?? cur.category, description: input.description ?? cur.description, scope: input.scope ?? cur.scope, dept: input.dept ?? cur.dept, depts, receivers: input.receivers ?? cur.receivers, requiresAck: input.requiresAck ?? cur.requiresAck });
   await assertStaff(db, clean.receivers);
   const bump = input.newVersion === true;
-  await ref.update({ ...clean, dept: clean.dept ?? FieldValue.delete(), ...(bump ? { version: cur.version + 1, ackedBy: {} } : {}), updatedAt: now.toISOString() });
+  await ref.update({ ...clean, dept: clean.dept ?? FieldValue.delete(), depts: clean.depts ?? FieldValue.delete(), ...(bump ? { version: cur.version + 1, ackedBy: {} } : {}), updatedAt: now.toISOString() });
   if (bump && clean.requiresAck) await tellScope(db, { ...cur, ...clean }, me, `${clean.title} has a new version (v${cur.version + 1}). Please read it and confirm.`);
 }
 
@@ -170,7 +172,7 @@ async function assertStaff(db: Firestore, uids: string[]) {
 async function tellReceivers(uids: string[], me: Me, message: string) {
   await Promise.all(uids.filter((u) => u !== me.uid).map((uid) => notifyBell({ uid, type: "team", linkHref: "/admin/team/library", message }).catch(() => {})));
 }
-async function tellScope(db: Firestore, d: Pick<StaffDoc, "scope" | "dept" | "receivers" | "createdByUid">, me: Me, message: string) {
+async function tellScope(db: Firestore, d: Pick<StaffDoc, "scope" | "dept" | "depts" | "receivers" | "createdByUid">, me: Me, message: string) {
   const people = await listTeamPeople(db);
   const to = people.filter((p) => canSeeDoc(d as StaffDoc, { uid: p.uid, access: accessOfPerson(p) }));
   await tellReceivers(to.map((p) => p.uid), me, message);
