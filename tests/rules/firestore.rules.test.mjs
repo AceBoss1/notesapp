@@ -2102,7 +2102,7 @@ test("AI content checks: publishing a journal, or changing a shop item's or prof
   await assertFails(setDoc(doc(pub, "storeItems/s0"), item));
   await assertSucceeds(setDoc(doc(pub, "storeItems/s1"), { ...item, checkPass: "sp" }));
   await assertFails(setDoc(doc(pub, "storeItems/s2"), { ...item, image: "/other.png", checkPass: "sp" }));
-  await assertSucceeds(updateDoc(doc(pub, "storeItems/s1"), { stock: 9 }), "stock and price don't need a check");
+  await assertSucceeds(updateDoc(doc(pub, "storeItems/s1"), { stock: 9 }), "stock doesn't need a check");
   await assertFails(updateDoc(doc(pub, "storeItems/s1"), { title: "Book two" }));
   // The price as shown, the badge, the button and where it goes, where it ships from and the options are checked too.
   await assertSucceeds(setDoc(doc(pub, "storeItems/s3"), { ...item, checkPass: "sp2" }));
@@ -2119,8 +2119,9 @@ test("AI content checks: publishing a journal, or changing a shop item's or prof
   await assertFails(updateDoc(doc(alice, "users/alice"), { avatar: "https://x/y.jpg", checkPass: "pp" }));
   await assertSucceeds(updateDoc(doc(alice, "users/alice"), { showOnline: false }));
   // Links and work lines shown on the profile need a pass too, for exactly what is saved.
-  await assertFails(updateDoc(doc(alice, "users/alice"), { social: { x: "https://x.com/alice" } }));
-  await assertFails(updateDoc(doc(alice, "users/alice"), { jobTitle: "Editor" }));
+  // (Without a pass: the one saved above is an older kind that predates these fields, which the rules accept for its last hour.)
+  await assertFails(updateDoc(doc(alice, "users/alice"), { social: { x: "https://x.com/alice" }, checkPass: deleteField() }));
+  await assertFails(updateDoc(doc(alice, "users/alice"), { jobTitle: "Editor", checkPass: deleteField() }));
   await assertFails(updateDoc(doc(alice, "users/alice"), { social: { x: "https://scam.example" }, jobTitle: "Editor", bio: "", checkPass: "pp2" }));
   await assertSucceeds(updateDoc(doc(alice, "users/alice"), { social: { x: "https://x.com/alice" }, jobTitle: "Editor", bio: "", checkPass: "pp2" }));
   // Switched off in Admin: no pass is asked for.
