@@ -1,5 +1,6 @@
 // One-off backfill for security audit NA-SEC-02 (19 Dec 2026): puts Paystack's subscription_code and customer_code on every active
 // subscription record made before we kept them, so cancellations and renewals find the record by Paystack's codes, not the email.
+// Admin → Payments → "Paystack codes on older subscriptions" does the same from the dashboard (lib/paystack-backfill.ts).
 //
 // It reads every subscription on the Paystack account (GET /subscription, 100 a page) and pairs each of our active records with the
 // one Paystack subscription on the same plan for the same email (compared without case). Nothing is written unless --write is given.
