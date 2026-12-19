@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { acceptedSource } from "./live-destinations";
+import { acceptedSource, onClockit } from "./live-destinations";
+import { activityMarks } from "./live-highlights";
 import { randomBytes } from "crypto";
 import { can } from "./community";
 import { CommunityError, activeRole, memberOf, readCommunity, type Member } from "./community-server";
@@ -793,6 +794,11 @@ export async function closeRoom(db: Firestore, uid: string, id: unknown, now = n
   await logMod(db, ref.id, r, uid, "end the live");
   await endRoom(db, ref.id, now, deps);
 }
+async function keepActivity(db: Firestore, id: string, from: string): Promise<void> {
+  const snap = await db.collection(`communityRooms/${id}/chat`).select("at", "ev").limit(20_000).get();
+  const marks = activityMarks(snap.docs.map((d) => d.data()), from);
+  if (marks) await db.doc(`communityRooms/${id}`).update({ highlightMarks: marks });
+}
 export async function endRoom(db: Firestore, id: string, now = new Date(), deps: Pick<RoomDeps, "recording"> = {}): Promise<void> {
   const ref = db.doc(`communityRooms/${id}`);
   const videoUsedMs = await closeLive(db, id, now).catch(() => 0); // Live mode: the video minutes this live used, kept for replays (2c)
@@ -809,6 +815,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   if (ended.edge) await tellLiveRoom(id, { op: "end" });
   // A recorded room: the recorder stops and sends what's left; the 30-day keep timer starts (lib/live-recording-server.ts).
   if (ended.recording?.on) await stopRoomRecording(db, ended, now, deps.recording).catch((e) => console.error("[rooms] recording didn't stop", e));
+  // A recorded profile live on ClockIt-Na: how busy its chat was, kept before the chat goes, to pick its highlight (lib/live-highlights.ts).
+  if (ended.recording?.rid && ended.profile && onClockit(ended.profile)) await keepActivity(db, id, ended.createdAt).catch((e) => console.error("[rooms] highlight marks", e));
   for (let more = true; more;) {
     const chat = await db.collection(`communityRooms/${id}/chat`).limit(400).get();
     if (!chat.empty) { const b = db.batch(); chat.docs.forEach((d) => b.delete(d.ref)); await b.commit(); }

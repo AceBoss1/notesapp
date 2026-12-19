@@ -7,9 +7,11 @@ Owner, 3 Dec 2026: "build the Live features on that branch". A NotesCube live is
 - **Go live** in NotesCube Studio (`components/cube/CubeGoLive.tsx`) opens Notes Live's setup on the main site (`/lives/start?to=cube`). NotesCube is already ticked.
 - **Where it goes out** in the setup (`components/lives/ProfileLive.tsx`):
   - **#NotesApp:** always.
+  - **ClockIt-Na:** ticked by default; the creator can untick it (Adams, 19 Dec 2026). See "ClockIt-Na" below.
   - **NotesCube:** only for an Everyone live, because NotesCube is public. Choosing Followers or Subscribers unticks it. The server refuses it too (`lib/profile-lives-server.ts`).
   - **LinkedIn:** greyed out with "Not connected" until the settings below exist. The server ignores it until then (`cleanDestinations`, `linkedinLiveStatus`).
-- The room keeps the choice in `room.profile.cube` and `room.profile.linkedin = { postUrn?, since? }`.
+- The room keeps the choice in `room.profile.cube`, `room.profile.clockit` (false only when unticked; missing on older rooms, which count
+  as on) and `room.profile.linkedin = { postUrn?, since? }`.
 
 ## On NotesCube
 
@@ -35,6 +37,36 @@ Owner, 3 Dec 2026: "build the Live features on that branch". A NotesCube live is
 - **LinkedIn comments**
   - The host's room calls `POST /api/lives { action: "linkedin_sync", id }` every 10 seconds.
   - `lib/linkedin-live-server.ts` then reads the LinkedIn post's comments with our token. It writes the new ones as chat lines with `src: "linkedin"` and `from: "linkedin:<id>"`. These lines have no gift or profile actions.
+
+## ClockIt-Na
+
+Adams, 19 Dec 2026: "Where it goes out should also include ClockIt-Na ... by default except a creator unchecked it ... that same live should
+be seen on ClockIt-Na simultaneously as seen on Cube and notesapp. But when it ends, if recording and replay is enabled it would be saved on
+Cube and every other place gets maybe a highlight and a view full live on Cube link at the end of the highlight playing."
+
+- **Going live from ClockIt-Na:** the 🔴 Go live ring in ClockIt-Na's Live now row and LIVE in the ClockIt-Na studio open the same setup
+  (`/lives/start?from=clockit`), with ClockIt-Na ticked.
+- **Showing there:** ClockIt-Na's Live now row lists the Everyone lives on now whose host left ClockIt-Na ticked (`LiveCard.clockit`), and a
+  creator's ClockIt-Na videos (`?u=`) show "Join the live" while they're live. It is the same live, at the same time.
+- **Comments marked ClockIt-Na:** links from ClockIt-Na into a live are `/live/<id>?via=clockit` (`clockitLiveHref`). In that page the
+  browser sends its lines with `src: "clockit"` (`clientChatSource`); the server keeps the mark only in a live on ClockIt-Na
+  (`acceptedSource`), and the live-rooms worker passes it through. Marks show once a live chose ClockIt-Na (`profile.clockit: true`).
+- **Highlights** (`lib/live-highlights.ts`, `lib/live-highlights-server.ts`):
+  1. When a recorded live on ClockIt-Na ends, `endRoom` keeps how busy its chat was per 10 seconds (`room.highlightMarks`: lines,
+     gifts and bursts count, joins don't) before the chat is deleted.
+  2. Its replay is saved to NotesCube as before (`replayToCube`: a NotesCube live, or a public replay the host publishes), marked
+     `highlightDue`. Voice-only lives (NotesCube audio) get no highlight: there is no picture to clip.
+  3. The cron (job `liveHighlights`) waits until that NotesCube video is **public and published** (the highlight links to it), then cuts
+     45 seconds from it with Cloudflare Stream's clip API, starting 10 seconds before the busiest stretch (a stretch near the start when
+     nothing was kept), and posts the clip as the host's own Media video with `fullLive`. A private replay not published within 14 days
+     is let go.
+  4. Media videos are what ClockIt-Na plays and what the feed shows under ClockIt-Na, so the highlight is in both after Media's usual
+     steps (Stream ready, the AI content checks). It doesn't use the host's weekly Media videos. ClockIt-Na shows "🔴 Highlight from a live ·
+     Watch the full live on NotesCube" under the caption, and when the clip ends that link stays up for 6 seconds before the next video.
+  5. Removing the NotesCube video (studio Delete, or unpublishing a public replay) takes the highlight down too.
+- **Approximate:** the busiest stretch is judged from chat times, and the recording starts a few seconds after the room, so the clip can
+  be a few seconds off the moment people reacted to. Lives that ended before this release, and lives where ClockIt-Na was unticked, get no
+  highlight.
 
 ## LinkedIn: switched off until it's set up
 
