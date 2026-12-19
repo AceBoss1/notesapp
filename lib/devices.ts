@@ -121,3 +121,15 @@ export function reservationMessage(r: Reservation): string {
 }
 // How far a model is from being ordered.
 export const moqProgress = (count: number) => ({ count, left: Math.max(0, MOQ - count), reached: count >= MOQ, pct: Math.min(100, Math.round((count / MOQ) * 100)) });
+
+// Anya interest that came as a message on the contact form (topic "anya", before Notes Smart Devices took reservations on 19 Nov 2026,
+// and still open there): which models it names, so Admin → Leads → Smart devices can count it (lib/leads-server.ts deviceCounts).
+// The old message asked "The model I'm most interested in is …", so that line is read first; without it, the whole message.
+// "All 3", "all three" or "all of them" means every model; naming none gives [] (interest in Anya, no model).
+const ANYA_MODELS: [Device["id"], RegExp][] = [["anya-display", /\bdisplay\b/i], ["anya-nana", /\bnana\b/i], ["anya-audio", /\baudio\b/i]];
+export function anyaModelsIn(message: string): Device["id"][] {
+  const text = String(message ?? "");
+  const line = text.split(/\r?\n/).find((l) => /\bmodels?\b/i.test(l)) ?? text;
+  if (/\ball\s*(?:3|three)\b|\ball of them\b|\bevery (?:one|model)\b|\ball the models\b/i.test(line)) return ANYA_MODELS.map(([id]) => id);
+  return ANYA_MODELS.filter(([, re]) => re.test(line)).map(([id]) => id);
+}
