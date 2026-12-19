@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
 import { Masked } from "@/components/admin/Masked";
+import { LeadReplies, LeadReplyBox } from "@/components/admin/LeadReply";
 import { Lead, LEAD_LABEL } from "@/lib/leads";
 import { MOOD_SCALE, average, nps } from "@/lib/feedback";
 import { BACKGROUNDS, examsLabel, subjectName } from "@/lib/prep-reviewers";
@@ -78,6 +79,7 @@ export default function AdminLeadsPage() {
       <p className="mt-3 text-sm text-slate max-w-xl">
         Every /contact submission — general enquiries, support, bug reports — plus the one-month feedback form, Naija Exam Prep
         reviewer sign-ups and the Business books waitlist, routed here rather than a shared inbox someone has to remember to check.
+        Reply answers as the #NotesApp team or as you: in Messages when they have an account, otherwise by email.
       </p>
 
       <div className="mt-6 flex flex-wrap gap-2">
@@ -225,6 +227,8 @@ export default function AdminLeadsPage() {
               ) : (
                 <p className="mt-3 whitespace-pre-line text-sm text-ink font-body">{l.message}</p>
               )}
+              <LeadReplies replies={l.replies} />
+              <LeadReplyBox leadId={l.id} call={call} onSent={reload} />
             </div>
           ))}
         </div>

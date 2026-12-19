@@ -61,6 +61,14 @@ const db = getFirestore();
   // Tola writes twice after the Chief of Staff wrote as herself.
   const cm = await H.hrReply(db, cos, { id: "r1_tola", as: "me", text: "Hi Tola, Chioma here." }, at(1));
   assert.equal(cm.label, "@chioma, #NotesApp");
+  // Answering as yourself also puts it in your own Messages chat with them (owner, 19 Dec 2026); an HR reply stays on the application.
+  const { conversationId } = await import("../../lib/messages-rules");
+  assert.equal(cm.messages?.copied, true);
+  assert.equal(cm.messages?.href, `/messages/${conversationId("cos", "tola")}`);
+  const chat = await db.collection(`conversations/${conversationId("cos", "tola")}/messages`).get();
+  assert.ok(chat.docs.some((d) => d.data().from === "cos" && d.data().text === "About your application for Campus Ambassador:\n\nHi Tola, Chioma here."));
+  assert.equal(hr.messages, undefined);
+  assert.ok(!(await db.doc(`conversations/${conversationId("sup", "bola")}`).get()).exists, "an HR reply isn't a message from the person who sent it");
   await R.sendReply(db, { uid: "tola" }, { kind: "career", id: "r1_tola", text: "Hello!" }, at(10));
   await R.sendReply(db, { uid: "tola" }, { kind: "career", id: "r1_tola", text: "Is Tuesday good?" }, at(11));
 
@@ -129,6 +137,19 @@ const db = getFirestore();
     await refused(H.hrDraft(db, v, { id: "r1_bola", intent: "x" }, deps as never), 403);
     await refused(H.hrMarkRead(db, v, "r1_bola"), 403);
   }
+
+  // An under-18 applicant who doesn't follow you: the reply is on their application, not in Messages, and the note says why. Once they
+  // follow you it goes through: the same rule as every member's messages (lib/messages-server.ts).
+  await db.doc("users/teeny").set({ username: "teeny", displayName: "Teeny", avatar: "", teen: true });
+  await app("r1", "Campus Ambassador", "teeny", "Teeny Obi");
+  const tm = await H.hrReply(db, cos, { id: "r1_teeny", as: "me", text: "Hi, thanks for applying." }, at(60));
+  assert.equal(tm.messages?.copied, false);
+  assert.match(tm.messages!.note, /not to Messages: they only take messages from people they follow/);
+  assert.ok(!(await db.doc(`conversations/${conversationId("cos", "teeny")}`).get()).exists);
+  assert.ok((await R.listReplies(db, { uid: "teeny" }, "career", "r1_teeny")).replies.some((r) => r.text === "Hi, thanks for applying."));
+  await db.doc("follows/teeny_chioma").set({ followerUid: "teeny", followedUsername: "chioma", createdAt: at(61).toISOString() });
+  assert.equal((await H.hrReply(db, cos, { id: "r1_teeny", as: "me", text: "Good luck!" }, at(62))).messages?.copied, true);
+  assert.equal((await R.listReplies(db, cos, "career", "r1_teeny", { markRead: false })).replies.filter((r) => r.inMessages).length, 1);
 
   console.log("HR INBOX OK");
   process.exit(0);
