@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
-import { gatherTriggers, recordTiming, trackJob } from "../../lib/ops-metrics-server";
+import { gatherTriggers, recordCountry, recordTiming, trackJob } from "../../lib/ops-metrics-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -31,9 +31,15 @@ const dayAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOStri
   await recordTiming("report", 4200, new Date(now.getTime() - 10 * 86_400_000));
   await recordTiming("page", 99_999_999, now); // out of range: dropped
 
+  // Na-Herald and Na-Citadel: AI spend from nanaSpend (Lagos months; the default rate of ₦1,600 to the dollar), use by country.
+  await db.doc("nanaSpend/2026-09").set({ allowanceKobo: 1_600_000_000, creditKobo: 800_000_000 }); // US$10,000 + US$5,000
+  await db.doc("nanaSpend/2026-10").set({ allowanceKobo: 160_000_000 }); // US$1,000 so far
+  for (const c of ["NG", "NG", "NG", "GH", "XX", null]) await recordCountry(c, now); // XX and none aren't countries
+  await recordCountry("GH", new Date(now.getTime() - 40 * 86_400_000)); // too old to count
+
   const t = Object.fromEntries((await gatherTriggers(db, now)).map((x) => [x.key, x]));
-  assert.deepEqual(Object.keys(t), ["limits", "money", "speed", "members", "scale"]);
-  assert.deepEqual([t.limits.stage, t.money.stage, t.speed.stage, t.members.stage, t.scale.stage], [1, 2, 3, 3, 4]);
+  assert.deepEqual(Object.keys(t), ["limits", "money", "speed", "members", "scale", "local"]);
+  assert.deepEqual([t.limits.stage, t.money.stage, t.speed.stage, t.members.stage, t.scale.stage, t.local.stage], [1, 2, 3, 3, 4, "Na-Herald, then Na-Citadel"]);
 
   assert.deepEqual(t.limits.parts.map((p) => [p.value, p.status]), [["1", "near"], ["2", "near"]], "one run cut off (not today's), two blocks today, none from 40 days ago");
   assert.equal(t.limits.status, "near");
@@ -45,5 +51,9 @@ const dayAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOStri
   assert.deepEqual([t.members.parts[1].value, t.members.parts[1].status], ["not connected", "unknown"]);
   assert.equal((await db.doc(`opsDaily/${dayAgo(0)}`).get()).data()!.activeMembers, 2, "kept for next month's comparison");
   assert.deepEqual(t.scale.parts.map((p) => [p.value, p.status]), [["650 ms", "crossed"], ["6 people", "ok"], ["not connected", "unknown"]]);
+  assert.deepEqual(t.local.parts.map((p) => [p.value, p.status]), [["not connected", "unknown"], ["US$15,000 last month", "crossed"], ["75%", "crossed"]]);
+  assert.equal(t.local.parts[1].note, "US$1,000 this month so far; content checks and Workers AI not counted yet");
+  assert.equal(t.local.parts[2].note, "of 4 sampled page views");
+  assert.equal(t.local.status, "crossed", "AI over its line with most use from Nigeria");
   console.log("ALL OK");
 })().catch((e) => { console.error(e); process.exit(1); });

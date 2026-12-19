@@ -11,12 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.263.2",
+    version: "v0.264.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "Admin → Leads → Smart devices now counts Anya interest sent as a message on the contact form, by the models each message names, and lists those messages too. Each person counts once per model, and not again for a model they also reserved on Notes Smart Devices. The messages stay where they are." },
       { kind: "changed", text: "Contact form: choosing the Anya topic now points you to the free reservation on Notes Smart Devices, and you can still send a message." },
+    ],
+  },
+  {
+    version: "v0.264.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: the admin dashboard's When to grow the infrastructure card watches three more numbers: video watched on NotesCube, ClockIt-Na and NotesDrama in the last 30 days, what Nana's AI costs us a month, and how much use comes from Nigeria. Together they say when our own video server and Lagos data centre are worth starting." },
     ],
   },
   {
