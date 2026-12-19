@@ -120,6 +120,21 @@ test("publisher settings are public to read", async () => {
   await assertSucceeds(getDoc(doc(anon(), "publisherSettings/pub")));
 });
 
+test("a creator subscription is readable only by its subscriber and finance/support (it holds their email)", async () => {
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_pub")));
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_nobody"))); // their own, not there yet: reads as missing
+  await assertFails(getDoc(doc(anon(), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("mallory"), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("pub"), "subscriptions/alice_pub"))); // not the creator either: counts come from the server
+  // a uid that starts like someone else's id doesn't reach their record
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "subscriptions/alice_x_pub"), { subscriberUid: "alice_x", username: "pub", status: "active" }));
+  await assertFails(getDoc(doc(as("alice"), "subscriptions/alice_x_pub")));
+  await assertFails(getDocs(query(collection(as("alice"), "subscriptions"), where("username", "==", "pub"))));
+  await assertFails(getDocs(collection(anon(), "subscriptions")));
+  await assertSucceeds(getDoc(doc(as("fin", { admin: true }), "subscriptions/alice_pub")));
+  await assertSucceeds(getDocs(query(collection(as("fin", { admin: true }), "subscriptions"), where("username", "==", "pub"))));
+});
+
 test("subscriber can delete their own subscription, others cannot", async () => {
   await assertFails(deleteDoc(doc(as("mallory"), "subscriptions/alice_pub")));
   await assertSucceeds(deleteDoc(doc(as("alice"), "subscriptions/alice_pub")));

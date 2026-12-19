@@ -1493,8 +1493,14 @@ service cloud.firestore {
 
     match /subscriptions/{subId} {
 
-      // Public because subscriber counts are displayed publicly.
-      allow read: if true;
+      // Private: each record holds the subscriber's email and Paystack details. The subscriber reads their own (by id,
+      // `<uid>_<username>`: components/PremiumGate.tsx, components/SubscribeButton.tsx); finance and support read any. Subscriber
+      // counts come from the server (/api/public/journal-stats), never from a browser query. (Was readable by anyone until
+      // 19 Dec 2026, which exposed subscribers' emails.)
+      allow get: if adminHasAny(['finance', 'support'])
+        || (isSignedIn() && subId.matches(request.auth.uid + '_.*')
+            && (resource == null || resource.data.get('subscriberUid', '') == request.auth.uid));
+      allow list: if adminHasAny(['finance', 'support']);
 
       // Created/renewed only by the server after Paystack confirms a
       // charge (Admin SDK bypasses rules). No more free client writes.
