@@ -91,7 +91,7 @@ const quiet = async () => {};
   // Nana's chat tasks check what they're given before any AI account is used
   const why = async (input: Record<string, unknown>) => { try { await assist(db, "fa", input); return "ok"; } catch (e) { return e instanceof NanaError ? e.message : `other: ${e}`; } };
   assert.match(await why({ task: "translate", surface: "chat", text: "Hello" }), /Choose a language/);
-  assert.match(await why({ task: "translate", surface: "chat", text: "Hello", language: "fr" }), /Choose a language/);
+  assert.match(await why({ task: "translate", surface: "chat", text: "Hello", language: "de" }), /Choose a language/); // French, Kiswahili and Luganda are offered now (Translate with Nana, 19 Dec 2026)
   assert.match(await why({ task: "translate", surface: "chat", text: "", language: "yo" }), /no text/);
   assert.match(await why({ task: "summarise", surface: "chat", context: "  " }), /nothing new to summarise/);
   assert.match(await why({ task: "summarise", surface: "draft", context: "Ada: hi" }), /isn't available here/);

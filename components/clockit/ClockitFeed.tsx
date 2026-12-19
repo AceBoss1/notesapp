@@ -20,6 +20,7 @@ import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterest
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
+import { LanguageSheet, TranslateButton, useNanaTranslate } from "@/components/nana/TranslateWithNana";
 import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 import { FullIcon, PipIcon, useFullscreen, useStreamPip, type ModeState } from "@/components/video/ScreenModes";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
@@ -250,6 +251,9 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");
   const [moreCaption, setMoreCaption] = useState(false);
+  const captionTexts = useMemo(() => [post.caption], [post.caption]);
+  const tr = useNanaTranslate(captionTexts);
+  const [picking, setPicking] = useState(false);
   const viewed = useRef(false);
   const href = `/u/${owner.username}`;
   const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
@@ -346,14 +350,20 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
           {post.remixOf && <p className="text-xs text-white/75">🔁 Remix of <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link></p>}
           {post.caption && (
-            <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`}>
-              <LinkedText text={post.caption} linkClass="font-semibold text-white underline underline-offset-2" />
+            <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`} lang={tr.lang ?? undefined}>
+              <LinkedText text={tr.out?.[0] || post.caption} linkClass="font-semibold text-white underline underline-offset-2" />
             </button>
           )}
+          {/* Translate with Nana (lib/translate.ts) on the caption; kept for every viewer after the first in that language. */}
+          {post.caption && !post.mine && (signedIn
+            ? <TranslateButton dark small lang={tr.lang} busy={tr.busy} onOpen={() => setPicking(true)} onOriginal={tr.original} />
+            : <Link href={login(clockitHref({ start: post.id }))} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-2.5 py-0.5 font-ui text-[11.5px] font-semibold text-white">✨ Translate with Nana</Link>)}
+          {tr.error && <p role="alert" className="text-[11.5px] text-red-300">{tr.error}</p>}
           <p className="flex min-w-0 items-center gap-2 font-ui text-xs font-semibold text-white/80">{post.songId ? <SongTag songId={post.songId} fallback={post.sound} /> : <span className="truncate">♫ {post.sound} · @{owner.username}</span>}</p>
         </div>
       </div>
 
+      {picking && <LanguageSheet dark current={tr.lang} onPick={(l) => void tr.pick(l)} onClose={() => setPicking(false)} />}
       {note && <p role="status" className="absolute left-1/2 top-1/3 z-40 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 font-ui text-xs">{note}</p>}
       {sharing && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/40 text-ink" onClick={(e) => { if (e.target === e.currentTarget) setSharing(false); }}>

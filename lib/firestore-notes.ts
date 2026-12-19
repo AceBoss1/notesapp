@@ -65,7 +65,7 @@ export type Note = {
   // or reads this, and its updateDoc calls only touch the fields it
   // knows about, so this survives edits made from either app. Gates
   // the entry behind a subscription to its author's journal.
-  offerSwahili?: boolean; // the author offers it in Kiswahili (NKENNEAi): readers get 🌍 Kiswahili and 🔊 Sikiliza
+  offerSwahili?: boolean; // retired 19 Dec 2026 (NKENNEAi's Kiswahili): every free journal now has Translate with Nana
   premium?: boolean;
   minTier?: "premium" | "vip" | "vvip"; // the lowest subscriber tier that can read it (lib/fans.ts); Premium when only premium is set
   // One optional video per post, uploaded through /api/video and verified there; firestore.rules only let a post

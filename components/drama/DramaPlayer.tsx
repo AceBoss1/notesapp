@@ -4,7 +4,10 @@ import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
+import { DRAMA_LANGUAGES, episodeTexts, translatedEpisode, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
+import { TRANSLATE_LABEL, TRANSLATE_LANGUAGES, HTML_LANG, type TranslateLang } from "@/lib/translate";
+import { translateMany } from "@/lib/translate-client";
+import { LanguageSheet } from "@/components/nana/TranslateWithNana";
 import { listenTime, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
@@ -76,6 +79,15 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(new Set<string>());
   const [current, setCurrent] = useState(-1); // the panel in view
+  // Translate with Nana (lib/translate.ts): the episode in view, in the language chosen, as the viewer reaches it (kept for every later
+  // viewer in that language). The voice still reads the original lines.
+  const [trLang, setTrLang] = useState<TranslateLang | null>(null);
+  const [trEps, setTrEps] = useState<Record<number, string[]>>({});
+  const [trBusy, setTrBusy] = useState<number | null>(null);
+  const [trErr, setTrErr] = useState("");
+  const [trPick, setTrPick] = useState(false);
+  const trRef = useRef<TranslateLang | null>(null);
+  trRef.current = trLang;
   const [listening, setListening] = useState(false);
   const [said, setSaid] = useState<{ panel: number; line: number | null } | null>(null);
   const audio = useRef<DramaAudio | null>(null);
@@ -198,6 +210,20 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     });
   }
   const panelKey = panels.map((p) => `${p.kind}${p.ep}.${p.sc ?? ""}`).join(",");
+  const trEpNow = panels[current]?.ep ?? (panels.length ? 0 : null);
+  useEffect(() => { setTrLang(null); setTrEps({}); setTrErr(""); }, [id]);
+  useEffect(() => {
+    if (!trLang || trEpNow === null || !w || trEps[trEpNow] || trBusy !== null) return;
+    const ep = w.series.episodes[trEpNow];
+    if (!ep) return;
+    const want = trEpNow, lang = trLang;
+    setTrBusy(want); setTrErr("");
+    translateMany(episodeTexts(ep), lang)
+      .then((out) => { if (trRef.current === lang) setTrEps((m) => ({ ...m, [want]: out })); })
+      .catch((e: Error) => { if (trRef.current === lang) { setTrErr(e.message); setTrLang(null); } })
+      .finally(() => setTrBusy(null));
+  }, [trLang, trEpNow, w, trEps, trBusy]);
+  const pickLang = (l: TranslateLang) => { setTrEps({}); setTrLang(l); };
   // Listen mode: read the panel in view, then scroll on to the next one, which starts it reading in turn.
   useEffect(() => {
     const a = audio.current;
@@ -348,7 +374,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const panelAt = (kind: Panel["kind"], ep: number, sc?: number) => panels.findIndex((p) => p.kind === kind && p.ep === ep && p.sc === sc);
   const active = (k: number) => (k === current ? { "data-active": "" } : {});
   const firstLocked = access.findIndex((a) => a.state !== "open");
-  const shown = firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked);
+  const shown = (firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked)).map((ep, i) => (trLang && trEps[i] ? translatedEpisode(ep, trEps[i]) : ep));
   const adDone = async (ep: number) => {
     setAdFor(null); setError("");
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "ad", id, episode: ep })) }); } catch (e) { setError((e as Error).message); }
@@ -543,6 +569,15 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         <button type="button" onClick={() => { setSheet(false); setMoreOpen(true); }} aria-label="More: speed, captions, share, report" data-more-button className="grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg font-bold leading-none text-white">⋮</button>
       </div>
       {pip.error && <p role="status" className="absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-xs text-white">{pip.error}</p>}
+      {(trLang || trErr) && (
+        <div className="absolute left-1/2 top-14 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white" role="status" data-drama-translated>
+          {trErr ? <span className="text-red-300">{trErr}</span>
+            : <span lang={trLang ? HTML_LANG[trLang] : undefined}>✨ {trBusy !== null ? "Translating…" : `${TRANSLATE_LANGUAGES[trLang!]} · Nana`}</span>}
+          {trLang && <button type="button" onClick={() => { setTrLang(null); setTrEps({}); }} className="font-semibold text-[#e8cf8a] underline">Show original</button>}
+          {trErr && <button type="button" onClick={() => setTrErr("")} aria-label="Close" className="text-white/70">×</button>}
+        </div>
+      )}
+      {trPick && <LanguageSheet dark current={trLang} note="Translated by Nana, our AI helper. The voice still reads the original lines. Machine translation can miss nuance." onPick={(l) => { if (!user) { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`; return; } pickLang(l); }} onClose={() => setTrPick(false)} />}
       {soundWait && !listening && adFor === null && (
         <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
       )}
@@ -570,7 +605,8 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         onCaptions={(v) => { setDramaCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); setCap({ show: v }); }}
         captionNote={captionSummary({ ...cap, show: captions })} onCaptionSettings={() => { setMoreOpen(false); setCapOpen(true); }}
         onAutoplay={(v) => { setAutoplay(v); autoplayRef.current = v; writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }}
-        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} pip={pip} full={full} />}
+        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} pip={pip} full={full}
+        trLang={trLang} onTranslate={() => { setMoreOpen(false); setTrPick(true); }} />}
       {capOpen && <CaptionSheet onClose={() => setCapOpen(false)} />}
     </Shell>
   );
@@ -913,10 +949,11 @@ function MoreLike({ series }: { series: DramaSeries }) {
 // The ⋮ menu (Adams, 17 Dec 2026: sample looks): reading speed, captions while listening, playing on into the next episode, the series'
 // details, sharing the episode in view, and reporting a problem with it to the NotesApp team (it reaches the same review queue as any
 // report of a member, with the series and episode attached).
-function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full, captionNote, onCaptionSettings }: {
+function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full, captionNote, onCaptionSettings, trLang, onTranslate }: {
   series: DramaSeries; ep: number | null; mine: boolean; user: ReturnType<typeof useAuthUser>; speed: number; captions: boolean; autoplay: boolean;
   onSpeed: (v: number) => void; onCaptions: (v: boolean) => void; onAutoplay: (v: boolean) => void; onDetails: () => void; onClose: () => void;
   pip: ModeState & { prepare: () => void }; full: ModeState; captionNote: string; onCaptionSettings: () => void;
+  trLang: TranslateLang | null; onTranslate: () => void;
 }) {
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState<ReportReason | "">("");
@@ -964,6 +1001,8 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
             <span className="flex items-center gap-2"><PipIcon on={pip.on} />{pip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="text-xs text-white/45">{pip.on ? "" : "keeps playing over other apps"}</span></button>}
           {full.supported && <button type="button" onClick={() => { full.toggle(); onClose(); }} data-fullscreen-button className="flex w-full items-center gap-2 py-3 text-left text-sm text-white">
             <FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</button>}
+          <button type="button" onClick={onTranslate} data-translate-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span>✨ {TRANSLATE_LABEL}<span className="block text-xs text-[#7fb0ff]">{trLang ? `The lines are in ${TRANSLATE_LANGUAGES[trLang]}` : "Read the lines in Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda, French or English"}</span></span><span aria-hidden className="text-white/40">›</span></button>
           <Switch label="Captions while listening" on={captions} set={onCaptions} />
           <button type="button" onClick={onCaptionSettings} data-caption-settings-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
             <span>Caption size and style<span className="block text-xs text-[#7fb0ff]">{captionNote}</span></span><span aria-hidden className="text-white/40">›</span></button>

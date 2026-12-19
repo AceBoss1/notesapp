@@ -11,13 +11,28 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.262.4",
+    version: "v0.263.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's sponsored breaks: the boxes behind \u201cSponsored ads coming up\u201d, \u201cSponsored ads... we'll be right back\u201d, Skip, Tap for sound and the advertiser's name are half as dark, so they cover less of the video. ClockIt-Na's sponsored slide too." },
       { kind: "added", text: "For our team: each video advert on Admin → Content → NotesCube says whether it's showing now, and if not, why (switched off, still preparing, not started, ended, its spots switched off, or missing from the advert list)." },
       { kind: "fixed", text: "For our team: switching a video advert off on Admin → Content → NotesCube works on the first tap for every advert." },
+    ],
+  },
+  {
+    version: "v0.263.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Translate with Nana in eight languages: English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda and French. Tap ✨ Translate with Nana, pick a language, and Show original takes you back. Your last choice is remembered." },
+      { kind: "added", text: "Journals: Translate with Nana under the title of every journal that is free to read. Once a journal is translated into a language, the next reader gets it straight away." },
+      { kind: "added", text: "Voice notes: Transcript shows what was said, and Translate with Nana puts it into any of the eight languages. The words stay on the message for both of you." },
+      { kind: "added", text: "NotesCube: Translate with Nana under a video's title changes its title, description, summary and chapters, and turns on captions in your language in the player. If the player can't show that language, the captions appear as lines under the video." },
+      { kind: "added", text: "ClockIt-Na: Translate with Nana under a video's caption." },
+      { kind: "added", text: "NotesDrama: Translate with Nana in the ⋮ menu shows each episode's lines in your language as you reach it. The voice still reads the original lines." },
+      { kind: "changed", text: "Messages: Translate with Nana now offers Kiswahili, Luganda and French as well, and works on a scheduled call's topic." },
+      { kind: "changed", text: "Translate with Nana replaces the Kiswahili-only journal and voice-note translation by NKENNEAi. The editor's Offer this journal in Kiswahili option is gone, because every free journal can now be translated." },
     ],
   },
   {

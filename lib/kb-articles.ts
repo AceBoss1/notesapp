@@ -555,14 +555,18 @@ Pick up to 3 topics for each journal (and add your own hashtags), so readers who
 **Pictures:** the cover and the pictures you add to the text carry the [NotesApp mark](/help/notesapp-mark) with the journal's main author's @username, added as they upload; only the marked copy is kept.
 
 Readers can follow your journal, comment, like, share and save. You can also [boost a post](/help/boost-a-post) to reach more readers, or [co-author](/help/co-authoring) with other members. Browse examples on [Journals](/journals).`),
-    A("kiswahili-journals", "Journals and voice notes in Kiswahili", "Publishing and earning", `
-With NKENNEAi, journals and voice notes can reach Kiswahili speakers.
+    A("translate-with-nana", "Translate with Nana", "Publishing and earning", `
+**Translate with Nana** reads #NotesApp in your language: English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda or French. Nana is our AI helper. Tap **✨ Translate with Nana**, pick a language, and tap **Show original** to go back. The language you pick last is remembered on your device.
 
-**For writers:** when you write or edit a journal, tick **Offer this journal in Kiswahili**. Readers then get **🌍 Kiswahili** (the journal translated, with **Show original**) and **🔊 Sikiliza** (it read aloud in Kiswahili, in a female or male voice, at 0.75×, 1× or 1.25×). It's translated, and the audio made, the first time a reader asks, then kept for everyone. Edit the journal and a fresh version is made next time. Not for subscriber-only (premium) posts: those words stay with your subscribers.
+**Where you'll find it:**
+- **Journals:** under the title of any journal that is free to read.
+- **Messages and calls:** press and hold a message (or a scheduled call's card) and choose **Translate with Nana**.
+- **Voice notes:** under a voice note, tap **Transcript** to see what was said, or **Translate with Nana**. The words stay on the message for both of you.
+- **NotesCube:** under a video's title. The title, description, summary and chapters change to your language, and the captions in your language turn on in the player (CC). If the player can't show captions in that language, they appear as lines under the video.
+- **ClockIt-Na:** under a video's caption.
+- **NotesDrama:** in the ⋮ menu. Each episode's lines show in your language as you reach it. The voice still reads the original lines.
 
-**Voice notes in Messages:** under someone's Swahili voice note, tap **Transcript** or **Translate to English**; under your own English voice note, tap **In Kiswahili**. The words stay on the message for both of you.
-
-If you don't see these, Kiswahili isn't switched on yet.`),
+Translations of journals, captions, videos and drama lines are kept, so the next reader in that language doesn't wait. Translating uses your Nana allowance, then your Nana credit (or your own connected AI account); reading a translation someone already made costs nothing. Machine translation can miss nuance, so check anything important with the original.`),
     A("paid-sessions", "Paid 1:1 sessions and bookings", "Publishing and earning", `
 Publishers set a session price (${money(LIMITS.sessionMinKobo)} to ${money(LIMITS.sessionMaxKobo)}), a length and their weekly availability, shown in Lagos time. A visitor taps **Book a session** on the publisher's profile, picks a time, pays in Naira (through Paystack, or from their wallet), and both of you get a confirmation email and reminders 24 hours and 1 hour before.
 
