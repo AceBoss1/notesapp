@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.267.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: sponsored video adverts and some videos (live replays among them) showed \u201cposter value should be a valid encoded URL\u201d on black instead of playing. They play now; the same fix covers NotesCube, NotesDrama's video adverts and picture-in-picture." },
+    ],
+  },
+  {
     version: "v0.266.0",
     bump: "minor",
     date: "2026-12-19",
