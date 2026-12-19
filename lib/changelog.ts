@@ -11,13 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.270.3",
+    version: "v0.271.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared. The card shows what your page shows: your photo, title, the line about it, your role and the address you shared (naapp.tech or notesapp.name.ng)." },
       { kind: "fixed", text: "Book a call link: on a phone, the booking page no longer runs wider than the screen (the row of days scrolls on its own), and the note at the bottom sits on the left." },
       { kind: "changed", text: "Book a call link: the top of the booking page now looks like its share card: your photo framed on the right, the title and line about it, a Book a call button that takes people to the times, then your name, role and link." },
+    ],
+  },
+  {
+    version: "v0.271.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: subtitles, like on Moments. Turn on Subtitles when you post a ClockIt and what you say is written on your video, each word lighting up as you say it. Check subtitles shows them on your video so you can fix any word and pick a look (Clean, Bold word or Colour word) and a place. Only the sound is sent to be written down, and it isn't kept." },
+      { kind: "added", text: "ClockIt-Na: videos with subtitles show them as they play, in your caption size and style. More has Subtitles on or off and Subtitle size and style, and on your own video, Remove subtitles from this video." },
     ],
   },
   {

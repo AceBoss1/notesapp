@@ -1726,7 +1726,7 @@ Notesville Naira is never cashed out.
     call link** (`/profile/book-a-call`) saves `bookingLinks/{uid}` (server only): title, a line, 15–60 minutes, voice or video, weekly
     times in Lagos time, notice and how far ahead. The public page `/book/<username>` (`app/(main)/book/[username]`) has
     its share card at `/book/<username>/card.png` (`card.png/route.ts`, named as og:image and twitter:image with `?v=` from the
-    link's last change; v0.270.3 replaced the opengraph-image files, whose hashed address the settings page couldn't name) drawing `lib/book-card.tsx` (1200 × 630, crimson, gold kicker, title, the member's
+    link's last change; v0.271.1 replaced the opengraph-image files, whose hashed address the settings page couldn't name) drawing `lib/book-card.tsx` (1200 × 630, crimson, gold kicker, title, the member's
     photo; WebP avatars turned to JPEG with Next's own encoder). Visitors not signed in tick an unticked box ("#NotesApp will create an
     account for me … 18 or older … Terms") before Continue with Google / LinkedIn; a first sign-in then gets an account made on the spot
     (`lib/quick-profile.ts`: name from Google/LinkedIn, a free @username from it, the mandatory journals), so `/book` is in

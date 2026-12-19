@@ -73,7 +73,8 @@ Each has a recommendation. The build follows it unless the owner says otherwise.
 
 - Removing false starts and repeated lines.
 - Graphics that act out what is said.
-- Captions on Media posts, lives and replays (the same parts could serve them later).
+- Captions on Media posts, lives and replays (the same parts could serve them later). ClockIt-Na videos got them in v0.271.0
+  (`docs/CLOCKIT.md`, Subtitles).
 - Translating captions.
 
 ## Built in v0.179.0
