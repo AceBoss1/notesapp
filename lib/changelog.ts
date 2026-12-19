@@ -24,6 +24,10 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+      { kind: "changed", text: "NotesCube sponsored breaks: the video keeps playing while \u201cSponsored ads coming up\u201d counts down in the corner, also before the video starts. It pauses only when the advert comes up, and carries on the moment the advert ends or you skip it." },
+    ],
+  },
+  {
     version: "v0.259.0",
     bump: "minor",
     date: "2026-12-19",

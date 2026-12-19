@@ -36,8 +36,9 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
 
   const on = !!control && plan.ads.length > 0 && plan.breaks.length > 0;
 
-  // Starts the break at `at`: the video pauses (and leaves full screen, where nothing of the page shows), every break up to here counts
-  // as played (a jump forward past several plays only one), and an advert is chosen by weight, not the same one twice in a row.
+  // Starts the break at `at`: only now does the video pause, as the advert comes up (and it leaves full screen, where nothing of the
+  // page shows). Every break up to here counts as played (a jump forward past several plays only one), and an advert is chosen by
+  // weight, not the same one twice in a row.
   const startBreak = (at: number) => {
     if (!control) return;
     for (const t of plan.breaks) if (t <= at) played.current.add(t);
@@ -50,13 +51,14 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
     track(ad.id, "impression");
   };
 
-  // Before the video: the first play pauses it at once and the countdown runs over it, then the advert.
+  // Before the video (Adams, 19 Dec 2026: "Video can be playing while sponsored ads coming soon appears as overlay... video only pauses
+  // once the ad is up and continues immediately ad goes off or is skipped"): the first play starts the countdown in the corner while the
+  // video keeps playing, then the advert pauses it.
   useEffect(() => {
     if (!on || !control || !plan.breaks.includes(0)) return;
     const off = control.on("play", () => {
       if (played.current.has(0) || phaseRef.current.kind !== "idle") return;
       played.current.add(0);
-      control.pause();
       setPhase({ kind: "soon", at: 0, left: plan.headsUpSec });
     });
     return off;
@@ -81,11 +83,12 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, control, plan]);
 
-  // The countdown before the video (the one during the video follows the video's own time, above).
+  // The countdown before the video counts the seconds the video plays (a pause holds it); the one during the video follows the video's
+  // own time, above.
   useEffect(() => {
     if (phase.kind !== "soon" || phase.at !== 0) return;
     if (phase.left <= 0) { startBreak(0); return; }
-    const t = setTimeout(() => setPhase((p) => (p.kind === "soon" && p.at === 0 ? { ...p, left: p.left - 1 } : p)), 1000);
+    const t = setTimeout(() => setPhase((p) => (p.kind === "soon" && p.at === 0 ? (control?.paused() ? { ...p } : { ...p, left: p.left - 1 }) : p)), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -93,15 +96,12 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
   if (!on) return null;
   const done = () => { setPhase({ kind: "idle" }); control?.play(); };
 
+  // "Sponsored ads coming up" counts down over the corner of the playing video, before it and during it alike; taps go through to the
+  // player.
   if (phase.kind === "soon") {
-    return phase.at === 0 ? (
-      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/75 text-center" role="status" aria-live="polite">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#d4a64a] text-[20px] font-bold tabular-nums text-white">{Math.max(1, phase.left)}</span>
-        <p className="text-[16px] font-semibold text-white">{HEADS_UP_TEXT}</p>
-      </div>
-    ) : (
+    return (
       <div className="pointer-events-none absolute bottom-14 right-3 z-10 flex items-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-[13px] font-semibold text-white" role="status" aria-live="polite">
-        <CubeIcon name="megaphone" size={16} /> {HEADS_UP_TEXT} <span className="tabular-nums text-[#e8c77d]">{phase.left}</span>
+        <CubeIcon name="megaphone" size={16} /> {HEADS_UP_TEXT} <span className="tabular-nums text-[#e8c77d]">{Math.max(1, phase.left)}</span>
       </div>
     );
   }
