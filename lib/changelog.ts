@@ -22,6 +22,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.267.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture doesn't load now plays without it instead of showing \u201cposter value should be a valid encoded URL\u201d, and Trending shows the ClockIt-Na mark in place of a broken picture." },
+    ],
+  },
+  {
     version: "v0.267.1",
     bump: "patch",
     date: "2026-12-19",
