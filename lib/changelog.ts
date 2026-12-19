@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.266.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: a document in the Team hub library can open to several departments at once. Tick each department that should see it when adding or editing it." },
+    ],
+  },
+  {
     version: "v0.264.0",
     bump: "minor",
     date: "2026-12-19",
