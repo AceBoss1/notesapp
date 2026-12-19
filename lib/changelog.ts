@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.256.1",
+    version: "v0.257.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube sponsored breaks: the video keeps playing while \u201cSponsored ads coming up\u201d counts down in the corner, also before the video starts. It pauses only when the advert comes up, and carries on the moment the advert ends or you skip it." },
+    ],
+  },
+  {
+    version: "v0.257.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Stickers: an Our brands section with the logos of NotesCube, NotesDrama, Notes Arcade, Notes Academy, Naija Exam Prep, Nana AI and NotesPhone, to send in any chat. Each brand's logo page says so." },
     ],
   },
   {
