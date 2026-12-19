@@ -25,6 +25,7 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
   const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState<Reply["messages"] | null>(null);
   const q = `kind=${kind}&id=${encodeURIComponent(applicationId)}${scope ? `&org=${encodeURIComponent(scope.org)}` : ""}${side ? `&side=${side}` : ""}`;
   const sided = side ? { side } : {};
   useEffect(() => {
@@ -34,10 +35,10 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
 
   async function send() {
     if (!text.trim() || busy || !data) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setSent(null);
     try {
       const r = await api<{ reply: Reply }>(endpoint, { body: { action: "send", kind, id: applicationId, as, text, ...scope, ...sided } });
-      setData({ ...data, replies: [...data.replies, r.reply] }); setText(""); setIntent("");
+      setData({ ...data, replies: [...data.replies, r.reply] }); setText(""); setIntent(""); setSent(r.reply.messages ?? null);
       onActivity?.();
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't send."); } finally { setBusy(false); }
   }
@@ -88,7 +89,7 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
               <div className="max-h-80 space-y-2 overflow-y-auto">
                 {data.replies.map((r) => (
                   <div key={r.id} className={r.from === "applicant" ? "mr-8 rounded-xl border border-rule px-3 py-2" : "ml-8 rounded-xl bg-crimson/5 px-3 py-2"}>
-                    <p className="text-[11px] font-semibold text-slate">{r.label}{data.reviewer && r.byUsername && r.from !== "me" && r.from !== "applicant" ? ` · sent by @${r.byUsername}` : ""} · {new Date(r.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+                    <p className="text-[11px] font-semibold text-slate">{r.label}{data.reviewer && r.byUsername && r.from !== "me" && r.from !== "applicant" ? ` · sent by @${r.byUsername}` : ""} · {new Date(r.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{data.reviewer && r.inMessages ? " · also in your Messages" : ""}</p>
                     <p className="mt-1 whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{r.text}</p>
                   </div>
                 ))}
@@ -131,7 +132,13 @@ export function ApplicationThread({ kind, applicationId, startOpen = false, endp
           <div className="mt-2 flex items-center gap-3">
             <button onClick={send} disabled={busy || !text.trim()} className="btn-primary !px-5 !py-1.5 text-xs disabled:opacity-50">{busy ? "Sending…" : "Send"}</button>
             {data.reviewer && as === "nana" && <span className="text-[11px] text-slate">Nana-HR only drafts; you send it, so read it first.</span>}
+            {data.reviewer && as === "me" && kind === "career" && <span className="text-[11px] text-slate">It also goes to your Messages chat with them.</span>}
           </div>
+          {sent && (
+            <p className={`mt-2 text-xs ${sent.copied ? "text-emerald-800" : "text-slate"}`} role="status">
+              {sent.note}{sent.href && <> <Link href={sent.href} className="font-semibold text-crimson underline">Open chat</Link></>}
+            </p>
+          )}
           {error && <p className="mt-2 text-xs text-crimson" role="alert">{error}</p>}
         </>
       )}
