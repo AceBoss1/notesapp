@@ -8,7 +8,7 @@ import { moneyIn } from "./global-sales";
 // The card is always built on the server from the item as it is now (lib/share-targets-server.ts): drafts, private and members-only
 // things, revoked certificates and ended coupons have no card, so they can't be shared this way.
 
-export const SHARE_KINDS = ["journal", "course", "certificate", "coupon", "post", "item", "service", "event", "replay", "media", "drama", "cube"] as const;
+export const SHARE_KINDS = ["journal", "course", "certificate", "coupon", "post", "item", "service", "event", "replay", "media", "drama", "cube", "profile"] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];
 export const isShareKind = (v: unknown): v is ShareKind => SHARE_KINDS.includes(v as ShareKind);
 
@@ -28,7 +28,7 @@ export type ShareCard = {
   price?: string; // shop items and services: "₦15,000" (a session also says how long)
 };
 
-export const SHARE_LABEL: Record<ShareKind, string> = { journal: "Journal", course: "Course", certificate: "Certificate", coupon: "Coupon", post: "Community post", item: "Shop item", service: "Service", event: "Event", replay: "Replay", media: "Media post", drama: "NotesDrama", cube: "NotesCube video" };
+export const SHARE_LABEL: Record<ShareKind, string> = { journal: "Journal", course: "Course", certificate: "Certificate", coupon: "Coupon", post: "Community post", item: "Shop item", service: "Service", event: "Event", replay: "Replay", media: "Media post", drama: "NotesDrama", cube: "NotesCube video", profile: "Profile" };
 export const SHARE_TITLE_MAX = 140;
 
 const clean = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -48,6 +48,8 @@ export function cleanShareRef(v: unknown): ShareRef | null {
   if (o.kind === "service") { const m = /^([a-z0-9._-]{1,40})(~(\d{1,2}))?$/i.exec(id); return m ? { kind: "service", id: `${m[1].toLowerCase()}${m[2] ?? ""}` } : null; }
   // A drama is "<series>" or "<series>~<episode>" (an episode, counted from 1).
   if (o.kind === "drama") { const m = /^([\w-]{1,64})(~([1-9]\d?))?$/.exec(id); return m ? { kind: "drama", id: `${m[1]}${m[2] ?? ""}` } : null; }
+  // A profile is the member's username (Adams, 19 Dec 2026: sharing a profile from Contact info offers Moments and Journals too).
+  if (o.kind === "profile") { const u = handle(id); return u ? { kind: "profile", id: u.toLowerCase() } : null; }
   return ID.test(id) ? { kind: o.kind, id } : null;
 }
 
@@ -153,6 +155,19 @@ export function dramaCard(id: string, ep: number | null, s: { title?: string; st
 export function cubeCard(id: string, v: { title?: string; visibility?: string; status?: string; ageRestricted?: boolean; thumbnail?: string; poster?: string } | undefined, channel: { username?: string; name?: string } | undefined): ShareCard | null {
   if (!v || v.visibility !== "public" || v.status !== "ready" || v.ageRestricted === true || !v.title) return null;
   return { kind: "cube", id, title: clean(v.title, SHARE_TITLE_MAX), path: `/cube/watch/${id}`, image: safeImage(v.thumbnail || v.poster), creatorUsername: handle(channel?.username), creatorName: clean(channel?.name, 80) || undefined, label: SHARE_LABEL.cube };
+}
+
+// ---- Profiles (Adams, 19 Dec 2026: "This share should first list NotesApp contacts… Also should have share to journal and share to
+// moments before share to external apps", about sharing a person from Contact info).
+
+// A member's public profile page. Not: a suspended member, a child profile or a teen (their profile isn't pushed around), or one that
+// was never set up (no name).
+export function profileCard(username: string, u: { displayName?: string; avatar?: string; suspended?: boolean; kid?: boolean; teen?: boolean; accountKind?: string } | undefined): ShareCard | null {
+  const h = handle(username);
+  if (!h || !u || u.suspended === true || u.kid === true || u.teen === true) return null;
+  const name = clean(u.displayName, 80);
+  if (!name) return null;
+  return { kind: "profile", id: h.toLowerCase(), title: name, path: `/u/${h.toLowerCase()}`, image: safeImage(u.avatar), creatorUsername: h.toLowerCase(), creatorName: name, label: u.accountKind === "organisation" ? "Organisation" : SHARE_LABEL.profile };
 }
 
 // ---- What each share makes.

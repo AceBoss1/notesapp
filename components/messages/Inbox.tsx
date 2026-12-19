@@ -11,6 +11,7 @@ import { auth, db } from "@/lib/firebase";
 import { api } from "@/lib/moments-client";
 import Avatar from "@/components/Avatar";
 import GroupAvatar from "./GroupAvatar";
+import MomentAvatar from "@/components/moments/MomentAvatar";
 import { stripFormat } from "@/lib/message-format";
 import MessageSettings from "./MessageSettings";
 import HandleLine from "./HandleLine";
@@ -112,7 +113,7 @@ export default function Inbox({ as = "h2" }: { as?: "h1" | "h2" }) {
     return (
       <li key={r.id} className={`group flex items-center ${open ? "bg-paper" : ""}`}>
         <Link href={`/messages/${r.id}`} aria-current={open ? "page" : undefined} className={`flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-5 pr-2 ${open ? "" : "hover:bg-paper/70"}`}>
-          {r.group ? <GroupAvatar title={r.group.title} size={40} team={r.group.team} src={r.group.avatar} /> : <Avatar src={r.with.avatar} alt={r.with.displayName} size={40} square={!!r.with.isOrg} className="shrink-0" />}
+          {r.group ? <GroupAvatar title={r.group.title} size={40} team={r.group.team} src={r.group.avatar} /> : <MomentAvatar username={r.with.username} name={r.with.displayName} size={40} square={!!r.with.isOrg}><Avatar src={r.with.avatar} alt={r.with.displayName} size={40} square={!!r.with.isOrg} className="shrink-0" /></MomentAvatar>}
           <span className="min-w-0 flex-1">
             {r.group ? (<>
               <span className="flex min-w-0 items-center gap-2 font-ui text-sm font-bold text-ink"><span className="truncate">{r.group.title}</span>{r.group.team && <span className={`${pill} bg-amber-100 text-amber-900`}>TEAM</span>}</span>

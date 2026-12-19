@@ -7,6 +7,7 @@ import { api } from "@/lib/moments-client";
 import { MOMENTS_LIVE } from "@/lib/moments-rules";
 import type { MomentView } from "@/lib/moments-server";
 import MomentViewer from "./MomentViewer";
+import { MomentRingFrame } from "./MomentAvatar";
 import MomentComposer from "./MomentComposer";
 import OwnPictureMenu from "./OwnPictureMenu";
 import PictureViewer from "@/components/PictureViewer";
@@ -72,9 +73,10 @@ export default function MomentRing({ username, uid, name, isOwn, children, avata
           type="button"
           onClick={() => (has ? setChoose(true) : setPictures(true))}
           aria-label={has ? `View @${username}'s moments or profile pictures` : `View ${name}'s profile pictures`}
-          className={`block rounded-2xl p-[3px] ${has ? "bg-gradient-to-tr from-crimson via-crimson-bright to-amber-400" : ""}`}
+          className={`block ${square ? "rounded-2xl" : "rounded-full"}`}
         >
-          <span className="block rounded-2xl bg-white p-[2px]">{children}</span>
+          {/* The same outer 3D crimson ring as everywhere else (MomentAvatar), square for an organisation. */}
+          {has ? <MomentRingFrame square={square} size={128}>{children}</MomentRingFrame> : children}
         </button>
         {isOwn && (
           <button type="button" onClick={() => setMenu(true)} aria-label="Your profile picture and moments" title="Your profile picture and moments" className={camera}><CameraIcon className="h-[18px] w-[18px]" /></button>
