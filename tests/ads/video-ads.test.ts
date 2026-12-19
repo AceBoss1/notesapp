@@ -2,7 +2,7 @@
 // only image ads... also ClockIt-Na and drama is supposed to load video ads too"). Pure rules only. Run: npm run test:ads → "VIDEO ADS OK".
 import assert from "node:assert/strict";
 import { AD_PLACEMENTS } from "../../lib/ads";
-import { CLOCKIT_AD_EVERY, VIDEO_AD_SPOTS, cleanVideoAdSpots, isVideoAdSpot, slidesWithAds, videoAdReady } from "../../lib/video-ads";
+import { CLOCKIT_AD_EVERY, VIDEO_AD_SPOTS, cleanVideoAdSpots, isVideoAdSpot, slidesWithAds, videoAdReady, videoAdState } from "../../lib/video-ads";
 import { HOUSE_ADS } from "../../lib/house-ads";
 
 // ── The spots ──
@@ -37,6 +37,22 @@ assert.equal(videoAdReady({ video: "abc", videoSec: 30 }), true);
   assert.equal(s[0].kind, "video", "never first");
   assert.equal(s.filter((x) => x.kind === "video").length, 40, "every video still there, in order");
   assert.deepEqual(s.filter((x) => x.kind === "video").map((x) => (x as { i: number }).i), Array.from({ length: 40 }, (_, i) => i));
+}
+
+// ── What the admin page says about each video advert ──
+{
+  const now = Date.parse("2026-12-19T13:00:00Z");
+  const ad = { active: true, video: "abc", videoSec: 10, placements: ["cube", "drama", "clockit"] };
+  const st = (a: object, spotsOff: string[] = [], loaded = true) => videoAdState(a, { now, spotsOff, loaded });
+  assert.deepEqual(st(ad), { live: true, text: "Showing in NotesCube breaks, NotesDrama unlock ads, ClockIt-Na feed" });
+  assert.deepEqual(st({ ...ad, active: false }), { live: false, text: "Switched off" });
+  assert.equal(st({ ...ad, videoSec: undefined }).text, "Stream is still preparing the video");
+  assert.equal(st({ ...ad, startsAt: "2026-12-25T00:00:00Z" }).text, "Starts 25 Dec 2026");
+  assert.equal(st({ ...ad, endsAt: "2026-12-18T00:00:00Z" }).text, "Ended 18 Dec 2026");
+  assert.equal(st({ ...ad, placements: ["cube"] }, ["cube"]).text, "Its spots are switched off on Admin → Ads");
+  assert.equal(st({ ...ad, placements: ["cube", "drama"] }, ["cube"]).text, "Showing in NotesDrama unlock ads");
+  assert.equal(st({ ...ad, placements: [] }).text, "No spot ticked");
+  assert.deepEqual(st(ad, [], false), { live: false, text: "Not in the advert list: switch it off and on again to fix it" });
 }
 
 console.log("VIDEO ADS OK");
