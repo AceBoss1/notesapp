@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AD_FOOTER, AdPlacement, AdProvider, publisherShowsAds } from "@/lib/ads";
 
-export type Ad = { id: string; title: string; text?: string; image?: string; billboard?: string; square?: string; pin?: string; href: string; weight: number; provider: AdProvider };
+// video and videoSec: a video advert's player address and length, sent only to the spots that play video (lib/video-ads.ts).
+export type Ad = { id: string; title: string; text?: string; image?: string; billboard?: string; square?: string; pin?: string; video?: string; videoSec?: number; href: string; weight: number; provider: AdProvider };
 type Loaded = { ads: Ad[]; rotateSec: number };
 
 // One shared fetch per placement per tab. rotateSec comes from Admin → Ads (30 seconds unless changed).

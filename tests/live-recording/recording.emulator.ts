@@ -309,7 +309,7 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   await fails(S.shareReplayToJournal(db, "host", tp.id, deps), 409, /inside its community/);
   assert.equal((await S.listedReplays(db, { sort: "new" })).some((x) => x.id === tp.id), false, "not on Explore");
 
-  // ── A public replay of a profile live open to Everyone goes to NotesCube (v0.260.0), published once Stream has it ready ──
+  // ── A public replay of a profile live open to Everyone goes to NotesCube (v0.262.0), published once Stream has it ready ──
   setContentCheckDeps({ check: async () => [], frames: async () => [] }); // the content checks pass everything here; no frames are fetched
   const cubeStream = new Map<string, { readyToStream: boolean; duration?: number }>();
   const streamPub: S.StreamClient = { ...stream, async copyPublic(url, _c, _n, wm) { const uid = `pub${++streamN}`; streamVideos.set(uid, { url, ready: false, ...(wm ? { watermark: wm } : {}) }); cubeStream.set(uid, { readyToStream: false }); return uid; } };

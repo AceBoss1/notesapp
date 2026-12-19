@@ -2,7 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { publishVideo, refreshVideo, type CubeDeps } from "./studio-server";
 import { viewerOf } from "./core-server";
 
-// Replays of public lives on NotesCube (v0.260.0; owner, 18 Dec 2026: "Yes, add them"). When a host publishes a public replay of a profile
+// Replays of public lives on NotesCube (v0.262.0; owner, 18 Dec 2026: "Yes, add them"). When a host publishes a public replay of a profile
 // live open to Everyone, lib/live-recording-server.ts replayToCube saves it as a public NotesCube video marked publishWhenReady. This
 // publishes each one as soon as it's ready, through the studio's own publishVideo, so the content checks run as for any upload and the
 // channel's subscribers get the bell. Run by the cron every 15 minutes (app/api/cron/reminders, job "cubeReplays").

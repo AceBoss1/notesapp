@@ -40,6 +40,13 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
   `clockitPrefs/<uid>.saved` (server only, removed with the account). `GET /api/clockit/saved` → `{ ids, videos }`: every id for the rail, and tiles
   for Saved (/saved → 👌 ClockIt-Na, components/saved/SavedClockit.tsx) checked like the feed. No new index or rule.
 
+## Sponsored slides (`lib/video-ads.ts`, Adams, 19 Dec 2026)
+
+After every `CLOCKIT_AD_EVERY` (5) videos in For you, Following and Trending, one advert with the `clockit` spot (`lib/ads.ts`): a video
+advert (uploaded on Admin → Content → NotesCube with the ClockIt-Na spot ticked) plays to its end, a picture advert stays
+`CLOCKIT_PICTURE_SEC` (6) seconds, and either can be swiped past. Never first, never after the last video loaded, never in one creator's
+own videos. Impressions and clicks go to `/api/ads/track` like every advert; Admin → Ads can switch the spot off.
+
 ## Making (`/clockit/create`, `components/clockit/ClockitStudio.tsx`)
 
 - **Record:** camera (front or back) and microphone (kept separately, so flipping keeps the sound; Mic off mutes it) drawn onto a
