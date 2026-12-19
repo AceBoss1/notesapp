@@ -4,6 +4,7 @@ import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
+import { ComingUpRow } from "./CubeUpcoming";
 import { cubeApi } from "@/lib/cube/client";
 import { cubeHref, formatDate, formatSubscribers } from "@/lib/cube/format";
 import { LiveTag, useChannelLive } from "./CubeLive";
@@ -160,6 +161,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
         </section>
       ) : (
         <section className="py-5" aria-label="Videos">
+          <ComingUpRow query={`channel=${encodeURIComponent(username)}`} signedIn={!!user} />
           <div className="mb-5 flex gap-2" role="group" aria-label="Sort videos">
             {(["newest", "popular"] as const).map((s) => (
               <button key={s} type="button" onClick={() => setSort(s)} aria-pressed={sort === s} className="cube-chip capitalize">{s === "newest" ? "Latest" : "Popular"}</button>

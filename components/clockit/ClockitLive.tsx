@@ -11,7 +11,7 @@ import { ReplayRing, useRecentReplays } from "@/components/replays/ReplaysStrip"
 // places"). The lives are Notes Live's own profile lives (lib/profile-lives-server.ts), so going live from here opens the usual setup
 // (/lives/start?from=clockit) and watching opens the live itself (/live/<id>, the Notes Live feed). Nothing new is stored.
 // - ClockitLiveRow: under the tabs, who is live now as rings (the busiest first), with 🔴 Go live first for whoever may go live, then the
-//   newest replays of lives (v0.258.0, components/replays/ReplaysStrip.tsx).
+//   newest replays of lives (v0.260.0, components/replays/ReplaysStrip.tsx).
 // - ClockitGoLiveChip: LIVE beside Record and Upload in the studio.
 // - ClockitCreatorLive: on one creator's videos (?u=), "LIVE now · Join" when that creator is live and the viewer may join.
 

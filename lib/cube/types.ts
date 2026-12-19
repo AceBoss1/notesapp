@@ -97,7 +97,7 @@ export type CubeVideoDoc = {
   // Audio (owner, 3 Dec 2026: "the NotesCube content ... can also be audio with cover image, must not all be video"): a podcast, a
   // sermon, a mix, an audiobook chapter. The file and its cover go straight to our R2 bucket (presigned, like Sounds); there is no
   // Stream copy. An audio upload always has a cover (thumbnail): it is the picture on its card and on the watch page while it plays.
-  kind?: "audio"; // absent = a video
+  kind?: "audio" | "live"; // absent = a video; "live" = a scheduled live (no file: the live itself is a Notes Live room, see below)
   audioUrl?: string; // the audio file's public address, once the upload is checked
   durationSec?: number;
   thumbnail?: string; // custom thumbnail (R2) or Stream's poster
@@ -128,7 +128,29 @@ export type CubeVideoDoc = {
   // Sent, never stored: the captions, summary or search picture of this video are still being made, so a page that shows it asks the
   // server to move them on (POST /api/cube/videos/[id]/ai).
   aiPending?: boolean;
+  // Scheduled (Adams, 19 Dec 2026: "schedule a live with a cover image and link is generated ... people can start liking commenting sharing
+  // and subscribing", and "schedule a video drop date like a premiere"): lib/cube/upcoming-server.ts.
+  //   A premiere: a video or audio published with a start time. Its page, cover, likes, comments and Remind me work from the moment it is
+  //   scheduled; it plays (and joins the feeds) only from startsAt. publishedAt is set to startsAt, so it lands in "latest" at its time.
+  //   A scheduled live (kind "live"): a page with a cover and a link from the moment it is scheduled; the host goes live from it on Notes
+  //   Live (liveRoomId), and its page then sends people into the live, and afterwards to the replay if there is one.
+  startsAt?: string;
+  scheduledAt?: string; // when it was scheduled (or last moved)
+  reminders?: number; // people who tapped Remind me
+  liveRoomId?: string; // the Notes Live room the host started from it
+  liveStartedAt?: string;
+  // Sent, never stored: where a scheduled live is now, and its replay on NotesCube once there is one this viewer may watch.
+  liveState?: CubeLiveState;
+  replayId?: string;
 };
+export type CubeLiveState = "upcoming" | "live" | "ended" | "missed";
+/** A premiere or a scheduled live is set at least this far ahead (reminders go out on a 15-minute round), and at most CUBE_AHEAD_MAX_DAYS. */
+export const CUBE_AHEAD_MIN_MS = 15 * 60_000;
+export const CUBE_AHEAD_MAX_DAYS = 180;
+/** The host can go live from a scheduled live this long before its time. */
+export const CUBE_LIVE_OPEN_EARLY_MS = 15 * 60_000;
+/** A scheduled live the host never started counts as missed this long after its time. */
+export const CUBE_LIVE_MISSED_MS = 6 * 3_600_000;
 
 /** Someone on a video's top gifters (the watch page): who sent the creator the most on it. Anonymous gifts never list a name. */
 export type CubeGifter = { uid: string; username: string; name: string; avatar: string };
@@ -153,7 +175,7 @@ export type CubeComment = {
 export type CubePlaylist = { id: string; title: string; count: number; createdAt: string; updatedAt: string; thumbnail?: string; has?: boolean };
 
 /** The watch page's viewer-specific state (signed in): subscribed, bell, my like, saved to Watch later, resume position. */
-export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0; watchLater: boolean; positionSec?: number };
+export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0; watchLater: boolean; positionSec?: number; reminded?: boolean };
 
 // ---- The API (app/api/cube/**), JSON; a Bearer token where noted ("me" = signed in). Guests may browse public videos.
 //   GET  /api/cube/feed?tab=home|trending|latest&category=…&cursor=…        → { videos: CubeVideoView[], next?: string }
@@ -177,6 +199,11 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   GET|PATCH { title }|DELETE /api/cube/me/playlists/{id}  me                → { playlist, videos } | { playlist } | { deleted }
 //   POST /api/cube/me/playlists/{id}/videos { videoId, saved }  me            → { saved, count }
 //   DELETE /api/cube/me/history               me                             → { cleared: number }
+//   Premieres and scheduled lives (lib/cube/upcoming-server.ts):
+//   GET  /api/cube/upcoming?channel=…|subs=1  (Bearer optional; subs needs it) → { videos: CubeVideoView[] }   what's coming up, soonest first
+//   POST /api/cube/videos/[id]/remind         me  { on: boolean }            → { reminded, reminders }   a bell before it starts
+//   POST /api/cube/studio/lives               { title, description?, category?, thumbnail, startsAt, visibility? } → { video }   schedule a live
+//   POST /api/cube/studio/videos/[id]/schedule { startsAt } | { now: true }  → { video }   move a premiere or scheduled live, or release a premiere now
 //   Studio (me, own channel only):
 //   GET  /api/cube/studio                                                    → { channel: CubeChannel, videos: CubeVideoDoc[], limits: CubeUploadLimits }   incl. private/unlisted, dislikes
 //   POST /api/cube/studio/upload              { title, durationSec, size, contentType } → { videoId, uploadUrl }  Stream direct upload (tus/basic)
@@ -184,7 +211,8 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //                                             → { videoId, uploadUrl, coverUrl }  two presigned PUTs (the audio, the cover) to R2
 //   POST /api/cube/studio/videos/[id]/finish  audio only, after both PUTs → { video }  checks the files arrived and the audio is audio
 //   POST /api/cube/studio/videos/[id]         { title?, description?, tags?, category?, visibility?, ageRestricted?, madeForKids?, commentsOff?, thumbnail?, aiOff? } → { video }
-//   POST /api/cube/studio/videos/[id]/publish                                → { video }   checks Stream says ready, runs content checks
+//   POST /api/cube/studio/videos/[id]/publish { startsAt? }                  → { video }   checks Stream says ready, runs content checks;
+//                                             with startsAt it is a premiere (a cover is needed; public or unlisted)
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
 //   POST /api/cube/studio/channel             { about?, banner?, bannerStyle?, links? } → { channel }   banner "" clears the picture
 //   Gifts and fans reuse the site's routes (no NotesCube copies):

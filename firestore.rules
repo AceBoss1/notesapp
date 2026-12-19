@@ -1813,6 +1813,8 @@ service cloud.firestore {
     match /cubeSubs/{id} { allow read, write: if false; }
     match /cubeLikes/{id} { allow read, write: if false; }
     match /cubeCommentLikes/{id} { allow read, write: if false; }
+    // Remind me on a premiere or scheduled live (lib/cube/upcoming-server.ts): server only.
+    match /cubeReminders/{id} { allow read, write: if false; }
     match /cubeHistory/{uid} {
       allow read, write: if false;
       match /{sub=**} { allow read, write: if false; }

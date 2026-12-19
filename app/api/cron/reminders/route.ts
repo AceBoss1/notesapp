@@ -52,6 +52,7 @@ import { runDue as nanaJobsDue } from "@/lib/nana-jobs-server";
 import { liveDeps as nanaJobsDeps } from "@/lib/nana-jobs-api";
 import { withReturn } from "@/lib/growth";
 import { calendarBells, weekAheadEmails } from "@/lib/my-calendar-server";
+import { sweepUpcoming } from "@/lib/cube/upcoming-server";
 import { plannerBells } from "@/lib/planner-server";
 import { complianceReminders } from "@/lib/org-hub-server";
 
@@ -184,6 +185,9 @@ async function run() {
   // Paid lives (lib/live-tickets-server.ts): reminders to ticket holders a day and an hour before; a live the host never opened is
   // cancelled after Admin's no-show minutes and everyone refunded to NotesApp Credit.
   await job("paidLives", () => sweepPaidLives(db));
+  // NotesCube premieres and scheduled lives (lib/cube/upcoming-server.ts): about an hour before, to people who tapped Remind me, then as it
+  // starts, to them and (a public premiere) subscribers with the bell on.
+  await job("cubeUpcoming", () => sweepUpcoming(db));
   // Pay-per-minute sessions (lib/ppm-server.ts): a call whose phones went quiet, or whose held minutes ran out and weren't topped up,
   // is ended and charged on the server's meter; a session whose call never started is ended and the hold given back.
   await job("ppmSessions", () => sweepPpm(db));
