@@ -22,6 +22,10 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+      { kind: "added", text: "For our team: a document in the Team hub library can open to several departments at once. Tick each department that should see it when adding or editing it." },
+    ],
+  },
+  {
     version: "v0.268.1",
     bump: "patch",
     date: "2026-12-19",
