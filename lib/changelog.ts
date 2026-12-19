@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.269.1",
+    version: "v0.270.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.270.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Book a call link: in your menu, Business and jobs \u2192 Book a call link gives you a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X (or pinned to your LinkedIn profile's Featured section), it shows a #NotesApp card with your photo, your name and your title." },
+      { kind: "added", text: "Booking without a sign-up form: someone new ticks a box agreeing that #NotesApp makes an account for them, then continues with Google or LinkedIn and books. The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other." },
     ],
   },
   {
