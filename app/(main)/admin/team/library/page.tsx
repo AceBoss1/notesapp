@@ -12,7 +12,7 @@ type Data = { docs: Doc[]; canEdit: boolean; people: { uid: string; name: string
 const field = "mt-1 block w-full rounded-lg border border-rule bg-card px-2 py-1.5 text-sm";
 const btn = "rounded-full bg-crimson px-4 py-2 font-ui text-xs font-semibold text-paper hover:bg-crimson-bright disabled:opacity-50";
 const ghost = "rounded-full border border-rule px-3 py-1.5 font-ui text-xs font-semibold hover:border-crimson disabled:opacity-50";
-const blank = { title: "", category: "sop", description: "", scope: "all", dept: "support", receivers: [] as string[], requiresAck: false };
+const blank = { title: "", category: "sop", description: "", scope: "all", depts: ["support"] as string[], receivers: [] as string[], requiresAck: false };
 const catLabel = (k: string) => DOC_CATEGORIES.find((c) => c.key === k)?.label ?? k;
 const size = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -93,8 +93,12 @@ export default function LibraryPage() {
             }}>
               <label className="text-xs sm:col-span-2">Title<input className={field} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
               <label className="text-xs">Kind<select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{DOC_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
-              <label className="text-xs">Who can open it<select className={field} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}><option value="all">Everyone on staff</option><option value="dept">One department</option><option value="personal">Named people (personal)</option></select></label>
-              {form.scope === "dept" && <label className="text-xs">Department<select className={field} value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })}>{DEPARTMENTS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select></label>}
+              <label className="text-xs">Who can open it<select className={field} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}><option value="all">Everyone on staff</option><option value="dept">Departments</option><option value="personal">Named people (personal)</option></select></label>
+              {form.scope === "dept" && (
+                <fieldset className="text-xs sm:col-span-2"><legend>Departments (tick every one that can open it)</legend>
+                  <div className="mt-1 flex flex-wrap gap-3">{DEPARTMENTS.map((d) => <label key={d.key} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={form.depts.includes(d.key)} onChange={(e) => setForm({ ...form, depts: e.target.checked ? [...form.depts, d.key] : form.depts.filter((x) => x !== d.key) })} />{d.label}</label>)}</div>
+                </fieldset>
+              )}
               {form.scope === "personal" && (
                 <fieldset className="text-xs sm:col-span-2"><legend>Receivers (To)</legend>
                   <div className="mt-1 flex flex-wrap gap-3">{data.people.map((p) => <label key={p.uid} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={form.receivers.includes(p.uid)} onChange={(e) => setForm({ ...form, receivers: e.target.checked ? [...form.receivers, p.uid] : form.receivers.filter((x) => x !== p.uid) })} />{p.name}</label>)}</div>
@@ -153,7 +157,7 @@ export default function LibraryPage() {
                   {data.canEdit && (
                     <>
                       <button className={btn} disabled={busy || !data.filesReady} title={data.filesReady ? "" : "File storage isn't set up yet"} onClick={() => { setUploadFor(d.id); pickRef.current?.click(); }}>⬆ Upload a file</button>
-                      <button className={ghost} onClick={() => setForm({ id: d.id, title: d.title, category: d.category, description: d.description, scope: d.scope, dept: d.dept ?? "support", receivers: d.receivers, requiresAck: d.requiresAck })}>Edit</button>
+                      <button className={ghost} onClick={() => setForm({ id: d.id, title: d.title, category: d.category, description: d.description, scope: d.scope, depts: d.depts?.length ? [...d.depts] : [d.dept ?? "support"], receivers: d.receivers, requiresAck: d.requiresAck })}>Edit</button>
                       <button className={ghost} disabled={busy} onClick={() => { if (confirm(`Publish v${d.version + 1}? ${d.requiresAck ? "Everyone will be asked to confirm again." : ""}`)) run({ action: "update", id: d.id, doc: { newVersion: true } }, `Version ${d.version + 1} is live.`); }}>New version</button>
                       <button className={ghost} onClick={async () => { if (acks?.id === d.id) return setAcks(null); try { setAcks({ id: d.id, ...(await call(undefined, `?acks=${d.id}`)) }); } catch (e) { setError((e as Error).message); } }}>👁 Who has read it ({d.requiresAck ? `${d.ackCount} confirmed · ` : ""}{d.openCount} opened)</button>
                       <button className={ghost} disabled={busy} onClick={() => run({ action: "update", id: d.id, doc: { archived: true } }, "Archived.")}>Archive</button>
