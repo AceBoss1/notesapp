@@ -62,8 +62,10 @@ export default function ClockitShelf({ days: fixedDays, query = "", chips = true
             {list.map((t) => (
               <li key={t.id}>
                 <Link href={clockitHref({ feed: "trending", start: t.id, days })} className="group relative block aspect-[9/16] overflow-hidden rounded-xl bg-[#1a0b10]" aria-label={`Watch @${t.username}'s video${t.caption ? `: ${t.caption}` : ""}`}>
+                  {/* Behind the picture, and in its place when it doesn't load: the ClockIt-Na mark, so no broken-picture icon shows. */}
+                  <span aria-hidden className="absolute inset-0 grid place-items-center text-3xl opacity-40">{CLOCKIT_EMOJI}</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {t.cover && <img src={t.cover} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />}
+                  {t.cover && <img src={t.cover} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="relative h-full w-full object-cover transition group-hover:scale-105" />}
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 pt-8 text-white">
                     <span className="block truncate font-ui text-xs font-bold">@{t.username}</span>
                     <span className="block text-[11px] text-white/75">▶ {compact(t.viewCount)}</span>

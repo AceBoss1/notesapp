@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.267.2",
+    version: "v0.267.4",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.267.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture doesn't load now plays without it instead of showing \u201cposter value should be a valid encoded URL\u201d, and Trending shows the ClockIt-Na mark in place of a broken picture." },
     ],
   },
   {
