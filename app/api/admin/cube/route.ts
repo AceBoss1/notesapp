@@ -5,6 +5,7 @@ import { createAdUpload, deleteVideo, getVideo, streamConfigured } from "@/lib/s
 import { aiCounts, backfillAi, cubeAiDeps } from "@/lib/cube/ai-server";
 import { cleanVideoAd, getCubeAdSettings, saveCubeAdSettings } from "@/lib/cube/ads-server";
 import { AD_VIDEO_MAX_SEC } from "@/lib/cube/ads";
+import { VIDEO_AD_SPOTS, isVideoAdSpot } from "@/lib/video-ads";
 import { CubeError } from "@/lib/cube/rules";
 import type { AdCreative } from "@/lib/ads";
 import type { Firestore } from "firebase-admin/firestore";
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 async function videoAds(db: Firestore) {
-  const snap = await db.collection("adCreatives").where("placements", "array-contains", "cube").limit(100).get();
+  const snap = await db.collection("adCreatives").where("placements", "array-contains-any", [...VIDEO_AD_SPOTS]).limit(100).get();
   return snap.docs.map((d) => ({ ...(d.data() as AdCreative), id: d.id })).filter((a) => !!a.video)
     .sort((a, b) => String((b as { createdAt?: string }).createdAt ?? "").localeCompare(String((a as { createdAt?: string }).createdAt ?? "")));
 }
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new CubeError(404, "That advert wasn't found.");
       const ref = db.doc(`adCreatives/${id}`);
       const ad = (await ref.get()).data() as AdCreative | undefined;
-      if (!ad?.video || !ad.placements?.includes("cube")) throw new CubeError(404, "That advert wasn't found.");
+      if (!ad?.video || !ad.placements?.some(isVideoAdSpot)) throw new CubeError(404, "That advert wasn't found.");
       if (action === "ad-delete") {
         await deleteVideo(ad.video).catch(() => undefined);
         await ref.delete();

@@ -85,7 +85,8 @@ Every series is divided into 10 parts (fewer when it has fewer than 10 episodes;
   No referral share on ad earnings (only on paid unlocks).
 - Every paid unlock is kept in `dramaSales/{reference}` (buyer, creator, what was paid with what, both shares). Server only.
 - The 60% / 10% are defaults set in `lib/drama-unlock.ts` and stated in the Terms (5h): change both together.
-- Ads come from the `drama` placement in `lib/ads.ts`. The server only sends locked episodes' titles, never their scenes or video.
+- Ads come from the `drama` placement in `lib/ads.ts`: picture adverts (Admin → Ads, or booked by advertisers) and video adverts
+  (Admin → Content → NotesCube, `lib/video-ads.ts`), which play in Stream's player, muted until Tap for sound. The server only sends locked episodes' titles, never their scenes or video.
 - `dramaUnlocks/{uid}_{seriesId}`: `ads{episode: count}`, `partsOpened{part: day}`, `paidEpisodes[]`, `paidParts[]`, `lastAdAt`.
   Server only.
 

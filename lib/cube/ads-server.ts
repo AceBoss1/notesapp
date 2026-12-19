@@ -7,6 +7,7 @@ import { streamPlayer } from "../media-rules";
 import { AD_VIDEO_MAX_SEC, CUBE_AD_DEFAULTS, NO_ADS, breakTimes, cleanAdHref, cleanAdSettings, type CubeAd, type CubeAdPlan, type CubeAdSettings } from "./ads";
 import { CubeError, type CubeViewer } from "./rules";
 import { visibleVideo } from "./watch-server";
+import { cleanVideoAdSpots } from "../video-ads";
 
 // The server side of NotesCube's sponsored ads (lib/cube/ads.ts says how a break goes). The settings are serverConfig/cubeAds (server-only),
 // read through a minute's cache; the adverts are adCreatives with the "cube" spot (lib/ads-server.ts loadActiveAds, five minutes).
@@ -52,8 +53,9 @@ export async function cubeAdPlan(db: Firestore, viewer: CubeViewer | null, video
 
 // ── Admin: video adverts ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Kept in adCreatives like every advert (so Admin → Ads lists them, counts their impressions and clicks, and can switch them off), with
-// the "cube" spot and the Stream id of the video. Uploaded straight from the admin's browser to Stream (lib/stream.ts createAdUpload).
-export type CubeVideoAdInput = { id?: unknown; title?: unknown; text?: unknown; href?: unknown; video?: unknown; weight?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown };
+// the spots that play video that the admin ticks (lib/video-ads.ts: NotesCube, NotesDrama, ClockIt-Na; all three unless they untick one)
+// and the Stream id of the video. Uploaded straight from the admin's browser to Stream (lib/stream.ts createAdUpload).
+export type CubeVideoAdInput = { id?: unknown; title?: unknown; text?: unknown; href?: unknown; video?: unknown; weight?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown; placements?: unknown };
 const STREAM_UID = /^[a-f0-9]{32}$/;
 export function cleanVideoAd(input: CubeVideoAdInput): Omit<AdCreative, "id"> & { id?: string } {
   const title = String(input.title ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -66,9 +68,11 @@ export function cleanVideoAd(input: CubeVideoAdInput): Omit<AdCreative, "id"> & 
   const startsAt = date(input.startsAt), endsAt = date(input.endsAt);
   if (startsAt && endsAt && endsAt <= startsAt) throw new CubeError(400, "The end date is before the start date.");
   const id = typeof input.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(input.id) ? input.id : undefined;
+  let placements: AdCreative["placements"];
+  try { placements = cleanVideoAdSpots(input.placements); } catch (e) { throw new CubeError(400, (e as Error).message); }
   return {
     ...(id ? { id } : {}), title, ...(input.text ? { text: String(input.text).replace(/\s+/g, " ").trim().slice(0, 140) } : {}), href, video,
-    placements: ["cube"], weight: Math.min(10, Math.max(1, Math.round(Number(input.weight) || 5))), active: input.active !== false,
+    placements, weight: Math.min(10, Math.max(1, Math.round(Number(input.weight) || 5))), active: input.active !== false,
     ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}), provider: "notesapp",
   };
 }
