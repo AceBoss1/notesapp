@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.261.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "A plan, badge or creator subscription renewal is counted once, even when the payment provider sends word of it twice at the same moment." },
+      { kind: "fixed", text: "Cancelling a subscription now stops exactly that subscription, found by the payment provider's own subscription and customer codes rather than by email address." },
+      { kind: "fixed", text: "For our team: when a creator's ad-share payout has gone out but its statement couldn't be marked paid, the payout is flagged for Finance instead of the statement staying Pending with no sign of why." },
+    ],
+  },
+  {
     version: "v0.261.0",
     bump: "minor",
     date: "2026-12-19",
