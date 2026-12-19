@@ -106,7 +106,7 @@ export function useStreamPip({ player, poster, portrait = true, onDone }: { play
       try {
         const win = await openDocPip(pipWindowSize(portrait, window.screen?.width || 1280));
         const f = win.document.createElement("iframe");
-        f.src = streamPipSrc(player, { at, muted, poster });
+        f.src = streamPipSrc(player, { at, muted, poster, origin: window.location.origin });
         f.allow = "autoplay; encrypted-media; fullscreen";
         f.title = "Video";
         win.document.body.appendChild(f);

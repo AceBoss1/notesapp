@@ -275,7 +275,7 @@ gcloud firestore fields ttls update purgeAt  --collection-group=jobScores --enab
 gcloud firestore fields ttls update purgeAt  --collection-group=jobOffers --enable-ttl --database='(default)' --project=notesapp-a1402
 ```
 
-**Disappearing messages (v0.267.0):** after it's merged, run `firebase deploy --only firestore` once (as in 1.3). That adds the
+**Disappearing messages (v0.268.0):** after it's merged, run `firebase deploy --only firestore` once (as in 1.3). That adds the
 `messages` / `expireAt` TTL policy and the index the 15-minute clean-up needs; it's in `firestore.indexes.json`, so nothing is added by
 hand. Until it has run, the clean-up fails and messages with a timer stay (the 15-minute job reports `disappearing` as failed on
 /status). **How to check it worked:** Firestore → Time-to-live lists `messages` / `expireAt` as **Serving**, and Indexes → Single field
