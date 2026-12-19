@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -22,11 +22,16 @@ import SwipePlayer from "./SwipePlayer";
 import ClockitVideo from "./ClockitVideo";
 import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 import { FullIcon, PipIcon, useFullscreen, useStreamPip, type ModeState } from "@/components/video/ScreenModes";
+import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import { CLOCKIT_PICTURE_SEC, slidesWithAds, type FeedSlide } from "@/lib/video-ads";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
 // Under the tabs, who is live now (components/clockit/ClockitLive.tsx, v0.255.0).
 // Sound starts off (browsers only play sound after a tap); one tap on 🔇 turns it on for the rest of the feed.
+// Sponsored slides (Adams, 19 Dec 2026: "ClockIt-Na ... is supposed to load video ads too"): after every few videos in For you, Following
+// and Trending, an advert with the ClockIt-Na spot (lib/video-ads.ts slidesWithAds): a video advert plays to its end, a picture advert stays
+// a few seconds, and either can be swiped past. Never in one creator's own videos. `index` counts slides, adverts included.
 type Props = { feed: Feed; username?: string | null; start?: string | null; days?: number };
 const TABS: Feed[] = ["foryou", "following", "trending"];
 
@@ -47,6 +52,14 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
   const loadingMore = useRef(false);
   const opening = useRef(start ?? null); // the video to open on: used by the first load only, not when the tab changes
   useEffect(() => setPrefs(devicePrefs()), []);
+  // The feed waits for the advert list (one small cached request), so slides never shift under the viewer when it arrives.
+  const [ads, setAds] = useState<Ad[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadAds("clockit").then((l) => { if (live) setAds(weightedOrder(l.ads.filter((a) => a.provider === "notesapp"))); }).catch(() => { if (live) setAds([]); });
+    return () => { live = false; };
+  }, []);
+  const slides: FeedSlide[] = useMemo(() => slidesWithAds(items.length, feed === "creator" || !ads ? 0 : ads.length), [items.length, ads, feed]);
   // The videos this member saved with the bookmark, so the rail shows which ones are already in Saved.
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -82,17 +95,19 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
 
   // The address follows the video on screen, so a copied link opens on it.
   useEffect(() => {
-    const it = items[index];
+    const sl = slides[index];
+    const it = sl?.kind === "video" ? items[sl.i] : undefined;
     if (!it) return;
     const href = clockitHref({ feed, username: feed === "creator" ? username ?? undefined : undefined, start: it.post.id, days });
     window.history.replaceState(window.history.state, "", href);
-  }, [index, items, feed, username, days]);
+  }, [index, items, slides, feed, username, days]);
 
   const ended = useCallback(() => {
-    const it = items[index];
+    const sl = slides[index];
+    const it = sl?.kind === "video" ? items[sl.i] : undefined;
     if (it) void countComplete(it.post.id);
-    if (prefs.autoNext && index < items.length - 1) setIndex(index + 1);
-  }, [items, index, prefs.autoNext]);
+    if (prefs.autoNext && index < slides.length - 1) setIndex(index + 1);
+  }, [items, slides, index, prefs.autoNext]);
 
   const drop = (id: string) => setItems((cur) => cur.filter((x) => x.post.id !== id));
   const close = () => (window.history.length > 1 ? router.back() : router.push("/explore"));
@@ -138,7 +153,7 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
           )}
         </div>
 
-        {state === "loading" ? <Centre>Loading…</Centre>
+        {state === "loading" || ads === null ? <Centre>Loading…</Centre>
           : state === "error" ? <Centre>{error}</Centre>
           : feed === "following" && !user ? <Centre><Link href={`/login?next=${encodeURIComponent("/clockit?feed=following")}`} className="font-bold underline">Sign in</Link> to see videos from people you follow.</Centre>
           : items.length === 0 ? (
@@ -147,13 +162,22 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
               <Link href={CLOCKIT_CREATE_PATH} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2.5 font-ui text-sm font-bold">Make the first one</Link>
             </Centre>
           ) : (
-            <SwipePlayer count={items.length} index={index} onIndex={(i) => { setIndex(i); setPaused(false); }} onNearEnd={more} label={`${CLOCKIT_NAME} videos`}
-              renderItem={(i, { active }) => (
-                <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
-                  saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
-                  onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
-                  autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full} />
-              )} />
+            <SwipePlayer count={slides.length} index={index} onIndex={(i) => { setIndex(i); setPaused(false); }} onNearEnd={more} label={`${CLOCKIT_NAME} videos`}
+              renderItem={(n, { active }) => {
+                const sl = slides[n];
+                if (!sl) return null;
+                if (sl.kind === "ad") {
+                  const ad = ads?.length ? ads[sl.n % ads.length] : undefined;
+                  return ad ? <AdSlide ad={ad} active={active} paused={paused} muted={!prefs.sound} onTap={() => setPaused((p) => !p)} onEnded={ended} onSound={() => setPref({ sound: true })} /> : null;
+                }
+                const i = sl.i;
+                return (
+                  <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
+                    saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
+                    onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
+                    autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full} />
+                );
+              }} />
           )}
       </div>
     </div>
@@ -162,6 +186,50 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
 
 function Centre({ children }: { children: React.ReactNode }) {
   return <div className="flex h-full items-center justify-center px-8 text-center font-ui text-sm text-white/80"><div>{children}</div></div>;
+}
+
+// A sponsored slide: the advert's video (Stream's player, like any ClockIt) or its picture, with "Sponsored: NotesApp Ads", the advertiser
+// and Visit advertiser. Counted once when it first fills the screen, and on a click, like every advert (/api/ads/track, spot "clockit").
+function track(adId: string, event: "impression" | "click") {
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "clockit" })], { type: "application/json" })); } catch { /* never breaks the feed */ }
+}
+function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: Ad; active: boolean; paused: boolean; muted: boolean; onTap: () => void; onEnded: () => void; onSound: () => void }) {
+  const counted = useRef(false);
+  useEffect(() => { if (active && !counted.current) { counted.current = true; track(ad.id, "impression"); } }, [active, ad.id]);
+  // A picture advert moves on after a few seconds on screen (a pause holds it); a video advert when it ends.
+  const end = useRef(onEnded);
+  end.current = onEnded;
+  useEffect(() => {
+    if (ad.video || !active || paused) return;
+    const t = setTimeout(() => end.current(), CLOCKIT_PICTURE_SEC * 1000);
+    return () => clearTimeout(t);
+  }, [ad.video, active, paused]);
+  const external = /^https:/i.test(ad.href);
+  return (
+    <>
+      {ad.video ? (
+        <ClockitVideo player={ad.video} poster={ad.image ?? ""} durationSec={ad.videoSec ?? 15} active={active} muted={muted} paused={paused} onEnded={onEnded} />
+      ) : (
+        <div className="absolute inset-0 grid place-items-center bg-black p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {ad.image ? <img src={ad.image} alt={ad.title} className="max-h-full w-full object-contain" /> : <p className="text-center font-ui text-2xl font-bold">{ad.title}</p>}
+        </div>
+      )}
+      <button type="button" onClick={onTap} aria-label={paused ? "Play" : "Pause"} className="absolute inset-0 z-10 cursor-default">
+        {paused && active && <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-3xl">▶</span>}
+      </button>
+      {active && muted && ad.video && (
+        <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
+      )}
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10" role="region" aria-label="Sponsored">
+        <p className="font-ui text-xs font-semibold text-white/75">Sponsored: NotesApp Ads</p>
+        <p className="mt-1 font-ui text-[15px] font-bold">{ad.title}</p>
+        {ad.text && <p className="mt-0.5 text-sm text-white/80">{ad.text}</p>}
+        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click")}
+          className="mt-3 block rounded-full bg-crimson py-2.5 text-center font-ui text-sm font-bold hover:bg-crimson-bright">Visit advertiser</a>
+      </div>
+    </>
+  );
 }
 
 type SlideProps = {

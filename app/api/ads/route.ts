@@ -5,6 +5,9 @@ import { loadActiveAds as loadActive } from "@/lib/ads-server";
 import { isPlacement } from "@/lib/ads";
 import { adConfig } from "@/lib/ad-config-server";
 import { spotOn } from "@/lib/ad-config";
+import { isVideoAdSpot, videoAdReady } from "@/lib/video-ads";
+import { streamPlayer } from "@/lib/media-rules";
+import { AD_VIDEO_MAX_SEC } from "@/lib/cube/ads";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +27,13 @@ export async function GET(req: NextRequest) {
       .filter((a) => placement !== "life" || !!a.billboard) // the game shows the billboard picture
       .filter((a) => placement !== "arcadesq" || !!a.square) // the Arcade's square spots show only the square picture
       .filter((a) => placement === "arcadesq" || !a.pin) // pinned adverts belong to one square spot each (lib/ads.ts forSpot)
+      .filter((a) => videoAdReady(a)) // a video advert only once Stream has it ready (lib/video-ads.ts)
       // Shapes never cross (lib/ads.ts fitsSpot): Notes Life gets the billboard, Notes Arcade the billboard too (Naija Run's
       // roadside boards use only adverts that have one), the Arcade's square spots the square.
-      .map(({ id, title, text, image, billboard, square, pin, href, weight, provider }) => ({
+      .map(({ id, title, text, image, billboard, square, pin, href, weight, provider, video, videoSec }) => ({
         id, title, text, image, href, weight, provider,
+        // The spots that play video (NotesDrama's unlock ads, ClockIt-Na's feed) get a video advert's player address and length.
+        ...(video && isVideoAdSpot(placement) ? { video: streamPlayer(video), videoSec: Math.min(AD_VIDEO_MAX_SEC, Number(videoSec) || 0) } : {}),
         ...(placement === "life" || placement === "arcade" ? { billboard } : placement === "arcadesq" ? { square, ...(pin ? { pin } : {}) } : {}),
       }));
     return NextResponse.json({ ads, rotateSec: cfg.adRotateSec }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });

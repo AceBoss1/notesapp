@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.261.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na shows a sponsored slide after every 5 videos in For you, Following and Trending: a video advert plays to its end, a picture advert stays 6 seconds, and you can swipe past either. Never in one creator's own videos." },
+      { kind: "added", text: "NotesDrama's unlock ads can be video adverts, with Tap for sound. Continue still comes after 5 seconds." },
+      { kind: "added", text: "For our team: each video advert on Admin → Content → NotesCube has its spots ticked (NotesCube breaks, NotesDrama unlock ads, ClockIt-Na feed), all three for a new one. Advertisers can book the new ClockIt-Na spot too." },
+      { kind: "fixed", text: "A video advert still being prepared by Cloudflare Stream starts showing by itself once it's ready, without anyone reopening the admin page." },
+    ],
+  },
+  {
     version: "v0.259.2",
     bump: "patch",
     date: "2026-12-19",
