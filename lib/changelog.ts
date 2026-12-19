@@ -11,12 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.263.2",
+    version: "v0.264.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "New accounts can no longer take a company's or public body's name, such as a courier, bank, payment app or government agency, as their display name or username, so nobody can pose as them. An organisation can use its own name once we confirm its registration." },
       { kind: "fixed", text: "A new account's name now goes through the same content check as any later change of name." },
+    ],
+  },
+  {
+    version: "v0.264.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: the admin dashboard's When to grow the infrastructure card watches three more numbers: video watched on NotesCube, ClockIt-Na and NotesDrama in the last 30 days, what Nana's AI costs us a month, and how much use comes from Nigeria. Together they say when our own video server and Lagos data centre are worth starting." },
     ],
   },
   {
