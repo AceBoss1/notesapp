@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.267.0",
+    version: "v0.268.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
