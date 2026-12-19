@@ -1,4 +1,5 @@
 import { moneyIn } from "./global-sales";
+import { withdrawnStory } from "./drama-withdrawn";
 // "Share to Moments" and "Share to Journals" (owner, 1 Nov 2026: "Also add to share options: 1. Share to moments 2. Share to journals").
 // Pure and client-safe: what can be shared, the card that stands for it, and what each share puts on the page.
 //   - Share to Moments: a moment (kind "link") carrying the item's card: title, cover, its link, and "by @creator". It follows every
@@ -140,7 +141,7 @@ export function mediaCard(id: string, p: { ownerUsername?: string; kind?: string
 // A published NotesDrama series, or one of its episodes (ep counts from 1), with the episode's own cover when it has one. A draft has
 // no card.
 export function dramaCard(id: string, ep: number | null, s: { title?: string; status?: string; cover?: string; ownerName?: string; season?: number; seasonOf?: string; episodes?: { title?: string; cover?: string }[] } | undefined, ownerUsername?: string): ShareCard | null {
-  if (!s || s.status !== "published" || !s.title) return null;
+  if (!s || s.status !== "published" || !s.title || withdrawnStory(s.title)) return null;
   const n = s.episodes?.length ?? 0;
   if (ep !== null && (ep < 1 || ep > n)) return null;
   const show = `${s.title}${s.seasonOf && s.season ? ` · Season ${s.season}` : ""}`;
