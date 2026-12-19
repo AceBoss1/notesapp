@@ -46,10 +46,22 @@ export function streamHls(player: string): string | null {
   const base = host.startsWith("customer-") ? `https://${host}` : "https://videodelivery.net";
   return `${base}/${uid}/manifest/video.m3u8`;
 }
-export function streamPipSrc(player: string, opts: { at?: number; muted?: boolean; poster?: string }): string {
+// Stream's player takes a poster only as a full web address: an empty one, or a path on our own site (a live replay's cover is
+// /images/…), makes it show "poster value should be a valid encoded URL" instead of the video (Adams, 19 Dec 2026, ClockIt-Na). A path
+// is made full with this site's address (origin); anything else is left off, and the player shows the video's first frame.
+export function streamPosterUrl(poster: string | undefined, origin?: string): string | undefined {
+  const p = String(poster ?? "").trim();
+  if (!p) return undefined;
+  if (/^https?:\/\/[^\s]+$/i.test(p)) return p;
+  if (p.startsWith("/") && !p.startsWith("//") && origin && /^https?:\/\/[^/\s]+$/i.test(origin.replace(/\/$/, ""))) return origin.replace(/\/$/, "") + p;
+  return undefined;
+}
+
+export function streamPipSrc(player: string, opts: { at?: number; muted?: boolean; poster?: string; origin?: string }): string {
   const q = new URLSearchParams({ autoplay: "true", controls: "true", letterboxColor: "black", preload: "auto" });
   if (opts.muted) q.set("muted", "true");
-  if (opts.poster) q.set("poster", opts.poster);
+  const poster = streamPosterUrl(opts.poster, opts.origin);
+  if (poster) q.set("poster", poster);
   if (opts.at && opts.at > 1) q.set("startTime", `${Math.floor(opts.at)}s`);
   return `${player}${player.includes("?") ? "&" : "?"}${q}`;
 }

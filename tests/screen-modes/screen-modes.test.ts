@@ -2,7 +2,7 @@
 // addresses, the small window's size, text wrapping for the NotesDrama window, and the caption margin. Run: npm run test:clockit
 // (chained after the ClockIt-Na tests) → "SCREEN MODES OK".
 import assert from "node:assert/strict";
-import { CAPTION_SIDE_PCT, captionBox, pipWindowSize, streamHls, streamPipSrc, streamUid, wrapText } from "../../lib/screen-modes";
+import { CAPTION_SIDE_PCT, captionBox, pipWindowSize, streamHls, streamPipSrc, streamPosterUrl, streamUid, wrapText } from "../../lib/screen-modes";
 
 const uid = "0123456789abcdef0123456789abcdef";
 
@@ -24,6 +24,18 @@ assert.equal(src.searchParams.get("autoplay"), "true");
 assert.equal(src.searchParams.get("muted"), "true");
 assert.equal(new URL(streamPipSrc(`https://iframe.videodelivery.net/${uid}`, { at: 0.5 })).searchParams.get("startTime"), null, "no start time at the very start");
 assert.ok(streamPipSrc(`https://iframe.videodelivery.net/${uid}?a=1`, {}).includes("?a=1&"), "keeps an address's own options");
+
+// ── Posters Stream's player accepts (Adams, 19 Dec 2026: "poster value should be a valid encoded URL" in ClockIt-Na) ──
+assert.equal(streamPosterUrl(""), undefined, "no poster: none sent");
+assert.equal(streamPosterUrl(undefined), undefined);
+assert.equal(streamPosterUrl("https://videodelivery.net/p.jpg"), "https://videodelivery.net/p.jpg");
+assert.equal(streamPosterUrl("/images/brand/notescube-icon-512.png", "https://www.notesapp.name.ng"), "https://www.notesapp.name.ng/images/brand/notescube-icon-512.png", "a site path is made full");
+assert.equal(streamPosterUrl("/images/x.png", "https://app.example.com/"), "https://app.example.com/images/x.png");
+assert.equal(streamPosterUrl("/images/x.png"), undefined, "a path with no site address: left off");
+assert.equal(streamPosterUrl("//evil.example/x.png", "https://a.b"), undefined);
+assert.equal(streamPosterUrl("javascript:alert(1)", "https://a.b"), undefined);
+assert.equal(new URL(streamPipSrc(`https://iframe.videodelivery.net/${uid}`, { poster: "" })).searchParams.has("poster"), false, "an empty poster isn't sent");
+assert.equal(new URL(streamPipSrc(`https://iframe.videodelivery.net/${uid}`, { poster: "/c.png", origin: "https://x.ng" })).searchParams.get("poster"), "https://x.ng/c.png");
 
 // ── The small window ──
 assert.deepEqual(pipWindowSize(true, 1920), { width: 300, height: 533 }, "portrait, capped at 300 wide");

@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.266.1",
+    version: "v0.267.2",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
+    ],
+  },
+  {
+    version: "v0.267.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: sponsored video adverts and some videos (live replays among them) showed \u201cposter value should be a valid encoded URL\u201d on black instead of playing. They play now; the same fix covers NotesCube, NotesDrama's video adverts and picture-in-picture." },
     ],
   },
   {
