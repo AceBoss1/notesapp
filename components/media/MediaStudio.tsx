@@ -45,7 +45,7 @@ const card = "rounded-[22px] border border-rule bg-card p-5 sm:p-6";
 const fmtGB = (b: number) => (b >= 1024 ** 3 ? `${+(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(0, Math.round(b / 1024 ** 2))} MB`);
 
 export default function MediaStudio() {
-  const goLive = useGoLive(); // 🔴 Go live: team accounts while the staff test pass is on (Admin → Limits)
+  const goLive = useGoLive(); // 🔴 Go live: every member who may go live (lib/profile-lives-server.ts goLiveCheck)
   const [s, setS] = useState<Studio | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("posts");

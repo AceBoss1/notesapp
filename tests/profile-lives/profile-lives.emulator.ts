@@ -1,11 +1,12 @@
-// 🔴 Go live from your profile (lib/profile-lives-server.ts, docs/GO_LIVE.md) against the Firestore emulator: who can start one (the team,
-// while the staff test pass is on), who can join (everyone / followers / subscribers), Live now, the profile's LIVE, the lobby, the summary.
+// 🔴 Go live from your profile (lib/profile-lives-server.ts, docs/GO_LIVE.md) against the Firestore emulator: who can start one (every
+// member while the Go live switch is on; only the team on the staff test pass when it's off; never teen, child, suspended or blocked
+// accounts), who can join (everyone / followers / subscribers), Live now, the profile's LIVE, the lobby, the summary.
 // Run by test:profile-lives-server.
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { liveNow, profileLiveLobby, profileLiveOf, profileLiveSummary, resetLiveNowCache, startProfileLive } from "../../lib/profile-lives-server";
-import { beatRoom, endRoom, joinRoom, markRoomEvent } from "../../lib/rooms-server";
+import { goLiveCheck, liveNow, profileLiveLobby, profileLiveOf, profileLiveSummary, resetLiveNowCache, startProfileLive } from "../../lib/profile-lives-server";
+import { beatRoom, endRoom, joinRoom, markRoomEvent, resetRoomSettingsCache } from "../../lib/rooms-server";
 import { joinLine, postRoomEvent } from "../../lib/room-events-server";
 import { resetStaffPassCache } from "../../lib/staff-pass-server";
 import { CommunityError } from "../../lib/community-server";
@@ -19,6 +20,7 @@ const user = (uid: string, extra = {}) => Promise.all([
 const follow = (fan: string, host: string, at = new Date().toISOString()) => db.doc(`follows/${fan}_${host}`).set({ followerUid: fan, username: host, followedAt: at, mandatory: false });
 const rejects = (p: Promise<unknown>, status: number, re: RegExp) => assert.rejects(p, (e: unknown) => e instanceof CommunityError && e.status === status && re.test(e.message));
 const pass = async (on: boolean) => { await db.doc("serverConfig/staffPass").set(on ? { on: true, until: new Date(Date.now() + 86_400_000).toISOString() } : { on: false, until: null }); resetStaffPassCache(); };
+const everyone = async (on: boolean) => { await db.doc("serverConfig/rooms").set({ overrides: on ? {} : { goLiveEveryone: 0 } }); resetRoomSettingsCache(); };
 const told: string[] = [];
 const tell = async (_db: unknown, l: { roomId: string }) => { told.push(l.roomId); return 2; };
 
@@ -28,11 +30,28 @@ async function main() {
   await follow("ada", "emma"); await follow("tunde", "emma");
   await db.doc("subscriptions/tunde_emma").set({ subscriberUid: "tunde", username: "emma", tier: "premium", status: "active", currentPeriodEnd: new Date(Date.now() + 86_400_000 * 20).toISOString() });
 
-  // Who can start one.
+  // Who can start one. The Go live switch off: only the team, on the staff test pass.
+  await everyone(false);
   await pass(false);
-  await rejects(startProfileLive(db, "emma", { title: "Sunday chat" }, new Date(), undefined, tell), 403, /being tried by the #NotesApp team/);
+  await rejects(startProfileLive(db, "emma", { title: "Sunday chat" }, new Date(), undefined, tell), 403, /closed for now/);
   await pass(true);
-  await rejects(startProfileLive(db, "ada", { title: "Sunday chat" }, new Date(), undefined, tell), 403, /being tried by the #NotesApp team/);
+  await rejects(startProfileLive(db, "ada", { title: "Sunday chat" }, new Date(), undefined, tell), 403, /closed for now/);
+  assert.deepEqual(await goLiveCheck(db, "emma"), { ok: true });
+  // The switch on (the default): every member, but never teen-mode, child, suspended or blocked accounts.
+  await everyone(true);
+  await pass(false);
+  assert.deepEqual(await goLiveCheck(db, "ada"), { ok: true });
+  await user("teo", { teen: true }); await user("kid_1", { kid: true }); await user("sam", { suspended: true }); await user("bola");
+  await db.doc("liveBlocks/bola").set({ at: new Date().toISOString(), byUid: "emma" });
+  assert.match((await goLiveCheck(db, "teo") as { why: string }).why, /18 and over/);
+  assert.match((await goLiveCheck(db, "kid_1") as { why: string }).why, /18 and over/);
+  assert.match((await goLiveCheck(db, "sam") as { why: string }).why, /can't go live/);
+  await rejects(startProfileLive(db, "bola", { title: "Sunday chat" }, new Date(), undefined, tell), 403, /support/);
+  const open = await startProfileLive(db, "ada", { title: "Ada's first live" }, new Date(), undefined, tell);
+  const openRoom = (await db.doc(`communityRooms/${open.id}`).get()).data()!;
+  assert.equal(openRoom.staffPass, undefined, "a member's live keeps the usual live limits");
+  await endRoom(db, open.id); told.length = 0;
+  await pass(true);
   await rejects(startProfileLive(db, "emma", { title: "Hi" }, new Date(), undefined, tell), 400, /title/);
 
   // A public live: anyone signed in joins; followers were told (the stub); it's on Live now and on the profile.
@@ -80,9 +99,10 @@ async function main() {
   await rejects(joinRoom(db, "ada", sb.id), 403, /subscribers/);
   await endRoom(db, sb.id);
 
-  // The pass going off stops new ones.
-  await pass(false);
-  await rejects(startProfileLive(db, "emma", { title: "One more" }, new Date(), undefined, tell), 403, /team/);
+  // The switch off and the pass off stops new ones, even for the team.
+  await everyone(false); await pass(false);
+  await rejects(startProfileLive(db, "emma", { title: "One more" }, new Date(), undefined, tell), 403, /closed for now/);
+  await everyone(true);
 
   // ── What happens in the live, as lines in its chat (lib/room-events-server.ts) ──
   assert.equal(joinLine(["@ada"], 0), "@ada joined");
