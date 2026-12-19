@@ -40,3 +40,23 @@ export function slidesWithAds(videos: number, ads: number, every = CLOCKIT_AD_EV
   }
   return out;
 }
+
+// ── Is it showing? ──
+// What Admin → Content → NotesCube says about each video advert (Adams, 19 Dec 2026: two video adverts uploaded "since yesterday", yet
+// breaks only showed pictures). `loaded`: whether the server's advert list (lib/ads-server.ts loadActiveAds, read fresh) has it, which is
+// where every spot takes its adverts from. `spotsOff`: the spots switched off on Admin → Ads.
+export type VideoAdState = { live: boolean; text: string };
+type StateAd = { active?: boolean; video?: string; videoSec?: number; startsAt?: string; endsAt?: string; placements?: readonly string[] };
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
+export function videoAdState(a: StateAd, o: { now: number; spotsOff: readonly string[]; loaded: boolean }): VideoAdState {
+  if (a.active === false) return { live: false, text: "Switched off" };
+  if (!videoAdReady(a)) return { live: false, text: "Stream is still preparing the video" };
+  if (a.startsAt && Date.parse(a.startsAt) > o.now) return { live: false, text: `Starts ${day(a.startsAt)}` };
+  if (a.endsAt && Date.parse(a.endsAt) < o.now) return { live: false, text: `Ended ${day(a.endsAt)}` };
+  const spots = VIDEO_AD_SPOTS.filter((p) => a.placements?.includes(p));
+  const on = spots.filter((p) => !o.spotsOff.includes(p));
+  if (!spots.length) return { live: false, text: "No spot ticked" };
+  if (!on.length) return { live: false, text: "Its spots are switched off on Admin → Ads" };
+  if (!o.loaded) return { live: false, text: "Not in the advert list: switch it off and on again to fix it" };
+  return { live: true, text: `Showing in ${on.map((p) => VIDEO_AD_SPOT_LABEL[p]).join(", ")}` };
+}
