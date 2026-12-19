@@ -11,12 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.268.1",
+    version: "v0.268.2",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "NotesCube: older videos whose preview picture doesn't load now play instead of showing \u201cposter value should be a valid encoded URL\u201d, and their tiles show the next picture or the NotesCube pattern instead of a broken picture." },
       { kind: "fixed", text: "ClockIt-Na: a video whose preview picture fails reconnects its player cleanly, so it still plays to its end and the next one comes up." },
+    ],
+  },
+  {
+    version: "v0.268.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
     ],
   },
   {
