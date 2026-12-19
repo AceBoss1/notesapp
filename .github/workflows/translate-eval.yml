@@ -1,0 +1,83 @@
+name: Translation test (Sunflower vs Nana)
+# Swahili and Luganda: Sunbird AI's open Sunflower-14B against "Translate with Nana" on Claude (scripts/translate-eval.py).
+# Asked by Adams on 19 Dec 2026. Runs on pushes to this test branch, or by hand. Sunflower runs on the runner's CPU with llama.cpp
+# (the same server image Nana Lite uses), so its "seconds each" is CPU speed, not what a GPU would give. The Claude side runs only
+# if the repository has an ANTHROPIC_API_KEY secret (a few US cents of Claude Haiku per run). Results: the run's summary page and
+# the "translate-eval" artifact. Test sentences (MAFAND-MT, CC BY-NC 4.0) are downloaded at run time and never committed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/sunflower-translate-test]
+    paths: ["scripts/translate-eval.py", ".github/workflows/translate-eval.yml"]
+
+env:
+  N: "80"
+
+jobs:
+  sunflower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test sentences (Masakhane MAFAND-MT)
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/masakhane-io/lafand-mt lafand
+          git -C lafand sparse-checkout set data/text_files/en-lug data/text_files/en-swa
+      - name: Sunflower-14B (4-bit GGUF, 9 GB, from Sunbird AI on Hugging Face)
+        run: |
+          sudo mkdir -p /mnt/models && sudo chmod 777 /mnt/models
+          curl -fL --retry 3 -o /mnt/models/sunflower.gguf https://huggingface.co/Sunbird/Sunflower-Qwen3-14B-GGUF/resolve/main/sunflower-14B-q4_k_m.gguf
+          ls -lh /mnt/models
+      - name: Start llama.cpp
+        run: |
+          docker run -d --name llama -p 8080:8080 -v /mnt/models:/models ghcr.io/ggml-org/llama.cpp:server \
+            -m /models/sunflower.gguf --host 0.0.0.0 --port 8080 -c 4096 -t "$(nproc)" --jinja --alias sunflower-14b
+          for i in $(seq 1 120); do curl -sf localhost:8080/health && break; sleep 5; done
+          curl -sf localhost:8080/health
+      - name: Translate
+        run: python3 scripts/translate-eval.py --system sunflower --url http://localhost:8080 --data lafand/data/text_files --n "$N" --out out/sunflower.jsonl
+      - if: always()
+        run: docker logs llama 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sunflower, path: out/ }
+
+  claude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: No Claude key yet
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice title=Claude side skipped::Add an ANTHROPIC_API_KEY repository secret and run this workflow again to compare with Nana."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - name: Test sentences (Masakhane MAFAND-MT)
+        if: env.HAS_KEY == 'true'
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/masakhane-io/lafand-mt lafand
+          git -C lafand sparse-checkout set data/text_files/en-lug data/text_files/en-swa
+      - name: Translate with Nana's prompt on claude-haiku-5-5
+        if: env.HAS_KEY == 'true'
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+        run: python3 scripts/translate-eval.py --system claude --data lafand/data/text_files --n "$N" --out out/claude.jsonl
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with: { name: claude, path: out/ }
+
+  score:
+    needs: [sunflower, claude]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: results }
+      - run: pip install -q sacrebleu
+      - name: Score (chrF++ and BLEU against the human translations)
+        run: |
+          python3 scripts/translate-eval.py --score $(ls results/*/*.jsonl) | tee scores.md
+          { echo "## Swahili and Luganda: Sunflower vs Nana"; echo; cat scores.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: translate-eval, path: "scores.md\nresults/" }
