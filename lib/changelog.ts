@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.270.0",
+    version: "v0.271.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
@@ -19,6 +19,15 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Messages: Share on a person's contact info opens the same share sheet, and a profile can now be shared to Moments or a journal draft." },
       { kind: "changed", text: "Moments: anyone with moments up wears an outer 3D crimson ring on their picture (round for a person, a rounded square for an organisation) in the chat list, the chat header, contact info, profiles, the journal feed, comments and the Moments row. Tap the ringed picture to watch." },
       { kind: "changed", text: "NotesDrama: Share on Discover and in the player's menu opens the #NotesApp share sheet instead of the phone's own." },
+    ],
+  },
+  {
+    version: "v0.270.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Book a call link: in your menu, Business and jobs \u2192 Book a call link gives you a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X (or pinned to your LinkedIn profile's Featured section), it shows a #NotesApp card with your photo, your name and your title." },
+      { kind: "added", text: "Booking without a sign-up form: someone new ticks a box agreeing that #NotesApp makes an account for them, then continues with Google or LinkedIn and books. The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other." },
     ],
   },
   {
