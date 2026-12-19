@@ -70,6 +70,8 @@ export type MediaPostDoc = {
   commentsCount: number; reactions: Record<string, number>; reactionsCount: number; giftsTotal: number; giftsCount: number;
   // Remix (owner, 12 Nov 2026): a post made from another one (its sound, credited and linked), and how many remixes a post has.
   remixOf?: { id: string; ownerUid: string; ownerUsername: string }; remixCount?: number;
+  // A live's highlight (lib/live-highlights-server.ts): a clip of the replay on NotesCube, which it links to at its end.
+  fullLive?: { cubeVideoId: string; roomId: string };
 };
 
 // A post others may remix: ready, for everyone, and its creator allows shares (the same switch: "Moments, journals, chats, other apps
@@ -88,6 +90,8 @@ export type MediaPostView = {
   remixOf?: { id: string; username: string }; remixCount: number; remixable: boolean;
   // A video's download: "ready" for everyone who may download; the creator also sees "preparing" and "failed" (with why).
   videoDownload?: VideoDownloadView; videoDownloadWhy?: string;
+  // A live's highlight: where the full live is (its NotesCube page).
+  fullLive?: { href: string };
 };
 
 // Cloudflare Stream's own public addresses for a video (Media videos use public playback, not the signed playback courses use).

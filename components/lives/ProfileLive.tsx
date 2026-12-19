@@ -12,6 +12,7 @@ import { PROFILE_AUDIENCE_LABEL, PROFILE_LIVE_AUDIENCES, type ProfileLiveAudienc
 import type { PosterSource } from "@/lib/rooms-live";
 import type { LiveCard, LiveSummary } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
+import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
 // since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
@@ -41,13 +42,19 @@ export function GoLiveNow() {
   const [record, setRecord] = useState(false);
   const [guests, setGuests] = useState(true);
   const [poster, setPoster] = useState<{ source: PosterSource; url?: string; preview?: string }>({ source: "profile" });
-  // Where it goes out (docs/CUBE_LIVE.md): #NotesApp always; NotesCube (ticked when you came from the NotesCube Studio, ?to=cube);
-  // LinkedIn only once it's connected (the server says; it is never shown as connected before that).
+  // Where it goes out (docs/CUBE_LIVE.md): #NotesApp always; ClockIt-Na ticked unless the creator unticks it (Adams, 19 Dec 2026), so
+  // going live from ClockIt-Na (?from=clockit) or anywhere else starts with it on; NotesCube (ticked when you came from the NotesCube
+  // Studio, ?to=cube); LinkedIn only once it's connected (the server says; it is never shown as connected before that).
+  const [toClockit, setToClockit] = useState(true);
   const [toCube, setToCube] = useState(false);
   const [toLinkedIn, setToLinkedIn] = useState(false);
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("to") === "cube") setToCube(true); }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("to") === "cube") setToCube(true);
+    if (q.get("from") === "clockit") setToClockit(true);
+  }, []);
   // Going live from a NotesCube scheduled live (?scheduled=<id>; lib/cube/upcoming-server.ts): its title and cover, for Everyone, on NotesCube.
   const [scheduled, setScheduled] = useState<{ id: string; title: string; cover: string } | null>(null);
   useEffect(() => {
@@ -71,7 +78,7 @@ export function GoLiveNow() {
     try {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
+        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
       });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
@@ -106,6 +113,10 @@ export function GoLiveNow() {
         <p id="golive-where" className="text-xs font-bold text-ink">Where it goes out</p>
         <p className="mt-0.5 text-xs text-slate">Comments from every place come into one chat, each marked with where it came from.</p>
         <label className="mt-2 flex items-center gap-2.5 text-sm text-ink"><input type="checkbox" checked disabled className="h-4 w-4 accent-crimson" /> <b>#NotesApp</b> <span className="text-xs text-slate">always</span></label>
+        <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
+          <input type="checkbox" checked={toClockit} onChange={(e) => setToClockit(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="clockit" />
+          <span><b>ClockIt-Na</b> <span className="block text-xs text-slate">{audience === "everyone" ? "Shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos, at the same time as here." : "Shows on your ClockIt-Na videos, at the same time as here, for the people you chose."} Comments typed there are marked ClockIt-Na. If it&apos;s recorded, a short highlight goes to ClockIt-Na and the feed once the full live is public on NotesCube, ending with a link to it.</span></span>
+        </label>
         <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
           <input type="checkbox" checked={toCube} disabled={!!scheduled} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
           <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows first under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
@@ -178,7 +189,7 @@ export function LiveLobby({ id }: { id: string }) {
     setD(x);
     // Back from joining or signing in while watching as a guest (docs/GUEST_LIVES.md): counted once for the host, then straight in.
     if (user && new URLSearchParams(window.location.search).get("from") === "guest") {
-      window.history.replaceState(null, "", `/live/${id}`);
+      window.history.replaceState(null, "", viaClockit(window.location.search) ? clockitLiveHref(id) : `/live/${id}`);
       void capi("/api/lives/watch", { action: "converted", id }).catch(() => {});
       if (x.canJoin && x.status === "live") setInRoom(true);
     }
