@@ -59,6 +59,17 @@ own videos. Impressions and clicks go to `/api/ads/track` like every advert; Adm
   remixes / gifts / downloads switches. Posting uses the usual Media video route (`/api/media/video`, Stream, `/api/media/posts`);
   recordings say 720×1280 so Stream lays the 9:16 mark.
 - Signed out → sign in; a plan without videos, a used-up week or Stream switched off → a short note and See plans.
+- **Subtitles** (v0.268.0; Adams, 19 Dec 2026: "momemts have awesome subtitle that I want on ClockIt-Na as well"): the Moments
+  captions (`docs/MOMENTS_TIDY.md`, `lib/moments-tidy.ts`), offered on the details screen when Moments captions are switched on
+  (`GET /api/moments/captions`). The video's sound is read on the device (`readSound`) and sent a piece at a time to the same speech
+  route (`POST /api/moments/captions`, counted with Moments in `momentCaptionUse`, nothing kept), up to `CLOCKIT_CAPTION_WORDS` (1,600
+  words, about 10 minutes). **Check subtitles** shows the video with them on, every line to tap and fix, the look (Clean, Bold word,
+  Colour word) and the place (`components/clockit/ClockitSubtitles.tsx`). They go on the post as `captions` (`MediaPostDoc`), cut to the
+  video's length and checked with the caption (content checks); `PATCH /api/media/posts/<id>` with `captions: null` takes them off.
+- **Watching subtitles:** the feed draws the line being said with `CaptionOverlay`, its word marked, from the Stream player's
+  `timeupdate`, between the left edge and the rail and above the caption (`subtitleBox` in `ClockitVideo.tsx`). They follow the
+  viewer's caption settings (`lib/caption-prefs.ts`: Show captions, size, colours, font, place). More has Subtitles on/off, Subtitle
+  size and style, and, on your own video, Remove subtitles from this video. The Media viewer doesn't draw them yet.
 
 ## Ways in
 

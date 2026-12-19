@@ -160,7 +160,8 @@ export const WORD_MAX = 40;
 const tidyWord = (v: unknown) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f<>]+/g, "").replace(/\s+/g, " ").trim().slice(0, WORD_MAX);
 
 // Whatever the speech service or the page sends, made safe: real words, in order, with sensible times.
-export function cleanWords(raw: unknown, duration = Infinity): Word[] {
+// `max`: how many words are kept. A moment is at most 90 seconds (MAX_WORDS); a ClockIt-Na video can be longer (lib/clockit.ts).
+export function cleanWords(raw: unknown, duration = Infinity, max = MAX_WORDS): Word[] {
   const out: Word[] = [];
   for (const x of Array.isArray(raw) ? raw : []) {
     const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
@@ -169,13 +170,13 @@ export function cleanWords(raw: unknown, duration = Infinity): Word[] {
     if (!w || !Number.isFinite(s) || !Number.isFinite(e) || s < 0 || s > duration + 1) continue;
     const start = Math.max(r2(s), out.length ? out[out.length - 1].s : 0);
     out.push({ w, s: start, e: Math.max(start + 0.05, r2(Math.min(e, duration + 1))), ...(o.u === true ? { u: true } : {}) });
-    if (out.length >= MAX_WORDS) break;
+    if (out.length >= max) break;
   }
   return out;
 }
-export function cleanCaptions(raw: unknown, of: "video" | "voice", duration: number): Captions | null {
+export function cleanCaptions(raw: unknown, of: "video" | "voice", duration: number, max = MAX_WORDS): Captions | null {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const words = cleanWords(o.words, duration);
+  const words = cleanWords(o.words, duration, max);
   if (!words.length) return null;
   return {
     words, of,
@@ -217,7 +218,7 @@ export function captionAt(lines: Line[], t: number): { line: Line; word: number 
 }
 
 // She corrected a line: the new words share the line's time evenly by their length, so the timing stays.
-export function editLine(words: Word[], line: Line, text: string): Word[] {
+export function editLine(words: Word[], line: Line, text: string, max = MAX_WORDS): Word[] {
   const next = text.replace(/\s+/g, " ").trim().split(" ").map(tidyWord).filter(Boolean);
   const before = words.slice(0, line.from), after = words.slice(line.from + line.words.length);
   if (!next.length) return [...before, ...after];
@@ -230,7 +231,7 @@ export function editLine(words: Word[], line: Line, text: string): Word[] {
     at += d;
     return word;
   });
-  return [...before, ...made, ...after].slice(0, MAX_WORDS);
+  return [...before, ...made, ...after].slice(0, max);
 }
 
 // The words that belong to one moment of a longer recording: those said inside its stretches.
