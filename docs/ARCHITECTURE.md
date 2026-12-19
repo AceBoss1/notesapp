@@ -154,6 +154,11 @@ The speed and infrastructure plan starts each stage when a number crosses its li
   Redis (`perf:<metric>:<day>`, 1,000 a day, 35 days; in memory without Redis); `opsDaily/<day>` counters (`trackJob`,
   `bumpDaily`); a count of `ledger`; presence in the last 24 hours; `communityRooms.peak` over 30 days; Cloud Monitoring
   Firestore reads per day (Monitoring Viewer role); Cloudflare Stream storage usage.
+- **Local infrastructure card** (v0.264.0, `key: "local"`, Na-Herald then Na-Citadel): Stream minutes viewed in 30 days by
+  viewer country (Cloudflare GraphQL `streamMinutesViewedAdaptiveGroups`, `CLOUDFLARE_ANALYTICS_TOKEN` with Account Analytics:
+  Read, else `CLOUDFLARE_STREAM_TOKEN`); Nana's AI cost this Lagos month and last from `nanaSpend/{YYYY-MM}` at Admin → Pricing's
+  dollar rate; the share of sampled page timings from Nigeria (`/api/perf` adds one to `perfcc:<day>` in Redis for its country,
+  counts only, 35 days). `localStatus`: video or AI over its line reads as crossed only when 70% or more of use is from Nigeria.
 - **Timings from browsers**: `components/WebVitals.tsx` (LCP), the journal feed and the search box, through
   `lib/perf-client.ts` (a quarter of tabs, `sendBeacon`) to `/api/perf` (rate limited, metric and milliseconds only).
 - **Tests**: `npm run test:ops`, `test:ops-server`.
