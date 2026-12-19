@@ -11,12 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.269.1",
+    version: "v0.270.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
       { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
+    ],
+  },
+  {
+    version: "v0.270.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Book a call link: in your menu, Business and jobs \u2192 Book a call link gives you a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X (or pinned to your LinkedIn profile's Featured section), it shows a #NotesApp card with your photo, your name and your title." },
+      { kind: "added", text: "Booking without a sign-up form: someone new ticks a box agreeing that #NotesApp makes an account for them, then continues with Google or LinkedIn and books. The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other." },
     ],
   },
   {
