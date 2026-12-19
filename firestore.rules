@@ -145,15 +145,22 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'content', 'featured_image', 'videoPoster']))
         || journalChecked(request.resource.data);
     }
+    // A field the pass was issued for must match exactly. Fields added to passes on 19 Dec 2026 (security audit NA-SEC-06) are read
+    // with the saved value as their default, so a pass issued before then (an hour at most) still works; every pass since has them.
+    function passField(d, k, empty) { return passData(d).get(k, d.get(k, empty)) == d.get(k, empty); }
     function storeChecked(d) {
       return !checksOn() || (checkPassOf(d, 'store_item')
         && passData(d).title == d.get('title', '') && passData(d).subtitle == d.get('subtitle', '')
-        && passData(d).image == d.get('image', '') && passData(d).images == d.get('images', []));
+        && passData(d).image == d.get('image', '') && passData(d).images == d.get('images', [])
+        && passField(d, 'price', '') && passField(d, 'badge', '') && passField(d, 'cta', '') && passField(d, 'link', '')
+        && passField(d, 'shipsFrom', '') && passField(d, 'options', []));
     }
     function profileChecked(d) {
       return !checksOn() || (checkPassOf(d, 'profile')
         && passData(d).displayName == d.get('displayName', '') && passData(d).bio == d.get('bio', '')
-        && passData(d).avatar == d.get('avatar', ''));
+        && passData(d).avatar == d.get('avatar', '')
+        && passField(d, 'social', {}) && passField(d, 'industry', '') && passField(d, 'jobTitle', '')
+        && passField(d, 'workplace', '') && passField(d, 'experience', []));
     }
 
     // ============================================================
@@ -390,6 +397,14 @@ service cloud.firestore {
             && request.resource.data.accountTier == 'standard'
             && request.resource.data.suspended == false
             && !throwawayEmail()
+            // A new profile starts with an empty bio, and links only a LinkedIn sign-up's own profile link: anything else is added
+            // later, through the content-checked edit (security audit NA-SEC-06, 19 Dec 2026; lib/users.ts signUpProfile).
+            && request.resource.data.get('bio', '') == ''
+            && (!('social' in request.resource.data)
+                || (request.resource.data.social is map && request.resource.data.social.keys().hasOnly(['linkedin'])
+                    && (!('linkedin' in request.resource.data.social)
+                        || (request.resource.data.social.linkedin is string && request.resource.data.social.linkedin.size() <= 300
+                            && request.resource.data.social.linkedin.matches('https://([a-z]+[.])?linkedin[.]com/.*')))))
           )
         );
 
@@ -435,7 +450,7 @@ service cloud.firestore {
               ])
           && workOk(request.resource.data)
           // A new name, bio or picture is checked first (AI content checks).
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName', 'bio', 'avatar'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName', 'bio', 'avatar', 'social', 'industry', 'jobTitle', 'workplace', 'experience'])
               || profileChecked(request.resource.data))
           && (!('showOnline' in request.resource.data) || request.resource.data.showOnline is bool)
           && (!('showLists' in request.resource.data) || request.resource.data.showLists is bool)
@@ -826,10 +841,7 @@ service cloud.firestore {
 
     // A listing's words and photos unchanged (stock, price, featured…), or checked (AI content checks).
     function storeContentOk() {
-      return (request.resource.data.get('title', '') == resource.data.get('title', '')
-          && request.resource.data.get('subtitle', '') == resource.data.get('subtitle', '')
-          && request.resource.data.get('image', '') == resource.data.get('image', '')
-          && request.resource.data.get('images', []) == resource.data.get('images', []))
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'subtitle', 'image', 'images', 'price', 'badge', 'cta', 'link', 'shipsFrom', 'options'])
         || storeChecked(request.resource.data);
     }
 

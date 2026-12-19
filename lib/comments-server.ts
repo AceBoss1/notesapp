@@ -1,5 +1,6 @@
 import { gateContent } from "./content-checks-server";
 import type { Firestore } from "firebase-admin/firestore";
+import { isKidUid } from "./kids";
 import { NA_NOTESAPP_PROFILE, resolveAuthorUsername } from "./journals-directory";
 import { notifyMentions } from "./mentions-server";
 import { addFanPoints } from "./fans-server";
@@ -52,6 +53,8 @@ export async function postComment(db: Firestore, uid: string, input: { noteId?: 
   const parentId = typeof input.parentCommentId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(input.parentCommentId) ? input.parentCommentId : null;
   if (!noteId) throw new CommentError("Which journal?");
   if (!content) throw new CommentError("Write something first.");
+  // Kids mode: a child profile reads journals but never comments (lib/kids.ts, the owner's rules; security audit NA-SEC-12).
+  if (isKidUid(uid)) throw new CommentError("A child profile can't comment.", 403);
   if (content.length > COMMENT_MAX) throw new CommentError(`A comment can be up to ${COMMENT_MAX} characters.`, 413);
   const me = await whoIs(db, uid);
   if (me.suspended) throw new CommentError("Your account is suspended, so you can't comment.", 403);

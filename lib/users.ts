@@ -76,7 +76,7 @@ export type UserProfile = {
   // writers (Precheks' own terms, in parens so the mapping's explicit
   // wherever this is surfaced). Neither currently grants note-publish
   // permission — firestore.rules' notes/journals create rule still
-  // only checks isAdmin() (the 2 hardcoded founder emails), not this
+  // only checks isAdmin() (the `admin` custom claim; never an email), not this
   // field. Wiring role-based publish permission is the same migration
   // the the build log's (docs/BUILD_LOG.md) "admin allowlist won't survive multi-tenant" section
   // already flags — Firebase custom claims via Admin SDK, not a
@@ -371,9 +371,12 @@ export async function updateProfile(
   uid: string,
   data: Partial<Pick<UserProfile, "displayName" | "bio" | "avatar" | "social" | "industry" | "jobTitle" | "workplace" | "experience">>
 ): Promise<void> {
-  // AI content checks: a new name, bio or picture is checked first (firestore.rules ask for the pass). Throws if it breaks the rules.
-  const shown = data.displayName !== undefined || data.bio !== undefined || data.avatar !== undefined;
-  const checkPass = shown ? await requestPass("profile", { displayName: data.displayName, bio: data.bio, avatar: data.avatar }) : null;
+  // AI content checks: a new name, bio, picture, links or work lines are checked first (firestore.rules ask for the pass, for exactly
+  // what is saved). Throws if it breaks the rules.
+  const shown = (["displayName", "bio", "avatar", "social", "industry", "jobTitle", "workplace", "experience"] as const).some((k) => data[k] !== undefined);
+  const checkPass = shown
+    ? await requestPass("profile", { displayName: data.displayName, bio: data.bio, avatar: data.avatar, social: data.social, industry: data.industry, jobTitle: data.jobTitle, workplace: data.workplace, experience: data.experience })
+    : null;
   await updateDoc(doc(db, USERS, uid), { ...data, ...(checkPass ? { checkPass } : {}) });
 }
 
