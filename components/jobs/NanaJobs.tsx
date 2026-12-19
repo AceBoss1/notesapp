@@ -292,8 +292,8 @@ function CvStep({ st, user, head, reload, save, next }: { st: State; user: User;
         <div className="mt-4 grid gap-3">
           <div className="card p-4">
             <p className="text-sm font-bold text-ink">What&apos;s strong</p>
-            <ul className="mt-1 space-y-1 text-sm text-[#17694a]">{review.strengths.map((x) => <li key={x}>✓ {x}</li>)}</ul>
-            {review.gaps.length > 0 && <><p className="mt-3 text-sm font-bold text-ink">Gaps</p><ul className="mt-1 space-y-1 text-sm text-[#8c4a00]">{review.gaps.map((x) => <li key={x}>⚠ {x}</li>)}</ul></>}
+            <ul className="mt-1 space-y-1 text-sm text-emerald-700">{review.strengths.map((x) => <li key={x}>✓ {x}</li>)}</ul>
+            {review.gaps.length > 0 && <><p className="mt-3 text-sm font-bold text-ink">Gaps</p><ul className="mt-1 space-y-1 text-sm text-amber-800">{review.gaps.map((x) => <li key={x}>⚠ {x}</li>)}</ul></>}
             {review.fixes.length > 0 && <><p className="mt-3 text-sm font-bold text-ink">Quick fixes to your CV</p><ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink">{review.fixes.map((x) => <li key={x}>{x}</li>)}</ul></>}
           </div>
           <div className="card p-4">
@@ -494,8 +494,8 @@ function Shortlist({ st, setSt, user, busy, act, flash, go }: { st: State; setSt
               </div>
               <p className="mt-1 text-xs text-slate">{[j.location, j.notesJobId ? "verified firm" : j.sourceLabel, ago(j.postedAt), j.link === "live" && !j.notesJobId ? "link checked ✓" : ""].filter(Boolean).join(" · ")}{j.notesJobId && <> · <b className="text-ink">Apply on #NotesApp</b></>}</p>
               {j.rough && !j.reason ? <p className="mt-1 text-xs text-slate">~ rough: {run.error ? `your AI didn't answer ("${run.error}")` : "not read by an AI"}</p> : <>
-                {j.reason && <p className="mt-1.5 text-[#17694a]">{j.rough ? "~ " : "✓ "}{j.reason}</p>}
-                {j.risk && <p className="mt-0.5 text-[#8c4a00]">⚠ {j.risk}</p>}
+                {j.reason && <p className="mt-1.5 text-emerald-700">{j.rough ? "~ " : "✓ "}{j.reason}</p>}
+                {j.risk && <p className="mt-0.5 text-amber-800">⚠ {j.risk}</p>}
               </>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {j.notesJobId ? <Link href={`/jobs/${j.notesJobId}#apply`} className="rounded-full bg-crimson px-4 py-1.5 font-ui text-sm font-semibold text-paper">Apply on #NotesApp</Link>

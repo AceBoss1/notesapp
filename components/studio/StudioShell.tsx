@@ -269,7 +269,7 @@ export default function StudioShell({ title, destination, status, primary, notic
               return (
                 <button key={t.id} type="button" role="tab" id={`nlsp-tab-${t.id}`} aria-selected={on} aria-controls={`nlsp-panel-${t.id}`} tabIndex={on ? 0 : -1} onClick={() => pick(t.id)}
                   className={`group relative flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-lg px-1.5 py-2 font-ui text-[10.5px] font-semibold transition ${ring} ${on && open ? "bg-white/10 text-white" : on ? "text-white" : "text-white/55 hover:bg-white/[0.06] hover:text-white"}`}>
-                  <span className="relative"><Icon name={t.icon} />{!!t.badge && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5122F] px-1 text-[9px] font-bold">{t.badge > 99 ? "99+" : t.badge}</span>}</span>
+                  <span className="relative"><Icon name={t.icon} />{!!t.badge && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5122F] px-1 text-[9px] font-bold text-white">{t.badge > 99 ? "99+" : t.badge}</span>}</span>
                   {t.label}
                   {on && open && <span className="absolute inset-x-2 -bottom-1.5 h-0.5 rounded bg-[#E5122F] lg:inset-x-auto lg:inset-y-2 lg:-left-1.5 lg:bottom-auto lg:h-auto lg:w-0.5" aria-hidden />}
                 </button>

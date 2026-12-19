@@ -63,7 +63,7 @@ export default function MerchPreorders({ uid }: { uid: string }) {
               ) : (
                 <ol className="mt-2 grid grid-cols-4 gap-1 text-center text-[11px]">
                   {MERCH_STEPS.map((s, i) => (
-                    <li key={s.status} className={i <= reached ? "text-crimson" : "text-slate/60"}>
+                    <li key={s.status} className={i <= reached ? "text-crimson" : "text-slate"}>
                       <span className={`mx-auto mb-1 block h-1.5 rounded-full ${i <= reached ? "bg-crimson" : "bg-rule"}`} />
                       <span className="font-semibold">{s.label}</span>
                       <span className="block">{i <= reached ? day(o[s.at]) : ""}</span>

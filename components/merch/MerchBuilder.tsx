@@ -176,7 +176,7 @@ export default function MerchBuilder({ product, settings, state }: { product: st
             {quote.quote.lines.length > 1 && <div className="flex justify-between py-0.5"><dt>Each</dt><dd>{formatNaira(quote.quote.eachKobo)}</dd></div>}
             {qty > 1 && <div className="flex justify-between py-0.5"><dt>× {qty}</dt><dd>{formatNaira(quote.quote.subtotalKobo)}</dd></div>}
             <div className="flex justify-between py-0.5"><dt>Delivery anywhere in Nigeria</dt><dd>{formatNaira(quote.quote.deliveryKobo)}</dd></div>
-            {disc && <div className="flex justify-between py-0.5 text-[#17694a]"><dt>Code {disc.code}</dt><dd>−{formatNaira(disc.discountKobo)}</dd></div>}
+            {disc && <div className="flex justify-between py-0.5 text-emerald-700"><dt>Code {disc.code}</dt><dd>−{formatNaira(disc.discountKobo)}</dd></div>}
             <div className="mt-1 flex justify-between border-t border-rule pt-2 text-base font-extrabold"><dt>Total</dt><dd>{formatNaira(total)}</dd></div>
           </dl>
         ) : <p className="mt-5 text-sm text-crimson">{problem}</p>}

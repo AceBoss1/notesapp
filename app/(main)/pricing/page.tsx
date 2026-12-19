@@ -385,7 +385,7 @@ export default async function PricingPage() {
                   )}
                 </td>
                 {mergeCells(TIERS.map((t) => row.render(t, L))).map((c) => (
-                  <td key={TIERS[c.from].tier} colSpan={c.span} className={`px-4 py-3.5 align-top text-[13px] text-[#372f2b]${c.span > 1 ? " text-center" : ""}`}>
+                  <td key={TIERS[c.from].tier} colSpan={c.span} className={`px-4 py-3.5 align-top text-[13px] text-ink${c.span > 1 ? " text-center" : ""}`}>
                     {c.text}
                   </td>
                 ))}
@@ -404,7 +404,7 @@ export default async function PricingPage() {
               <div key={t.tier} className="rounded-2xl border border-white/10 bg-white/5 p-5">
                 <p className="font-ui text-sm font-bold text-paper/80">{t.label}</p>
                 <p className="mt-2 font-display text-4xl text-white">{formatPercent(t.sessionAndUnlockCommission, t.sessionAndUnlockCommissionFloor)}</p>
-                <p className="text-xs text-paper/60">on paid sessions, journal subscriptions and gifts to you</p>
+                <p className="text-xs text-paper/75">on paid sessions, journal subscriptions and gifts to you</p>
                 <p className="mt-3 text-xs text-paper/75">Physical goods {formatPercent(t.physicalCommission, t.physicalCommissionFloor)} · Digital {formatPercent(t.digitalCommission, t.digitalCommissionFloor)}{t.adRevenueShare ? ` · ${Math.round(t.adRevenueShare * 100)}% ad share` : ""}</p>
               </div>
             ))}

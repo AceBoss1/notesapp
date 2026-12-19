@@ -144,11 +144,11 @@ const site = await getSiteSettingsCached();
               <div>
                 <div className="flex items-center gap-2.5">
                   <Image src="/images/brand/notesapp-icon.webp" alt="#NotesApp" width={40} height={40} className="h-10 w-10 rounded-xl" />
-                  <span className="font-ui text-2xl font-extrabold">Notes<span className="text-crimson-bright">App</span></span>
+                  <span className="font-ui text-2xl font-extrabold">Notes<span className="text-[#F7A4BE]">App</span></span>
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-paper/70">Publish, connect and get paid in your local currency — one home for African creators, professionals and businesses.</p>
               </div>
-              <p className="text-sm leading-relaxed text-paper/55 lg:pt-14">
+              <p className="text-sm leading-relaxed text-paper/75 lg:pt-14">
                 Built in partnership with <PartnerIcon partner="precheks" /> Precheks (journal) and <PartnerIcon partner="apexglitz" /> ApexGlitz (shop) — our first reference customers. —{" "}
                 <Link href="/admin/login" className="text-paper/75 hover:text-paper">Staff Login</Link>
               </p>
@@ -176,7 +176,7 @@ const site = await getSiteSettingsCached();
 
           <div className="border-t border-paper/10">
             <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
-              <p className="text-sm text-paper/60">© {new Date().getFullYear()} #NotesApp. All rights reserved.</p>
+              <p className="text-sm text-paper/75">© {new Date().getFullYear()} #NotesApp. All rights reserved.</p>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-4 text-paper/75">
                   {site.social.twitter && <a href={site.social.twitter} target="_blank" rel="noopener noreferrer" aria-label="X" className="hover:text-paper"><XIcon size={20} /></a>}
@@ -199,7 +199,7 @@ const site = await getSiteSettingsCached();
                 </div>
                 <FooterActions />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-paper/45">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-paper/70">
                 <p className="inline-flex flex-wrap items-center gap-1.5">
                   <NotesAppIcon />
                   {COMPANY_INFO.legalName} · RC {COMPANY_INFO.rcNumber}

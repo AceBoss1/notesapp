@@ -197,7 +197,7 @@ export default async function Home() {
       {/* The loop */}
       <section className="border-y border-rule bg-ink py-20 text-paper">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <span className="eyebrow">The core loop</span>
+          <span className="eyebrow text-[#F7A4BE]">The core loop</span>
           <h2 className="mt-4 max-w-2xl font-display text-3xl text-paper sm:text-4xl">
             Content generates bookings. Bookings generate revenue.
             Revenue funds more content.
@@ -205,7 +205,7 @@ export default async function Home() {
           <div className="mt-14 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {LOOP.map((item, i) => (
               <div key={item.step} className="border-t border-paper/20 pt-5">
-                <span className="font-mono text-xs text-crimson-bright">
+                <span className="font-mono text-xs text-[#F7A4BE]">
                   0{i + 1}
                 </span>
                 <h3 className="mt-2 font-ui text-lg font-bold text-paper">
