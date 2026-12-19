@@ -19,12 +19,17 @@ import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
-import ClockitVideo from "./ClockitVideo";
+import ClockitVideo, { subtitleBox } from "./ClockitVideo";
 import { LanguageSheet, TranslateButton, useNanaTranslate } from "@/components/nana/TranslateWithNana";
 import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 import { FullIcon, PipIcon, useFullscreen, useStreamPip, type ModeState } from "@/components/video/ScreenModes";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 import { CLOCKIT_PICTURE_SEC, slidesWithAds, type FeedSlide } from "@/lib/video-ads";
+import { CaptionOverlay } from "@/components/moments/CaptionOverlay";
+import { CaptionSheet } from "@/components/captions/CaptionSettings";
+import { useCaptionPrefs } from "@/lib/caption-prefs-client";
+import { captionLook } from "@/lib/caption-prefs";
+import { mediaApi } from "@/lib/media-client";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -261,6 +266,13 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   const tr = useNanaTranslate(captionTexts);
   const [picking, setPicking] = useState(false);
   const viewed = useRef(false);
+  // Subtitles (the Moments captions, lib/moments-tidy.ts; Adams 19 Dec 2026): where the video has got to, and whether this viewer wants
+  // them, from their caption settings (lib/caption-prefs.ts: Show captions, size, colours, font and place).
+  const [heard, setHeard] = useState(0);
+  const [cap, setCap] = useCaptionPrefs();
+  const [capOpen, setCapOpen] = useState(false);
+  const [captions, setCaptions] = useState(post.captions);
+  const subtitles = !!captions?.words.length && cap.show;
   const href = `/u/${owner.username}`;
   const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
   const login = (then: string) => `/login?next=${encodeURIComponent(then)}`;
@@ -296,6 +308,12 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
     try { await notInterested(post.id); onHidden(); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); }
   };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
+  // The creator can take the subtitles off a video they've posted (they can't be changed after posting, as on Moments).
+  const removeSubtitles = async () => {
+    setMenu(false);
+    try { await mediaApi(`/api/media/posts/${post.id}`, { method: "PATCH", body: { captions: null }, signedIn: true }); setCaptions(undefined); setNote("Subtitles taken off this video."); }
+    catch (e) { setNote(e instanceof Error ? e.message : "Couldn't take the subtitles off."); }
+  };
 
   const video = post.video!;
   // Picture-in-picture (Adams, 18 Dec 2026: "NotesCube already has it"): the video carries on in a small window over other apps and tabs,
@@ -311,8 +329,10 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   };
   return (
     <>
-      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || spip.on}
-        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} />
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || capOpen || spip.on}
+        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions ? setHeard : undefined} />
+      {/* Subtitles: the line being said, the word marked, kept clear of the rail on the right and the caption at the bottom. */}
+      {active && subtitles && captions && <CaptionOverlay captions={captions} time={heard} look={captionLook(cap)} box={subtitleBox} />}
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
       {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
       {/* Tap anywhere on the video to pause or play. */}
@@ -390,12 +410,16 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
         </div>
       )}
       {comments && <MediaComments postId={post.id} title={`@${owner.username}'s video`} onClose={() => setComments(false)} onCount={setCommentsCount} />}
+      {capOpen && <CaptionSheet onClose={() => setCapOpen(false)} />}
       {menu && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
             {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
             {spip.supported && <MenuRow onClick={() => void startPip()}><span className="inline-flex items-center gap-2"><PipIcon on={spip.on} />{spip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="block text-xs font-normal text-slate">Keep watching in a small window while you use other apps.</span></MenuRow>}
             {full.supported && <MenuRow onClick={() => { full.toggle(); setMenu(false); }}><span className="inline-flex items-center gap-2"><FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</span></MenuRow>}
+            {captions && <MenuRow onClick={() => { setCap({ show: !cap.show }); setMenu(false); }}>💬 Subtitles: {cap.show ? "on" : "off"}<span className="block text-xs font-normal text-slate">Written from what&apos;s said in the video, each word as it&apos;s said.</span></MenuRow>}
+            {captions && <MenuRow onClick={() => { setMenu(false); setCapOpen(true); }}>Aa Subtitle size and style</MenuRow>}
+            {captions && post.mine && <MenuRow onClick={() => void removeSubtitles()}>✕ Remove subtitles from this video</MenuRow>}
             <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
             <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>

@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.271.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: subtitles, like on Moments. Turn on Subtitles when you post a ClockIt and what you say is written on your video, each word lighting up as you say it. Check subtitles shows them on your video so you can fix any word and pick a look (Clean, Bold word or Colour word) and a place. Only the sound is sent to be written down, and it isn't kept." },
+      { kind: "added", text: "ClockIt-Na: videos with subtitles show them as they play, in your caption size and style. More has Subtitles on or off and Subtitle size and style, and on your own video, Remove subtitles from this video." },
+    ],
+  },
+  {
     version: "v0.270.2",
     bump: "patch",
     date: "2026-12-19",
