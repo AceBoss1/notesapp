@@ -13,7 +13,7 @@ import PersonActions from "@/components/gifts/PersonActions";
 import { SongPlayer, SongTag } from "@/components/media/SongPicker";
 import { compact } from "@/lib/media-rules";
 import {
-  CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, type ClockitFeed as Feed,
+  CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, followBadge, type ClockitFeed as Feed,
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
@@ -69,6 +69,10 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
     loadSaved().then((r) => { if (live) setSavedIds(new Set(r.ids)); }).catch(() => {});
     return () => { live = false; };
   }, [user]);
+  // Creators followed with the + on this visit, so every one of their videos shows the ✔, not only the one where you tapped it.
+  const [followedNow, setFollowedNow] = useState<Set<string>>(new Set());
+  useEffect(() => setFollowedNow(new Set()), [user?.uid]);
+  const markFollowed = (username: string, on: boolean) => setFollowedNow((cur) => { const n = new Set(cur); if (on) n.add(username); else n.delete(username); return n; });
   const markSaved = (id: string, on: boolean) => setSavedIds((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; });
   const setPref = (p: Partial<typeof prefs>) => setPrefs((cur) => { const n = { ...cur, ...p }; saveDevicePrefs(n); return n; });
 
@@ -177,6 +181,7 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
                 return (
                   <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
                     saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
+                    justFollowed={followedNow.has(items[i].owner.username)} onFollowed={(on) => markFollowed(items[i].owner.username, on)}
                     onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
                     autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full} />
                 );
@@ -240,15 +245,16 @@ function AdSlide({ ad, afterId, active, paused, muted, onTap, onEnded, onSound }
 type SlideProps = {
   item: ClockitItem; active: boolean; paused: boolean; muted: boolean; signedIn: boolean; uid: string | null;
   saved: boolean; onSaved: (on: boolean) => void;
+  justFollowed: boolean; onFollowed: (on: boolean) => void;
   onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
   full: ModeState;
 };
 
-function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full }: SlideProps) {
+function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, justFollowed, onFollowed, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full }: SlideProps) {
   const { post, owner } = item;
   const [mine, setMine] = useState<string | null>(null);
   const [likes, setLikes] = useState(post.reactionsCount);
-  const [following, setFollowing] = useState(item.following);
+  const badge = followBadge({ mine: post.mine, following: item.following, justFollowed });
   const [sharing, setSharing] = useState(false);
   const [comments, setComments] = useState(false);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount);
@@ -273,9 +279,12 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
     if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
     try { const r = await react(post.id, "❤️"); setMine(r.reaction); setLikes(r.reactionsCount); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't like it."); }
   };
+  // The + follows at once: it turns into the ✔ straight away and back into the + if the follow doesn't go through.
+  // Signed out, it opens sign-in and comes back to this video.
   const follow = async () => {
     if (!uid) { window.location.href = login(clockitHref({ start: post.id })); return; }
-    try { await followJournal(uid, owner.username); setFollowing(true); } catch { setNote("Couldn't follow just now."); }
+    onFollowed(true);
+    try { await followJournal(uid, owner.username); } catch { onFollowed(false); setNote("Couldn't follow just now."); }
   };
   // The bookmark (owner, 15 Dec 2026): keeps the video in Saved (/saved). Shows the change at once and puts it back if it fails.
   const save = async () => {
@@ -325,8 +334,18 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {owner.avatar ? <img src={owner.avatar} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center font-ui font-bold">{owner.username.slice(0, 1).toUpperCase()}</span>}
           </Link>
-          {!following && !post.mine && (
-            <button type="button" onClick={() => void follow()} aria-label={`Follow @${owner.username}`} className="absolute -bottom-2 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full bg-crimson text-sm font-bold leading-none">+</button>
+          {/* The follow badge, bottom centre of the picture: + while you don't follow them, ✔ once you've tapped it. */}
+          {badge === "plus" && (
+            <button type="button" onClick={() => void follow()} aria-label={`Follow @${owner.username}`}
+              className="absolute -bottom-2.5 left-1/2 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full bg-crimson text-white shadow-md ring-2 ring-black/10 hover:bg-crimson-bright">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          )}
+          {badge === "tick" && (
+            <span role="img" aria-label={`You follow @${owner.username}`}
+              className="absolute -bottom-2.5 left-1/2 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full bg-white text-crimson shadow-md">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
           )}
         </div>
         <Rail label={compact(likes)} onClick={() => void like()} aria={mine === "❤️" ? "Take back your like" : "Like"} on={mine === "❤️"}>
