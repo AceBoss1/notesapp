@@ -20,6 +20,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx -y tsx scripts/settings-doc.ts --check
       - run: npm run test:rules
+      # Automatic payouts only with AUTO_PAYOUTS=on, and a run stops at AUTO_PAYOUTS_RUN_CAP_NAIRA (security audit, 19 Dec 2026)
+      - run: npm run test:payout-optin
       # Payment webhooks: a forged delivery is refused on every route, and Paystack subscriptions are matched by their codes (security audit, 19 Dec 2026)
       - run: npm run test:webhooks
       - run: npm run test:paystack-subs

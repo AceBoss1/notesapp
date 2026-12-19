@@ -9,6 +9,16 @@ const token = () => setting("UPSTASH_REDIS_REST_TOKEN") ?? "";
 export const sharedStoreConfigured = () => !!(url() && token());
 const TIMEOUT_MS = 800;
 
+// Configured but not answering: rate limits quietly become per-server, so say so in the logs, at most once a minute per server
+// (security audit NA-SEC-08, 19 Dec 2026). The status page shows "Shared limits" as degraded too (lib/status.ts).
+let lastWarned = 0;
+function warnFallback(why: string) {
+  const now = Date.now();
+  if (now - lastWarned < 60_000) return;
+  lastWarned = now;
+  console.error(`[shared-store] Upstash didn't answer (${why}): rate limits and shared caches are per-server until it does`);
+}
+
 // Runs Redis commands in one round trip; null when Redis isn't configured or failed (callers fall back to memory).
 export async function redis(commands: (string | number)[][]): Promise<unknown[] | null> {
   if (!sharedStoreConfigured()) return null;
@@ -20,10 +30,12 @@ export async function redis(commands: (string | number)[][]): Promise<unknown[] 
       headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
       body: JSON.stringify(commands.map((c) => c.map(String))),
     });
-    if (!res.ok) return null;
+    if (!res.ok) { warnFallback(`HTTP ${res.status}`); return null; }
     const out = (await res.json()) as { result?: unknown; error?: string }[];
-    return out.some((r) => r.error) ? null : out.map((r) => r.result);
-  } catch {
+    if (out.some((r) => r.error)) { warnFallback("command error"); return null; }
+    return out.map((r) => r.result);
+  } catch (e) {
+    warnFallback(e instanceof Error && e.name === "AbortError" ? "timed out" : "unreachable");
     return null;
   } finally {
     clearTimeout(timer);
