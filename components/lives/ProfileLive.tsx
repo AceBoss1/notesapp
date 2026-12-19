@@ -99,7 +99,8 @@ export function GoLiveNow() {
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}
       </div>
-      <div className="mt-4 rounded-xl bg-ink p-3 text-white"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
+      {/* A light panel, as StageModeChoice is drawn for light cards: on the old black box its unpicked choices were ink on ink (blank) and its notes grey on black. */}
+      <div className="mt-4 rounded-xl border border-rule bg-paper p-3 text-ink"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
       {!scheduled && <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>}
       <div className="mt-4 rounded-xl border border-rule p-3" role="group" aria-labelledby="golive-where">
         <p id="golive-where" className="text-xs font-bold text-ink">Where it goes out</p>

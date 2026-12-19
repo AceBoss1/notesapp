@@ -20,7 +20,9 @@ export const viewport: Viewport = { themeColor: "#0b0505" };
 
 export default function DramaLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-[100dvh] overflow-x-clip bg-[#0b0505] text-white">
+    // NotesDrama is always dark, by Day and Night alike: data-theme-off keeps the app's Night colours (white panels turned maroon, black words
+    // turned ivory) out of it, as on NotesCube. Without it the gold buttons read ivory on gold at Night.
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#0b0505] text-white" data-theme-off>
       <DramaHeader />
       {children}
       <DramaNav />
