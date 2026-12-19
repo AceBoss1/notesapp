@@ -100,7 +100,7 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
   // player.
   if (phase.kind === "soon") {
     return (
-      <div className="pointer-events-none absolute bottom-14 right-3 z-10 flex items-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-[13px] font-semibold text-white" role="status" aria-live="polite">
+      <div className="pointer-events-none absolute bottom-14 right-3 z-10 flex items-center gap-2 rounded-lg bg-black/40 px-3 py-2 text-[13px] font-semibold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]" role="status" aria-live="polite">
         <CubeIcon name="megaphone" size={16} /> {HEADS_UP_TEXT} <span className="tabular-nums text-[#e8c77d]">{Math.max(1, phase.left)}</span>
       </div>
     );
@@ -109,6 +109,9 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
   return null;
 }
 
+// The words over the video sit on see-through boxes, half as dark as before (Adams, 19 Dec 2026: "the black transparency behind the duration
+// of video, sponsor ads text are too dark... make every text overlay lighter by half so it doesn't cover the video"); a soft shadow keeps
+// the words readable on a bright picture.
 // The advert itself, over the paused video: "Sponsored ads... we'll be right back", the advertiser, Skip once it's allowed, and the
 // video carries on when the advert ends. A video advert starts muted (browsers only play sound after a tap): "Tap for sound" turns it on.
 function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: () => void }) {
@@ -156,20 +159,20 @@ function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: (
           {ad.text && <p className="max-w-md text-[14px] text-[#d6d6d6]">{ad.text}</p>}
         </div>
       )}
-      <p className="absolute left-3 top-3 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold" aria-live="polite">{ON_AIR_TEXT}</p>
+      <p className="absolute left-3 top-3 rounded-md bg-black/40 px-2.5 py-1.5 text-[13px] font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]" aria-live="polite">{ON_AIR_TEXT}</p>
       {ad.video && muted && (
         <button type="button" onClick={() => { if (player.current) player.current.muted = false; setMuted(false); }}
-          className="cube-focus absolute right-3 top-3 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold">Tap for sound</button>
+          className="cube-focus absolute right-3 top-3 rounded-md bg-black/40 px-2.5 py-1.5 text-[13px] font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Tap for sound</button>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent p-3">
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-3">
         <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click")}
-          className="cube-focus min-w-0 rounded-md bg-[#d4a64a] px-3 py-2 text-[13px] font-bold text-black">
+          className="cube-focus min-w-0 rounded-md bg-[#d4a64a]/50 px-3 py-2 text-[13px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
           <span className="block max-w-[50vw] truncate sm:max-w-[320px]">{ad.title}</span>
-          <span className="block text-[11px] font-semibold">Visit advertiser · Sponsored: NotesApp Ads</span>
+          <span className="block text-[11px] font-semibold text-white/90">Visit advertiser · Sponsored: NotesApp Ads</span>
         </a>
         {skipIn > 0
-          ? <span className="rounded-md bg-black/75 px-3 py-2 text-[13px] tabular-nums">Skip in {skipIn}</span>
-          : <button type="button" onClick={() => finish.current()} className="cube-focus rounded-md bg-black/75 px-3 py-2 text-[13px] font-semibold ring-1 ring-white/40">Skip ad ▸</button>}
+          ? <span className="rounded-md bg-black/40 px-3 py-2 text-[13px] tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Skip in {skipIn}</span>
+          : <button type="button" onClick={() => finish.current()} className="cube-focus rounded-md bg-black/40 px-3 py-2 text-[13px] font-semibold ring-1 ring-white/40 [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Skip ad ▸</button>}
       </div>
       <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden="true"><div className="h-full bg-[#d4a64a] transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min(100, Math.max(0, ((length - left) / length) * 100))}%` }} /></div>
     </div>

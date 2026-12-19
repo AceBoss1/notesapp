@@ -38,7 +38,7 @@ phones is fine with them, and the R&D cost of the expandable lens.
   first; "all 3" means every model), once per person (email) and model, and not again for a model that person reserved on the form
   (`deviceCounts` in `lib/leads-server.ts`). People who named no model show as "Anya, no model named". The messages are never moved
   or changed, and they show in both the Messages and Smart devices tabs. On the contact form, the Anya topic points to the reservation
-  form first (`components/ContactForm.tsx`). (v0.264.1)
+  form first (`components/ContactForm.tsx`). (v0.263.2)
 - No price, no date and no payment anywhere until the partner confirms them. The help article says not to trust anyone asking for
   money for a NotesPhone or Anya today.
 
