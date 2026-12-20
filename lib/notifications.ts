@@ -55,6 +55,7 @@ export type NotificationType =
   | "devices" // Notes Smart Devices (NotesPhone, Anya): a reservation was saved (lib/leads-server.ts submitDeviceReservation)
   | "hotel" // the Hotel kit: a booking, an order, late money, a request (lib/hotel-server.ts)
   | "referral" // the monthly referrals and affiliate report
+  | "challenge" // the #1MillionNairaNotesAppChallenge: unlocked, a win, a prize, a pick (lib/challenge-server.ts)
   | "reminder" // a private reminder that never says what it's about (My Cycle, lib/cycle-server.ts)
   | "arcade" // Notes Arcade: you placed in a tournament (lib/arcade/tournaments-server.ts tellWinners; owner, 24 Nov 2026)
   | "content_check" // AI content checks: a post held or blocked, a review decided (lib/content-checks-server.ts)

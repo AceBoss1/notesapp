@@ -1,3 +1,4 @@
+import { sweepChallenge } from "@/lib/challenge-server";
 import { sweepPaidLives } from "@/lib/live-tickets-server";
 import { sweepPpm } from "@/lib/ppm-server";
 import { sweepTasks } from "@/lib/tasks-server";
@@ -142,6 +143,8 @@ async function run() {
   // Live recordings: past their keep days (Admin → Limits → Live recording) and not published, deleted; a recording the recorder never
   // finished is finished from what arrived; queued replay transcripts, a few at a time (lib/live-recording-server.ts).
   await job("recordings", async () => { const r = await sweepRecordings(db); return r.deleted + r.finished; });
+  // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): lives that ended counted, prizes moved on or expired, influencers recounted.
+  await job("challenge", () => sweepChallenge(db));
   await job("replayTranscripts", () => transcribeReplays(db));
   // Public replays saved to NotesCube: published once Stream has them ready, content checks first (lib/cube/replays-server.ts).
   await job("cubeReplays", () => publishCubeReplays(db, cubeDeps()));
