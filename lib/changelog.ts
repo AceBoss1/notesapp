@@ -11,12 +11,22 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.271.2",
+    version: "v0.272.1",
     bump: "patch",
     date: "2026-12-19",
     changes: [
       { kind: "fixed", text: "NotesCube: older videos whose preview picture doesn't load now play instead of showing \u201cposter value should be a valid encoded URL\u201d, and their tiles show the next picture or the NotesCube pattern instead of a broken picture." },
       { kind: "fixed", text: "ClockIt-Na: a video whose preview picture fails reconnects its player cleanly, so it still plays to its end and the next one comes up." },
+    ],
+  },
+  {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Going live: ClockIt-Na is now in Where it goes out, ticked unless you untick it. Your live shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos at the same time as on #NotesApp and NotesCube, and going live from ClockIt-Na opens the same setup." },
+      { kind: "added", text: "Comments typed by people who opened your live from ClockIt-Na are marked ClockIt-Na in your one chat." },
+      { kind: "added", text: "A recorded live sent to ClockIt-Na leaves a 45-second highlight there, from the part where your chat was busiest, once its full replay is public on NotesCube. The highlight ends with Watch the full live on NotesCube. Voice-only lives don't get one." },
     ],
   },
   {
