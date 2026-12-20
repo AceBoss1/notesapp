@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { Masked } from "@/components/admin/Masked";
 import PayoutOtpPanel from "@/components/admin/PayoutOtpPanel";
+import PaystackCodesPanel from "@/components/admin/PaystackCodesPanel";
 import { db } from "@/lib/firebase";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { formatNaira } from "@/lib/booking-time";
@@ -92,6 +93,8 @@ export default function AdminPaymentsPage() {
       )}
 
       <PayoutOtpPanel entries={(ledger || []).filter((l) => l.status === "transferring" && l.awaitingOtp)} user={user} onDone={() => load().catch((e) => setError(e.message))} />
+
+      <PaystackCodesPanel user={user} />
 
       <div className="mt-8 overflow-x-auto">
         <table className="w-full text-left text-sm">

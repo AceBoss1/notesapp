@@ -11,13 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.271.1",
+    version: "v0.271.2",
     bump: "patch",
-    date: "2026-12-19",
+    date: "2026-12-20",
     changes: [
       { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared. The card shows what your page shows: your photo, title, the line about it, your role and the address you shared (naapp.tech or notesapp.name.ng)." },
       { kind: "fixed", text: "Book a call link: on a phone, the booking page no longer runs wider than the screen (the row of days scrolls on its own), and the note at the bottom sits on the left." },
       { kind: "changed", text: "Book a call link: the top of the booking page now looks like its share card: your photo framed on the right, the title and line about it, a Book a call button that takes people to the times, then your name, role and link." },
+    ],
+  },
+  {
+    version: "v0.271.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Payments can now save Paystack's own codes on subscriptions started before 19 December, with a preview first that changes nothing. Before, this needed a script run from a computer." },
     ],
   },
   {
