@@ -21,7 +21,7 @@ import { cubeAnalytics, trafficSource, watchDelta } from "../../lib/cube/analyti
 import { GET as feedRoute } from "../../app/api/cube/feed/route";
 import { POST as uploadRoute } from "../../app/api/cube/studio/upload/route";
 import { GET as watchRoute } from "../../app/api/cube/videos/[id]/route";
-import { CUE_PART, cubeCaptionsPart, cubeTranslation, type CubeTranslateDeps } from "../../lib/cube/translate-server";
+import { CUE_PART, cubeCaptionsPart, cubeCaptionTracks, cubeTranslation, type CubeTranslateDeps } from "../../lib/cube/translate-server";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -674,6 +674,17 @@ const ids = (vs: { id: string }[]) => vs.map((v) => v.id);
   assert.equal(ha.captions, "pending"); assert.equal(part.captions, "lines"); assert.equal(part.lines!.length, cueCount);
   // English is the track already
   assert.equal((await cubeTranslation(db, V.bob, "tr1", "en", trDeps)).captions, "track");
+
+  // ── The player's own CC button: the caption languages it lists (English first, then the Nana languages in order; only ready tracks) ──
+  assert.deepEqual((await cubeCaptionTracks(db, null, "tr1", trDeps)).tracks, ["en", "yo"]);
+  const listed: CubeTranslateDeps = { ...trDeps, stream: { ...trDeps.stream, list: async () => [
+    { language: "fr", status: "ready" as const }, { language: "ig", status: "ready" as const }, { language: "en", status: "ready" as const },
+    { language: "sw", status: "inprogress" as const }, { language: "de", status: "ready" as const }, { language: "ig", status: "ready" as const }, { language: "<x>", status: "ready" as const },
+  ] } };
+  assert.deepEqual((await cubeCaptionTracks(db, V.bob, "tr1", listed)).tracks, ["en", "ig", "fr", "de"]);
+  assert.deepEqual((await cubeCaptionTracks(db, V.bob, "tr1", { ...trDeps, stream: { ...trDeps.stream, list: async () => { throw new Error("down"); } } })).tracks, []);
+  assert.deepEqual((await cubeCaptionTracks(db, V.bob, "tr1", { ...trDeps, stream: { ...trDeps.stream, ready: false } })).tracks, []);
+  await rejects(cubeCaptionTracks(db, V.bob, "nope", trDeps), 404, /isn't available/);
 
   console.log("CUBE SERVER OK");
   process.exit(0);
