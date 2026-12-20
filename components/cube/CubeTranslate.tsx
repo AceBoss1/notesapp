@@ -57,7 +57,7 @@ export default function CubeTranslate({ video, signedIn, tr, onDone }: { video: 
       {progress && <p className="mt-1 text-[12px] text-[#a3a3a3]" role="status">Nana is translating the captions: part {Math.min(progress.done + 1, progress.of)} of {progress.of}. You can keep watching.</p>}
       {tr && !busy && !progress && tr.captions !== "pending" && (
         <p className="mt-1 text-[12px] text-[#a3a3a3]">
-          {tr.captions === "track" ? `Captions in ${TRANSLATE_LANGUAGES[tr.lang]} are on in the player (CC in its corner to change).`
+          {tr.captions === "track" ? `Captions in ${TRANSLATE_LANGUAGES[tr.lang]} are on in the player (CC to change).`
             : tr.captions === "lines" ? `The player can't show ${TRANSLATE_LANGUAGES[tr.lang]} captions, so they're below.`
             : video.kind ? "" : "This video has no captions to translate yet."}
           {tr.cut ? " Only the first part of a long video's captions was translated." : ""}

@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.276.2",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "changed", text: "NotesCube: the extra CC button in the top corner of the player is gone, so that corner is free for the channel's own mark. Captions are on the CC button in the player's controls at the bottom, which lists English and every language Nana has translated the video into." },
+    ],
+  },
+  {
     version: "v0.276.1",
     bump: "patch",
     date: "2026-12-20",
