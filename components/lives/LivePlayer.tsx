@@ -82,7 +82,7 @@ type Heart = { id: number; x: number; y: number; hue: string; drift: number };
 const HEART_HUES = ["#FE2C55", "#FF6B8B", "#FFB4C6", "#FF8A3D", "#E8B23A", "#C86BFF"];
 
 export default function LivePlayer({
-  title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, follow, faces = [],
+  title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, badge, follow, faces = [],
   loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, children,
 }: {
   title: string;
@@ -93,7 +93,7 @@ export default function LivePlayer({
   extraVideos?: { key: string; stream: MediaStream; label: string }[];
   screen?: ReactNode; // in place of the video (the studio's programme)
   sounds?: { key: string; stream: MediaStream; muted?: boolean }[];
-  lines?: PlayerLine[]; pinned?: string;
+  lines?: PlayerLine[]; pinned?: string; badge?: string; // badge: the #1MillionNairaNotesAppChallenge count
   follow?: ReactNode;
   faces?: PlayerPerson[];
   loadViewers?: () => Promise<PlayerPerson[]>;
@@ -298,6 +298,7 @@ export default function LivePlayer({
           </div>
         )}
         {pinned && !idle && <p className="mt-2 rounded-xl bg-black/45 px-2.5 py-1.5 text-[12.5px]">📌 {pinned}</p>}
+        {badge && !idle && <p className="mt-2 rounded-xl bg-black/45 px-2.5 py-1.5 text-[12.5px]">🏆 {badge}</p>}
         <h2 className="mt-2 line-clamp-2 font-ui text-[15px] font-bold leading-snug [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">{title}</h2>
         <p className="font-ui text-xs text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">@{host.username || host.name}</p>
       </div>

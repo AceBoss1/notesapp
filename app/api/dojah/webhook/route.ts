@@ -5,6 +5,7 @@ import { summarizeDojahEvent, verifyDojahSignature } from "@/lib/dojah";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
 import { logBadge } from "@/lib/badge-log-server";
+import { onIdentityPassed, recordChallengeIdentity } from "@/lib/challenge-server";
 
 export const dynamic = "force-dynamic";
 const site = () => SITE_URL;
@@ -28,7 +29,15 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     const reqRef = db.doc(`badgeRequests/${uid}`);
     const request = (await reqRef.get()).data();
-    if (!request || request.kind !== "identity") return NextResponse.json({ ok: true, ignored: "no identity application" });
+    if (!request || request.kind !== "identity") {
+      // A #1MillionNairaNotesAppChallenge identity check (a winner or a picked follower, no gold application): lib/challenge-server.ts.
+      const s = summarizeDojahEvent(event, "personal", null);
+      if (await recordChallengeIdentity(db, uid, s)) {
+        if (s.passed) await onIdentityPassed(db, uid).catch((e) => console.error("challenge identity", e));
+        return NextResponse.json({ ok: true });
+      }
+      return NextResponse.json({ ok: true, ignored: "no identity application" });
+    }
 
     const track = request.track === "corporate" ? "corporate" : "personal";
     const expectedRc = track === "corporate" ? ((await db.doc(`users/${uid}`).get()).data()?.org?.rcNumber ?? null) : null;
@@ -36,6 +45,7 @@ export async function POST(req: NextRequest) {
     // Don't let a late "Ongoing" event overwrite a terminal result we already have.
     if (request.dojah?.terminal && !s.terminal) return NextResponse.json({ ok: true });
     await reqRef.update({ dojah: s });
+    if (s.passed && track === "personal") await onIdentityPassed(db, uid).catch((e) => console.error("challenge identity", e)); // challenge prizes waiting
     // The first final result goes in the badge log (lib/badge-log.ts) as "identity checked by Dojah": passed or not, never ID data.
     if (s.terminal && !request.dojah?.terminal) {
       await logBadge(db, { uid, badge: "gold", action: "checked", how: "dojah", goldKind: "identity", byUid: "dojah", byName: "Dojah", ref: `badgeRequests/${uid}`, dojah: { passed: s.passed, status: s.verificationStatus, at: s.receivedAt } }).catch((e) => console.error("badge log failed", e));
