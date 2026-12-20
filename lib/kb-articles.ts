@@ -562,7 +562,7 @@ Readers can follow your journal, comment, like, share and save. You can also [bo
 - **Journals:** under the title of any journal that is free to read.
 - **Messages and calls:** press and hold a message (or a scheduled call's card) and choose **Translate with Nana**. To translate a whole chat as it goes, turn on **Translate messages** in the person's Contact info (tap their name at the top of the chat) or in a group's menu.
 - **Voice notes:** under a voice note, tap **Transcript** to see what was said, or **Translate with Nana**. The words stay on the message for both of you.
-- **NotesCube:** under a video's title. The title, description, summary and chapters change to your language, and the captions in your language turn on in the player (CC). If the player can't show captions in that language, they appear as lines under the video.
+- **NotesCube:** under a video's title. The title, description, summary and chapters change to your language, and the captions in your language turn on in the player. Tap **CC** in the player's top corner to turn them off or pick another language. If the player can't show captions in that language, they appear as lines under the video.
 - **ClockIt-Na:** under a video's caption.
 - **NotesDrama:** in the ⋮ menu. Each episode's lines show in your language as you reach it. The voice still reads the original lines.
 
