@@ -23,15 +23,26 @@ function loadFonts(): Promise<Font[]> {
 }
 
 const sniff = (b: Buffer) => b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : null;
-const isWebp = (b: Buffer) => b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP";
 
-// WebP → JPEG with the encoder Next.js ships for its image optimiser (the card renderer reads PNG and JPEG only).
-async function webpToJpeg(b: Buffer): Promise<Buffer | null> {
+// A WebP or AVIF picture (uploads are saved as WebP) as a JPEG, which the card renderer can draw. Next's own image codecs are used
+// in this process (impl.js): its main.js hands the work to worker processes, which don't start inside a Vercel function, so the
+// photo was dropped and the card showed initials.
+async function toJpeg(b: Buffer): Promise<Buffer | null> {
   try {
     const req = eval("require") as NodeRequire; // kept out of the bundle: it loads its own .wasm files from node_modules
-    const { processBuffer } = req("next/dist/server/lib/squoosh/main") as { processBuffer: (b: Buffer, ops: unknown[], enc: "jpeg", q: number) => Promise<Buffer> };
-    return await processBuffer(b, [{ type: "resize", width: 520 }], "jpeg", 86);
-  } catch { return null; }
+    type Img = { width: number; height: number };
+    const impl = req("next/dist/server/lib/squoosh/impl") as {
+      decodeBuffer: (b: Buffer) => Promise<Img>;
+      resize: (o: { image: Img; width: number }) => Promise<Img>;
+      encodeJpeg: (i: Img, o: { quality: number }) => Promise<Uint8Array>;
+    };
+    let img = await impl.decodeBuffer(b);
+    if (img.width > 520) img = await impl.resize({ image: img, width: 520 });
+    return Buffer.from(await impl.encodeJpeg(img, { quality: 86 }));
+  } catch (e) {
+    console.error("[book-card] picture not converted", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 // A picture as a data address: our own files from the disk (a WebP one has a PNG copy beside it), uploaded ones fetched (5 s, 5 MB).
@@ -49,7 +60,7 @@ export async function pictureData(src: string): Promise<string | null> {
       b = Buffer.from(await r.arrayBuffer());
       if (b.length > 5_000_000) return null;
     }
-    if (isWebp(b)) { const j = await webpToJpeg(b); if (!j) return null; b = j; }
+    if (!sniff(b)) { const j = await toJpeg(b); if (!j) return null; b = j; }
     const type = sniff(b);
     return type ? `data:${type};base64,${b.toString("base64")}` : null;
   } catch { return null; }

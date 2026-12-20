@@ -5,8 +5,12 @@ import { useAdminAuth } from "@/lib/useAdminAuth";
 import { formatNaira } from "@/lib/booking-time";
 import { AD_FOOTER } from "@/lib/ads";
 import { AD_SHARE_HOLD_DAYS, AD_SHARE_MIN_KOBO, AdRevenueEntry, AdShareStatement, monthLabel } from "@/lib/ad-share";
+import { AD_ITEM_PRODUCT, AD_SHARE_MAX, SHARE_PRODUCTS, effectiveShare, type AdShareSettings, type ShareProduct } from "@/lib/ad-earnings";
 
-type Data = { entries: AdRevenueEntry[]; totalImpressions: number; revenueKobo: number; rpmKobo: number; statements: AdShareStatement[] };
+type Data = { entries: AdRevenueEntry[]; totalImpressions: number; revenueKobo: number; rpmKobo: number; statements: AdShareStatement[]; shares: AdShareSettings };
+const KIND_LABEL: Record<string, string> = { sounds: "🎵 song royalty", drama: "🎬 NotesDrama", cube: "▶ NotesCube", clockit: "👌 ClockIt-Na" };
+const UNIT: Record<string, string> = { sounds: " plays", drama: " unlock ads", cube: " sponsored breaks", clockit: " sponsored slides" };
+const toPct = (v: number | null) => (v === null ? "" : String(Math.round(v * 1000) / 10));
 
 const lastMonth = () => {
   const d = new Date();
@@ -24,6 +28,7 @@ export default function AdminAdSharePage() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [rev, setRev] = useState({ source: "notesapp", label: "", amountNaira: "", note: "" });
+  const [shares, setShares] = useState<Record<ShareProduct, string> | null>(null);
 
   const call = useCallback(
     async (method: "GET" | "POST", body?: Record<string, unknown>) => {
@@ -43,7 +48,9 @@ export default function AdminAdSharePage() {
   const load = useCallback(async () => {
     setData(null);
     try {
-      setData(await call("GET"));
+      const d = (await call("GET")) as Data;
+      setData(d);
+      setShares((cur) => cur ?? { cube: toPct(d.shares.cube), clockit: toPct(d.shares.clockit), drama: toPct(d.shares.drama) });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     }
@@ -78,7 +85,7 @@ export default function AdminAdSharePage() {
       <h1 className="font-display text-4xl">Ad share</h1>
       <p className="mt-2 max-w-3xl text-sm text-slate">
         Each month: record the ad revenue you actually received, compute statements (revenue ÷ all valid impressions = revenue per impression, then each
-        opted-in paid publisher earns impressions on their pages × that rate × their plan&apos;s share), review the flags, approve. Artists get a 🎵 song royalty too: the Sounds pool (Admin → Sounds) split by plays. Approved amounts go
+        opted-in paid publisher earns impressions on their pages × that rate × their plan&apos;s share, and NotesDrama, NotesCube and ClockIt-Na creators the ads on their work × that rate × the share set below), review the flags, approve. Artists get a 🎵 song royalty too: the Sounds pool (Admin → Sounds) split by plays. Approved amounts go
         to the payout ledger and are held {AD_SHARE_HOLD_DAYS} days before release in Payments. Under {formatNaira(AD_SHARE_MIN_KOBO)} rolls over.
       </p>
 
@@ -96,7 +103,26 @@ export default function AdminAdSharePage() {
       {error && <p className="mt-4 text-sm text-crimson">{error}</p>}
       {info && <p className="mt-4 text-sm text-green-700">{info}</p>}
 
-      <div className="card mt-8 p-5">
+      {/* Creator ad shares by product (Adams, 20 Dec 2026: "There's no place in admin dashboard to set ad shares for ClockIt-Na, drama and cube").
+          Journals earn their plan's share, set in Admin → Pricing. Each product's page under Admin → Content can set its own too. */}
+      <div className="card mt-8 p-5" data-ad-share-settings>
+        <p className="font-ui text-sm font-bold text-ink">Creator ad shares</p>
+        <p className="mt-1 text-xs text-slate">The share of the ad revenue each product&apos;s creators earn on the ads shown with their work, used in the statements below and in creators&apos; estimates. Journals earn their plan&apos;s share (Admin → Pricing). Leave a box empty for no share: creators then see their ads and no amount. A change counts from the next statements you compute; decided statements stay as they are.</p>
+        {shares && data && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-[repeat(3,1fr),auto] sm:items-end">
+            {SHARE_PRODUCTS.map((k) => (
+              <label key={k} className="text-xs text-slate">{AD_ITEM_PRODUCT[k].name} (% of the ad revenue on their {AD_ITEM_PRODUCT[k].many})
+                <input type="number" min={0} max={AD_SHARE_MAX * 100} step={0.5} inputMode="decimal" value={shares[k]} placeholder={k === "drama" ? "60 (default)" : "Not set"}
+                  onChange={(e) => setShares({ ...shares, [k]: e.target.value })} className={field} />
+                <span className="mt-1 block text-[11px]">Now: {effectiveShare(k, data.shares) === null ? "not set" : `${toPct(effectiveShare(k, data.shares))}%`}</span>
+              </label>
+            ))}
+            <button disabled={busy} onClick={() => act({ action: "save_shares", shares }, "Creator shares saved.").then(() => setShares(null))} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-50">Save shares</button>
+          </div>
+        )}
+      </div>
+
+      <div className="card mt-6 p-5">
         <p className="font-ui text-sm font-bold text-ink">1 · Ad revenue received for {monthLabel(month)}</p>
         {data && data.entries.length > 0 && (
           <ul className="mt-3 divide-y divide-rule text-sm">
@@ -151,8 +177,8 @@ export default function AdminAdSharePage() {
               <tbody>
                 {data?.statements.map((s) => (
                   <tr key={s.id} className="border-t border-rule">
-                    <td className="py-1.5 pr-3 text-ink">@{s.username} <span className="text-xs text-slate">{s.kind === "sounds" ? "🎵 song royalty" : s.kind === "drama" ? "🎬 NotesDrama 60%" : `${Math.round(s.rate * 100)}%`}</span></td>
-                    <td>{s.impressions.toLocaleString()}{s.kind === "sounds" ? " plays" : s.kind === "drama" ? " unlock ads" : ""}</td>
+                    <td className="py-1.5 pr-3 text-ink">@{s.username} <span className="text-xs text-slate">{s.kind ? KIND_LABEL[s.kind] ?? s.kind : "journal"}{s.kind === "sounds" ? "" : ` ${Math.round(s.rate * 1000) / 10}%`}</span></td>
+                    <td>{s.impressions.toLocaleString()}{s.kind ? UNIT[s.kind] ?? "" : ""}</td>
                     <td>{s.clicks.toLocaleString()}</td>
                     <td>{formatNaira(s.grossKobo)}</td>
                     <td className="font-semibold text-ink">{formatNaira(s.shareKobo)}{s.payableKobo && s.payableKobo !== s.shareKobo ? ` (payable ${formatNaira(s.payableKobo)})` : ""}</td>

@@ -11,13 +11,31 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.276.0",
+    version: "v0.277.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
       { kind: "added", text: "ClockIt-Na: Original sounds. When you post a video for everyone with its own sound, the sound goes to NotesApp Sounds as \"Original sound · @you\", so other creators can use just the audio. If the same audio is already an Original sound, your video is linked to it and the creator who posted it first keeps the credit." },
       { kind: "added", text: "Use this sound from any ClockIt-Na video's More menu, and Make a ClockIt with it on every sound's page. Remixing a video with an Original sound uses that sound." },
       { kind: "added", text: "Every Original sound has a claim link: if you own the audio, or act for whoever does, you can ask for the credit or for it to be taken down. Our team looks at each claim and answers by email." },
+    ],
+  },
+  {
+    version: "v0.276.1",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "fixed", text: "Book a call link: the share card now shows your profile photo instead of your initials. Links shared before this fix pick up the photo the next time they're shared, or straight away after a refresh in LinkedIn's Post Inspector." },
+    ],
+  },
+  {
+    version: "v0.276.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "For our team: set the creators' ad share for NotesCube, ClockIt-Na and NotesDrama on Admin → Ad share, or on each product's page under Admin → Content. Leave it empty for no share." },
+      { kind: "added", text: "NotesCube and ClockIt-Na creators earn their ad share in the monthly statements once a share is set, and their Ad share analytics shows the estimate then." },
+      { kind: "changed", text: "NotesDrama's share of unlock ads (60%) can now be changed from Admin → Ad share." },
     ],
   },
   {

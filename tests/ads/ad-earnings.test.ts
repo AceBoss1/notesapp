@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { AD_PLACEMENTS } from "../../lib/ads";
 import { DRAMA_AD_SHARE } from "../../lib/drama-unlock";
-import { AD_ITEM_KINDS, AD_ITEM_PRODUCT, STATUS_LABEL, WHEN_FINAL, adsIn, cleanSpan, creatorShare, dayKeys, estimateKobo, isAdItemKind, shareNote } from "../../lib/ad-earnings";
+import { AD_ITEM_KINDS, AD_ITEM_PRODUCT, STATUS_LABEL, WHEN_FINAL, adsIn, cleanShareSettings, cleanSpan, creatorShare, dayKeys, effectiveShare, estimateKobo, isAdItemKind, shareNote } from "../../lib/ad-earnings";
 
 // ── The products ──
 assert.deepEqual([...AD_ITEM_KINDS], ["post", "cube", "clockit", "drama"]);
@@ -18,6 +18,20 @@ assert.deepEqual(creatorShare("clockit", { planShare: 0.75, adsOptIn: true }), {
 assert.deepEqual(creatorShare("post", { planShare: 0.25, adsOptIn: true }), { rate: 0.25, reason: "plan" }, "journals: the plan's share");
 assert.deepEqual(creatorShare("post", { planShare: 0.25, adsOptIn: false }), { rate: null, reason: "not_opted_in" });
 assert.deepEqual(creatorShare("post", { planShare: 0, adsOptIn: true }), { rate: null, reason: "free_plan" }, "Free journals earn no share");
+
+// ── Shares set on Admin → Ad share (Adams, 20 Dec 2026) ──
+assert.deepEqual(creatorShare("cube", { productShare: 0.5 }), { rate: 0.5, reason: "product" }, "NotesCube once a share is set");
+assert.deepEqual(creatorShare("clockit", { productShare: 0 }), { rate: null, reason: "not_set" }, "0% is no share");
+assert.deepEqual(creatorShare("drama", { productShare: 0.7 }), { rate: 0.7, reason: "drama" }, "NotesDrama's share can change");
+assert.deepEqual(creatorShare("drama", { productShare: null }), { rate: DRAMA_AD_SHARE, reason: "drama" }, "unset: the 60% default");
+assert.deepEqual(creatorShare("drama", { productShare: 0 }), { rate: null, reason: "not_set" }, "NotesDrama can be switched off");
+assert.deepEqual(cleanShareSettings({ cube: "55", clockit: "", drama: 60 }, { percent: true }), { cube: 0.55, clockit: null, drama: 0.6 }, "percent in, fractions out, empty = not set");
+assert.deepEqual(cleanShareSettings({ cube: 0.4, junk: 1 }), { cube: 0.4, clockit: null, drama: null }, "stored fractions read back");
+assert.throws(() => cleanShareSettings({ cube: 95 }, { percent: true }), /between 0% and 90%/);
+assert.throws(() => cleanShareSettings({ clockit: "lots" }, { percent: true }), /ClockIt-Na's share/);
+assert.equal(effectiveShare("drama", { cube: null, clockit: null, drama: null }), DRAMA_AD_SHARE);
+assert.equal(effectiveShare("cube", { cube: null, clockit: null, drama: null }), null);
+assert.match(shareNote("cube", creatorShare("cube", { productShare: 0.5 }), { kobo: 2, month: "2026-11" }), /^An estimate: your 50% share/);
 
 // ── The estimate ──
 assert.equal(estimateKobo(1000, 2.5, 0.6), 1500, "1,000 ads × 2.5 kobo × 60% = 1,500 kobo");

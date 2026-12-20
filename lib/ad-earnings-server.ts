@@ -1,9 +1,10 @@
 import { FieldValue, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { adShareFor } from "./tiers";
 import { clockitHref } from "./clockit";
+import { adFlags, type AdShareStatement } from "./ad-share";
 import {
-  AD_ITEM_PRODUCT, adsIn, cleanSpan, creatorShare, dayKeys, estimateKobo,
-  type AdEarnings, type AdItemKind, type AdItemRow, type AdStatementRow,
+  AD_ITEM_PRODUCT, AD_SHARE_SETTINGS_DEFAULT, adsIn, cleanShareSettings, cleanSpan, creatorShare, dayKeys, estimateKobo,
+  type AdEarnings, type AdItemKind, type AdItemRow, type AdShareSettings, type AdStatementRow,
 } from "./ad-earnings";
 
 // The server side of per-item ads and ad-share earnings (lib/ad-earnings.ts says what's counted and why).
@@ -60,6 +61,67 @@ export function countDramaAd(t: Transaction, db: Firestore, seriesId: string, ow
   t.set(statRef(db, "drama", seriesId), bump("drama", seriesId, ownerUid, "impressions", day.replace(/-/g, "")), { merge: true });
 }
 
+// The creator shares set on Admin → Ad share (serverConfig/adShares, server only), read through a minute's cache. A stored value that doesn't
+// read as a share counts as not set.
+let shareCache: { at: number; v: AdShareSettings } | null = null;
+export async function getAdShareSettings(db: Firestore, ttl = 60_000): Promise<AdShareSettings> {
+  if (shareCache && Date.now() - shareCache.at < ttl) return shareCache.v;
+  let v: AdShareSettings = { ...AD_SHARE_SETTINGS_DEFAULT };
+  try { v = cleanShareSettings((await db.doc("serverConfig/adShares").get()).data() ?? {}); } catch { /* a bad stored value: not set */ }
+  shareCache = { at: Date.now(), v };
+  return v;
+}
+// Saved by Finance on Admin → Ad share, or by a product's staff on its page under Admin → Content (only that product's share). Percent in.
+export async function saveAdShareSettings(db: Firestore, input: unknown, by: string, only?: readonly (keyof AdShareSettings)[]): Promise<AdShareSettings> {
+  const sent = cleanShareSettings(input, { percent: true });
+  const now = await getAdShareSettings(db, 0);
+  const next: AdShareSettings = { ...now };
+  for (const k of only ?? (Object.keys(sent) as (keyof AdShareSettings)[])) next[k] = sent[k];
+  await db.doc("serverConfig/adShares").set({ ...next, updatedBy: by, updatedAt: new Date().toISOString() });
+  shareCache = { at: Date.now(), v: next };
+  return next;
+}
+
+// NotesCube and ClockIt-Na in the month's statements (Admin → Ad share → Compute statements): one statement per creator,
+// adShareStatements/{month}_{uid}_{kind}, impressions = the ads counted on their items that month (adItemStats), at the month's revenue per
+// ad × the share set for the product. Nothing when no share is set. Reviewed, approved and paid like every statement; a decided one is never redone.
+export async function computeItemAdShares(db: Firestore, kind: "cube" | "clockit", month: string, rpmKobo: number, rate: number | null, nowIso: string): Promise<{ statements: number; ads: number }> {
+  const keys = Array.from({ length: 31 }, (_, i) => `${month.replace("-", "")}${String(i + 1).padStart(2, "0")}`);
+  const docs = (await db.collection("adItemStats").where("kind", "==", kind).limit(10_000).get()).docs.map((d) => d.data());
+  const byOwner = new Map<string, { impressions: number; clicks: number; days: Set<string> }>();
+  for (const x of docs) {
+    const days = (x.days ?? {}) as Record<string, { impressions?: unknown; clicks?: unknown }>;
+    const t = byOwner.get(String(x.ownerUid)) ?? { impressions: 0, clicks: 0, days: new Set<string>() };
+    for (const k of keys) {
+      const i = Number(days[k]?.impressions) || 0;
+      t.impressions += i; t.clicks += Number(days[k]?.clicks) || 0;
+      if (i > 0) t.days.add(k);
+    }
+    byOwner.set(String(x.ownerUid), t);
+  }
+  const ads = [...byOwner.values()].reduce((n, t) => n + t.impressions, 0);
+  if (!(rate !== null && rate > 0) || !(rpmKobo > 0) || !(ads > 0)) return { statements: 0, ads };
+  let statements = 0;
+  for (const [uid, t] of byOwner) {
+    if (!(t.impressions > 0)) continue;
+    const u = (await db.doc(`users/${uid}`).get()).data();
+    if (!u || u.suspended) continue;
+    const id = `${month}_${uid}_${kind}`;
+    const ref = db.doc(`adShareStatements/${id}`);
+    const existing = (await ref.get()).data();
+    if (existing && existing.status !== "pending_review") continue;
+    const grossKobo = Math.floor(t.impressions * rpmKobo);
+    const st: AdShareStatement = {
+      id, uid, username: String(u.username ?? ""), month, kind,
+      impressions: t.impressions, clicks: t.clicks, rpmKobo, grossKobo, rate, shareKobo: Math.floor(grossKobo * rate),
+      flags: adFlags(t.impressions, t.clicks, t.days.size), status: "pending_review", createdAt: existing?.createdAt ?? nowIso,
+    };
+    await ref.set(st);
+    statements++;
+  }
+  return { statements, ads };
+}
+
 // The revenue per ad of the latest month that has ad-share statements (journal and NotesDrama statements carry it; song royalties are paid
 // on plays, not ads, so they're left out). Kept for an hour.
 let rpmCache: { at: number; v: AdEarnings["rpm"] } | null = null;
@@ -89,23 +151,24 @@ async function describe(db: Firestore, kind: AdItemKind, ids: string[]): Promise
   return out;
 }
 
-const statementKind = (kind: AdItemKind) => (kind === "post" ? undefined : kind === "drama" ? "drama" : null);
+const statementKind = (kind: AdItemKind): string | undefined => (kind === "post" ? undefined : kind);
 type UserShareFields = { accountTier?: string; customRates?: { adShare?: number }; adsOptIn?: boolean; username?: string };
-const shareOfUser = (kind: AdItemKind, u: UserShareFields | undefined) =>
-  creatorShare(kind, { planShare: adShareFor((u?.accountTier ?? "basic") as Parameters<typeof adShareFor>[0], u?.customRates), adsOptIn: u?.adsOptIn });
+const shareOfUser = (kind: AdItemKind, u: UserShareFields | undefined, set: AdShareSettings) =>
+  creatorShare(kind, { planShare: adShareFor((u?.accountTier ?? "basic") as Parameters<typeof adShareFor>[0], u?.customRates), adsOptIn: u?.adsOptIn, productShare: kind === "post" ? undefined : set[kind] });
 
 // A creator's ads and estimated ad share for one product (their own items only). Call ensurePricing() first: plan shares come from
 // Admin → Pricing.
 export async function creatorAdEarnings(db: Firestore, uid: string, kind: AdItemKind, o: { days?: unknown } = {}, now = new Date()): Promise<AdEarnings> {
   const span = cleanSpan(o.days);
   const keys = dayKeys(now, span);
-  const [stats, user, rpm, st] = await Promise.all([
+  const [stats, user, rpm, st, set] = await Promise.all([
     db.collection("adItemStats").where("ownerUid", "==", uid).where("kind", "==", kind).limit(500).get(),
     db.doc(`users/${uid}`).get(),
     latestRpm(db),
-    statementKind(kind) === null ? Promise.resolve(null) : db.collection("adShareStatements").where("uid", "==", uid).limit(120).get().catch(() => null),
+    db.collection("adShareStatements").where("uid", "==", uid).limit(120).get().catch(() => null),
+    getAdShareSettings(db),
   ]);
-  const share = shareOfUser(kind, user.data() as UserShareFields | undefined);
+  const share = shareOfUser(kind, user.data() as UserShareFields | undefined, set);
   const raw = stats.docs.map((d) => { const x = d.data(); return { id: String(x.itemId ?? d.id.slice(kind.length + 1)), all: Number(x.impressions) || 0, ...adsIn(x.days, keys) }; });
   const listed = raw.filter((r) => r.impressions || r.clicks || r.all).sort((a, b) => b.impressions - a.impressions || b.all - a.all).slice(0, 50);
   const names = await describe(db, kind, listed.map((r) => r.id));
@@ -131,18 +194,19 @@ export type AdminAdItems = {
   kind: AdItemKind; period: { days: number; from: string };
   totals: { items: number; ads: number; clicks: number; estimateKobo: number; creators: number; giftKobo?: number };
   rpm: AdEarnings["rpm"];
+  shares: AdShareSettings; // as set on Admin → Ad share
   rows: AdItemRow[];
 };
 export async function adminAdItems(db: Firestore, kind: AdItemKind, o: { days?: unknown } = {}, now = new Date()): Promise<AdminAdItems> {
   const span = cleanSpan(o.days);
   const keys = dayKeys(now, span);
-  const [stats, rpm] = await Promise.all([db.collection("adItemStats").where("kind", "==", kind).limit(5000).get(), latestRpm(db)]);
+  const [stats, rpm, set] = await Promise.all([db.collection("adItemStats").where("kind", "==", kind).limit(5000).get(), latestRpm(db), getAdShareSettings(db)]);
   const raw = stats.docs.map((d) => { const x = d.data(); return { id: String(x.itemId ?? d.id.slice(kind.length + 1)), owner: String(x.ownerUid ?? ""), all: Number(x.impressions) || 0, ...adsIn(x.days, keys) }; })
     .filter((r) => r.impressions || r.clicks);
   const owners = [...new Set(raw.map((r) => r.owner).filter(Boolean))];
   const users = owners.length ? await db.getAll(...owners.map((u) => db.doc(`users/${u}`))) : [];
   const userOf = new Map(users.map((s, i) => [owners[i], s.data() as UserShareFields | undefined]));
-  const rateOf = (uid: string) => shareOfUser(kind, userOf.get(uid)).rate;
+  const rateOf = (uid: string) => shareOfUser(kind, userOf.get(uid), set).rate;
   let estimateTotal = 0;
   for (const r of raw) estimateTotal += estimateKobo(r.impressions, rpm?.kobo, rateOf(r.owner)) ?? 0;
   const top = raw.sort((a, b) => b.impressions - a.impressions || b.all - a.all).slice(0, 50);
@@ -167,6 +231,6 @@ export async function adminAdItems(db: Firestore, kind: AdItemKind, o: { days?: 
       items: raw.length, ads: raw.reduce((n, r) => n + r.impressions, 0), clicks: raw.reduce((n, r) => n + r.clicks, 0), estimateKobo: estimateTotal, creators: owners.length,
       ...(gifts ? { giftKobo: [...gifts.values()].reduce((a, b) => a + b, 0) } : {}),
     },
-    rpm, rows,
+    rpm, shares: set, rows,
   };
 }
