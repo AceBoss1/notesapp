@@ -64,6 +64,7 @@ jobs:
       - run: npm run test:cube-live-server
       - run: npm run test:cube-fans-server
       - run: npm run test:referrals
+      - run: npm run test:challenge
       - run: npm run test:growth
       - run: npm run test:mcp
       - run: npm run test:agents
@@ -170,6 +171,7 @@ jobs:
       - run: npm run test:cart-server
       - run: npm run test:discounts-server
       - run: npm run test:referrals-server
+      - run: npm run test:challenge-server
       - run: npm run test:growth-server
       - run: npm run test:referral-report-server
       - run: npm run test:coupons-server
