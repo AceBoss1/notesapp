@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-20",
     changes: [
       { kind: "changed", text: "The roadmap is up to date: NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the Book a call link and the newest in Messages, each with what comes next." },
+      { kind: "changed", text: "The home page and About show NotesCube, ClockIt-Na, NotesDrama, Translate with Nana, the Book a call link, lives for every member and the newest in Messages." },
       { kind: "changed", text: "The roadmap's Just shipped list comes straight from this changelog, so the newest releases show there the day they come out, and the page says when the rest was last reviewed." },
     ],
   },
