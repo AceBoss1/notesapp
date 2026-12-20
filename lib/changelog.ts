@@ -22,6 +22,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.272.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "NotesCube: older videos whose preview picture doesn't load now play instead of showing \u201cposter value should be a valid encoded URL\u201d, and their tiles show the next picture or the NotesCube pattern instead of a broken picture." },
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture fails reconnects its player cleanly, so it still plays to its end and the next one comes up." },
+    ],
+  },
+  {
     version: "v0.272.0",
     bump: "minor",
     date: "2026-12-20",
