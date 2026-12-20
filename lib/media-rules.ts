@@ -8,6 +8,7 @@ import { VIDEO_WEEKLY_LIMIT } from "./video-rules";
 import { hearsOnlyFromFollowed, mayReshare, teenAudience, type YoungFlags } from "./young";
 import type { VideoDownload, VideoDownloadView } from "./media-mark";
 import type { RemarkState } from "./live-recording";
+import type { Captions } from "./moments-tidy";
 
 // On everywhere unless NEXT_PUBLIC_MEDIA_LIVE is "false" (the tab then disappears and the API answers 404).
 export const MEDIA_LIVE = setting("NEXT_PUBLIC_MEDIA_LIVE") !== "false";
@@ -72,6 +73,9 @@ export type MediaPostDoc = {
   remixOf?: { id: string; ownerUid: string; ownerUsername: string }; remixCount?: number;
   // A live's highlight (lib/live-highlights-server.ts): a clip of the replay on NotesCube, which it links to at its end.
   fullLive?: { cubeVideoId: string; roomId: string };
+  // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
+  // checked by the creator before posting. Drawn by the player, so viewers can turn them off and the creator can take them off.
+  captions?: Captions;
 };
 
 // A post others may remix: ready, for everyone, and its creator allows shares (the same switch: "Moments, journals, chats, other apps
@@ -92,6 +96,7 @@ export type MediaPostView = {
   videoDownload?: VideoDownloadView; videoDownloadWhy?: string;
   // A live's highlight: where the full live is (its NotesCube page).
   fullLive?: { href: string };
+  captions?: Captions; // a video's subtitles (MediaPostDoc.captions)
 };
 
 // Cloudflare Stream's own public addresses for a video (Media videos use public playback, not the signed playback courses use).

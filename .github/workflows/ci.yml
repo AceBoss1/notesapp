@@ -43,6 +43,7 @@ jobs:
       - run: npm run test:social
       - run: npm run test:team
       - run: npm run test:chat
+      - run: npm run test:book-call
       - run: npm run test:uploads
       - run: npm run test:media
       - run: npm run test:clockit

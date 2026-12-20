@@ -10,7 +10,8 @@ import { useIsAppHost } from "@/lib/use-app-host";
 import { socialAccount, socialSignInBusy } from "@/lib/social-auth-client";
 
 // Pages someone can open before finishing a Google or LinkedIn account: the sign-in pages themselves and what the Terms point to.
-const FINISH_FREE = /^\/(signup|login|forgot-password|terms|privacy|cookies|help|contact|legal)(\/|$)/;
+// A booking page (/book/<username>, lib/book-call.ts) finishes the account itself, once its box is ticked.
+const FINISH_FREE = /^\/(signup|login|forgot-password|terms|privacy|cookies|help|contact|legal|book)(\/|$)/;
 
 // The signed-in member, read once for the whole frame (header, bottom tabs, sidebar) instead of once per piece.
 // `user` is undefined until Firebase has answered, null when signed out.

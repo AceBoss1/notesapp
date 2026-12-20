@@ -12,6 +12,7 @@ import { DOWNLOADS_NOTE, MARK_NOTE } from "@/lib/media-mark";
 import { loadStudio, mediaApi, sendToStream, videoInfo } from "@/lib/media-client";
 import SongPicker, { SongPlayer } from "@/components/media/SongPicker";
 import { ClockitGoLiveChip } from "./ClockitLive";
+import { SubtitlesBlock, SubtitlesCheck, useSubtitles } from "./ClockitSubtitles";
 import {
   CLOCKIT_EMOJI, CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
   clipsTotal, cleanText, extensionOf, lookFilter, recordLimit, roomLeft, textY, type LookId, type TextPlace, type TextStyleId,
@@ -22,7 +23,7 @@ import {
 // and words too. Then review it, add a caption, a NotesApp Sound and who can see it, and post. It is a Media video like any other, so the
 // NotesApp mark, plan limits, remix, likes, shares and gifts all work the same (docs/CLOCKIT.md).
 
-type Phase = "loading" | "signin" | "closed" | "capture" | "rendering" | "review" | "details" | "posting" | "done";
+type Phase = "loading" | "signin" | "closed" | "capture" | "rendering" | "review" | "details" | "subtitles" | "posting" | "done";
 type Source = "camera" | "upload";
 type Remix = { id: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string };
 // What will be posted: a recording made here (from the canvas), or an uploaded file sent as it is.
@@ -332,6 +333,8 @@ export default function ClockitStudio() {
   const [progress, setProgress] = useState(0);
   const [blocked, setBlocked] = useState<CheckDetail | null>(null);
   const [posted, setPosted] = useState<MediaPostView | null>(null);
+  // Subtitles (the Moments captions): written from the video's sound once the details screen opens, checked before posting.
+  const subs = useSubtitles(result?.file ?? null, phase === "details" || phase === "subtitles" || phase === "posting");
 
   const post = async () => {
     if (!result) return;
@@ -343,7 +346,7 @@ export default function ClockitStudio() {
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {
-        body: { kind: "video", videoUploadId: up.uploadId, caption, audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}) },
+        body: { kind: "video", videoUploadId: up.uploadId, caption, audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}), ...(subs.captions ? { captions: subs.captions } : {}) },
         signedIn: true,
       });
       setPosted(r.post); setPhase("done");
@@ -426,7 +429,13 @@ export default function ClockitStudio() {
     </div>,
   );
 
-  if ((phase === "review" || phase === "details" || phase === "posting") && result && s) {
+  if ((phase === "review" || phase === "details" || phase === "subtitles" || phase === "posting") && result && s) {
+    if (phase === "subtitles") return shell(
+      <div className="flex h-full flex-col">
+        {top("Check your subtitles", () => setPhase("details"))}
+        <div className="min-h-0 flex-1"><SubtitlesCheck subs={subs} url={result.url} onDone={() => setPhase("details")} /></div>
+      </div>,
+    );
     if (phase === "review") return shell(
       <>
         <video src={result.url} controls autoPlay loop playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
@@ -466,6 +475,8 @@ export default function ClockitStudio() {
           <SongPicker value={songId} onChange={setSongId} dark />
           <p className="mt-1 text-xs text-white/60">{songId ? "The song plays softly under your video's own sound." : "Add a NotesApp Sound, free to use on #NotesApp."}</p>
 
+          <SubtitlesBlock subs={subs} onCheck={() => setPhase("subtitles")} />
+
           <p className="mt-4 font-ui text-[12.5px] font-bold">Who can see it</p>
           <div className="mt-1.5 inline-flex gap-0.5 rounded-full bg-white/10 p-[3px]" role="radiogroup" aria-label="Who can see it">
             {MEDIA_AUDIENCES.map((a) => (
@@ -486,8 +497,8 @@ export default function ClockitStudio() {
           <p className="mt-2 text-xs text-white/60">{LIMIT_TIER_LABEL[s.tier]} plan: {q.videos.used} of {q.videos.limit} videos used this week (resets Monday).</p>
           {note && <p className={`mt-3 text-sm ${note.ok ? "text-emerald-300" : "text-red-300"}`} role="status">{note.text}</p>}
           {blocked && <div className="mt-3 text-ink"><BlockedNotice detail={blocked} onClose={() => setBlocked(null)} /></div>}
-          <button type="button" disabled={busy} onClick={post} className="mt-4 w-full rounded-full bg-crimson py-3.5 font-ui text-[15px] font-bold disabled:opacity-70">
-            {busy ? `Posting… ${Math.round(progress * 100)}%` : `Post to ${CLOCKIT_NAME}`}
+          <button type="button" disabled={busy || (subs.want && !!subs.writing)} onClick={post} className="mt-4 w-full rounded-full bg-crimson py-3.5 font-ui text-[15px] font-bold disabled:opacity-70">
+            {busy ? `Posting… ${Math.round(progress * 100)}%` : subs.want && subs.writing ? "Writing subtitles…" : `Post to ${CLOCKIT_NAME}`}
           </button>
           <p className="mt-2 text-center text-xs text-white/55">It also goes on your Media.</p>
           <div className="mt-5 text-ink"><RulesCard /></div>
