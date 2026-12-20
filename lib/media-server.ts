@@ -12,6 +12,7 @@ import {
   type MediaAudience, type MediaPicture, type MediaPostDoc, type MediaPostView, type MediaSettings, type Relation, type ReplayTile, type SitePicture,
 } from "./media-rules";
 import { STREAM_MAX_BYTES } from "./stream-config";
+import { cubeWatchHref } from "./cube/rules";
 import { isoWeekKey } from "./video-rules";
 import { limit } from "./limits-server";
 import { limitDef } from "./limits";
@@ -161,6 +162,7 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
     // The video's download: others only learn it is ready; the creator also sees it being prepared, or why it failed.
     ...(p.download && p.allowDownloads && (mine || p.download.state === "ready") ? { videoDownload: downloadView(p.download) } : {}),
     ...(mine && p.download?.state === "failed" && p.download.why ? { videoDownloadWhy: p.download.why } : {}),
+    ...(p.fullLive?.cubeVideoId ? { fullLive: { href: cubeWatchHref(p.fullLive.cubeVideoId) } } : {}),
     ...(p.kind === "video" && p.captions?.words?.length ? { captions: p.captions } : {}),
   };
 }

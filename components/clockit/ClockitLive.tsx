@@ -5,11 +5,13 @@ import Link from "@/components/IntentLink";
 import { capi } from "@/components/community/api";
 import { useGoLive } from "@/components/lives/useGoLive";
 import type { LiveCard } from "@/lib/profile-lives-server";
+import { clockitLiveHref } from "@/lib/live-destinations";
 import { ReplayRing, useRecentReplays } from "@/components/replays/ReplaysStrip";
 
 // Lives in ClockIt-Na (owner, 18 Dec 2026: "People can go live from profile, ClockIt-Na, NotesCube and it would be viewed from those
 // places"). The lives are Notes Live's own profile lives (lib/profile-lives-server.ts), so going live from here opens the usual setup
-// (/lives/start?from=clockit) and watching opens the live itself (/live/<id>, the Notes Live feed). Nothing new is stored.
+// (/lives/start?from=clockit, with ClockIt-Na ticked as always) and watching opens the live itself (/live/<id>?via=clockit, so what
+// people type there is marked ClockIt-Na in the host's chat). Only lives whose host left ClockIt-Na ticked show here (Adams, 19 Dec 2026).
 // - ClockitLiveRow: under the tabs, who is live now as rings (the busiest first), with 🔴 Go live first for whoever may go live, then the
 //   newest replays of lives (v0.262.0, components/replays/ReplaysStrip.tsx).
 // - ClockitGoLiveChip: LIVE beside Record and Upload in the studio.
@@ -21,7 +23,7 @@ export const CLOCKIT_GO_LIVE_PATH = "/lives/start?from=clockit";
 let shared: { at: number; p: Promise<LiveCard[]> } | null = null;
 function loadLives(): Promise<LiveCard[]> {
   if (shared && Date.now() - shared.at < 30_000) return shared.p;
-  const p = capi<{ lives: LiveCard[] }>("/api/lives?live_now=1").then((r) => (Array.isArray(r.lives) ? r.lives : [])).catch(() => []);
+  const p = capi<{ lives: LiveCard[] }>("/api/lives?live_now=1").then((r) => (Array.isArray(r.lives) ? r.lives.filter((l) => l.clockit !== false) : [])).catch(() => []);
   shared = { at: Date.now(), p };
   return p;
 }
@@ -55,7 +57,7 @@ export function ClockitLiveRow() {
         </Link></li>
       )}
       {lives.slice(0, 12).map((l) => (
-        <li key={l.id} className="shrink-0"><Link href={`/live/${l.id}`} className="flex w-14 flex-col items-center text-center" title={l.title} aria-label={`@${l.hostUsername} is live: ${l.title}`}>
+        <li key={l.id} className="shrink-0"><Link href={clockitLiveHref(l.id)} className="flex w-14 flex-col items-center text-center" title={l.title} aria-label={`@${l.hostUsername} is live: ${l.title}`}>
           <Ring avatar={l.hostAvatar} name={l.hostUsername} />
           <span className="mt-1.5 w-full truncate font-ui text-[10px] font-bold">{l.hostUsername}</span>
         </Link></li>
@@ -86,13 +88,13 @@ export function ClockitCreatorLive({ username }: { username: string }) {
   const [l, setL] = useState<(LiveCard & { canJoin: boolean }) | null>(null);
   useEffect(() => {
     let on = true;
-    capi<{ live: (LiveCard & { canJoin: boolean }) | null }>(`/api/lives?profile=${encodeURIComponent(username)}`).then((r) => on && setL(r.live)).catch(() => {});
+    capi<{ live: (LiveCard & { canJoin: boolean }) | null }>(`/api/lives?profile=${encodeURIComponent(username)}`).then((r) => on && setL(r.live && r.live.clockit !== false ? r.live : null)).catch(() => {});
     return () => { on = false; };
   }, [username]);
   if (!l) return null;
   return (
     <div className="pointer-events-auto mt-2 flex justify-center">
-      <Link href={`/live/${l.id}`} className="inline-flex items-center gap-2 rounded-full bg-[#FE2C55] px-3.5 py-1.5 font-ui text-xs font-bold text-white">
+      <Link href={clockitLiveHref(l.id)} className="inline-flex items-center gap-2 rounded-full bg-[#FE2C55] px-3.5 py-1.5 font-ui text-xs font-bold text-white">
         <span className="rounded bg-white/25 px-1 py-px text-[9px] font-extrabold tracking-wide">LIVE</span>
         {l.canJoin ? `Join the live · ${l.watching.toLocaleString("en-GB")} watching` : `Live now (for ${l.audience})`}
       </Link>

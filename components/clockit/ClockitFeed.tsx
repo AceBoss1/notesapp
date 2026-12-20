@@ -19,6 +19,7 @@ import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
+import { FULL_LIVE_LABEL } from "@/lib/live-highlights";
 import ClockitVideo, { subtitleBox } from "./ClockitVideo";
 import { LanguageSheet, TranslateButton, useNanaTranslate } from "@/components/nana/TranslateWithNana";
 import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
@@ -38,6 +39,8 @@ import { mediaApi } from "@/lib/media-client";
 // Sponsored slides (Adams, 19 Dec 2026: "ClockIt-Na ... is supposed to load video ads too"): after every few videos in For you, Following
 // and Trending, an advert with the ClockIt-Na spot (lib/video-ads.ts slidesWithAds): a video advert plays to its end, a picture advert stays
 // a few seconds, and either can be swiped past. Never in one creator's own videos. `index` counts slides, adverts included.
+// How long "Watch the full live on NotesCube" stays up at the end of a live's highlight before the next video.
+const FULL_LIVE_END_MS = 6_000;
 type Props = { feed: Feed; username?: string | null; start?: string | null; days?: number };
 const TABS: Feed[] = ["foryou", "following", "trending"];
 
@@ -320,6 +323,14 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   };
 
   const video = post.video!;
+  // A live's highlight (lib/live-highlights-server.ts): when it ends, "Watch the full live on NotesCube" stays up for a few seconds before
+  // the next video (Adams, 19 Dec 2026: "a view full live on Cube link at the end of the highlight playing"); with auto-next off it stays.
+  const [atEnd, setAtEnd] = useState(false);
+  const next = useRef(onEnded);
+  next.current = onEnded;
+  useEffect(() => { if (!active) setAtEnd(false); }, [active]);
+  useEffect(() => { if (!atEnd) return; const t = window.setTimeout(() => next.current(), FULL_LIVE_END_MS); return () => window.clearTimeout(t); }, [atEnd]);
+  const videoEnded = post.fullLive ? () => setAtEnd(true) : onEnded;
   // Picture-in-picture (Adams, 18 Dec 2026: "NotesCube already has it"): the video carries on in a small window over other apps and tabs,
   // from where it was, and the feed waits; when the window closes the feed carries on from where the small window got to.
   const control = useRef<{ time: () => number; seek: (sec: number) => void } | null>(null);
@@ -334,9 +345,18 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   return (
     <>
       <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || capOpen || spip.on}
-        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions ? setHeard : undefined} />
+        onEnded={videoEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions ? setHeard : undefined} />
       {/* Subtitles: the line being said, the word marked, kept clear of the rail on the right and the caption at the bottom. */}
       {active && subtitles && captions && <CaptionOverlay captions={captions} time={heard} look={captionLook(cap)} box={subtitleBox} />}
+      {atEnd && active && post.fullLive && (
+        <div className="absolute inset-0 z-30 grid place-items-center bg-black/70 px-8 text-center" data-clockit-full-live>
+          <div>
+            <p className="font-ui text-xs font-bold uppercase tracking-[0.2em] text-white/70">That was a highlight</p>
+            <a href={post.fullLive.href} className="mt-3 inline-block rounded-full bg-[#FE2C55] px-5 py-2.5 font-ui text-sm font-bold text-white">▶ {FULL_LIVE_LABEL}</a>
+            <button type="button" onClick={() => setAtEnd(false)} className="mt-3 block w-full font-ui text-xs font-semibold text-white/70 underline underline-offset-2">Stay here</button>
+          </div>
+        </div>
+      )}
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
       {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
       {/* Tap anywhere on the video to pause or play. */}
@@ -391,6 +411,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
         <div className="pointer-events-auto space-y-1.5">
           <p className="font-ui text-[15px] font-bold"><Link href={href} className="hover:underline">@{owner.username}</Link>{owner.displayName && owner.displayName !== owner.username ? <span className="ml-1.5 font-normal text-white/70">{owner.displayName}</span> : null}</p>
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
+          {post.fullLive && <p className="text-xs text-white/85">🔴 Highlight from a live · <a href={post.fullLive.href} className="font-semibold text-white underline underline-offset-2">{FULL_LIVE_LABEL}</a></p>}
           {post.remixOf && <p className="text-xs text-white/75">🔁 Remix of <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link></p>}
           {post.caption && (
             <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`} lang={tr.lang ?? undefined}>

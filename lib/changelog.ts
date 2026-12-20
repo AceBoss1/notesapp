@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.272.0",
+    version: "v0.273.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube: Analytics in the profile menu, and Channel analytics shows the sponsored breaks on each video. NotesCube and ClockIt-Na don't share ad revenue with creators yet, so they show the ads and no amount." },
       { kind: "added", text: "NotesDrama: your analytics shows the unlock ads on each series with your estimated 60% share. ClockIt-Na's studio has an Analytics link." },
       { kind: "added", text: "Admin → Content (Journals, NotesCube, ClockIt-Na, NotesDrama): ads and estimated creator share for each item, with NotesCube's gifts beside them." },
+    ],
+  },
+  {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Going live: ClockIt-Na is now in Where it goes out, ticked unless you untick it. Your live shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos at the same time as on #NotesApp and NotesCube, and going live from ClockIt-Na opens the same setup." },
+      { kind: "added", text: "Comments typed by people who opened your live from ClockIt-Na are marked ClockIt-Na in your one chat." },
+      { kind: "added", text: "A recorded live sent to ClockIt-Na leaves a 45-second highlight there, from the part where your chat was busiest, once its full replay is public on NotesCube. The highlight ends with Watch the full live on NotesCube. Voice-only lives don't get one." },
     ],
   },
   {

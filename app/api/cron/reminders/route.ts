@@ -12,6 +12,7 @@ import { autoReleasePayouts } from "@/lib/payouts";
 import { reconcilePaylonyPayouts } from "@/lib/paylony-payouts";
 import { sweepExpiredMoments, sweepMomentCopies, sweepStaleAudio } from "@/lib/moments-server";
 import { sweepProcessingVideos } from "@/lib/media-server";
+import { makeLiveHighlights } from "@/lib/live-highlights-server";
 import { mediaDeps } from "@/lib/media-api";
 import { runBackfill } from "@/lib/media-mark-backfill";
 import { sweepMessageUploads } from "@/lib/messages-server";
@@ -144,6 +145,8 @@ async function run() {
   await job("replayTranscripts", () => transcribeReplays(db));
   // Public replays saved to NotesCube: published once Stream has them ready, content checks first (lib/cube/replays-server.ts).
   await job("cubeReplays", () => publishCubeReplays(db, cubeDeps()));
+  // Lives that went out to ClockIt-Na: once their replay is public on NotesCube, a highlight clip posted to ClockIt-Na (lib/live-highlights-server.ts).
+  await job("liveHighlights", () => makeLiveHighlights(db));
   await job("sweepMessageUploads", () => (privateFilesConfigured() ? sweepMessageUploads(db, deleteObject) : Promise.resolve(0)));
   await job("liftExpiredSuspensions", () => liftExpiredSuspensions(db));
   await job("contentRechecks", () => recheckQueued(db)); // AI content checks: posts published while the checker couldn't answer
