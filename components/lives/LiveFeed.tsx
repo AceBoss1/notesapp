@@ -1,5 +1,6 @@
 "use client";
 
+import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
@@ -54,7 +55,7 @@ export default function LiveFeed({ startId }: { startId?: string }) {
   // Back from joining or signing in while watching as a guest (docs/GUEST_LIVES.md): counted once for the host, then in.
   useEffect(() => {
     if (!user || !startId || new URLSearchParams(window.location.search).get("from") !== "guest") return;
-    window.history.replaceState(null, "", `/live/${startId}`);
+    window.history.replaceState(null, "", viaClockit(window.location.search) ? clockitLiveHref(startId) : `/live/${startId}`); // still marked ClockIt-Na
     void capi("/api/lives/watch", { action: "converted", id: startId }).catch(() => {});
   }, [user, startId]);
 

@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.272.0",
+    version: "v0.273.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Messages: Share on a person's contact info opens the same share sheet, and a profile can now be shared to Moments or a journal draft." },
       { kind: "changed", text: "Moments: anyone with moments up wears an outer 3D crimson ring on their picture (round for a person, a rounded square for an organisation) in the chat list, the chat header, contact info, profiles, the journal feed, comments and the Moments row. Tap the ringed picture to watch." },
       { kind: "changed", text: "NotesDrama: Share on Discover and in the player's menu opens the #NotesApp share sheet instead of the phone's own." },
+    ],
+  },
+  {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Going live: ClockIt-Na is now in Where it goes out, ticked unless you untick it. Your live shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos at the same time as on #NotesApp and NotesCube, and going live from ClockIt-Na opens the same setup." },
+      { kind: "added", text: "Comments typed by people who opened your live from ClockIt-Na are marked ClockIt-Na in your one chat." },
+      { kind: "added", text: "A recorded live sent to ClockIt-Na leaves a 45-second highlight there, from the part where your chat was busiest, once its full replay is public on NotesCube. The highlight ends with Watch the full live on NotesCube. Voice-only lives don't get one." },
     ],
   },
   {

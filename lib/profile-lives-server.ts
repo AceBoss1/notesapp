@@ -6,7 +6,7 @@ import { hasStaffPass } from "./staff-pass-server";
 import { keptOffLists } from "./young";
 import { notifyBell } from "./email";
 import { sendPushToMany } from "./push-server";
-import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
+import { cleanDestinations, linkedinPostUrn, onClockit } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
 import { linkScheduledLive, scheduledLiveFor } from "./cube/upcoming-server";
 
@@ -43,7 +43,7 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 }
 
 // guests: whether people without an account can watch an Everyone live (docs/GUEST_LIVES.md; on unless the host says no).
-// destinations: { cube?, linkedin? } (lib/live-destinations.ts): where else it goes out; linkedinPost: the LinkedIn live's post link, for its
+// destinations: { cube?, clockit?, linkedin? } (lib/live-destinations.ts): where else it goes out (ClockIt-Na unless clockit is false); linkedinPost: the LinkedIn live's post link, for its
 // comments. LinkedIn is honoured only when it's connected (lib/linkedin-live-server.ts), and a LinkedIn live is always recorded (the recorder
 // is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
 // scheduled: a NotesCube scheduled live this live is (lib/cube/upcoming-server.ts): it goes out to NotesCube for Everyone, its cover is the
@@ -72,7 +72,7 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
     title, poster, record: input.record === true || dest.linkedin,
     profile: {
       audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}),
-      ...(dest.cube ? { cube: true } : {}), ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
+      ...(dest.cube ? { cube: true } : {}), clockit: dest.clockit, ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
     },
   }, now, deps, { stageMode: isStageMode(input.stageMode) ? input.stageMode : "approve", mods: input.mods });
   let told = 0;
@@ -106,11 +106,13 @@ export async function tellFollowers(db: Firestore, l: { roomId: string; hostUid:
 export type LiveCard = { id: string; title: string; hostUid: string; hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number; startedAt: string; audience: ProfileLiveAudience;
   // Voice only right now: no camera is up on the stage (videoOn is empty), so it shows its poster (cover) with an "Audio" badge (owner,
   // 3 Dec 2026: "the NotesCube content and LIVE can also be audio with cover image").
-  audio: boolean };
+  audio: boolean;
+  // Goes out to ClockIt-Na (lib/live-destinations.ts onClockit): ClockIt-Na lists only these.
+  clockit: boolean };
 export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
-  audio: Object.keys(r.videoOn ?? {}).length === 0,
+  audio: Object.keys(r.videoOn ?? {}).length === 0, clockit: onClockit(r.profile),
 });
 export async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
   if (!uids.length) return {};
