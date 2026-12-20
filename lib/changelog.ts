@@ -13,12 +13,20 @@ export const CHANGELOG: Release[] = [
   {
     version: "v0.272.0",
     bump: "minor",
-    date: "2026-12-19",
+    date: "2026-12-20",
     changes: [
       { kind: "added", text: "Share: the people you chat with come first in every #NotesApp share sheet, most recent first. Tap a picture to send the link into that chat; Share to Moments and Share to Journals come next, then other apps, Copy link and a new QR code." },
       { kind: "added", text: "Messages: Share on a person's contact info opens the same share sheet, and a profile can now be shared to Moments or a journal draft." },
       { kind: "changed", text: "Moments: anyone with moments up wears an outer 3D crimson ring on their picture (round for a person, a rounded square for an organisation) in the chat list, the chat header, contact info, profiles, the journal feed, comments and the Moments row. Tap the ringed picture to watch." },
       { kind: "changed", text: "NotesDrama: Share on Discover and in the player's menu opens the #NotesApp share sheet instead of the phone's own." },
+    ],
+  },
+  {
+    version: "v0.271.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Payments can now save Paystack's own codes on subscriptions started before 19 December, with a preview first that changes nothing. Before, this needed a script run from a computer." },
     ],
   },
   {
