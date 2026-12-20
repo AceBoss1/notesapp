@@ -909,6 +909,14 @@ test("ad stats are server-written; publishers read only their own totals", async
   await assertSucceeds(getDoc(doc(as("boss", { admin: true }), "adStats/a_20261001")));
 });
 
+test("per-item ad counts are server-only (read through /api/ad-earnings and /api/admin/ad-items)", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "adItemStats/cube_v1"), { kind: "cube", itemId: "v1", ownerUid: "pub", impressions: 3 });
+  });
+  await assertFails(getDoc(doc(as("pub"), "adItemStats/cube_v1")));
+  await assertFails(setDoc(doc(as("pub"), "adItemStats/cube_v2"), { kind: "cube", itemId: "v2", ownerUid: "pub", impressions: 999 }));
+});
+
 test("ad revenue is admin-only; publishers read only their own ad-share statements", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const d = ctx.firestore();

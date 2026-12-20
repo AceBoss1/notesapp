@@ -14,8 +14,9 @@ import { CubeIcon } from "./icons";
 // never an advert the viewer can't get past. Impressions and clicks are counted like every advert (/api/ads/track, spot "cube").
 type Phase = { kind: "idle" } | { kind: "soon"; at: number; left: number } | { kind: "ad"; ad: CubeAd; at: number };
 
-function track(adId: string, event: "impression" | "click") {
-  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "cube" })], { type: "application/json" })); } catch { /* never breaks the player */ }
+// The video is named too, so the break counts on it for its creator's and admins' analytics (lib/ad-earnings.ts).
+function track(adId: string, event: "impression" | "click", videoId: string) {
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "cube", item: { kind: "cube", id: videoId } })], { type: "application/json" })); } catch { /* never breaks the player */ }
 }
 
 export default function CubeAds({ video, control, mine }: { video: CubeVideoView; control: PlayerControl | null; mine: boolean }) {
@@ -48,7 +49,7 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
     control.pause();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     setPhase({ kind: "ad", ad, at });
-    track(ad.id, "impression");
+    track(ad.id, "impression", video.id);
   };
 
   // Before the video (Adams, 19 Dec 2026: "Video can be playing while sponsored ads coming soon appears as overlay... video only pauses
@@ -105,7 +106,7 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
       </div>
     );
   }
-  if (phase.kind === "ad") return <AdBreak key={`${phase.at}-${phase.ad.id}`} ad={phase.ad} plan={plan} onDone={done} />;
+  if (phase.kind === "ad") return <AdBreak key={`${phase.at}-${phase.ad.id}`} ad={phase.ad} plan={plan} videoId={video.id} onDone={done} />;
   return null;
 }
 
@@ -114,7 +115,7 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
 // the words readable on a bright picture.
 // The advert itself, over the paused video: "Sponsored ads... we'll be right back", the advertiser, Skip once it's allowed, and the
 // video carries on when the advert ends. A video advert starts muted (browsers only play sound after a tap): "Tap for sound" turns it on.
-function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: () => void }) {
+function AdBreak({ ad, plan, videoId, onDone }: { ad: CubeAd; plan: CubeAdPlan; videoId: string; onDone: () => void }) {
   const length = ad.video ? Math.max(1, ad.videoSec ?? 15) : plan.pictureSec;
   const [left, setLeft] = useState(length);
   const [skipIn, setSkipIn] = useState(plan.skipAfterSec);
@@ -165,7 +166,7 @@ function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: (
           className="cube-focus absolute right-3 top-3 rounded-md bg-black/40 px-2.5 py-1.5 text-[13px] font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Tap for sound</button>
       )}
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-3">
-        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click")}
+        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click", videoId)}
           className="cube-focus min-w-0 rounded-md bg-[#d4a64a]/50 px-3 py-2 text-[13px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
           <span className="block max-w-[50vw] truncate sm:max-w-[320px]">{ad.title}</span>
           <span className="block text-[11px] font-semibold text-white/90">Visit advertiser · Sponsored: NotesApp Ads</span>
