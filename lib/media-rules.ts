@@ -9,6 +9,7 @@ import { hearsOnlyFromFollowed, mayReshare, teenAudience, type YoungFlags } from
 import type { VideoDownload, VideoDownloadView } from "./media-mark";
 import type { RemarkState } from "./live-recording";
 import type { Captions } from "./moments-tidy";
+import type { PostOriginal } from "./original-sounds";
 
 // On everywhere unless NEXT_PUBLIC_MEDIA_LIVE is "false" (the tab then disappears and the API answers 404).
 export const MEDIA_LIVE = setting("NEXT_PUBLIC_MEDIA_LIVE") !== "false";
@@ -76,6 +77,9 @@ export type MediaPostDoc = {
   // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
   // checked by the creator before posting. Drawn by the player, so viewers can turn them off and the creator can take them off.
   captions?: Captions;
+  // Original sounds (Adams, 19 Dec 2026; lib/original-sounds.ts): what became of the video's own sound in NotesApp Sounds. osPrint / osKeys /
+  // osSilent: the device's print of the sound until it's settled; osPending: Cloudflare is making the audio file (the cron's query).
+  originalSound?: PostOriginal; osPrint?: string; osKeys?: number[]; osSilent?: boolean; osPending?: boolean;
 };
 
 // A post others may remix: ready, for everyone, and its creator allows shares (the same switch: "Moments, journals, chats, other apps
@@ -85,6 +89,7 @@ export const canRemix = (p: { status?: string; audience?: string; allowShares?: 
 // What a viewer gets: no keys or upload ids, only addresses.
 export type MediaPostView = {
   id: string; kind: MediaKind; caption: string; sound: string; songId?: string; status: MediaStatus; rejectedReason?: string;
+  originalSoundId?: string; // the Original sound this video's own sound is (lib/original-sounds.ts): its page, "Use this sound"
   pictures: string[]; video?: { streamUid: string; durationSec: number; poster: string; player: string };
   cover: string; // the first picture or the video's poster; "" when there is none (the tile shows the pattern)
   audience: MediaAudience; allowComments: boolean; allowShares: boolean; allowGifts: boolean; allowDownloads: boolean;

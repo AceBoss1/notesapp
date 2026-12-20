@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.274.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: Original sounds. When you post a video for everyone with its own sound, the sound goes to NotesApp Sounds as \"Original sound · @you\", so other creators can use just the audio. If the same audio is already an Original sound, your video is linked to it and the creator who posted it first keeps the credit." },
+      { kind: "added", text: "Use this sound from any ClockIt-Na video's More menu, and Make a ClockIt with it on every sound's page. Remixing a video with an Original sound uses that sound." },
+      { kind: "added", text: "Every Original sound has a claim link: if you own the audio, or act for whoever does, you can ask for the credit or for it to be taken down. Our team looks at each claim and answers by email." },
+    ],
+  },
+  {
     version: "v0.272.0",
     bump: "minor",
     date: "2026-12-20",
