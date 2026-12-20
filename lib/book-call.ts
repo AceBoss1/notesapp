@@ -16,6 +16,8 @@ import { formatSlot, sessionStart, weekdayOf, WEEKDAYS, type Availability } from
 import type { CallKind } from "./calls";
 
 export const BOOK_PATH = "/book";
+// Goes up when the card is drawn differently, so LinkedIn and others fetch it again instead of keeping the old picture.
+export const CARD_REV = 2;
 export const BOOK_MINUTES = [15, 20, 30, 45, 60] as const;
 export const BOOK_TITLE_MAX = 70;
 export const BOOK_ABOUT_MAX = 240;

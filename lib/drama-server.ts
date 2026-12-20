@@ -933,7 +933,8 @@ export function dramaAdInviterEarning(s: { id: string; uid: string; username: st
   };
 }
 
-export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string): Promise<{ statements: number; views: number }> {
+// `rate`: the share set on Admin → Ad share (lib/ad-earnings-server.ts getAdShareSettings), DRAMA_AD_SHARE unless changed; 0 makes none.
+export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string, rate: number = DRAMA_AD_SHARE): Promise<{ statements: number; views: number }> {
   const rows = (await db.collection("dramaAdViews").where("month", "==", month).get()).docs.map((d) => d.data());
   const byOwner = new Map<string, { views: number; days: Set<string> }>();
   for (const r of rows) {
@@ -941,7 +942,7 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     t.views += Number(r.views ?? 0) || 0; t.days.add(String(r.day)); byOwner.set(String(r.ownerUid), t);
   }
   const views = [...byOwner.values()].reduce((n, t) => n + t.views, 0);
-  if (!(rpmKobo > 0) || !(views > 0)) return { statements: 0, views };
+  if (!(rpmKobo > 0) || !(views > 0) || !(rate > 0)) return { statements: 0, views };
   let statements = 0;
   for (const [uid, t] of byOwner) {
     const u = (await db.doc(`users/${uid}`).get()).data();
@@ -951,13 +952,13 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     const existing = (await ref.get()).data();
     if (existing && existing.status !== "pending_review") continue;
     const grossKobo = Math.floor(t.views * rpmKobo);
-    const shareKobo = Math.floor(grossKobo * DRAMA_AD_SHARE);
+    const shareKobo = Math.floor(grossKobo * rate);
     // The inviter's 10% of the creator's share (owner, 2 Dec 2026), from NotesApp's 40%: the creator still gets all of shareKobo.
     const inviter = await dramaInviter(db, uid, null, new Date(nowIso));
     const inviterKobo = inviter ? referrerCut(shareKobo) : 0;
     await ref.set({
       id, uid, username: String(u.username ?? ""), month, kind: "drama",
-      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate: DRAMA_AD_SHARE, shareKobo,
+      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate, shareKobo,
       ...(inviter && inviterKobo > 0 ? { inviterUid: inviter.uid, inviterKobo } : {}),
       flags: t.days.size === 1 && t.views >= 500 ? ["one-day spike in unlock ads"] : [],
       status: "pending_review", createdAt: existing?.createdAt ?? nowIso,

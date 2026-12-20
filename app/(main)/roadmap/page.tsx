@@ -26,7 +26,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "NotesCube: long videos, audio and lives",
     tag: "Live · Video",
     body: "Live now: #NotesApp's own video platform for creators across Africa. Upload videos, films and episodes, or audio such as podcasts, sermons and mixes, up to 4 hours, and watch with captions made from what's said, a short summary and chapters under each video, smarter search with Up next, Watch later, playlists, history you can pause, Incognito and a You page. Schedule a live or a premiere with a cover and a link, so people can like, comment, share and tap Remind me before it starts, and public live replays are posted to your channel. Anyone can watch free videos without an account.",
-    detail: "Creators get Studio analytics, gifts and subscribers, and sponsored breaks show “Sponsored ads coming up” first, with no adverts for children or on videos made for kids. 18+ videos are kept from guests, kids and teens, and child accounts come from your #NotesApp Family page. Your analytics show the sponsored breaks on each video; NotesCube doesn't share ad revenue with creators yet.",
+    detail: "Creators get Studio analytics, gifts and subscribers, and sponsored breaks show “Sponsored ads coming up” first, with no adverts for children or on videos made for kids. 18+ videos are kept from guests, kids and teens, and child accounts come from your #NotesApp Family page. Your analytics show the sponsored breaks on each video, and creators earn an ad share in the monthly statements once it's switched on for NotesCube.",
     link: { href: "/cube", label: "Open NotesCube →" },
   },
   {
@@ -524,7 +524,7 @@ export default async function RoadmapPage() {
           opting in — no follower or view threshold to clear first.
           NotesApp banners, ad tracking (unique views and clicks per publisher), monthly
           ad-share statements with fraud review and a 30-day payout hold, and co-author
-          gift splits are built. Advertisers can already buy banner campaigns online (pay with Paystack, reviewed before they run, refunded if we can&apos;t run them or can&apos;t deliver every impression), and video adverts play in NotesCube&apos;s sponsored breaks, ClockIt-Na&apos;s sponsored slides and NotesDrama&apos;s unlock ads, where creators earn 60% of the ad money. Analytics → Ad share shows the ads on each of your journals, videos and series, with your estimated share where you earn one (journals and NotesDrama for now; NotesCube and ClockIt-Na don&apos;t share ad revenue with creators yet). Next: Google ads on the web and AdMob in the mobile apps.
+          gift splits are built. Advertisers can already buy banner campaigns online (pay with Paystack, reviewed before they run, refunded if we can&apos;t run them or can&apos;t deliver every impression), and video adverts play in NotesCube&apos;s sponsored breaks, ClockIt-Na&apos;s sponsored slides and NotesDrama&apos;s unlock ads, where creators earn 60% of the ad money. Analytics → Ad share shows the ads on each of your journals, videos and series, with your estimated share where you earn one (journals and NotesDrama today; NotesCube and ClockIt-Na creators earn theirs once it&apos;s switched on for those products). Next: Google ads on the web and AdMob in the mobile apps.
         </p>
         <Link
           href="/advertise"
