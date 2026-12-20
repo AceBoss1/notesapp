@@ -73,6 +73,8 @@ assert.deepEqual(cleanWords([{ word: " So ", start: 0, end: 0.2 }, { w: "<b>you<
 assert.equal(cleanWords(Array.from({ length: 600 }, (_, i) => ({ w: "a", s: i, e: i + 0.5 }))).length, MAX_WORDS);
 assert.equal(cleanWords([{ w: "late", s: 200, e: 201 }], 90).length, 0, "a word after the recording ends is dropped");
 assert.equal(cleanWords("nope").length, 0);
+assert.equal(cleanWords(Array.from({ length: 2000 }, (_, i) => ({ w: "a", s: i, e: i + 0.5 })), Infinity, 1600).length, 1600, "a longer limit for ClockIt-Na subtitles");
+assert.equal(cleanCaptions({ words: Array.from({ length: 600 }, (_, i) => ({ w: "a", s: i / 2, e: i / 2 + 0.3 })) }, "video", 600, 1600)!.words.length, 600);
 const caps = cleanCaptions({ words: said, style: "neon", place: "middle" }, "video", 10)!;
 assert.deepEqual([caps.style, caps.place, caps.of, caps.words.length], ["bold", "middle", "video", 12]);
 assert.equal(cleanCaptions({ words: [] }, "video", 10), null);
