@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDramaHref } from "./links";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import type { DramaAnalytics as Data, DramaOverviewRow } from "@/lib/drama-server";
+import AdEarningsPanel, { useAdEarnings } from "@/components/analytics/AdEarningsPanel";
 
 // NotesDrama analytics for the creator (owner, 3 Dec 2026: "both needs a comprehensive analytics"). One series: the headline numbers,
 // each day, how far viewers get episode by episode (where they drop off), each part's unlocks by ads and by paying, and the money. All
@@ -97,7 +98,7 @@ export default function DramaAnalytics({ id }: { id: string }) {
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="As NotesApp Credit" value={naira(d.earnings.creditKobo)} note="your 60% of what was paid in credit" />
           <Tile label="As Bonus Credits" value={naira(d.earnings.bonusKobo)} note="your 60% of what was paid in Bonus Credits" />
-          <Tile label="Unlock ads watched" value={n0(t.adViews)} note="60% of their ad revenue is yours, monthly" />
+          <Tile label="Unlock ads watched" value={n0(t.adViews)} note="60% of their ad revenue is yours: the amount is set in your monthly statement" />
           <Tile label="Paid unlocks" value={n0(t.paidEpisodes + t.paidParts)} note={`${n0(t.paidEpisodes)} episodes · ${n0(t.paidParts)} parts`} />
         </div>
         <div className="mt-3 rounded-2xl border border-white/10 p-4">
@@ -217,6 +218,7 @@ export function DramaAnalyticsOverview() {
   const [rows, setRows] = useState<DramaOverviewRow[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { if (user) jobsApi<{ series: DramaOverviewRow[] }>(user, "/api/drama?analytics=all").then((j) => setRows(j.series)).catch((e: Error) => setError(e.message)); }, [user]);
+  const ads = useAdEarnings("drama", 28, !!user); // unlock ads on each series and the estimated ad share (lib/ad-earnings.ts)
   if (user === undefined) return <p className="text-sm text-white/60">Loading…</p>;
   if (!user) return <p className="text-white/80"><Link href="/login?next=/drama/studio/analytics" className="text-[#d8b45a] underline">Sign in</Link> to see your analytics.</p>;
   if (error) return <p className="text-sm text-red-300">{error}</p>;
@@ -230,6 +232,7 @@ export function DramaAnalyticsOverview() {
         <Tile label="Unlocks" value={n0(sum("unlocks"))} note={`${n0(sum("adViews"))} unlock ads watched`} />
         <Tile label="Earned from unlocks" value={naira(sum("earnedKobo"))} gold />
       </section>
+      <AdEarningsPanel data={ads.data} error={ads.error} tone="dark" title="Ad share, last 28 days" />
       {!rows.length ? <p className="text-sm text-white/60">No series yet.</p> : (
         <ul className="divide-y divide-white/10 rounded-2xl border border-white/10">
           {rows.map((r) => {

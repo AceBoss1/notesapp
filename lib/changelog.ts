@@ -21,6 +21,17 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.273.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Analytics → Ad share: the ads shown on each of your journals, NotesCube and ClockIt-Na videos and NotesDrama series, with your estimated ad share where you earn one and your real monthly statements under it. Estimates say so, and say when the real amount comes: in the monthly statement, paid 30 days after it's approved." },
+      { kind: "added", text: "NotesCube: Analytics in the profile menu, and Channel analytics shows the sponsored breaks on each video. NotesCube and ClockIt-Na don't share ad revenue with creators yet, so they show the ads and no amount." },
+      { kind: "added", text: "NotesDrama: your analytics shows the unlock ads on each series with your estimated 60% share. ClockIt-Na's studio has an Analytics link." },
+      { kind: "added", text: "Admin → Content (Journals, NotesCube, ClockIt-Na, NotesDrama): ads and estimated creator share for each item, with NotesCube's gifts beside them." },
+    ],
+  },
+  {
     version: "v0.272.2",
     bump: "patch",
     date: "2026-12-20",

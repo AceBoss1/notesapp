@@ -7,6 +7,7 @@ import { auth } from "@/lib/firebase";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { getAllNotes, deleteNote, getPublishedForLog, NoteWithComputed, PublishedFor } from "@/lib/firestore-notes";
 import ProductOverview from "@/components/admin/ProductOverview";
+import AdItems from "@/components/admin/AdItems";
 import ProductSettings from "@/components/admin/ProductSettings";
 
 export default function AdminJournalsPage() {
@@ -71,6 +72,7 @@ export default function AdminJournalsPage() {
 
       {/* Admin → Content → Journals: the numbers and settings for journals (v0.236.0), then every entry below */}
       <ProductOverview user={user} product="journals" />
+      <AdItems user={user} kind="post" />
       <ProductSettings user={user} access={access}
         none="Journals have no admin switches. Who reads a premium entry is set on the entry itself, when you write or edit it."
         elsewhere={[

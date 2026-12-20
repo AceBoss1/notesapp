@@ -380,6 +380,7 @@ export default function ClockitStudio() {
       {back ? <button type="button" onClick={back} className="rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold">‹ Back</button>
         : <Link href={CLOCKIT_PATH} className="rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold" aria-label={`Close and go to ${CLOCKIT_NAME}`}>✕</Link>}
       <p className="min-w-0 flex-1 truncate font-ui text-[15px] font-extrabold">{title}</p>
+      {!back && <Link href="/profile/analytics?tab=adshare&kind=clockit" className="rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold">Analytics</Link>}
     </div>
   );
 
