@@ -7,8 +7,8 @@ import type { CallKind } from "./calls";
 // The share card of a "Book a call with me" link (lib/book-call.ts): 1200 × 630, what LinkedIn, WhatsApp, X and Facebook show when the
 // link is pasted. Laid out like the booking cards people put in LinkedIn's Featured section (Adams's sample, 19 Dec 2026), in
 // #NotesApp's own look: deep crimson with a dotted texture, the gold kicker in the serif italic, the title in white, a white
-// "Book a call" pill, and the member's own photo on the right. Drawn by app/(main)/book/[username]/opengraph-image.tsx (and
-// twitter-image.tsx). Fonts from assets/fonts (OFL); without them it still draws in the renderer's font.
+// "Book a call" pill, and the member's own photo on the right. Served at /book/<username>/card.png (app/(main)/book/[username]/card.png/route.ts),
+// which the page names as its og:image and twitter:image. Fonts from assets/fonts (OFL); without them it still draws in the renderer's font.
 
 export const BOOK_CARD_SIZE = { width: 1200, height: 630 };
 const DEEP = "#2A000D", CRIMSON = "#7A0328", BRIGHT = "#A6093D", GOLD = "#E2B659", PAPER = "#FBF6F2", MUTED = "#E9CFD7";
@@ -55,14 +55,27 @@ export async function pictureData(src: string): Promise<string | null> {
   } catch { return null; }
 }
 
-export type BookCardFace = { title: string; minutes: number; kind: CallKind; name: string; headline?: string; avatar?: string; address: string };
+export type BookCardFace = { title: string; about?: string; minutes: number; kind: CallKind; name: string; headline?: string; avatar?: string; address: string };
 
-export async function bookCard(face: BookCardFace): Promise<ImageResponse> {
-  const [loaded, photo, logo] = await Promise.all([loadFonts(), pictureData(face.avatar || ""), pictureData("/images/brand/notesapp-icon.png")]);
+// The card as PNG bytes. Drawn in full first; if that fails (a picture or font the renderer can't take), again with no pictures and the
+// renderer's own font, so a link preview always gets a card. Rendering is awaited here, so a failure is caught rather than breaking the
+// response half-way.
+export async function bookCardPng(face: BookCardFace): Promise<Buffer> {
+  try { return Buffer.from(await (await bookCard(face)).arrayBuffer()); }
+  catch (e) {
+    console.error("[book-card] full card failed", e instanceof Error ? e.message : e);
+    return Buffer.from(await (await bookCard(face, true)).arrayBuffer());
+  }
+}
+
+export async function bookCard(face: BookCardFace, plain = false): Promise<ImageResponse> {
+  const [loaded, photo, logo] = plain ? [[] as Font[], null, null] : await Promise.all([loadFonts(), pictureData(face.avatar || ""), pictureData("/images/brand/notesapp-icon.png")]);
   const has = (n: string) => loaded.some((x) => x.name === n);
   const serif = has("Newsreader") ? "Newsreader" : "serif", sans = has("Inter") ? "Inter" : "sans-serif";
   const title = face.title.length > 70 ? `${face.title.slice(0, 69)}…` : face.title;
   const big = title.length > 52 ? 52 : title.length > 34 ? 62 : 76;
+  // The line the member wrote about it, as on their page (shortened to fit two lines).
+  const about = (face.about || "").length > 110 ? `${(face.about || "").slice(0, 109)}…` : face.about || "";
   const initials = face.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "NA";
   // The dotted texture, as in the sample: a grid of small dots on the left and right edges.
   const dots = (left: number, top: number, cols: number, rows: number) => Array.from({ length: cols * rows }, (_, i) => (
@@ -81,7 +94,8 @@ export async function bookCard(face: BookCardFace): Promise<ImageResponse> {
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", fontFamily: serif, fontStyle: "italic", fontSize: 44, color: GOLD, lineHeight: 1.1 }}>{cardKicker(face.minutes, face.kind)}</div>
             <div style={{ display: "flex", fontSize: big, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.5, color: PAPER, marginTop: 14, maxWidth: 660 }}>{title}</div>
-            <div style={{ display: "flex", marginTop: 34 }}>
+            {about ? <div style={{ display: "flex", fontSize: 24, lineHeight: 1.3, color: MUTED, marginTop: 14, maxWidth: 640 }}>{about}</div> : null}
+            <div style={{ display: "flex", marginTop: about ? 24 : 34 }}>
               <div style={{ display: "flex", alignItems: "center", background: PAPER, color: DEEP, fontSize: 30, fontWeight: 700, borderRadius: 999, padding: "14px 40px" }}>Book a call</div>
             </div>
           </div>
