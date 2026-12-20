@@ -140,13 +140,14 @@ export default function BookCallClient({ link, host }: { link: PublicLink; host:
   const pill = (on: boolean) => `rounded-full border px-3.5 py-2 font-ui text-sm transition-colors ${on ? "border-crimson bg-crimson text-paper" : "border-rule bg-card text-ink hover:border-crimson"}`;
 
   return (
-    <div className="grid gap-6">
-      <div className="card p-5">
+    // min-w-0 all the way down: the row of days scrolls sideways inside its card, so the page itself never gets wider than the phone.
+    <div className="flex w-full min-w-0 flex-col gap-6">
+      <div id="times" className="card min-w-0 scroll-mt-20 overflow-hidden p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-ui text-lg font-bold text-ink">Pick a day</h2>
           <p className="text-xs text-slate">{link.minutes} minutes · {kindWords(link.kind)} on #NotesApp</p>
         </div>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="-mx-1 mt-3 flex w-full min-w-0 max-w-full gap-2 overflow-x-auto px-1 pb-1">
           {link.dates.map((d) => (
             <button key={d} type="button" onClick={() => { setDate(d); setSlot(""); }} className={`shrink-0 ${pill(d === date)}`}>{dayLabel(d)}</button>
           ))}
@@ -160,7 +161,7 @@ export default function BookCallClient({ link, host }: { link: PublicLink; host:
       </div>
 
       {slot && (
-        <div className="card p-5">
+        <div className="card min-w-0 p-5">
           <h2 className="font-ui text-lg font-bold text-ink">{fullWhen(slot, link.minutes)}</h2>
           <p className="mt-1 text-sm text-slate">{kindWords(link.kind)} with {link.displayName}: {link.title}</p>
           <label className="mt-4 block">
@@ -200,7 +201,7 @@ export default function BookCallClient({ link, host }: { link: PublicLink; host:
           {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
         </div>
       )}
-      <p className="text-center text-xs text-slate">Free to book on <a href={`https://${host}`} className="text-crimson">#NotesApp</a>. Want your own booking link? <Link href="/profile/book-a-call" className="text-crimson underline">Make one</Link>.</p>
+      <p className="text-left text-xs text-slate">Free to book on <a href={`https://${host}`} className="text-crimson">#NotesApp</a>. Want your own booking link? <Link href="/profile/book-a-call" className="text-crimson underline">Make one</Link>.</p>
     </div>
   );
 }

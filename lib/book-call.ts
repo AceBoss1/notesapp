@@ -2,7 +2,7 @@
 // notesapp theme … book me for a short call"). A member sets up one link: its title and a line about it, how long a call is, voice or
 // video, and the weekly times they take calls (Lagos time). Anyone with the link sees their open times at /book/<username>; the
 // preview on LinkedIn, WhatsApp, X and Facebook is a card in #NotesApp's colours with their photo, name and the title they wrote
-// (app/(main)/book/[username]/opengraph-image.tsx).
+// (app/(main)/book/[username]/card.png/route.ts).
 //
 // A booking is a scheduled call in Messages (lib/scheduled-calls.ts) from the visitor to the member, with `booked` on the card: the
 // member is down as going (they published the times), can still decline, and the visitor (the organiser) can cancel. Reminders, Add to
