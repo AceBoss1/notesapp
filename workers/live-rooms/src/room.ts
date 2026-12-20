@@ -249,7 +249,7 @@ export class LiveRoom {
         if (!r.ok) { ws.serializeAttachment({ ...a, chat: r.bucket }); this.send(ws, { t: "err", msg: "You're sending fast: wait a moment.", nonce }); return; }
         ws.serializeAttachment({ ...a, chat: r.bucket, last: now });
         // Typed on NotesCube (lib/live-destinations.ts): kept as a mark; our server drops it where the live isn't on NotesCube.
-        const item: LiveChat = { id: liveChatId(now, this.rand()), from: a.u, name: a.n, avatar: a.a, text, at: new Date(now).toISOString(), ...(msg.src === "cube" ? { src: "cube" as const } : {}) };
+        const item: LiveChat = { id: liveChatId(now, this.rand()), from: a.u, name: a.n, avatar: a.a, text, at: new Date(now).toISOString(), ...(msg.src === "cube" || msg.src === "clockit" ? { src: msg.src } : {}) };
         this.broadcast({ t: "chat", m: item });
         await this.remember(item);
         await this.state.storage.put(`p:${item.id}`, item);

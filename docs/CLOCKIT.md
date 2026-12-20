@@ -47,6 +47,11 @@ advert (uploaded on Admin → Content → NotesCube with the ClockIt-Na spot tic
 `CLOCKIT_PICTURE_SEC` (6) seconds, and either can be swiped past. Never first, never after the last video loaded, never in one creator's
 own videos. Impressions and clicks go to `/api/ads/track` like every advert; Admin → Ads can switch the spot off.
 
+## Lives and highlights (Adams, 19 Dec 2026)
+
+Every live goes out to ClockIt-Na unless its host unticks it in the setup's "Where it goes out", and a recorded one leaves a 45-second
+highlight here that ends with "Watch the full live on NotesCube". How it works: `docs/CUBE_LIVE.md` → ClockIt-Na.
+
 ## Making (`/clockit/create`, `components/clockit/ClockitStudio.tsx`)
 
 - **Record:** camera (front or back) and microphone (kept separately, so flipping keeps the sound; Mic off mutes it) drawn onto a

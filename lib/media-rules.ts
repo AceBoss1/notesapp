@@ -71,6 +71,8 @@ export type MediaPostDoc = {
   commentsCount: number; reactions: Record<string, number>; reactionsCount: number; giftsTotal: number; giftsCount: number;
   // Remix (owner, 12 Nov 2026): a post made from another one (its sound, credited and linked), and how many remixes a post has.
   remixOf?: { id: string; ownerUid: string; ownerUsername: string }; remixCount?: number;
+  // A live's highlight (lib/live-highlights-server.ts): a clip of the replay on NotesCube, which it links to at its end.
+  fullLive?: { cubeVideoId: string; roomId: string };
   // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
   // checked by the creator before posting. Drawn by the player, so viewers can turn them off and the creator can take them off.
   captions?: Captions;
@@ -92,6 +94,8 @@ export type MediaPostView = {
   remixOf?: { id: string; username: string }; remixCount: number; remixable: boolean;
   // A video's download: "ready" for everyone who may download; the creator also sees "preparing" and "failed" (with why).
   videoDownload?: VideoDownloadView; videoDownloadWhy?: string;
+  // A live's highlight: where the full live is (its NotesCube page).
+  fullLive?: { href: string };
   captions?: Captions; // a video's subtitles (MediaPostDoc.captions)
 };
 

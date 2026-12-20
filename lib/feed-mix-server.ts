@@ -96,7 +96,7 @@ async function media(db: Firestore, kind: "video" | "pictures", b: string | null
     if (kind === "video" ? !p.video : !pictures.length) continue;
     const base = { at: p.createdAt, text: "", ownerUsername: p.ownerUsername, ownerName: o.name, ownerAvatar: o.avatar, ownerIsOrg: o.isOrg, topics: hashtagTopics(p.caption), views: Number(p.viewCount ?? 0) };
     items.push(kind === "video"
-      ? { ...base, id: `clockit:${id}`, kind: "clockit", title: p.caption, cover: streamPoster(p.video!.streamUid), href: clockitHref({ start: id }), meta: minutes(p.video!.durationSec) }
+      ? { ...base, ...(p.fullLive ? { text: "A live's highlight. The full live is on NotesCube." } : {}), id: `clockit:${id}`, kind: "clockit", title: p.caption, cover: streamPoster(p.video!.streamUid), href: clockitHref({ start: id }), meta: minutes(p.video!.durationSec) }
       : { ...base, id: `pictures:${id}`, kind: "pictures", title: p.caption, cover: r2PublicUrl(pictures[0].key), href: `/u/${p.ownerUsername}/media`, meta: pictures.length > 1 ? `${pictures.length} pictures` : "" });
   }
   return { items, full: r.full, oldest: r.oldest };
