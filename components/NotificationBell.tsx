@@ -51,6 +51,7 @@ const ICON: Record<NotificationType, string> = {
   devices: "📱",
   hotel: "🏨",
   referral: "📈",
+  challenge: "🏆",
   nana: "✨",
   reminder: "🔔",
   course: "🎓",

@@ -4,8 +4,8 @@ import { CHALLENGE_PROMO } from "@/lib/challenge-promo";
 
 // The #1MillionNairaNotesAppChallenge announcement, in crimson: the words and numbers on the left, the campaign artwork and Nana on the
 // right, with a giant faded ₦10m behind. Used as the home-page hero ("hero") and as the left half of the app welcome screen ("panel").
-// `base` is put in front of the links (the app address links to the main site).
-export default function ChallengePanel({ variant = "hero", base = "", children, footer }: { variant?: "hero" | "panel"; base?: string; children?: React.ReactNode; footer?: React.ReactNode }) {
+// `base` is put in front of the links (the app address links to the main site). `live`: an admin has opened the challenge.
+export default function ChallengePanel({ variant = "hero", base = "", children, footer, live = false }: { variant?: "hero" | "panel"; base?: string; children?: React.ReactNode; footer?: React.ReactNode; live?: boolean }) {
   const href = `${base}${CHALLENGE_PROMO.href}`;
   const panel = variant === "panel";
   return (
@@ -14,11 +14,11 @@ export default function ChallengePanel({ variant = "hero", base = "", children, 
       {children}
       <div className={`relative mx-auto grid w-full max-w-7xl gap-8 px-4 sm:px-6 lg:px-8 ${panel ? "my-auto py-6 lg:gap-2" : "py-14 lg:grid-cols-[1.05fr,0.95fr] lg:items-center lg:py-16"}`}>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-eyebrow text-paper/70"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-pink-400" aria-hidden="true" />Coming soon · For influencers</p>
+          <p className="font-mono text-[11px] uppercase tracking-eyebrow text-paper/70"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-pink-400" aria-hidden="true" />{live ? "Now on" : "Coming soon"} · For influencers</p>
           <h2 className={`mt-3 font-display leading-[1.05] text-paper ${panel ? "text-4xl lg:text-5xl" : "text-4xl sm:text-5xl lg:text-6xl"}`}>#1MillionNaira<br />NotesApp<br />Challenge</h2>
           <p className={`max-w-lg text-paper/85 ${panel ? "mt-3 text-sm" : "mt-5"}`}>Reach 100k views and 10k followers to unlock LIVE video, then bring 2,000 registered members into one live to open a ₦1,000,000 giveaway for you and your followers.</p>
           <div className={`${panel ? "mt-4" : "mt-6"} flex flex-wrap gap-3`}>
-            <a href={href} className="rounded-full bg-paper px-6 py-3 font-ui text-sm font-bold text-crimson-deep hover:opacity-90">Read about the Challenge</a>
+            <a href={href} className="rounded-full bg-paper px-6 py-3 font-ui text-sm font-bold text-crimson-deep hover:opacity-90">{live ? "Enter the Challenge" : "Read about the Challenge"}</a>
             {panel ? null : <Link href="/signup" className="rounded-full border border-paper/40 px-6 py-3 font-ui text-sm font-bold text-paper hover:bg-paper/10">Create your free account</Link>}
           </div>
           <dl className={`${panel ? "mt-5" : "mt-8"} grid max-w-md grid-cols-3 gap-4`}>

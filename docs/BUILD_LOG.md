@@ -2127,6 +2127,8 @@ Challenge dashboard (decided): an influencer's public followers list stays exact
 
 Still open: VAT and tax treatment of the prizes (see the VAT and tax entry in the compliance register; waiting for the accountant). Nothing in the challenge is built yet; it all depends on live video.
 
+**Built in v0.275.0 (20 Dec 2026), switched off until a super admin opens it:** see `docs/CHALLENGE.md` for how each rule is built, what isn't checked yet and the open decisions.
+
 ## Scaffold: Moments and direct messages (built, switched off)
 
 Moments are short-lived pictures, videos or text that sit on top of a member's profile picture (like WhatsApp Status). Replies go to a direct-message inbox, so both were built together. Nothing shows until you switch them on.
@@ -3720,7 +3722,7 @@ part, `maxDuration` 120); the last part reads every kept line back (no new calls
 a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
 read-back, kept track for the next viewer, lines when Stream refuses).
 
-## NotesCube: the player's own CC button (v0.274.1, 20 Dec 2026)
+## NotesCube: the player's own CC button (v0.275.1, 20 Dec 2026)
 
 Adams: "CC seems to have been totally removed", with the watch page saying "Captions in Igbo are on in the player (CC to change)" and no CC
 in sight. No change of ours removed it: NotesCube's CC was Stream's own button in its player's control bar, which hides while a video

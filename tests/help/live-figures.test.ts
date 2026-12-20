@@ -194,6 +194,7 @@ const db = {
     { text: "₦45,000", why: "an example of what a seller says to Nana (\"Sold 3 bags of rice ₦45,000…\"), not a price" },
     { text: "₦250,000 in", why: "the influencer challenge's prize split, fixed and not live yet" },
     { text: "a ₦1,000,000 giveaway", why: "the influencer challenge's prize, fixed and not live yet (it happens to equal the largest animated gift)" },
+    { text: "(₦5,000 to ₦25,000 each)", why: "the influencer challenge's follower share limits, the decided figures (Admin → Growth → Challenge defaults)" },
     { text: "and ₦500,000 cash", why: "the influencer challenge's prize split, fixed (it happens to equal an animated gift's price)" },
   ];
   const src = readFileSync(join(ROOT, "lib/kb-articles.ts"), "utf8");
