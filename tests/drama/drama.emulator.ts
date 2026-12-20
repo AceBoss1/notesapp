@@ -65,6 +65,8 @@ async function main() {
   const counted = Number(views[0].views);
   assert.equal(counted, 2, "two finished unlock ads, the repeat not counted");
   assert.equal(views[0].bySeries.s1, 2);
+  const item = (await db.doc("adItemStats/drama_s1").get()).data()!; // the series' own count, for Ad share in analytics (lib/ad-earnings.ts)
+  assert.equal(item.kind, "drama"); assert.equal(item.ownerUid, "u_cre"); assert.equal(item.impressions, 2); assert.equal(item.days["20261202"].impressions, 2);
   const r = await computeDramaAdShares(db, "2026-12", 50, now.toISOString()); // ₦0.50 a view
   assert.equal(r.statements, 1);
   const st = (await db.doc("adShareStatements/2026-12_u_cre_drama").get()).data()!;
