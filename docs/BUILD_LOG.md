@@ -3721,3 +3721,15 @@ part, `maxDuration` 120); the last part reads every kept line back (no new calls
 `CubeTranslate` shows "part n of m" and Try again from the part that failed. `BATCH_CHARS` 6,000 → 3,000 and up to 8 calls at once, so
 a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
 read-back, kept track for the next viewer, lines when Stream refuses).
+
+## NotesCube: the player's own CC button (v0.275.1, 20 Dec 2026)
+
+Adams: "CC seems to have been totally removed", with the watch page saying "Captions in Igbo are on in the player (CC to change)" and no CC
+in sight. No change of ours removed it: NotesCube's CC was Stream's own button in its player's control bar, which hides while a video
+plays and on some phones doesn't show at all, and the page had nothing of its own. `CubePlayer` now draws a CC button in the player's top
+corner (`CaptionsButton`): it shows the language on ("CC · IG"), and its menu lists Off and the video's ready caption tracks from
+`GET /api/cube/videos/[id]/captions` (`cubeCaptionTracks` in `lib/cube/translate-server.ts`: English first, then the eight Translate with Nana
+languages, then any other; asked only when the menu is first opened; 60 per 10 minutes per address). A pick reloads Stream's player with
+`defaultTextTrack` (or none for Off) from where the video was, playing if it was. A new translation opens the player on its language
+again. Test: `cube.emulator.ts` (order, ready only, Stream down or not set up gives none, a video the viewer can't see is 404).
+

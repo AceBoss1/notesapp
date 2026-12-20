@@ -20,6 +20,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.275.1",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "fixed", text: "NotesCube: the player has its own CC button in the top corner that always shows. Tap it to turn captions off or pick English or any language Nana has translated the video into, and the video carries on from where it was. The CC button in the player's own controls hid while a video played and didn't show on some phones." },
+    ],
+  },
+  {
     version: "v0.275.0",
     bump: "minor",
     date: "2026-12-20",
