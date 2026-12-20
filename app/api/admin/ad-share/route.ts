@@ -5,6 +5,8 @@ import { adShareFor } from "@/lib/tiers";
 import { computeSoundRoyalties } from "@/lib/sounds-server";
 import { computeDramaAdShares, dramaAdInviterEarning } from "@/lib/drama-server";
 import { ensurePricing } from "@/lib/pricing-server";
+import { computeItemAdShares, getAdShareSettings, saveAdShareSettings } from "@/lib/ad-earnings-server";
+import { effectiveShare } from "@/lib/ad-earnings";
 import { AD_SHARE_HOLD_DAYS, AD_SHARE_MIN_KOBO, AdRevenueEntry, AdShareStatement, adFlags, isMonth } from "@/lib/ad-share";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +33,8 @@ export async function GET(req: NextRequest) {
     const totalImpressions = stats.docs.reduce((n, d) => n + (Number(d.data().impressions) || 0), 0);
     const revenueKobo = entries.reduce((n, e) => n + e.amountKobo, 0);
     const statements = st.docs.map((d) => d.data() as AdShareStatement).sort((a, b) => b.shareKobo - a.shareKobo);
-    return NextResponse.json({ entries, totalImpressions, revenueKobo, rpmKobo: totalImpressions ? revenueKobo / totalImpressions : 0, statements });
+    const shares = await getAdShareSettings(db, 0);
+    return NextResponse.json({ entries, totalImpressions, revenueKobo, rpmKobo: totalImpressions ? revenueKobo / totalImpressions : 0, statements, shares });
   } catch (err) {
     const f = friendlyMessage(err, "Couldn't load ad share");
     return NextResponse.json({ error: f.message }, { status: f.status });
@@ -45,6 +48,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
     const now = new Date().toISOString();
+
+    // ------------------------------------------------- creator shares by product
+    // NotesCube, ClockIt-Na and NotesDrama (Adams, 20 Dec 2026), in percent; empty = not set. They count from the next statements computed.
+    if (body.action === "save_shares") {
+      try {
+        return NextResponse.json({ ok: true, shares: await saveAdShareSettings(db, body.shares, adminUid) });
+      } catch (e) {
+        return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+      }
+    }
 
     // ------------------------------------------------------ revenue entries
     if (body.action === "add_revenue") {
@@ -84,8 +97,12 @@ export async function POST(req: NextRequest) {
       const sounds = await computeSoundRoyalties(db, month, revenueKobo, now);
       if (totalImpressions <= 0) return NextResponse.json({ error: `No ad impressions were counted in that month.${sounds.statements ? ` ${sounds.statements} song royalty statement(s) were made.` : ""}` }, { status: 409 });
       const rpmKobo = revenueKobo / totalImpressions;
-      // NotesDrama creators: DRAMA_AD_SHARE of their series' finished unlock ads at this month's revenue per view.
-      const drama = await computeDramaAdShares(db, month, rpmKobo, now);
+      // NotesDrama creators: their share (Admin → Ad share, 60% unless changed) of their series' finished unlock ads at this month's revenue per
+      // view; NotesCube and ClockIt-Na creators: their product's share of the ads on their videos, once one is set.
+      const shares = await getAdShareSettings(db, 0);
+      const drama = await computeDramaAdShares(db, month, rpmKobo, now, effectiveShare("drama", shares) ?? 0);
+      const cube = await computeItemAdShares(db, "cube", month, rpmKobo, shares.cube, now);
+      const clockit = await computeItemAdShares(db, "clockit", month, rpmKobo, shares.clockit, now);
 
       const byPub = new Map<string, { impressions: number; clicks: number; days: Set<string> }>();
       for (const d of pubStats.docs) {
@@ -119,7 +136,7 @@ export async function POST(req: NextRequest) {
         await ref.set(statement);
         created++;
       }
-      return NextResponse.json({ ok: true, statements: created, rpmKobo, sounds, drama });
+      return NextResponse.json({ ok: true, statements: created, rpmKobo, sounds, drama, cube, clockit });
     }
 
     // ------------------------------------------------------------- decisions

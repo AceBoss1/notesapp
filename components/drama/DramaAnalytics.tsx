@@ -98,7 +98,7 @@ export default function DramaAnalytics({ id }: { id: string }) {
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label="As NotesApp Credit" value={naira(d.earnings.creditKobo)} note="your 60% of what was paid in credit" />
           <Tile label="As Bonus Credits" value={naira(d.earnings.bonusKobo)} note="your 60% of what was paid in Bonus Credits" />
-          <Tile label="Unlock ads watched" value={n0(t.adViews)} note="60% of their ad revenue is yours: the amount is set in your monthly statement" />
+          <Tile label="Unlock ads watched" value={n0(t.adViews)} note="your share of their ad revenue comes in your monthly statement" />
           <Tile label="Paid unlocks" value={n0(t.paidEpisodes + t.paidParts)} note={`${n0(t.paidEpisodes)} episodes · ${n0(t.paidParts)} parts`} />
         </div>
         <div className="mt-3 rounded-2xl border border-white/10 p-4">
