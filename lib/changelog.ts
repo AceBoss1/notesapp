@@ -11,11 +11,29 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.276.0",
+    version: "v0.277.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.276.1",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "fixed", text: "Book a call link: the share card now shows your profile photo instead of your initials. Links shared before this fix pick up the photo the next time they're shared, or straight away after a refresh in LinkedIn's Post Inspector." },
+    ],
+  },
+  {
+    version: "v0.276.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "For our team: set the creators' ad share for NotesCube, ClockIt-Na and NotesDrama on Admin → Ad share, or on each product's page under Admin → Content. Leave it empty for no share." },
+      { kind: "added", text: "NotesCube and ClockIt-Na creators earn their ad share in the monthly statements once a share is set, and their Ad share analytics shows the estimate then." },
+      { kind: "changed", text: "NotesDrama's share of unlock ads (60%) can now be changed from Admin → Ad share." },
     ],
   },
   {

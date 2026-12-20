@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import Link from "@/components/IntentLink";
 import { monthLabel } from "@/lib/ad-share";
-import { AD_ITEM_FROM, AD_ITEM_PRODUCT, type AdItemKind } from "@/lib/ad-earnings";
+import { AD_ITEM_FROM, AD_ITEM_PRODUCT, AD_SHARE_MAX, effectiveShare, type AdItemKind } from "@/lib/ad-earnings";
 import type { AdminAdItems } from "@/lib/ad-earnings-server";
 
 // Admin → Content → Journals, NotesCube, ClockIt-Na and NotesDrama: what each item makes from adverts (Adams, 19 Dec 2026: "on admin
@@ -20,6 +20,7 @@ export default function AdItems({ user, kind }: { user: User; kind: AdItemKind }
   const [days, setDays] = useState(28);
   const [d, setD] = useState<AdminAdItems | null>(null);
   const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     setD(null); setError("");
@@ -30,8 +31,8 @@ export default function AdItems({ user, kind }: { user: User; kind: AdItemKind }
       if (live) setD(j as AdminAdItems);
     })().catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load ads by item"));
     return () => { live = false; };
-  }, [user, kind, days]);
-  const noShare = kind === "cube" || kind === "clockit";
+  }, [user, kind, days, tick]);
+  const noShare = kind !== "post" && kind !== "drama" && !(d && effectiveShare(kind, d.shares));
   const cube = kind === "cube";
   return (
     <section className="mt-10" aria-labelledby="ad-items" data-admin-ad-items={kind}>
@@ -43,9 +44,11 @@ export default function AdItems({ user, kind }: { user: User; kind: AdItemKind }
       </div>
       <p className="mt-1 text-sm text-slate">
         {p.ads[0].toUpperCase() + p.ads.slice(1)} on each {p.one}, counted from {new Date(`${AD_ITEM_FROM}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.{" "}
-        {noShare ? `${p.name} has no creator ad share yet, so there's no amount to estimate.` : d?.rpm ? `Estimated shares use ${monthLabel(d.rpm.month)}'s revenue per ad; the real amounts are the monthly statements on ` : "Estimates start once a month's ad revenue has been worked out on "}
+        {noShare ? `${p.name} has no creator ad share set, so there's no amount to estimate.` : d?.rpm ? `Estimated shares use ${monthLabel(d.rpm.month)}'s revenue per ad; the real amounts are the monthly statements on ` : "Estimates start once a month's ad revenue has been worked out on "}
         {!noShare && <Link href="/admin/ad-share" className="text-crimson underline">Admin → Ad share</Link>}{!noShare && "."}
       </p>
+      {d && kind !== "post" && <ShareSetting user={user} kind={kind} current={effectiveShare(kind, d.shares)} onSaved={() => setTick((t) => t + 1)} />}
+      {kind === "post" && <p className="mt-2 text-xs text-slate">Journals earn their publisher&apos;s plan share, set in <Link href="/admin/pricing" className="text-crimson underline">Admin → Pricing</Link>.</p>}
       {error && <p className="mt-3 text-sm text-crimson" role="alert">{error}</p>}
       {!d ? (!error && <p className="mt-4 text-sm text-slate">Counting…</p>) : (
         <>
@@ -79,6 +82,36 @@ export default function AdItems({ user, kind }: { user: User; kind: AdItemKind }
         </>
       )}
     </section>
+  );
+}
+
+// The product's creator ad share (Adams, 20 Dec 2026: "There's no place in admin dashboard to set ad shares for ClockIt-Na, drama and cube"),
+// saved through /api/admin/ad-items (this page's staff and Finance; Finance also sets all three on Admin → Ad share). Empty: no share.
+function ShareSetting({ user, kind, current, onSaved }: { user: User; kind: "cube" | "clockit" | "drama"; current: number | null; onSaved: () => void }) {
+  const [v, setV] = useState(current === null ? "" : String(Math.round(current * 1000) / 10));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function save() {
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch("/api/admin/ad-items", { method: "POST", headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" }, body: JSON.stringify({ kind, percent: v }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Couldn't save the share");
+      setMsg("Saved. It counts from the next statements computed.");
+      onSaved();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't save the share"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="card mt-3 flex flex-wrap items-end gap-3 p-4" data-ad-share-setting={kind}>
+      <label className="text-xs text-slate">Creators&apos; ad share (% of the ad revenue on their {AD_ITEM_PRODUCT[kind].many})
+        <input type="number" min={0} max={AD_SHARE_MAX * 100} step={0.5} inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder={kind === "drama" ? "60 (default)" : "Not set"}
+          className="mt-1 block w-40 border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson" />
+      </label>
+      <button type="button" onClick={save} disabled={busy} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-50">{busy ? "Saving…" : "Save share"}</button>
+      <p className="basis-full text-xs text-slate">Now: {current === null ? "not set, so creators see their ads and no amount" : `${Math.round(current * 1000) / 10}%`}. Empty means no share. Paid through the monthly statements on <Link href="/admin/ad-share" className="text-crimson underline">Admin → Ad share</Link>.</p>
+      {msg && <p className="basis-full text-xs text-ink" role="status">{msg}</p>}
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
 import { api } from "@/lib/moments-client";
 import { WEEKDAYS, formatSlot } from "@/lib/booking-time";
-import { BOOK_ABOUT_MAX, BOOK_AHEAD_DAYS, BOOK_MINUTES, BOOK_NOTICE_HOURS, BOOK_TITLE_MAX, bookUrl, shareLinks, weekSummary, type BookingLink } from "@/lib/book-call";
+import { BOOK_ABOUT_MAX, CARD_REV, BOOK_AHEAD_DAYS, BOOK_MINUTES, BOOK_NOTICE_HOURS, BOOK_TITLE_MAX, bookUrl, shareLinks, weekSummary, type BookingLink } from "@/lib/book-call";
 import { SITE_URL } from "@/lib/host";
 
 // My account → Book a call link (lib/book-call.ts): switch it on, write the title and the line people see on LinkedIn, the length,
@@ -84,7 +84,7 @@ export default function BookingLinkSettings() {
         <div className="card overflow-hidden p-0">
           <p className="px-5 pt-4 font-ui text-sm font-semibold text-ink">How it looks when shared</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/book/${link.username}/card.png?v=${saved.updatedAt.replace(/[^0-9]/g, "").slice(0, 14)}`} alt="The preview LinkedIn, WhatsApp and X show" className="mt-3 w-full" />
+          <img src={`/book/${link.username}/card.png?v=${CARD_REV}.${saved.updatedAt.replace(/[^0-9]/g, "").slice(0, 14)}`} alt="The preview LinkedIn, WhatsApp and X show" className="mt-3 w-full" />
           <div className="bg-paper px-5 py-3">
             <p className="font-ui text-sm font-bold text-ink">{saved.title}</p>
             {saved.about && <p className="text-xs text-slate">{saved.about}</p>}
