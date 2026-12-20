@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.273.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "changed", text: "The roadmap is up to date: NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the Book a call link and the newest in Messages, each with what comes next." },
+      { kind: "changed", text: "The roadmap's Just shipped list comes straight from this changelog, so the newest releases show there the day they come out, and the page says when the rest was last reviewed." },
+    ],
+  },
+  {
     version: "v0.271.1",
     bump: "patch",
     date: "2026-12-19",
