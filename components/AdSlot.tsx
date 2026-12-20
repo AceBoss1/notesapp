@@ -34,6 +34,7 @@ export default function AdSlot({
   placement,
   publisher,
   publisherUid,
+  item,
   rotateMs,
   offset = 0,
   stacked = false,
@@ -42,6 +43,7 @@ export default function AdSlot({
   placement: AdPlacement;
   publisher?: { accountTier?: string; adsOptIn?: boolean } | null; // pass on publisher-scoped slots
   publisherUid?: string; // whose page it is (for ad-share attribution)
+  item?: { kind: "post"; id: string }; // the journal it's at the end of, counted for that journal (lib/ad-earnings.ts)
   rotateMs?: number; // overrides the Admin → Ads setting
   stacked?: boolean; // picture above the words at every width (a narrow side column)
   offset?: number; // a second slot of the same spot on a page starts on a different advert
@@ -84,7 +86,7 @@ export default function AdSlot({
   }, [ads, stay, seen]);
 
   function track(event: "impression" | "click", adId: string) {
-    const body = JSON.stringify({ adId, event, placement, publisherUid });
+    const body = JSON.stringify({ adId, event, placement, publisherUid, ...(item ? { item } : {}) });
     try {
       if (navigator.sendBeacon) navigator.sendBeacon("/api/ads/track", new Blob([body], { type: "application/json" }));
       else fetch("/api/ads/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});

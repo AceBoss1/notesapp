@@ -1,3 +1,4 @@
+import { countDramaAd } from "./ad-earnings-server";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { setting } from "@/lib/config";
@@ -855,6 +856,7 @@ export async function watchedAd(db: Firestore, uid: string | null, id: string, e
     if (r.unlocks === u) return; // the episode was already open: nothing watched to count
     const day = lagosDay(now);
     t.set(db.doc(`dramaAdViews/${day}_${s.ownerUid}`), { ownerUid: s.ownerUid, day, month: day.slice(0, 7), views: FieldValue.increment(1), bySeries: { [id]: FieldValue.increment(1) } }, { merge: true });
+    countDramaAd(t, db, id, s.ownerUid, day); // the series' own count, for the creator's Ad share and Admin → Content → NotesDrama
     t.set(statsRef(db, id), statsPatch(now, { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) }, { [e]: { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) } }), { merge: true });
   });
   return watchSeries(db, id, uid, now, uid ? null : guest);

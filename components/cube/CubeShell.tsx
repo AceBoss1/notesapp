@@ -285,6 +285,7 @@ function MemberButton({ user, profile, channelHref }: { user: ReturnType<typeof 
           <Link role="menuitem" href="/cube/you" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="library" size={20} /> You</Link>
           <Link role="menuitem" href={channelHref} onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="channel" size={20} /> Your channel</Link>
           <Link role="menuitem" href="/cube/studio" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="studio" size={20} /> NotesCube Studio</Link>
+          <Link role="menuitem" href="/cube/studio/analytics" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="chart" size={20} /> Analytics</Link>
           <Link role="menuitem" href="/cube/library?list=history" onClick={() => setOpen(false)} className="cube-menuitem"><CubeIcon name="history" size={20} /> History</Link>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setAccounts(true); }} className="cube-menuitem w-full text-left"><CubeIcon name="switch" size={20} /> Switch account</button>
           {incognito.allowed && (

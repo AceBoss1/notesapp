@@ -12,6 +12,8 @@ import { isKidUid } from "@/lib/kids";
 import { MOMENTS_LIVE, MOMENT_DEFAULT_HOURS, MOMENT_HOURS, MOMENT_TEXT_MAX, type MomentHours } from "@/lib/moments-rules";
 import { journalDraftFromCard, shareHref, signInHref, type ShareCard, type ShareRef } from "@/lib/share-targets";
 import ShareLinkCard from "./ShareLinkCard";
+import ShareToChats from "./ShareToChats";
+import { refreshMoments } from "@/lib/moment-owners-client";
 
 // "Share to Moments" and "Share to Journals" (lib/share-targets.ts), for every share menu and row on #NotesApp. Signed-in members only:
 // a visitor gets a sign-in prompt that brings them back to finish. On a member's own domain both go to /share on #NotesApp.
@@ -109,7 +111,7 @@ export function MomentShareSheet({ shareRef, onClose, inline = false }: { shareR
   useEffect(() => { fetchShareCard(shareRef).then(setCard).catch((e) => { setCard(null); setErr(e.message); }); }, [shareRef.kind, shareRef.id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function post() {
     setBusy(true); setErr("");
-    try { await api("/api/moments", { body: { share: shareRef, text, hours } }); setDone(true); }
+    try { await api("/api/moments", { body: { share: shareRef, text, hours } }); setDone(true); refreshMoments(); }
     catch (e) { setErr(e instanceof Error ? e.message : "Couldn't share the moment."); }
     finally { setBusy(false); }
   }
@@ -152,20 +154,39 @@ export function MomentShareSheet({ shareRef, onClose, inline = false }: { shareR
   return <Layer><div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Share to Moments" onClick={onClose}>{panel}</div></Layer>;
 }
 
-// A share sheet for places that had only "share to another app / copy link": the two #NotesApp choices first, then those. It sits
-// above every full-screen player (NotesDrama z-100, ClockIt-Na z-90, comment sheets z-120, calls and audio rooms z-130): at z-90 it
-// opened behind the NotesDrama player, so Share looked like it did nothing (Adams, 15 Dec 2026). Its own sheets sit above it.
+// The #NotesApp share sheet, for every Share button on the site (Adams, 19 Dec 2026: "This share should first list NotesApp contacts you're
+// in chats with before any other app. Also should have share to journal and share to moments before share to external apps"). In order:
+// the people you have chats with (one tap sends the link into that chat), then Share to Moments and Share to Journals, then the ways out
+// of #NotesApp (the phone's own share sheet, Copy link, a QR code). It sits above every full-screen player (NotesDrama z-100, ClockIt-Na
+// z-90, comment sheets z-120, calls and audio rooms z-130): at z-90 it opened behind the NotesDrama player, so Share looked like it did
+// nothing (Adams, 15 Dec 2026). Its own sheets sit above it.
 export function ShareMenu({ shareRef, url, title, onClose, onShared }: { shareRef: ShareRef | null; url: string; title: string; onClose: () => void; onShared?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const row = "flex w-full items-center gap-2 border-b border-rule px-4 py-3 text-left font-ui text-sm hover:bg-paper";
+  async function showQr() {
+    if (qr) { setQr(null); return; }
+    try { const { toDataURL } = await import("qrcode"); setQr(await toDataURL(url, { margin: 1, width: 240, color: { dark: "#1a1210", light: "#ffffff" } })); }
+    catch { setQr(null); }
+  }
   return (
     <Layer><div className="fixed inset-0 z-[145] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share" data-share-menu="" onClick={onClose}>
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-card text-ink shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card text-ink shadow-xl" onClick={(e) => e.stopPropagation()}>
         <p className="flex items-center justify-between border-b border-rule px-4 py-3"><span className="truncate font-ui text-sm font-bold">Share “{title}”</span><button type="button" onClick={onClose} aria-label="Close" className="pl-3 text-xl leading-none text-slate">×</button></p>
+        <ShareToChats url={url} onSent={onShared} />
         {shareRef && <ShareToNotesApp shareRef={shareRef} look="menu" onPicked={() => { onShared?.(); onClose(); }} />}
+        <p className="px-4 pb-1 pt-3 font-ui text-xs font-semibold text-slate">Outside NotesApp</p>
         {canNative && <button type="button" className={row} onClick={async () => { try { await navigator.share({ title, url }); onShared?.(); onClose(); } catch { /* closed */ } }}><ShareIcon className="h-4 w-4" />Share to another app</button>}
-        <button type="button" className={`${row} border-b-0`} onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); onShared?.(); setTimeout(onClose, 900); } catch { window.prompt("Copy the link", url); } }}><span aria-hidden>🔗</span>{copied ? "Link copied" : "Copy link"}</button>
+        <button type="button" className={row} onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); onShared?.(); setTimeout(onClose, 900); } catch { window.prompt("Copy the link", url); } }}><span aria-hidden>🔗</span>{copied ? "Link copied" : "Copy link"}</button>
+        <button type="button" className={`${row} ${qr ? "" : "border-b-0"}`} onClick={showQr} aria-expanded={!!qr}><span aria-hidden>▦</span>{qr ? "Hide QR code" : "QR code"}</button>
+        {qr && (
+          <div className="flex flex-col items-center gap-2 px-4 py-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qr} alt={`QR code for ${url}`} width={200} height={200} className="rounded-lg bg-white p-2" />
+            <p className="break-all text-center text-xs text-slate">{url}</p>
+          </div>
+        )}
       </div>
     </div></Layer>
   );

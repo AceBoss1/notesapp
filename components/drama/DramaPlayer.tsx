@@ -13,6 +13,7 @@ import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
 import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
 import DramaAuthorCard from "./DramaAuthorCard";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 import ClockitVideo from "@/components/clockit/ClockitVideo";
@@ -961,15 +962,14 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const [err, setErr] = useState("");
-  const share = async () => {
+  // The #NotesApp share sheet (chats first, then Moments and Journals, then other apps) for this episode or the series.
+  const [sharing, setSharing] = useState(false);
+  const share = () => setSharing(true);
+  const shareUrl = () => {
     const u = new URL(window.location.href);
     u.search = ""; u.hash = "";
     if (ep !== null) u.searchParams.set("ep", String(ep + 1));
-    const title = ep !== null ? `Episode ${ep + 1} of ${series.title}` : series.title;
-    try {
-      if (navigator.share) await navigator.share({ title, text: `Watch ${title} on NotesDrama`, url: u.toString() });
-      else { await navigator.clipboard.writeText(u.toString()); setSaid("Link copied."); }
-    } catch { /* closed the share sheet */ }
+    return u.toString();
   };
   const send = async () => {
     if (!reason) { setErr("Choose a reason."); return; }
@@ -1026,6 +1026,7 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
           </div>
         )}
         {said && <p role="status" className="mt-3 text-sm text-[#e8cf8a]">{said}</p>}
+        {sharing && <ShareMenu shareRef={{ kind: "drama", id: ep !== null ? `${series.id}~${ep + 1}` : series.id }} url={shareUrl()} title={ep !== null ? `Episode ${ep + 1} of ${series.title}` : series.title} onClose={() => setSharing(false)} />}
       </div>
     </div>
   );

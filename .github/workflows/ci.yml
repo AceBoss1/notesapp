@@ -72,6 +72,7 @@ jobs:
       - run: npm run test:help
       - run: npm run test:host
       - run: npm run test:ads
+      - run: npm run test:ad-earnings
       - run: npm run test:cardtap
       - run: npm run test:translate
       - run: npm run test:exam-prep
