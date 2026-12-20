@@ -18,6 +18,7 @@ const defaultDeps = (): BookDeps => ({ bell: notifyBell });
 // What anyone may see of a link: never the member's uid, email or anything private.
 export type PublicLink = Pick<BookingLink, "username" | "title" | "about" | "minutes" | "kind" | "noticeHours" | "aheadDays"> & {
   displayName: string; avatar: string; headline: string; dates: string[];
+  version: string; // when the link last changed: in the share card's address, so LinkedIn and others fetch a new card after a change
 };
 
 async function userByUsername(db: Firestore, username: string) {
@@ -64,6 +65,7 @@ export async function publicLink(db: Firestore, username: string, now = Date.now
     username: String(u.username), displayName: String(u.displayName || u.username), avatar: String(u.avatar || ""), headline,
     title: link.title, about: link.about, minutes: link.minutes, kind: link.kind, noticeHours: link.noticeHours, aheadDays: link.aheadDays,
     dates: openDates(link, now),
+    version: (link.updatedAt || "").replace(/[^0-9]/g, "").slice(0, 14),
   };
 }
 
