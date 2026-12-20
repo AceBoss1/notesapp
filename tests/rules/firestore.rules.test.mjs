@@ -126,6 +126,21 @@ test("publisher settings are public to read", async () => {
   await assertSucceeds(getDoc(doc(anon(), "publisherSettings/pub")));
 });
 
+test("a creator subscription is readable only by its subscriber and finance/support (it holds their email)", async () => {
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_pub")));
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_nobody"))); // their own, not there yet: reads as missing
+  await assertFails(getDoc(doc(anon(), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("mallory"), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("pub"), "subscriptions/alice_pub"))); // not the creator either: counts come from the server
+  // a uid that starts like someone else's id doesn't reach their record
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "subscriptions/alice_x_pub"), { subscriberUid: "alice_x", username: "pub", status: "active" }));
+  await assertFails(getDoc(doc(as("alice"), "subscriptions/alice_x_pub")));
+  await assertFails(getDocs(query(collection(as("alice"), "subscriptions"), where("username", "==", "pub"))));
+  await assertFails(getDocs(collection(anon(), "subscriptions")));
+  await assertSucceeds(getDoc(doc(as("fin", { admin: true }), "subscriptions/alice_pub")));
+  await assertSucceeds(getDocs(query(collection(as("fin", { admin: true }), "subscriptions"), where("username", "==", "pub"))));
+});
+
 test("subscriber can delete their own subscription, others cannot", async () => {
   await assertFails(deleteDoc(doc(as("mallory"), "subscriptions/alice_pub")));
   await assertSucceeds(deleteDoc(doc(as("alice"), "subscriptions/alice_pub")));
@@ -2293,4 +2308,45 @@ test("profile picture likes and comments are server-only; nobody can change a pi
     await assertFails(updateDoc(doc(db, "profilePictures/pp1"), { likes: 999 }));
   }
   await assertSucceeds(getDoc(doc(anon(), "profilePictures/pp1"))); // the picture and its counts stay public, as before
+});
+
+test("display names and usernames: no company's or public body's name, like DHL, at sign-up or after (lib/protected-names.ts)", async () => {
+  const base = { uid: "nb", username: "nb", displayName: "Ngozi B", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false };
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "DHL Express" }));
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "dhl" }));
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "GTBank-Support" }));
+  await assertSucceeds(setDoc(doc(as("nb"), "users/nb"), base));
+  await assertSucceeds(setDoc(doc(as("nb2"), "users/nb2"), { ...base, uid: "nb2", username: "nb2", displayName: "Uba Chinedu" }), "a person's name that only looks like a bank's");
+  // Usernames too.
+  await assertFails(setDoc(doc(as("nb"), "usernames/dhl_delivery"), { uid: "nb" }));
+  await assertFails(setDoc(doc(as("nb"), "usernames/efcc"), { uid: "nb" }));
+  await assertSucceeds(setDoc(doc(as("nb"), "usernames/ngozib"), { uid: "nb" }));
+  // A later change of name: refused, unless the account is that organisation, confirmed.
+  await assertFails(updateDoc(doc(as("alice"), "users/alice"), { displayName: "DHL" }));
+  await assertSucceeds(updateDoc(doc(as("alice"), "users/alice"), { displayName: "Alice A" }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    const org = { bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "business", suspended: false, accountKind: "organisation" };
+    await setDoc(doc(d, "users/orgv"), { ...org, uid: "orgv", username: "orgv", displayName: "Org", org: { rcNumber: "RC1", rcStatus: "verified" } });
+    await setDoc(doc(d, "users/orgu"), { ...org, uid: "orgu", username: "orgu", displayName: "Org", org: { rcNumber: "RC2", rcStatus: "unverified" } });
+    await setDoc(doc(d, "users/old"), { uid: "old", username: "old", displayName: "DHL", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false });
+  });
+  await assertSucceeds(updateDoc(doc(as("orgv"), "users/orgv"), { displayName: "DHL Nigeria" }));
+  await assertFails(updateDoc(doc(as("orgu"), "users/orgu"), { displayName: "DHL Nigeria" }));
+  // An account that already has such a name can still change other things, and can move to an ordinary name.
+  await assertSucceeds(updateDoc(doc(as("old"), "users/old"), { bio: "" }));
+  await assertSucceeds(updateDoc(doc(as("old"), "users/old"), { displayName: "Tunde O" }));
+});
+
+test("sign-up with AI content checks on: the new profile needs a pass for its name", async () => {
+  const hour = (h) => new Date(Date.now() + h * 3_600_000);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await deleteDoc(doc(d, "contentCheckSettings/current")); // on by default
+    await setDoc(doc(d, "contentPasses/np"), { uid: "nc", kind: "profile", displayName: "Ngozi C", bio: "", avatar: "", social: {}, industry: "", jobTitle: "", workplace: "", experience: [], expiresAt: hour(1) });
+  });
+  const base = { uid: "nc", username: "nc", displayName: "Ngozi C", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false };
+  await assertFails(setDoc(doc(as("nc"), "users/nc"), base));
+  await assertFails(setDoc(doc(as("nc"), "users/nc"), { ...base, displayName: "Someone else", checkPass: "np" }));
+  await assertSucceeds(setDoc(doc(as("nc"), "users/nc"), { ...base, checkPass: "np" }));
 });

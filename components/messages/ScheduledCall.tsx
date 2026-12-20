@@ -131,7 +131,7 @@ export function ScheduledCallView({ call, cid, uid, mine, withName, onJoin, onEr
       <p className={`mt-1 font-ui text-[15px] font-bold leading-snug ${phase === "cancelled" ? "line-through opacity-70" : ""}`}>{call.topic || `${kindWord(call.kind)} with ${withName}`}</p>
       <p className={`mt-0.5 text-sm ${phase === "cancelled" ? "line-through opacity-70" : ""}`}>{localWhen(call)}</p>
       <p className={`mt-0.5 text-xs ${sub}`}>
-        {organiser ? "You scheduled it" : `${call.byName.split(" ")[0]} scheduled it`}
+        {call.booked ? (organiser ? "You booked it" : `${call.byName.split(" ")[0]} booked it from your link`) : organiser ? "You scheduled it" : `${call.byName.split(" ")[0]} scheduled it`}
         {call.group ? ` · ${counts.yes} going${counts.no ? `, ${counts.no} can't` : ""}` : !organiser && answer ? ` · You ${answer === "yes" ? "accepted" : "declined"}` : organiser && Object.values(call.rsvp ?? {})[0] ? ` · ${Object.values(call.rsvp ?? {})[0] === "yes" ? "Accepted" : "Declined"}` : ""}
       </p>
       {phase !== "cancelled" && phase !== "over" && (

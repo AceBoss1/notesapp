@@ -38,17 +38,25 @@ export type StaffDoc = {
   createdAt: string; createdByUid: string; createdByName: string; updatedAt: string;
 };
 
-export type DocInput = { title?: unknown; category?: unknown; description?: unknown; scope?: unknown; dept?: unknown; receivers?: unknown; requiresAck?: unknown };
-export function cleanDoc(input: DocInput): Pick<StaffDoc, "title" | "category" | "description" | "scope" | "receivers" | "requiresAck"> & { dept?: Dept } {
+export type DocInput = { title?: unknown; category?: unknown; description?: unknown; scope?: unknown; dept?: unknown; depts?: unknown; receivers?: unknown; requiresAck?: unknown };
+// A "dept" document opens to one department or several: `depts` (the form's ticks) wins over `dept`; the first is kept as `dept`.
+export function cleanDoc(input: DocInput): Pick<StaffDoc, "title" | "category" | "description" | "scope" | "receivers" | "requiresAck"> & { dept?: Dept; depts?: Dept[] } {
   const title = String(input.title ?? "").trim().slice(0, 140);
   if (!title) throw new StaffOpsError("Give the document a title.");
   if (!isDocCategory(input.category)) throw new StaffOpsError("Choose what kind of document it is.");
   const scope = input.scope === "dept" || input.scope === "personal" ? input.scope : "all";
   let dept: Dept | undefined;
-  if (scope === "dept") { if (!isDept(input.dept)) throw new StaffOpsError("Choose the department that can open it."); dept = input.dept; }
+  let depts: Dept[] | undefined;
+  if (scope === "dept") {
+    const ticked = Array.isArray(input.depts) ? Array.from(new Set(input.depts.filter(isDept))).slice(0, 20) : [];
+    const list = ticked.length ? ticked : isDept(input.dept) ? [input.dept] : [];
+    if (!list.length) throw new StaffOpsError("Choose the department that can open it.");
+    dept = list[0];
+    depts = list;
+  }
   const receivers = scope === "personal" ? Array.from(new Set((Array.isArray(input.receivers) ? input.receivers : []).map(String).filter(Boolean))).slice(0, 20) : [];
   if (scope === "personal" && !receivers.length) throw new StaffOpsError("Add at least one receiver (To) for a personal document.");
-  return { title, category: input.category, description: String(input.description ?? "").trim().slice(0, 1000), scope, ...(dept ? { dept } : {}), receivers, requiresAck: input.requiresAck === true };
+  return { title, category: input.category, description: String(input.description ?? "").trim().slice(0, 1000), scope, ...(dept ? { dept, depts } : {}), receivers, requiresAck: input.requiresAck === true };
 }
 
 export type Viewer = { uid: string; access: Access | null };

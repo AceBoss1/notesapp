@@ -47,7 +47,7 @@ export const WHAT_YOU_CAN_DO = [
   "Find a job on Notes Jobs and apply with your NotesApp account, or post jobs free as a verified organisation",
   "Message people and groups, and make free voice and video calls",
   "Go live, free or with tickets, and let anyone watch a live that's open to everyone, even without an account",
-  "Ask Nana, our AI helper, about the platform, and let her suggest topics, summarise and translate chats",
+  "Ask Nana, our AI helper, about the platform, and let her suggest topics, summarise chats, and translate journals, messages, voice notes, NotesCube videos, ClockIt-Na and NotesDrama into eight languages",
   "Earn from journal subscriptions and gifts, from referrals, and by promoting other members' products on the affiliate marketplace",
   "Run it all under your own name, with your own site from Free Basic and your own domain on Business and Enterprise plans",
   "Pitch a feature, product or business to NotesApp Ventures, and build it with #NotesApp if it's picked",

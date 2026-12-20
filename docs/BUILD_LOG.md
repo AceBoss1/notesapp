@@ -3668,3 +3668,54 @@ elsewhere are links (Video storage, Content checks, Recordings, Shops, Payments,
 now have anchors), and rules fixed in the code are listed with their values. NotesDrama's page (`/admin/drama`, added with its Seeds in
 v0.235.0) gains Analytics and Settings and opens to content, moderation and product staff; Seeds stays super-only (its card and API check). Tests: `test:menus` (menu counts and `content-stats.test.ts`), `test:admin-users`
 (`content-stats.emulator.ts`: every reader against documents shaped like the app's, and the hourly snapshot). Nothing to deploy.
+
+## Translate with Nana everywhere (v0.263.0, 19 Dec 2026)
+
+Adams asked for Translate with Nana in place of Translate to NKENNEAi, on Claude, in Igbo, Yorùbá, Hausa and Pidgin plus Kiswahili,
+Luganda and French, in journals, chat, calls, audio, NotesCube, ClockIt-Na and NotesDrama. `lib/translate.ts` (pure): the eight
+languages and how each is named to the model, pieces and their limits, batches of about 6,000 characters, the numbered-JSON prompt and
+its parser, journals' Markdown read into blocks (moved from the old `lib/kiswahili.ts`), and WebVTT cues. `lib/translate-server.ts`:
+`translateSegments` through `runAi` (own key, else Pearl metered), up to four batches at once, a broken batch retried piece by piece;
+shared pieces kept in `nanaTranslations/{sha256(lang, words)}` (translation only, 120 days). Surfaces: `components/nana/TranslateWithNana.tsx`
+(button, eight-language sheet, `useNanaTranslate`), `components/JournalTranslate.tsx` (every free journal; premium stays with subscribers),
+`components/messages/ChatNana.tsx` and `Thread.tsx` (eight languages, scheduled calls' topic), `components/messages/VoiceNoteNana.tsx` with
+`lib/voice-note-server.ts` (Workers AI transcript in 30-second pieces via `splitWav`, then Nana), `components/cube/CubeTranslate.tsx` with
+`lib/cube/translate-server.ts` (title, description, summary, chapters; English captions translated and uploaded with `uploadCaptions`,
+the player reopened on that track at the same second), ClockIt-Na's caption, and NotesDrama's ⋮ menu (`episodeTexts`/`translatedEpisode`
+in `lib/drama.ts`, the episode in view translated as it is reached). Removed: `lib/kiswahili*.ts`, `/api/kiswahili/*`, the NKENNEAi admin
+page and the editor's Kiswahili option; help article `translate-with-nana` (the old slug redirects). Not built: live speech translation
+during calls (calls have no chat), Translate on comments. Not checked live: Stream's acceptance of caption tags for Pidgin, Luganda,
+Yorùbá, Igbo and Hausa.
+
+**Three numbers for our own video server and Lagos data centre (v0.264.0, 19 Dec 2026)** — Adams asked for the three numbers from the
+plan for local infrastructure (NotesApp's own video server in the seed round, a Lagos data centre in the Series A) on the admin dashboard.
+`gatherTriggers` (`lib/ops-metrics-server.ts`) adds a sixth card, `local`, labelled with the two new Na- names (**Na-Herald**, the video
+server; **Na-Citadel**, the data centre; both added to `docs/ENGINEERING_GUIDE.md`'s names). Video watched: Stream minutes viewed in the
+last 30 days and by viewer country, from Cloudflare's GraphQL analytics (`videoWatched`; new setting `CLOUDFLARE_ANALYTICS_TOKEN` with
+Account Analytics: Read, falling back to `CLOUDFLARE_STREAM_TOKEN`), line 10 million minutes. AI spend: `nanaSpend/{YYYY-MM}` (allowance
+plus credit, Lagos months) at Admin → Pricing's dollar rate, this month so far and last month, line US$15,000; content checks and Workers AI
+aren't metered yet, and the note says so. Use from Nigeria: `/api/perf` now adds one to `perfcc:<day>` (Redis hash, 35 days, in memory
+without Redis) for the country of each sampled page timing, from Vercel's geolocation or the `na_cc` cookie; only the count is kept. Falls
+back to the share of video minutes watched in Nigeria. Line 70%. `localStatus` (`lib/ops-metrics.ts`) reads video or AI over its line as
+crossed only when most use is from Nigeria, otherwise as getting close. `Trigger.stage` takes a name as well as a number (`stageLabel`).
+Tests: `test:ops` (`shareOf`, `localStatus`, formats), `test:ops-server` (the card against nanaSpend and country counts, Cloudflare not
+connected). Not run here against Cloudflare's analytics; after deploy, add the token if the card says so.
+
+**Library documents for several departments (v0.269.0, 19 Dec 2026)** — Adams added the founder's memo on our own video server and
+Lagos data centre to Admin → Team → Library for Engineering and wanted Executive to see it too, but the form let a document open to one
+department only. The data already allowed more (`StaffDoc.depts`, used by seeded documents, and `canSeeDoc` checks it), so the form's
+Department list is now ticks ("Departments"), `cleanDoc` (`lib/staff-ops.ts`) takes `depts` (kept in order, repeats and unknown keys
+dropped, the first also stored as `dept`) and falls back to the single `dept`, and `updateDoc` keeps the document's departments when an edit
+doesn't send them and removes `depts` when it stops being a department document. New-version reminders (`tellScope`) reach every ticked
+department. Tests: `test:hr` (`cleanDoc` and `canSeeDoc` for two departments). After deploy: Edit the memo, tick Executive, Save.
+
+## Translate with Nana on long NotesCube videos (v0.270.2, 19 Dec 2026)
+
+Adams reported Translate with Nana ending in "Something went wrong. Try again." on LOVE CIRCLE (a feature film). The whole caption
+track was translated in one request; with a film's thousands of lines that ran past the request's time limit, and the platform's
+timeout page isn't JSON, so the page showed its generic error. Now `cubeTranslation` returns the title, description, summary and
+chapters with `captions: "pending"` and a part count, and the page sends `{ to, part }` for each part (`cubeCaptionsPart`, 250 lines a
+part, `maxDuration` 120); the last part reads every kept line back (no new calls), uploads the track and returns "track" or "lines".
+`CubeTranslate` shows "part n of m" and Try again from the part that failed. `BATCH_CHARS` 6,000 → 3,000 and up to 8 calls at once, so
+a full `/api/nana/translate` request is one quick round; `NANA_TRANSLATE_DAILY` default 80 → 300. Test: `cube.emulator.ts` (parts,
+read-back, kept track for the next viewer, lines when Stream refuses).

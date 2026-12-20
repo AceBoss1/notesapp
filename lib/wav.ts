@@ -1,6 +1,6 @@
-// A voice note as 16 kHz mono 16-bit WAV, the format NKENNEAi recommends for speech: browsers record WebM or MP4, which
-// its speech endpoints don't all take, so the browser decodes the note it already plays and sends this instead. Pure
-// (no browser APIs) apart from `toWav16k`, so the encoder is tested in Node.
+// A voice note as 16 kHz mono 16-bit WAV, the format the speech model takes best (Cloudflare Workers AI, lib/voice-note-server.ts):
+// browsers record WebM or MP4, so the browser decodes the note it already plays and sends this instead. Pure (no browser APIs)
+// apart from `toWav16k`, so the encoder is tested in Node.
 export const WAV_RATE = 16_000;
 
 // Mono samples at any rate → 16 kHz, by averaging (good enough for speech; no aliasing worth hearing at these rates).
@@ -33,6 +33,20 @@ export function wavSeconds(buf: ArrayBuffer): number | null {
   if (tag(0) !== "RIFF" || tag(8) !== "WAVE" || tag(12) !== "fmt " || v.getUint16(20, true) !== 1 || v.getUint16(22, true) !== 1 || v.getUint16(34, true) !== 16) return null;
   const rate = v.getUint32(24, true);
   return rate ? v.getUint32(40, true) / (rate * 2) : null;
+}
+
+// A WAV we made, cut into pieces of at most `seconds` (each a WAV of its own), so a long note goes to the speech model in parts.
+export function splitWav(buf: ArrayBuffer, seconds = 30): ArrayBuffer[] {
+  const total = wavSeconds(buf);
+  if (total === null) return [];
+  const v = new DataView(buf), rate = v.getUint32(24, true), data = new Int16Array(buf.slice(44, 44 + v.getUint32(40, true)));
+  const per = Math.max(1, Math.floor(seconds * rate)), out: ArrayBuffer[] = [];
+  for (let a = 0; a < data.length; a += per) {
+    const part = data.subarray(a, Math.min(data.length, a + per)), f = new Float32Array(part.length);
+    for (let i = 0; i < part.length; i++) f[i] = part[i] / (part[i] < 0 ? 0x8000 : 0x7fff);
+    out.push(encodeWav(f, rate));
+  }
+  return out;
 }
 
 // In the browser: any audio the browser can play → 16 kHz mono WAV.

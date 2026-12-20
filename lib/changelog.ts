@@ -11,11 +11,183 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.271.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Payments can now save Paystack's own codes on subscriptions started before 19 December, with a preview first that changes nothing. Before, this needed a script run from a computer." },
+    ],
+  },
+  {
+    version: "v0.271.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: subtitles, like on Moments. Turn on Subtitles when you post a ClockIt and what you say is written on your video, each word lighting up as you say it. Check subtitles shows them on your video so you can fix any word and pick a look (Clean, Bold word or Colour word) and a place. Only the sound is sent to be written down, and it isn't kept." },
+      { kind: "added", text: "ClockIt-Na: videos with subtitles show them as they play, in your caption size and style. More has Subtitles on or off and Subtitle size and style, and on your own video, Remove subtitles from this video." },
+    ],
+  },
+  {
+    version: "v0.270.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "NotesCube: Translate with Nana works on long videos and films. The title, summary and chapters change at once, then the captions are translated part by part (\u201cpart 2 of 6\u201d) while you keep watching, and Try again carries on from where it stopped. A long video ended with \u201cSomething went wrong\u201d before." },
+      { kind: "changed", text: "Translate with Nana answers faster everywhere: words go to Nana in smaller pieces, more of them at once." },
+    ],
+  },
+  {
+    version: "v0.270.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na: the + at the bottom of a creator's picture now turns into a ✔ when you tap it to follow them, on every one of their videos in the feed, instead of disappearing. If the follow doesn't go through, the + comes back. It never shows on your own videos, and signed out it takes you to sign in and back to the video." },
+    ],
+  },
+  {
+    version: "v0.270.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Book a call link: in your menu, Business and jobs \u2192 Book a call link gives you a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X (or pinned to your LinkedIn profile's Featured section), it shows a #NotesApp card with your photo, your name and your title." },
+      { kind: "added", text: "Booking without a sign-up form: someone new ticks a box agreeing that #NotesApp makes an account for them, then continues with Google or LinkedIn and books. The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other." },
+    ],
+  },
+  {
+    version: "v0.269.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: a document in the Team hub library can open to several departments at once. Tick each department that should see it when adding or editing it." },
+    ],
+  },
+  {
+    version: "v0.268.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "NotesCube's watch page: the AI summary now sits under the views and description panel, and on a phone the comments come before Up next. On a computer Up next stays beside the player." },
+    ],
+  },
+  {
+    version: "v0.268.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Disappearing messages: in a chat's Contact info, or a group's menu for its admins, choose 24 hours, 7 days or 90 days, and new messages in that chat disappear for everyone after that time, with their pictures and files. Everyone sees a line saying who turned it on or off, and a ⏱ on each message that will go." },
+    ],
+  },
+  {
+    version: "v0.267.3",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: a video whose preview picture doesn't load now plays without it instead of showing \u201cposter value should be a valid encoded URL\u201d, and Trending shows the ClockIt-Na mark in place of a broken picture." },
+    ],
+  },
+  {
+    version: "v0.267.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "ClockIt-Na: sponsored video adverts and some videos (live replays among them) showed \u201cposter value should be a valid encoded URL\u201d on black instead of playing. They play now; the same fix covers NotesCube, NotesDrama's video adverts and picture-in-picture." },
+    ],
+  },
+  {
+    version: "v0.266.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: Reply on every message in Admin → Leads, as the #NotesApp team or as yourself. Before you write, it says how your answer will reach them." },
+      { kind: "added", text: "For our team: a reply as the team goes to the member's Messages from @na-notesapp, and their answer comes to the #NotesApp inbox. A reply as yourself goes from your own account, so the chat is in your Messages too." },
+      { kind: "added", text: "For our team: someone without a #NotesApp account gets the reply by email, and so does a member Messages can't reach from you, such as an under-18 member who doesn't follow you. Every answer stays on the lead, with who sent it and how." },
+      { kind: "changed", text: "For our team: in the #Nana-HR inbox, a reply sent as yourself now also goes to your Messages chat with the applicant. If Messages can't take it, it stays on their application and says why." },
+    ],
+  },
+  {
+    version: "v0.265.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Admin → Leads → Smart devices now counts Anya interest sent as a message on the contact form, by the models each message names, and lists those messages too. Each person counts once per model, and not again for a model they also reserved on Notes Smart Devices. The messages stay where they are." },
+      { kind: "changed", text: "Contact form: choosing the Anya topic now points you to the free reservation on Notes Smart Devices, and you can still send a message." },
+    ],
+  },
+  {
+    version: "v0.265.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "Messages: tap a person's picture or name at the top of a chat for Contact info: their picture, name, bio and quick buttons to call, search the chat or share their profile, then this chat's media and kept messages, notifications, background, groups in common, Create group with them, Add to a group, and Block and Report." },
+      { kind: "added", text: "Chat lock: lock a chat with a secret code on this device. It leaves your Messages list for Locked chats, opens with your code, and its notifications don't say who wrote. You can hide the Locked chats row and type the code in Search instead." },
+      { kind: "added", text: "Translate messages: turn it on for a chat and the other person's messages show in your language, translated by Nana in any of the eight languages, with Show original under each one." },
+      { kind: "changed", text: "Messages: the menu at the top of a one-to-one chat is shorter. View profile, View moments, Create group, Mute, Media, links and docs, Block and Report are in Contact info now." },
+    ],
+  },
+  {
+    version: "v0.264.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "New accounts can no longer take a company's or public body's name, such as a courier, bank, payment app or government agency, as their display name or username, so nobody can pose as them. An organisation can use its own name once we confirm its registration." },
+      { kind: "fixed", text: "A new account's name now goes through the same content check as any later change of name." },
+    ],
+  },
+  {
+    version: "v0.264.0",
+    bump: "minor",
+    date: "2026-12-19",
+    changes: [
+      { kind: "added", text: "For our team: the admin dashboard's When to grow the infrastructure card watches three more numbers: video watched on NotesCube, ClockIt-Na and NotesDrama in the last 30 days, what Nana's AI costs us a month, and how much use comes from Nigeria. Together they say when our own video server and Lagos data centre are worth starting." },
+    ],
+  },
+  {
+    version: "v0.263.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "NotesCube's sponsored breaks: the boxes behind \u201cSponsored ads coming up\u201d, \u201cSponsored ads... we'll be right back\u201d, Skip, Tap for sound and the advertiser's name are half as dark, so they cover less of the video. ClockIt-Na's sponsored slide too." },
+      { kind: "added", text: "For our team: each video advert on Admin → Content → NotesCube says whether it's showing now, and if not, why (switched off, still preparing, not started, ended, its spots switched off, or missing from the advert list)." },
+      { kind: "fixed", text: "For our team: switching a video advert off on Admin → Content → NotesCube works on the first tap for every advert." },
+    ],
+  },
+  {
     version: "v0.263.0",
     bump: "minor",
     date: "2026-12-19",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "Translate with Nana in eight languages: English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda and French. Tap ✨ Translate with Nana, pick a language, and Show original takes you back. Your last choice is remembered." },
+      { kind: "added", text: "Journals: Translate with Nana under the title of every journal that is free to read. Once a journal is translated into a language, the next reader gets it straight away." },
+      { kind: "added", text: "Voice notes: Transcript shows what was said, and Translate with Nana puts it into any of the eight languages. The words stay on the message for both of you." },
+      { kind: "added", text: "NotesCube: Translate with Nana under a video's title changes its title, description, summary and chapters, and turns on captions in your language in the player. If the player can't show that language, the captions appear as lines under the video." },
+      { kind: "added", text: "ClockIt-Na: Translate with Nana under a video's caption." },
+      { kind: "added", text: "NotesDrama: Translate with Nana in the ⋮ menu shows each episode's lines in your language as you reach it. The voice still reads the original lines." },
+      { kind: "changed", text: "Messages: Translate with Nana now offers Kiswahili, Luganda and French as well, and works on a scheduled call's topic." },
+      { kind: "changed", text: "Translate with Nana replaces the Kiswahili-only journal and voice-note translation by NKENNEAi. The editor's Offer this journal in Kiswahili option is gone, because every free journal can now be translated." },
+    ],
+  },
+  {
+    version: "v0.262.2",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "changed", text: "For our team: automatic payouts now run only when they're switched on, and can have a limit per run. When a run reaches the limit it stops and tells Support, and the rest wait for the next run or Admin → Payments." },
+    ],
+  },
+  {
+    version: "v0.262.1",
+    bump: "patch",
+    date: "2026-12-19",
+    changes: [
+      { kind: "fixed", text: "Your subscriptions to creators are private: only you can see your own subscription record." },
     ],
   },
   {

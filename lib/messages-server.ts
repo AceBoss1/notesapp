@@ -19,6 +19,7 @@ import { safeFileName } from "./private-files";
 import { SITE_URL } from "@/lib/host";
 import { OFFICIAL_PERSON, OFFICIAL_UID, isOfficialUid } from "./official-account";
 import type { ScheduledCallCard } from "./scheduled-calls";
+import { expiryFor } from "./disappearing";
 
 export type Notify = (note: { uid: string; type: "message" | "moment"; linkHref: string; message: string }) => Promise<void>;
 
@@ -234,7 +235,9 @@ async function deliverDirect(db: Firestore, fromUid: string, toUid: string, from
     if (!conv.exists) {
       t.set(convRef, { participants: [fromUid, toUid].sort(), createdAt, unread: { [fromUid]: 0, [toUid]: 0 } });
     }
-    t.set(msgRef, { from: fromUid, text, createdAt, ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
+    // Disappearing messages (lib/disappearing.ts): written with the time it goes, when the chat has a timer on.
+    const expireAt = expiryFor(conv.data(), now);
+    t.set(msgRef, { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
     t.update(convRef, {
       lastMessage: { from: fromUid, text: preview, at: createdAt, ...(input.moment ? { moment: true } : {}) },
       lastMessageAt: createdAt,

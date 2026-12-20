@@ -5,6 +5,7 @@ import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
+import { streamPosterUrl } from "@/lib/screen-modes";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -43,6 +44,8 @@ export type PlayerControl = {
 
 type PlayerProps = {
   video: CubeVideoView;
+  // Translate with Nana (lib/cube/translate-server.ts): a caption track in that language was just made, so the player opens on it.
+  captionLang?: string | null;
   startAt?: number;
   onFirstPlay?: () => void;
   onProgress?: (positionSec: number) => void; // every ~15 s while playing, and on pause / end
@@ -106,13 +109,14 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, o
   );
 }
 
-function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay }: PlayerProps) {
+function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay, captionLang }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   // Show captions (the member's caption settings, lib/caption-prefs.ts; Adams, 18 Dec 2026): once a member has chosen it, the video opens
   // with its captions on. Stream's player takes that only as it loads, so it's read once, before the player is drawn; its look stays
   // Stream's own (the CC menu in the player changes the rest).
-  const [track, setTrack] = useState<string | null | undefined>(undefined);
+  const [prefTrack, setTrack] = useState<string | null | undefined>(undefined);
   useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
+  const track = prefTrack === undefined ? undefined : captionLang || prefTrack;
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
@@ -168,13 +172,15 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   }
 
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
-  if (poster) q.set("poster", poster);
+  const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
+  if (posterUrl) q.set("poster", posterUrl);
   if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   return (
     <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
       {track !== undefined && <iframe
+        key={track ?? "none"}
         ref={frame}
         src={src}
         title={video.title}

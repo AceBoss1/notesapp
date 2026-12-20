@@ -13,17 +13,23 @@ import PersonActions from "@/components/gifts/PersonActions";
 import { SongPlayer, SongTag } from "@/components/media/SongPicker";
 import { compact } from "@/lib/media-rules";
 import {
-  CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, type ClockitFeed as Feed,
+  CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, followBadge, type ClockitFeed as Feed,
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
-import ClockitVideo from "./ClockitVideo";
+import ClockitVideo, { subtitleBox } from "./ClockitVideo";
+import { LanguageSheet, TranslateButton, useNanaTranslate } from "@/components/nana/TranslateWithNana";
 import { ClockitCreatorLive, ClockitLiveRow } from "./ClockitLive";
 import { FullIcon, PipIcon, useFullscreen, useStreamPip, type ModeState } from "@/components/video/ScreenModes";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 import { CLOCKIT_PICTURE_SEC, slidesWithAds, type FeedSlide } from "@/lib/video-ads";
+import { CaptionOverlay } from "@/components/moments/CaptionOverlay";
+import { CaptionSheet } from "@/components/captions/CaptionSettings";
+import { useCaptionPrefs } from "@/lib/caption-prefs-client";
+import { captionLook } from "@/lib/caption-prefs";
+import { mediaApi } from "@/lib/media-client";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -68,6 +74,10 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
     loadSaved().then((r) => { if (live) setSavedIds(new Set(r.ids)); }).catch(() => {});
     return () => { live = false; };
   }, [user]);
+  // Creators followed with the + on this visit, so every one of their videos shows the ✔, not only the one where you tapped it.
+  const [followedNow, setFollowedNow] = useState<Set<string>>(new Set());
+  useEffect(() => setFollowedNow(new Set()), [user?.uid]);
+  const markFollowed = (username: string, on: boolean) => setFollowedNow((cur) => { const n = new Set(cur); if (on) n.add(username); else n.delete(username); return n; });
   const markSaved = (id: string, on: boolean) => setSavedIds((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; });
   const setPref = (p: Partial<typeof prefs>) => setPrefs((cur) => { const n = { ...cur, ...p }; saveDevicePrefs(n); return n; });
 
@@ -174,6 +184,7 @@ export default function ClockitFeed({ feed: initialFeed, username, start, days: 
                 return (
                   <Slide item={items[i]} active={active} paused={paused} muted={!prefs.sound} signedIn={!!user} uid={user?.uid ?? null}
                     saved={saved.has(items[i].post.id)} onSaved={(on) => markSaved(items[i].post.id, on)}
+                    justFollowed={followedNow.has(items[i].owner.username)} onFollowed={(on) => markFollowed(items[i].owner.username, on)}
                     onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
                     autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full} />
                 );
@@ -221,7 +232,7 @@ function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: A
       {active && muted && ad.video && (
         <button type="button" onClick={onSound} className="absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1.5 font-ui text-xs font-bold backdrop-blur">🔇 Tap for sound</button>
       )}
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10" role="region" aria-label="Sponsored">
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/45 to-transparent px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10" role="region" aria-label="Sponsored">
         <p className="font-ui text-xs font-semibold text-white/75">Sponsored: NotesApp Ads</p>
         <p className="mt-1 font-ui text-[15px] font-bold">{ad.title}</p>
         {ad.text && <p className="mt-0.5 text-sm text-white/80">{ad.text}</p>}
@@ -235,22 +246,33 @@ function AdSlide({ ad, active, paused, muted, onTap, onEnded, onSound }: { ad: A
 type SlideProps = {
   item: ClockitItem; active: boolean; paused: boolean; muted: boolean; signedIn: boolean; uid: string | null;
   saved: boolean; onSaved: (on: boolean) => void;
+  justFollowed: boolean; onFollowed: (on: boolean) => void;
   onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
   full: ModeState;
 };
 
-function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full }: SlideProps) {
+function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, justFollowed, onFollowed, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full }: SlideProps) {
   const { post, owner } = item;
   const [mine, setMine] = useState<string | null>(null);
   const [likes, setLikes] = useState(post.reactionsCount);
-  const [following, setFollowing] = useState(item.following);
+  const badge = followBadge({ mine: post.mine, following: item.following, justFollowed });
   const [sharing, setSharing] = useState(false);
   const [comments, setComments] = useState(false);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");
   const [moreCaption, setMoreCaption] = useState(false);
+  const captionTexts = useMemo(() => [post.caption], [post.caption]);
+  const tr = useNanaTranslate(captionTexts);
+  const [picking, setPicking] = useState(false);
   const viewed = useRef(false);
+  // Subtitles (the Moments captions, lib/moments-tidy.ts; Adams 19 Dec 2026): where the video has got to, and whether this viewer wants
+  // them, from their caption settings (lib/caption-prefs.ts: Show captions, size, colours, font and place).
+  const [heard, setHeard] = useState(0);
+  const [cap, setCap] = useCaptionPrefs();
+  const [capOpen, setCapOpen] = useState(false);
+  const [captions, setCaptions] = useState(post.captions);
+  const subtitles = !!captions?.words.length && cap.show;
   const href = `/u/${owner.username}`;
   const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
   const login = (then: string) => `/login?next=${encodeURIComponent(then)}`;
@@ -265,9 +287,12 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
     if (!signedIn) { window.location.href = login(clockitHref({ start: post.id })); return; }
     try { const r = await react(post.id, "❤️"); setMine(r.reaction); setLikes(r.reactionsCount); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't like it."); }
   };
+  // The + follows at once: it turns into the ✔ straight away and back into the + if the follow doesn't go through.
+  // Signed out, it opens sign-in and comes back to this video.
   const follow = async () => {
     if (!uid) { window.location.href = login(clockitHref({ start: post.id })); return; }
-    try { await followJournal(uid, owner.username); setFollowing(true); } catch { setNote("Couldn't follow just now."); }
+    onFollowed(true);
+    try { await followJournal(uid, owner.username); } catch { onFollowed(false); setNote("Couldn't follow just now."); }
   };
   // The bookmark (owner, 15 Dec 2026): keeps the video in Saved (/saved). Shows the change at once and puts it back if it fails.
   const save = async () => {
@@ -283,6 +308,12 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
     try { await notInterested(post.id); onHidden(); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); }
   };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
+  // The creator can take the subtitles off a video they've posted (they can't be changed after posting, as on Moments).
+  const removeSubtitles = async () => {
+    setMenu(false);
+    try { await mediaApi(`/api/media/posts/${post.id}`, { method: "PATCH", body: { captions: null }, signedIn: true }); setCaptions(undefined); setNote("Subtitles taken off this video."); }
+    catch (e) { setNote(e instanceof Error ? e.message : "Couldn't take the subtitles off."); }
+  };
 
   const video = post.video!;
   // Picture-in-picture (Adams, 18 Dec 2026: "NotesCube already has it"): the video carries on in a small window over other apps and tabs,
@@ -298,8 +329,10 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
   };
   return (
     <>
-      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || spip.on}
-        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} />
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || capOpen || spip.on}
+        onEnded={onEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions ? setHeard : undefined} />
+      {/* Subtitles: the line being said, the word marked, kept clear of the rail on the right and the caption at the bottom. */}
+      {active && subtitles && captions && <CaptionOverlay captions={captions} time={heard} look={captionLook(cap)} box={subtitleBox} />}
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
       {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
       {/* Tap anywhere on the video to pause or play. */}
@@ -317,8 +350,18 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {owner.avatar ? <img src={owner.avatar} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center font-ui font-bold">{owner.username.slice(0, 1).toUpperCase()}</span>}
           </Link>
-          {!following && !post.mine && (
-            <button type="button" onClick={() => void follow()} aria-label={`Follow @${owner.username}`} className="absolute -bottom-2 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full bg-crimson text-sm font-bold leading-none">+</button>
+          {/* The follow badge, bottom centre of the picture: + while you don't follow them, ✔ once you've tapped it. */}
+          {badge === "plus" && (
+            <button type="button" onClick={() => void follow()} aria-label={`Follow @${owner.username}`}
+              className="absolute -bottom-2.5 left-1/2 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full bg-crimson text-white shadow-md ring-2 ring-black/10 hover:bg-crimson-bright">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          )}
+          {badge === "tick" && (
+            <span role="img" aria-label={`You follow @${owner.username}`}
+              className="absolute -bottom-2.5 left-1/2 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full bg-white text-crimson shadow-md">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
           )}
         </div>
         <Rail label={compact(likes)} onClick={() => void like()} aria={mine === "❤️" ? "Take back your like" : "Like"} on={mine === "❤️"}>
@@ -346,14 +389,20 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
           {post.remixOf && <p className="text-xs text-white/75">🔁 Remix of <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link></p>}
           {post.caption && (
-            <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`}>
-              <LinkedText text={post.caption} linkClass="font-semibold text-white underline underline-offset-2" />
+            <button type="button" onClick={() => setMoreCaption((v) => !v)} className={`block text-left text-sm text-white/90 ${moreCaption ? "" : "line-clamp-2"}`} lang={tr.lang ?? undefined}>
+              <LinkedText text={tr.out?.[0] || post.caption} linkClass="font-semibold text-white underline underline-offset-2" />
             </button>
           )}
+          {/* Translate with Nana (lib/translate.ts) on the caption; kept for every viewer after the first in that language. */}
+          {post.caption && !post.mine && (signedIn
+            ? <TranslateButton dark small lang={tr.lang} busy={tr.busy} onOpen={() => setPicking(true)} onOriginal={tr.original} />
+            : <Link href={login(clockitHref({ start: post.id }))} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-2.5 py-0.5 font-ui text-[11.5px] font-semibold text-white">✨ Translate with Nana</Link>)}
+          {tr.error && <p role="alert" className="text-[11.5px] text-red-300">{tr.error}</p>}
           <p className="flex min-w-0 items-center gap-2 font-ui text-xs font-semibold text-white/80">{post.songId ? <SongTag songId={post.songId} fallback={post.sound} /> : <span className="truncate">♫ {post.sound} · @{owner.username}</span>}</p>
         </div>
       </div>
 
+      {picking && <LanguageSheet dark current={tr.lang} onPick={(l) => void tr.pick(l)} onClose={() => setPicking(false)} />}
       {note && <p role="status" className="absolute left-1/2 top-1/3 z-40 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 font-ui text-xs">{note}</p>}
       {sharing && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/40 text-ink" onClick={(e) => { if (e.target === e.currentTarget) setSharing(false); }}>
@@ -361,12 +410,16 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, onT
         </div>
       )}
       {comments && <MediaComments postId={post.id} title={`@${owner.username}'s video`} onClose={() => setComments(false)} onCount={setCommentsCount} />}
+      {capOpen && <CaptionSheet onClose={() => setCapOpen(false)} />}
       {menu && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
             {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
             {spip.supported && <MenuRow onClick={() => void startPip()}><span className="inline-flex items-center gap-2"><PipIcon on={spip.on} />{spip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="block text-xs font-normal text-slate">Keep watching in a small window while you use other apps.</span></MenuRow>}
             {full.supported && <MenuRow onClick={() => { full.toggle(); setMenu(false); }}><span className="inline-flex items-center gap-2"><FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</span></MenuRow>}
+            {captions && <MenuRow onClick={() => { setCap({ show: !cap.show }); setMenu(false); }}>💬 Subtitles: {cap.show ? "on" : "off"}<span className="block text-xs font-normal text-slate">Written from what&apos;s said in the video, each word as it&apos;s said.</span></MenuRow>}
+            {captions && <MenuRow onClick={() => { setMenu(false); setCapOpen(true); }}>Aa Subtitle size and style</MenuRow>}
+            {captions && post.mine && <MenuRow onClick={() => void removeSubtitles()}>✕ Remove subtitles from this video</MenuRow>}
             <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
             <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>

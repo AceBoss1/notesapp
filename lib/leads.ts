@@ -53,6 +53,7 @@ export type Lead = {
   booksWaitlist?: import("./books-waitlist").WaitlistAnswers; // category "books-waitlist"
   device?: import("./devices").Reservation; // category "device-reservation" (Notes Smart Devices, lib/devices.ts)
   approval?: { status: "approved" | "declined"; at: string; byUid: string; byName: string; how: "granted" | "invited" | "declined"; subjects: string[]; note?: string };
+  replies?: import("./lead-replies").LeadReply[]; // answers sent from Admin → Leads, oldest first (lib/lead-replies-server.ts)
 };
 
 export async function submitLead(data: {

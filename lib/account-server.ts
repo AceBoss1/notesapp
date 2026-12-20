@@ -62,6 +62,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     teamMemberships: await docs(db, "orgMembers", "memberUid", uid),
     badgeApplication: (await db.doc(`badgeRequests/${uid}`).get()).data() ?? null,
     publisherSettings: (await db.doc(`publisherSettings/${uid}`).get()).data() ?? null,
+    bookingLink: (await db.doc(`bookingLinks/${uid}`).get()).data() ?? null, // your Book a call link (lib/book-call.ts)
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
     messagesSent: await sentMessages(db, uid), // direct messages and group messages you wrote
@@ -331,6 +332,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("plannerReviews", "uid", uid)),
     ...(await db.doc(`plannerPlans/${uid}`).get().then((d) => (d.exists ? [d] : []))),
     ...(await db.doc(`siteSetups/${uid}`).get().then((d) => (d.exists ? [d] : []))), // Nana sets up your site: answers, draft, the site before
+    ...(await db.doc(`bookingLinks/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the Book a call link (lib/book-call.ts)
     ...(await Promise.all(["linkedin", "x"].map((p) => db.doc(`socialConnections/${uid}_${p}`).get()))).filter((d) => d.exists), // their saved access tokens
   ];
   for (const r of await own("storeReviews", "uid", uid)) await deleteReview(db, uid, r.id).catch(() => {}); // takes the stars off the item totals too

@@ -5,6 +5,7 @@ import { bookingContext } from "./nana-booking";
 import { AiDown, aiCandidates, chargePlatform, realDeps, type NanaDeps, type SystemBlock } from "./nana-server";
 import { setting } from "@/lib/config";
 import { memberTier, meterCharge, meterCheck, type Meter } from "./nana-meter";
+import { PROMPT_NAMES, isTranslateLang, type TranslateLang } from "./translate";
 
 // Nana's writing help: improve, shorten or expand a draft, turn notes into a first draft, write a post for LinkedIn or X, polish a message or
 // suggest a reply. It works on text the person sends and gives text back; nothing is saved by us. It needs an AI account (the member's own, or
@@ -28,10 +29,10 @@ export const TASKS = {
 export type Task = keyof typeof TASKS;
 export const isTask = (t: unknown): t is Task => typeof t === "string" && t in TASKS;
 export const SURFACES = { draft: ["improve", "shorten", "expand", "friendlier", "professional", "draft"], social: ["social", "improve", "shorten", "friendlier"], chat: ["reply", "improve", "friendlier", "professional", "shorten", "summarise", "translate"] } as const;
-// Translation in chats: English and the main Nigerian languages.
-export const LANGUAGES = { en: "English", pcm: "Nigerian Pidgin", yo: "Yorùbá", ig: "Igbo", ha: "Hausa" } as const;
-export type Language = keyof typeof LANGUAGES;
-export const isLanguage = (l: unknown): l is Language => typeof l === "string" && l in LANGUAGES;
+// Translate with Nana in chats: the same eight languages as everywhere else (lib/translate.ts).
+export const LANGUAGES = PROMPT_NAMES;
+export type Language = TranslateLang;
+export const isLanguage = isTranslateLang;
 export const SUMMARY_CONTEXT_MAX = 8000; // a busy group's unread messages
 export type Surface = keyof typeof SURFACES;
 

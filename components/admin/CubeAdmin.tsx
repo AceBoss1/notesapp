@@ -6,13 +6,13 @@ import Link from "@/components/IntentLink";
 import { hasAnyDept, hasDept, type Access } from "@/lib/admin-access";
 import { CUBE_AD_DEFAULTS, CUBE_AD_RANGES, HEADS_UP_TEXT, ON_AIR_TEXT, AD_VIDEO_MAX_SEC, type CubeAdSettings } from "@/lib/cube/ads";
 import type { AdCreative } from "@/lib/ads";
-import { VIDEO_AD_SPOTS, VIDEO_AD_SPOT_LABEL, type VideoAdSpot } from "@/lib/video-ads";
+import { VIDEO_AD_SPOTS, VIDEO_AD_SPOT_LABEL, type VideoAdSpot, type VideoAdState } from "@/lib/video-ads";
 
 // Admin → Content → NotesCube, beside the upload limits (Adams, 17 Dec 2026): the captions, AI summaries and smarter search, and the
 // sponsored ads. One GET /api/admin/cube fills both; Product & tech can catch up older videos, Marketing, Growth or Product & tech manage
 // the ads.
 type AiInfo = { ready: boolean; captions: boolean; counts: Record<string, number> | null };
-type VideoAd = AdCreative & { createdAt?: string };
+type VideoAd = AdCreative & { createdAt?: string; state?: VideoAdState | null };
 type Data = { ai: AiInfo; ads: { settings: CubeAdSettings; videos: VideoAd[]; upload: boolean } };
 
 async function call<T>(user: User, body?: unknown): Promise<T> {
@@ -158,7 +158,7 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
     try { const r = await call<{ videos: VideoAd[] }>(user, { action, id }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
   }
   async function toggle(a: VideoAd) {
-    try { const r = await call<{ videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...a, active: !a.active } }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
+    try { const r = await call<{ videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...a, active: a.active === false } }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
   }
   // Which of the spots that play video it goes in (Adams, 19 Dec 2026: NotesCube, NotesDrama and ClockIt-Na all play video adverts).
   async function spot(a: VideoAd, p: VideoAdSpot) {
@@ -176,6 +176,7 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
           {list.map((a) => (
             <tr key={a.id} className="border-b border-rule">
               <td className="py-2 pr-3"><span className="font-semibold text-ink">{a.title}</span> <span className="text-slate">→ {a.href}</span>
+                {a.state && <span className={`mt-1 block text-xs font-semibold ${a.state.live ? "text-green-700" : "text-red-700"}`}>{a.state.live ? "● " : "○ "}{a.state.text}</span>}
                 <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate">
                   {VIDEO_AD_SPOTS.map((p) => (
                     <label key={p} className="flex items-center gap-1"><input type="checkbox" checked={a.placements.includes(p)} onChange={() => spot(a, p)} className="h-3.5 w-3.5 accent-crimson" /> {VIDEO_AD_SPOT_LABEL[p]}</label>

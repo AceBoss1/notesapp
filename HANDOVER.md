@@ -1705,3 +1705,33 @@ Chef Adams (food, @chef_adams), itel Energy (through @clickam), Candellux Imperi
 website in `CANDELLUX`), Digital Witch (Ekwutosi Cynthia Okeh; `DIGITAL_WITCH`). Their details live in `lib/life/catalog.ts`;
 their pictures in `public/images/life/partners/` and `public/images/life/billboards/`. In-game prices are game prices;
 Notesville Naira is never cashed out.
+
+174. **Translate with Nana (v0.263.0; Adams, 19 Dec 2026: "add swahili and luganda via claude too and remove the translate to NKENNEAi
+    and put up translate with nana in every place needed... oh also add French"):** nothing to deploy. One list of eight languages in
+    `lib/translate.ts`; `POST /api/nana/translate` (journals, ClockIt-Na captions, NotesDrama lines; pieces kept in the server-only
+    `nanaTranslations` collection by a hash of language and words, 120 days, so a public text costs once per language); chats keep
+    `/api/nana/assist` (nothing kept); voice notes `GET|POST /api/nana/voice` (Workers AI speech model, `CLOUDFLARE_AI_TOKEN`, then Nana;
+    kept on the message as `voiceText.{i}.{transcript|lang}`); NotesCube `POST /api/cube/videos/[id]/translate` (Stream's English track
+    translated and uploaded as a caption track in that language, `cubeTranslations/{id}_{lang}` server-only; a language Stream refuses
+    comes back as lines under the video). Paid like other Nana help (own AI key first, else Pearl from the member's allowance and credit);
+    `NANA_TRANSLATE_DAILY` (default 80 calls a day on our key), `VOICE_NOTE_MODEL` optional. Removed: the Kiswahili journal and voice-note
+    routes, Admin → Kiswahili (NKENNEAi), the editor's Offer this journal in Kiswahili. `NKENNE_API_KEY` is only for `REPLAY_TRANSCRIBE`
+    now. Not checked live: whether Stream takes caption uploads tagged `pcm`, `lg`, `yo`, `ig` or `ha` (if not, those languages show as
+    lines under the video). Optional: a TTL policy on `nanaTranslations.expireAt` in the Firebase console, so old translations are deleted.
+    Tests: `test:translate`, `test:translate-server` (replace `test:kiswahili*`).
+175. **Book a call link (v0.270.0; Adams, 19 Dec 2026: "creators … share their booking link on LinkedIn and it will appear like this in
+    notesapp theme … book me for a short call … signin with LinkedIn or google … a tick option that says user agrees the system will
+    create a notesapp account"):** nothing new to deploy beyond the app; LinkedIn sign-in needs the steps already in
+    `docs/OWNER_SETUP.md` section 11 (the button stays hidden until a LinkedIn app is set). My account → Business and jobs → **Book a
+    call link** (`/profile/book-a-call`) saves `bookingLinks/{uid}` (server only): title, a line, 15–60 minutes, voice or video, weekly
+    times in Lagos time, notice and how far ahead. The public page `/book/<username>` (`app/(main)/book/[username]`) has
+    `opengraph-image.tsx` / `twitter-image.tsx` drawing `lib/book-card.tsx` (1200 × 630, crimson, gold kicker, title, the member's
+    photo; WebP avatars turned to JPEG with Next's own encoder). Visitors not signed in tick an unticked box ("#NotesApp will create an
+    account for me … 18 or older … Terms") before Continue with Google / LinkedIn; a first sign-in then gets an account made on the spot
+    (`lib/quick-profile.ts`: name from Google/LinkedIn, a free @username from it, the mandatory journals), so `/book` is in
+    `lib/member-client.tsx` FINISH_FREE. Booking (`POST /api/book-call` action book) holds `bookLocks/{uid}_{start}` in a transaction,
+    then sends a scheduled-call card (`booked: true`, the member's rsvp yes) from the visitor to the member through `sendMessage`;
+    reminders, Join and Add to calendar are the scheduled call's own. `lib/calls-server.ts` `bookedCallNow` lets the two call without
+    following each other within 15 minutes of the booked time. One visitor holds at most 2 upcoming booked calls per member. Teen-mode
+    accounts can't switch a link on. No rules or index changes (server-only collections; one-field queries). Tests: `test:book-call`
+    (pure) and `tests/book-call/book-call.emulator.ts` in `test:messages`.

@@ -6,7 +6,8 @@ import { notifyBell, sendEmail } from "./email";
 import { formatNaira } from "./booking-time";
 import { PAYOUT_HOLD_HOURS } from "./cancellation";
 import type { LedgerEntry } from "./payments";
-import { setting } from "@/lib/config";
+import { setting, settingOn } from "@/lib/config";
+import { CONTACT_EMAIL } from "@/lib/host";
 
 // Server-only. The one place a publisher payout is sent, used by the admin "Release" button and
 // by the scheduled auto-release (bookings, PAYOUT_HOLD_HOURS after the session ends).
@@ -92,9 +93,22 @@ const AUTO_BATCH = 100;
 // without a payout account, and entries that already failed AUTO_MAX_ATTEMPTS times (those
 // wait for a manual release, with the reason shown on /admin/payments). Set
 // Business books debts paid online (kind "debt") go once their hold (books.debtHoldDays) is over, like a download sale. Set
-// AUTO_PAYOUTS=off in the environment to pause it. Returns how many transfers were started.
-export async function autoReleasePayouts(opts: { transfer?: typeof initiateTransfer; now?: number } = {}): Promise<number> {
-  if (setting("AUTO_PAYOUTS") === "off") return 0;
+// Runs only with AUTO_PAYOUTS=on in the environment: unset (a fresh environment) or anything else pauses it, so money never leaves
+// automatically by omission (security audit NA-SEC-07, 19 Dec 2026). AUTO_PAYOUTS_RUN_CAP_NAIRA, when set, is the most one run may
+// send: the run stops before the entry that would go over it, and Support gets an email; the rest wait for the next run or for a
+// person in Admin → Payments. Returns how many transfers were started.
+export function autoPayoutsOn(): boolean {
+  return settingOn("AUTO_PAYOUTS");
+}
+export function runCapKobo(): number | null {
+  const n = Number(String(setting("AUTO_PAYOUTS_RUN_CAP_NAIRA") ?? "").replace(/[,\s₦]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+export async function autoReleasePayouts(opts: { transfer?: typeof initiateTransfer; now?: number; alert?: (subject: string, text: string) => Promise<unknown> } = {}): Promise<number> {
+  if (!autoPayoutsOn()) return 0;
+  const cap = runCapKobo();
+  let sentKobo = 0;
+  const alert = opts.alert ?? ((subject: string, text: string) => sendEmail({ to: setting("SUPPORT_EMAIL") || CONTACT_EMAIL, subject, text }));
   const db = getAdminDb();
   const now = opts.now ?? Date.now();
   const dueBefore = now - PAYOUT_HOLD_HOURS * 3_600_000; // releaseAfter is the session end
@@ -118,10 +132,20 @@ export async function autoReleasePayouts(opts: { transfer?: typeof initiateTrans
   let started = 0;
   for (const l of due) {
     const ref = db.doc(`ledger/${l.reference}`);
+    if (cap !== null && sentKobo + (Number(l.netKobo) || 0) > cap) {
+      const left = due.length - due.indexOf(l);
+      console.error("[payouts] run cap reached", { capKobo: cap, sentKobo, left });
+      await alert(
+        `Automatic payouts stopped at the run limit (${formatNaira(cap)})`,
+        `This run sent ${formatNaira(sentKobo)} in ${started} payouts and stopped at AUTO_PAYOUTS_RUN_CAP_NAIRA (${formatNaira(cap)}). ${left} more due now wait for the next run, or release them in Admin → Payments.\n\n#NotesApp`,
+      ).catch((e) => console.error("[payouts] cap alert not sent", e));
+      break;
+    }
     try {
       const r = await releaseLedgerEntry(l.reference, { transfer: opts.transfer });
       if (r.ok) {
         started++;
+        sentKobo += Number(l.netKobo) || 0;
         await ref.update({ autoReleasedAt: new Date(now).toISOString() });
         // Waiting for the OTP Paystack emailed the business: the publisher hears once it is actually sent (lib/payout-otp-server.ts).
         if (r.transferStatus === "otp") continue;
