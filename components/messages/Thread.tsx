@@ -50,6 +50,7 @@ import { OFFICIAL_PERSON, isOfficialUid } from "@/lib/official-account";
 import { callLogText } from "@/lib/calls";
 import Avatar from "@/components/Avatar";
 import MomentViewer from "@/components/moments/MomentViewer";
+import MomentAvatar from "@/components/moments/MomentAvatar";
 import { MOMENTS_LIVE } from "@/lib/moments-rules";
 import type { MomentView } from "@/lib/moments-server";
 import GroupMembers, { type GroupMember } from "./GroupMembers";
@@ -606,7 +607,9 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       ) : who ? (
         <ThreadHeader
           back={back}
-          avatar={<button type="button" onClick={() => setContactOpen(true)} aria-label={`Contact info for ${people[who.uid]?.name || who.displayName}`} className="shrink-0 rounded-full"><Avatar src={who.avatar} alt={who.displayName} size={48} square={!!people[who.uid]?.isOrg} /></button>}
+          // With moments up, the picture wears the crimson ring and plays them (WhatsApp's status ring); the name still opens Contact info.
+          avatar={<MomentAvatar username={official ? undefined : who.username} name={people[who.uid]?.name || who.displayName} size={48} square={!!people[who.uid]?.isOrg} lookup
+            onPlain={() => setContactOpen(true)} plainLabel={`Contact info for ${people[who.uid]?.name || who.displayName}`}><Avatar src={who.avatar} alt={who.displayName} size={48} square={!!people[who.uid]?.isOrg} /></MomentAvatar>}
           title={<><button type="button" onClick={() => setContactOpen(true)} className="truncate text-left hover:underline">{people[who.uid]?.name || who.displayName}</button><NameBadgeIcons username={who.username} size={16} badges={people[who.uid] ? { level: people[who.uid]!.level, goldKind: people[who.uid]!.goldKind, team: !!people[who.uid]!.team } : undefined} /></>}
           subtitle={<button type="button" onClick={() => setContactOpen(true)} className="block w-full min-w-0 text-left"><HandleLine username={who.username} status={presence.statuses[who.uid]} /></button>}
           actions={CALLS_LIVE && !blockedByMe && !official ? (

@@ -11,12 +11,23 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.274.0",
+    version: "v0.275.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
       { kind: "added", text: "#1MillionNairaNotesAppChallenge, ready for launch: enrol from your challenge dashboard, follow your views and new followers against the bars, and once you pass them every live you start counts, from your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Everyone in the live sees the count. It opens when the team switches it on; until then the banner still says coming soon." },
       { kind: "added", text: "Challenge prizes: after a winning live you pick the followers who share ₦250,000 in Bonus Credits. Every prize waits for an identity check (NIN and a face match, with no fee for the challenge) and has a 30 day claim window." },
+    ],
+  },
+  {
+    version: "v0.274.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Share: the people you chat with come first in every #NotesApp share sheet, most recent first. Tap a picture to send the link into that chat; Share to Moments and Share to Journals come next, then other apps, Copy link and a new QR code." },
+      { kind: "added", text: "Messages: Share on a person's contact info opens the same share sheet, and a profile can now be shared to Moments or a journal draft." },
+      { kind: "changed", text: "Moments: anyone with moments up wears an outer 3D crimson ring on their picture (round for a person, a rounded square for an organisation) in the chat list, the chat header, contact info, profiles, the journal feed, comments and the Moments row. Tap the ringed picture to watch." },
+      { kind: "changed", text: "NotesDrama: Share on Discover and in the player's menu opens the #NotesApp share sheet instead of the phone's own." },
     ],
   },
   {

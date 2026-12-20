@@ -1,5 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
-import { cleanShareRef, certificateCard, cubeCard, dramaCard, courseCard, couponCard, eventCard, itemCard, journalCard, postCard, replayCard, mediaCard, sessionCard, siteServiceCard, type ShareCard } from "./share-targets";
+import { cleanShareRef, certificateCard, cubeCard, dramaCard, courseCard, couponCard, eventCard, itemCard, journalCard, postCard, replayCard, mediaCard, sessionCard, siteServiceCard, profileCard, type ShareCard } from "./share-targets";
 import { streamPoster } from "./media-rules";
 import { isDiscoverable, isPublicPost, type Community } from "./community";
 import { couponCard as openCoupon } from "./discounts-server";
@@ -62,6 +62,10 @@ export async function resolveShareCard(db: Firestore, refIn: unknown): Promise<S
       const owner = (await db.doc(`users/${d.ownerUid}`).get()).data();
       if (owner?.suspended === true) return null;
       return dramaCard(sid, ep === undefined ? null : Number(ep), d, owner?.username);
+    }
+    case "profile": {
+      const uid = (await db.doc(`usernames/${ref.id}`).get()).data()?.uid as string | undefined;
+      return uid ? profileCard(ref.id, (await db.doc(`users/${uid}`).get()).data()) : null;
     }
     case "cube": {
       // As a guest would see it: private, 18+, a young creator's or a hidden channel's video has no card.
