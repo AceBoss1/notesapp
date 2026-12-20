@@ -120,6 +120,24 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
+  const poster = video.thumbnail || video.playback?.poster;
+  // A poster that doesn't load is left out of the player's address: Stream's player shows "poster value should be a valid encoded URL"
+  // in place of the video then (Adams, 19 Dec 2026, older videos).
+  // It's checked before the player is drawn (at most 2.5 seconds), since changing the player's address later would reload it.
+  const [posterCheck, setPosterCheck] = useState<"checking" | "ok" | "bad">("checking");
+  useEffect(() => {
+    if (!poster || typeof Image === "undefined") { setPosterCheck("ok"); return; }
+    setPosterCheck("checking");
+    let live = true;
+    const img = new Image();
+    const done = (r: "ok" | "bad") => { if (live) { live = false; setPosterCheck(r); } };
+    img.onload = () => done("ok");
+    img.onerror = () => done("bad");
+    const t = setTimeout(() => done("ok"), 2500);
+    img.src = poster;
+    return () => { live = false; clearTimeout(t); };
+  }, [poster]);
+  const posterOk = posterCheck !== "bad";
 
   useEffect(() => {
     if (!iframe || !frame.current) return;
@@ -153,16 +171,15 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
-  }, [iframe, track]); // track: the player is only drawn once the caption choice is read
+  }, [iframe, track, posterCheck]); // track and the poster check: the player is only drawn once both are known
 
-  const poster = video.thumbnail || video.playback?.poster;
   if (!iframe) {
     const msg = video.status === "processing" || video.status === "uploading" ? "This video is still processing. It will play here as soon as it's ready."
       : video.status === "failed" ? "This video couldn't be processed." : video.status === "removed" ? "This video was removed." : "This video can't be played right now.";
     return (
       <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {poster ? <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" /> : <div className="cube-pattern absolute inset-0" />}
+        {poster && posterOk ? <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" /> : <div className="cube-pattern absolute inset-0" />}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#7A0328] text-white"><CubeIcon name={video.status === "processing" ? "clock" : "play"} size={26} /></span>
           <p className="max-w-sm text-sm text-white">{msg}</p>
@@ -173,13 +190,13 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
 
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
-  if (posterUrl) q.set("poster", posterUrl);
+  if (posterUrl && posterOk) q.set("poster", posterUrl);
   if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   return (
     <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
-      {track !== undefined && <iframe
+      {track !== undefined && posterCheck !== "checking" && <iframe
         key={track ?? "none"}
         ref={frame}
         src={src}
