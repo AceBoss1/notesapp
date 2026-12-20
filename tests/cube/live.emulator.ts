@@ -3,7 +3,7 @@
 // NotesCube live's replay saved as a private NotesCube video, once. Run: npm run test:cube-live-server → "CUBE LIVE SERVER OK".
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { startProfileLive } from "../../lib/profile-lives-server";
 import { resetStaffPassCache } from "../../lib/staff-pass-server";
 import { CommunityError } from "../../lib/community-server";
@@ -11,6 +11,9 @@ import { cubeLiveNow, resetCubeLiveCache } from "../../lib/cube/live-server";
 import { linkedinLiveStatus, linkedinRtmpTarget, syncLinkedInComments, type LinkedInComment } from "../../lib/linkedin-live-server";
 import { replayToCube, type RecordingStore, type StreamClient } from "../../lib/live-recording-server";
 import type { RecordingDoc } from "../../lib/live-recording";
+import { dropHighlight, makeLiveHighlight, makeLiveHighlights, type HighlightDeps } from "../../lib/live-highlights-server";
+import { endRoom } from "../../lib/rooms-server";
+import { HIGHLIGHT_SECONDS } from "../../lib/live-highlights";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -37,6 +40,10 @@ async function main() {
   assert.equal(ra.profile.cube, true);
   assert.equal(ra.profile.linkedin, undefined, "LinkedIn isn't connected, so the live doesn't go there");
   assert.equal(!!ra.recording, false, "and nothing forces a recording");
+  assert.equal(ra.profile.clockit, true, "ClockIt-Na is ticked unless the host unticks it");
+  const off = await startProfileLive(db, "ada", { title: "Not on ClockIt-Na", destinations: { clockit: false } }, new Date(), undefined, tell);
+  assert.equal((await db.doc(`communityRooms/${off.id}`).get()).data()!.profile.clockit, false, "unticked");
+  await db.doc(`communityRooms/${off.id}`).update({ status: "ended" });
 
   // A plain public live (not sent to NotesCube) shows too since v0.255.0, after the ones sent to NotesCube.
   const b = await startProfileLive(db, "kemi", { title: "Only on NotesApp" }, new Date(), undefined, tell);
@@ -112,6 +119,7 @@ async function main() {
   assert.equal(v.channelUid, "kemi"); assert.equal(v.visibility, "private", "saved private: the host publishes it from the studio");
   assert.equal(v.status, "processing"); assert.equal(v.streamUid, "pub1"); assert.equal(v.durationSec, 3540);
   assert.deepEqual(v.fromLive, { roomId: c.id, rid: "recCube01" });
+  assert.equal(v.highlightDue, true, "the live went out to ClockIt-Na: a highlight once it's public");
   assert.equal(v.publishedAt, undefined);
   assert.deepEqual(copies, [{ url: "https://r2.test/rec/recCube01/stage.webm", creator: "kemi", name: "Kemi on three platforms", mark: "wm-kemi" }], "a public copy with the NotesApp mark");
   assert.equal((await db.doc("roomRecordings/recCube01").get()).data()!.cubeVideoId, vid);
@@ -129,6 +137,7 @@ async function main() {
   const av = (await db.doc(`cubeVideos/${aid}`).get()).data()!;
   assert.equal(av.kind, "audio"); assert.equal(av.status, "ready", "no processing wait"); assert.equal(av.visibility, "private");
   assert.equal(av.streamUid, undefined, "nothing sent to Stream");
+  assert.equal(av.highlightDue, undefined, "no picture to clip from a voice-only live");
   assert.equal(av.audioUrl, `https://cdn.test/cube/audio/kemi/${aid}.webm`); assert.equal(av.audioKey, `cube/audio/kemi/${aid}.webm`);
   assert.equal(av.thumbnail, "https://cdn.test/poster.jpg", "the live's poster is the cover");
   assert.equal(av.durationSec, 3540); assert.equal(av.category, "Podcasts");
@@ -162,6 +171,51 @@ async function main() {
   await assert.rejects(replayToCube(db, "recFail01", broken), /Stream is down/);
   assert.equal((await db.doc("roomRecordings/recFail01").get()).data()!.cubeVideoId, undefined);
   assert.ok(await replayToCube(db, "recFail01", deps));
+
+  // ── Highlights on ClockIt-Na (Adams, 19 Dec 2026) ──
+  // The busy part of the chat is kept when a recorded live on ClockIt-Na ends (the chat itself goes).
+  const h = await startProfileLive(db, "kemi", { title: "Kemi's highlight live", destinations: { cube: true } }, new Date(t0), undefined, tell);
+  await db.doc(`communityRooms/${h.id}`).update({ recording: { on: true, rid: "recHigh01", status: "on" } });
+  const hroom = (await db.doc(`communityRooms/${h.id}`).get()).data()!;
+  const hline = (sec: number, ev?: string) => db.collection(`communityRooms/${h.id}/chat`).add({ from: "ada", name: "Ada", avatar: "", text: "wow", at: new Date(Date.parse(hroom.createdAt) + sec * 1000).toISOString(), ...(ev ? { ev } : {}) });
+  await hline(2, "join"); await hline(900); await hline(902, "gift"); await hline(905);
+  await endRoom(db, h.id, new Date(Date.parse(hroom.createdAt) + 3_600_000), { recording: { recorder: () => ({ async start() {}, async stop() {} }) } as never });
+  const hm = (await db.doc(`communityRooms/${h.id}`).get()).data()!.highlightMarks;
+  assert.equal(hm.step, 10); assert.equal(hm.w[90], 5, "two lines and a gift, ten seconds in at 900 s");
+  assert.equal((await db.collection(`communityRooms/${h.id}/chat`).get()).size, 0, "the chat still goes when the live ends");
+  await rec("recHigh01", h.id, "kemi", { startedAt: hroom.createdAt } as Partial<RecordingDoc>);
+  const hv = (await replayToCube(db, "recHigh01", deps, new Date(t0 + 3_700_000)))!;
+  assert.ok(hv); assert.equal((await db.doc(`cubeVideos/${hv}`).get()).data()!.highlightDue, true);
+  const clips: { sourceUid: string; start: number; end: number; creator: string }[] = [];
+  const removed: string[] = [];
+  const hdeps: HighlightDeps = { async clip(o) { clips.push({ sourceUid: o.sourceUid, start: o.start, end: o.end, creator: o.creator }); return `clip${clips.length}`; }, async remove(uid) { removed.push(uid); } };
+  // Still private in the studio: it waits.
+  assert.equal(await makeLiveHighlight(db, hv, hdeps, new Date(t0 + 3_800_000)), "waiting");
+  assert.equal(clips.length, 0);
+  // Published publicly: a 45-second clip of the busy part, posted as Kemi's Media video, linking to the full live.
+  const pubAt = new Date(t0 + 3_900_000).toISOString();
+  await db.doc(`cubeVideos/${hv}`).update({ status: "ready", visibility: "public", publishedAt: pubAt });
+  assert.equal(await makeLiveHighlights(db, hdeps, new Date(t0 + 4_000_000)), 1);
+  const hvd = (await db.doc(`cubeVideos/${hv}`).get()).data()!;
+  assert.deepEqual(clips, [{ sourceUid: hvd.streamUid, start: 890, end: 890 + HIGHLIGHT_SECONDS, creator: "kemi" }], "from 10 s before the busy part, cut from the marked NotesCube copy");
+  assert.equal(hvd.highlightDue, false); assert.ok(hvd.highlightPostId);
+  const post = (await db.doc(`mediaPosts/${hvd.highlightPostId}`).get()).data()!;
+  assert.equal(post.ownerUid, "kemi"); assert.equal(post.kind, "video"); assert.equal(post.status, "processing", "Media's own checks run before anyone sees it");
+  assert.equal(post.audience, "everyone"); assert.equal(post.video.streamUid, "clip1"); assert.equal(post.video.durationSec, HIGHLIGHT_SECONDS);
+  assert.equal(post.marked, true); assert.deepEqual(post.fullLive, { cubeVideoId: hv, roomId: h.id });
+  assert.equal(post.caption, "Highlight from my live: Kemi on three platforms");
+  // Once only.
+  assert.equal(await makeLiveHighlight(db, hv, hdeps, new Date(t0 + 4_100_000)), "dropped");
+  assert.equal(clips.length, 1);
+  // The full live taken off NotesCube: the highlight goes too.
+  await dropHighlight(db, hvd.highlightPostId, hdeps.remove);
+  assert.equal((await db.doc(`mediaPosts/${hvd.highlightPostId}`).get()).data()!.status, "rejected");
+  assert.deepEqual(removed, ["clip1"]);
+  // A live from before ClockIt-Na was a choice (no clockit on the room) gets no highlight.
+  await db.doc(`communityRooms/${b.id}`).update({ "profile.cube": true, "profile.clockit": FieldValue.delete() });
+  await rec("recOld001", b.id, "kemi");
+  const ov = (await replayToCube(db, "recOld001", deps, new Date(t0 + 3_700_000)))!;
+  assert.equal((await db.doc(`cubeVideos/${ov}`).get()).data()!.highlightDue, undefined);
 
   console.log("CUBE LIVE SERVER OK");
 }

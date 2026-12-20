@@ -41,9 +41,10 @@ export const ROOM_CHAT_MAX = 500;
 // ev: a line about what happened in the live (lib/room-events-server.ts), written by our server with no sender: shown in the chat as a
 // divider, like the day lines in Messages (owner, 7 Nov 2026).
 // teen: sent by a member in teen mode in a live people without an account can watch; never shown to them (lib/live-guests.ts).
-// src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "linkedin" a
+// src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "clockit" in a
+// live opened from ClockIt-Na, "linkedin" a
 // LinkedIn comment brought in by our server; none is #NotesApp.
-export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "linkedin" };
+export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "clockit" | "linkedin" };
 export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow"] as const;
 export type RoomEventKind = (typeof ROOM_EVENT_KINDS)[number];
 
@@ -64,6 +65,9 @@ export type RoomDoc = {
   handInfo?: Record<string, { name: string; avatar: string }>;
   // Recording (lib/live-recording.ts): set when the room starts recorded; consent: who agreed to speak on the record (uid → when).
   recording?: RoomRecordingState; consent?: Record<string, string>;
+  // A recorded profile live on ClockIt-Na: how busy its chat was, per `step` seconds from `from`, kept when it ends (the chat itself is
+  // deleted then) to pick its highlight (lib/live-highlights.ts activityMarks).
+  highlightMarks?: { from: string; step: number; w: number[] };
   // Relay rooms opened while the live-rooms worker is on (v0.127.0, lib/live-rooms.ts): the chat, the live count, raised hands and stage
   // signals go over a WebSocket to the room's Durable Object; edgeAt is when the worker last reported the count (it then sets listening).
   edge?: boolean; edgeAt?: string;
@@ -96,11 +100,12 @@ export type RoomDoc = {
   // were sent a bell. Like a paid live, only the moderators the host names moderate.
   // guests: whether people without an account can watch (docs/GUEST_LIVES.md; only for an Everyone live; absent means yes).
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
-  // cube / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md).
+  // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
+  // ClockIt-Na (missing counts as on).
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
   // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
   challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeFinal?: "due" | "done";
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; linkedin?: RoomLinkedIn };
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;

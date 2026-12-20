@@ -1,4 +1,4 @@
-# #1MillionNairaNotesAppChallenge (v0.272.0)
+# #1MillionNairaNotesAppChallenge (v0.273.0)
 
 The rules as decided are in `docs/BUILD_LOG.md` ("Planned: #1MillionNairaNotesAppChallenge") and on `/challenge`. This is how they are built.
 Owner's ask, 19 Dec 2026: "can we activate the million naira challenge? Build anything needed that is not built." And: "lives can start on
