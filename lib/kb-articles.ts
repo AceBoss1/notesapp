@@ -2130,7 +2130,15 @@ Anya Display and Anya Nana charge in their cases while they're stored.
 **Price and pre-orders:** not announced yet. To be among the first to try Anya, reserve the model you want on [Notes Smart Devices](/devices), Anya's home with NotesPhone. Reserving is free and doesn't commit you to buy. We'll contact you before pre-orders open.
 `),
     A("million-naira-challenge", "The #1MillionNairaNotesAppChallenge", "Company", `
-A coming-soon challenge for influencers: reach 100,000 views and 10,000 new followers to unlock live video, then reach 2,000 registered members watching one live for at least 5 minutes to open a ₦1,000,000 giveaway (₦250,000 in Bonus Credits for followers you choose, ₦250,000 in NotesApp Credit for you, and ₦500,000 cash). The first ten influencers to qualify each month are paid, each influencer can win once, and fake accounts and bots are disqualified. It is not live yet; see [the challenge page](/challenge).`),
+A challenge for influencers: reach 100,000 views and 10,000 new followers, then bring 2,000 registered members into one live, each watching for at least 5 minutes, to open a ₦1,000,000 giveaway (₦250,000 in Bonus Credits for followers you choose, ₦250,000 in NotesApp Credit for you, and ₦500,000 cash). The first ten influencers to qualify each month are paid, each influencer can win once, and fake accounts and bots are disqualified. The banner and [the challenge page](/challenge) say whether it is open yet.
+
+**Entering:** once it's open, tap **Enrol** on [your challenge dashboard](/profile/challenge). Your views count all-time. Followers count when they are new to #NotesApp: they join after you enrol, through your invite link or by following you within a day of signing up, and their account is at least 7 days old with a verified email.
+
+**Lives:** once you pass both bars, every live you start counts, wherever you start it: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. A viewer counts after 5 minutes. Everyone in the live sees the count.
+
+**Prizes:** after a winning live you pick the followers who share ₦250,000 in Bonus Credits (₦5,000 to ₦25,000 each) from a list of those who watched, most active at the end first. Every prize waits for an identity check (NIN and a face match, through Dojah, with no fee for the challenge) and has a 30 day claim window. The cash is paid to your bank account after a 7 day hold, less VAT.
+
+**Your dashboard** shows your numbers, this month's places, your prizes and the days left to claim them. It never shows who wasn't counted or why.`),
   ];
   return list;
 }

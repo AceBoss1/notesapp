@@ -13,7 +13,7 @@
 export type LoggedBadge = "gold" | "maroon";
 export type BadgeAction = "given" | "removed" | "renewed" | "lapsed" | "approved" | "declined" | "checked";
 // How it happened: an admin on an admin page, a payment, Dojah's identity check, or an organisation's registration being confirmed.
-export type BadgeHow = "admin" | "payment" | "dojah" | "organisation";
+export type BadgeHow = "admin" | "payment" | "dojah" | "organisation" | "challenge";
 
 export type DojahResult = { passed: boolean; status: string; at: string };
 
