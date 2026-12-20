@@ -26,14 +26,14 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "NotesCube: long videos, audio and lives",
     tag: "Live · Video",
     body: "Live now: #NotesApp's own video platform for creators across Africa. Upload videos, films and episodes, or audio such as podcasts, sermons and mixes, up to 4 hours, and watch with captions made from what's said, a short summary and chapters under each video, smarter search with Up next, Watch later, playlists, history you can pause, Incognito and a You page. Schedule a live or a premiere with a cover and a link, so people can like, comment, share and tap Remind me before it starts, and public live replays are posted to your channel. Anyone can watch free videos without an account.",
-    detail: "Creators get Studio analytics, gifts and subscribers, and sponsored breaks show “Sponsored ads coming up” first, with no adverts for children or on videos made for kids. 18+ videos are kept from guests, kids and teens, and child accounts come from your #NotesApp Family page. Next: each video's estimated ad-share earnings in your analytics, and highlights of your lives on ClockIt-Na that link back to the full live on NotesCube.",
+    detail: "Creators get Studio analytics, gifts and subscribers, and sponsored breaks show “Sponsored ads coming up” first, with no adverts for children or on videos made for kids. 18+ videos are kept from guests, kids and teens, and child accounts come from your #NotesApp Family page. Next: each video's estimated ad-share earnings in your analytics.",
     link: { href: "/cube", label: "Open NotesCube →" },
   },
   {
     title: "👌 ClockIt-Na: short videos, full screen",
     tag: "Live · Video",
     body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. Views from people without an account count too.",
-    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Next: lives go out to ClockIt-Na by default, and when a recorded live ends, ClockIt-Na gets a highlight that links to the full live on NotesCube.",
+    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube.",
     link: { href: "/clockit", label: "Open ClockIt-Na →" },
   },
   {
@@ -47,7 +47,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "Lives for every member",
     tag: "Live · Lives",
     body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
-    detail: "Paid lives with tickets and Notes Live Studio (below) build on the same lives. Next: lives go out to ClockIt-Na by default, with comments marked by where they came from and highlights that link to the full live on NotesCube, then the #1MillionNairaNotesAppChallenge.",
+    detail: "Paid lives with tickets and Notes Live Studio (below) build on the same lives. Lives go out to ClockIt-Na unless you untick it, with comments marked by where they came from, and a recorded live leaves a short highlight on ClockIt-Na that links to the full live on NotesCube. Next: the #1MillionNairaNotesAppChallenge.",
     link: { href: "/lives", label: "See who's live →" },
   },
   {
@@ -442,7 +442,7 @@ export default async function RoadmapPage() {
               <li>Google ads on the web and AdMob in the apps</li>
               <li>Nana suggests replies</li>
               <li>Bigger group calls that move onto our end-to-end encrypted relay as more people join; then meetings for many people on video, and meeting chat (under team discussion)</li>
-              <li>Being finished now: a share sheet with your chats first, then Moments and Journals; crimson rings on the pictures of people with a moment to watch; lives going out to ClockIt-Na by default, with highlights that link to the full live on NotesCube; and estimated ad-share earnings for each journal, video and series in your analytics</li>
+              <li>Being finished now: a share sheet with your chats first, then Moments and Journals; crimson rings on the pictures of people with a moment to watch; and estimated ad-share earnings for each journal, video and series in your analytics</li>
               {!MEDIA_LIVE && <li>Media: your own videos and pictures on your profile</li>}
               {!MOMENTS_LIVE && <li>Moments: pictures, video and text on profile pictures for 24, 48 or 72 hours</li>}
               {!MESSAGES_LIVE && <li>Direct messages</li>}
