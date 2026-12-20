@@ -17,9 +17,10 @@ export const OFFICIAL_PERSON = {
 };
 
 /** The other side of a conversation as the Messages screens show it, from a `users` doc, or the official account. */
-export function messagePerson(uid: string, u: { username?: unknown; displayName?: unknown; avatar?: unknown } | undefined) {
+export function messagePerson(uid: string, u: { username?: unknown; displayName?: unknown; avatar?: unknown; accountKind?: unknown } | undefined) {
   if (isOfficialUid(uid)) return { uid, username: OFFICIAL_PERSON.username, displayName: OFFICIAL_PERSON.displayName, avatar: OFFICIAL_PERSON.avatar, official: true as const };
-  return { uid, username: String(u?.username ?? ""), displayName: String(u?.displayName ?? "") || "Member", avatar: String(u?.avatar ?? "") };
+  // An organisation's picture is a rounded square wherever it's shown (the share sheet's chats row included).
+  return { uid, username: String(u?.username ?? ""), displayName: String(u?.displayName ?? "") || "Member", avatar: String(u?.avatar ?? ""), ...(u?.accountKind === "organisation" ? { isOrg: true as const } : {}) };
 }
 
 /**

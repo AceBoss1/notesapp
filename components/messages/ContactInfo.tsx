@@ -16,6 +16,8 @@ import type { PresenceStatus } from "@/lib/social-graph";
 import type { NameBadges } from "@/lib/name-badges";
 import { DISAPPEAR, type DisappearKey } from "@/lib/disappearing";
 import GroupAvatar from "./GroupAvatar";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
+import MomentAvatar from "@/components/moments/MomentAvatar";
 import HandleLine from "./HandleLine";
 import { CodeEntry, LockSheet, NewCode } from "./ChatLockPad";
 import { PhoneIcon, VideoIcon } from "./icons";
@@ -42,7 +44,7 @@ export default function ContactInfo(p: {
   const [added, setAdded] = useState<string[]>([]);
   const [picking, setPicking] = useState(false); // choosing the language for Translate messages
   const [lockStep, setLockStep] = useState<null | "new" | "code-to-lock" | "code-to-unlock">(null);
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const locked = lock.locked(p.cid);
 
   useEffect(() => {
@@ -58,13 +60,8 @@ export default function ContactInfo(p: {
   }, [p, lockStep, picking]);
 
   const first = person.name.split(" ")[0] || person.name;
-  async function share() {
-    const url = `${window.location.origin}/u/${person.username}`;
-    try {
-      if (navigator.share) { await navigator.share({ title: person.name, url }); return; }
-      await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800);
-    } catch { /* closed the share sheet */ }
-  }
+  // Share opens the #NotesApp share sheet: your chats first, then Moments and Journals, then other apps (Adams, 19 Dec 2026).
+  const share = () => setSharing(true);
   async function addTo(g: GroupRow) {
     setAdding(g.id);
     try { await api(`/api/messages/groups/${g.id}`, { body: { action: "add", usernames: [person.username] } }); setAdded((a) => [...a, g.id]); }
@@ -89,7 +86,10 @@ export default function ContactInfo(p: {
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <section className="bg-card px-5 pb-5 pt-6 text-center">
-            <div className="mx-auto w-fit"><Avatar src={person.avatar} alt={person.name} size={112} square={!!person.isOrg} /></div>
+            {/* The crimson ring when they have moments you can see; tap the picture to watch them. */}
+            <div className="mx-auto w-fit">{p.momentsLive && !p.official
+              ? <MomentAvatar username={person.username} name={person.name} size={112} square={!!person.isOrg} lookup><Avatar src={person.avatar} alt={person.name} size={112} square={!!person.isOrg} /></MomentAvatar>
+              : <Avatar src={person.avatar} alt={person.name} size={112} square={!!person.isOrg} />}</div>
             <h3 className="mt-3 flex items-center justify-center gap-1.5 font-display text-2xl text-ink"><span className="truncate">{person.name}</span><NameBadgeIcons username={person.username} size={18} badges={person.badges} /></h3>
             <HandleLine username={person.username} status={p.status} className="mt-0.5 text-sm text-slate" />
             {person.isOrg && <p className="mt-1 text-xs font-semibold text-slate">Organisation account</p>}
@@ -97,7 +97,7 @@ export default function ContactInfo(p: {
               {p.canCall && <button type="button" onClick={() => p.onCall("audio")} className={quick}><PhoneIcon size={20} />Voice</button>}
               {p.canCall && <button type="button" onClick={() => p.onCall("video")} className={quick}><VideoIcon size={22} />Video</button>}
               <button type="button" onClick={p.onSearch} className={quick}><span aria-hidden="true" className="text-lg leading-5">🔍</span>Search</button>
-              {!p.official && <button type="button" onClick={share} className={quick}><span aria-hidden="true" className="text-lg leading-5">↗</span>{copied ? "Copied" : "Share"}</button>}
+              {!p.official && <button type="button" onClick={share} className={quick}><span aria-hidden="true" className="text-lg leading-5">↗</span>Share</button>}
             </div>
           </section>
 
@@ -152,6 +152,7 @@ export default function ContactInfo(p: {
         </div>
       </aside>
 
+      {sharing && <ShareMenu shareRef={{ kind: "profile", id: person.username }} url={`${window.location.origin}/u/${person.username}`} title={person.name} onClose={() => setSharing(false)} />}
       {picking && (
         <LockSheet title="Translate messages" icon="🌐" onClose={() => setPicking(false)}>
           <p className="text-sm text-ink">Show {first}&apos;s messages in:</p>

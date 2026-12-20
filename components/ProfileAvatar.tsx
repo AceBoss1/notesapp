@@ -9,6 +9,8 @@ import { MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
 import type { MomentView } from "@/lib/moments-server";
 import Avatar from "@/components/Avatar";
 import MomentViewer from "@/components/moments/MomentViewer";
+import MomentAvatar from "@/components/moments/MomentAvatar";
+import { useMomentsOf } from "@/lib/moment-owners-client";
 
 // A member's picture that asks what you want to do when you tap it, depending on where you are: see their profile, watch their moments
 // (only if they have one up that you're allowed to see), and, away from a conversation, send them a message. Signed out, or on
@@ -29,7 +31,10 @@ export default function ProfileAvatar({ username, src, alt, size, square = false
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
 
+  const ringed = useMomentsOf(username || undefined); // from your Moments feed: the people you follow
   const profileHref = `/u/${username}`;
+  // With moments up, the picture wears the crimson ring and tapping plays them (the name beside it still goes to the profile).
+  if (user && ringed.length) return <span className={`relative flex-shrink-0 ${className}`}><MomentAvatar username={username} name={alt} size={size} square={square}><Avatar src={src} alt={alt} size={size} square={square} /></MomentAvatar></span>;
   if (!user) return <Link href={profileHref} className={`flex-shrink-0 ${className}`}><Avatar src={src} alt={alt} size={size} square={square} /></Link>;
 
   function toggle() {

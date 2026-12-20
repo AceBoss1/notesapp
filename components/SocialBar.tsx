@@ -16,6 +16,7 @@ import { getUserByUid } from "@/lib/users";
 import { notifyLiked } from "@/lib/notifications";
 import { xIntentText } from "@/lib/social-text";
 import ShareToNotesApp from "@/components/share/ShareToNotesApp";
+import ShareToChats from "@/components/share/ShareToChats";
 
 const SHARE_TARGETS = [
   {
@@ -179,8 +180,10 @@ export default function SocialBar({
           </button>
 
           {shareOpen && (
-            <div className="absolute left-0 top-full mt-2 w-56 border border-rule bg-card shadow-lg z-10">
-              {/* On #NotesApp itself first: a moment that links here, or a journal draft that quotes it (lib/share-targets.ts). */}
+            <div className="absolute left-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] border border-rule bg-card shadow-lg z-10">
+              {/* Your chats first (one tap sends the link), then on #NotesApp itself: a moment that links here, or a journal draft that
+                  quotes it (lib/share-targets.ts); other apps last (Adams, 19 Dec 2026). */}
+              <ShareToChats url={typeof window === "undefined" ? `/journals/${slug}` : `${window.location.origin}/journals/${slug}`} onSent={recordShare} />
               <ShareToNotesApp shareRef={{ kind: "journal", id: noteId }} look="menu" onPicked={() => { setShareOpen(false); recordShare(); }} />
               {SHARE_TARGETS.map((t) => (
                 <button
