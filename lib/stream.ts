@@ -216,6 +216,16 @@ export function copyFromUrl(url: string, creator: string, name: string, watermar
   });
 }
 
+// A clip of a video Stream already has ready (Stream's clip API: the part from start to end, as a video of its own that Stream makes from
+// the original's file). Used for a live's highlight on ClockIt-Na (lib/live-highlights-server.ts): cut from the NotesCube replay, which
+// already carries the host's NotesApp mark, so no second watermark. Plays publicly, as Media and NotesCube videos do.
+export function clipVideo(o: { sourceUid: string; start: number; end: number; creator: string; name: string }) {
+  return cf<{ uid: string }>("/clip", {
+    method: "POST",
+    body: JSON.stringify({ clippedFromVideoUID: o.sourceUid, startTimeSeconds: Math.max(0, Math.floor(o.start)), endTimeSeconds: Math.ceil(o.end), requireSignedURLs: false, creator: o.creator, meta: { name: o.name } }),
+  });
+}
+
 export type StreamVideo = { uid: string; readyToStream: boolean; duration?: number; size?: number; status?: { state?: string; pctComplete?: string | number }; input?: { width?: number; height?: number }; requireSignedURLs?: boolean };
 export async function getVideo(uid: string): Promise<StreamVideo | null> {
   try {

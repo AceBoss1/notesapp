@@ -11,13 +11,23 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.271.2",
+    version: "v0.272.1",
     bump: "patch",
     date: "2026-12-20",
     changes: [
       { kind: "fixed", text: "Book a call link: the share card now loads, on LinkedIn, WhatsApp and X and in \u201cHow it looks when shared\u201d on your settings page. After you edit your link, the preview updates the next time it's shared. The card shows what your page shows: your photo, title, the line about it, your role and the address you shared (naapp.tech or notesapp.name.ng)." },
       { kind: "fixed", text: "Book a call link: on a phone, the booking page no longer runs wider than the screen (the row of days scrolls on its own), and the note at the bottom sits on the left." },
       { kind: "changed", text: "Book a call link: the top of the booking page now looks like its share card: your photo framed on the right, the title and line about it, a Book a call button that takes people to the times, then your name, role and link." },
+    ],
+  },
+  {
+    version: "v0.272.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "Going live: ClockIt-Na is now in Where it goes out, ticked unless you untick it. Your live shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos at the same time as on #NotesApp and NotesCube, and going live from ClockIt-Na opens the same setup." },
+      { kind: "added", text: "Comments typed by people who opened your live from ClockIt-Na are marked ClockIt-Na in your one chat." },
+      { kind: "added", text: "A recorded live sent to ClockIt-Na leaves a 45-second highlight there, from the part where your chat was busiest, once its full replay is public on NotesCube. The highlight ends with Watch the full live on NotesCube. Voice-only lives don't get one." },
     ],
   },
   {
