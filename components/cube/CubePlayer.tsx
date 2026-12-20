@@ -6,6 +6,8 @@ import { CubeIcon } from "./icons";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 import { streamPosterUrl } from "@/lib/screen-modes";
+import { TRANSLATE_LANGUAGES } from "@/lib/translate";
+import { cubeApi } from "@/lib/cube/client";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -116,7 +118,18 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   // Stream's own (the CC menu in the player changes the rest).
   const [prefTrack, setTrack] = useState<string | null | undefined>(undefined);
   useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
-  const track = prefTrack === undefined ? undefined : captionLang || prefTrack;
+  // The player's own CC button (below): "off", or a language picked there, until a new translation opens the player on its language.
+  const [choice, setChoice] = useState<string | undefined>(undefined);
+  useEffect(() => setChoice(undefined), [captionLang]);
+  const track = prefTrack === undefined ? undefined : choice === "off" ? null : choice || captionLang || prefTrack;
+  // Where the video was and whether it played when a caption pick reloads the player, so it carries on from there.
+  const playerRef = useRef<StreamPlayer | null>(null);
+  const [resume, setResume] = useState<{ at: number; play: boolean } | null>(null);
+  const pick = (c: string) => {
+    const p = playerRef.current;
+    if (p) setResume({ at: Number(p.currentTime) || 0, play: !p.paused });
+    setChoice(c);
+  };
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
@@ -154,6 +167,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
     loadSdk().then((Stream) => {
       if (!live || !frame.current) return;
       player = Stream(frame.current);
+      playerRef.current = player;
       player.addEventListener("play", onPlay);
       player.addEventListener("pause", onStop);
       player.addEventListener("ended", onStop);
@@ -167,6 +181,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
     }).catch(() => { if (live) cbs.current.onNoSdk?.(); });
     return () => {
       live = false;
+      if (playerRef.current === player) playerRef.current = null;
       cbs.current.onControl?.(null);
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
@@ -191,7 +206,9 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
   if (posterUrl && posterOk) q.set("poster", posterUrl);
-  if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
+  const from = resume ? resume.at : startAt;
+  if (from > 3) q.set("startTime", `${Math.floor(from)}s`);
+  if (resume?.play) q.set("autoplay", "true");
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   return (
@@ -205,7 +222,59 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />}
+      {track !== undefined && posterCheck !== "checking" && <CaptionsButton videoId={video.id} track={track} onPick={pick} />}
       {overlay}
     </div>
+  );
+}
+
+const langName = (l: string) => {
+  if (l in TRANSLATE_LANGUAGES) return TRANSLATE_LANGUAGES[l as keyof typeof TRANSLATE_LANGUAGES];
+  try { return new Intl.DisplayNames(["en"], { type: "language" }).of(l) || l; } catch { return l; }
+};
+
+// The player's own CC button (Adams, 20 Dec 2026: "CC seems to have been totally removed"). Stream's CC button is in its control bar,
+// which hides while the video plays and doesn't show on some phones, so this one stays in the corner: it lists the video's caption
+// languages (GET /api/cube/videos/[id]/captions, asked when it's first opened) and Off, and opens the player on the one picked.
+function CaptionsButton({ videoId, track, onPick }: { videoId: string; track: string | null; onPick: (c: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [tracks, setTracks] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setTracks(null); setFailed(false); }, [videoId]);
+  useEffect(() => {
+    if (!open || tracks) return;
+    let on = true;
+    cubeApi<{ tracks: string[] }>(`/api/cube/videos/${encodeURIComponent(videoId)}/captions`)
+      .then((r) => { if (on) setTracks(r.tracks ?? []); })
+      .catch(() => { if (on) setFailed(true); });
+    return () => { on = false; };
+  }, [open, tracks, videoId]);
+  const list = tracks ? (track && !tracks.includes(track) ? [...tracks, track] : tracks) : null;
+  const choose = (c: string) => { setOpen(false); if ((c === "off" ? null : c) !== track) onPick(c); };
+  return (
+    <div className="absolute right-2 top-2 z-10">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
+        aria-label={track ? `Captions: ${langName(track)}. Change captions` : "Captions are off. Turn on captions"}
+        className={`cube-focus rounded-md px-2 py-1 text-[12px] font-bold tracking-wide text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.7)] ${track ? "bg-black/55 ring-1 ring-[#d4a64a]" : "bg-black/40"}`}>
+        CC{track ? ` · ${track.toUpperCase()}` : ""}
+      </button>
+      {open && (
+        <div role="menu" className="mt-1 max-h-[60vh] min-w-[160px] overflow-y-auto rounded-lg bg-[#141414]/95 py-1 text-[13px] text-white shadow-xl ring-1 ring-white/10">
+          <MenuRow on={!track} label="Off" onClick={() => choose("off")} />
+          {list ? list.map((l) => <MenuRow key={l} on={track === l} label={langName(l)} onClick={() => choose(l)} />)
+            : failed ? <p className="px-3 py-2 text-[12px] text-[#a3a3a3]">Couldn&apos;t load the captions. Try again.</p>
+            : <p className="px-3 py-2 text-[12px] text-[#a3a3a3]">Loading captions...</p>}
+          {list && list.length === 0 && <p className="px-3 py-2 text-[12px] text-[#a3a3a3]">This video has no captions yet.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuRow({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" role="menuitemradio" aria-checked={on} onClick={onClick} className="cube-focus flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/10">
+      <span className={`w-3 text-[#d4a64a] ${on ? "" : "invisible"}`}>✓</span>{label}
+    </button>
   );
 }

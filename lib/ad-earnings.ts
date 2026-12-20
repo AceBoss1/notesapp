@@ -33,21 +33,47 @@ export const AD_ITEM_PRODUCT: Record<AdItemKind, { name: string; one: string; ma
 export const AD_ITEM_CONTENT_KEY: Record<AdItemKind, "journals" | "cube" | "clockit" | "drama"> = { post: "journals", cube: "cube", clockit: "clockit", drama: "drama" };
 export const AD_ITEM_FROM = "2026-12-19"; // the day per-item counting started (NotesDrama's unlock ads go back further on its own pages)
 
-// The creator's share of an item's ad revenue, as the code and Admin → Pricing already set it. null: no share decided for this product.
+// The creator's share of an item's ad revenue. null: no share for this product.
 //   post: the publisher's plan share (Pro, Business, Enterprise as Admin → Pricing sets them, or their agreed rate), only once they've
 //         opted in to ads; Free journals carry ads and earn no share (lib/ad-share.ts).
-//   drama: DRAMA_AD_SHARE of the unlock ads finished on their series (owner, 2 Dec 2026).
-//   cube, clockit: not decided yet.
-export type ShareState = { rate: number | null; reason: "plan" | "drama" | "not_opted_in" | "free_plan" | "not_set" };
-export function creatorShare(kind: AdItemKind, o: { planShare?: number; adsOptIn?: boolean } = {}): ShareState {
-  if (kind === "drama") return { rate: DRAMA_AD_SHARE, reason: "drama" };
+//   cube, clockit, drama: the share set on Admin → Ad share (Adams, 20 Dec 2026: "There's no place in admin dashboard to set ad shares for
+//         ClockIt-Na, drama and cube"), kept in serverConfig/adShares (AdShareSettings). NotesDrama starts at DRAMA_AD_SHARE (owner, 2 Dec
+//         2026); NotesCube and ClockIt-Na have none until one is set.
+export type ShareState = { rate: number | null; reason: "plan" | "product" | "drama" | "not_opted_in" | "free_plan" | "not_set" };
+export function creatorShare(kind: AdItemKind, o: { planShare?: number; adsOptIn?: boolean; productShare?: number | null } = {}): ShareState {
   if (kind === "post") {
     if (!(Number(o.planShare) > 0)) return { rate: null, reason: "free_plan" };
     if (o.adsOptIn !== true) return { rate: null, reason: "not_opted_in" };
     return { rate: Number(o.planShare), reason: "plan" };
   }
-  return { rate: null, reason: "not_set" };
+  if (kind === "drama") {
+    const r = o.productShare === undefined || o.productShare === null ? DRAMA_AD_SHARE : Number(o.productShare);
+    return r > 0 ? { rate: r, reason: "drama" } : { rate: null, reason: "not_set" };
+  }
+  return Number(o.productShare) > 0 ? { rate: Number(o.productShare), reason: "product" } : { rate: null, reason: "not_set" };
 }
+
+// The shares set on Admin → Ad share, as fractions (0.6 = 60%). null: not set (NotesDrama then uses DRAMA_AD_SHARE).
+export const SHARE_PRODUCTS = ["cube", "clockit", "drama"] as const;
+export type ShareProduct = (typeof SHARE_PRODUCTS)[number];
+export type AdShareSettings = Record<ShareProduct, number | null>;
+export const AD_SHARE_SETTINGS_DEFAULT: AdShareSettings = { cube: null, clockit: null, drama: null };
+export const AD_SHARE_MAX = 0.9; // never more than 90% to the creator
+// Reads what was stored (or what an admin sent, in percent with `percent: true`): each a number from 0 to 90%, or empty for "not set".
+export function cleanShareSettings(input: unknown, o: { percent?: boolean } = {}): AdShareSettings {
+  const x = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const out: AdShareSettings = { ...AD_SHARE_SETTINGS_DEFAULT };
+  for (const k of SHARE_PRODUCTS) {
+    const v = x[k];
+    if (v === null || v === undefined || v === "") continue;
+    const n = Number(v) / (o.percent ? 100 : 1);
+    if (!Number.isFinite(n) || n < 0 || n > AD_SHARE_MAX) throw new Error(`${AD_ITEM_PRODUCT[k].name}'s share must be between 0% and ${Math.round(AD_SHARE_MAX * 100)}%, or empty for not set.`);
+    out[k] = Math.round(n * 1000) / 1000;
+  }
+  return out;
+}
+// The share a product pays now (NotesDrama's default when unset).
+export const effectiveShare = (k: ShareProduct, s: AdShareSettings): number | null => (s[k] ?? (k === "drama" ? DRAMA_AD_SHARE : null));
 
 // The estimate, in kobo (whole): ads × revenue per ad × share. null when there is no share or no month to take the revenue per ad from.
 export function estimateKobo(ads: number, rpmKobo: number | null | undefined, rate: number | null | undefined): number | null {

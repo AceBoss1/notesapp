@@ -66,7 +66,7 @@ export default function AdEarningsPanel({ data, error, tone = "dark", items = tr
         <div className={`${c.card} col-span-2 p-4 lg:col-span-1`}>
           <p className={`text-[12px] ${c.muted}`}>Your share</p>
           <p className={`mt-1 text-[26px] font-bold tabular-nums ${c.value}`}>{set ? `${Math.round(data.share.rate! * 100)}%` : "—"}</p>
-          <p className={`mt-0.5 text-[11px] leading-snug ${c.muted}`}>{data.share.reason === "plan" ? "your plan's ad share" : data.share.reason === "drama" ? "of the unlock ads on your series" : data.share.reason === "not_opted_in" ? <>Ads are off. <Link href="/profile/publishing" className={c.link}>Turn them on</Link></> : data.share.reason === "free_plan" ? <>Comes with Pro and up. <Link href="/pricing" className={c.link}>See plans</Link></> : "not decided yet"}</p>
+          <p className={`mt-0.5 text-[11px] leading-snug ${c.muted}`}>{data.share.reason === "plan" ? "your plan's ad share" : data.share.reason === "drama" ? "of the unlock ads on your series" : data.share.reason === "product" ? `of the ads on your ${p.many}` : data.share.reason === "not_opted_in" ? <>Ads are off. <Link href="/profile/publishing" className={c.link}>Turn them on</Link></> : data.share.reason === "free_plan" ? <>Comes with Pro and up. <Link href="/pricing" className={c.link}>See plans</Link></> : "not decided yet"}</p>
         </div>
       </div>
       {set && <p className={`mt-3 text-[12px] leading-relaxed ${c.muted}`}>{WHEN_FINAL}</p>}

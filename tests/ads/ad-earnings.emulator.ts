@@ -9,7 +9,7 @@ initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 
 (async () => {
-  const { countItemAd, creatorAdEarnings, adminAdItems, latestRpm, clearRpmCache } = await import("../../lib/ad-earnings-server");
+  const { countItemAd, creatorAdEarnings, adminAdItems, latestRpm, clearRpmCache, getAdShareSettings, saveAdShareSettings, computeItemAdShares } = await import("../../lib/ad-earnings-server");
   const now = new Date("2026-12-19T12:00:00Z");
   const today = "20261219", yday = "20261218", old = "20261001";
 
@@ -83,6 +83,29 @@ const db = getFirestore();
   const vids = await adminAdItems(db, "cube", { days: 28 }, now);
   assert.deepEqual(vids.rows.map((r) => [r.id, r.owner, r.ads, r.giftKobo]), [["v1", "emmanuel", 3, 5_000_00], ["v2", "emmanuel", 1, 0]]);
   assert.equal(vids.totals.giftKobo, 5_000_00); assert.equal(vids.totals.estimateKobo, 0);
+  // Shares set on Admin → Ad share (Adams, 20 Dec 2026): NotesCube at 50% gives an estimate and a statement; ClockIt-Na stays unset.
+  assert.deepEqual(await getAdShareSettings(db, 0), { cube: null, clockit: null, drama: null });
+  await assert.rejects(saveAdShareSettings(db, { cube: 95 }, "u_admin"), /between 0% and 90%/);
+  await saveAdShareSettings(db, { cube: "50", clockit: "", drama: "70" }, "u_admin");
+  await saveAdShareSettings(db, { clockit: "40", cube: "" }, "u_staff", ["clockit"]);
+  const set = await getAdShareSettings(db, 0);
+  assert.deepEqual(set, { cube: 0.5, clockit: 0.4, drama: 0.7 }, "a product page saves only its own share");
+  await saveAdShareSettings(db, { clockit: "" }, "u_staff", ["clockit"]);
+  assert.equal((await getAdShareSettings(db, 0)).clockit, null, "empty clears it");
+  const cube2 = await creatorAdEarnings(db, "u_cube", "cube", { days: 7 }, now);
+  assert.deepEqual(cube2.share, { rate: 0.5, reason: "product" }); assert.equal(cube2.estimateKobo, Math.floor(4 * 2.5 * 0.5));
+  assert.equal((await adminAdItems(db, "cube", { days: 28 }, now)).rows[0].estimateKobo, Math.floor(3 * 2.5 * 0.5));
+  // December's statements: NotesCube creators get one at 50%; ClockIt-Na has no share, so none.
+  const dec = await computeItemAdShares(db, "cube", "2026-12", 2, 0.5, now.toISOString());
+  assert.deepEqual(dec, { statements: 1, ads: 4 }, "3 + 1 ads in December, October left out");
+  const st = (await db.doc("adShareStatements/2026-12_u_cube_cube").get()).data()!;
+  assert.equal(st.kind, "cube"); assert.equal(st.impressions, 4); assert.equal(st.clicks, 1); assert.equal(st.grossKobo, 8); assert.equal(st.shareKobo, 4); assert.equal(st.status, "pending_review");
+  assert.deepEqual(await computeItemAdShares(db, "clockit", "2026-12", 2, null, now.toISOString()), { statements: 0, ads: 1 });
+  await db.doc("adShareStatements/2026-12_u_cube_cube").update({ status: "approved" });
+  await computeItemAdShares(db, "cube", "2026-12", 9, 0.5, now.toISOString());
+  assert.equal((await db.doc("adShareStatements/2026-12_u_cube_cube").get()).data()!.shareKobo, 4, "a decided statement is never redone");
+  assert.equal((await creatorAdEarnings(db, "u_cube", "cube", {}, now)).statements[0].month, "2026-12", "the creator sees their NotesCube statement");
+
   console.log("AD EARNINGS SERVER OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
