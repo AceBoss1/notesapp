@@ -2,7 +2,7 @@
 
 import { auth } from "./firebase";
 import {
-  CAPTION_CHUNK_SECONDS, DEFAULT_PAUSE, LEVEL_STEP, PAUSE_CHOICES, cleanWords, shiftWords, wordsIn,
+  CAPTION_CHUNK_SECONDS, DEFAULT_PAUSE, LEVEL_STEP, MAX_WORDS, PAUSE_CHOICES, cleanWords, shiftWords, wordsIn,
   type CaptionLang, type CaptionPlace, type CaptionStyle, type Span, type Word,
 } from "./moments-tidy";
 
@@ -66,7 +66,8 @@ export function captionPieces(spans: Span[], max = CAPTION_CHUNK_SECONDS): Span[
 }
 
 // What was said in the stretches that play, with each word's time in the recording. Only the sound is sent; it isn't kept.
-export async function writeCaptions(sound: Sound, spans: Span[], lang: CaptionLang, onProgress: (done: number, of: number) => void): Promise<Word[]> {
+// `max`: how many words to keep (a ClockIt-Na video can be longer than a moment).
+export async function writeCaptions(sound: Sound, spans: Span[], lang: CaptionLang, onProgress: (done: number, of: number) => void, max = MAX_WORDS): Promise<Word[]> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in first.");
   const pieces = captionPieces(spans);
@@ -80,7 +81,7 @@ export async function writeCaptions(sound: Sound, spans: Span[], lang: CaptionLa
     words.push(...shiftWords(cleanWords(j.words), a));
   }
   onProgress(pieces.length, pieces.length);
-  return wordsIn(cleanWords(words, sound.duration), spans);
+  return wordsIn(cleanWords(words, sound.duration, max), spans);
 }
 
 export async function tidyStatus(): Promise<{ tidy: boolean; captions: boolean }> {
