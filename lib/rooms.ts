@@ -102,6 +102,9 @@ export type RoomDoc = {
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
   // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
   // ClockIt-Na (missing counts as on).
+  // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
+  // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
+  challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeFinal?: "due" | "done";
   profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
@@ -221,7 +224,7 @@ export const isMicMuted = (r: Pick<RoomDoc, "micMuted">, uid: string) => !!r.mic
 
 // Relay rooms: one listener (communityRooms/{id}/people/{uid}, server-written). chatAt: their last chat message (for slow mode).
 // edgeIn (v0.127.0): in a room on the live-rooms worker, the worker last reported this listener connected (they don't heartbeat there).
-export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean };
+export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean; watchMs?: number }; // watchMs: time watched, from beats (the challenge)
 // Server-only (communityRooms/{id}/relay/{uid}): the person's Cloudflare session and the microphone track they send, if any.
 // video: the camera track they send (Live mode), if any.
 export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null };

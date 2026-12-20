@@ -9,6 +9,7 @@ import { auth } from "@/lib/firebase";
 import { useFamilyUrl } from "@/lib/use-family-url";
 import { challengePromoActive } from "@/lib/challenge-promo";
 import ChallengePanel from "@/components/ChallengePanel";
+import { useChallengeStatus } from "@/lib/challenge-client";
 import LoginForm from "@/components/LoginForm";
 import SignupFlow from "@/components/SignupFlow";
 import { needsCompletion, socialSignInBusy } from "@/lib/social-auth-client";
@@ -21,6 +22,7 @@ import { downloadIcon, downloadLabel, isMobile } from "@/lib/visitor-device";
 // (or the page they were sent from). /login, /signup and /forgot-password on this address land here (middleware).
 export default function Splash() {
   const router = useRouter();
+  const challengeLive = useChallengeStatus()?.open === true; // Admin → Growth → Challenge has opened it
   const MAIN = useFamilyUrl("main"); // the main site on the visitor's own domain (lib/host.ts)
   const [signedOut, setSignedOut] = useState(false);
   const [view, setView] = useState<"signin" | "signup">("signin");
@@ -76,7 +78,7 @@ export default function Splash() {
     <div className="md:grid md:h-screen md:grid-cols-2 md:overflow-hidden">
       <aside className="hidden md:block md:h-screen md:overflow-y-auto">
         {promo === true ? (
-          <ChallengePanel variant="panel" base={MAIN} footer={legal}>{top}</ChallengePanel>
+          <ChallengePanel variant="panel" base={MAIN} footer={legal} live={challengeLive}>{top}</ChallengePanel>
         ) : (
           <div className="flex min-h-screen flex-col text-paper" style={{ backgroundImage: "linear-gradient(135deg, #4E0119 0%, #7A0328 100%)" }}>
             {top}

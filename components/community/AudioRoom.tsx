@@ -1,5 +1,6 @@
 "use client";
 
+import { challengeRoomLine } from "@/lib/challenge";
 import { chatSourceOf, clientChatSource, showsSources } from "@/lib/live-destinations";
 import SourceMark from "@/components/lives/SourceMark";
 import ShareIcon from "@/components/share/ShareIcon";
@@ -933,6 +934,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.25em] text-white/55">{room?.communityName || (room?.profile ? `@${room.profile.hostUsername}` : room?.paid ? "Paid live" : "Audio room")} · <span className="text-[#FF6B6B]">● Live</span> {room ? duration(secs) : ""}</p>
           <h1 className="mt-1 font-display text-2xl leading-tight sm:text-3xl">{room?.title ?? title ?? "Joining…"}</h1>
           <p className="mt-1 text-xs text-white/50" aria-live="polite">{note || (room ? `${stage.length} on stage · ${listening.toLocaleString("en-GB")}${cap ? ` of ${cap.toLocaleString("en-GB")}` : ""} listening${room?.guests ? ` · ${room.guests.toLocaleString("en-GB")} as guests` : ""}${full ? " (full)" : ""} · ${mode === "relay" ? "through the relay" : "phone to phone"}${room && isRecorded(room) ? "" : ", nothing recorded"}` : "Connecting…")}</p>
+          {challengeRoomLine(room) ? <p className="mt-1 text-xs text-white/70">🏆 {challengeRoomLine(room)}</p> : null}
           {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
           {role === "host" && room?.note && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.note}</p>}
@@ -1144,7 +1146,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
     <LivePlayer title={title || "Live"} host={host} watching={room ? listening + (room.guests ?? 0) : preview?.watching ?? 0} likes={room?.likes ?? 0}
       video={main ? videos[main] : null} poster={room ? room.poster ?? "" : preview?.poster ?? ""} extraVideos={extra} screen={screen}
       sounds={Object.entries(streams).map(([u, s]) => ({ key: u, stream: s, muted: !!room && isMicMuted(room, u) }))}
-      lines={lines} pinned={room?.pinned?.text} faces={faces} loadViewers={room ? loadViewers : undefined}
+      lines={lines} pinned={room?.pinned?.text} badge={challengeRoomLine(room) ?? undefined} faces={faces} loadViewers={room ? loadViewers : undefined}
       follow={hostUsername && room?.hostUid !== me ? <FollowPlus username={hostUsername} onFollow={() => void act({ action: "event", kind: "follow" })} /> : null}
       onClose={onClose} liked={liked} onLike={like}
       onGift={giftsOn && room ? () => setGift({ uid: room.hostUid, name: host.name, username: hostUsername || undefined, kind: "host" }) : undefined}
