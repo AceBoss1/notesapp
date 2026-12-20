@@ -84,7 +84,7 @@ export default function BookingLinkSettings() {
         <div className="card overflow-hidden p-0">
           <p className="px-5 pt-4 font-ui text-sm font-semibold text-ink">How it looks when shared</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/book/${link.username}/opengraph-image?v=${encodeURIComponent(saved.updatedAt)}`} alt="The preview LinkedIn, WhatsApp and X show" className="mt-3 w-full" />
+          <img src={`/book/${link.username}/card.png?v=${saved.updatedAt.replace(/[^0-9]/g, "").slice(0, 14)}`} alt="The preview LinkedIn, WhatsApp and X show" className="mt-3 w-full" />
           <div className="bg-paper px-5 py-3">
             <p className="font-ui text-sm font-bold text-ink">{saved.title}</p>
             {saved.about && <p className="text-xs text-slate">{saved.about}</p>}
