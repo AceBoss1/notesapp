@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.274.1",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "fixed", text: "Book a call link: the share card now shows your profile photo instead of your initials. Links shared before this fix pick up the photo the next time they're shared, or straight away after a refresh in LinkedIn's Post Inspector." },
+    ],
+  },
+  {
     version: "v0.274.0",
     bump: "minor",
     date: "2026-12-20",

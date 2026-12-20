@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { publicLink } from "@/lib/book-call-server";
-import { BOOK_PATH, kindWords, minutesWords } from "@/lib/book-call";
+import { BOOK_PATH, CARD_REV, kindWords, minutesWords } from "@/lib/book-call";
 import { headers } from "next/headers";
 import { MAIN_HOST, SITE_URL, familyHost, isMainHost } from "@/lib/host";
 import { sized } from "@/lib/media-image";
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: { username: string 
   const description = l.about || `${minutesWords(l.minutes)} ${kindWords(l.kind).toLowerCase()} with ${l.displayName} on #NotesApp. Pick a time that suits you.`;
   const canonical = `${SITE_URL}${BOOK_PATH}/${l.username}`;
   const url = `${originHere()}${BOOK_PATH}/${l.username}`;
-  const card = `${url}/card.png${l.version ? `?v=${l.version}` : ""}`;
+  const card = `${url}/card.png?v=${CARD_REV}.${l.version || 0}`;
   return {
     title: `${title} · ${l.displayName}`,
     description,
