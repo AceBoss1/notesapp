@@ -7,11 +7,14 @@ import { cubeApi } from "@/lib/cube/client";
 import { compactCount, cubeHref, formatDuration } from "@/lib/cube/format";
 import type { CubeAnalytics as Data, CubeDayRow } from "@/lib/cube/analytics-server";
 import { CubeError, CubeSignIn } from "./ui";
+import AdEarningsPanel, { useAdEarnings } from "@/components/analytics/AdEarningsPanel";
+import type { AdEarnings } from "@/lib/ad-earnings";
 
 // NotesCube Studio · Analytics (/cube/studio/analytics, owner, 3 Dec 2026: "both needs a comprehensive analytics"). The channel: headline
 // numbers against the period before, each day by one measure at a time, where views come from, members against guests, the videos that
 // did best, subscribers gained and lost, gifts, and Lives on NotesCube. One video (?video=<id>): its numbers, its days, its sources and
-// how much of it viewers watched (retention, in 5% steps). All from cubeStats and cubeVideoStats (lib/cube/analytics-server.ts). One hue
+// how much of it viewers watched (retention, in 5% steps). Ad share (Adams, 19 Dec 2026): the sponsored breaks shown on each video and the
+// estimated ad share, from the same panel as every other product (components/analytics/AdEarningsPanel.tsx, lib/ad-earnings.ts). All from cubeStats and cubeVideoStats (lib/cube/analytics-server.ts). One hue
 // on the dark page, a hover readout on every chart, a table for each.
 const GOLD = "#d8b45a";
 const n0 = (v: number) => Math.round(v).toLocaleString("en-NG");
@@ -37,6 +40,7 @@ export default function CubeAnalytics({ video }: { video: string }) {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
+  const ads = useAdEarnings("cube", days, !!user);
   useEffect(() => {
     if (!user) return;
     setD(null); setError("");
@@ -55,13 +59,14 @@ export default function CubeAnalytics({ video }: { video: string }) {
       </div>
       {error ? <div className="mt-6"><CubeError message={error} onRetry={() => setTick((t) => t + 1)} /></div>
         : !d ? <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading analytics">{[0, 1, 2].map((i) => <div key={i} className="cube-shimmer h-28 rounded-xl" />)}</div>
-        : d.video ? <VideoDetail d={d} /> : <Channel d={d} />}
+        : d.video ? <VideoDetail d={d} ads={ads.data} /> : <Channel d={d} ads={ads} />}
     </div>
   );
 }
 
-function Channel({ d }: { d: Data }) {
+function Channel({ d, ads }: { d: Data; ads: { data: AdEarnings | null; error: string } }) {
   const t = d.totals;
+  const adOf = new Map((ads.data?.items ?? []).map((r) => [r.id, r]));
   const net = t.subsGained - t.subsLost;
   const audience = t.members + t.guests;
   return (
@@ -74,6 +79,7 @@ function Channel({ d }: { d: Data }) {
         <Tile label="Gifts received" value={naira(t.giftKobo)} note={`${n0(t.gifts)} gift${t.gifts === 1 ? "" : "s"} on your videos`} gold />
       </section>
       <Daily days={d.days} />
+      <AdEarningsPanel data={ads.data} error={ads.error} tone="dark" items={false} title="Ad share" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Sources rows={d.sources} total={d.sources.reduce((a, s) => a + s.views, 0)} />
         <section>
@@ -97,8 +103,8 @@ function Channel({ d }: { d: Data }) {
         <h2 className="text-[16px] font-semibold text-white">Your videos</h2>
         <p className="mt-1 text-[13px] text-[#9a9a9a]">Most viewed this period first. Open one for its retention: how much of it viewers watch.</p>
         <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[720px] text-left text-[13px] text-[#d6d6d6]" data-top-videos>
-            <thead className="text-[11px] uppercase tracking-wider text-[#8f8f8f]"><tr className="border-b border-white/10"><th className="p-3 font-medium">Video</th><th className="p-3 text-right font-medium">Views</th><th className="p-3 text-right font-medium">Watch time</th><th className="p-3 text-right font-medium">Avg view</th><th className="p-3 text-right font-medium">Likes</th><th className="p-3 text-right font-medium">Comments</th><th className="p-3 text-right font-medium">All-time views</th></tr></thead>
+          <table className="w-full min-w-[860px] text-left text-[13px] text-[#d6d6d6]" data-top-videos>
+            <thead className="text-[11px] uppercase tracking-wider text-[#8f8f8f]"><tr className="border-b border-white/10"><th className="p-3 font-medium">Video</th><th className="p-3 text-right font-medium">Views</th><th className="p-3 text-right font-medium">Watch time</th><th className="p-3 text-right font-medium">Avg view</th><th className="p-3 text-right font-medium">Likes</th><th className="p-3 text-right font-medium">Comments</th><th className="p-3 text-right font-medium">Ads</th><th className="p-3 text-right font-medium">Est. ad share</th><th className="p-3 text-right font-medium">All-time views</th></tr></thead>
             <tbody>
               {d.top.map((v) => (
                 <tr key={v.id} className="border-b border-white/5 last:border-0 hover:bg-white/[0.03]">
@@ -116,10 +122,12 @@ function Channel({ d }: { d: Data }) {
                   <td className="p-3 text-right tabular-nums">{formatDuration(v.avgSec)} <span className="text-[#8f8f8f]">({v.avgPct}%)</span></td>
                   <td className="p-3 text-right tabular-nums">{n0(v.likes)}</td>
                   <td className="p-3 text-right tabular-nums">{n0(v.comments)}</td>
+                  <td className="p-3 text-right tabular-nums">{n0(adOf.get(v.id)?.ads ?? 0)}</td>
+                  <td className="p-3 text-right tabular-nums text-[#8f8f8f]">{adEstimate(adOf.get(v.id)?.estimateKobo ?? null, ads.data)}</td>
                   <td className="p-3 text-right tabular-nums">{compactCount(v.allViews)}</td>
                 </tr>
               ))}
-              {!d.top.length && <tr><td colSpan={7} className="p-4 text-[#9a9a9a]">No videos yet.</td></tr>}
+              {!d.top.length && <tr><td colSpan={9} className="p-4 text-[#9a9a9a]">No videos yet.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -143,8 +151,9 @@ function Channel({ d }: { d: Data }) {
   );
 }
 
-function VideoDetail({ d }: { d: Data }) {
+function VideoDetail({ d, ads }: { d: Data; ads: AdEarnings | null }) {
   const v = d.video!;
+  const ad = ads?.items.find((r) => r.id === v.id);
   const fixed = v.retention.findIndex((x, i) => i > 0 && x < 50);
   return (
     <div className="mt-4 space-y-8">
@@ -164,6 +173,8 @@ function VideoDetail({ d }: { d: Data }) {
         <Tile label="Watch time" value={hours(v.watchMin)} />
         <Tile label="Average view" value={formatDuration(v.avgSec)} note={`${v.avgPct}% of the video`} />
         <Tile label="Likes · comments" value={`${n0(v.likes)} · ${n0(v.comments)}`} note={v.gifts ? `${n0(v.gifts)} gifts` : undefined} />
+        <Tile label="Sponsored breaks shown" value={n0(ad?.ads ?? 0)} note={`${n0(ad?.allAds ?? 0)} all time, counted from 19 Dec 2026`} />
+        <Tile label={ads?.share.rate != null ? "Estimated ad share" : "Ad share"} value={ad?.estimateKobo != null ? `≈ ${naira(ad.estimateKobo)}` : "Not set yet"} note={ads?.share.rate != null ? "An estimate; the real amount is in your monthly statement" : "NotesCube doesn't share ad revenue with creators yet"} gold={ad?.estimateKobo != null} />
       </section>
       <section>
         <h2 className="text-[16px] font-semibold text-white">How much of it viewers watch</h2>
@@ -177,6 +188,7 @@ function VideoDetail({ d }: { d: Data }) {
   );
 }
 
+const adEstimate = (kobo: number | null, ads: AdEarnings | null) => (!ads ? "…" : kobo !== null ? `≈ ${naira(kobo)}` : ads.share.rate !== null ? "—" : "Not set");
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const fmtRange = (d: Data) => `${dayLabel(d.period.from.replace(/-/g, ""))} – ${dayLabel(d.period.to.replace(/-/g, ""))}`;
 
