@@ -18,7 +18,8 @@ export type ChallengeSettings = {
   claimDays: number; // every prize's claim window
   cashHoldDays: number; // the ₦500,000 waits this long after the win, so late fraud flags can still stop it
   creditKobo: number; // the influencer's NotesApp Credit
-  cashKobo: number; // the influencer's cash
+  cashKobo: number; // the influencer's cash, before VAT
+  vatPct: number; // VAT taken off the cash (owner, 20 Dec 2026: "Winner's get paid minus vat 7.5%")
   followersPoolKobo: number; // Bonus Credits shared among the followers the influencer picks
   followerMinKobo: number;
   followerMaxKobo: number;
@@ -46,6 +47,7 @@ export const DEFAULT_CHALLENGE: ChallengeSettings = {
   cashHoldDays: 7,
   creditKobo: 250_000_00,
   cashKobo: 500_000_00,
+  vatPct: 7.5,
   followersPoolKobo: 250_000_00,
   followerMinKobo: 5_000_00,
   followerMaxKobo: 25_000_00,
@@ -61,7 +63,7 @@ export const DEFAULT_CHALLENGE: ChallengeSettings = {
 const NUM_LIMITS: Partial<Record<keyof ChallengeSettings, [number, number]>> = {
   viewsBar: [1, 100_000_000], followersBar: [1, 10_000_000], liveBar: [1, 1_000_000], watchMinutes: [1, 120], accountAgeDays: [0, 365],
   newFollowerHours: [1, 720], monthlySlots: [0, 1000], claimDays: [1, 365], cashHoldDays: [0, 90],
-  creditKobo: [0, 100_000_000_00], cashKobo: [0, 100_000_000_00], followersPoolKobo: [0, 100_000_000_00],
+  creditKobo: [0, 100_000_000_00], cashKobo: [0, 100_000_000_00], vatPct: [0, 50], followersPoolKobo: [0, 100_000_000_00],
   followerMinKobo: [100_00, 100_000_000_00], followerMaxKobo: [100_00, 100_000_000_00], badgeMonths: [0, 12],
   flagAt: [1, 50], holdAt: [1, 50], reviewShare: [0, 1], pauseShare: [0, 1], liveCheckMinutes: [1, 60], pickWindowMinutes: [1, 60],
 };
@@ -74,7 +76,7 @@ export function challengeSettingsWith(saved: Partial<Record<string, unknown>> | 
   if (typeof saved.autoGrant === "boolean") s.autoGrant = saved.autoGrant;
   for (const [k, [lo, hi]] of Object.entries(NUM_LIMITS) as [keyof ChallengeSettings, [number, number]][]) {
     const v = Number(saved[k]);
-    if (saved[k] !== undefined && Number.isFinite(v) && v >= lo && v <= hi) (s as Record<string, unknown>)[k] = k === "reviewShare" || k === "pauseShare" ? v : Math.round(v);
+    if (saved[k] !== undefined && Number.isFinite(v) && v >= lo && v <= hi) (s as Record<string, unknown>)[k] = k === "reviewShare" || k === "pauseShare" || k === "vatPct" ? v : Math.round(v);
   }
   return s;
 }
@@ -90,7 +92,7 @@ export function cleanChallengeSettings(input: unknown): Partial<ChallengeSetting
     const lim = NUM_LIMITS[k as keyof ChallengeSettings]!;
     const v = Number(raw[k]);
     if (!Number.isFinite(v) || v < lim[0] || v > lim[1]) return `${k} must be between ${lim[0]} and ${lim[1]}.`;
-    (out as Record<string, number>)[k] = k === "reviewShare" || k === "pauseShare" ? v : Math.round(v);
+    (out as Record<string, number>)[k] = k === "reviewShare" || k === "pauseShare" || k === "vatPct" ? v : Math.round(v);
   }
   const merged = { ...DEFAULT_CHALLENGE, ...out };
   if (merged.followerMinKobo > merged.followerMaxKobo) return "The smallest follower share can't be more than the largest.";
@@ -270,6 +272,11 @@ export function prizeStage(p: { status: PrizeStatus; expiresAt: string }, identi
   if (p.status === "granted" || p.status === "paid" || p.status === "expired" || p.status === "cancelled") return p.status;
   if (now.getTime() > Date.parse(p.expiresAt) && p.status === "waiting_identity") return "expired";
   return identityPassed ? "ready" : "waiting_identity";
+}
+// The cash after VAT: what reaches the winner's bank, and the VAT kept back (rounded to the kobo).
+export function cashAfterVat(kobo: number, vatPct: number): { netKobo: number; vatKobo: number } {
+  const vatKobo = Math.round((kobo * vatPct) / 100);
+  return { netKobo: kobo - vatKobo, vatKobo };
 }
 // The cash may be sent once identity is checked and the hold since the win is over (and only by an admin: never automatically).
 export function cashSendable(p: { status: PrizeStatus; holdUntil?: string }, now: Date): boolean {

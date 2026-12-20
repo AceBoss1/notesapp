@@ -2136,7 +2136,7 @@ A challenge for influencers: reach 100,000 views and 10,000 new followers, then 
 
 **Lives:** once you pass both bars, every live you start counts, wherever you start it: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. A viewer counts after 5 minutes. Everyone in the live sees the count.
 
-**Prizes:** after a winning live you pick the followers who share ₦250,000 in Bonus Credits (₦5,000 to ₦25,000 each) from a list of those who watched, most active at the end first. Every prize waits for an identity check (NIN and a face match, through Dojah, with no fee for the challenge) and has a 30 day claim window. The cash is paid to your bank account after a 7 day hold.
+**Prizes:** after a winning live you pick the followers who share ₦250,000 in Bonus Credits (₦5,000 to ₦25,000 each) from a list of those who watched, most active at the end first. Every prize waits for an identity check (NIN and a face match, through Dojah, with no fee for the challenge) and has a 30 day claim window. The cash is paid to your bank account after a 7 day hold, less VAT.
 
 **Your dashboard** shows your numbers, this month's places, your prizes and the days left to claim them. It never shows who wasn't counted or why.`),
   ];

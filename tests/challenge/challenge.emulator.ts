@@ -112,7 +112,7 @@ const db = getFirestore();
   await assert.rejects(C.approveCash(db, "fin1", "live1_cash", end), /hold/);
   await C.approveCash(db, "fin1", "live1_cash", new Date(end.getTime() + 8 * day));
   const led = (await db.doc("ledger/challenge_live1_cash").get()).data()!;
-  assert.deepEqual([led.kind, led.status, led.netKobo, led.needsApproval], ["challenge", "held", 500_000_00, true], "held for Finance to release; nothing sent");
+  assert.deepEqual([led.kind, led.status, led.netKobo, led.vatKobo, led.needsApproval], ["challenge", "held", 462_500_00, 37_500_00, true], "₦500,000 less 7.5% VAT, held for Finance to release; nothing sent");
 
   // The month's places: a second winner this month is recorded but not paid (one place a month in this test).
   await db.doc("users/host2").set({ username: "host2", createdAt: old });

@@ -61,10 +61,12 @@ shares or comments within 10 seconds (likes and shares are kept once per person)
 1. Live video is already open to every adult member (v0.255.0), so passing the bars now means "your lives start to count" rather than
    "the LIVE button turns on" (the page says so).
 2. A live that reaches the bar after the month's 10 places are taken is recorded but not paid, and doesn't use the influencer's one win.
-3. `/challenge` says followers' Bonus Credits can be spent on calls, but Bonus Credits can't pay for calls today (boosts, ads and badges only).
-   Either the page or the wallet rule should change.
+3. ~~Bonus Credits on calls~~ Decided (owner, 20 Dec 2026): Bonus Credits may pay for games (Notes Life's game money, all NotesApp's) and for
+   any paid call whose whole price goes to NotesApp. Pay-per-minute calls pay the creator, so they stay credit only; no NotesApp-only paid
+   call exists yet. `/challenge` now says boosts, badges, advert banners and games.
 4. Bonus Credits expire after 90 days, like other Bonus Credits.
-5. VAT and tax on the prizes (waiting for the accountant, per the compliance register).
+5. ~~VAT~~ Decided (owner, 20 Dec 2026): "Winner's get paid minus vat 7.5%". The cash goes to the ledger as ₦462,500 (`vatKobo` ₦37,500
+   kept back; `vatPct` in the settings). Credits and Bonus Credits are not reduced. Other tax treatment still with the accountant.
 6. Whether credits and badges should grant themselves after the identity check (`autoGrant`, off for now).
 
 ## Going live

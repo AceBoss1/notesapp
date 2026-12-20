@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import type { AdminView } from "@/lib/challenge-server";
-import { DEFAULT_CHALLENGE, PRIZE_STATUS_TEXT, naira, type ChallengeSettings } from "@/lib/challenge";
+import { DEFAULT_CHALLENGE, PRIZE_STATUS_TEXT, cashAfterVat, naira, type ChallengeSettings } from "@/lib/challenge";
 
 // Admin → Growth → Challenge (lib/challenge-server.ts, app/api/admin/challenge/route.ts): the switch and settings (super admins), the
 // review queue of winning lives with their prizes (clear, review, cancel, announce; Finance grants credits and approves cash into the
@@ -16,7 +16,7 @@ const NUMBERS: { key: keyof ChallengeSettings; label: string; naira?: boolean; s
   { key: "viewsBar", label: "Views to unlock" }, { key: "followersBar", label: "New followers to unlock" }, { key: "liveBar", label: "Counted viewers in one live" },
   { key: "watchMinutes", label: "Minutes watched to count" }, { key: "accountAgeDays", label: "Account age to count (days)" }, { key: "newFollowerHours", label: "Follow within (hours of sign-up)" },
   { key: "monthlySlots", label: "Paid winners a month" }, { key: "claimDays", label: "Claim window (days)" }, { key: "cashHoldDays", label: "Cash hold (days)" },
-  { key: "creditKobo", label: "Influencer's NotesApp Credit", naira: true }, { key: "cashKobo", label: "Influencer's cash", naira: true }, { key: "followersPoolKobo", label: "Followers' Bonus Credits pool", naira: true },
+  { key: "creditKobo", label: "Influencer's NotesApp Credit", naira: true }, { key: "cashKobo", label: "Influencer's cash (before VAT)", naira: true }, { key: "vatPct", label: "VAT off the cash (%)", share: true }, { key: "followersPoolKobo", label: "Followers' Bonus Credits pool", naira: true },
   { key: "followerMinKobo", label: "Smallest follower share", naira: true }, { key: "followerMaxKobo", label: "Largest follower share", naira: true }, { key: "badgeMonths", label: "Free badge months" },
   { key: "flagAt", label: "Bot score: flagged from" }, { key: "holdAt", label: "Bot score: held out from" }, { key: "reviewShare", label: "Review a live above (share)", share: true },
   { key: "pauseShare", label: "Pause the influencer above (share)", share: true }, { key: "liveCheckMinutes", label: "Count a live every (minutes)" }, { key: "pickWindowMinutes", label: "Pick list: last minutes of the live" },
@@ -112,10 +112,10 @@ export default function AdminChallengePage() {
                 <tbody>{w.prizes.map((p) => (
                   <tr key={p.id} className="border-t border-rule">
                     <td className="py-2">{p.kind === "credit" ? "NotesApp Credit + gold ✔" : p.kind === "cash" ? "Cash" : "Bonus Credits + maroon ✔"}</td>
-                    <td>@{p.username}</td><td>{naira(p.kobo)}</td><td>{PRIZE_STATUS_TEXT[p.status]}{p.holdUntil && p.kind === "cash" && p.status !== "paid" ? ` (hold to ${day(p.holdUntil)})` : ""}</td><td>{day(p.expiresAt)}</td>
+                    <td>@{p.username}</td><td>{naira(p.kobo)}{p.kind === "cash" ? ` (${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} after VAT)` : ""}</td><td>{PRIZE_STATUS_TEXT[p.status]}{p.holdUntil && p.kind === "cash" && p.status !== "paid" ? ` (hold to ${day(p.holdUntil)})` : ""}</td><td>{day(p.expiresAt)}</td>
                     <td className="space-x-2 text-right">
                       {v.can.money && p.kind !== "cash" && p.status === "ready" && <button disabled={busy} onClick={() => { if (window.confirm(`Grant ${naira(p.kobo)} to @${p.username}?`)) void act({ action: "grant", id: p.id }, "Granted."); }} className="font-bold text-crimson">Grant</button>}
-                      {v.can.money && p.kind === "cash" && p.status === "ready" && <button disabled={busy} onClick={() => { if (window.confirm(`Approve ${naira(p.kobo)} cash for @${p.username} into the payout ledger? It then waits in Payments for release to their bank.`)) void act({ action: "cash", id: p.id }, "Approved into the payout ledger. Release it in Payments."); }} className="font-bold text-crimson">Approve cash</button>}
+                      {v.can.money && p.kind === "cash" && p.status === "ready" && <button disabled={busy} onClick={() => { if (window.confirm(`Approve ${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} cash (${naira(p.kobo)} less ${s.vatPct}% VAT) for @${p.username} into the payout ledger? It then waits in Payments for release to their bank.`)) void act({ action: "cash", id: p.id }, "Approved into the payout ledger. Release it in Payments."); }} className="font-bold text-crimson">Approve cash</button>}
                       {v.can.money && (p.status === "waiting_identity" || p.status === "ready") && <button disabled={busy} onClick={() => { const n = ask("Cancel this prize? Why?"); if (n) void act({ action: "cancel", id: p.id, note: n }, "Prize cancelled."); }} className="text-slate">Cancel</button>}
                     </td>
                   </tr>

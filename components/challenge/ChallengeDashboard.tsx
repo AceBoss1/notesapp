@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { User } from "firebase/auth";
 import type { Dashboard } from "@/lib/challenge-server";
-import { naira, pct } from "@/lib/challenge";
+import { cashAfterVat, naira, pct } from "@/lib/challenge";
 
 type Candidate = { uid: string; username: string; name?: string; shares: number; likes: number; comments: number; watchMs: number };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
@@ -122,7 +122,7 @@ export default function ChallengeDashboard({ user }: { user: User }) {
           <ul className="mt-3 space-y-3">
             {d.prizes.map((p) => (
               <li key={p.id} className="text-sm">
-                <p className="font-ui font-bold text-ink">{naira(p.kobo)} · {p.kind === "credit" ? "NotesApp Credit and a free gold ✔ month" : p.kind === "cash" ? "Cash to your bank account" : `Bonus Credits and a free maroon ✔ month${p.from ? `, from @${p.from}'s live` : ""}`}</p>
+                <p className="font-ui font-bold text-ink">{naira(p.kobo)} · {p.kind === "credit" ? "NotesApp Credit and a free gold ✔ month" : p.kind === "cash" ? `Cash: ${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} to your bank account after ${s.vatPct}% VAT` : `Bonus Credits and a free maroon ✔ month${p.from ? `, from @${p.from}'s live` : ""}`}</p>
                 <p className="text-slate">{p.statusText}{p.status === "waiting_identity" ? ` · ${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"} left to claim` : ""}</p>
               </li>
             ))}

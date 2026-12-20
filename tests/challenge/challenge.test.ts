@@ -1,7 +1,7 @@
 // The #1MillionNairaNotesAppChallenge: the pure rules (lib/challenge.ts). Run: npm run test:challenge → "CHALLENGE OK".
 import assert from "node:assert/strict";
 import {
-  DEFAULT_CHALLENGE as D, accountSignals, addMonths, cashSendable, challengeSettingsWith, checkPicks, cleanChallengeSettings, excluded, identicalWatch,
+  DEFAULT_CHALLENGE as D, accountSignals, cashAfterVat, addMonths, cashSendable, challengeSettingsWith, checkPicks, cleanChallengeSettings, excluded, identicalWatch,
   lagosMonth, linkBursts, liveReview, newFollowerKind, prizeStage, rankPicks, repeatedComments, score, unlocked, verdictFor,
 } from "../../lib/challenge";
 
@@ -91,5 +91,10 @@ assert.equal(prizeStage({ status: "granted", expiresAt: exp }, false, new Date("
 assert.equal(cashSendable({ status: "ready", holdUntil: "2027-01-20T00:00:00Z" }, new Date("2027-01-19T00:00:00Z")), false);
 assert.equal(cashSendable({ status: "ready", holdUntil: "2027-01-20T00:00:00Z" }, new Date("2027-01-20T00:00:00Z")), true);
 assert.equal(cashSendable({ status: "waiting_identity", holdUntil: "2027-01-01T00:00:00Z" }, new Date("2027-01-20T00:00:00Z")), false);
+
+// The cash after 7.5% VAT (owner, 20 Dec 2026).
+assert.equal(D.vatPct, 7.5);
+assert.deepEqual(cashAfterVat(D.cashKobo, D.vatPct), { netKobo: 462_500_00, vatKobo: 37_500_00 });
+assert.deepEqual(cashAfterVat(333_33, 7.5), { netKobo: 308_33, vatKobo: 25_00 });
 
 console.log("CHALLENGE OK");

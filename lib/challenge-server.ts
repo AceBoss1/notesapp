@@ -30,7 +30,7 @@ import { ttlCache } from "./ttl-cache";
 import type { RoomDoc } from "./rooms";
 import type { ListenTime } from "./live-rooms-server";
 import {
-  DEFAULT_CHALLENGE, ENTRY_TEXT, PRIZE_STATUS_TEXT, PRIZE_TEXT, SIGNAL_TEXT, accountSignals, addMonths, cashSendable, challengeSettingsWith, checkPicks,
+  DEFAULT_CHALLENGE, ENTRY_TEXT, PRIZE_STATUS_TEXT, PRIZE_TEXT, SIGNAL_TEXT, accountSignals, addMonths, cashAfterVat, cashSendable, challengeSettingsWith, checkPicks,
   cleanChallengeSettings, daysMs, excluded, identicalWatch, lagosMonth, linkBursts, liveReview, naira, newFollowerKind, prizeStage, rankPicks,
   repeatedComments, score, unlocked, verdictFor,
   type Account, type ChallengeSettings, type EntryStatus, type LiveReview, type PickCandidate, type PrizeKind, type PrizeStatus, type Signal, type Verdict,
@@ -73,7 +73,7 @@ export type WinDoc = {
 };
 export type PrizeDoc = {
   id: string; winId: string; uid: string; username: string; kind: PrizeKind; kobo: number; status: PrizeStatus;
-  createdAt: string; expiresAt: string; holdUntil?: string; grantedAt?: string; grantedBy?: string; ledgerId?: string; note?: string;
+  createdAt: string; expiresAt: string; holdUntil?: string; grantedAt?: string; grantedBy?: string; ledgerId?: string; note?: string; netKobo?: number; vatKobo?: number;
 };
 const entryRef = (db: Firestore, uid: string) => db.doc(`challengeEntries/${uid}`);
 
@@ -560,17 +560,18 @@ export async function approveCash(db: Firestore, by: string, id: unknown, now = 
   const stage = prizeStage(p0, true, now);
   if (!cashSendable({ status: stage, holdUntil: p0.holdUntil }, now)) throw new ChallengeError(409, p0.holdUntil && now.getTime() < Date.parse(p0.holdUntil) ? `The hold runs until ${p0.holdUntil.slice(0, 10)}.` : `This prize is ${PRIZE_STATUS_TEXT[p0.status].toLowerCase()}.`);
   const ledgerId = `challenge_${p0.id}`;
+  const { netKobo, vatKobo } = cashAfterVat(p0.kobo, (await challengeSettings(db)).vatPct);
   await db.runTransaction(async (t) => {
     const p = (await t.get(ref)).data() as PrizeDoc;
     if (p.status === "paid") return;
     t.set(db.doc(`ledger/${ledgerId}`), {
       reference: ledgerId, kind: "challenge", publisherUid: p.uid, publisherUsername: p.username, payerUid: p.uid,
-      grossKobo: p.kobo, commissionKobo: 0, netKobo: p.kobo, status: "held", releaseAfter: now.toISOString(), createdAt: now.toISOString(), needsApproval: true,
+      grossKobo: netKobo, commissionKobo: 0, netKobo, prizeKobo: p.kobo, vatKobo, status: "held", releaseAfter: now.toISOString(), createdAt: now.toISOString(), needsApproval: true,
     });
-    t.update(ref, { status: "paid", grantedAt: now.toISOString(), grantedBy: by, ledgerId });
+    t.update(ref, { status: "paid", grantedAt: now.toISOString(), grantedBy: by, ledgerId, netKobo, vatKobo });
   });
-  await log(db, by, "approve_cash", { prize: p0.id, uid: p0.uid, kobo: p0.kobo, ledgerId }, now);
-  await notifyBell({ uid: p0.uid, type: "challenge", linkHref: "/profile/challenge", message: `Your ${naira(p0.kobo)} challenge cash is approved for payment to your bank account.` }).catch(() => {});
+  await log(db, by, "approve_cash", { prize: p0.id, uid: p0.uid, kobo: p0.kobo, netKobo, vatKobo, ledgerId }, now);
+  await notifyBell({ uid: p0.uid, type: "challenge", linkHref: "/profile/challenge", message: `Your challenge cash is approved: ${naira(netKobo)} to your bank account (${naira(p0.kobo)} less ${naira(vatKobo)} VAT).` }).catch(() => {});
   return (await ref.get()).data() as PrizeDoc;
 }
 export async function cancelPrize(db: Firestore, by: string, id: unknown, note: unknown, now = new Date()): Promise<void> {
@@ -629,7 +630,7 @@ export async function savePicks(db: Firestore, uid: string, winId: unknown, pick
 
 // ── The private dashboard (numbers only: never who wasn't counted or why) ──
 export type Dashboard = {
-  open: boolean; settings: Pick<ChallengeSettings, "viewsBar" | "followersBar" | "liveBar" | "watchMinutes" | "monthlySlots" | "claimDays" | "followerMinKobo" | "followerMaxKobo" | "followersPoolKobo" | "accountAgeDays" | "cashHoldDays">;
+  open: boolean; settings: Pick<ChallengeSettings, "viewsBar" | "followersBar" | "liveBar" | "watchMinutes" | "monthlySlots" | "claimDays" | "followerMinKobo" | "followerMaxKobo" | "followersPoolKobo" | "accountAgeDays" | "cashHoldDays" | "vatPct">;
   entry: (Omit<EntryDoc, "cursor" | "statusBy"> & { statusText: string }) | null;
   month: { taken: number; slots: number };
   wins: { id: string; title: string; qualifiedAt: string; counted: number; status: WinStatus; final: boolean; picked: boolean; pickBy: string }[];
@@ -651,7 +652,7 @@ export async function dashboard(db: Firestore, uid: string, now = new Date()): P
   const fromWins = await getMany(db, [...new Set(prizes.docs.map((d) => (d.data() as PrizeDoc).winId))].map((w) => `challengeWins/${w}`));
   return {
     open: s.open,
-    settings: { viewsBar: s.viewsBar, followersBar: s.followersBar, liveBar: s.liveBar, watchMinutes: s.watchMinutes, monthlySlots: s.monthlySlots, claimDays: s.claimDays, followerMinKobo: s.followerMinKobo, followerMaxKobo: s.followerMaxKobo, followersPoolKobo: s.followersPoolKobo, accountAgeDays: s.accountAgeDays, cashHoldDays: s.cashHoldDays },
+    settings: { viewsBar: s.viewsBar, followersBar: s.followersBar, liveBar: s.liveBar, watchMinutes: s.watchMinutes, monthlySlots: s.monthlySlots, claimDays: s.claimDays, followerMinKobo: s.followerMinKobo, followerMaxKobo: s.followerMaxKobo, followersPoolKobo: s.followersPoolKobo, accountAgeDays: s.accountAgeDays, cashHoldDays: s.cashHoldDays, vatPct: s.vatPct },
     entry: e ? { ...(entry as EntryDoc), statusText: ENTRY_TEXT[e.status] } : null,
     month: { taken: Number(m.data()?.taken ?? 0), slots: s.monthlySlots },
     wins: [...winsById.values()].sort((a, b) => b.qualifiedAt.localeCompare(a.qualifiedAt)).map((w) => ({ id: w.id, title: w.title, qualifiedAt: w.qualifiedAt, counted: w.counted, status: w.status, final: w.final, picked: !!w.picksAt, pickBy: new Date(Date.parse(w.qualifiedAt) + daysMs(s.claimDays)).toISOString() })),
