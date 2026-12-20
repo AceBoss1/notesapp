@@ -436,6 +436,7 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
 // opts.replayId (v0.262.0, owner 18 Dec 2026: replays of every public live go to NotesCube): a public replay the host published from a
 // profile live open to Everyone, sent to NotesCube or not. It is saved PUBLIC and marked publishWhenReady, so it is published (content
 // checks first, as for any upload) as soon as it's ready (lib/cube/replays-server.ts), and goes when the replay is unpublished.
+// highlightDue (Adams, 19 Dec 2026): a video live that also went out to ClockIt-Na gets a highlight there once this video is public.
 export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<RecordingDeps, "store" | "stream"> = realRecordingDeps(), now = new Date(), opts: { replayId?: string } = {}): Promise<string | null> {
   const { ref, r } = await readRec(db, rid);
   const voiceOnly = r.hadVideo !== true;
@@ -482,6 +483,9 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
       ...media, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
       young: !!channel.young, searchTerms: videoTerms({ title, tags: ["live"] }, channel), channelName: channel.name, channelUsername: channel.username,
       fromLive: { roomId: r.roomId, rid: ref.id, ...(fromReplay ? { replayId: opts.replayId } : {}) }, ...(fromReplay ? { publishWhenReady: true } : {}),
+      // A video live its host sent to ClockIt-Na (ticked in the setup, so not lives from before it was there): a highlight goes to
+      // ClockIt-Na once this video is public (lib/live-highlights-server.ts). Voice-only lives have no picture to clip.
+      ...(!voiceOnly && room.profile.clockit === true ? { highlightDue: true } : {}),
     });
     return vref.id;
   } catch (e) {
@@ -643,7 +647,10 @@ async function removeCubeReplayCopy(db: Firestore, rid: string, replayId: string
     const { cubeDeps } = await import("./cube/api");
     await cubeDeps().files?.remove(String(v.audioKey)).catch(() => {});
   }
-  await vref.update({ status: "removed", publishWhenReady: false, updatedAt: new Date().toISOString() });
+  await vref.update({ status: "removed", publishWhenReady: false, highlightDue: false, updatedAt: new Date().toISOString() });
+  // Its highlight on ClockIt-Na would link to nothing now, so it goes too.
+  const { dropHighlight } = await import("./live-highlights-server");
+  await dropHighlight(db, String(v.highlightPostId ?? ""), (uid) => deps.stream().remove(uid)).catch(() => {});
   await rec.update({ cubeVideoId: FieldValue.delete() }).catch(() => {});
   const { recountVideos } = await import("./cube/core-server");
   await recountVideos(db, String(v.channelUid)).catch(() => {});
