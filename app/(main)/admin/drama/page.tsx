@@ -23,7 +23,7 @@ export default function AdminDramaPage() {
           ]}
           facts={[
             { label: "Creator's share of each paid unlock", value: pct(DRAMA_CREATOR_SHARE) },
-            { label: "Creator's share of unlock ads", value: pct(DRAMA_AD_SHARE) },
+            { label: "Creator's share of unlock ads", value: `${pct(DRAMA_AD_SHARE)} unless changed under Ads and earnings below` },
             { label: "Episode price until the creator sets one", value: `₦${(DEFAULT_EPISODE_PRICE_KOBO / 100).toLocaleString("en-GB")}` },
             { label: "A whole part costs", value: `${pct(PART_DISCOUNT)} of its episodes bought one by one` },
             { label: "Parts a series is split into", value: `${DRAMA_PARTS} (the first is free)` },
