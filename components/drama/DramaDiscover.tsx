@@ -5,6 +5,7 @@ import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { DRAMA_LANGUAGES, type DramaListCard } from "@/lib/drama";
 import { PREF_KEYS, compact, rankChart, readSetting } from "@/lib/drama-home";
 import { useDramaHref } from "./links";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { useHomeCards, useMine } from "./dramaData";
 
 // Discover (Adams, 17 Dec 2026: sample looks): one drama a screen, swiped up like the player, each with its poster filling the screen,
@@ -30,13 +31,9 @@ export default function DramaDiscover() {
     setSaved((s) => ({ ...s, [id]: add }));
     try { await jobsApi(user, "/api/drama", { action: "mylist", id, add }); } catch (e) { setSaved((s) => ({ ...s, [id]: !add })); setNote((e as Error).message); }
   };
-  const share = async (id: string, title: string) => {
-    const url = `${window.location.origin}${href(`/drama/${id}`)}`;
-    try {
-      if (navigator.share) await navigator.share({ title, text: `Watch ${title} on NotesDrama`, url });
-      else { await navigator.clipboard.writeText(url); setNote("Link copied."); }
-    } catch { /* closed the share sheet */ }
-  };
+  // The #NotesApp share sheet: your chats first, then Moments and Journals, then other apps.
+  const [sharing, setSharing] = useState<{ id: string; title: string } | null>(null);
+  const share = (id: string, title: string) => setSharing({ id, title });
   return (
     <div className="relative h-[calc(100dvh-3.6rem-env(safe-area-inset-bottom))]" data-drama-discover>
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
@@ -75,6 +72,7 @@ export default function DramaDiscover() {
         ))}
       </div>
       {shown.length > 1 && <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/10" aria-hidden><div className="h-full bg-[#d8b45a] transition-all" style={{ width: `${((at + 1) / shown.length) * 100}%` }} /></div>}
+      {sharing && <ShareMenu shareRef={{ kind: "drama", id: sharing.id }} url={`${window.location.origin}${href(`/drama/${sharing.id}`)}`} title={sharing.title} onClose={() => setSharing(null)} />}
       {note && <p role="status" className="absolute inset-x-4 top-16 z-20 rounded-2xl bg-[#120808]/95 p-3 text-sm text-white shadow-xl" onClick={() => setNote("")}>{note}</p>}
     </div>
   );

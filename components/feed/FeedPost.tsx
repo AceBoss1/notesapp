@@ -10,6 +10,7 @@ import { notifyLiked } from "@/lib/notifications";
 import type { NoteWithComputed } from "@/lib/firestore-notes";
 import { hashtag, topicsOf } from "@/lib/topics";
 import Avatar from "@/components/Avatar";
+import MomentAvatar from "@/components/moments/MomentAvatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import type { FeedAuthor } from "@/lib/feed-author";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
@@ -89,7 +90,7 @@ export default function FeedPost({ note, author, user, views, saved, onSave, fol
     <article className="border-b-[10px] border-field bg-card px-4 py-5 lg:border-b lg:border-rule lg:px-6 lg:py-6">
       <header className="flex items-start gap-3">
         {author.username
-          ? <Link href={`/u/${author.username}`} className="shrink-0"><Avatar src={author.avatar} alt={note.author} size={44} square={author.isOrg} /></Link>
+          ? <MomentAvatar username={author.username} name={note.author} size={44} square={!!author.isOrg}><Link href={`/u/${author.username}`} className="shrink-0"><Avatar src={author.avatar} alt={note.author} size={44} square={author.isOrg} /></Link></MomentAvatar>
           : <span className="shrink-0"><Avatar src={author.avatar} alt={note.author} size={44} square={author.isOrg} /></span>}
         <div className="min-w-0 flex-1">
           <p className="flex items-center font-ui text-[15px] font-bold leading-tight text-ink">

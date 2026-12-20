@@ -2,7 +2,7 @@
 // Run: npm run test:share → "SHARE OK".
 import assert from "node:assert/strict";
 import { shareAway } from "../../lib/host";
-import { certificateCard, cleanShareRef, courseCard, cubeCard, dramaCard, couponCard, creditLine, eventCard, itemCard, journalCard, journalDraftFromCard, postCard, sessionCard, shareHref, signInHref, siteServiceCard } from "../../lib/share-targets";
+import { certificateCard, cleanShareRef, courseCard, cubeCard, dramaCard, couponCard, creditLine, eventCard, itemCard, journalCard, journalDraftFromCard, postCard, profileCard, sessionCard, shareHref, signInHref, siteServiceCard } from "../../lib/share-targets";
 
 // Refs: only known kinds and safe ids; a coupon is seller/CODE, tidied.
 assert.deepEqual(cleanShareRef({ kind: "journal", id: "abc_123" }), { kind: "journal", id: "abc_123" });
@@ -127,5 +127,13 @@ assert.equal(cubeCard("v1", cv, { username: "ada", name: "Ada" })?.path, "/cube/
 assert.equal(cubeCard("v1", { ...cv, visibility: "unlisted" }, undefined), null);
 assert.equal(cubeCard("v1", { ...cv, ageRestricted: true }, undefined), null);
 assert.equal(cubeCard("v1", { ...cv, status: "processing" }, undefined), null);
+
+// Profiles (Contact info's Share): a username, tidied; no card for a suspended member, a child or a teen, or a profile with no name.
+assert.deepEqual(cleanShareRef({ kind: "profile", id: "@Ify.A" }), { kind: "profile", id: "ify.a" });
+assert.equal(cleanShareRef({ kind: "profile", id: "../x" }), null);
+const prof = profileCard("ify", { displayName: "Ifeyinwa Akujuobi", avatar: "https://media.notesapp.name.ng/a.webp" })!;
+assert.deepEqual(prof, { kind: "profile", id: "ify", title: "Ifeyinwa Akujuobi", path: "/u/ify", image: "https://media.notesapp.name.ng/a.webp", creatorUsername: "ify", creatorName: "Ifeyinwa Akujuobi", label: "Profile" });
+assert.equal(profileCard("acme", { displayName: "Acme Ltd", accountKind: "organisation" })!.label, "Organisation");
+for (const u of [{ displayName: "X", suspended: true }, { displayName: "X", kid: true }, { displayName: "X", teen: true }, { displayName: " " }, undefined]) assert.equal(profileCard("x", u), null);
 
 console.log("SHARE OK");
