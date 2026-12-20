@@ -21,6 +21,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.275.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "#1MillionNairaNotesAppChallenge, ready for launch: enrol from your challenge dashboard, follow your views and new followers against the bars, and once you pass them every live you start counts, from your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Everyone in the live sees the count. It opens when the team switches it on; until then the banner still says coming soon." },
+      { kind: "added", text: "Challenge prizes: after a winning live you pick the followers who share ₦250,000 in Bonus Credits. Every prize waits for an identity check (NIN and a face match, with no fee for the challenge) and has a 30 day claim window." },
+      { kind: "changed", text: "Bonus Credits can now buy Notes Life game money (N$). The challenge's cash prize is paid less 7.5% VAT." },
+    ],
+  },
+  {
     version: "v0.274.0",
     bump: "minor",
     date: "2026-12-20",

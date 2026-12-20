@@ -158,6 +158,7 @@ export async function autoReleasePayouts(opts: { transfer?: typeof initiateTrans
           : l.kind === "affiliate" ? { subject: "Your referral earnings are on their way", for: "from referrals and affiliate links", short: "referral earnings", link: "/profile/referrals" }
           : l.kind === "course" ? { subject: "Your course sale payout is on its way", for: "for a course sale", short: "sale", link: "/profile/publishing" }
           : l.kind === "digital" ? { subject: "Your download sale payout is on its way", for: "for a download sale", short: "sale", link: "/profile/publishing" }
+          : l.kind === "challenge" ? { subject: "Your #1MillionNairaNotesAppChallenge prize is on its way", for: "from your #1MillionNairaNotesAppChallenge win", short: "challenge prize", link: "/profile/challenge" }
           : l.kind === "debt" ? { subject: "Money a customer paid you online is on its way", for: "that a customer paid towards what they owe (Business books)", short: "Business books payment", link: "/profile/books?tab=owed" }
           : { subject: "Your session payout is on its way", for: "for a completed session", short: "session", link: "/profile/publishing" };
         const bell = { uid: l.publisherUid, type: "booking" as const, linkHref: what.link, message: `Payout of ${formatNaira(l.netKobo)} for your ${what.short} is on its way.` };
