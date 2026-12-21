@@ -18,10 +18,19 @@ commit with the same title as the main commit (version included). naapp is the c
 - **Internal or working figures**: any file with our own revenue, costs, budgets, salaries, cap table, projections, member or
   payment counts, prices under negotiation or other working numbers (seeds, scripts, fixtures or notes that carry them).
 
-**Authorship** (owner, 21 Dec 2026): naapp commits go under the owner's name, like notesapp's main: author = the same author
-as the notesapp main commit being copied (`git log -1 --format='%an <%ae>'`), never "Claude", and the message ends with
-`Co-authored-by: Claude <noreply@anthropic.com>` exactly as notesapp's main commits do (no model name, no "Copied from" line
-needed beyond the PR reference in the title).
+**Commit format** (owner, 21 Dec 2026): naapp commits go under the owner's name, never "Claude", and no Claude or model
+co-author line. Author: the same author as the notesapp main commit being copied (`git log -1 --format='%an <%ae>'`). Message:
+
+```
+<the main commit's title, without the "(#123)" PR number>
+
+Copied from AceBoss1/notesapp#<PR> (<short sha of the main commit>).
+
+Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>
+```
+
+Carry each main commit's own diff across, skipping what naapp leaves out (naapp is curated by hand: some shared files differ
+slightly), rather than copying the whole tree. Check first whether another session already copied that commit to naapp.
 
 Never push secrets, `.env*` or keys to either repo. If a change can't be told apart (is this figure internal?), leave it out of
 naapp and ask the owner. naapp is not deployed: pushing to it is GitHub only.
