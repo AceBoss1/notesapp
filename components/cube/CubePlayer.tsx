@@ -127,7 +127,6 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const ctl = useRef<PlayerControl & { raw: StreamPlayer } | null>(null);
   const [st, setSt] = useState({ playing: false, t: 0, d: video.durationSec ?? 0, muted: false, rate: 1 });
   const resumeAt = useRef(startAt);
-  const [controlsShown, setControlsShown] = useState(true);
   useEffect(() => { resumeAt.current = startAt; }, [startAt]); // a jump from the page (Translate with Nana) starts there
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
@@ -224,8 +223,8 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />}
-      <BrandLayer video={video} corners={sdkState !== "ok" || !controlsShown} />
-      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} onShown={setControlsShown} />}
+      <BrandLayer video={video} />
+      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} />}
       {overlay}
     </div>
   );
@@ -234,8 +233,8 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
 // ── Our own controls over the video (owner, 21 Dec 2026: "clear when playing without anything only subtitle ... when screen is tapped it
 // shows the other things ... must not follow YouTube pattern or layout, just do something better ... in our unique layout") ──
 // Playing: only the picture and its subtitles. A tap shows the controls for 3.5 seconds (they stay while paused); a second tap hides
-// them. Double-tap the left or right third to go back or on 10 seconds. The layout is NotesCube's: the channel and title in a top strip
-// with a gold and maroon hairline, the NotesCube square as the play button between two 10-second rings, and a frosted bar at the bottom
+// them. Double-tap the left or right third to go back or on 10 seconds. The layout is NotesCube's: the channel and title in the bottom bar
+// (the top keeps NotesCube and the channel), the NotesCube square as the play button between two 10-second rings, and a frosted bar at the bottom
 // with the gold timeline, the time and the buttons. Keyboard: Space or K, ←/→ (10 s), M, C, F.
 type St = { playing: boolean; t: number; d: number; muted: boolean; rate: number };
 const RATES = [0.75, 1, 1.25, 1.5, 2];
@@ -290,23 +289,8 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
       {flash && <div className={`pointer-events-none absolute inset-y-0 ${flash === "back" ? "left-0 rounded-r-full" : "right-0 rounded-l-full"} flex w-1/3 items-center justify-center bg-white/10 text-sm font-bold text-white`}>{flash === "back" ? "« 10 s" : "10 s »"}</div>}
 
       <div className={`transition-opacity duration-200 ${vis}`}>
-        {/* top strip: who and what, then CC and sound */}
-        <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 via-black/40 to-transparent px-3 pb-8 pt-2.5 sm:px-4">
-          <div className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {ch.avatar ? <img src={ch.avatar} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover ring-2 ring-[#d4a64a]/80" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#7A0328] text-sm font-bold text-white ring-2 ring-[#d4a64a]/80">{(ch.name || "?")[0]}</span>}
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[13px] font-semibold text-white sm:text-sm">{video.title}</p>
-              <p className="truncate text-[11px] text-white/70">{ch.brandName || ch.name}</p>
-            </div>
-            <button type="button" onClick={() => { onCc(); keep(true); }} aria-pressed={cc} aria-label={cc ? "Subtitles on: turn off" : "Subtitles off: turn on"}
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-wide ${cc ? "border-[#d4a64a] bg-[#d4a64a] text-black" : "border-white/60 text-white"}`}>CC</button>
-            <button type="button" onClick={mute} aria-label={st.muted ? "Sound off: turn on" : "Sound on: mute"} className="flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/10">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" />{st.muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}</svg>
-            </button>
-          </div>
-          <div className="mt-2 h-px w-full bg-[linear-gradient(90deg,#d4a64a_0_20%,transparent_20%_25%,#7A0328_25%_45%,transparent_45%_50%,#d4a64a_50%_70%,transparent_70%_75%,#7A0328_75%)] opacity-70" />
-        </div>
+        {/* a soft shade at the top so the two logos stay readable over a bright picture; the logos themselves are BrandLayer's */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-black/45 to-transparent" />
 
         {/* centre: back 10, the NotesCube square, on 10 */}
         <div className="absolute inset-0 flex items-center justify-center gap-6 sm:gap-10">
@@ -318,8 +302,10 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
           <button type="button" onClick={() => skip(10)} aria-label="On 10 seconds" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/30 text-[11px] font-bold text-white backdrop-blur-sm">+10</button>
         </div>
 
-        {/* bottom: frosted bar with the timeline, the time and the buttons */}
-        <div className="absolute inset-x-2 bottom-2 rounded-xl bg-black/45 px-3 pb-1.5 pt-2 backdrop-blur-md sm:inset-x-3 sm:bottom-3">
+        {/* bottom: everything else in one frosted bar (owner, 21 Dec 2026: "everything on top bar put on down bar including cc"):
+            the title and channel, the gold timeline, then the time, CC and sound on the left and share, speed and full screen on the right */}
+        <div className="absolute inset-x-2 bottom-2 rounded-xl bg-black/50 px-3 pb-1.5 pt-2 backdrop-blur-md sm:inset-x-3 sm:bottom-3">
+          <p className="truncate text-[12px] font-semibold leading-tight text-white sm:text-[13px]">{video.title}<span className="font-normal text-white/60"> · {ch.brandName || ch.name}</span></p>
           <div role="slider" aria-label="Where you are in the video" aria-valuemin={0} aria-valuemax={Math.round(st.d)} aria-valuenow={Math.round(st.t)} aria-valuetext={`${clock(st.t)} of ${clock(st.d)}`}
             className="group relative h-4 cursor-pointer touch-none" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seekTo(e); }} onPointerMove={(e) => { if (e.buttons) seekTo(e); }}>
             <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/25" />
@@ -328,6 +314,11 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
           </div>
           <div className="mt-0.5 flex items-center gap-1 text-white">
             <span className="font-mono text-[11px] tabular-nums text-white/90">{clock(st.t)} <span className="text-white/50">/ {clock(st.d)}</span></span>
+            <button type="button" onClick={() => { onCc(); keep(true); }} aria-pressed={cc} aria-label={cc ? "Subtitles on: turn off" : "Subtitles off: turn on"}
+              className={`ml-2 rounded-md border px-1.5 py-px text-[10px] font-bold tracking-wide ${cc ? "border-[#d4a64a] bg-[#d4a64a] text-black" : "border-white/60 text-white"}`}>CC</button>
+            <button type="button" onClick={mute} aria-label={st.muted ? "Sound off: turn on" : "Sound on: mute"} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" />{st.muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}</svg>
+            </button>
             <span className="flex-1" />
             <button type="button" onClick={share} aria-label="Share this video" className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10"><CubeIcon name="share" size={18} /></button>
             <div className="relative">
@@ -349,23 +340,28 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
 
 // ── Channel branding on every video (owner, 21 Dec 2026), like a TV channel's: the NotesCube logo top left, then an 18+ or For kids
 // badge where one applies; the channel's own logo top right; and the channel's name (its own, like "AceTV", else the account's)
-// faint and diagonal across the middle. It never takes a tap (pointer-events none). The two corners make way while the controls are
-// up (the controls' top strip has the channel and CC there); the faint name stays. Sized in container units, so it's the same on a
+// faint and diagonal across the middle. It never takes a tap (pointer-events none) and stays while the controls are up: the top is
+// NotesCube on the left and the channel on the right, everything else sits in the bottom bar (owner, 21 Dec 2026). The channel's icon
+// is its own logo, else the member's or organisation's picture; its name is its own, else the account's. Sized in container units, so it's the same on a
 // phone, a computer and full screen.
-function BrandLayer({ video, corners }: { video: CubeVideoView; corners: boolean }) {
+function BrandLayer({ video }: { video: CubeVideoView }) {
   const ch = video.channel;
   const name = ch.brandName || ch.name;
+  const icon = ch.brandLogo || ch.avatar; // the channel's own icon, else the member's or organisation's picture
   const badge = video.ageRestricted ? { text: "18+", cls: "bg-[#b3121f] text-white" } : video.madeForKids ? { text: "For kids", cls: "bg-[#1f7a3a] text-white" } : null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true" data-brand-layer>
-      <div className={`absolute left-[2.2cqw] top-[2cqw] flex items-center gap-[1.2cqw] transition-opacity duration-200 ${corners ? "opacity-90" : "opacity-0"}`}>
+      <div className="absolute left-[2.2cqw] top-[2cqw] flex items-center gap-[1.2cqw] opacity-95">
         <CubeWordmark size={0} className="!h-[4.2cqw] !w-auto" />
         {badge && <span className={`rounded-[0.6cqw] px-[0.9cqw] py-[0.25cqw] text-[1.9cqw] font-bold leading-none shadow-[0_1px_3px_rgba(0,0,0,.5)] ${badge.cls}`}>{badge.text}</span>}
       </div>
-      {ch.brandLogo && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={ch.brandLogo} alt="" className={`absolute right-[2.2cqw] top-[2cqw] max-h-[8cqw] max-w-[16cqw] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,.6)] transition-opacity duration-200 ${corners ? "opacity-90" : "opacity-0"}`} />
-      )}
+      <div className="absolute right-[2.2cqw] top-[2cqw] flex items-center gap-[1cqw] opacity-95">
+        {/* the name beside a picture; a channel's own logo usually carries its name already */}
+        {!ch.brandLogo && <span className="max-w-[22cqw] truncate text-[2.3cqw] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">{name}</span>}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {icon ? <img src={icon} alt="" className={`max-h-[6.5cqw] max-w-[14cqw] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,.6)] ${ch.brandLogo ? "" : "h-[6.5cqw] w-[6.5cqw] rounded-[1.2cqw] object-cover ring-[0.3cqw] ring-[#d4a64a]/80"}`} />
+          : <span className="flex h-[6.5cqw] w-[6.5cqw] items-center justify-center rounded-[1.2cqw] bg-[#7A0328] text-[3cqw] font-bold text-white ring-[0.3cqw] ring-[#d4a64a]/80">{(name || "?")[0]}</span>}
+      </div>
       {name && <div className="absolute inset-0 flex items-center justify-center">
         <span className="-rotate-[18deg] whitespace-nowrap text-[7.5cqw] font-black uppercase tracking-[0.12em] text-white/[0.09] [text-shadow:0_0_1px_rgba(0,0,0,.15)]">{name}</span>
       </div>}

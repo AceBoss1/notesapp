@@ -15,9 +15,9 @@ export const CHANGELOG: Release[] = [
     bump: "patch",
     date: "2026-12-21",
     changes: [
-      { kind: "changed", text: "NotesCube's player has its own look: while a video plays you see only the picture and its subtitles. Tap to bring up the channel and title, CC, sound, a NotesCube play button between back and on 10 seconds, the gold timeline with the time, share, speed and full screen. They hide again on their own while it plays; double-tap the left or right side to skip 10 seconds." },
-      { kind: "added", text: "Channel branding on NotesCube: give your channel its own name, like AceTV, and a logo (a transparent PNG looks best) in Studio's channel settings. Your logo sits top right of your videos, the NotesCube logo top left with an 18+ or For kids badge where one applies, and your channel's name runs faint across the middle." },
-      { kind: "changed", text: "NotesCube: the Subscribe button has a bell, the NotesCube name has a small shadow, the video summary says Made by Nana AI, and More from #NotesApp now has ClockIt-Na and the #1MillionNairaNotesAppChallenge." },
+      { kind: "changed", text: "NotesCube's player has its own look: while a video plays you see only the picture and its subtitles. Tap for a NotesCube play button between back and on 10 seconds, and one bar at the bottom with the title, the gold timeline, the time, CC, sound, share, speed and full screen; the top keeps NotesCube on the left and the channel on the right. They hide again on their own while it plays; double-tap the left or right side to skip 10 seconds." },
+      { kind: "added", text: "Channel branding on NotesCube: your channel starts with your #NotesApp name and picture, and you can give it a name of its own, like AceTV, and its own icon (a square transparent PNG looks best) in Studio's channel settings. They show on your channel, under your videos and top right of every video, the NotesCube logo top left with an 18+ or For kids badge where one applies, and your channel's name runs faint across the middle." },
+      { kind: "changed", text: "NotesCube: the Subscribe button has a bell, the NotesCube name has a small shadow, the video summary says Made by Nana AI, Translate with Nana sits on one line with likes and Gift and the channel on the next with Subscribe, Share and Save, and More from #NotesApp now has ClockIt-Na and the #1MillionNairaNotesAppChallenge." },
     ],
   },
   {

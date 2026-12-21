@@ -252,23 +252,26 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
         <div className="space-y-4">
           {/* Channel branding on its videos (owner, 21 Dec 2026): its own name and logo, top right of every video, the name faint across the middle. */}
           <fieldset data-channel-branding>
-            <legend className="cube-label">Branding on your videos</legend>
-            <label htmlFor="cube-brand-name" className="mb-1 block text-[12px] text-[#a3a3a3]">Channel name, like AceTV (leave empty to use {channel.name})</label>
+            <legend className="cube-label">Channel name and icon</legend>
+            <p className="mb-2 text-[12px] text-[#a3a3a3]">Your channel starts with your #NotesApp name and picture. Change either here for NotesCube only: they show on your channel and top right of your videos.</p>
+            <label htmlFor="cube-brand-name" className="mb-1 block text-[12px] text-[#a3a3a3]">Channel name, like AceTV</label>
             <input id="cube-brand-name" className="cube-input" maxLength={CUBE_BRAND_NAME_MAX} value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder={channel.name} />
             <div className="mt-3 flex items-center gap-3">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(#2a2a2a_0%_25%,#1c1c1c_0%_50%)] bg-[length:12px_12px] ring-1 ring-white/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {brandLogo ? <img src={brandLogo} alt="Your channel logo" className="max-h-full max-w-full object-contain" /> : <span className="text-[10px] text-[#7d7d7d]">Logo</span>}
+                {brandLogo ? <img src={brandLogo} alt="Your channel icon" className="max-h-full max-w-full object-contain" />
+                  : channel.avatar ? <img src={channel.avatar} alt="Your #NotesApp picture, used until you upload an icon" className="h-full w-full object-cover" />
+                  : <span className="text-lg font-bold text-white">{(brandName || channel.name || "?")[0]}</span>}
               </span>
               <div className="flex flex-wrap gap-2">
                 <label className="cube-btn cube-btn-ghost cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-[#d4a64a]">
-                  {busy === "logo" ? "Uploading…" : brandLogo ? "Change logo" : "Upload logo"}
+                  {busy === "logo" ? "Uploading…" : brandLogo ? "Change icon" : "Upload a channel icon"}
                   <input type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg" className="sr-only" disabled={busy === "logo"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickLogo(f); }} />
                 </label>
-                {brandLogo && <button type="button" className="cube-btn text-[#d6d6d6] hover:bg-white/10" onClick={() => setBrandLogo("")}>Remove</button>}
+                {brandLogo && <button type="button" className="cube-btn text-[#d6d6d6] hover:bg-white/10" onClick={() => setBrandLogo("")}>Use my #NotesApp picture</button>}
               </div>
             </div>
-            <p className="mt-1 text-[11px] text-[#7d7d7d]">A PNG with a transparent background looks best. It sits top right of your videos.</p>
+            <p className="mt-1 text-[11px] text-[#7d7d7d]">{brandLogo ? "Your own icon." : "Now: your #NotesApp picture."} A square PNG with a transparent background looks best.</p>
           </fieldset>
           <div>
             <label htmlFor="cube-about" className="cube-label">About</label>
