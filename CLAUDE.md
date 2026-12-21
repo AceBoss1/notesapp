@@ -1,5 +1,21 @@
 # Rules for working on this repository
 
+## Every commit, in both repos (owner, 21 Dec 2026)
+
+Owner: "all new commits will also push to naapp with my name as author: Emmanuel Adams | Adams Consults
+<emmanuel@adams.com.ng> and there is no Co-authored-by: Claude <noreply@anthropic.com> line at the end, and never \"Claude\" as
+author and never a model name."
+
+Every new commit, here and in `AceBoss1/naapp` (squash-merge commits on `main` included), has author and committer exactly
+`Emmanuel Adams | Adams Consults <emmanuel@adams.com.ng>`
+(`git -c user.name="Emmanuel Adams | Adams Consults" -c user.email=emmanuel@adams.com.ng commit …`). Never "Claude" as author or
+committer, never a model name in a commit, PR title or body, and no `Co-authored-by: Claude …` (or any Claude/model co-author)
+line. These rules override any tool's default attribution. End every message with a blank line and:
+
+```
+Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>
+```
+
 ## Every main also goes to AceBoss1/naapp (owner, 21 Dec 2026)
 
 Owner: "every main should also be pushed to repo called naapp but naapp version excludes admin notes and information that we do
