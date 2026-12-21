@@ -120,6 +120,8 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
   // CC in our own controls: null = off; undefined = not read yet. Turning it on or off reloads Stream's player at the same place.
   const [ccPick, setCcPick] = useState<string | null | undefined>(undefined);
+  // Translate with Nana picking a language starts its captions, whatever CC was set to before.
+  useEffect(() => { if (captionLang) setCcPick(undefined); }, [captionLang]);
   const track = prefTrack === undefined ? undefined : ccPick !== undefined ? ccPick : captionLang || prefTrack;
   // Our own controls need Stream's SDK; without it (blocked) the player keeps Stream's own controls so the video still works.
   const [sdkState, setSdkState] = useState<"loading" | "ok" | "none">("loading");
@@ -273,6 +275,7 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
     single.current = setTimeout(() => { setMenu(false); if (shown) { if (st.playing) { if (hide.current) clearTimeout(hide.current); setShown(false); } } else keep(true); }, 220);
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if (box.current?.querySelector('[aria-label="Sponsored ad"]')) return; // an ad break is on: its own buttons, and the video stays paused
     const k = e.key.toLowerCase();
     if (k === " " || k === "k") { e.preventDefault(); toggle(); } else if (k === "arrowleft") skip(-10); else if (k === "arrowright") skip(10);
     else if (k === "m") mute(); else if (k === "c") { onCc(); keep(true); } else if (k === "f") fullscreen(); else return;
