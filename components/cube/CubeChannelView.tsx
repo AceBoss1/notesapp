@@ -94,9 +94,9 @@ export default function CubeChannelView({ username, tab }: { username: string; t
         <ChannelBanner banner={c.banner} bannerStyle={c.bannerStyle} className="aspect-[6/1] min-h-[90px]" />
       </div>
       <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-        <ChannelLiveAvatar c={c} />
+        <ChannelLiveAvatar c={{ ...c, avatar: c.brandLogo || c.avatar }} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold leading-tight text-white sm:text-[34px]">{c.name}<ChannelTick verified={c.verified} size={20} /></h1>
+          <h1 className="text-[26px] font-bold leading-tight text-white sm:text-[34px]">{c.brandName || c.name}<ChannelTick verified={c.verified} size={20} /></h1>
           <p className="mt-1 text-[14px] text-[#a3a3a3]"><span className="font-semibold text-[#d6d6d6]">@{c.handle}</span> · {formatSubscribers(c.subscribers)} · {c.videos} {c.videos === 1 ? "video" : "videos"}</p>
           {c.about ? <p className="mt-1 line-clamp-1 max-w-2xl text-[14px] text-[#a3a3a3]">{c.about}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -113,7 +113,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
                 </button>
               </>
             ) : (
-              <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white">Subscribe</button>
+              <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white"><CubeIcon name="bell" size={18} />Subscribe</button>
             )}
             <WatchLiveButton username={c.username} />
             {!mine && <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="cube" />}

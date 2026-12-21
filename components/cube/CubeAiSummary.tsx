@@ -78,7 +78,7 @@ export default function CubeAiSummary({ video, control, onReady }: {
           {chapters.length > 6 && <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="cube-focus mt-1 rounded text-[13px] font-semibold text-white">{all ? "Show fewer" : `All ${chapters.length} chapters`}</button>}
         </>
       )}
-      <p className="mt-2 text-[11px] text-[#8f8f8f]">Made by AI from the video&rsquo;s words. It can get things wrong.</p>
+      <p className="mt-2 text-[11px] text-[#8f8f8f]">Made by Nana AI from the video&rsquo;s words. It can get things wrong.</p>
     </section>
   );
 }

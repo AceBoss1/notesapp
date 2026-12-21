@@ -1,9 +1,9 @@
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, type Firestore } from "firebase-admin/firestore";
 import { CUBE_CEILING_SECONDS, type CubeMyState, type CubeVideoView } from "./types";
 import { CUBE_LIBRARY_MAX, CubeError, canSee, cubeWatchHref, listable, staleViewDays, viewCounts, viewKey, type CubeViewer } from "./rules";
 import { bellFrom, between, byPublished, orIndexless, ownersOf, snapVideo, toView, type CubeVideoStored } from "./core-server";
 import { cards } from "./feed-server";
-import { nearest } from "./ai";
+import { CUBE_CAPTION_LANG, nearest } from "./ai";
 import { meaningPool, videoVector } from "./ai-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
@@ -30,6 +30,12 @@ export async function watch(db: Firestore, viewer: CubeViewer | null, id: string
   if ((v.gifts ?? 0) > 0) {
     const top = await videoTopGifters(db, viewer, id).catch(() => []);
     if (top.length) video.topGifters = top;
+  }
+  // The subtitle languages in its player: English (Stream's own track) and each translated track Nana made.
+  if (v.kind !== "audio" && v.streamUid && v.status === "ready") {
+    const tr = await db.collection("cubeTranslations").where(FieldPath.documentId(), ">=", `${id}_`).where(FieldPath.documentId(), "<", `${id}_\uf8ff`).limit(20).get()
+      .then((s) => s.docs.filter((d) => d.data().track === true).map((d) => d.id.slice(id.length + 1))).catch(() => [] as string[]);
+    video.captionLangs = [CUBE_CAPTION_LANG, ...tr.filter((l) => l !== CUBE_CAPTION_LANG)];
   }
   let me: CubeMyState | undefined;
   if (viewer) {
