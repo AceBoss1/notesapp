@@ -6,7 +6,7 @@ import { cubeDeps, cubeFail, cubeMember } from "@/lib/cube/api";
 
 export const dynamic = "force-dynamic";
 
-// POST /api/cube/studio/channel  me { about?, banner?, bannerStyle?, links? } → { channel }. Name, picture and ✔ come from the #NotesApp profile.
+// POST /api/cube/studio/channel  me { about?, banner?, bannerStyle?, links?, brandName?, brandLogo? } → { channel }. Name, picture and ✔ come from the #NotesApp profile.
 export async function POST(req: NextRequest) {
   try {
     const me = await cubeMember(req);

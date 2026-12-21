@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
+import { CubeWordmark } from "./ui";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 import { streamPosterUrl } from "@/lib/screen-modes";
@@ -126,6 +127,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const ctl = useRef<PlayerControl & { raw: StreamPlayer } | null>(null);
   const [st, setSt] = useState({ playing: false, t: 0, d: video.durationSec ?? 0, muted: false, rate: 1 });
   const resumeAt = useRef(startAt);
+  const [controlsShown, setControlsShown] = useState(true);
   useEffect(() => { resumeAt.current = startAt; }, [startAt]); // a jump from the page (Translate with Nana) starts there
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
@@ -212,7 +214,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   const ccLang = captionLang || CUBE_CAPTION_LANG;
   return (
-    <div ref={box} className="cube-player relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl [&:fullscreen]:rounded-none">
+    <div ref={box} className="cube-player relative aspect-video [container-type:inline-size] w-full overflow-hidden bg-black sm:rounded-2xl [&:fullscreen]:rounded-none">
       {track !== undefined && posterCheck !== "checking" && sdkState !== "loading" && <iframe
         key={track ?? "none"}
         ref={frame}
@@ -222,7 +224,8 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />}
-      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} />}
+      <BrandLayer video={video} corners={sdkState !== "ok" || !controlsShown} />
+      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} onShown={setControlsShown} />}
       {overlay}
     </div>
   );
@@ -238,8 +241,9 @@ type St = { playing: boolean; t: number; d: number; muted: boolean; rate: number
 const RATES = [0.75, 1, 1.25, 1.5, 2];
 const clock = (s: number) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
 
-function TapControls({ video, st, ctl, box, cc, onCc }: { video: CubeVideoView; st: St; ctl: React.MutableRefObject<(PlayerControl & { raw: StreamPlayer }) | null>; box: React.RefObject<HTMLDivElement>; cc: boolean; onCc: () => void }) {
+function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVideoView; st: St; ctl: React.MutableRefObject<(PlayerControl & { raw: StreamPlayer }) | null>; box: React.RefObject<HTMLDivElement>; cc: boolean; onCc: () => void; onShown?: (on: boolean) => void }) {
   const [shown, setShown] = useState(true);
+  useEffect(() => { onShown?.(shown); }, [shown, onShown]);
   const [menu, setMenu] = useState(false);
   const [rate, setRate] = useState(1);
   const [full, setFull] = useState(false);
@@ -293,7 +297,7 @@ function TapControls({ video, st, ctl, box, cc, onCc }: { video: CubeVideoView; 
             {ch.avatar ? <img src={ch.avatar} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover ring-2 ring-[#d4a64a]/80" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#7A0328] text-sm font-bold text-white ring-2 ring-[#d4a64a]/80">{(ch.name || "?")[0]}</span>}
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[13px] font-semibold text-white sm:text-sm">{video.title}</p>
-              <p className="truncate text-[11px] text-white/70">{ch.name}</p>
+              <p className="truncate text-[11px] text-white/70">{ch.brandName || ch.name}</p>
             </div>
             <button type="button" onClick={() => { onCc(); keep(true); }} aria-pressed={cc} aria-label={cc ? "Subtitles on: turn off" : "Subtitles off: turn on"}
               className={`rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-wide ${cc ? "border-[#d4a64a] bg-[#d4a64a] text-black" : "border-white/60 text-white"}`}>CC</button>
@@ -339,6 +343,32 @@ function TapControls({ video, st, ctl, box, cc, onCc }: { video: CubeVideoView; 
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── Channel branding on every video (owner, 21 Dec 2026), like a TV channel's: the NotesCube logo top left, then an 18+ or For kids
+// badge where one applies; the channel's own logo top right; and the channel's name (its own, like "AceTV", else the account's)
+// faint and diagonal across the middle. It never takes a tap (pointer-events none). The two corners make way while the controls are
+// up (the controls' top strip has the channel and CC there); the faint name stays. Sized in container units, so it's the same on a
+// phone, a computer and full screen.
+function BrandLayer({ video, corners }: { video: CubeVideoView; corners: boolean }) {
+  const ch = video.channel;
+  const name = ch.brandName || ch.name;
+  const badge = video.ageRestricted ? { text: "18+", cls: "bg-[#b3121f] text-white" } : video.madeForKids ? { text: "For kids", cls: "bg-[#1f7a3a] text-white" } : null;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true" data-brand-layer>
+      <div className={`absolute left-[2.2cqw] top-[2cqw] flex items-center gap-[1.2cqw] transition-opacity duration-200 ${corners ? "opacity-90" : "opacity-0"}`}>
+        <CubeWordmark size={0} className="!h-[4.2cqw] !w-auto" />
+        {badge && <span className={`rounded-[0.6cqw] px-[0.9cqw] py-[0.25cqw] text-[1.9cqw] font-bold leading-none shadow-[0_1px_3px_rgba(0,0,0,.5)] ${badge.cls}`}>{badge.text}</span>}
+      </div>
+      {ch.brandLogo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={ch.brandLogo} alt="" className={`absolute right-[2.2cqw] top-[2cqw] max-h-[8cqw] max-w-[16cqw] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,.6)] transition-opacity duration-200 ${corners ? "opacity-90" : "opacity-0"}`} />
+      )}
+      {name && <div className="absolute inset-0 flex items-center justify-center">
+        <span className="-rotate-[18deg] whitespace-nowrap text-[7.5cqw] font-black uppercase tracking-[0.12em] text-white/[0.09] [text-shadow:0_0_1px_rgba(0,0,0,.15)]">{name}</span>
+      </div>}
     </div>
   );
 }

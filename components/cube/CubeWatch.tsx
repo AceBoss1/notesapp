@@ -176,7 +176,7 @@ function ChannelBlock({ video, me, signedIn, mine, onChange }: {
           </button>
         </div>
       ) : (
-        <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white ml-1">Subscribe</button>
+        <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white ml-1"><CubeIcon name="bell" size={18} />Subscribe</button>
       )}
       {err && <p role="alert" className="basis-full text-[12px] text-[#e7a3b3]">{err}</p>}
     </div>

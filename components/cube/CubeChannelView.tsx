@@ -113,7 +113,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
                 </button>
               </>
             ) : (
-              <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white">Subscribe</button>
+              <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white"><CubeIcon name="bell" size={18} />Subscribe</button>
             )}
             <WatchLiveButton username={c.username} />
             {!mine && <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="cube" />}
