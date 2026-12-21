@@ -20,6 +20,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.281.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na's bar along the bottom has the ClockIt-Na logo in place of Analytics: tap it for For you from the first video. Analytics is still in the studio and on your profile." },
+    ],
+  },
+  {
     version: "v0.281.0",
     bump: "minor",
     date: "2026-12-21",
