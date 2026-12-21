@@ -115,6 +115,30 @@ Media tab with ready videos (Watch in ClockIt-Na → `?u=<username>`; the owner 
 phone's bottom bar, between Explore and Market (Adams, 11 Dec 2026: "Bottom bar"; with seven tabs the labels drop to 10px). This
 replaces the 3 Nov 2026 decision in `docs/MEDIA.md` not to change the tab bar. Not in the left menu on a computer.
 
+## Profiles (`/clockit/u/<username>`, `lib/clockit-profile*.ts`; Adams, 21 Dec 2026, v0.287.0)
+
+Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
+if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
+gifts, and messaging, opening your own profile add analytics". Mockups: `docs/mockups/clockit-profile/`. On approval: "borrow top 20 fan
+leaderboard from profile".
+
+- **Ways in:** the picture and name on a video (`ClockitFeed`) and Profile on ClockIt-Na's bar (`ClockitBar`, your own). The page links on
+  to `/u/<username>` (#NotesApp profile ›).
+- **Data:** `GET /api/clockit/profile?u=` (`clockitProfile`): details, counts (followers; following only when their lists are public;
+  likes and ClockIts over what this viewer may see), the creator's ClockIts (Media's `mediaPageVisible` / `mediaVisible`, pinned first),
+  Lives (listed replays, `replaysFor`, and highlights), remixes of their ClockIts by others (the Remixes feed's checks), their Original
+  sounds, gift kinds and counts (`receivedGifts`, money left out) and, on your own, your 7 days (`clockitAnalytics`: first views by
+  signed-in members on your newest 50 ClockIts, new followers, and your share of gifts from the ledger, each against the 7 days before).
+- **Lists:** fans are the Top fans board (`/api/fans/board`, `fanBoard`), its top 20 plus your place, with Top gifters this week
+  (`/api/gifts/boards`, counts only). Gifts (`/api/clockit/profile/gifts`, `clockitGifts`): kinds and counts, the most gifted ClockIts
+  (from `gifts/{ref}` sent on them, up to 500 read) and the latest 15 gifters ("A fan" when anonymous, or a member kept off lists whom
+  the viewer doesn't follow); no money and no gift messages. Followers / Following / Friends (`/api/clockit/profile/people`,
+  `clockitPeople`): `listFollows` with Follow / Follow back on each row; Friends looks at the first 200 accounts they follow.
+- **Not here yet:** Liked (reactions are kept per video, so a list needs a collection-group index), Suggested creators, the "This live"
+  fans tab, the full ClockIt-Na analytics page of mockup 6 (Open › goes to /profile/analytics), and the Duet / Stitch / download privacy
+  switches (☰ links to Privacy and settings and the Media studio).
+- **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)` (the latest gifters), then the app.
+
 ## Comments (`lib/media-comments.ts`, `lib/media-comments-server.ts`, `/api/media/posts/[id]/comments`)
 
 - A comment is `mediaPosts/{id}/mediaComments/{cid}` (server only, like the rest of `mediaPosts`), and the post's `commentsCount`

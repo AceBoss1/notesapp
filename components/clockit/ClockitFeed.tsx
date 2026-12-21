@@ -36,6 +36,7 @@ import { CaptionSheet } from "@/components/captions/CaptionSettings";
 import { useCaptionPrefs } from "@/lib/caption-prefs-client";
 import { captionLook } from "@/lib/caption-prefs";
 import { downloadMediaVideo, mediaApi } from "@/lib/media-client";
+import { clockitProfileHref } from "@/lib/clockit-profile";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -331,7 +332,8 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   const [capOpen, setCapOpen] = useState(false);
   const [captions, setCaptions] = useState(post.captions);
   const subtitles = !!captions?.words.length && cap.show;
-  const href = `/u/${owner.username}`;
+  // The creator's picture and name open their ClockIt-Na profile (Adams, 21 Dec 2026), which links on to their #NotesApp profile.
+  const href = clockitProfileHref(owner.username);
   const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
   const login = (then: string) => `/login?next=${encodeURIComponent(then)}`;
 

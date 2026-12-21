@@ -4,6 +4,7 @@ import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { CLOCKIT_CREATE_PATH } from "@/lib/clockit";
+import { clockitProfileHref } from "@/lib/clockit-profile";
 import { MessagesIcon, ProfileIcon } from "@/components/shell/icons";
 import ClockitMark from "./ClockitMark";
 
@@ -12,11 +13,13 @@ import ClockitMark from "./ClockitMark";
 // home or profile"; then "analytics should change to clockit-na logo and should open this rather"): Home (#NotesApp's own home, the Feed,
 // with the #NotesApp mark), ClockIt-Na (its logo: For you from the top; Analytics stays in the studio and on your profile), + (make a ClockIt), Inbox (the same Messages inbox as the rest of #NotesApp, with its unread count) and Profile. Signed out, the ones
 // that need an account go to sign-in and come back.
-export default function ClockitBar({ onClockit, here }: { onClockit: () => void; here: boolean }) {
+// Profile opens your ClockIt-Na profile (Adams, 21 Dec 2026: "opening profile on clockit-na should actually open clockit-na profile which
+// would then have a link to open the notesapp profile"); profileHere lights it while that's the page.
+export default function ClockitBar({ onClockit, here, profileHere = false }: { onClockit: () => void; here: boolean; profileHere?: boolean }) {
   const { user, profile, unreadDms } = useMember();
   const login = (to: string) => `/login?next=${encodeURIComponent(to)}`;
   const signedIn = !!user;
-  const me = profile ? `/u/${profile.username}` : user ? "/profile/edit" : "/login";
+  const me = profile ? clockitProfileHref(profile.username) : user ? "/profile/edit" : login("/clockit");
   const cell = "flex min-w-0 flex-1 flex-col items-center gap-0.5 py-1.5 font-ui text-[10.5px] font-semibold";
   return (
     <nav aria-label="ClockIt-Na" className="flex shrink-0 items-stretch border-t border-white/10 bg-black pb-[env(safe-area-inset-bottom)] text-white/70" data-clockit-bar>
@@ -37,7 +40,7 @@ export default function ClockitBar({ onClockit, here }: { onClockit: () => void;
           {!!unreadDms && <span className="absolute right-[calc(50%-1.3rem)] top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#e5122f] px-1 font-mono text-[9px] font-bold text-white">{unreadDms > 9 ? "9+" : unreadDms}</span>}
         </Link>
       )}
-      <Link href={me} className={`${cell} hover:text-white`}><ProfileIcon className="h-6 w-6" />Profile</Link>
+      <Link href={me} aria-current={profileHere ? "page" : undefined} className={`${cell} ${profileHere ? "text-white" : "hover:text-white"}`}><ProfileIcon className="h-6 w-6" />Profile</Link>
     </nav>
   );
 }

@@ -3850,45 +3850,52 @@ sound picker, as one change" (and "dont build back-fill": videos posted before O
   from Use this sound) is shown, chosen, at the top. ClockIt-Na's More → Use this sound carries a one-line version (`isOriginalSoundId`).
 - Tests: `tests/media/media.emulator.ts` adds, refuses an unknown song and takes it off.
 
+## ClockIt-Na: the date on every video, and Download video in Share (v0.283.0, 21 Dec 2026)
 
-## ClockIt-Na: live wars, Fan wars, Tap wars and the Gifting challenge (v0.286.0, 21 Dec 2026)
+Adams: "each clockit-na should have date we missed that". `clockitWhen` (lib/clockit.ts): just now, 5m, 3h, 2d ago for the first week, then "21 Dec" (with the year when it isn't this year), Lagos time; shown after the name with the full date on hover. "Share to journals also moments": Share to Moments was already in the menu (`ShareToNotesApp`, behind `NEXT_PUBLIC_MOMENTS_LIVE`); checked with the flag on.
 
-Adams, on the ClockIt-Na live mockups: "approved all your mocks-build". Built on the rooms, stage invites, gifts and highlights that
-were there; nothing new to join or pay through.
 
-- **The choice:** `GoLiveNow` (components/lives/ProfileLive.tsx) shows `FormatPicker` when opened with `?from=clockit`: Just me, Fan wars,
-  Tap wars, Gifting challenge, and Stream a game / Play a friend live as disabled "Coming soon" rows (`FORMAT_ROWS`). `go_live` takes
-  `format`; `startProfileLive` → `startProfileRoom` → `openRoom` stores `RoomDoc.format` (Fan wars and a challenge refuse gifts off).
-- **The round:** `RoomDoc.battle` (`LiveBattle` in lib/live-wars.ts): `kind` fans | taps | goal, `round`, `status` on | done, `sides`
-  (uid, name, username, `score`, top three `fans` { uid, name, n }), `minutes`, `startedAt`, `endsAt`, `forfeit`, `gifts` (Tap wars:
-  gifts add points), `goal` { giftId?, giftName?, target, promise?, reachedAt? }, `winner` (a side's uid, "" for a draw), `countedAt`.
-  Server-written only. `{ action: "battle", id, op: "start" | "finish" | "clear" }` on /api/community/rooms (`battleStep`): only the host
-  starts or clears, in a profile live; a war needs the guest on stage (`stageOf`; the host picks if several). With the studio on, the
-  layout goes to Auto with no focus (side by side); without it the screens draw `BattleStage`, the two side by side. The host may end a
-  round early; anyone may `finish` once `endsAt` passes (every screen asks when its timer hits 0, the host at once, others after 2–6 s).
-  `endRoom` finishes a round still on, and deletes `communityRooms/{id}/wars` once the live has ended. Start, goal reached and result are
-  chat lines (new room event kind `battle`, weighted like a burst for the highlight's busiest stretch).
-- **Points:** Fan wars ₦1 a point; Tap wars a tap a point and, with gifts on, ₦10 a point (`TAP_GIFT_NAIRA`); a challenge counts the
-  chosen gift's quantity, or naira for a total (`giftPoints`). Top fans are kept as each gift or batch arrives (scores only grow, so
-  `withFan` is exact). Anonymous gifters show as "Someone" under a hashed key.
-- **Gifts reach a side** from `notifyGift` in lib/payments.ts (runs once after a fresh settled payment) → `countBattleGift`: the gift's
-  `liveId` room, its `publisherUid` must be a side and the round on. One transaction reads the room, the payment's marker
-  `wars/r{n}/gifts/{reference}` (so a payment is never counted twice) and the fan's `wars/r{n}/people/{uid}`, then updates `battle`.
-  The receiver is chosen by the viewer: the bar's 🎁 Gift @x buttons open the usual gift sheet for that creator with the live's id.
-- **Taps:** phones batch taps and send `{ action: "taps", id, side, n }` about once a second (`useTaps`). `sendTaps` refuses the two
-  creators and people not in the live, and keeps each viewer to `TAP_RATE` (12) a second with a `TAP_BURST` (24) bucket on their own
-  people doc (`takeTaps`; extras dropped, a batch at most 60). Counted taps go to one of `TAP_SHARDS` (10) counters, never the room doc;
-  `refreshTaps` sums the counters and reads each side's top three (`orderBy("s0"|"s1")`) onto the room at most every 2 s (claimed with
-  `battle.countedAt`; totals never go down), and once more when the round ends. The route also rate-limits `room-taps`.
-- **Highlights:** `makeLiveHighlight` (lib/live-highlights-server.ts): when the room's last round is a finished Fan wars or Tap wars
-  (`warForHighlight`), the host's post takes the result as its caption (`highlightCaptionFor`, "Fan wars with @amaka · @emmanuel won
-  7,980 to 5,020") and `guestHighlight` cuts a second clip of the same window for the other creator (checked like the host: not suspended,
-  teen, child or hidden, has a username), posted as theirs with the same `fullLive`; its id is `cubeVideos.highlightGuestPostId`, and
-  removing the NotesCube video drops both. If the guest's clip fails the host's stands and the guest's isn't retried. With several rounds
-  in one live only the last finished one is named.
-- **Rules:** `communityRooms/{id}/wars/**` server-only in firestore.rules. No composite index (single-field orderBy on a subcollection).
-- **Not done:** the guest's camera being on is shown in the setup sheet (🎥) but not required by the server (an audio-only room can still
-  run a round). Stream a game and Play a friend live are placeholders only. Rounds aren't kept as a history (the room holds the latest).
-- Tests: `tests/live-wars/live-wars.test.ts` (`test:live-wars`: setup, points, fans, winner, tap bucket, lines) and
-  `tests/live-wars/live-wars.emulator.ts` (`test:live-wars-server`: format on the room, start rules, paid gifts → sides, once per
-  payment, anonymous fans, early finish host-only, tap caps and batched totals, taps-and-gifts, challenge reached, end of live), both in CI.
+Adams: "share should have a download button that allows viewers to download clockit-na videos" and "if possible fix download". ClockIt-Na
+had no way to download at all (Media's viewer had Save). `ShareMenu` (components/share/ShareToNotesApp.tsx) now takes an optional `top`
+row; ClockIt-Na's Share puts **Download video** there. It uses the Media download as it is (`downloadMediaVideo` →
+`/api/media/posts/<id>/download?video=1`): the marked MP4 with a see-through @username and the NotesApp mark, only when the creator allows
+downloads (off by default; teen accounts can't), counted in downloadCount. With downloads off it is greyed with why; on your own video it
+reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Checked with screenshots: on, off and the download called.
+
+
+
+## ClockIt-Na profiles: creators' pages inside ClockIt-Na (v0.287.0, 21 Dec 2026)
+
+Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
+if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
+gifts, and messaging, opening your own profile add analytics, if i missed any important thing add it." Mockups in
+`docs/mockups/clockit-profile/` (mockups.html and the webp). On approval: "approved, build, but borrow top 20 fan leaderboard from profile".
+
+- **The page:** `/clockit/u/<username>` (`app/(main)/clockit/u/[username]/page.tsx`, `components/clockit/ClockitProfile.tsx`), dark and
+  full screen like the feed, with ClockIt-Na's bar. Picture (LIVE from `/api/lives?profile=`, opening the live with `?via=clockit`), name,
+  @username, bio; following, followers, likes and ClockIts; Follow (`lib/follows.ts`, the same record as everywhere), Message
+  (`/messages/new?to=`), Gift (`GiftButton` as a sheet); #NotesApp profile › and `SubscribeButton`; the top three fans; tabs Videos,
+  Pinned, Lives, Remixes and Sounds; ⋯ with Share (`ShareMenu`, link and QR), Report (`ReportDialog`) and Block (`/api/messages/block`).
+  On a computer, two columns: details, top fans and gifts on the left, the grid six across on the right, and the lists open in the
+  right-hand panel. `?view=` and `?tab=` follow what's open.
+- **Your own:** Edit profile, Share profile, Go live (`useGoLive`), a 7-day Analytics card (`clockitAnalytics`: first views by signed-in
+  members on your newest 50 ClockIts from `mediaPosts/{id}/views`, new followers from `follows.followedAt`, your share of gifts from the
+  ledger; each against the 7 days before, `change` from `lib/analytics.ts`), My fans, Gifts, Saved (`/api/clockit/saved`), and ☰ with
+  Privacy and settings and the Media studio.
+- **Server:** `lib/clockit-profile-server.ts`, every check borrowed: Media's `mediaPageVisible` / `mediaVisible` for the creator's
+  ClockIts (so a teen's profile shows only its details to anyone they don't follow back, and followers-only videos only to followers),
+  the Remixes feed's checks for remixes of theirs, `listFollows` for the lists, `receivedGifts` for gifts (kinds and counts only).
+- **Fans leaderboard:** the #NotesApp Top fans board as it is (`/api/fans/board`, `fanBoard`), its places 1–20 (`topOfBoard`), your
+  place, and how points are earned in words (Admin's rates aren't printed). Top gifters is `/api/gifts/boards?creator=` with counts only.
+  The full board (to #99, with the live entrance pick) stays on `/u/<username>/fans`.
+- **Gifts:** kinds and counts (`giftKinds`), the most gifted ClockIts from `gifts/{ref}.mediaId` (`mostGifted`, up to 500 read), and the
+  latest 15 gifters; anonymous gifts, and members kept off lists whom the viewer doesn't follow, show as "A fan". `mediaPosts.giftsCount`
+  isn't kept up by payments, so it isn't used. No money and no gift messages are sent.
+- **Friends:** of the first 200 accounts someone follows (`FRIENDS_SCAN`), those who follow them back. Each row in every list carries
+  whether you follow them and they follow you (Follow / Follow back / Following / Friends).
+- **Wired:** `ClockitFeed`'s picture and name, and `ClockitBar`'s Profile (lit on your own).
+- **Left out:** Liked (reactions live under each video; a list needs a collection-group index on `reactions.uid`), Suggested creators, the
+  fans board's "This live" tab, mockup 6's full ClockIt-Na analytics page (Open › goes to `/profile/analytics`), the ⌄ suggestions next to
+  Gift, and Duet / Stitch / download privacy switches, which don't exist yet.
+- **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)`, then the app.
+- Tests: `tests/clockit/clockit-profile.test.ts` (in `test:clockit`) and `tests/clockit/profile.emulator.ts` (in `test:clockit-server`).
