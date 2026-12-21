@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.283.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Every ClockIt-Na video shows when it was posted beside the creator's name: 3h ago or 2d ago in its first week, then the day (21 Dec)." },
+      { kind: "added", text: "ClockIt-Na's Share has Download video: the video saves with the creator's @username and the NotesApp mark on it, when the creator allows downloads. On your own video it turns downloads on." },
+    ],
+  },
+  {
     version: "v0.282.1",
     bump: "patch",
     date: "2026-12-21",
