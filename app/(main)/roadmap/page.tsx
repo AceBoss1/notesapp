@@ -10,16 +10,60 @@ import PageHero from "@/components/PageHero";
 import { certificateMin, liveTicketUpliftPct, nairaText, ppmUpliftPct } from "@/lib/pricing";
 import { GOLD_PRICING } from "@/lib/gold";
 import { loadLivePricing } from "@/lib/pricing-server";
+import { CHANGELOG } from "@/lib/changelog";
+import { ROADMAP_REVIEWED, dayText, justShipped } from "@/lib/roadmap";
 
 export const metadata: Metadata = {
   title: "Roadmap",
   description:
-    "What's live and what's next for #NotesApp — the journal feed, Explore, Notes Market, free and paid courses with quizzes and certificates in Notes Academy, Your site, the Monthly Digest, messages, free calls, Nana AI, the MCP server, publishing to LinkedIn and X, discount codes and coupons, referrals and affiliates, and giving and event tickets in communities are live; the Enterprise course packages, full white label, Paylony payments and more are next, the Team hub is live for organisations on every plan, and company finance tools, the data room and LinkedIn advertising come as paid add-ons for Business and Enterprise after internal testing.",
+    "What's live and what's next for #NotesApp — NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the journal feed, Explore, Notes Market, free and paid courses with quizzes and certificates in Notes Academy, Your site, the Weekly Digest, messages, free calls, Nana AI, the MCP server, publishing to LinkedIn and X, discount codes and coupons, referrals and affiliates, and giving and event tickets in communities are live; the Enterprise course packages, full white label, Paylony payments and more are next, the Team hub is live for organisations on every plan, and company finance tools, the data room and LinkedIn advertising come as paid add-ons for Business and Enterprise after internal testing.",
 };
 
 // The four tools our own team is testing before Business and Enterprise can add them for a fee.
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
+  {
+    title: "NotesCube: long videos, audio and lives",
+    tag: "Live · Video",
+    body: "Live now: #NotesApp's own video platform for creators across Africa. Upload videos, films and episodes, or audio such as podcasts, sermons and mixes, up to 4 hours, and watch with captions made from what's said, a short summary and chapters under each video, smarter search with Up next, Watch later, playlists, history you can pause, Incognito and a You page. Schedule a live or a premiere with a cover and a link, so people can like, comment, share and tap Remind me before it starts, and public live replays are posted to your channel. Anyone can watch free videos without an account.",
+    detail: "Creators get Studio analytics, gifts and subscribers, and sponsored breaks show “Sponsored ads coming up” first, with no adverts for children or on videos made for kids. 18+ videos are kept from guests, kids and teens, and child accounts come from your #NotesApp Family page. Your analytics show the sponsored breaks on each video, and creators earn an ad share in the monthly statements once it's switched on for NotesCube.",
+    link: { href: "/cube", label: "Open NotesCube →" },
+  },
+  {
+    title: "👌 ClockIt-Na: short videos, full screen",
+    tag: "Live · Video",
+    body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. Views from people without an account count too.",
+    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube.",
+    link: { href: "/clockit", label: "Open ClockIt-Na →" },
+  },
+  {
+    title: "NotesDrama: short drama series for your phone",
+    tag: "Live · Drama",
+    body: "Live now: short drama series in seasons, with Listen mode reading every line aloud in a voice for each character, sound effects and background music where the story calls for them, and a cover for every episode. Write a series yourself or with as much help from Nana as you want. Part 1 is free; later episodes unlock with a few short ads or NotesApp Credit, and creators earn 60% of paid unlocks and of the ad money. Discover, Top charts, Library and Me sit in a tab bar along the bottom, and you can unlock with ads without an account.",
+    detail: "Stories can be in English, Nigerian Pidgin, Yorùbá, Igbo, Hausa, Kiswahili or French, and Translate with Nana shows any episode's lines in your language. Likes, reactions, comments, Save, Share to Moments and Journals, and Auto unlock are live. Next, in 2027: co-writers on a series (below).",
+    link: { href: "/drama", label: "Open NotesDrama →" },
+  },
+  {
+    title: "Lives for every member",
+    tag: "Live · Lives",
+    body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
+    detail: "Paid lives with tickets and Notes Live Studio (below) build on the same lives. Lives go out to ClockIt-Na unless you untick it, with comments marked by where they came from, and a recorded live leaves a short highlight on ClockIt-Na that links to the full live on NotesCube. Next: the #1MillionNairaNotesAppChallenge.",
+    link: { href: "/lives", label: "See who's live →" },
+  },
+  {
+    title: "Translate with Nana, in eight languages",
+    tag: "Live · AI",
+    body: "Live now: tap ✨ Translate with Nana to read #NotesApp in English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda or French. It works on journals that are free to read, chats (turn on Translate messages for a chat), voice notes (with a transcript), NotesCube titles, summaries, chapters and captions, ClockIt-Na captions and NotesDrama episodes. Show original takes you back.",
+    detail: "Once a journal is translated into a language, the next reader gets it straight away. Long NotesCube videos and films translate their captions part by part while you keep watching. NotesDrama's voice still reads the original lines.",
+    link: { href: "/help/translate-with-nana", label: "How Translate with Nana works →" },
+  },
+  {
+    title: "Book a call link",
+    tag: "Live · Booking",
+    body: "Live now: a free link people open to book a short voice or video call with you, with your own title, a line about it, the length and the times you take calls. Shared on LinkedIn, WhatsApp or X, or pinned to your LinkedIn Featured section, it shows a #NotesApp card with your photo, name and title. Someone new ticks a box agreeing that #NotesApp makes an account for them and continues with Google or LinkedIn, with no sign-up form.",
+    detail: "The booking arrives in Messages as a call card with reminders and Join, and the two of you can call around that time even if you don't follow each other. Find it in your menu under Business and jobs → Book a call link.",
+    link: { href: "/profile/book-a-call", label: "Set up your link →" },
+  },
   {
     title: "Notes Academy: courses on #NotesApp",
     tag: "Courses",
@@ -45,7 +89,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "Notes Arcade: free games",
     tag: "Live · Games",
     body: "Live now: Ludo (1 or 2 dice, 2 v 2 yards and knockout), Whot, Ace of Spades, Ncho and Aka-Hausa (2 or 4 players), Achi, Chess, Draughts (African 10×10 by default), Naija Landlord, Naija Run, Puff-Puff Rush and Snake, against the computer at the level you choose. Anyone can play without signing in; members who sign in keep their progress and N$. It installs as its own app, Notes Arcade, and sponsors can book its advert spots. Nana is built in and free: she shows the move she'd play and why, explains each computer move, and coaches you after each run in the action games. She works from the game's own engine in your browser, sits out tournaments, and you can switch her off per game.",
-    detail: "Next: sponsor-backed tournaments for signed-in members (prize tournaments 18+, practice tournaments for teens), then player-to-player games with friends, playing groups, messages and calls. N$ is game money: no game pays out real naira.",
+    detail: "Also live: tournaments for every board and card game, where every entrant plays the same deal (prize tournaments for adults 18+, practice tournaments for teens, with sponsors' adverts in the game while theirs is on), and a leaderboard under every game. Next: player-to-player games with friends, playing groups, messages and calls. N$ is game money: no game pays out real naira.",
     link: { href: "/arcade", label: "Open Notes Arcade →" },
   },
   {
@@ -65,7 +109,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Install NotesApp on your phone or computer",
     tag: "App",
-    body: `Live now: the app address (${APP_HOST}) has its own welcome screen with sign-in and sign-up built in, and a Download button that says Download on mobile, PC or Mac and opens the steps for your device. Next: working offline for reading, and push notifications on installed apps.`,
+    body: `Live now: the app address (${APP_HOST}) has its own welcome screen with sign-in and sign-up built in, and a Download button that says Download on mobile, PC or Mac and opens the steps for your device. Notifications reach the installed app on phones and computers (on an iPhone or iPad, once #NotesApp is on your Home Screen). Next: working offline for reading.`,
     detail:
       "NotesApp installs from your browser: Add to Home Screen on iPhone and Android, Install in Chrome or Edge on a computer, Add to Dock in Safari on a Mac. No store and nothing extra to download. The install page at /install shows the steps for the device and browser you are using.",
     link: { href: "/install", label: "How to install →" },
@@ -74,7 +118,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "Media Live Studio PRO: a broadcast studio for your live",
     tag: "Social",
     body: "In testing with the #NotesApp team: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture.",
-    detail: "Next: sending the same programme to LinkedIn Live at the same time, the studio's graphics in replays, automatic subtitles from speech, and background blur.",
+    detail: "Automatic subtitles from what each speaker says are already in the studio. Next: sending the same programme to LinkedIn Live at the same time, the studio's graphics in replays, and background blur.",
     link: { href: "/studio", label: "Try the studio →" },
   },
   {
@@ -102,9 +146,9 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Voice: listen to journals, Nana that speaks, voice transcripts",
     tag: "AI",
-    body: "Planned: a Listen button on every journal that reads it aloud in a natural voice, so readers can listen while commuting or on a low-data connection (and visually impaired readers can follow along). After that, Nana reading her answers aloud, and voice notes and booked sessions turned into searchable text and drafts.",
+    body: "Planned: a Listen button on every journal that reads it aloud in a natural voice, so readers can listen while commuting or on a low-data connection (and visually impaired readers can follow along). After that, Nana reading her answers aloud, and booked sessions turned into searchable text and drafts. Already live: a transcript on every voice note in Messages (with Translate with Nana), and NotesDrama's Listen mode, which reads each episode aloud.",
     detail:
-      "Why: most of our members are on phones with costly data, and many write and read in Nigerian English and Pidgin, so we will test voices and accents with real journals before switching it on for everyone. Listening would be a choice the reader makes, never automatic, and publishers could switch it off for their own posts. Transcripts would build on the voice notes in Messages and on the AI notetaker described above. Narrated lessons for paid courses come later. Not built yet, and no date.",
+      "Why: most of our members are on phones with costly data, and many write and read in Nigerian English and Pidgin, so we will test voices and accents with real journals before switching it on for everyone. Listening would be a choice the reader makes, never automatic, and publishers could switch it off for their own posts. Session transcripts would build on the voice-note transcripts and on the AI notetaker described above. Narrated lessons for paid courses come later. The Listen button for journals isn't built yet, and has no date.",
   },
   {
     title: "Client-driven session management",
@@ -138,7 +182,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "Group calls in group chats",
     tag: "Social",
     body: "Live now: free calls in a group chat, up to 6 people talking or 4 on video. Everyone in the group is rung with Join, and anyone can tap Join call while it's going; the call goes phone to phone and is end-to-end encrypted, so nobody else, us included, can listen in.",
-    detail: "Tap someone's picture in the call to see your safety code with them; if the codes match on both phones, nobody else can listen in. One-to-one calls show the same code, and on a computer you can share your screen. When the network changes mid-call, a call reconnects by itself: a new direct path first, the relay only if that fails. Bigger group meetings, with video for many people, need a different kind of server and come later.",
+    detail: "Tap someone's picture in the call to see your safety code with them; if the codes match on both phones, nobody else can listen in. One-to-one calls show the same code, and on a computer you can share your screen. When the network changes mid-call, a call reconnects by itself: a new direct path first, the relay only if that fails. Also live: schedule a voice or video call from any chat or group, with a reminder before it starts, and picture-in-picture or full screen during a call. Next: bigger group calls that move onto our end-to-end encrypted relay when more people join; bigger meetings for many people on video come later.",
   },
   {
     title: "Community and Events",
@@ -229,9 +273,9 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "#1MillionNairaNotesAppChallenge for influencers",
     tag: "Growth",
-    body: "Reach 100k views and 10k new followers (people who join #NotesApp through you) to unlock LIVE video, then bring 2,000 registered members into a single live to open a ₦1,000,000 giveaway for that live automatically: ₦250,000 in Bonus Credits for your followers (₦5,000 to ₦25,000 each), ₦250,000 in NotesApp Credit for you, and ₦500,000 you can withdraw straight away, plus a free month of the identity-checked gold ✔ badge for you, and a free month of the maroon ✔ for each follower you pick. Prizes have a 30-day claim window.",
+    body: "Reach 100k views and 10k new followers (people who join #NotesApp through you) to qualify, then bring 2,000 registered members into a single live to open a ₦1,000,000 giveaway for that live automatically: ₦250,000 in Bonus Credits for your followers (₦5,000 to ₦25,000 each), ₦250,000 in NotesApp Credit for you, and ₦500,000 you can withdraw straight away, plus a free month of the identity-checked gold ✔ badge for you, and a free month of the maroon ✔ for each follower you pick. Prizes have a 30-day claim window.",
     detail:
-      "Coming soon, together with live video. The first 10 influencers to qualify each month are paid, and each influencer can win once. Full rules, including how views, followers and live audiences are counted and checked, are confirmed before launch.",
+      "Coming soon. Going live is already open to every member, and every kind of live will count (from your profile, ClockIt-Na, NotesCube or a community). The challenge opens with its own announcement. The first 10 influencers to qualify each month are paid, and each influencer can win once. Full rules, including how views, followers and live audiences are counted and checked, are confirmed before launch.",
     link: { href: "/challenge", label: "See the challenge page for the details →" },
   },
   {
@@ -273,14 +317,38 @@ export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at
 
 export default async function RoadmapPage() {
   await loadLivePricing(); // prices and rates as saved in Admin → Pricing, not the built-in defaults
+  const latest = CHANGELOG[0];
+  const shipped = justShipped(CHANGELOG); // straight from lib/changelog.ts, so this part is never out of date
   return (
     <>
       <PageHero eyebrow="Coming Soon" title={<>What's next for #NotesApp</>}>
-        <p>The core loop — publish, book, get paid — is live, and so is a lot around it: the journal feed with your interests, Explore and Saved, Notes Market, free and paid courses, quizzes and certificates in Notes Academy, Your site for Business and Enterprise, the Monthly Digest, Nana AI and the help centre, the MCP server for AI assistants, publishing to LinkedIn and X, messages and free calls, paid sessions, subscriptions, boosts, gifts, the paid plans, organisation accounts, stores with parcel tracking, discount codes and coupons, referrals and the affiliate marketplace, and giving and paid event tickets in communities. Below is what&apos;s live in each area and what comes next; the list on the right is decided and documented, not yet built. Last updated 2 November 2026.</p>
+        <p>The core loop — publish, book, get paid — is live, and so is a lot around it: NotesCube for long videos, ClockIt-Na for short ones, NotesDrama, lives for every member, Translate with Nana in eight languages, the journal feed with your interests, Explore and Saved, Notes Market, free and paid courses, quizzes and certificates in Notes Academy, Your site for Business and Enterprise, the Weekly Digest, Nana AI and the help centre, the MCP server for AI assistants, publishing to LinkedIn and X, messages and free calls, paid sessions, subscriptions, boosts, gifts, the paid plans, organisation accounts, stores with parcel tracking, discount codes and coupons, referrals and the affiliate marketplace, and giving and paid event tickets in communities. Below is what&apos;s live in each area and what comes next; the list on the right is decided and documented, not yet built. Reviewed {dayText(ROADMAP_REVIEWED)}; the newest release, {latest.version}, came out on {dayText(latest.date)}.</p>
       </PageHero>
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
 
       <NotesLifeCard className="mt-10" />
+
+      {/* Fed from the public changelog (lib/roadmap.ts), so the newest releases show here the day they ship. */}
+      {shipped.length > 0 && (
+        <section className="mt-12" aria-labelledby="just-shipped">
+          <p id="just-shipped" className="eyebrow text-center">Just shipped</p>
+          <ol className="mt-6 space-y-5">
+            {shipped.map((r) => (
+              <li key={r.version} className="card p-6">
+                <p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">
+                  {r.version} · <time dateTime={r.date}>{dayText(r.date)}</time>
+                </p>
+                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-slate">
+                  {r.lines.map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 text-center text-sm">
+            <Link href="/changelog" className="font-semibold text-crimson underline">Every release, with fixes and changes, on the changelog →</Link>
+          </p>
+        </section>
+      )}
 
       {/* The honest status strip: what's built and working versus what's still planned. */}
       <section className="mt-12 border-y border-rule py-10" aria-labelledby="true-now">
@@ -289,6 +357,11 @@ export default async function RoadmapPage() {
           <div>
             <p className="font-ui text-sm font-bold text-ink">✓ Live today</p>
             <ul className="mt-3 space-y-2 text-sm text-slate">
+              <li><Link href="/cube" className="text-crimson underline">NotesCube</Link> for long videos, audio and premieres, <Link href="/clockit" className="text-crimson underline">ClockIt-Na</Link> for short videos with word-by-word subtitles, and <Link href="/drama" className="text-crimson underline">NotesDrama</Link> for short drama series with Listen mode, all watchable without an account</li>
+              <li>Going live for every member, from your profile, ClockIt-Na or NotesCube, with scheduled lives and premieres, replays in the Feed and on NotesCube, and picture-in-picture and full screen</li>
+              <li><Link href="/help/translate-with-nana" className="text-crimson underline">Translate with Nana</Link> in eight languages (English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda and French) on journals, chats, voice notes, NotesCube, ClockIt-Na and NotesDrama</li>
+              <li>In Messages: Contact info for every chat, chat lock, disappearing messages (24 hours, 7 days or 90 days), Translate messages, scheduled voice and video calls, and a share sheet with your chats first, then Moments and Journals</li>
+              <li>A free <Link href="/profile/book-a-call" className="text-crimson underline">Book a call link</Link> with a #NotesApp card on LinkedIn, WhatsApp and X, and booking with Google or LinkedIn and no sign-up form</li>
               <li>Journals — real published notes, with a rich-text composer, up to 3 topics each and your own hashtags, and Publish later to schedule one for a day and time</li>
               <li>The journal feed: For you (your <Link href="/interests" className="text-crimson underline">interests</Link> first), Following, Latest and Top · 7d, with Most read and Who to follow; <Link href="/explore" className="text-crimson underline">Explore</Link> for topics, people and channels, with Market and Academy tabs; and <Link href="/saved" className="text-crimson underline">Saved</Link> for journals, store items, courses and messages kept from chats</li>
               <li>A new look on phones: one light header, and a tab bar along the bottom (Feed, Explore, Market, Academy, Messages, Profile); profiles with Notes, Store and Courses tabs and Follow, Book a session, Conversation and Gift me</li>
@@ -315,7 +388,7 @@ export default async function RoadmapPage() {
               {MEDIA_LIVE && <li>Media, the first part: a Media tab on every profile (and /u/yourname/media) with your videos and pictures, pinned posts and pinned moments (which stay after their 24 to 72 hours while pinned), your site&apos;s pictures and your past profile pictures as an album; a Media studio to post a video (Cloudflare Stream) or up to 10 pictures, choose everyone, followers or subscribers, and allow watermarked picture downloads; Media limits by plan in Admin → Limits; teen mode for mutual followers only</li>}
               {MEDIA_LIVE && <li>The NotesApp mark: every Media picture and video, published video replay, shop item photo, service picture and journal picture carries a faint NotesApp logo and na @username, added as it uploads; only the marked copy is kept, and older ones are re-marked</li>}
               {MEDIA_LIVE && <li>Media video downloads, when the creator allows them: each one carries a see-through @username and NotesApp mark, and the video people watch stays clean</li>}
-              {MOMENTS_LIVE && <li>Moments: a picture, a video or text, with an optional voice-over, on your profile picture for 24, 48 or 72 hours. A video over 90 seconds is split into parts (as many as your plan&apos;s weekly video allowance covers); a bar at the top fills in maroon as each moment plays; followers can like, 🔁 re-share or 💬 reply from the Moments row on the Journals page, you can see who watched, you choose whether only your followers or everyone can see yours, and anyone can block or report</li>}
+              {MOMENTS_LIVE && <li>Moments: a picture, a video or text, with an optional voice-over, on your profile picture for 24, 48 or 72 hours. A video over 90 seconds is split into parts (as many as your plan&apos;s weekly video allowance covers); a bar at the top fills in maroon as each moment plays; followers can like, 🔁 re-share or 💬 reply from the Moments row on the Journals page, you can see who watched, you choose whether only your followers or everyone can see yours, and anyone can block or report; anyone with moments up wears a crimson ring on their picture, and tapping it plays them</li>}
               {MESSAGES_LIVE && <li>Direct messages with a live inbox: bold, italic and underline, a ✔ when sent and a ✔✔ with the time when read, pictures, videos and documents attached (how big and how many depends on your plan), voice notes of up to 5 minutes and stickers. Pin up to 3 messages in a chat and up to 3 chats in your inbox, see when someone is typing, and edit or delete your own messages (once a message has been read, the reader is asked first). Notifications on your device (offered when you first use Messages, and on until you turn them off), email on Business and Enterprise (off until you switch it on, at most one an hour), and block and report tools</li>}
               {WALLET_LIVE && <li>The NotesApp Credit <Link href="/profile/wallet" className="text-crimson underline">wallet</Link>: top up once (Bonus Credits on ₦5,000 and more) and pay for boosts, badges, adverts, gifts, shop items and sessions without your card each time</li>}
               {CALLS_LIVE && <li>Free voice and video calls in Messages with anyone you follow who follows you back: straight between your two devices, encrypted and never recorded, with a line in the conversation for every call, a notification for a missed one, and Call back on any call line. A safety code proves a call is end-to-end encrypted, and on a computer you can share your screen. Group calls in group chats: up to 6 people talking or 4 on video, phone to phone. In a video call you can move or swap your own picture and switch between front and back camera, and calls ring on the installed app even when it isn't open on your screen</li>}
@@ -368,8 +441,7 @@ export default async function RoadmapPage() {
               <li>Publishing to Facebook, Instagram and TikTok</li>
               <li>Google ads on the web and AdMob in the apps</li>
               <li>Nana suggests replies</li>
-              <li>Bigger audio and video meetings (more than 6 people), meeting chat (under team discussion)</li>
-              <li>Media, next: the full-screen Media feed (For you, Following, Live now), comments and reactions on Media posts, sharing and reporting them, then going live in Media with replays and the #1MillionNairaNotesAppChallenge</li>
+              <li>Bigger group calls that move onto our end-to-end encrypted relay as more people join; then meetings for many people on video, and meeting chat (under team discussion)</li>
               {!MEDIA_LIVE && <li>Media: your own videos and pictures on your profile</li>}
               {!MOMENTS_LIVE && <li>Moments: pictures, video and text on profile pictures for 24, 48 or 72 hours</li>}
               {!MESSAGES_LIVE && <li>Direct messages</li>}
@@ -452,7 +524,7 @@ export default async function RoadmapPage() {
           opting in — no follower or view threshold to clear first.
           NotesApp banners, ad tracking (unique views and clicks per publisher), monthly
           ad-share statements with fraud review and a 30-day payout hold, and co-author
-          gift splits are built. Advertisers can already buy banner campaigns online (pay with Paystack, reviewed before they run, refunded if we can&apos;t run them or can&apos;t deliver every impression); Google ads on the web and AdMob in the mobile apps come next.
+          gift splits are built. Advertisers can already buy banner campaigns online (pay with Paystack, reviewed before they run, refunded if we can&apos;t run them or can&apos;t deliver every impression), and video adverts play in NotesCube&apos;s sponsored breaks, ClockIt-Na&apos;s sponsored slides and NotesDrama&apos;s unlock ads, where creators earn 60% of the ad money. Analytics → Ad share shows the ads on each of your journals, videos and series, with your estimated share where you earn one (journals and NotesDrama today; NotesCube and ClockIt-Na creators earn theirs once it&apos;s switched on for those products). Next: Google ads on the web and AdMob in the mobile apps.
         </p>
         <Link
           href="/advertise"
