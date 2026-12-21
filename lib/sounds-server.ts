@@ -9,6 +9,8 @@
 //   songTotals/{song}      plays of a song since the start, by where, and how many posts and moments use it
 //   songPlayOnce/{uid}_{song}_{day}  Notes Life: one play a day per player per song (removed by the TTL on expireAt)
 //   settings/sounds        { poolPercent }: the part of a month's ad revenue that goes to artists
+// Original sounds (origin "original": the audio of a ClockIt-Na video, credited to its first creator) are made by
+// lib/original-sounds-server.ts, which also keeps their prints (soundPrints) and the claims on them (soundClaims).
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
 import {
@@ -16,6 +18,7 @@ import {
   emptyPlays, isSoundIdShape, sniffSong,
   type ArtistApplication, type ArtistStatus, type PlayCounts, type Song, type SongStatus, type SoundSource,
 } from "./songs";
+import { ORIGINALS_IN_LIST } from "./original-sounds";
 
 export class SoundError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -26,6 +29,10 @@ export type SoundDoc = {
   key: string; coverKey: string; durationSec: number; hook: number; size: number; contentType: string;
   status: SongStatus; createdAt: string; decidedAt?: string; note?: string; decidedBy?: string;
   drama?: boolean; // the artist offers it as NotesDrama background music
+  // Original sounds: origin "original", the video it came from and when that was posted; royalty: its plays earn a royalty (only after
+  // the team moves the credit to a claimant and says so); claimedFrom: who had it before a claim moved it; openClaims: claims waiting.
+  origin?: "original"; fromPost?: string; firstAt?: string; royalty?: boolean; claimRemoved?: boolean;
+  claimedFrom?: { uid: string; username: string; at: string; claim: string }; openClaims?: number;
 };
 export type SoundDeps = {
   publicUrl: (key: string) => string;
@@ -43,6 +50,7 @@ const toSong = (id: string, s: SoundDoc, deps: Pick<SoundDeps, "publicUrl">): So
   id, title: s.title, artist: s.artist, ownerUsername: s.ownerUsername,
   src: deps.publicUrl(s.key), cover: s.coverKey ? deps.publicUrl(s.coverKey) : "", durationSec: s.durationSec, hook: s.hook,
   ...(s.drama ? { drama: true } : {}),
+  ...(s.origin === "original" ? { original: true, ...(s.fromPost ? { fromPost: s.fromPost } : {}), ...(s.firstAt ? { firstAt: s.firstAt } : {}) } : {}),
 });
 
 // A song anyone may use now: a house song, or an approved artist song. Anything else is undefined.
@@ -57,11 +65,17 @@ export async function songIdOk(db: Firestore, id: unknown): Promise<boolean> {
   return !!(await findSong(db, id, { publicUrl: (k) => k }));
 }
 
-// Every song anyone may use: house songs first, then approved artist songs, newest first.
+// Every song anyone may use: house songs first, then approved artist songs, newest first, then the ORIGINALS_IN_LIST most used Original
+// sounds (lib/original-sounds.ts). Other Original sounds still play and have their page (soundHead).
 export async function listSongs(db: Firestore, deps: Pick<SoundDeps, "publicUrl">): Promise<Song[]> {
   const snap = await db.collection("sounds").where("status", "==", "approved").get();
-  const artists = snap.docs.map((d) => ({ id: d.id, s: d.data() as SoundDoc })).sort((a, b) => b.s.createdAt.localeCompare(a.s.createdAt)).map((x) => toSong(x.id, x.s, deps));
-  return [...SONGS, ...artists];
+  const all = snap.docs.map((d) => ({ id: d.id, s: d.data() as SoundDoc })).sort((a, b) => b.s.createdAt.localeCompare(a.s.createdAt));
+  const artists = all.filter((x) => x.s.origin !== "original").map((x) => toSong(x.id, x.s, deps));
+  const originals = all.filter((x) => x.s.origin === "original");
+  const uses = originals.length ? await db.getAll(...originals.map((x) => db.doc(`songTotals/${x.id}`))) : [];
+  const used = new Map(uses.map((d) => [d.id, Number(d.data()?.posts ?? 0) + Number(d.data()?.moments ?? 0)]));
+  const top = originals.sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || b.s.createdAt.localeCompare(a.s.createdAt)).slice(0, ORIGINALS_IN_LIST).map((x) => toSong(x.id, x.s, deps));
+  return [...SONGS, ...artists, ...top];
 }
 
 // Songs a NotesDrama writer can pick as background music: house instrumentals and artist songs their artist offered.
@@ -86,11 +100,12 @@ async function uidOfUsername(db: Firestore, username: string): Promise<string> {
   if (uid) ownerCache.set(username, uid);
   return uid;
 }
-async function ownerOfSong(db: Firestore, id: string): Promise<{ uid: string; username: string } | null> {
+// noRoyalty: an Original sound's plays are counted (the creator's analytics) but earn no royalty, unless the team said so after a claim.
+async function ownerOfSong(db: Firestore, id: string): Promise<{ uid: string; username: string; noRoyalty?: boolean } | null> {
   const h = SONG(id);
   if (h) { const uid = await uidOfUsername(db, h.ownerUsername); return uid ? { uid, username: h.ownerUsername } : null; }
   const s = (await db.doc(`sounds/${id}`).get()).data() as SoundDoc | undefined;
-  return s ? { uid: s.ownerUid, username: s.ownerUsername } : null;
+  return s ? { uid: s.ownerUid, username: s.ownerUsername, ...(s.origin === "original" && s.royalty !== true ? { noRoyalty: true } : {}) } : null;
 }
 
 // ── Counting ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -103,7 +118,7 @@ export async function countPlay(db: Firestore, songId: string | undefined, sourc
     const day = dayOf(now);
     const inc = { [source]: FieldValue.increment(n), total: FieldValue.increment(n) };
     const batch = db.batch();
-    batch.set(db.doc(`songPlays/${songId}_${day}`), { songId, ownerUid: owner.uid, day, month: monthOf(now), ...inc }, { merge: true });
+    batch.set(db.doc(`songPlays/${songId}_${day}`), { songId, ownerUid: owner.uid, day, month: monthOf(now), ...(owner.noRoyalty ? { noRoyalty: true } : {}), ...inc }, { merge: true });
     batch.set(db.doc(`songTotals/${songId}`), { songId, ownerUid: owner.uid, ...inc }, { merge: true });
     await batch.commit();
   } catch (e) { console.error("[sounds] couldn't count a play", songId, source, e); }
@@ -153,7 +168,8 @@ const playsOf = (x: Record<string, unknown> | undefined): PlayCounts => {
 
 // ── A song's page ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type SoundArtist = { uid: string; username: string; displayName: string; avatar: string; verified: boolean };
-export type SoundPageHead = { song: Song; artist: SoundArtist | null; plays: PlayCounts; posts: number; moments: number };
+// claimedFrom: an Original sound whose credit moved after a claim (the creator who posted it first, by username).
+export type SoundPageHead = { song: Song; artist: SoundArtist | null; plays: PlayCounts; posts: number; moments: number; claimedFrom?: string };
 export async function soundHead(db: Firestore, id: string, deps: Pick<SoundDeps, "publicUrl">): Promise<SoundPageHead> {
   const song = await findSong(db, id, deps);
   if (!song) throw new SoundError(404, "That sound isn't available.");
@@ -161,10 +177,11 @@ export async function soundHead(db: Firestore, id: string, deps: Pick<SoundDeps,
   let artist: SoundArtist | null = null;
   if (owner) {
     const u = (await db.doc(`users/${owner.uid}`).get()).data();
-    if (u && u.suspended !== true) artist = { uid: owner.uid, username: String(u.username ?? owner.username), displayName: String(u.displayName ?? owner.username), avatar: String(u.avatar ?? ""), verified: true };
+    if (u && u.suspended !== true) artist = { uid: owner.uid, username: String(u.username ?? owner.username), displayName: String(u.displayName ?? owner.username), avatar: String(u.avatar ?? ""), verified: !song.original };
   }
   const t = totals.data();
-  return { song, artist, plays: playsOf(t), posts: Math.max(0, Number(t?.posts ?? 0)), moments: Math.max(0, Number(t?.moments ?? 0)) };
+  const claimedFrom = song.original ? ((await db.doc(`sounds/${id}`).get()).data() as SoundDoc | undefined)?.claimedFrom?.username : undefined;
+  return { song, artist, plays: playsOf(t), posts: Math.max(0, Number(t?.posts ?? 0)), moments: Math.max(0, Number(t?.moments ?? 0)), ...(claimedFrom ? { claimedFrom } : {}) };
 }
 
 // ── The artist's analytics (/profile/sounds, and the Sounds part of /profile/analytics) ──────────────────────────────────────────
@@ -347,6 +364,7 @@ export async function computeSoundRoyalties(db: Firestore, month: string, revenu
   const rows = (await db.collection("songPlays").where("month", "==", month).get()).docs.map((d) => d.data());
   const byOwner = new Map<string, { plays: number; days: Set<string> }>();
   for (const r of rows) {
+    if (r.noRoyalty === true) continue; // an Original sound (lib/original-sounds.ts): counted, but no royalty
     const t = byOwner.get(r.ownerUid) ?? { plays: 0, days: new Set<string>() };
     t.plays += Number(r.total ?? 0) || 0; t.days.add(String(r.day)); byOwner.set(r.ownerUid, t);
   }

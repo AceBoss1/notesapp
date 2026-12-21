@@ -10,7 +10,7 @@ const END = "2026-12-21T23:59:59+01:00";
 const PIC = (f: string) => `/ads/davido34/${f}`;
 const base = { provider: "notesapp" as const, weight: 10, active: true, startsAt: START, endsAt: END };
 
-// Every wide spot, Notes Life's billboards and the Arcade (its banners and Naija Run's billboards). Never the weekly digest
+// Every wide spot, Notes Life's billboards and the Arcade (its banners and Naija Run's billboards). Never the monthly digest
 // (its click link reads adCreatives/{id}), and the Arcade's square spots get their own designs below.
 const WIDE: AdPlacement[] = (Object.keys(AD_PLACEMENTS) as AdPlacement[]).filter((p) => p !== "digest" && p !== "arcadesq");
 

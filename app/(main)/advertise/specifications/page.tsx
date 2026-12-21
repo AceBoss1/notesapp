@@ -7,7 +7,7 @@ import { adConfig } from "@/lib/ad-config-server";
 
 export const metadata: Metadata = {
   title: "Advert sizes and spots",
-  description: "Where adverts and boosts show on #NotesApp, in the weekly digest, in Notes Life and in Notes Arcade, and how to make the picture: 1200 × 628 px, the safe area, the words, the billboard and square sizes and how impressions are counted.",
+  description: "Where adverts and boosts show on #NotesApp, in the monthly digest, in Notes Life and in Notes Arcade, and how to make the picture: 1200 × 628 px, the safe area, the words, the billboard and square sizes and how impressions are counted.",
   alternates: { canonical: "/advertise/specifications" },
 };
 export const revalidate = 300; // the rotation numbers come from Admin → Ads
@@ -24,7 +24,7 @@ export default async function AdSpecsPage() {
   return (
     <>
       <PageHero eyebrow="Advertise · Specifications" title={<>Where your advert shows, and how to make it</>}>
-        <p>One picture size works everywhere on #NotesApp: the site, the app and the weekly digest. Campaigns that also run in Notes Life add a billboard picture, and those in Notes Arcade&apos;s square spots a square one.</p>
+        <p>One picture size works everywhere on #NotesApp: the site, the app and the monthly digest. Campaigns that also run in Notes Life add a billboard picture, and those in Notes Arcade&apos;s square spots a square one.</p>
       </PageHero>
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         <p className="text-sm text-slate"><Link href="/advertise/new" className="font-semibold text-crimson">Start a campaign</Link> · <Link href="/advertise" className="text-crimson underline">Advertising and prices</Link> · <Link href="/boost" className="text-crimson underline">Boost a post or item</Link></p>
@@ -85,7 +85,7 @@ export default async function AdSpecsPage() {
           {row("Adverts", `When a spot has more than one advert, each stays ${c.adRotateSec} seconds, and only moves on while it's on screen`)}
           {row("Boosts", `${c.boostsWide} at a time on a computer or tablet and ${c.boostsPhone} on a phone; each set stays ${c.boostRotateSec} seconds, pausing while the pointer is over it`)}
           {row("Journal feed", `${c.feedPromoted} promoted posts between the posts, marked Promoted`)}
-          {row("Weekly digest", `${c.digestSlots} sponsored slots: after the 2nd journal a boosted journal, after the 6th an advert, near the end a boosted store item or an advert`)}
+          {row("Monthly digest", `${c.digestSlots} sponsored slots: after the 2nd journal a boosted journal, after the 6th an advert, near the end a boosted store item or an advert`)}
           {row("An impression", "Once at least half of the advert has been on screen; one per person per advert per day, bots and previews left out. A boost counts after 1 second on screen")}
           {row("In the digest", "Each email sent counts as one impression, and each click from it counts as a click")}
           {row("Undelivered", "Impressions not delivered by the campaign's end date are refunded pro rata")}

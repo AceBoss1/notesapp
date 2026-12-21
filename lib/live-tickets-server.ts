@@ -176,6 +176,7 @@ export async function notifyLiveTicket(p: PaymentRecord) {
   const when = new Date(lt.startsAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const url = `${SITE_URL}/lives/${lt.eventId}`;
   await sendEmail({
+    priority: true, // the ticket receipt
     to: p.email,
     subject: `Your ticket: ${lt.eventTitle}`,
     bell: { uid: p.uid, type: "event", linkHref: `/lives/${lt.eventId}`, message: `Your ticket to ${lt.eventTitle} is ready. We'll remind you a day and an hour before, and when it starts.` },

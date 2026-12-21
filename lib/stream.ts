@@ -171,6 +171,21 @@ export async function getDownloads(uid: string): Promise<StreamDownload | null> 
 export async function deleteDownloads(uid: string): Promise<void> {
   await cf(`/${encodeURIComponent(uid)}/downloads`, { method: "DELETE" }).catch(() => {});
 }
+// The sound of one video as an M4A file (Original sounds, lib/original-sounds-server.ts): POST /downloads/audio starts it, GET /downloads
+// reads it (under "audio"), DELETE /downloads/audio removes it once we've copied it to our bucket.
+const audioOf = (r: { audio?: { status?: string; url?: string } } | null | undefined): StreamDownload | null =>
+  r?.audio ? { status: r.audio.status === "ready" ? "ready" : r.audio.status === "error" ? "error" : "inprogress", url: String(r.audio.url ?? "") } : null;
+export async function enableAudioDownload(uid: string): Promise<StreamDownload> {
+  const d = audioOf(await cf<{ audio?: { status?: string; url?: string } }>(`/${encodeURIComponent(uid)}/downloads/audio`, { method: "POST" }));
+  if (!d) throw new Error("Cloudflare Stream didn't start the audio file.");
+  return d;
+}
+export async function getAudioDownload(uid: string): Promise<StreamDownload | null> {
+  try { return audioOf(await cf<{ audio?: { status?: string; url?: string } }>(`/${encodeURIComponent(uid)}/downloads`)); } catch { return null; }
+}
+export async function deleteAudioDownload(uid: string): Promise<void> {
+  await cf(`/${encodeURIComponent(uid)}/downloads/audio`, { method: "DELETE" }).catch(() => {});
+}
 // A copy of a video from a link, with a watermark profile burned in (the re-marking of videos posted before the mark, lib/media-mark-backfill.ts).
 // `signed`: the copy plays only with a token, as the video it replaces did (replays); Media videos play publicly.
 export function copyWithWatermark(o: { url: string; watermarkUid: string; creatorUid: string; name: string; signed: boolean; purpose: string }) {

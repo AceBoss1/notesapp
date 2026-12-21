@@ -5,7 +5,7 @@ import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectComm
 import { getAdminDb, verifySignedInRequest } from "./firebase-admin";
 import { R2_BUCKET, getR2Client, r2PublicUrl } from "./r2";
 import {
-  copyWithWatermark, createPublicDirectUpload, createWatermarkProfile, deleteDownloads, deleteVideo, deleteWatermarkProfile, downloadToken, enableDownloads, getDownloads,
+  copyWithWatermark, createPublicDirectUpload, createWatermarkProfile, deleteAudioDownload, deleteDownloads, enableAudioDownload, getAudioDownload, deleteVideo, deleteWatermarkProfile, downloadToken, enableDownloads, getDownloads,
   getVideo, StreamError, streamConfigured,
 } from "./stream";
 import { markPicture, renderVideoMark } from "./media-watermark";
@@ -20,6 +20,19 @@ import { setting } from "@/lib/config";
 async function bodyBytes(key: string, range?: string): Promise<Buffer> {
   const r = await getR2Client().send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key, ...(range ? { Range: range } : {}) }));
   return Buffer.from(await r.Body!.transformToByteArray());
+}
+// A file from Cloudflare Stream (only https addresses on its own hosts), up to maxBytes.
+async function fetchFile(url: string, maxBytes: number): Promise<{ bytes: Buffer; type: string } | null> {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== "https:" || !(/\.cloudflarestream\.com$/.test(u.hostname) || u.hostname === "videodelivery.net")) return null;
+  try {
+    const r = await fetch(u, { signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) return null;
+    if (Number(r.headers.get("content-length") ?? 0) > maxBytes) return null;
+    const bytes = Buffer.from(await r.arrayBuffer());
+    return bytes.length && bytes.length <= maxBytes ? { bytes, type: r.headers.get("content-type") ?? "" } : null;
+  } catch { return null; }
 }
 export function mediaDeps(): MediaDeps {
   return {
@@ -38,6 +51,7 @@ export function mediaDeps(): MediaDeps {
     remove: async (key) => { await getR2Client().send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key })); },
     markPicture: (bytes, username, s, o) => markPicture(bytes, username, s, o),
     mediaBase: setting("NEXT_PUBLIC_R2_PUBLIC_URL") ?? "",
+    fetchFile,
     stream: {
       configured: streamConfigured(),
       create: createPublicDirectUpload,
@@ -47,6 +61,7 @@ export function mediaDeps(): MediaDeps {
       },
       remove: deleteVideo,
       downloads: { enable: enableDownloads, status: getDownloads, disable: deleteDownloads },
+      audio: { enable: enableAudioDownload, status: getAudioDownload, disable: deleteAudioDownload },
       copy: copyWithWatermark,
       token: downloadToken,
       watermark: createWatermarkProfile,

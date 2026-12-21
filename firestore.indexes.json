@@ -1453,6 +1453,21 @@
           "queryScope": "COLLECTION_GROUP"
         }
       ]
+    },
+    {
+      "collectionGroup": "soundPrints",
+      "fieldPath": "print",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mediaPosts",
+      "fieldPath": "osPrint",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mediaPosts",
+      "fieldPath": "osKeys",
+      "indexes": []
     }
   ]
 }

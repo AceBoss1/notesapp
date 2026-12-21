@@ -21,6 +21,10 @@ export type Song = {
   // Offered to NotesDrama writers as background music for a series (owner, 14 Dec 2026). House instrumentals are; an artist turns it on
   // for their own approved song in Your sounds. A series that uses a song credits it and its plays count like any other.
   drama?: boolean;
+  // An Original sound (lib/original-sounds.ts): the audio of a ClockIt-Na video, credited to the creator who posted it first (fromPost:
+  // that video). Anyone may use it; whoever really owns the audio can claim it (/sounds/<id>/claim). Its plays don't earn a royalty
+  // unless the team says so after a claim.
+  original?: boolean; fromPost?: string; firstAt?: string;
 };
 
 const OWNER = { artist: "Emmanuel Adams", ownerUsername: "emmanuel", house: true } as const;

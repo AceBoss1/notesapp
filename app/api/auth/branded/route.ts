@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       try {
         const link = ours(await auth.generatePasswordResetLink(email), "resetPassword");
         await sendEmail({
+          priority: true, // a sign-in link: never held for tomorrow
           to: email, brand, subject: `Reset your password — ${brand.name}`,
           text: `Someone asked to reset the password for your NotesApp account on ${brand.name}. If it was you, use the button below. If not, you can ignore this email and nothing will change.`,
           action: { label: "Choose a new password", url: link },
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
       if (byUser) return byUser;
       const link = ours(await auth.generateEmailVerificationLink(me.email), "verifyEmail");
       const sent = await sendEmail({
+        priority: true, // a verification link
         to: me.email, brand, subject: `Confirm your email — ${brand.name}`,
         text: `Welcome to ${brand.name}. Please confirm your email address so we can send you booking and order updates.`,
         action: { label: "Confirm my email", url: link },

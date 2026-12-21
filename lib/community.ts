@@ -15,7 +15,7 @@ export const UNVERIFIED_COMMUNITY_NOTICE = "This community hasn't been verified 
 // Each part with a page of its own (/community/<page>, lib/community-features.ts) links to it.
 export const COMMUNITY_PARTS = [
   { id: "general", page: "general", name: "General", blurb: "Every member is in it. An announcement channel: your admins post, members like, comment and share." },
-  { id: "spaces", page: "spaces", name: "Spaces", blurb: "Public: posts anyone can read, on your profile and in Explore. Members only: posts only your members can see, never in Explore, search, share previews or the Weekly Digest." },
+  { id: "spaces", page: "spaces", name: "Spaces", blurb: "Public: posts anyone can read, on your profile and in Explore. Members only: posts only your members can see, never in Explore, search, share previews or the Monthly Digest." },
   { id: "circles", page: "circles", name: "Circles", blurb: "Private group chats your admins set up inside the community — the choir, the youth, ushers, the board — up to 50 people each, with group calls. On Business." },
   { id: "audio-rooms", page: "audio-rooms", name: "Audio rooms", blurb: "Live talks like Clubhouse: the host and up to 4 speakers on stage, members listening, raising hands and typing in the room's chat. Nothing recorded." },
   { id: "events", page: "events", name: "Events", blurb: "Services, meetings, outreaches and programmes, with Going and Interested, reminders, repeating events, a Join live link and paid tickets with QR check-in at the door." },

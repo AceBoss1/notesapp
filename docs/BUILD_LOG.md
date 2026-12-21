@@ -3733,3 +3733,10 @@ languages, then any other; asked only when the menu is first opened; 60 per 10 m
 `defaultTextTrack` (or none for Off) from where the video was, playing if it was. A new translation opens the player on its language
 again. Test: `cube.emulator.ts` (order, ready only, Stream down or not set up gives none, a video the viewer can't see is 404).
 
+
+## NotesCube: no CC button in the player's top corner (v0.276.2, 20 Dec 2026)
+
+Adams, after v0.275.1: "The CC top right is taking position for the channel logo+word mark (the cc down is enough)". His screenshot shows
+Stream's own CC button in the player's controls at the bottom, and its menu lists every caption track, translated ones included. So the
+top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCaptionTracks` are gone again, and the watch page goes back to
+"(CC to change)". That corner stays free for the channel's logo and wordmark.

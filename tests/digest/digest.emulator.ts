@@ -1,19 +1,18 @@
-// Weekly digest (lib/digest.ts, lib/digest-server.ts) against the Firestore emulator. Run: npm run test:digest → "ALL OK".
+// Monthly digest (lib/digest.ts, lib/digest-server.ts) against the Firestore emulator. Run: npm run test:digest → "ALL OK".
+// The schedule and the run's place in the member list are pure: tests/digest/month.test.ts (npm run test:digest-month, no emulator).
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 process.env.EMAIL_LINK_SECRET = "test-secret";
-import { buildDigest, countSends, digestToken, digestWanted, digestWeek, setDigestWanted, validDigestToken, weekCourses, weekPool, weekSponsors } from "../../lib/digest-server";
+import { buildDigest, countSends, digestExtras, digestMonth, digestSponsors, digestToken, digestWanted, monthCube, monthDramas, monthPool, setDigestWanted, validDigestToken, monthCourses } from "../../lib/digest-server";
 import { pickStories, renderDigestHtml, renderDigestText, type PoolStory } from "../../lib/digest";
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 
 (async () => {
-  // when: Sunday 5 PM Lagos = 16:00 UTC
-  const sun = Date.UTC(2026, 9, 18, 16, 0);
-  assert.equal(digestWeek(new Date(sun)).startsAt, sun); assert.equal(digestWeek(new Date(sun)).id, "2026-10-18");
-  assert.equal(digestWeek(new Date(sun + 3_600_000 * 30)).startsAt, sun, "Monday evening still belongs to Sunday's run");
-  assert.equal(digestWeek(new Date(sun - 60_000)).startsAt, sun - 7 * 86_400_000, "a minute early is last week's");
+  // when: the 1st at 5 PM Lagos = 16:00 UTC (more in tests/digest/month.test.ts)
+  const first = Date.UTC(2026, 9, 1, 16, 0);
+  assert.equal(digestMonth(new Date(first)).startsAt, first); assert.equal(digestMonth(new Date(first)).id, "2026-10");
 
   // links
   const t = digestToken("u_ada");
@@ -30,7 +29,7 @@ const db = getFirestore();
   const picked = pickStories(pool, { uid: "u_me", follows: new Set(["followed"]), interests: ["fintech"] });
   assert.deepEqual(picked.map((s) => s.id), ["3", "2", "1"], "interests first, then people they follow, then the most viewed");
 
-  // the week's journals and one member's email
+  // the month's journals and one member's email
   const now = new Date("2026-10-18T16:05:00Z");
   await db.doc("users/u_ada").set({ username: "ada", displayName: "Ada Obi", avatar: "/images/headshots/default-avatar.png", interests: ["design"] });
   await db.doc("users/u_writer").set({ username: "writer", displayName: "Tola Writer", avatar: "https://media.example.com/t.jpg" });
@@ -38,8 +37,8 @@ const db = getFirestore();
   await db.doc("notes/n1").set({ status: "published", date: "2026-10-16T09:00:00Z", slug: "pay-gap", title: "Minding the pay gap", content: "**Bold** opening of the post with [a link](https://x.y) and more words.", author: "Precheks", authorUid: "u_org", authorUsername: "precheks", writerUid: "u_writer", likeCount: 3, tags: ["design"] });
   await db.doc("notes/n1/comments/c1").set({ content: "hi" });
   await db.doc("notes/n2").set({ status: "draft", date: "2026-10-16T09:00:00Z", slug: "draft", title: "Draft", content: "x", author: "A" });
-  await db.doc("notes/n3").set({ status: "published", date: "2026-10-01T09:00:00Z", slug: "old", title: "Too old", content: "x", author: "A" });
-  const week = await weekPool(db, now);
+  await db.doc("notes/n3").set({ status: "published", date: "2026-09-10T09:00:00Z", slug: "old", title: "Too old", content: "x", author: "A" });
+  const week = await monthPool(db, now);
   assert.deepEqual(week.map((s) => s.id), ["n1"]);
   assert.equal(week[0].comments, 1); assert.equal(week[0].writerName, "Tola Writer"); assert.equal(week[0].inName, "Precheks");
   assert.match(week[0].summary, /^Bold opening of the post with a link and more words\.$/);
@@ -48,16 +47,16 @@ const db = getFirestore();
   assert.match(d!.unsubscribeUrl, /\/api\/digest\/unsubscribe\?u=u_ada&t=/);
   const html = renderDigestHtml(d!);
   assert.ok(html.includes("Stories for <strong>Ada Obi</strong>") && html.includes("Tola Writer <span") && html.includes("Minding the pay gap"));
-  assert.ok(renderDigestText(d!).includes("Unsubscribe from the weekly digest: "));
+  assert.ok(renderDigestText(d!).includes("Unsubscribe from the monthly digest: "));
   // The mark before the title, the logo above the interests box; Market and Academy only when they have something.
-  assert.ok(html.includes("/images/brand/icon-192.png") && html.includes("/images/brand/email-logo.png") && !html.includes("#NotesApp</strong> Weekly Digest"));
-  assert.ok(!html.includes("FROM NOTES MARKET") && !html.includes("FROM NOTES ACADEMY"));
-  const withMarket = renderDigestHtml({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "120 views this week" }] });
+  assert.ok(html.includes("/images/brand/icon-192.png") && html.includes("/images/brand/email-logo.png") && !html.includes("#NotesApp</strong> Monthly Digest"));
+  assert.ok(!html.includes("FROM NOTES MARKET") && !html.includes("FROM NOTES ACADEMY") && !html.includes("FROM CLOCKIT-NA") && !html.includes("FROM NOTESCUBE") && !html.includes("FROM NOTESDRAMA"));
+  const withMarket = renderDigestHtml({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "120 views in the last 30 days" }] });
   assert.ok(withMarket.includes("FROM NOTES MARKET") && withMarket.includes("Excel course") && !withMarket.includes("FROM NOTES ACADEMY"));
   assert.ok(renderDigestText({ ...d!, market: [{ title: "Excel course", href: "https://x/shop/1", image: null, price: "₦6,000", by: "Chimdinma", why: "2 bought in the last 30 days" }] }).includes("From Notes Market:"));
   assert.equal(await buildDigest(db, "u_writer", []), null, "nothing to read, nothing sent");
 
-  // Notes Academy: the most viewed courses this week (paid ones with their price); drafts and suspended teachers left out
+  // Notes Academy: the most viewed courses in the last 30 days (paid ones with their price); drafts and suspended teachers left out
   await db.doc("users/u_bad").set({ username: "bad", displayName: "Suspended Teacher", suspended: true });
   await db.doc("courses/c1").set({ ownerUid: "u_writer", title: "Excel in a weekend", slug: "excel-in-a-weekend", status: "published", cover: "/images/shop/ms-excel-beginner-to-advanced.jpg" });
   await db.doc("courses/c2").set({ ownerUid: "u_writer", title: "Writing for the web", slug: "writing-for-the-web", status: "published", cover: "" });
@@ -68,8 +67,8 @@ const db = getFirestore();
   await db.doc("enrolments/c2_u_ada").set({ courseId: "c2", uid: "u_ada", enrolledAt: "2026-10-10T09:00:00Z", done: {} });
   await db.doc("enrolments/c2_u_x").set({ courseId: "c2", uid: "u_x", enrolledAt: "2026-10-12T09:00:00Z", done: {} });
   await db.doc("enrolments/c4_u_ada").set({ courseId: "c4", uid: "u_ada", enrolledAt: "2026-10-12T09:00:00Z", done: {} });
-  const courses = await weekCourses(db, now);
-  assert.deepEqual(courses.map((c) => [c.title, c.why, c.price, c.by]), [["Excel in a weekend", "40 views this week", "Free", "Tola Writer"], ["Paid masterclass", "12 views this week", "₦40,000", "Tola Writer"]], "most viewed only; a paid course shows its price");
+  const courses = await monthCourses(db, now);
+  assert.deepEqual(courses.map((c) => [c.title, c.why, c.price, c.by]), [["Excel in a weekend", "40 views in the last 30 days", "Free", "Tola Writer"], ["Paid masterclass", "12 views in the last 30 days", "₦40,000", "Tola Writer"]], "most viewed only; a paid course shows its price");
   assert.match(courses[0].href, /^https:\/\/www\..+\/academy\/excel-in-a-weekend$/); assert.match(courses[0].image ?? "", /^https:\/\/.+\/images\/shop\//); assert.equal(courses[1].image, null);
   const dc = await buildDigest(db, "u_ada", week, [], courses);
   assert.deepEqual(dc!.courses!.map((c) => c.title), ["Paid masterclass", "Excel in a weekend"], "Ada's interest (design) comes first");
@@ -83,7 +82,7 @@ const db = getFirestore();
   await db.doc("boosts/bDone").set({ status: "active", slug: "spent", title: "Spent", author: "Z", publisherUid: "u_z", impressionsPurchased: 10, impressionsDelivered: 10, maxPerDay: 100, daily: {}, endsAt: ends });
   await db.doc("adCreatives/ad1").set({ title: "Bank with us", text: "Open an account", image: "https://media.example.com/ad.jpg", href: "https://bank.example.com", placements: ["digest", "home"], weight: 5, active: true, provider: "notesapp", createdAt: "2026-10-01T00:00:00Z" });
   await db.doc("adCreatives/ad2").set({ title: "Home only", href: "https://x.example.com", placements: ["home"], weight: 5, active: true, provider: "notesapp" });
-  const sp = await weekSponsors(db, now, week);
+  const sp = await digestSponsors(db, now, week);
   assert.deepEqual(sp.posts.map((x) => x.id).sort(), ["bOwn", "bPost"]); assert.deepEqual(sp.items.map((x) => x.id), ["bItem"]); assert.deepEqual(sp.ads.map((x) => x.id), ["ad1"], "only adverts with the digest spot");
   assert.equal(sp.left.get("bPost"), 2, "today's cap"); assert.equal(sp.left.get("bItem"), 1, "what's left of what was bought");
   const ds = await buildDigest(db, "u_ada", week, [], [], sp);
@@ -98,6 +97,49 @@ const db = getFirestore();
   assert.equal(bi.impressionsDelivered, 3, "never past what was bought"); assert.equal(bi.status, "completed");
   const st = (await db.doc("adStats/ad1_20261018").get()).data()!;
   assert.equal(st.impressions, 2); assert.equal(st.byPlacement.digest.impressions, 2);
+
+  // NotesCube: public, listable videos published in the last 30 days, the month's most watched first; never a suspended or young owner's
+  await db.doc("users/u_cube").set({ username: "cuber", displayName: "Cube Maker" });
+  await db.doc("users/u_kid").set({ username: "kid", displayName: "Young", teen: true });
+  const cv = (id: string, o: Record<string, unknown>) => db.doc(`cubeVideos/${id}`).set({ channelUid: "u_cube", title: id, description: "", tags: ["design"], category: "education", visibility: "public", status: "ready", views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: "2026-10-01T00:00:00Z", updatedAt: "2026-10-01T00:00:00Z", publishedAt: "2026-10-10T09:00:00Z", thumbnail: "https://media.example.com/c.jpg", durationSec: 300, ...o });
+  await cv("v1", { views: 50, viewsByDay: { "20261017": 30, "20260901": 999 } });
+  await cv("v2", { views: 80 });
+  await cv("v3", { views: 900, publishedAt: "2026-08-01T09:00:00Z" }); // too old
+  await cv("v4", { views: 900, ageRestricted: true }); // 18+: not for everyone
+  await cv("v5", { views: 900, visibility: "unlisted" });
+  await cv("v6", { views: 900, channelUid: "u_bad" }); // suspended owner
+  await cv("v7", { views: 900, channelUid: "u_kid", young: true }); // a young owner's
+  const cube = await monthCube(db, now);
+  assert.deepEqual(cube.map((c) => [c.id, c.why]), [["v2", "80 views this month"], ["v1", "30 views this month"]], "the month's daily views count, not older ones");
+  assert.match(cube[0].href, /\/cube\/watch\/v2$/); assert.equal(cube[0].price, "Video · 5 min"); assert.equal(cube[0].by, "Cube Maker");
+
+  // NotesDrama: Season 1s of published dramas, the month's plays first, then new ones; suspended or teen creators left out
+  const ds_ = (id: string, o: Record<string, unknown>) => db.doc(`dramaSeries/${id}`).set({ title: id, ownerUid: "u_writer", ownerName: "Tola Writer", status: "published", genre: "romance", tags: ["love"], publishedAt: "2026-10-12T09:00:00Z", episodes: [], cover: "https://media.example.com/d.jpg", ...o });
+  await ds_("dPlayed", { publishedAt: "2026-06-01T09:00:00Z" });
+  await ds_("dNew", {});
+  await ds_("dOldQuiet", { publishedAt: "2026-06-01T09:00:00Z" });
+  await ds_("dSeason2", { seasonOf: "dPlayed", season: 2 });
+  await ds_("dDraft", { status: "draft" });
+  await ds_("dBad", { ownerUid: "u_bad" });
+  await ds_("dTeen", { ownerUid: "u_kid" });
+  await db.doc("dramaStats/dPlayed").set({ plays: 500, days: { "2026-10-17": { plays: 42 } } });
+  await db.doc("dramaStats/dOldQuiet").set({ plays: 900, days: { "2026-07-01": { plays: 900 } } });
+  const dramas = await monthDramas(db, now);
+  assert.deepEqual(dramas.map((x) => [x.id, x.why]), [["dPlayed", "42 plays this month"], ["dNew", "New this month"]]);
+  assert.equal(dramas[0].price, "Romance drama"); assert.match(dramas[0].href, /\/drama\/dPlayed$/); assert.deepEqual(dramas[0].tags, ["romance", "love"]);
+
+  // Worked out once per month's run and kept on its digestRuns doc
+  const runRef = db.doc("digestRuns/2026-10");
+  const ex = await digestExtras(db, now, runRef);
+  assert.deepEqual(ex.cube.map((c) => c.id), ["v2", "v1"]);
+  await db.doc("cubeVideos/v8").set({ channelUid: "u_cube", title: "later", visibility: "public", status: "ready", views: 5000, publishedAt: "2026-10-17T09:00:00Z", tags: [], category: "education" });
+  assert.deepEqual((await digestExtras(db, now, runRef)).cube.map((c) => c.id), ["v2", "v1"], "the kept pools, not a new read");
+  const dx = await buildDigest(db, "u_ada", week, [], [], undefined, ex);
+  assert.deepEqual(dx!.cube!.map((c) => c.title), ["v2", "v1"]);
+  const hx = renderDigestHtml(dx!);
+  assert.ok(hx.includes("FROM NOTESCUBE") && hx.includes("FROM NOTESDRAMA") && hx.includes("dPlayed"));
+  const dw = await buildDigest(db, "u_writer", week, [], [], undefined, ex);
+  assert.ok(!dw?.drama?.some((x) => x.title === "dPlayed"), "never their own drama");
 
   // the choice
   assert.equal(await digestWanted(db, "u_ada"), true);

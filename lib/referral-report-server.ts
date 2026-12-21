@@ -37,7 +37,7 @@ const RUNS = "referralReportRuns";
 export const REFERRALS_PATH = "/profile/referrals";
 export const EMAIL_SETTINGS_PATH = "/profile/account#email";
 
-// ---- the member's choice (emailPrefs/{uid}, shared with the weekly digest) ----
+// ---- the member's choice (emailPrefs/{uid}, shared with the monthly digest) ----
 export async function reportWanted(db: Firestore, uid: string): Promise<boolean> {
   return (await db.doc(`emailPrefs/${uid}`).get()).data()?.referralReport !== false;
 }
@@ -148,7 +148,7 @@ export async function monthlyReferralReports(db: Firestore, now = new Date(), de
     if (!r) { await marker.update({ status: "skipped" }); continue; }
     const to = await emailOf(uid);
     if (!to) { await marker.update({ status: "no-email" }); continue; }
-    const ok = await send(reportEmail(to, r)).catch(() => false);
+    const ok = await send({ ...reportEmail(to, r), bulk: true }).catch(() => false);
     await bell({ uid, type: "referral", linkHref: REFERRALS_PATH, message: reportBell(r) }).catch(() => {});
     await marker.update({ status: ok ? "sent" : "failed", earnedKobo: r.totals.earnedKobo, sentAt: new Date().toISOString() });
     if (ok) sent++;

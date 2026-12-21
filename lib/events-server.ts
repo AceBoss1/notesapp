@@ -289,7 +289,7 @@ export async function sendAnnouncements(db: Firestore, now = new Date(), push = 
       const who = String(d.data().followerUid ?? "");
       if (!who || who === e.hostUid) continue;
       const to = await getUserEmail(who).catch(() => null);
-      if (to) await sendEmail({ to, subject: `New from ${e.hostName}: ${e.title}`, text: `${message}\n\n${SITE_URL}${href}\n\nYou're getting this because you follow ${e.hostName} on #NotesApp. #NotesApp`, bell: { uid: who, type: "event", linkHref: href, message } }).catch(() => {});
+      if (to) await sendEmail({ to, subject: `New from ${e.hostName}: ${e.title}`, text: `${message}\n\n${SITE_URL}${href}\n\nYou're getting this because you follow ${e.hostName} on #NotesApp. #NotesApp`, bell: { uid: who, type: "event", linkHref: href, message }, bulk: true }).catch(() => {});
       else await notifyBell({ uid: who, type: "event", linkHref: href, message }).catch(() => {});
       await push(who, { title: e.title, body: message, url: href }).catch(() => 0);
       sent++;

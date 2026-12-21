@@ -28,7 +28,7 @@ const ref = (db: Firestore, id: string) => db.doc(`announcements/${id}`);
 const cleanId = (id: unknown) => { const s = String(id ?? ""); if (!/^[\w-]{1,64}$/.test(s)) throw new AnnouncementError(400, "Which announcement?"); return s; };
 
 // ---- members' choice ----
-// Announcements are on unless switched off. A member who switched the weekly digest off and never chose here is treated as off:
+// Announcements are on unless switched off. A member who switched the monthly digest off and never chose here is treated as off:
 // they told us they want fewer emails.
 export function announcementsWanted(prefs: Record<string, unknown> | undefined): boolean {
   if (prefs?.announcements === false) return false;
@@ -174,8 +174,8 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
       else if (!wants.get(d.id)) why = "switched off";
       else {
         const e = renderAnnouncementEmail(a, { uid: d.id, name });
-        emailed = await send({ to, subject: e.subject, text: e.text, html: e.html, headers: e.headers });
-        if (!emailed) why = "not accepted by Resend";
+        emailed = await send({ to, subject: e.subject, text: e.text, html: e.html, headers: e.headers, bulk: true });
+        if (!emailed) why = "not accepted by the email service";
       }
       if (emailed) counts.emails++; else counts.noEmail++;
       await mark.update({ bell: true, email: emailed, ...(why ? { noEmail: why } : {}) });

@@ -115,7 +115,7 @@ export function signupSource(t: Touch | null, young: boolean): { channel: Channe
 export const TRIGGERS = [
   { key: "bell", label: "Bell (reply, gift, follow)", icon: "🔔" },
   { key: "push", label: "Phone notification", icon: "📳" },
-  { key: "digest", label: "Weekly digest email", icon: "✉️" },
+  { key: "digest", label: "Monthly digest email", icon: "✉️" },
   { key: "nana-jobs", label: "Nana Jobs shortlist", icon: "🧭" },
   { key: "reminder", label: "Booking or event reminder", icon: "📅" },
   { key: "own", label: "Came back on their own", icon: "" },

@@ -3,6 +3,8 @@ import { gateContent } from "./content-checks-server";
 import { isContentCheckError } from "./content-checks";
 import { songLabel } from "./songs";
 import { countPlay, countUse, findSong } from "./sounds-server";
+import { originalFields, originalPostGone, originalSoundOf, startOriginalSound, stepOriginalSound } from "./original-sounds-server";
+import { originalEligible } from "./original-sounds";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
 import {
@@ -49,6 +51,8 @@ export type StreamDeps = MarkProfileDeps & {
   remove: (uid: string) => Promise<void>;
   // MP4 downloads of a video (POST/GET/DELETE /stream/{uid}/downloads).
   downloads: { enable: (uid: string) => Promise<StreamDownload>; status: (uid: string) => Promise<StreamDownload | null>; disable: (uid: string) => Promise<void> };
+  // The video's sound as an M4A (POST/GET/DELETE /stream/{uid}/downloads/audio), for Original sounds (lib/original-sounds-server.ts).
+  audio?: { enable: (uid: string) => Promise<StreamDownload>; status: (uid: string) => Promise<StreamDownload | null>; disable: (uid: string) => Promise<void> };
   // A copy of a video from a link with a watermark profile (the re-marking of older videos), and a token for a signed video's MP4.
   copy: (o: { url: string; watermarkUid: string; creatorUid: string; name: string; signed: boolean; purpose: string }) => Promise<{ uid: string }>;
   token: (uid: string, seconds: number) => Promise<string>;
@@ -67,6 +71,8 @@ export type MediaDeps = {
   markPicture: (bytes: Buffer, username: string, s: WatermarkSettings, o?: { keepFormat?: boolean }) => Promise<MarkedFile>;
   stream: StreamDeps;
   mediaBase: string; // NEXT_PUBLIC_R2_PUBLIC_URL: profile pictures are only ever our own uploads
+  // Reads a file from Cloudflare Stream (an Original sound's M4A, a poster) so it can be copied to our bucket. null when it can't.
+  fetchFile?: (url: string, maxBytes: number) => Promise<{ bytes: Buffer; type: string } | null>;
 };
 
 type Person = { uid: string; username: string };
@@ -152,7 +158,7 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
   const video = p.video ? { streamUid: p.video.streamUid, durationSec: p.video.durationSec, poster: streamPoster(p.video.streamUid), player: streamPlayer(p.video.streamUid) } : undefined;
   const mine = viewerUid === p.ownerUid;
   return {
-    id, kind: p.kind, caption: p.caption, sound: p.sound, ...(p.songId ? { songId: p.songId } : {}), status: p.status, ...(mine && p.rejectedReason ? { rejectedReason: p.rejectedReason } : {}),
+    id, kind: p.kind, caption: p.caption, sound: p.sound, ...(p.songId ? { songId: p.songId } : {}), ...(originalSoundOf(p) ? { originalSoundId: originalSoundOf(p) } : {}), status: p.status, ...(mine && p.rejectedReason ? { rejectedReason: p.rejectedReason } : {}),
     pictures, ...(video ? { video } : {}), cover: video && p.status === "ready" ? video.poster : pictures[0] ?? "",
     audience: p.audience, allowComments: p.allowComments, allowShares: p.allowShares, allowGifts: p.allowGifts, allowDownloads: p.allowDownloads,
     pinned: p.pinned, createdAt: p.createdAt,
@@ -229,6 +235,9 @@ export async function startMediaVideo(db: Firestore, owner: Person, tier: Accoun
 export type CreateInput = {
   kind?: unknown; caption?: unknown; audience?: unknown; pictureKeys?: unknown; videoUploadId?: unknown; songId?: unknown; remixOf?: unknown;
   captions?: unknown; // a video's subtitles: { words: [{ w, s, e, u? }], style, place } (lib/moments-tidy.ts)
+  // Original sounds (lib/original-sounds.ts): the print of the video's sound read on the device (lib/sound-print-client.ts), the keys
+  // to look it up by, or silent when it has no sound.
+  soundPrint?: unknown; soundKeys?: unknown; silent?: unknown;
   allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown;
 };
 
@@ -313,6 +322,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     const marked = up.marked === true;
     const caps = said ? videoCaptions(said, Number(up.durationSec)) : null;
     const d: MediaPostDoc = { ...base, kind: "video", video: { streamUid: String(up.streamUid), durationSec: Number(up.durationSec), bytes: Number(up.size), uploadId, marked }, status: "processing", marked, bytes: Number(up.size), ...(caps ? { captions: caps } : {}) };
+    // Its own sound goes to NotesApp Sounds as an Original sound once it's ready (lib/original-sounds-server.ts), when it may.
+    if (originalEligible(d, user)) Object.assign(d, originalFields(input));
     t.set(ref, d);
     return d;
   });
@@ -424,9 +435,10 @@ export async function refreshVideo(db: Firestore, id: string, deps: MediaDeps, n
   const patch = { status: "ready" as const, video: { ...p.video, durationSec: Math.round(duration), bytes }, bytes, updatedAt: now.toISOString() };
   if (bytes !== p.bytes) await db.doc(`mediaUsage/${p.ownerUid}`).update({ bytes: FieldValue.increment(bytes - p.bytes) }).catch(() => {});
   await ref.update(patch);
+  // Its own sound: an Original sound in NotesApp Sounds (or linked to the one it already is). Never stops the video from showing.
+  let next: MediaPostDoc = await startOriginalSound(db, id, { ...p, ...patch }, deps, now);
   // Downloads were switched on while it processed: Stream makes the MP4 of the (marked) video now.
-  const next = { ...p, ...patch };
-  if (p.allowDownloads && isMarked(next)) return (await startDownload(db, id, next, deps, now)) ?? next;
+  if (p.allowDownloads && isMarked(next)) next = (await startDownload(db, id, next, deps, now)) ?? next;
   return next;
 }
 
@@ -476,7 +488,10 @@ export async function sweepProcessingVideos(db: Firestore, deps: MediaDeps, now 
   }
   const r = await db.collection("mediaPosts").where("dlRendering", "==", true).limit(batch).get();
   for (const d of r.docs) await stepDownload(db, d.id, deps, now).catch(() => {});
-  return s.size + r.size;
+  // Original sounds whose audio file Cloudflare is making (lib/original-sounds-server.ts).
+  const o = await db.collection("mediaPosts").where("osPending", "==", true).limit(batch).get();
+  for (const d of o.docs) await stepOriginalSound(db, d.id, deps, now).catch((e) => console.error("[original-sounds] step failed", d.id, e));
+  return s.size + r.size + o.size;
 }
 
 // captions: null takes a video's subtitles off (they can't be changed after posting, only removed, as on Moments).
@@ -527,6 +542,7 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
   if (p.bytes) await freeBytes(db, uid, p.bytes);
   await db.recursiveDelete(ref);
   if (p.songId) await countUse(db, p.songId, "posts", -1);
+  await originalPostGone(db, p, deps).catch(() => {});
 }
 
 // Counts each signed-in member once; the owner's own views don't count. (M2's feed adds watch time and completion.)
@@ -555,7 +571,9 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
     return true;
   });
   // A first view of a post with a NotesApp Sounds song is one play of it (the artist's analytics and royalty).
-  if (fresh && p.songId) await countPlay(db, p.songId, "media", 1, now); // `now`: the month the play counts towards (tests pass a fixed date)
+  // A video with an Original sound (lib/original-sounds.ts) counts a play of it the same way (no royalty: lib/sounds-server.ts).
+  const playing = p.songId ?? originalSoundOf(p);
+  if (fresh && playing) await countPlay(db, playing, "media", 1, now); // `now`: the month the play counts towards (tests pass a fixed date)
 }
 
 // A video watched to its end (👌 ClockIt-Na, lib/clockit.ts): counted once per signed-in member, never the owner. It is what the For
@@ -574,7 +592,8 @@ export async function completeMediaPost(db: Firestore, viewer: Person | null, id
     t.update(db.doc(`mediaPosts/${id}`), { completeCount: FieldValue.increment(1), ...(v.exists ? {} : { viewCount: FieldValue.increment(1) }) });
     return !v.exists ? "view" : true;
   });
-  if (counted === "view" && p.songId) await countPlay(db, p.songId, "media", 1, now);
+  const playing = p.songId ?? originalSoundOf(p);
+  if (counted === "view" && playing) await countPlay(db, playing, "media", 1, now);
   return counted !== false;
 }
 
@@ -612,8 +631,13 @@ export async function myMediaReaction(db: Firestore, viewer: Person | null, id: 
 // ── A song's page: the Media posts made with it that this viewer may see ─────────────────────────────────────────────────────────
 export type SongPost = { post: MediaPostView; owner: { uid: string; username: string; displayName: string; avatar: string } };
 export async function mediaWithSong(db: Firestore, viewer: Person | null, songId: string, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<SongPost[]> {
-  const snap = await db.collection("mediaPosts").where("songId", "==", songId).limit(300).get();
-  const docs = snap.docs.map((d) => ({ id: d.id, p: d.data() as MediaPostDoc })).filter((d) => d.p.status === "ready").sort((a, b) => b.p.createdAt.localeCompare(a.p.createdAt));
+  // With the song on them, and (an Original sound, lib/original-sounds.ts) the videos whose own sound it is.
+  const [snap, own] = await Promise.all([
+    db.collection("mediaPosts").where("songId", "==", songId).limit(300).get(),
+    songId.startsWith("original-") ? db.collection("mediaPosts").where("originalSound.soundId", "==", songId).limit(300).get() : Promise.resolve(null),
+  ]);
+  const all = [...snap.docs, ...(own?.docs ?? [])].map((d) => ({ id: d.id, p: d.data() as MediaPostDoc }));
+  const docs = all.filter((d, i) => d.p.status === "ready" && all.findIndex((x) => x.id === d.id) === i).sort((a, b) => b.p.createdAt.localeCompare(a.p.createdAt));
   const owners = Array.from(new Set(docs.map((d) => d.p.ownerUid)));
   const users = owners.length ? await db.getAll(...owners.map((u) => db.doc(`users/${u}`))) : [];
   const info = new Map(users.map((u) => [u.id, u.data()]));
@@ -807,7 +831,9 @@ export async function remixSource(db: Firestore, id: unknown): Promise<RemixSour
   if (!p || !canRemix(p)) return null;
   const u = (await db.doc(`users/${p.ownerUid}`).get()).data();
   if (!u || u.teen === true || u.kid === true || u.suspended === true) return null;
-  return { id, ownerUid: p.ownerUid, username: p.ownerUsername, kind: p.kind, ...(p.songId ? { songId: p.songId } : {}), sound: p.sound, caption: p.caption.slice(0, 140), cover: p.video ? streamPoster(p.video.streamUid) : "" };
+  // A video with an Original sound hands it on: the remix uses just that audio, credited to whoever it belongs to.
+  const songId = p.songId ?? originalSoundOf(p);
+  return { id, ownerUid: p.ownerUid, username: p.ownerUsername, kind: p.kind, ...(songId ? { songId } : {}), sound: p.sound, caption: p.caption.slice(0, 140), cover: p.video ? streamPoster(p.video.streamUid) : "" };
 }
 // Once a remix is posted: the original counts it, and its creator hears about it.
 async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string) {

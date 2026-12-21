@@ -78,7 +78,7 @@ export default function AdminJournalsPage() {
         elsewhere={[
           { href: "/admin/topics", label: "Topics", note: "subtopics members created from Nana's suggestions, to rename or remove" },
           { href: "/admin/content-checks", label: "Content checks", note: "AI checks on new journals, and the review queue (Trust & safety)" },
-          { href: "/admin/digest", label: "Weekly digest", note: "the Sunday email that sends members the week's journals (super admins)" },
+          { href: "/admin/digest", label: "Monthly digest", note: "the monthly email that sends members the month's journals (super admins)" },
         ]} />
 
       <h2 className="mt-12 font-display text-2xl">Every entry</h2>

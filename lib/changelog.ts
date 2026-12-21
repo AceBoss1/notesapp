@@ -11,13 +11,31 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.277.0",
+    version: "v0.278.0",
     bump: "minor",
-    date: "2026-12-20",
+    date: "2026-12-21",
     changes: [
       { kind: "changed", text: "The roadmap is up to date: NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the Book a call link and the newest in Messages, each with what comes next." },
       { kind: "changed", text: "The home page and About show NotesCube, ClockIt-Na, NotesDrama, Translate with Nana, the Book a call link, lives for every member and the newest in Messages." },
       { kind: "changed", text: "The roadmap's Just shipped list comes straight from this changelog, so the newest releases show there the day they come out, and the page says when the rest was last reviewed." },
+    ],
+  },
+  {
+    version: "v0.277.0",
+    bump: "minor",
+    date: "2026-12-20",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: Original sounds. When you post a video for everyone with its own sound, the sound goes to NotesApp Sounds as \"Original sound · @you\", so other creators can use just the audio. If the same audio is already an Original sound, your video is linked to it and the creator who posted it first keeps the credit." },
+      { kind: "added", text: "Use this sound from any ClockIt-Na video's More menu, and Make a ClockIt with it on every sound's page. Remixing a video with an Original sound uses that sound." },
+      { kind: "added", text: "Every Original sound has a claim link: if you own the audio, or act for whoever does, you can ask for the credit or for it to be taken down. Our team looks at each claim and answers by email." },
+    ],
+  },
+  {
+    version: "v0.276.2",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "changed", text: "NotesCube: the extra CC button in the top corner of the player is gone, so that corner is free for the channel's own mark. Captions are on the CC button in the player's controls at the bottom, which lists English and every language Nana has translated the video into." },
     ],
   },
   {

@@ -20,6 +20,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (limited) return limited;
     const db = getAdminDb();
     const head = await soundHead(db, params.id, publicOnly);
+    // ?head=1: the song alone (a player or a tag for an Original sound not in the pickers' list, lib/sounds-client.ts).
+    if (req.nextUrl.searchParams.get("head") === "1") return NextResponse.json({ song: head.song }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
     const [media, momentGroups] = await Promise.all([
       MEDIA_LIVE ? mediaWithSong(db, viewer, params.id, publicOnly) : Promise.resolve([]),
       MOMENTS_LIVE ? momentsWithSong(db, viewer?.uid ?? null, params.id, momentDeps) : Promise.resolve([]),

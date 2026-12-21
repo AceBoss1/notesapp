@@ -48,7 +48,7 @@ export default function SongPicker({ value, onChange, dark }: { value: string; o
             <button type="button" role="radio" aria-checked={value === s.id} onClick={() => onChange(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.cover ? <img src={s.cover} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-field">♫</span>}
-              <span className="min-w-0 flex-1"><b className="block truncate font-ui">{s.title}</b><span className={`block truncate text-xs ${sub}`}>{s.artist} · NotesApp Sounds</span></span>
+              <span className="min-w-0 flex-1"><b className="block truncate font-ui">{s.title}</b><span className={`block truncate text-xs ${sub}`}>{s.artist} · {s.original ? "Original sound from ClockIt-Na" : "NotesApp Sounds"}</span></span>
             </button>
             <button type="button" onClick={() => preview(s.id)} aria-label={playing === s.id ? `Stop ${s.title}` : `Listen to ${s.title}`}
               className={`shrink-0 rounded-full px-3 py-1.5 font-ui text-xs font-bold ${playing === s.id ? "bg-crimson text-white" : dark ? "bg-white/15" : "bg-field"}`}>{playing === s.id ? "■ Stop" : "▶ Listen"}</button>
