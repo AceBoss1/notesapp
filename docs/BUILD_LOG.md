@@ -3867,3 +3867,23 @@ part, and a posted Stitch. Then: "all remix should have possibility of swapping 
 - Checked in Chromium with a fake camera and Stream's demo video: Stitch 7.2 s (theirs first), swapped Stitch 13.1 s (yours, then their
   5 s), Duet and picture in picture swapped. Tests: `clockit.test.ts` (`remixRects` swap, `stitchPart`, `remixLimit` stitch).
 
+
+## ClockIt-Na: photo ClockIts with a sound and transitions (v0.285.0, 21 Dec 2026)
+
+Adams: "creators can post one image patched with sound or multiple image patched with sound and transitions"; mockups 15 and 16 approved
+("approved all your mocks-build").
+
+- **Timing (`lib/photo-reel.ts`):** `reelCuts` (one photo shows 8 s; several show 1.5, 2.5 or 4 s each, shrunk to fit the plan's longest
+  video; up to 10). "To the beat": `findOnsets` finds the song's beats from its hook (energy jumps in 50 ms windows), `beatCuts` moves each
+  cut to the nearest beat within half a photo, keeping a second per photo. `reelFrame` gives the photo showing, its slow zoom (8%) and the
+  next one coming in over the last half second.
+- **Studio:** a third source, **Photos** (not in a remix). Pick, reorder (tap to move earlier), remove, add; the preview loops on the
+  studio canvas with the look and words, and the song plays. **Next** records it in real time from the canvas, with the song decoded
+  (`decodeAudioData`) and played from its hook into the recording, so the video has the song in it. If the song can't be fetched, the
+  video is silent and the song is played beside it like any other post.
+- **Posts:** `reel: { cuts, songIn }` (`cleanReel`; songIn only with a song). The feed and the Media viewer don't play the song again
+  when it's in the video; a photo ClockIt with its song in it can't change song (Edit hides the picker, the server refuses). The feed
+  shows a bar per photo (`slideAt`).
+- Checked in Chromium: three photos with Leave Am, Slide, rendered to a 7.4 s video with sound (rms 0.14). Tests: `photo-reel.test.ts`
+  and `media.emulator.ts`.
+

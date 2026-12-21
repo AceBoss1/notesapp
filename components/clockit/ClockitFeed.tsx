@@ -35,6 +35,7 @@ import { CaptionSheet } from "@/components/captions/CaptionSettings";
 import { useCaptionPrefs } from "@/lib/caption-prefs-client";
 import { captionLook } from "@/lib/caption-prefs";
 import { mediaApi } from "@/lib/media-client";
+import { slideAt } from "@/lib/photo-reel";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -380,7 +381,13 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   return (
     <>
       <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || capOpen || pile || editing || spip.on}
-        onEnded={videoEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions ? setHeard : undefined} />
+        onEnded={videoEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions || post.reel ? setHeard : undefined} />
+      {/* A photo ClockIt (lib/photo-reel.ts): a bar per photo at the top, filled up to the one showing. */}
+      {active && post.reel && post.reel.cuts.length > 2 && !clean && (
+        <div className="pointer-events-none absolute inset-x-16 top-[calc(env(safe-area-inset-top)+58px)] z-20 flex gap-1" aria-hidden data-reel-bars>
+          {post.reel.cuts.slice(1).map((_, i) => <span key={i} className={`h-[3px] flex-1 rounded-full ${i <= slideAt(heard, post.reel!.cuts) ? "bg-white" : "bg-white/35"}`} />)}
+        </div>
+      )}
       {/* Subtitles: the line being said, the word marked, kept clear of the rail on the right and the caption at the bottom. */}
       {active && subtitles && captions && <CaptionOverlay captions={captions} time={heard} look={captionLook(cap)} box={subtitleBox} />}
       {atEnd && active && post.fullLive && (
@@ -393,7 +400,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
         </div>
       )}
       {/* A song from NotesApp Sounds plays under the video's own sound while it's on screen (as on Media posts). */}
-      {active && post.songId && <SongPlayer songId={post.songId} under paused={paused || muted} />}
+      {active && post.songId && !post.reel?.songIn && <SongPlayer songId={post.songId} under={!post.reel} paused={paused || muted} />}
       {/* Tap anywhere on the video to pause or play. */}
       <button type="button" onClick={onTap} aria-label={paused ? "Play" : "Pause"} className="absolute inset-0 z-10 cursor-default">
         {paused && active && <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-3xl">▶</span>}

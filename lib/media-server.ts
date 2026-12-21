@@ -5,6 +5,7 @@ import { songLabel } from "./songs";
 import { countPlay, countUse, findSong } from "./sounds-server";
 import { originalFields, originalPostGone, originalSoundOf, startOriginalSound, stepOriginalSound } from "./original-sounds-server";
 import { originalEligible } from "./original-sounds";
+import { cleanReel } from "./photo-reel";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
 import {
@@ -170,6 +171,7 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
     ...(mine && p.download?.state === "failed" && p.download.why ? { videoDownloadWhy: p.download.why } : {}),
     ...(p.fullLive?.cubeVideoId ? { fullLive: { href: cubeWatchHref(p.fullLive.cubeVideoId) } } : {}),
     ...(p.kind === "video" && p.captions?.words?.length ? { captions: p.captions } : {}),
+    ...(p.kind === "video" && p.reel ? { reel: p.reel } : {}),
   };
 }
 
@@ -241,6 +243,7 @@ export async function startMediaVideo(db: Firestore, owner: Person, tier: Accoun
 export type CreateInput = {
   kind?: unknown; caption?: unknown; audience?: unknown; pictureKeys?: unknown; videoUploadId?: unknown; songId?: unknown; remixOf?: unknown;
   title?: unknown; remixKind?: unknown; // the short title, and the kind of remix (lib/media-rules.ts REMIX_KINDS; sound when left out)
+  reel?: unknown; // a photo ClockIt: { cuts, songIn } (lib/photo-reel.ts cleanReel)
   captions?: unknown; // a video's subtitles: { words: [{ w, s, e, u? }], style, place } (lib/moments-tidy.ts)
   // Original sounds (lib/original-sounds.ts): the print of the video's sound read on the device (lib/sound-print-client.ts), the keys
   // to look it up by, or silent when it has no sound.
@@ -329,7 +332,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     t.update(upRef, { used: true, postId: ref.id, expireAt: FieldValue.delete() });
     const marked = up.marked === true;
     const caps = said ? videoCaptions(said, Number(up.durationSec)) : null;
-    const d: MediaPostDoc = { ...base, kind: "video", video: { streamUid: String(up.streamUid), durationSec: Number(up.durationSec), bytes: Number(up.size), uploadId, marked }, status: "processing", marked, bytes: Number(up.size), ...(caps ? { captions: caps } : {}) };
+    const reel = cleanReel(input.reel, Number(up.durationSec));
+    const d: MediaPostDoc = { ...base, kind: "video", video: { streamUid: String(up.streamUid), durationSec: Number(up.durationSec), bytes: Number(up.size), uploadId, marked }, status: "processing", marked, bytes: Number(up.size), ...(caps ? { captions: caps } : {}), ...(reel ? { reel: { cuts: reel.cuts, songIn: reel.songIn && !!base.songId } } : {}) };
     // Its own sound goes to NotesApp Sounds as an Original sound once it's ready (lib/original-sounds-server.ts), when it may.
     if (originalEligible(d, user)) Object.assign(d, originalFields(input));
     t.set(ref, d);
@@ -525,6 +529,7 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
   // a NotesApp Sounds song added, changed or taken off (""). The video's own sound stays as it is, and so does its Original sound.
   let songMove: { from?: string; to?: string } | null = null;
   if (input.songId !== undefined && (input.songId ?? "") !== (p.songId ?? "")) {
+    if (p.reel?.songIn) throw new MediaError(400, "This photo ClockIt has its song in the video, so it can't be changed.");
     const song = input.songId === "" || input.songId === null ? undefined : await findSong(db, input.songId, deps);
     if (input.songId && !song) throw new MediaError(400, "That song isn't in NotesApp Sounds.");
     if (song && song.id === originalSoundOf(p)) throw new MediaError(400, "That's already this video's own sound.");

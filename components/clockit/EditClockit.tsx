@@ -31,9 +31,11 @@ export default function EditClockit({ post, onSaved, onClose }: { post: MediaPos
         <input id="ck-edit-title" value={title} maxLength={MEDIA_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} placeholder="A short title" className={field} />
         <label className="mt-3 block font-ui text-[11px] font-semibold text-white/60" htmlFor="ck-edit-caption">Description · {caption.length.toLocaleString("en-NG")} of {MEDIA_CAPTION_MAX.toLocaleString("en-NG")}</label>
         <textarea id="ck-edit-caption" rows={6} value={caption} maxLength={MEDIA_CAPTION_MAX} onChange={(e) => setCaption(e.target.value)} placeholder="Say more. #hashtags and @mentions work." className={field} />
+        {!post.reel?.songIn && (<>
         <p className="mt-3 font-ui text-[11px] font-semibold text-white/60">Sound</p>
         <SongPicker value={songId} onChange={setSongId} dark />
         <p className="mt-1 text-xs text-white/55">{songId ? "The song plays softly under your video's own sound." : "Add a NotesApp Sound, free to use on #NotesApp. Your video's own sound stays."}</p>
+        </>)}
         <label className="mt-3 block font-ui text-[11px] font-semibold text-white/60" htmlFor="ck-edit-who">Who can see it</label>
         <select id="ck-edit-who" value={audience} onChange={(e) => setAudience(e.target.value as MediaAudience)} className={field}>
           {MEDIA_AUDIENCES.map((a) => <option key={a} value={a}>{AUDIENCE_LABEL[a]}</option>)}

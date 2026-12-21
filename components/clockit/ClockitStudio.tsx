@@ -2,6 +2,8 @@
 
 import ClockitMark from "./ClockitMark";
 import { mayGiveSound, printOfVideo } from "@/lib/sound-print-client";
+import { PHOTO_REEL_MAX, PHOTO_SECONDS, PHOTO_SECONDS_DEFAULT, TRANSITIONS, TRANSITION_LABEL, beatCuts, findOnsets, reelCuts, reelFrame, type ReelFrame, type Transition } from "@/lib/photo-reel";
+import { useSong } from "@/lib/sounds-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
@@ -28,7 +30,7 @@ import {
 // NotesApp mark, plan limits, remix, likes, shares and gifts all work the same (docs/CLOCKIT.md).
 
 type Phase = "loading" | "signin" | "closed" | "capture" | "rendering" | "review" | "details" | "subtitles" | "posting" | "done";
-type Source = "camera" | "upload";
+type Source = "camera" | "upload" | "photos";
 type Remix = { id: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; hls?: string; durationSec?: number };
 // A remix's layout (Adams, 21 Dec 2026): the kind, where picture in picture sits, and the original's player when it is showing.
 // intro: a Stitch's part of theirs is playing (drawn full frame instead of yours); read live by the frame loop.
@@ -36,6 +38,9 @@ type Layout = { kind: RemixKind; corner: PipCorner; original: HTMLVideoElement |
 // What will be posted: a recording made here (from the canvas), or an uploaded file sent as it is.
 type Result = { file: File; url: string; durationSec: number; width: number; height: number };
 type Upload = { file: File; url: string; durationSec: number; width: number; height: number };
+// A photo ClockIt (lib/photo-reel.ts): the photos, and what to draw at one moment of the reel.
+type Photo = { url: string; img: HTMLImageElement };
+type ReelDraw = { photos: Photo[]; frame: ReelFrame; transition: Transition };
 
 const pickType = () => {
   if (typeof MediaRecorder === "undefined") return null;
@@ -44,7 +49,7 @@ const pickType = () => {
 
 // Draws one frame: the picture (filling the frame from the camera, fitted whole from an upload), the look, then the words.
 // A remix draws the original too: beside, above or in a corner of yours (lib/clockit.ts remixRects); the look is yours only.
-function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, o: { cover: boolean; mirror: boolean; look: string; words: string; place: TextPlace; style: TextStyleId }, layout?: Layout) {
+function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, o: { cover: boolean; mirror: boolean; look: string; words: string; place: TextPlace; style: TextStyleId }, layout?: Layout, reel?: ReelDraw | null) {
   const W = FRAME.width, H = FRAME.height;
   const rects = layout?.original ? remixRects(layout.kind, W, H, layout.corner, layout.swap) : { you: { x: 0, y: 0, w: W, h: H }, original: null };
   ctx.save();
@@ -53,7 +58,8 @@ function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, 
   const mine = (r: Rect, round?: number) => drawPicture(ctx, src, r, { cover: o.cover, mirror: o.mirror, filter: lookFilter(o.look), round });
   const theirs = (r: Rect, round?: number) => drawPicture(ctx, layout!.original, r, { cover: true, mirror: false, filter: "none", round });
   // A Stitch: their part fills the frame while it plays, yours the rest of the time.
-  if (layout?.kind === "stitch" && layout.intro?.current && layout.original) theirs(rects.you);
+  if (reel) drawReel(ctx, reel, lookFilter(o.look), W, H);
+  else if (layout?.kind === "stitch" && layout.intro?.current && layout.original) theirs(rects.you);
   else if (!rects.original || !layout?.original) mine(rects.you);
   else if (layout.kind === "pip") {
     // The one in the corner box goes on top, with a shadow and a white edge (theirs, or yours when swapped).
@@ -87,6 +93,28 @@ function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, 
     ctx.shadowBlur = 0;
   });
   ctx.restore();
+}
+
+// A photo ClockIt's moment: the photo showing (with its slow zoom), and the next one coming in by the transition.
+function drawReel(ctx: CanvasRenderingContext2D, r: ReelDraw, filter: string, W: number, H: number) {
+  const photo = (k: number, o: { zoom?: number; alpha?: number; dx?: number; sx?: number } = {}) => {
+    const img = r.photos[k]?.img; if (!img || !img.naturalWidth) return;
+    const z = o.zoom ?? 1, c = coverCrop(img.naturalWidth, img.naturalHeight, W, H);
+    ctx.save();
+    ctx.globalAlpha = o.alpha ?? 1; ctx.filter = filter;
+    ctx.translate(W / 2 + (o.dx ?? 0), H / 2); ctx.scale(z * (o.sx ?? 1), z);
+    ctx.drawImage(img, c.x, c.y, c.w, c.h, -W / 2, -H / 2, W, H);
+    ctx.restore();
+  };
+  const f = r.frame;
+  if (f.next < 0) { photo(f.i, { zoom: f.zoom }); return; }
+  const m = f.mix;
+  switch (r.transition) {
+    case "slide": photo(f.i, { zoom: f.zoom, dx: -m * W }); photo(f.next, { dx: (1 - m) * W }); break;
+    case "zoom": photo(f.i, { zoom: f.zoom }); photo(f.next, { zoom: 1.3 - 0.3 * m, alpha: m }); break;
+    case "flip": if (m < 0.5) photo(f.i, { zoom: f.zoom, sx: Math.max(0.01, 1 - 2 * m) }); else photo(f.next, { sx: Math.max(0.01, 2 * m - 1) }); break;
+    default: photo(f.i, { zoom: f.zoom }); photo(f.next, { alpha: m }); // fade, and to the beat
+  }
 }
 
 // One picture into its box: filling it (cut to shape) from a camera or the original, fitted whole from an upload.
@@ -332,7 +360,7 @@ export default function ClockitStudio() {
     const tick = () => {
       const c = canvas.current?.getContext("2d");
       if (c) {
-        drawFrame(c, opts.current.source === "camera" ? cam.current : fileVid.current, opts.current, layout.current);
+        drawFrame(c, opts.current.source === "camera" ? cam.current : fileVid.current, opts.current, layout.current, reelNow());
         // The first frame with the original on it: if the canvas can't be read any more, it can't be recorded either.
         if (layout.current?.original && layout.current.original.readyState >= 2 && !checked.current) {
           checked.current = true;
@@ -442,6 +470,109 @@ export default function ClockitStudio() {
     v.muted = true; v.loop = true; void v.play().catch(() => {});
   }, [upload, phase]);
 
+  // ── Photos (approved mockups 15 and 16) ──────────────────────────────────────────────────────────────────────────────────────
+  // One photo or up to PHOTO_REEL_MAX, each for a few seconds with a slow zoom and a transition, over the chosen NotesApp sound. The
+  // preview plays round and round; Next records it (in real time) as an ordinary video with the song in it.
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [each, setEach] = useState<number>(PHOTO_SECONDS_DEFAULT);
+  const [transition, setTransition] = useState<Transition>("fade");
+  const [onsets, setOnsets] = useState<number[]>([]);
+  const [reelInfo, setReelInfo] = useState<{ cuts: number[]; songIn: boolean } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const song = useSong(songId || undefined);
+  const songBuf = useRef<{ id: string; buf: AudioBuffer } | null>(null);
+  const baseCuts = reelCuts(photos.length, each, Math.max(MIN_SECONDS, planLimit || 60));
+  const cuts = transition === "beat" && photos.length > 1 ? beatCuts(baseCuts, onsets) : baseCuts;
+  const reelRef = useRef({ photos, cuts, transition, start: 0, at: -1 });
+  reelRef.current = { ...reelRef.current, photos, cuts, transition };
+  // What the frame loop draws for photos: the preview's own clock, or the render's time (at >= 0).
+  function reelNow(): ReelDraw | null {
+    const r = reelRef.current;
+    if (opts.current.source !== "photos" || !r.photos.length) return null;
+    const total = r.cuts[r.cuts.length - 1];
+    const t = r.at >= 0 ? r.at : ((performance.now() - r.start) / 1000) % total;
+    return { photos: r.photos, frame: reelFrame(t, r.cuts), transition: r.transition };
+  }
+  const choosePhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const room = PHOTO_REEL_MAX - photos.length;
+    const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, room);
+    if (!list.length) { setNote({ ok: false, text: room ? "Choose photos (JPEG, PNG or WebP)." : `Up to ${PHOTO_REEL_MAX} photos.` }); return; }
+    const loaded = await Promise.all(list.map((f) => new Promise<Photo | null>((resolve) => {
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => resolve({ url, img }); img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    })));
+    const ok = loaded.filter((x): x is Photo => !!x);
+    setPhotos((cur) => [...cur, ...ok]); reelRef.current.start = performance.now();
+    setNote(files.length > room ? { ok: false, text: `Up to ${PHOTO_REEL_MAX} photos: the first ${room} were added.` } : null);
+  };
+  const movePhoto = (i: number) => setPhotos((cur) => { if (i <= 0) return cur; const n = [...cur]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; });
+  const dropPhoto = (i: number) => setPhotos((cur) => { URL.revokeObjectURL(cur[i].url); return cur.filter((_, k) => k !== i); });
+  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The song itself, for its beats and for putting it into the video. A song that can't be fetched here still goes on the post, played
+  // beside the video as on any other.
+  const songBuffer = async (): Promise<AudioBuffer | null> => {
+    if (!song) return null;
+    if (songBuf.current?.id === song.id) return songBuf.current.buf;
+    try {
+      const data = await (await fetch(song.src)).arrayBuffer();
+      const buf = await audioMix().ctx.decodeAudioData(data);
+      songBuf.current = { id: song.id, buf };
+      return buf;
+    } catch { return null; }
+  };
+  useEffect(() => {
+    if (transition !== "beat" || !song || source !== "photos") { setOnsets([]); return; }
+    let on = true;
+    void songBuffer().then((buf) => {
+      if (!on || !buf) return;
+      const from = Math.floor(song.hook * buf.sampleRate), len = Math.floor(Math.min(buf.duration - song.hook, 70) * buf.sampleRate);
+      setOnsets(findOnsets(buf.getChannelData(0).subarray(from, from + Math.max(0, len)), buf.sampleRate));
+    });
+    return () => { on = false; };
+  }, [transition, song?.id, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takePhotos = async () => {
+    if (!photos.length) return;
+    const total = cuts[cuts.length - 1];
+    try {
+      const buf = await songBuffer();
+      const m = audioMix();
+      let node: AudioBufferSourceNode | null = null;
+      const tracks: MediaStreamTrack[] = [];
+      if (buf && song) {
+        m.nodes.forEach((n) => { try { n.disconnect(m.dest); } catch { /* wasn't connected */ } });
+        node = m.ctx.createBufferSource(); node.buffer = buf;
+        const gain = m.ctx.createGain(); gain.gain.value = 0.9;
+        node.connect(gain); gain.connect(m.dest); gain.connect(m.ctx.destination);
+        await m.ctx.resume();
+        tracks.push(...m.dest.stream.getAudioTracks());
+      }
+      const r = makeRecorder(tracks);
+      setPhase("rendering"); setRenderAt(0);
+      reelRef.current.at = 0;
+      const t0 = performance.now();
+      r.start(1000);
+      node?.start(0, Math.min(song?.hook ?? 0, Math.max(0, (buf?.duration ?? 0) - total)));
+      await new Promise<void>((resolve) => {
+        const t = setInterval(() => {
+          const at = (performance.now() - t0) / 1000;
+          reelRef.current.at = Math.min(at, total);
+          setRenderAt(Math.min(1, at / total));
+          if (at >= total) { clearInterval(t); resolve(); }
+        }, 30);
+      });
+      try { node?.stop(); } catch { /* already stopped */ }
+      reelRef.current.at = -1;
+      setReelInfo({ cuts, songIn: !!node });
+      await finishRecorder(r, total);
+    } catch (e) {
+      reelRef.current.at = -1;
+      setPhase("capture");
+      setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't make the photo ClockIt." });
+    }
+  };
+
   const takeUpload = async () => {
     if (!upload) return;
     // Nothing to draw in: the file goes up as it is (best quality, and no waiting).
@@ -498,7 +629,7 @@ export default function ClockitStudio() {
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {
-        body: { kind: "video", videoUploadId: up.uploadId, caption, ...(title.trim() ? { title } : {}), audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id, remixKind: showsOriginal ? kind : "sound" } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
+        body: { kind: "video", videoUploadId: up.uploadId, caption, ...(title.trim() ? { title } : {}), audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id, remixKind: showsOriginal ? kind : "sound" } : {}), ...(reelInfo && source === "photos" ? { reel: reelInfo } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
         signedIn: true,
       });
       setPosted(r.post); setPhase("done");
@@ -512,7 +643,7 @@ export default function ClockitStudio() {
   const another = () => {
     if (result && result.url !== upload?.url) URL.revokeObjectURL(result.url);
     if (upload) URL.revokeObjectURL(upload.url);
-    setResult(null); setUpload(null); setClips([]); setCaption(""); setRemix(null); setWords(""); setLook("none"); setPosted(null); setNote(null);
+    setResult(null); setUpload(null); setClips([]); setReelInfo(null); setCaption(""); setRemix(null); setWords(""); setLook("none"); setPosted(null); setNote(null);
     setS((cur) => (cur ? { ...cur, quota: { ...cur.quota, videos: { ...cur.quota.videos, used: cur.quota.videos.used + 1 } } } : cur));
     const q = s?.quota;
     if (q && q.videos.used + 1 >= q.videos.limit) { setClosedWhy("week"); setPhase("closed"); } else setPhase("capture");
@@ -595,7 +726,7 @@ export default function ClockitStudio() {
       <>
         <video src={result.url} controls autoPlay loop playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
         <div className="absolute inset-x-0 top-0">{top("Your ClockIt", startOver)}</div>
-        {songId && <SongPlayer songId={songId} under />}
+        {songId && !reelInfo?.songIn && <SongPlayer songId={songId} under />}
         <div className="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-t from-black/90 to-transparent p-4 pb-[max(env(safe-area-inset-bottom),16px)]">
           <button type="button" onClick={startOver} className="flex-1 rounded-full bg-white/15 py-3 font-ui font-bold">Start over</button>
           <button type="button" onClick={() => setPhase("details")} className="flex-1 rounded-full bg-crimson py-3 font-ui font-bold">Next</button>
@@ -630,8 +761,10 @@ export default function ClockitStudio() {
             </div>
           )}
           <p className="mt-4 font-ui text-[12.5px] font-bold">Sound</p>
+          {reelInfo?.songIn ? <p className="mt-1 rounded-2xl bg-white/10 px-3 py-2.5 text-sm">♫ {song ? `${song.title} · ${song.artist}` : "Your song"} is in your photo ClockIt.</p> : (<>
           <SongPicker value={songId} onChange={setSongId} dark />
           <p className="mt-1 text-xs text-white/60">{songId ? "The song plays softly under your video's own sound." : "Add a NotesApp Sound, free to use on #NotesApp."}</p>
+          </>)}
 
           <SubtitlesBlock subs={subs} onCheck={() => setPhase("subtitles")} />
 
@@ -675,7 +808,7 @@ export default function ClockitStudio() {
       <video ref={cam} muted playsInline className="hidden" />
       <video ref={fileVid} playsInline className="hidden" />
       <canvas ref={canvas} width={FRAME.width} height={FRAME.height} className="absolute inset-0 h-full w-full object-contain" aria-label="Camera preview" />
-      {songId && <SongPlayer songId={songId} paused={!recording} under />}
+      {songId && <SongPlayer songId={songId} paused={!recording && !(source === "photos" && photos.length > 0 && !rendering)} under={source !== "photos"} />}
 
       <div className="absolute inset-x-0 top-0">
         {top(remix ? `Remix @${remix.username}` : `Make a ClockIt`)}
@@ -693,8 +826,8 @@ export default function ClockitStudio() {
         )}
         {!haveClips && !rendering && (
           <div className="mt-3 flex justify-center gap-1">
-            {(["camera", "upload"] as Source[]).map((m) => (
-              <button key={m} type="button" onClick={() => { setSource(m); setNote(null); }} className={chip(source === m)}>{m === "camera" ? "Record" : "Upload"}</button>
+            {((remix ? ["camera", "upload"] : ["camera", "upload", "photos"]) as Source[]).map((m) => (
+              <button key={m} type="button" onClick={() => { setSource(m); setNote(null); reelRef.current.start = performance.now(); }} className={chip(source === m)}>{m === "camera" ? "Record" : m === "upload" ? "Upload" : "Photos"}</button>
             ))}
             {/* LIVE (v0.255.0): Notes Live's Go live setup, for whoever may go live. */}
             <ClockitGoLiveChip className={chip(false)} />
@@ -722,6 +855,44 @@ export default function ClockitStudio() {
       )}
       {countdown > 0 && <p className="absolute inset-0 grid place-items-center font-ui text-8xl font-extrabold drop-shadow-lg" aria-live="assertive">{countdown}</p>}
       {camError && source === "camera" && <p className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/70 p-4 text-center text-sm">{camError}</p>}
+      {source === "photos" && !rendering && (
+        <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => { void choosePhotos(e.target.files); e.target.value = ""; }} />
+      )}
+      {source === "photos" && !photos.length && !rendering && (
+        <div className="absolute inset-0 grid place-items-center p-6 text-center">
+          <div>
+            <button type="button" onClick={() => photoInput.current?.click()} className="rounded-full bg-crimson px-6 py-3 font-ui font-bold">Choose photos</button>
+            <p className="mt-2 text-xs text-white/65">One photo or up to {PHOTO_REEL_MAX}, with a sound (♫ Sound on the right) and a transition between them.</p>
+          </div>
+        </div>
+      )}
+      {source === "photos" && photos.length > 0 && !rendering && !sheet && (
+        <div className="absolute inset-x-0 bottom-[7.5rem] mx-3 rounded-3xl bg-black/70 p-3 backdrop-blur" data-photo-reel>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {photos.map((ph, i) => (
+              <div key={ph.url} className="relative shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <button type="button" onClick={() => movePhoto(i)} title={i ? "Move earlier" : undefined} aria-label={`Photo ${i + 1}${i ? ": move earlier" : ""}`}><img src={ph.url} alt="" className="h-14 w-10 rounded-lg object-cover" /></button>
+                <button type="button" onClick={() => dropPhoto(i)} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-black text-[10px]">✕</button>
+              </div>
+            ))}
+            {photos.length < PHOTO_REEL_MAX && <button type="button" onClick={() => photoInput.current?.click()} aria-label="Add photos" className="grid h-14 w-10 shrink-0 place-items-center rounded-lg border border-dashed border-white/40 text-lg">+</button>}
+          </div>
+          {photos.length > 1 && (<>
+            <p className="mt-2 font-ui text-[11px] font-bold text-white/75">Transition</p>
+            <div className="mt-1 flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Transition">
+              {TRANSITIONS.map((t) => <button key={t} type="button" role="radio" aria-checked={transition === t} disabled={t === "beat" && !songId} onClick={() => setTransition(t)} className={`${chip(transition === t)} disabled:opacity-40`}>{TRANSITION_LABEL[t]}</button>)}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5" role="radiogroup" aria-label="Each photo shows for">
+              <span className="font-ui text-[11px] font-bold text-white/75">Each</span>
+              {PHOTO_SECONDS.map((sec) => <button key={sec} type="button" role="radio" aria-checked={each === sec} onClick={() => setEach(sec)} className={chip(each === sec)}>{sec}s</button>)}
+              <span className="ml-auto text-[11px] text-white/65">{photos.length} photos · {Math.round(cuts[cuts.length - 1])}s</span>
+            </div>
+          </>)}
+          {!songId && <p className="mt-2 text-[11px] text-white/65">Tap ♫ Sound to add a song.</p>}
+          <p className="mt-1 text-[11px] text-white/50">Tap a photo to move it earlier.</p>
+        </div>
+      )}
       {source === "upload" && !upload && !rendering && (
         <div className="absolute inset-0 grid place-items-center p-6 text-center">
           <div>
@@ -733,8 +904,8 @@ export default function ClockitStudio() {
       )}
       {rendering && (
         <div className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/75 p-4 text-center text-sm" role="status">
-          <p className="font-ui font-bold">Adding your look and words… {Math.round(renderAt * 100)}%</p>
-          <p className="mt-1 text-xs text-white/65">This plays your video through once, so keep this screen open.</p>
+          <p className="font-ui font-bold">{source === "photos" ? "Making your photo ClockIt…" : "Adding your look and words…"} {Math.round(renderAt * 100)}%</p>
+          <p className="mt-1 text-xs text-white/65">{source === "photos" ? "It plays through once as it's made, so keep this screen open." : "This plays your video through once, so keep this screen open."}</p>
         </div>
       )}
 
@@ -797,6 +968,13 @@ export default function ClockitStudio() {
               </button>
               <button type="button" onClick={() => void next()} disabled={total < MIN_SECONDS || countdown > 0} className="w-16 rounded-full bg-crimson py-2 font-ui text-sm font-bold disabled:opacity-0">Next</button>
             </>
+          ) : source === "photos" ? (
+            photos.length ? (
+              <div className="flex w-full gap-2">
+                <button type="button" onClick={() => { photos.forEach((p) => URL.revokeObjectURL(p.url)); setPhotos([]); }} className="flex-1 rounded-full bg-white/15 py-3 font-ui font-bold">Start over</button>
+                <button type="button" onClick={() => void takePhotos()} className="flex-1 rounded-full bg-crimson py-3 font-ui font-bold">Next</button>
+              </div>
+            ) : null
           ) : upload ? (
             <div className="flex w-full gap-2">
               <button type="button" onClick={() => { URL.revokeObjectURL(upload.url); setUpload(null); }} className="flex-1 rounded-full bg-white/15 py-3 font-ui font-bold">Choose another</button>

@@ -87,7 +87,7 @@ export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot, pic
     <>
         <div className="relative flex-1">
           {/* A NotesApp Sounds song on the post: plays while it's open (softly under a video's own sound). */}
-          {post?.songId && post.status === "ready" && <SongPlayer songId={post.songId} under={!!video} />}
+          {post?.songId && post.status === "ready" && !post.reel?.songIn && <SongPlayer songId={post.songId} under={!!video} />}
           {video ? (
             post?.status === "ready" ? (videoSlot ??
               <iframe src={`${video.player}?autoplay=true&loop=true`} title="Video" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />

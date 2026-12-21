@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.285.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Photo ClockIts: post one photo or up to 10 with a NotesApp sound. Pick a transition (Fade, Slide, Zoom, Flip or To the beat) and how long each photo shows; each one zooms in slowly. It's made into a video with the song in it." },
+      { kind: "added", text: "A photo ClockIt shows a bar per photo at the top while it plays." },
+    ],
+  },
+  {
     version: "v0.284.0",
     bump: "minor",
     date: "2026-12-21",
