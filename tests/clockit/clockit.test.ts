@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, stitchPart, STITCH_MAX_SECONDS, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -187,6 +187,24 @@ assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), 
   // The middle of a picture, cut to the box's shape.
   assert.deepEqual(coverCrop(720, 1280, 360, 1280), { x: 180, y: 0, w: 360, h: 1280 }, "a tall video in a half: its middle strip");
   assert.deepEqual(coverCrop(1280, 720, 720, 640), { x: 235, y: 0, w: 810, h: 720 }, "a wide camera in the bottom half");
+}
+
+{
+  // Swap: you take their place
+  const side = remixRects("side", 720, 1280, "top-right", true);
+  assert.deepEqual(side.you, { x: 0, y: 0, w: 360, h: 1280 }, "swapped duet: you on the left");
+  assert.deepEqual(side.original, { x: 360, y: 0, w: 360, h: 1280 });
+  const pip = remixRects("pip", 720, 1280, "top-left", true);
+  assert.equal(pip.original!.w, 720, "swapped pip: theirs fills the frame"); assert.equal(pip.you.w, 240, "and you sit in the corner");
+  assert.deepEqual(remixRects("sound", 720, 1280, "top-left", true), remixRects("sound", 720, 1280), "nothing to swap with sound only");
+  // Stitch: up to 5 seconds of theirs, inside the original
+  assert.equal(STITCH_MAX_SECONDS, 5);
+  assert.deepEqual(stitchPart(8, 5, 24), { from: 8, to: 13 });
+  assert.deepEqual(stitchPart(22, 5, 24), { from: 19, to: 24 }, "near the end: moved back so it fits");
+  assert.deepEqual(stitchPart(0, 9, 24), { from: 0, to: 5 }, "never over 5 seconds");
+  assert.deepEqual(stitchPart(0, 5, 3), { from: 0, to: 3 }, "a 3-second original: all of it");
+  assert.deepEqual(stitchPart(-2, 0.2, 24), { from: 0, to: 1 }, "at least a second, from the start");
+  assert.equal(remixLimit(60, "stitch", 10), 60, "a Stitch keeps the plan's limit");
 }
 
 console.log("ALL OK");
