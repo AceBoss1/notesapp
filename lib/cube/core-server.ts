@@ -104,13 +104,15 @@ export const videoTerms = (v: Pick<CubeVideoDoc, "title" | "tags">, ch: { name: 
   searchTerms({ title: v.title, tags: v.tags, channelName: ch.name, channelUsername: ch.username });
 
 export type ChannelBits = CubeVideoView["channel"];
-export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">): ChannelBits => ({
+export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers" | "brandName" | "brandLogo">): ChannelBits => ({
   uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.verified ? { verified: true } : {}), subscribers: c.subscribers ?? 0,
+  ...(c.brandName ? { brandName: c.brandName } : {}), ...(c.brandLogo ? { brandLogo: c.brandLogo } : {}),
 });
 export function toChannel(c: CubeChannelStored): CubeChannel {
   return {
     uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.banner ? { banner: c.banner } : {}), ...(c.bannerStyle && c.bannerStyle !== "wire" ? { bannerStyle: c.bannerStyle } : {}), ...(c.about ? { about: c.about } : {}),
     ...(c.links?.length ? { links: c.links } : {}), subscribers: c.subscribers ?? 0, videos: c.videos ?? 0, ...(c.verified ? { verified: true } : {}), createdAt: c.createdAt,
+    ...(c.brandName ? { brandName: c.brandName } : {}), ...(c.brandLogo ? { brandLogo: c.brandLogo } : {}),
   };
 }
 

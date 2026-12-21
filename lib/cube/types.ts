@@ -68,6 +68,8 @@ export const CUBE_BANNER_STYLES = ["wire", "day", "night"] as const;
 export type CubeBannerStyle = (typeof CUBE_BANNER_STYLES)[number];
 export const isBannerStyle = (v: unknown): v is CubeBannerStyle => typeof v === "string" && (CUBE_BANNER_STYLES as readonly string[]).includes(v);
 
+export const CUBE_BRAND_NAME_MAX = 24;
+
 export type CubeChannel = {
   uid: string; // the #NotesApp account (member or organisation)
   username: string;
@@ -76,6 +78,10 @@ export type CubeChannel = {
   avatar: string;
   banner?: string; // a picture URL (R2), optional; when set it wins over bannerStyle
   bannerStyle?: CubeBannerStyle; // the cover when there's no picture: the wire pattern (default) or a #NotesApp profile cover
+  // Channel branding on its videos (owner, 21 Dec 2026): a channel name of its own like "AceTV" (else the account's name) and its own
+  // logo (a transparent PNG is best), drawn top right of every video; the name sits faint and diagonal across the middle.
+  brandName?: string;
+  brandLogo?: string; // a picture URL (R2)
   about?: string;
   links?: { label: string; url: string }[];
   subscribers: number;
@@ -158,10 +164,13 @@ export const CUBE_TOP_GIFTERS = 3;
 
 /** What the pages get for a video card or the watch page: the doc plus its channel's public bits. */
 export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
-  channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">;
+  channel: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers" | "brandName" | "brandLogo">;
   // A video: Stream's player and poster (lib/media-rules streamPlayer/streamPoster). Audio: the file and its cover (no iframe).
   playback?: { iframe?: string; audio?: string; poster: string };
   topGifters?: CubeGifter[]; // the watch page only
+  // The watch page only: the subtitle languages this video has in its player (Stream's English track, then each one Translate with
+  // Nana made, lib/cube/translate-server.ts), for the player's subtitle list.
+  captionLangs?: string[];
 };
 
 export type CubeComment = {
@@ -214,7 +223,7 @@ export type CubeMyState = { subscribed: boolean; bell: boolean; like: 1 | -1 | 0
 //   POST /api/cube/studio/videos/[id]/publish { startsAt? }                  → { video }   checks Stream says ready, runs content checks;
 //                                             with startsAt it is a premiere (a cover is needed; public or unlisted)
 //   DELETE /api/cube/studio/videos/[id]                                      → { removed: true }
-//   POST /api/cube/studio/channel             { about?, banner?, bannerStyle?, links? } → { channel }   banner "" clears the picture
+//   POST /api/cube/studio/channel             { about?, banner?, bannerStyle?, links?, brandName?, brandLogo? } → { channel }   banner "" clears the picture
 //   Gifts and fans reuse the site's routes (no NotesCube copies):
 //   GET  /api/gifts/can?uid=…                 (Bearer optional)              → { ok, reason?, message? }   may this viewer gift them
 //   POST /api/paystack/initialize             me  { kind: "gift", username, amountNaira, giftId?, quantity?, message?, anonymous?,

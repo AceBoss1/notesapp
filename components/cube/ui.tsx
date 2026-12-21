@@ -21,7 +21,10 @@ export function CubeWordmark({ size = 28, className = "" }: { size?: number; cla
   const w = Math.round((size * 882) / 160);
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`} style={{ width: w, height: size }} />
+    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`}
+      // A small shadow behind the lettering (owner, 21 Dec 2026: "a small shadow behind the NotesCube word beside the top-left logo"); the PNG is
+      // transparent, so drop-shadow follows the letters rather than drawing a box.
+      style={{ width: w, height: size, filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.25))" }} />
   );
 }
 

@@ -108,13 +108,19 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
         </div>
         <div className="px-3 sm:px-0">
           <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]" lang={tr ? tr.lang : undefined}>{tr?.title || video.title}</h1>
-          {!scheduled && <CubeTranslate video={video} signedIn={!!user} tr={tr} onDone={(t) => { if (control && (t?.captions === "track" || tr?.captions === "track")) setTrAt(Math.floor(control.time())); setTr(t); }} />}
           {video.visibility !== "public" && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-[#c9a3ad]"><CubeIcon name={video.visibility === "private" ? "lock" : "link"} size={14} /> {video.visibility === "private" ? "Private: only you can see this" : "Unlisted: anyone with the link can watch"}</p>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+          {/* Two lines (owner, 21 Dec 2026): Translate with Nana, likes and Gift on the first; the channel, Subscribe, Share and Save on the
+              second. */}
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 [&_[data-cube-translate]]:mt-0">
+            {!scheduled && <CubeTranslate video={video} signedIn={!!user} tr={tr} onDone={(t) => { if (control && (t?.captions === "track" || tr?.captions === "track")) setTrAt(Math.floor(control.time())); setTr(t); }} />}
+            <Actions part="react" video={video} me={me} signedIn={!!user} onLikes={(likes, like) => setData((d) => d && { ...d, video: { ...d.video, likes }, me: { ...(d.me ?? defaultMe()), like } })} onSaved={(watchLater) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), watchLater } })}
+              onGift={(q) => setData((d) => d && { ...d, video: { ...d.video, gifts: (d.video.gifts ?? 0) + q } })} />
+          </div>
+          <div className="mt-3 flex items-center gap-x-2 gap-y-3 sm:flex-wrap sm:gap-x-4">
             <ChannelBlock video={video} me={me} signedIn={!!user} mine={mine} onChange={(m) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), ...m.me }, video: { ...d.video, channel: { ...d.video.channel, subscribers: m.subscribers ?? d.video.channel.subscribers } } })} />
-            <Actions video={video} me={me} signedIn={!!user} onLikes={(likes, like) => setData((d) => d && { ...d, video: { ...d.video, likes }, me: { ...(d.me ?? defaultMe()), like } })} onSaved={(watchLater) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), watchLater } })}
+            <Actions part="keep" video={video} me={me} signedIn={!!user} onLikes={(likes, like) => setData((d) => d && { ...d, video: { ...d.video, likes }, me: { ...(d.me ?? defaultMe()), like } })} onSaved={(watchLater) => setData((d) => d && { ...d, me: { ...(d.me ?? defaultMe()), watchLater } })}
               onGift={(q) => setData((d) => d && { ...d, video: { ...d.video, gifts: (d.video.gifts ?? 0) + q } })} />
           </div>
           <VideoGifts video={video} />
@@ -160,10 +166,14 @@ function ChannelBlock({ video, me, signedIn, mine, onChange }: {
     }
   }
   return (
-    <div className="flex min-w-0 basis-full flex-wrap items-center gap-3 sm:basis-auto sm:flex-nowrap">
-      <Link href={cubeHref.channel(c.username)} className="cube-focus shrink-0 rounded-full"><Avatar src={c.avatar} alt="" size={42} className="!border-[#2a2a2a]" /></Link>
+    <div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
+      <Link href={cubeHref.channel(c.username)} className="cube-focus shrink-0 rounded-full">
+        {/* a channel's own icon is shown whole (contain), the account's picture as a round photo */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {c.brandLogo ? <img src={c.brandLogo} alt="" className="h-[42px] w-[42px] rounded-xl bg-[#1a1a1a] object-contain p-0.5 ring-1 ring-[#2a2a2a]" /> : <Avatar src={c.avatar} alt="" size={42} className="!border-[#2a2a2a]" />}
+      </Link>
       <div className="min-w-0 flex-1 sm:flex-none">
-        <Link href={cubeHref.channel(c.username)} className="cube-focus block truncate rounded text-[15px] font-semibold text-white hover:text-[#f0d79a]">{c.name}<ChannelTick verified={c.verified} /></Link>
+        <Link href={cubeHref.channel(c.username)} className="cube-focus block truncate rounded text-[15px] font-semibold text-white hover:text-[#f0d79a]">{c.brandName || c.name}<ChannelTick verified={c.verified} /></Link>
         <p className="truncate text-[12px] text-[#a3a3a3]">{formatSubscribers(c.subscribers)}</p>
       </div>
       {mine ? (
@@ -176,14 +186,15 @@ function ChannelBlock({ video, me, signedIn, mine, onChange }: {
           </button>
         </div>
       ) : (
-        <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white ml-1">Subscribe</button>
+        <button type="button" disabled={busy} onClick={() => subscribe(true)} className="cube-btn cube-btn-white ml-1"><CubeIcon name="bell" size={18} />Subscribe</button>
       )}
       {err && <p role="alert" className="basis-full text-[12px] text-[#e7a3b3]">{err}</p>}
     </div>
   );
 }
 
-function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
+function Actions({ part, video, me, signedIn, onLikes, onSaved, onGift }: {
+  part: "react" | "keep"; // react: likes and Gift (beside Translate); keep: Share and Save (beside the channel)
   video: CubeVideoView; me?: CubeMyState; signedIn: boolean;
   onLikes: (likes: number, like: 1 | -1 | 0) => void; onSaved: (saved: boolean) => void; onGift: (quantity: number) => void;
 }) {
@@ -235,6 +246,7 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   return (
     <div className="relative flex min-w-0 max-w-full items-center gap-2 sm:ml-auto">
       <div className="cube-scroll-x flex min-w-0 items-center gap-2">
+        {part === "react" && <>
         <div className="flex shrink-0 overflow-hidden rounded-full bg-[#222]">
           <button type="button" disabled={busy} onClick={() => rate(1)} aria-pressed={like === 1} aria-label={`I like this (${video.likes} ${video.likes === 1 ? "like" : "likes"})`} className="cube-focus flex items-center gap-2 py-2 pl-4 pr-3 text-[14px] font-semibold text-white hover:bg-[#2e2e2e]">
             <CubeIcon name="like" size={20} filled={like === 1} className={like === 1 ? "text-[#d4a64a]" : ""} /> {compactCount(video.likes)}
@@ -246,12 +258,15 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
         </div>
         <CubeGiftButton to={{ uid: video.channel.uid, username: video.channel.username, name: video.channel.name }} context="cube" cubeVideoId={video.id} forTitle={video.title}
           label={video.gifts ? `Gift · ${compactCount(video.gifts)}` : "Gift"} onSent={(g) => { onGift(g.quantity); setMsg("Gift sent. Thank you!"); }} />
-        <button type="button" onClick={share} className="cube-btn cube-btn-ghost shrink-0"><CubeIcon name="share" size={20} /> Share</button>
+        </>}
+        {part === "keep" && <>
+        <button type="button" onClick={share} aria-label="Share" className="cube-btn cube-btn-ghost shrink-0 max-sm:!px-2.5"><CubeIcon name="share" size={20} /><span className="max-sm:hidden"> Share</span></button>
         {sharing && <ShareMenu shareRef={video.visibility === "public" && !video.ageRestricted ? { kind: "cube", id: video.id } : null} url={`${location.origin}${cubeHref.watch(video.id)}`} title={video.title} onShared={shared} onClose={() => setSharing(false)} />}
-        <button type="button" onClick={save} aria-haspopup="dialog" aria-expanded={saving} className="cube-btn cube-btn-ghost shrink-0">
-          <CubeIcon name={me?.watchLater ? "check" : "playlist"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /> {me?.watchLater ? "Saved" : "Save"}
+        <button type="button" onClick={save} aria-haspopup="dialog" aria-expanded={saving} aria-label={me?.watchLater ? "Saved" : "Save"} className="cube-btn cube-btn-ghost shrink-0 max-sm:!px-2.5">
+          <CubeIcon name={me?.watchLater ? "check" : "playlist"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /><span className="max-sm:hidden"> {me?.watchLater ? "Saved" : "Save"}</span>
         </button>
         {saving && <SaveDialog videoId={video.id} watchLater={!!me?.watchLater} onWatchLater={setWatchLater} onMessage={setMsg} onClose={() => setSaving(false)} />}
+        </>}
       </div>
       <p role="status" aria-live="polite" className={`pointer-events-none absolute right-0 top-full z-10 mt-2 whitespace-nowrap rounded-lg bg-[#f1f1f1] px-3 py-1.5 text-[13px] font-medium text-[#0b0b0b] shadow-lg transition-opacity ${msg ? "opacity-100" : "opacity-0"}`}>{msg}</p>
     </div>

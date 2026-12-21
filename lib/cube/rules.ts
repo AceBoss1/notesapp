@@ -1,7 +1,7 @@
 // NotesCube's pure rules (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts yet)"): what a video's
 // details may be, who sees a video, how the feeds rank, how search scores, who may comment, and which views count. No Firestore, no
 // Stream: lib/cube/*-server.ts does the reading and writing and asks these. Tested by tests/cube/cube.test.ts (npm run test:cube).
-import {
+import { CUBE_BRAND_NAME_MAX,
   CUBE_AHEAD_MAX_DAYS, CUBE_AHEAD_MIN_MS, CUBE_CATEGORIES, CUBE_COMMENT_MAX, CUBE_DESCRIPTION_MAX, CUBE_LIVE_MISSED_MS, CUBE_MAX_SECONDS, CUBE_TAGS_MAX, CUBE_TITLE_MAX,
   type CubeCategory, type CubeLiveState, type CubeVideoDoc, type CubeVisibility,
 } from "./types";
@@ -121,6 +121,14 @@ export function cleanPicture(v: unknown, base: string, what: string): string {
   if (!s) return "";
   const b = base.replace(/\/$/, "");
   if (!b || !s.startsWith(`${b}/`) || s.includes("..") || s.length > 500 || /[\s"'<>]/.test(s)) throw new CubeError(400, `Upload the ${what} here first, then choose it.`);
+  return s;
+}
+// A channel's own name on its videos ("AceTV"): one line, letters, numbers and simple marks, up to CUBE_BRAND_NAME_MAX; "" clears it.
+export function cleanBrandName(v: unknown): string {
+  const s = strip(String(v ?? "").replace(/\s+/g, " "), false).trim();
+  if (!s) return "";
+  if (s.length < 2 || s.length > CUBE_BRAND_NAME_MAX) throw new CubeError(400, `A channel name is 2 to ${CUBE_BRAND_NAME_MAX} characters.`);
+  if (/[<>{}\[\]\\]|https?:|www\./i.test(s)) throw new CubeError(400, "A channel name can't be a link or carry <>, {} or [].");
   return s;
 }
 export function cleanAbout(v: unknown): string {

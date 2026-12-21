@@ -141,6 +141,7 @@ const apps = (clockit = false): MenuSection => ({
     { href: "/cube", label: "NotesCube", icon: "media" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
     { href: "/drama", label: "NotesDrama", icon: "drama" }, // short drama series (components/drama)
     ...(clockit ? [{ href: "/clockit", label: "ClockIt-Na", icon: "clockit" as const }] : []), // short videos (lib/clockit.ts)
+    { href: "/challenge", label: "#1MillionNairaNotesAppChallenge", icon: "events" }, // owner, 21 Dec 2026: "for now"
     { href: "/life", label: "Notes Life", icon: "life" },
     { href: "/academy", label: "Academy", icon: "academy" },
     { href: "/exam-prep", label: "Exam Prep", icon: "exam" },
