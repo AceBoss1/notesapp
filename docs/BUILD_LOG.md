@@ -3835,3 +3835,13 @@ Adams, with a screenshot of the For you feed: "analytics should change to clocki
 creator's videos or a remix pile) or back to its first video. Analytics is still the button in the studio's top bar and under the profile.
 The bar is now Home (#NotesApp) · ClockIt-Na · + · Inbox · Profile.
 
+
+## ClockIt-Na: Download video in Share (v0.283.0, 21 Dec 2026)
+
+Adams: "share should have a download button that allows viewers to download clockit-na videos" and "if possible fix download". ClockIt-Na
+had no way to download at all (Media's viewer had Save). `ShareMenu` (components/share/ShareToNotesApp.tsx) now takes an optional `top`
+row; ClockIt-Na's Share puts **Download video** there. It uses the Media download as it is (`downloadMediaVideo` →
+`/api/media/posts/<id>/download?video=1`): the marked MP4 with a see-through @username and the NotesApp mark, only when the creator allows
+downloads (off by default; teen accounts can't), counted in downloadCount. With downloads off it is greyed with why; on your own video it
+reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Checked with screenshots: on, off and the download called.
+
