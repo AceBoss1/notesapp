@@ -18,7 +18,7 @@ import { ClockitGoLiveChip } from "./ClockitLive";
 import { SubtitlesBlock, SubtitlesCheck, useSubtitles } from "./ClockitSubtitles";
 import {
   CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
-  clipsTotal, cleanText, coverCrop, extensionOf, lookFilter, nextCorner, recordLimit, remixLimit, remixRects, roomLeft, textY, type LookId, type PipCorner,
+  STITCH_MAX_SECONDS, clipsTotal, cleanText, coverCrop, extensionOf, lookFilter, nextCorner, recordLimit, remixLimit, remixRects, roomLeft, stitchPart, textY, type LookId, type PipCorner,
   type Rect, type TextPlace, type TextStyleId,
 } from "@/lib/clockit";
 
@@ -31,7 +31,8 @@ type Phase = "loading" | "signin" | "closed" | "capture" | "rendering" | "review
 type Source = "camera" | "upload";
 type Remix = { id: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; hls?: string; durationSec?: number };
 // A remix's layout (Adams, 21 Dec 2026): the kind, where picture in picture sits, and the original's player when it is showing.
-type Layout = { kind: RemixKind; corner: PipCorner; original: HTMLVideoElement | null };
+// intro: a Stitch's part of theirs is playing (drawn full frame instead of yours); read live by the frame loop.
+type Layout = { kind: RemixKind; corner: PipCorner; original: HTMLVideoElement | null; intro?: { current: boolean }; swap?: boolean };
 // What will be posted: a recording made here (from the canvas), or an uploaded file sent as it is.
 type Result = { file: File; url: string; durationSec: number; width: number; height: number };
 type Upload = { file: File; url: string; durationSec: number; width: number; height: number };
@@ -45,17 +46,25 @@ const pickType = () => {
 // A remix draws the original too: beside, above or in a corner of yours (lib/clockit.ts remixRects); the look is yours only.
 function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, o: { cover: boolean; mirror: boolean; look: string; words: string; place: TextPlace; style: TextStyleId }, layout?: Layout) {
   const W = FRAME.width, H = FRAME.height;
-  const rects = layout?.original ? remixRects(layout.kind, W, H, layout.corner) : { you: { x: 0, y: 0, w: W, h: H }, original: null };
+  const rects = layout?.original ? remixRects(layout.kind, W, H, layout.corner, layout.swap) : { you: { x: 0, y: 0, w: W, h: H }, original: null };
   ctx.save();
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  drawPicture(ctx, src, rects.you, { cover: o.cover, mirror: o.mirror, filter: lookFilter(o.look) });
-  if (rects.original && layout?.original) {
-    const r = rects.original, pip = layout.kind === "pip";
-    if (pip) { ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 18; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.fill(); ctx.restore(); }
-    drawPicture(ctx, layout.original, r, { cover: true, mirror: false, filter: "none", round: pip ? 22 : 0 });
-    if (pip) { ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.stroke(); ctx.restore(); }
-    else { ctx.save(); ctx.fillStyle = "#000"; if (layout.kind === "side") ctx.fillRect(W / 2 - 2, 0, 4, H); else ctx.fillRect(0, H / 2 - 2, W, 4); ctx.restore(); }
+  const mine = (r: Rect, round?: number) => drawPicture(ctx, src, r, { cover: o.cover, mirror: o.mirror, filter: lookFilter(o.look), round });
+  const theirs = (r: Rect, round?: number) => drawPicture(ctx, layout!.original, r, { cover: true, mirror: false, filter: "none", round });
+  // A Stitch: their part fills the frame while it plays, yours the rest of the time.
+  if (layout?.kind === "stitch" && layout.intro?.current && layout.original) theirs(rects.you);
+  else if (!rects.original || !layout?.original) mine(rects.you);
+  else if (layout.kind === "pip") {
+    // The one in the corner box goes on top, with a shadow and a white edge (theirs, or yours when swapped).
+    const box = layout.swap ? rects.you : rects.original;
+    if (layout.swap) theirs(rects.original); else mine(rects.you);
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 18; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 22); ctx.fill(); ctx.restore();
+    if (layout.swap) mine(box, 22); else theirs(box, 22);
+    ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 22); ctx.stroke(); ctx.restore();
+  } else {
+    mine(rects.you); theirs(rects.original);
+    ctx.save(); ctx.fillStyle = "#000"; if (layout.kind === "side") ctx.fillRect(W / 2 - 2, 0, 4, H); else ctx.fillRect(0, H / 2 - 2, W, 4); ctx.restore();
   }
   const text = cleanText(o.words);
   if (!text) return;
@@ -116,6 +125,7 @@ function Row({ title, sub, children }: { title: string; sub?: React.ReactNode; c
     </div>
   );
 }
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-1.5 font-ui text-[12.5px] font-bold ${on ? "bg-white text-[#1a0b10]" : "bg-white/15 text-white"}`;
 
 export default function ClockitStudio() {
@@ -134,6 +144,13 @@ export default function ClockitStudio() {
   const [kind, setKind] = useState<RemixKind>("sound");
   const [chooser, setChooser] = useState(false);
   const [corner, setCorner] = useState<PipCorner>("top-left");
+  // Stitch: where their part starts and how long it is (up to STITCH_MAX_SECONDS); introRef is true while it plays.
+  const [stitchFrom, setStitchFrom] = useState(0);
+  const [stitchLen, setStitchLen] = useState(STITCH_MAX_SECONDS);
+  const introRef = useRef(false);
+  // Swap (Adams, 21 Dec 2026): you take their place and they take yours; for a Stitch, yours plays first and theirs after.
+  const [swap, setSwap] = useState(false);
+  const [intro, setIntro] = useState(false);
 
   useEffect(() => {
     let q: URLSearchParams | null = null; try { q = new URLSearchParams(window.location.search); } catch { /* no query */ }
@@ -202,7 +219,7 @@ export default function ClockitStudio() {
   const wantsOriginal = !!remix?.hls && (kind !== "sound" || !remix.songId);
   const showsOriginal = !!remix?.hls && kind !== "sound" && origState === "ready";
   const layout = useRef<Layout | undefined>(undefined);
-  layout.current = showsOriginal ? { kind, corner, original: origEl.current } : undefined;
+  layout.current = showsOriginal ? { kind, corner, original: origEl.current, intro: introRef, swap } : undefined;
   const checked = useRef(false);
   useEffect(() => {
     if (!wantsOriginal || !remix?.hls || original.current || origState === "loading" || origState === "failed") return;
@@ -240,13 +257,34 @@ export default function ClockitStudio() {
     await m.ctx.resume();
     return m.dest.stream.getAudioTracks();
   };
+  const part = stitchPart(stitchFrom, stitchLen, original.current?.durationSec || remix?.durationSec);
+  const partRef = useRef(part); partRef.current = part;
+  const setIntroOn = (on: boolean) => { introRef.current = on; setIntro(on); };
   const origPlaying = (on: boolean) => {
     const v = original.current?.el; if (!v || !wantsOriginal) return;
+    if (kind === "stitch" && !introRef.current) { v.pause(); return; } // a Stitch plays theirs only in its part
     if (on) void v.play().catch(() => {}); else v.pause();
   };
-  const origRewind = () => { const v = original.current?.el; if (v) { v.pause(); v.currentTime = 0; } };
+  const origRewind = () => { const v = original.current?.el; setIntroOn(false); if (v) { v.pause(); v.currentTime = kind === "stitch" ? partRef.current.from : 0; } };
+  // Starts a Stitch's part of theirs (recording or just previewing); it stops by itself at the part's end.
+  const playPart = () => {
+    const v = original.current?.el; if (!v) return;
+    v.currentTime = partRef.current.from; setIntroOn(true); void v.play().catch(() => {});
+  };
+  useEffect(() => {
+    const v = original.current?.el; if (!v || kind !== "stitch") return;
+    const watch = () => { if (introRef.current && v.currentTime >= partRef.current.to - 0.05) { v.pause(); setIntroOn(false); } };
+    v.addEventListener("timeupdate", watch);
+    const t = setInterval(watch, 50); // timeupdate fires only every 250 ms or so
+    return () => { v.removeEventListener("timeupdate", watch); clearInterval(t); };
+  }, [kind, origState]);
+  // Showing the start of the part while it's being chosen.
+  useEffect(() => { const v = original.current?.el; if (kind === "stitch" && v && !introRef.current && clipsRef.current.length === 0) v.currentTime = part.from; }, [kind, part.from, origState]); // eslint-disable-line react-hooks/exhaustive-deps
   // A layout can't run past the original's end.
-  const limit = remixLimit(planLimit, showsOriginal ? kind : "sound", original.current?.durationSec || remix?.durationSec);
+  // A swapped Stitch adds their part after yours, so yours stops early enough for it to fit.
+  const partSec = Math.round((part.to - part.from) * 10) / 10;
+  const tail = kind === "stitch" && showsOriginal && (swap || source === "upload") ? partSec : 0;
+  const limit = Math.max(tail ? 1 : 0, remixLimit(planLimit, showsOriginal ? kind : "sound", original.current?.durationSec || remix?.durationSec) - Math.ceil(tail));
 
   const stopTracks = (st: MediaStream | null) => st?.getTracks().forEach((t) => t.stop());
 
@@ -340,7 +378,9 @@ export default function ClockitStudio() {
         const tracks = wantsOriginal && original.current ? await routeSound([micStream.current, original.current.el]) : micStream.current?.getAudioTracks() ?? [];
         rec.current = makeRecorder(tracks); rec.current.start(1000);
       } else rec.current.resume();
-      origPlaying(true); setChooser(false);
+      if (kind === "stitch" && showsOriginal && !swap && clipsRef.current.length === 0) playPart(); // theirs first, then yours
+      else origPlaying(true);
+      setChooser(false);
       setClips((c) => [...c, 0]); setRecording(true); setNote(null);
     } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't start recording." }); }
   };
@@ -349,7 +389,13 @@ export default function ClockitStudio() {
     pauseRec();
     if (!rec.current || clipsTotal(clipsRef.current) < MIN_SECONDS) return;
     const r = rec.current; rec.current = null;
-    await finishRecorder(r, clipsTotal(clipsRef.current));
+    if (tail && swap) {
+      // A swapped Stitch: their part goes on the end.
+      try { r.resume(); } catch { /* not paused */ }
+      playPart();
+      await new Promise<void>((resolve) => { const t = setInterval(() => { if (!introRef.current) { clearInterval(t); resolve(); } }, 50); });
+    }
+    await finishRecorder(r, clipsTotal(clipsRef.current) + (swap ? tail : 0));
   };
   useEffect(() => {
     if (!recording) return;
@@ -367,7 +413,7 @@ export default function ClockitStudio() {
   }, [countdown]); // eslint-disable-line react-hooks/exhaustive-deps
   const recordButton = () => {
     if (countdown) { setCountdown(0); return; }
-    if (recording) { pauseRec(); return; }
+    if (recording) { if (introRef.current) return; pauseRec(); return; } // their part plays through
     if (limit > 0 && roomLeft(clips, limit) <= 0) return;
     if (timer > 0) setCountdown(timer); else void begin();
   };
@@ -411,10 +457,20 @@ export default function ClockitStudio() {
       v.pause(); v.loop = false; v.muted = false; v.currentTime = 0; origRewind();
       const ontime = () => setRenderAt(v.duration ? v.currentTime / v.duration : 0);
       v.addEventListener("timeupdate", ontime);
-      await new Promise<void>((resolve) => { v.onended = () => resolve(); r.start(1000); void v.play(); origPlaying(true); });
+      const waitPart = () => new Promise<void>((resolve) => { const t = setInterval(() => { if (!introRef.current) { clearInterval(t); resolve(); } }, 50); });
+      if (kind === "stitch" && showsOriginal && swap) {
+        // Swapped: the upload, then their part.
+        await new Promise<void>((resolve) => { v.onended = () => resolve(); r.start(1000); void v.play(); });
+        playPart(); await waitPart();
+      } else if (kind === "stitch" && showsOriginal) {
+        // Theirs first (the canvas draws it while introRef is on), then the upload from its start.
+        r.start(1000); playPart();
+        await waitPart();
+        await new Promise<void>((resolve) => { v.onended = () => resolve(); void v.play(); });
+      } else await new Promise<void>((resolve) => { v.onended = () => resolve(); r.start(1000); void v.play(); origPlaying(true); });
       origPlaying(false);
       v.removeEventListener("timeupdate", ontime); v.onended = null;
-      await finishRecorder(r, upload.durationSec);
+      await finishRecorder(r, upload.durationSec + (kind === "stitch" && showsOriginal ? partSec : 0));
     } catch (e) {
       setPhase("capture"); origRewind();
       setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't add the look and words. You can post it without them." });
@@ -650,6 +706,7 @@ export default function ClockitStudio() {
       {!rendering && (
         <div className="absolute right-3 top-28 flex flex-col gap-3 text-center font-ui text-[11px] font-bold">
           {source === "camera" && <button type="button" disabled={recording} onClick={() => setFacing(facing === "user" ? "environment" : "user")} className="disabled:opacity-40"><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">⟲</span>Flip</button>}
+          {showsOriginal && <button type="button" disabled={recording || haveClips} aria-pressed={swap} onClick={() => setSwap(!swap)} className="disabled:opacity-40"><span className={`mx-auto grid h-11 w-11 place-items-center rounded-full text-lg ${swap ? "bg-white text-crimson" : "bg-black/45"}`} aria-hidden>⇄</span>Swap</button>}
           {showsOriginal && kind === "pip" && <button type="button" disabled={recording} onClick={() => setCorner(nextCorner(corner))} className="disabled:opacity-40"><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg" aria-hidden>⇱</span>Move</button>}
           <button type="button" onClick={() => setSheet(sheet === "look" ? "" : "look")}><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">✨</span>Look</button>
           <button type="button" onClick={() => setSheet(sheet === "words" ? "" : "words")}><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">Aa</span>Words</button>
@@ -678,6 +735,21 @@ export default function ClockitStudio() {
         <div className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/75 p-4 text-center text-sm" role="status">
           <p className="font-ui font-bold">Adding your look and words… {Math.round(renderAt * 100)}%</p>
           <p className="mt-1 text-xs text-white/65">This plays your video through once, so keep this screen open.</p>
+        </div>
+      )}
+
+      {/* Stitch (approved mockup 12): which part of theirs, up to 5 seconds, and a preview of it. */}
+      {kind === "stitch" && showsOriginal && !haveClips && !recording && !rendering && !sheet && !chooser && (
+        <div className="absolute inset-x-0 bottom-36 mx-3 rounded-3xl bg-black/75 p-3.5 backdrop-blur" data-stitch-part>
+          <p className="text-center font-ui text-[12.5px] font-bold">Their part: {mmss(part.from)} to {mmss(part.to)} · {partSec}s {swap ? "after yours" : "before yours"}</p>
+          <label className="mt-2 flex items-center gap-2 text-xs text-white/75">Starts
+            <input type="range" min={0} max={Math.max(0, Math.floor((original.current?.durationSec || remix?.durationSec || 0) - 1))} step={0.5} value={part.from}
+              onChange={(e) => setStitchFrom(Number(e.target.value))} className="flex-1 accent-[#e5122f]" aria-label="Where their part starts" />
+          </label>
+          <label className="mt-1 flex items-center gap-2 text-xs text-white/75">Length
+            <input type="range" min={1} max={STITCH_MAX_SECONDS} step={0.5} value={partSec} onChange={(e) => setStitchLen(Number(e.target.value))} className="flex-1 accent-[#e5122f]" aria-label="How long their part is" />
+          </label>
+          <button type="button" onClick={() => (intro ? origRewind() : playPart())} className="mx-auto mt-2 block rounded-full bg-white/15 px-4 py-1.5 font-ui text-xs font-bold">{intro ? "■ Stop" : "▶ Preview their part"}</button>
         </div>
       )}
 
@@ -749,6 +821,7 @@ function RemixChooser({ remix, kind, onPick, onDone }: { remix: Remix; kind: Rem
         {k === "stack" && <><span className={`${a} inset-x-0 top-0 h-1/2`} /><span className={`${b} inset-x-0 bottom-0 h-[calc(50%-2px)]`} /></>}
         {k === "pip" && <><span className={`${b} inset-0`} /><span className={`${a} right-1 top-1.5 h-5 w-3 rounded-sm`} /></>}
         {k === "sound" && <span className="absolute inset-0 grid place-items-center text-lg text-white">♫</span>}
+        {k === "stitch" && <><span className={`${a} inset-y-0 left-0 w-[35%]`} /><span className={`${b} inset-y-0 right-0 w-[calc(65%-2px)]`} /></>}
       </span>
     );
   };
@@ -764,7 +837,7 @@ function RemixChooser({ remix, kind, onPick, onDone }: { remix: Remix; kind: Rem
           </button>
         ))}
       </div>
-      <p className="mt-3 rounded-2xl border border-dashed border-white/15 p-3 text-xs text-white/60">Every kind links back to @{remix.username}&apos;s video and adds to its remix count. Uploading a clip instead of recording works for every kind.</p>
+      <p className="mt-3 rounded-2xl border border-dashed border-white/15 p-3 text-xs text-white/60">Every kind links back to @{remix.username}&apos;s video and adds to its remix count. <b>Swap</b> (on the right) puts you in their place: on the left or on top, in the corner, or first in a Stitch. Uploading a clip instead of recording works for every kind.</p>
       <button type="button" onClick={onDone} className="mx-auto mt-4 block rounded-full bg-crimson px-6 py-2.5 font-ui font-bold">Continue</button>
     </div>
   );

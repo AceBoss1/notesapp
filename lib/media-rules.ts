@@ -30,19 +30,22 @@ export const MEDIA_CAPTION_MAX = 2200;
 export const MEDIA_TITLE_MAX = 80;
 // The kinds of remix (Adams, 21 Dec 2026: "placing the original video by side or top/bottom position or using only sound"). sound: your own
 // video over the original's sound (what Remix always did); the others put the original and yours in one frame.
-export const REMIX_KINDS = ["sound", "side", "stack", "pip"] as const;
+// Duet (side by side, renamed 21 Dec 2026, "remix should try including duets") and Stitch (up to 5 seconds of theirs, then yours) from
+// the live mockups approved the same day.
+export const REMIX_KINDS = ["sound", "side", "stack", "pip", "stitch"] as const;
 export type RemixKind = (typeof REMIX_KINDS)[number];
 export const isRemixKind = (v: unknown): v is RemixKind => REMIX_KINDS.includes(v as RemixKind);
-export const REMIX_KIND_LABEL: Record<RemixKind, string> = { sound: "Sound only", side: "Side by side", stack: "Top and bottom", pip: "Picture in picture" };
+export const REMIX_KIND_LABEL: Record<RemixKind, string> = { sound: "Sound only", side: "Duet (side by side)", stack: "Top and bottom", pip: "Picture in picture", stitch: "Stitch" };
 // What each kind is, in the studio's chooser (Adams's mockup 5, 21 Dec 2026).
 export const REMIX_KIND_NOTE: Record<RemixKind, string> = {
   side: "Theirs on the left, you on the right, playing together",
   stack: "Theirs on top, you underneath",
   pip: "You full screen, theirs in a corner you can move",
+  stitch: "Up to 5 seconds of theirs, then yours",
   sound: "Your own video over their sound",
 };
-// The chooser's order: the layouts first, then Sound only.
-export const REMIX_CHOICES: RemixKind[] = ["side", "stack", "pip", "sound"];
+// The chooser's order: the layouts first, then Stitch, then Sound only.
+export const REMIX_CHOICES: RemixKind[] = ["side", "stack", "pip", "stitch", "sound"];
 export const MEDIA_PICTURES_MAX = 10; // pictures in one post (a carousel)
 export const MEDIA_PINNED_MAX = 3; // pinned posts at the top of a creator's Media
 export const MOMENTS_PINNED_MAX = 10; // pinned Moments (they stay past their 24–72 hours while pinned)

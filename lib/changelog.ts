@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.284.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Stitch on ClockIt-Na: pick up to 5 seconds of someone's video and yours plays straight after it, in one video. Choose where their part starts and how long it is, and preview it before you record or upload." },
+      { kind: "added", text: "Swap on every remix: you on the left or on top, you in the corner with theirs filling the screen, or yours first and their part after in a Stitch." },
+      { kind: "changed", text: "Side by side is now called Duet. A posted duet says Duet with @them and a Stitch says Stitched from @them, each linking to the original." },
+    ],
+  },
+  {
     version: "v0.283.0",
     bump: "minor",
     date: "2026-12-21",
