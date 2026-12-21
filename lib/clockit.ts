@@ -261,3 +261,19 @@ export function coverCrop(sw: number, sh: number, bw: number, bh: number): Rect 
   return { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
 }
 
+// When a ClockIt was posted, beside the creator's name (Adams, 21 Dec 2026: "each clockit-na should have date"): "just now", "5m ago",
+// "3h ago" and "2d ago" for the past week, then the day ("21 Dec"), with the year once it isn't this year ("21 Dec 2025"). Lagos time.
+export function clockitWhen(iso: string | undefined, now: Date = new Date()): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  const s = Math.floor((now.getTime() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  const lagos = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric" }).formatToParts(d);
+  const part = (ps: Intl.DateTimeFormatPart[], k: string) => ps.find((x) => x.type === k)?.value ?? "";
+  const p = lagos(new Date(t)), n = lagos(now);
+  return part(p, "year") === part(n, "year") ? `${part(p, "day")} ${part(p, "month")}` : `${part(p, "day")} ${part(p, "month")} ${part(p, "year")}`;
+}
+

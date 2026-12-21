@@ -18,6 +18,7 @@ import RemixPile from "./RemixPile";
 import EditClockit from "./EditClockit";
 import {
   CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, FEED_LABEL, TRENDING_DAYS, clockitHref, followBadge, type ClockitFeed as Feed,
+  clockitWhen,
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
@@ -34,7 +35,7 @@ import { CaptionOverlay } from "@/components/moments/CaptionOverlay";
 import { CaptionSheet } from "@/components/captions/CaptionSettings";
 import { useCaptionPrefs } from "@/lib/caption-prefs-client";
 import { captionLook } from "@/lib/caption-prefs";
-import { mediaApi } from "@/lib/media-client";
+import { downloadMediaVideo, mediaApi } from "@/lib/media-client";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -303,6 +304,21 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   const [commentsCount, setCommentsCount] = useState(post.commentsCount);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");
+  // Download in Share (Adams, 21 Dec 2026: "share should have a download button that allows viewers to download clockit-na videos"):
+  // the marked MP4 (a see-through @username and the NotesApp mark), when the creator allows downloads. On your own video with
+  // downloads off, the same button turns them on (the MP4 is then made, which takes a few minutes).
+  const [saving, setSaving] = useState(false);
+  const saveVideo = async () => {
+    setSaving(true);
+    try {
+      if (post.mine && !post.allowDownloads) {
+        const r = await mediaApi<{ post: MediaPostView }>(`/api/media/posts/${post.id}`, { method: "PATCH", body: { allowDownloads: true }, signedIn: true });
+        setPost(r.post); setNote(r.post.allowDownloads ? "Downloads are on. The download file takes a few minutes to make." : "Downloads stay off on this account (teen mode).");
+      } else { await downloadMediaVideo(post.id); setNote(`Downloading, with @${owner.username} and the NotesApp mark on it.`); }
+      setSharing(false);
+    } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't download it."); setSharing(false); }
+    finally { setSaving(false); }
+  };
   const [moreCaption, setMoreCaption] = useState(false);
   const captionTexts = useMemo(() => [post.caption, post.title ?? ""], [post.caption, post.title]);
   const tr = useNanaTranslate(captionTexts);
@@ -450,7 +466,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
       {/* Who, why, the title, the description and the sound, bottom left. */}
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-4 pr-20 pt-16 ${clean ? "hidden" : ""}`}>
         <div className="pointer-events-auto space-y-1.5">
-          <p className="font-ui text-[15px] font-bold"><Link href={href} className="hover:underline">@{owner.username}</Link>{owner.displayName && owner.displayName !== owner.username ? <span className="ml-1.5 font-normal text-white/70">{owner.displayName}</span> : null}</p>
+          <p className="font-ui text-[15px] font-bold"><Link href={href} className="hover:underline">@{owner.username}</Link>{owner.displayName && owner.displayName !== owner.username ? <span className="ml-1.5 font-normal text-white/70">{owner.displayName}</span> : null}{post.createdAt && <time dateTime={post.createdAt} title={new Date(post.createdAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "full", timeStyle: "short" })} className="ml-1.5 text-[13px] font-normal text-white/60">· {clockitWhen(post.createdAt)}</time>}</p>
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
           {post.fullLive && <p className="text-xs text-white/85">🔴 Highlight from a live · <a href={post.fullLive.href} className="font-semibold text-white underline underline-offset-2">{FULL_LIVE_LABEL}</a></p>}
           {post.title && <p className="font-ui text-[15px] font-extrabold leading-snug" lang={tr.lang ?? undefined}>{tr.out?.[1] || post.title}</p>}
@@ -470,7 +486,15 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
       {note && <p role="status" className="absolute left-1/2 top-1/3 z-40 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 font-ui text-xs">{note}</p>}
       {sharing && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/40 text-ink" onClick={(e) => { if (e.target === e.currentTarget) setSharing(false); }}>
-          <div className="w-full"><ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={link} title={post.title || post.caption.split("\n")[0] || `@${owner.username} on ${CLOCKIT_NAME}`} onClose={() => setSharing(false)} /></div>
+          <div className="w-full">
+            <ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={link} title={post.title || post.caption.split("\n")[0] || `@${owner.username} on ${CLOCKIT_NAME}`} onClose={() => setSharing(false)} top={post.kind === "video" ? (
+              <button type="button" onClick={() => void saveVideo()} disabled={saving || (!post.allowDownloads && !post.mine)} data-clockit-download
+                className="flex w-full items-center gap-3 border-b border-rule px-4 py-3 text-left font-ui text-sm hover:bg-paper disabled:opacity-60">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-field text-base" aria-hidden>⬇</span>
+                <span className="min-w-0 flex-1"><b className="block">{saving ? "Getting it ready…" : post.mine && !post.allowDownloads ? "Turn on downloads" : "Download video"}</b>
+                  <span className="block text-xs text-slate">{post.allowDownloads ? `Saved with @${owner.username} and the NotesApp mark on it.` : post.mine ? "Let people save this video, with your @username on it." : `@${owner.username} hasn't allowed downloads of this video.`}</span></span>
+              </button>
+            ) : undefined} /></div>
         </div>
       )}
       {comments && <MediaComments postId={post.id} title={`@${owner.username}'s video`} onClose={() => setComments(false)} onCount={setCommentsCount} />}
