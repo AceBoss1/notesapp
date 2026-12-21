@@ -20,6 +20,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.282.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Add a song from NotesApp Sounds to a ClockIt-Na video after posting, change it or take it off, from More → Edit title and description. Your video's own sound stays as it is." },
+      { kind: "added", text: "Picking an Original sound, or tapping Use this sound on one, now says it's credited to the creator who posted it first, and that the credit can move to its real owner, or the sound come down, if they claim it." },
+    ],
+  },
+  {
     version: "v0.281.1",
     bump: "patch",
     date: "2026-12-21",

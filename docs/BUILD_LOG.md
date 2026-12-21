@@ -3836,6 +3836,20 @@ creator's videos or a remix pile) or back to its first video. Analytics is still
 The bar is now Home (#NotesApp) · ClockIt-Na · + · Inbox · Profile.
 
 
+## ClockIt-Na: a NotesApp sound after posting, and the Original sound notice where sounds are picked (v0.282.0, 21 Dec 2026)
+
+Adams: "every clockit-na should have option of adding notesapp sound if creator wants and add the notice to \"Use this sound\" and the
+sound picker, as one change" (and "dont build back-fill": videos posted before Original sounds keep no Original sound).
+
+- **Before posting** the studio already had the picker (while recording and on the post screen). **After posting**, More → Edit title
+  and description now has it too: `updateMediaPost` takes `songId`, checks it with `findSong` (refuses an unknown one, and the video's own
+  Original sound, which would play twice), sets `sound` and moves the use counts (`countUse` -1 / +1, artist songs only). "" takes the
+  song off. The video file isn't touched, so its Original sound stays.
+- **The notice:** `ORIGINAL_USE_NOTICE` in `lib/original-sounds.ts`. `SongPicker` (studio, Media studio, Moments, Edit) shows it under the
+  list when the chosen sound is an Original sound, with "Is this your audio?" to its claim page; a chosen sound outside the list (opened
+  from Use this sound) is shown, chosen, at the top. ClockIt-Na's More → Use this sound carries a one-line version (`isOriginalSoundId`).
+- Tests: `tests/media/media.emulator.ts` adds, refuses an unknown song and takes it off.
+
 ## ClockIt-Na: the date on every video, and Download video in Share (v0.283.0, 21 Dec 2026)
 
 Adams: "each clockit-na should have date we missed that". `clockitWhen` (lib/clockit.ts): just now, 5m, 3h, 2d ago for the first week, then "21 Dec" (with the year when it isn't this year), Lagos time; shown after the name with the full date on hover. "Share to journals also moments": Share to Moments was already in the menu (`ShareToNotesApp`, behind `NEXT_PUBLIC_MOMENTS_LIVE`); checked with the flag on.
