@@ -18,5 +18,10 @@ commit with the same title as the main commit (version included). naapp is the c
 - **Internal or working figures**: any file with our own revenue, costs, budgets, salaries, cap table, projections, member or
   payment counts, prices under negotiation or other working numbers (seeds, scripts, fixtures or notes that carry them).
 
+**Authorship** (owner, 21 Dec 2026): naapp commits go under the owner's name, like notesapp's main: author = the same author
+as the notesapp main commit being copied (`git log -1 --format='%an <%ae>'`), never "Claude", and the message ends with
+`Co-authored-by: Claude <noreply@anthropic.com>` exactly as notesapp's main commits do (no model name, no "Copied from" line
+needed beyond the PR reference in the title).
+
 Never push secrets, `.env*` or keys to either repo. If a change can't be told apart (is this figure internal?), leave it out of
 naapp and ask the owner. naapp is not deployed: pushing to it is GitHub only.
