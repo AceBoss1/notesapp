@@ -5,18 +5,14 @@ import { useMember } from "@/lib/member-client";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { CLOCKIT_CREATE_PATH } from "@/lib/clockit";
 import { MessagesIcon, ProfileIcon } from "@/components/shell/icons";
+import ClockitMark from "./ClockitMark";
 
 // ClockIt-Na's own bar along the bottom (Adams, 21 Dec 2026: TikTok's opening screen, "they can have inbox which is shared with whole of
 // notesapp, replace friends with any other important tab... maybe analytics"; then "there has to be a way to get back to either notesapp
-// home or profile"): Home (#NotesApp's own home, the Feed, with the #NotesApp mark; For you at the top is this feed), Analytics (your ClockIt-Na figures),
-// + (make a ClockIt), Inbox (the same Messages inbox as the rest of #NotesApp, with its unread count) and Profile. Signed out, the ones
+// home or profile"; then "analytics should change to clockit-na logo and should open this rather"): Home (#NotesApp's own home, the Feed,
+// with the #NotesApp mark), ClockIt-Na (its logo: For you from the top; Analytics stays in the studio and on your profile), + (make a ClockIt), Inbox (the same Messages inbox as the rest of #NotesApp, with its unread count) and Profile. Signed out, the ones
 // that need an account go to sign-in and come back.
-export const CLOCKIT_ANALYTICS_PATH = "/profile/analytics?tab=adshare&kind=clockit";
-const AnalyticsIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-5" /></svg>
-);
-
-export default function ClockitBar() {
+export default function ClockitBar({ onClockit, here }: { onClockit: () => void; here: boolean }) {
   const { user, profile, unreadDms } = useMember();
   const login = (to: string) => `/login?next=${encodeURIComponent(to)}`;
   const signedIn = !!user;
@@ -28,7 +24,9 @@ export default function ClockitBar() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/images/brand/icon-192.png" alt="" width={24} height={24} className="h-6 w-6 rounded-[6px]" />Home
       </Link>
-      <Link href={signedIn ? CLOCKIT_ANALYTICS_PATH : login(CLOCKIT_ANALYTICS_PATH)} className={`${cell} hover:text-white`}><AnalyticsIcon className="h-6 w-6" />Analytics</Link>
+      <button type="button" onClick={onClockit} aria-current={here ? "page" : undefined} className={`${cell} ${here ? "text-white" : "hover:text-white"}`}>
+        <ClockitMark className="h-6 w-6" />ClockIt-Na
+      </button>
       <div className="flex flex-1 items-center justify-center">
         <Link href={signedIn ? CLOCKIT_CREATE_PATH : login(CLOCKIT_CREATE_PATH)} aria-label="Make a ClockIt"
           className="grid h-8 w-12 place-items-center rounded-[10px] bg-gradient-to-r from-[#e5122f] to-crimson-bright font-ui text-2xl font-bold leading-none text-white shadow-md hover:opacity-90">+</Link>

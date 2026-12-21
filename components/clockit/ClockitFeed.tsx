@@ -126,6 +126,9 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   }, [items, slides, index, prefs.autoNext]);
 
   const drop = (id: string) => setItems((cur) => cur.filter((x) => x.post.id !== id));
+  // The ClockIt-Na tab in the bar: For you, from the first video (Adams, 21 Dec 2026: "analytics should change to clockit-na logo and
+  // should open this").
+  const forYou = () => { opening.current = null; if (feed !== "foryou") setFeed("foryou"); else setIndex(0); };
   const close = () => (window.history.length > 1 ? router.back() : router.push("/explore"));
 
   // Full screen (Adams, 18 Dec 2026): the whole feed, so swiping, the rail and the menus all still work. In the top bar on a computer
@@ -209,7 +212,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
               }} />
           )}
       </div>
-      {!clean && <ClockitBar />}
+      {!clean && <ClockitBar here={feed === "foryou"} onClockit={forYou} />}
       </div>
     </div>
   );
