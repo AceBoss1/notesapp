@@ -3742,7 +3742,7 @@ top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCapti
 "(CC to change)". That corner stays free for the channel's logo and wordmark.
 
 
-## The challenge page redesign (v0.277.1, 21 Dec 2026)
+## The challenge page redesign (v0.278.1, 21 Dec 2026)
 
 Adams: "redo challenge page", from his Moda canvas "Challenge page redesign" (a 1440 desktop page and a 390 mobile page). `/challenge`
 (`app/(main)/challenge/page.tsx`) is now a server component in the canvas's sections: a dark gradient hero (eyebrow, the two-line title,

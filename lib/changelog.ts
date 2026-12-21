@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.277.1",
+    version: "v0.278.1",
     bump: "patch",
     date: "2026-12-21",
     changes: [
       { kind: "changed", text: "The #1MillionNairaNotesAppChallenge page has a new look: a dark hero with the banner and the headline figures, the four steps as cards, the prize shown as a bar and three cards, numbered ground rules, and a closing panel with Nana that shows the places left and the winners once the challenge opens. Every bar and amount on it now follows the challenge's current settings." },
+    ],
+  },
+  {
+    version: "v0.278.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "The roadmap is up to date: NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the Book a call link and the newest in Messages, each with what comes next." },
+      { kind: "changed", text: "The home page and About show NotesCube, ClockIt-Na, NotesDrama, Translate with Nana, the Book a call link, lives for every member and the newest in Messages." },
+      { kind: "changed", text: "The roadmap's Just shipped list comes straight from this changelog, so the newest releases show there the day they come out, and the page says when the rest was last reviewed." },
     ],
   },
   {
