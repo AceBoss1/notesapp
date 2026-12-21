@@ -24,7 +24,7 @@ assert.deepEqual(contactLinks("ada", "nonsense", O).map((l) => l.key), ["notesap
 
 // the card: only for a profile that can be shown
 const c = contactCardFrom("u1", { username: "Ada", displayName: "Ada Okafor", avatar: "/a.webp", accountKind: "organisation", jobTitle: "CEO", social: { facebook: "ada" } }, O)!;
-assert.deepEqual(c, { uid: "u1", username: "ada", name: "Ada Okafor", avatar: "/a.webp", isOrg: true, title: "CEO", org: "", profilePath: "/u/ada", links: [{ key: "notesapp", label: "#NotesApp", href: `${O}/u/ada` }, { key: "facebook", label: "Facebook", href: "https://facebook.com/ada" }] });
+assert.deepEqual(c, { uid: "u1", username: "ada", name: "Ada Okafor", avatar: "/a.webp", isOrg: true, title: "CEO", org: "", profilePath: "/u/ada", cardPath: "/cc/ada", links: [{ key: "notesapp", label: "#NotesApp", href: `${O}/u/ada` }, { key: "facebook", label: "Facebook", href: "https://facebook.com/ada" }] });
 assert.equal(contactCardFrom("u1", { username: "ada", displayName: "  " }, O)!.name, "@ada");
 assert.equal(contactCardFrom("u1", { username: "ada", suspended: true }, O), null);
 assert.equal(contactCardFrom("u1", { displayName: "No handle" }, O), null);
@@ -43,3 +43,8 @@ assert.equal(contactCardTarget(null), null);
 assert.equal(contactCardPreview("Ada"), "👤 Contact card: Ada");
 assert.equal(contactCardPreview(), "👤 Contact card");
 console.log("CONTACT CARD DATA OK");
+
+// The digital card's address (owner, 21 Dec 2026): the QR code and the card's footer lead to /cc/<username>, shown without https:// or www.
+import { shortAddress } from "../../lib/contact-card";
+assert.equal(shortAddress("https://www.naapp.tech/cc/ada"), "naapp.tech/cc/ada");
+assert.equal(shortAddress("https://www.notesapp.name.ng/cc/ada/"), "notesapp.name.ng/cc/ada");

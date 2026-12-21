@@ -4,11 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
-import { roleLine, type ContactCard, type ContactLinkKey } from "@/lib/contact-card";
+import { roleLine, shortAddress, type ContactCard, type ContactLinkKey } from "@/lib/contact-card";
+import { useMainSiteUrl } from "@/lib/use-family-url";
 
 // A contact card in a chat (lib/contact-card.ts): printed like a complimentary card in #NotesApp's own look (the deep crimson and gold
 // of the Book a call card, lib/book-card.tsx): the photo as a rounded rectangle, the name, their latest role and where, "Contact me on"
-// with an icon for each link they added to their profile (#NotesApp first), and a QR code to their profile. Tapping the card opens the
+// with an icon for each link they added to their profile (#NotesApp first), and a QR code to their digital card (/cc/<username>). Tapping the card opens the
 // profile; each icon opens its link. What it shows is read from the profile when it's drawn, so it stays current.
 const seen = new Map<string, ContactCard | null>();
 const qrs = new Map<string, string>();
@@ -23,7 +24,6 @@ const FACE = { background: `radial-gradient(rgba(255,255,255,0.07) 1px, transpar
 
 export default function ContactCardMessage({ uid, user }: { uid: string; user: User | null }) {
   const [card, setCard] = useState<ContactCard | null | undefined>(seen.get(uid));
-  const [qr, setQr] = useState<string>("");
   useEffect(() => {
     if (seen.has(uid) || !user) return;
     let alive = true;
@@ -36,21 +36,27 @@ export default function ContactCardMessage({ uid, user }: { uid: string; user: U
     })();
     return () => { alive = false; };
   }, [uid, user]);
-  const url = card?.links[0]?.href ?? "";
+  if (card === null) return <p className="rounded-xl border border-dashed border-rule bg-card px-4 py-3 text-sm italic text-slate">This contact card isn&apos;t available any more.</p>;
+  if (!card) return <div aria-label="Loading the contact card" className="h-[188px] w-[320px] max-w-full animate-pulse rounded-2xl" style={FACE} />;
+  return <ContactCardFace card={card} />;
+}
+
+// The card itself, in a chat and on the digital card page (app/(main)/cc/[username]). Its QR code and the address in its footer lead to
+// the digital card, naapp.tech/cc/<username> on the visitor's own domain (owner, 21 Dec 2026).
+export function ContactCardFace({ card, large = false }: { card: ContactCard; large?: boolean }) {
+  const [qr, setQr] = useState<string>("");
+  const url = useMainSiteUrl(card.cardPath);
   useEffect(() => {
     if (!url) return;
     if (qrs.has(url)) { setQr(qrs.get(url)!); return; }
     let alive = true;
-    import("qrcode").then(({ toDataURL }) => toDataURL(url, { margin: 0, width: 192, errorCorrectionLevel: "M", color: { dark: DEEP, light: "#ffffff" } }))
+    import("qrcode").then(({ toDataURL }) => toDataURL(url, { margin: 0, width: 256, errorCorrectionLevel: "M", color: { dark: DEEP, light: "#ffffff" } }))
       .then((d) => { qrs.set(url, d); if (alive) setQr(d); }).catch(() => {});
     return () => { alive = false; };
   }, [url]);
-
-  if (card === null) return <p className="rounded-xl border border-dashed border-rule bg-card px-4 py-3 text-sm italic text-slate">This contact card isn&apos;t available any more.</p>;
-  if (!card) return <div aria-label="Loading the contact card" className="h-[188px] w-[320px] max-w-full animate-pulse rounded-2xl" style={FACE} />;
   const role = roleLine(card);
   return (
-    <article data-contact-card="" aria-label={`Contact card: ${card.name}`} className="relative w-[340px] max-w-full overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-black/10" style={FACE}>
+    <article data-contact-card="" aria-label={`Contact card: ${card.name}`} className={`relative max-w-full overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-black/10 ${large ? "w-[460px]" : "w-[340px]"}`} style={FACE}>
       {/* The whole card opens the profile; the icons and the QR code sit above this link. */}
       <Link href={card.profilePath} aria-label={`Open ${card.name}'s profile`} className="absolute inset-0 z-0" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#E2B659] via-[#F4D88C] to-[#E2B659]" />
@@ -84,13 +90,13 @@ export default function ContactCardMessage({ uid, user }: { uid: string; user: U
               </li>
             ))}
           </ul>
-          <p className="mt-2 truncate font-ui text-[11px] text-white/70">#NotesApp · @{card.username}</p>
+          <Link href={card.cardPath} className="pointer-events-auto relative z-10 mt-2 block truncate font-ui text-[11px] text-white/80 hover:text-white hover:underline">{shortAddress(url)}</Link>
         </div>
-        <Link href={card.profilePath} aria-label={`Scan or tap for ${card.name}'s profile`} className="pointer-events-auto relative z-10 shrink-0 rounded-lg bg-white p-1.5 shadow-md">
+        <Link href={card.cardPath} aria-label={`Scan or tap for ${card.name}'s digital card`} className="pointer-events-auto relative z-10 shrink-0 rounded-lg bg-white p-1.5 shadow-md">
           {qr
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={qr} alt={`QR code for ${url}`} width={68} height={68} className="block h-[68px] w-[68px]" />
-            : <span aria-hidden className="block h-[68px] w-[68px] animate-pulse rounded bg-[#f1e6ea]" />}
+            ? <img src={qr} alt={`QR code for ${url}`} width={68} height={68} className={`block ${large ? "h-[92px] w-[92px]" : "h-[68px] w-[68px]"}`} />
+            : <span aria-hidden className={`block animate-pulse rounded bg-[#f1e6ea] ${large ? "h-[92px] w-[92px]" : "h-[68px] w-[68px]"}`} />}
         </Link>
       </div>
     </article>

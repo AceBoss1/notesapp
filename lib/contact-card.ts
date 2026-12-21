@@ -16,7 +16,14 @@ export type ContactCard = {
   title: string; org: string; // the most recent role: position and where (either can be empty)
   links: ContactLink[]; // #NotesApp first, always; then the links they added to their profile, in LINK_ORDER
   profilePath: string; // /u/<username>
+  cardPath: string; // /cc/<username>: the digital card (app/(main)/cc/[username]), where the QR code leads
 };
+
+// The digital card's address (owner, 21 Dec 2026: "instead of the qrcode opening notesapp profile, can it actually open a digital card
+// [naapp.tech/cc/username] with true links stated there and information on the card").
+export const CC_PATH = "/cc";
+// "naapp.tech/cc/emmanuel" for the card's footer: the address without https:// and www.
+export const shortAddress = (url: string) => url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
 // "Contact me on #[na] [fb] [Li]": Facebook and LinkedIn first, as the owner put them, then the rest. Email and phone numbers are never on
 // a profile for others to see, so a card has none; WhatsApp only when the member put it on their profile themselves.
@@ -74,7 +81,7 @@ export function contactCardFrom(uid: string, u: ProfileLike | undefined | null, 
   const role = latestRole(u);
   return {
     uid, username, name: str(u.displayName).trim() || `@${username}`, avatar: str(u.avatar), isOrg: u.accountKind === "organisation",
-    title: role.title, org: role.org, links: contactLinks(username, u.social, origin), profilePath: `/u/${username}`,
+    title: role.title, org: role.org, links: contactLinks(username, u.social, origin), profilePath: `/u/${username}`, cardPath: `${CC_PATH}/${username}`,
   };
 }
 
