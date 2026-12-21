@@ -7,6 +7,7 @@ import { CubeWordmark } from "./ui";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 import { streamPosterUrl } from "@/lib/screen-modes";
+import { TRANSLATE_LANGUAGES } from "@/lib/translate";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -129,6 +130,9 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const ctl = useRef<PlayerControl & { raw: StreamPlayer } | null>(null);
   const [st, setSt] = useState({ playing: false, t: 0, d: video.durationSec ?? 0, muted: false, rate: 1 });
   const resumeAt = useRef(startAt);
+  // "Stream's controls" in the settings menu (owner, 21 Dec 2026): Stream's own player for this video, for quality, picture-in-picture
+  // and casting, which our own buttons can't offer. For this video only; "NotesCube controls" at the top brings ours back.
+  const [streamUi, setStreamUi] = useState(false);
   useEffect(() => { resumeAt.current = startAt; }, [startAt]); // a jump from the page (Translate with Nana) starts there
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
@@ -189,7 +193,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
-  }, [iframe, track, posterCheck, sdkState]); // track and the poster check: the player is only drawn once both are known
+  }, [iframe, track, posterCheck, sdkState, streamUi]); // track and the poster check: the player is only drawn once both are known
 
   if (!iframe) {
     const msg = video.status === "processing" || video.status === "uploading" ? "This video is still processing. It will play here as soon as it's ready."
@@ -210,14 +214,14 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
   if (posterUrl && posterOk) q.set("poster", posterUrl);
   if (resumeAt.current > 3) q.set("startTime", `${Math.floor(resumeAt.current)}s`);
-  if (sdkState === "ok") q.set("controls", "false");
+  if (sdkState === "ok" && !streamUi) q.set("controls", "false");
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   const ccLang = captionLang || CUBE_CAPTION_LANG;
   return (
     <div ref={box} className="cube-player relative aspect-video [container-type:inline-size] w-full overflow-hidden bg-black sm:rounded-2xl [&:fullscreen]:rounded-none">
       {track !== undefined && posterCheck !== "checking" && sdkState !== "loading" && <iframe
-        key={track ?? "none"}
+        key={`${track ?? "none"}-${streamUi ? "stream" : "ours"}`}
         ref={frame}
         src={src}
         title={video.title}
@@ -226,7 +230,9 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allowFullScreen
       />}
       <BrandLayer video={video} />
-      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} />}
+      {sdkState === "ok" && !streamUi && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }}
+        track={track ?? null} langs={video.captionLangs ?? [ccLang]} onTrack={(l) => setCcPick(l)} onStreamUi={() => setStreamUi(true)} />}
+      {streamUi && <button type="button" onClick={() => setStreamUi(false)} className="absolute left-1/2 top-[2cqw] z-10 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-semibold text-white ring-1 ring-[#d4a64a]/60 backdrop-blur-sm hover:bg-black/80">NotesCube controls</button>}
       {overlay}
     </div>
   );
@@ -242,7 +248,9 @@ type St = { playing: boolean; t: number; d: number; muted: boolean; rate: number
 const RATES = [0.75, 1, 1.25, 1.5, 2];
 const clock = (s: number) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
 
-function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVideoView; st: St; ctl: React.MutableRefObject<(PlayerControl & { raw: StreamPlayer }) | null>; box: React.RefObject<HTMLDivElement>; cc: boolean; onCc: () => void; onShown?: (on: boolean) => void }) {
+function TapControls({ video, st, ctl, box, cc, onCc, onShown, track, langs, onTrack, onStreamUi }: { video: CubeVideoView; st: St; ctl: React.MutableRefObject<(PlayerControl & { raw: StreamPlayer }) | null>; box: React.RefObject<HTMLDivElement>; cc: boolean; onCc: () => void; onShown?: (on: boolean) => void;
+  track: string | null; langs: string[]; onTrack: (lang: string | null) => void; onStreamUi: () => void }) {
+  const [vol, setVol] = useState(1);
   const [shown, setShown] = useState(true);
   useEffect(() => { onShown?.(shown); }, [shown, onShown]);
   const [menu, setMenu] = useState(false);
@@ -261,7 +269,10 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
   const toggle = () => { const x = c(); if (!x) return; if (x.paused()) x.play(); else x.pause(); keep(true); };
   const skip = (by: number) => { const x = c(); if (!x) return; x.seek(Math.min(Math.max(0, x.time() + by), (st.d || Infinity) - 0.5)); setFlash(by < 0 ? "back" : "on"); setTimeout(() => setFlash(null), 600); keep(true); };
   const mute = () => { const x = c(); if (x) { x.raw.muted = !x.raw.muted; keep(true); } };
-  const setSpeed = (r: number) => { const x = c(); if (x) { (x.raw as unknown as { playbackRate: number }).playbackRate = r; setRate(r); setMenu(false); keep(true); } };
+  const setSpeed = (r: number) => { const x = c(); if (x) { (x.raw as unknown as { playbackRate: number }).playbackRate = r; setRate(r); keep(true); } };
+  const setVolume = (v: number) => { const x = c(); if (x) { (x.raw as unknown as { volume: number }).volume = v; x.raw.muted = v === 0; setVol(v); keep(true); } };
+  const langName = (l: string) => (TRANSLATE_LANGUAGES as Record<string, string>)[l] ?? l.toUpperCase();
+  const item = (on: boolean) => `block w-full rounded px-2 py-1 text-left text-xs ${on ? "bg-[#7A0328] text-white" : "text-white/85 hover:bg-white/10"}`;
   const fullscreen = () => { const b = box.current; if (!b) return; if (document.fullscreenElement) void document.exitFullscreen(); else void b.requestFullscreen?.().catch(() => undefined); keep(true); };
   const share = async () => { const url = window.location.href; try { if (navigator.share) await navigator.share({ title: video.title, url }); else await navigator.clipboard.writeText(url); } catch { /* cancelled */ } keep(true); };
 
@@ -325,10 +336,22 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown }: { video: CubeVi
             <span className="flex-1" />
             <button type="button" onClick={share} aria-label="Share this video" className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10"><CubeIcon name="share" size={18} /></button>
             <div className="relative">
-              <button type="button" onClick={() => { setMenu((m) => !m); keep(true); }} aria-label="Playback speed" aria-expanded={menu} className="flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-[11px] font-bold hover:bg-white/10">{rate === 1 ? <CubeIcon name="settings" size={18} /> : `${rate}×`}</button>
-              {menu && <div className="absolute bottom-10 right-0 w-28 rounded-lg bg-[#141414]/95 p-1 shadow-xl ring-1 ring-white/10">
+              <button type="button" onClick={() => { setMenu((m) => !m); keep(true); }} aria-label="Settings: speed, volume, subtitles" aria-expanded={menu} className="flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-[11px] font-bold hover:bg-white/10">{rate === 1 ? <CubeIcon name="settings" size={18} /> : `${rate}×`}</button>
+              {menu && <div role="menu" aria-label="Player settings" className="absolute bottom-10 right-0 max-h-[calc(56cqw-5.5rem)] w-52 overflow-y-auto overscroll-contain rounded-lg bg-[#141414]/95 p-1.5 shadow-xl ring-1 ring-white/10 [container-type:normal]">
                 <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#d4a64a]">Speed</p>
-                {RATES.map((r) => <button key={r} type="button" onClick={() => setSpeed(r)} className={`block w-full rounded px-2 py-1 text-left text-xs ${r === rate ? "bg-[#7A0328] text-white" : "text-white/85 hover:bg-white/10"}`}>{r === 1 ? "Normal" : `${r}×`}</button>)}
+                <div className="grid grid-cols-5 gap-0.5 px-1">
+                  {RATES.map((r) => <button key={r} type="button" onClick={() => setSpeed(r)} aria-pressed={r === rate} className={`rounded px-1 py-1 text-center text-[11px] ${r === rate ? "bg-[#7A0328] text-white" : "text-white/85 hover:bg-white/10"}`}>{r === 1 ? "1×" : `${r}×`}</button>)}
+                </div>
+                <label className="mt-1.5 block px-2 text-[10px] font-semibold uppercase tracking-wider text-[#d4a64a]" htmlFor="cube-vol">Volume</label>
+                <input id="cube-vol" type="range" min={0} max={1} step={0.05} value={st.muted ? 0 : vol} onChange={(e) => setVolume(Number(e.target.value))}
+                  aria-valuetext={`${Math.round((st.muted ? 0 : vol) * 100)}%`} className="mx-2 my-1 w-[calc(100%-1rem)] accent-[#d4a64a]" />
+                <p className="mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#d4a64a]">Subtitles</p>
+                <button type="button" onClick={() => onTrack(null)} aria-pressed={!track} className={item(!track)}>Off</button>
+                {langs.map((l) => <button key={l} type="button" onClick={() => onTrack(l)} aria-pressed={track === l} className={item(track === l)}>{langName(l)}</button>)}
+                <div className="my-1 h-px bg-white/10" />
+                <button type="button" onClick={onStreamUi} className="block w-full rounded px-2 py-1.5 text-left text-xs text-white/85 hover:bg-white/10">
+                  Stream&rsquo;s controls<span className="block text-[10px] text-white/50">Quality, picture-in-picture and casting</span>
+                </button>
               </div>}
             </div>
             <button type="button" onClick={fullscreen} aria-label={full ? "Leave full screen" : "Full screen"} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10">

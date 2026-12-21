@@ -168,6 +168,9 @@ export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
   // A video: Stream's player and poster (lib/media-rules streamPlayer/streamPoster). Audio: the file and its cover (no iframe).
   playback?: { iframe?: string; audio?: string; poster: string };
   topGifters?: CubeGifter[]; // the watch page only
+  // The watch page only: the subtitle languages this video has in its player (Stream's English track, then each one Translate with
+  // Nana made, lib/cube/translate-server.ts), for the player's subtitle list.
+  captionLangs?: string[];
 };
 
 export type CubeComment = {
