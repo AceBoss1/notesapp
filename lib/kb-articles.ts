@@ -189,7 +189,7 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Hide:** the eye at the top hides everything on the screen (buttons, words and the bar) so you see only the video. Tap **Show** to bring it back. **Clear screen** in More does the same.
 
-**The bar along the bottom:** **Home** takes you back to #NotesApp's home (the Feed), **For you** at the top goes back to the start of the videos, **Analytics** opens your numbers, **+** makes a ClockIt, **Inbox** is your NotesApp messages (the same inbox as everywhere else) and **Profile** is yours.
+**The bar along the bottom:** **Home** takes you back to #NotesApp's home (the Feed), the **ClockIt-Na** logo (and **For you** at the top) goes back to the start of the videos, **+** makes a ClockIt, **Inbox** is your NotesApp messages (the same inbox as everywhere else) and **Profile** is yours.
 
 **Remixes:** every remix links back to the video it came from. The 🔁 number on a video counts its remixes; tap it to see them all (most watched or newest), each labelled with how it was made, and tap one to watch them one after another. **Remix it too** makes yours.
 

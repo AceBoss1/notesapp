@@ -3827,3 +3827,11 @@ Checked in Chromium with a fake camera and Stream's public demo video: each layo
 side recording is a 720×1280 MP4 with the original on the left, the camera on the right and sound. Tests: `clockit.test.ts`
 (`remixRects`, `remixLimit`, `coverCrop`, `nextCorner`).
 
+
+## ClockIt-Na's bar: the logo in place of Analytics (v0.281.1, 21 Dec 2026)
+
+Adams, with a screenshot of the For you feed: "analytics should change to clockit-na logo and should open this rather". The second tab of
+`ClockitBar` is now the ClockIt-Na mark (`ClockitMark`), lit while For you is showing; tapping it goes to For you (from any tab, a
+creator's videos or a remix pile) or back to its first video. Analytics is still the button in the studio's top bar and under the profile.
+The bar is now Home (#NotesApp) · ClockIt-Na · + · Inbox · Profile.
+
