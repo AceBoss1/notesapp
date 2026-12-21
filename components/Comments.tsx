@@ -8,6 +8,7 @@ import { NameBadgeIcons } from "@/components/PersonName";
 import { NO_BADGES } from "@/lib/name-badges";
 import { useEffect, useRef, useState } from "react";
 import LinkedText from "@/components/LinkedText";
+import OwnLinkCard from "@/components/OwnLinkCard";
 import MentionPicker from "@/components/MentionPicker";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
@@ -124,7 +125,10 @@ function CommentRow({
             This comment is hidden — the account is temporarily suspended.
           </p>
         ) : (
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink font-body"><LinkedText text={comment.content} /></p>
+          <>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink font-body"><LinkedText text={comment.content} /></p>
+            <OwnLinkCard text={comment.content} />
+          </>
         )}
 
         <div className="mt-2 flex items-center gap-4 text-xs font-ui">

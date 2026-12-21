@@ -11,15 +11,12 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.284.0",
-    bump: "minor",
+    version: "v0.286.1",
+    bump: "patch",
     date: "2026-12-21",
     changes: [
-      { kind: "added", text: "Messages: Share a contact card, from the paperclip in any chat. It looks like a printed complimentary card in #NotesApp's crimson and gold: the photo, the name, the latest role and where, Contact me on with an icon for #NotesApp and each link on the profile (Facebook, LinkedIn, X, Instagram, TikTok, WhatsApp, website), and a QR code to the profile. Your own card comes first; you can also send anyone's from your chats or by @username." },
-      { kind: "added", text: "A contact card always shows what's on the profile now, so a new job or a new link shows on cards already sent. Tap the card for the profile, or an icon for that link." },
-      { kind: "added", text: "Your digital contact card at naapp.tech/cc/your-name: the card's QR code opens it, with every link you added written out in full, Save contact to add you to a phone in one tap, and your #NotesApp profile. The card's footer shows that address." },
-      { kind: "changed", text: "The home page, About and Booking now list the digital contact card beside the Book a call link." },
-      { kind: "changed", text: "Messages: the paperclip opens a short menu: Photos, videos & files, Share a profile and Share a contact card. Share a profile sends a link that shows as the profile card with View profile, as before, and Share on a person's contact info is now called Share profile." },
+      { kind: "added", text: "A Book a call link shared in a chat or a comment shows a card with the photo, the call and Book a call, instead of a bare link." },
+      { kind: "changed", text: "Comments on journals and Media show the card of a #NotesApp link (a profile, journal, item, course, replay or Book a call link), as chats do, for visitors too." },
     ],
   },
   {
