@@ -472,7 +472,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
           {post.title && <p className="font-ui text-[15px] font-extrabold leading-snug" lang={tr.lang ?? undefined}>{tr.out?.[1] || post.title}</p>}
           {/* The description (Adams, 21 Dec 2026): three lines, then "more"; the whole of it scrolls in its own space, then "less". */}
           {post.caption && <Description text={tr.out?.[0] || post.caption} lang={tr.lang ?? undefined} open={moreCaption} onOpen={setMoreCaption} />}
-          {post.remixOf && <p className="text-xs text-white/75">🔁 Remix of <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link>{post.remixOf.kind && post.remixOf.kind !== "sound" ? ` · ${REMIX_KIND_LABEL[post.remixOf.kind]}` : ""}</p>}
+          {post.remixOf && <p className="text-xs text-white/75">🔁 {post.remixOf.kind === "stitch" ? "Stitched from" : post.remixOf.kind === "side" ? "Duet with" : "Remix of"} <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link>{post.remixOf.kind && post.remixOf.kind !== "sound" && post.remixOf.kind !== "stitch" && post.remixOf.kind !== "side" ? ` · ${REMIX_KIND_LABEL[post.remixOf.kind]}` : ""}</p>}
           {/* Translate with Nana (lib/translate.ts) on the caption; kept for every viewer after the first in that language. */}
           {post.caption && !post.mine && (signedIn
             ? <TranslateButton dark small lang={tr.lang} busy={tr.busy} onOpen={() => setPicking(true)} onOriginal={tr.original} />
