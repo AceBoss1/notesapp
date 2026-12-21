@@ -1,116 +1,215 @@
 import Link from "@/components/IntentLink";
 import Image from "next/image";
 import type { Metadata } from "next";
-import PageHero from "@/components/PageHero";
-import ChallengeStatus from "@/components/challenge/ChallengeStatus";
+import { ChallengeHeroStatus, ChallengeClosing } from "@/components/challenge/ChallengeStatus";
+import { DEFAULT_CHALLENGE, naira, type ChallengeSettings } from "@/lib/challenge";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { challengeSettings } from "@/lib/challenge-server";
+
+// /challenge, redesigned from the owner's Moda canvas "Challenge page redesign" (desktop and mobile, 21 Dec 2026): a dark hero with the
+// banner and three headline figures, four step cards, the prize split as a bar and three cards, the numbered ground rules, and a dark
+// closing band with Nana. Every bar and amount is read from Admin → Growth → Challenge (lib/challenge.ts), never typed here, so the
+// page follows the settings; with no database (a build without credentials) it shows the defaults.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "#1MillionNairaNotesAppChallenge",
   description:
-    "The #1MillionNairaNotesAppChallenge for influencers. Reach 100k views and 10k followers to unlock LIVE video, then hit 2k registered members watching one live to open a ₦1,000,000 giveaway.",
+    "The #1MillionNairaNotesAppChallenge for influencers: bring your audience to #NotesApp, go live, and open a giveaway for you and for the followers who show up.",
 };
 
-const STEPS = [
-  {
-    n: "1",
-    title: "Reach the bar",
-    body: "100,000 views and 10,000 followers, and the 10,000 must be new: people who joined #NotesApp through you after you enrolled, not members who were already here. Hit both and your lives start to count.",
-  },
-  {
-    n: "2",
-    title: "Go live",
-    body: "Start a live on #NotesApp for your audience, from anywhere a live can start: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Only registered #NotesApp members count towards your live audience.",
-  },
-  {
-    n: "3",
-    title: "Reach 2,000 in one live",
-    body: "2,000 registered members watching in a single live, each for at least 5 minutes. It has to happen in one live — viewers from separate lives are not added together.",
-  },
-  {
-    n: "4",
-    title: "The giveaway opens",
-    body: "Once a live you started reaches 2,000 counted viewers, the giveaway opens for that live automatically. It is split three ways below.",
-  },
-];
+async function settings(): Promise<ChallengeSettings> {
+  try {
+    return await challengeSettings(getAdminDb());
+  } catch {
+    return DEFAULT_CHALLENGE;
+  }
+}
 
-const PRIZES = [
-  {
-    amount: "₦250,000",
-    to: "Your followers",
-    body: "In Bonus Credits, between ₦5,000 and ₦25,000 each, for followers who watched your live for at least 5 minutes, chosen by you from a list of the most active. Any follower can be picked, as long as they aren&apos;t a bot and didn&apos;t get on the list by fraud. Each follower also gets 1 month of the personal maroon ✔, and both arrive automatically once they are identity-checked (NIN and face match, through Dojah). They can upgrade to the gold ✔ with their Bonus Credits. Bonus Credits can be spent on boosts, badges, advert banner payments and games.",
-  },
-  {
-    amount: "₦250,000",
-    to: "You",
-    body: "In NotesApp Credit, to spend on anything on the platform: shops, services, calls, boosts and more.",
-  },
-  {
-    amount: "₦500,000",
-    to: "You, in cash",
-    body: "Paid to your bank account, less 7.5% VAT (₦462,500 reaches you).",
-  },
-];
+const n = (x: number) => x.toLocaleString("en-NG");
+const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;
 
-export default function ChallengePage() {
+export default async function ChallengePage() {
+  const s = await settings();
+  const prizeKobo = s.creditKobo + s.cashKobo + s.followersPoolKobo;
+  const prize = naira(prizeKobo);
+  const cashNet = naira(Math.round(s.cashKobo * (1 - s.vatPct / 100)));
+  const watch = plural(s.watchMinutes, "minute");
+  const badge = plural(s.badgeMonths, "month");
+
+  const steps = [
+    {
+      title: "Reach the bar",
+      body: `${n(s.viewsBar)} views and ${n(s.followersBar)} followers, and the ${n(s.followersBar)} must be new: people who joined #NotesApp through you after you enrolled, not members who were already here. Hit both and your lives start to count.`,
+    },
+    {
+      title: "Go live",
+      body: "Start a live on #NotesApp for your audience, from anywhere a live can start: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. Only registered #NotesApp members count towards your live audience.",
+    },
+    {
+      title: `Reach ${n(s.liveBar)} in one live`,
+      body: `${n(s.liveBar)} registered members watching in a single live, each for at least ${watch}. It has to happen in one live: viewers from separate lives are not added together.`,
+    },
+    {
+      title: "The giveaway opens",
+      body: `Once a live you started reaches ${n(s.liveBar)} counted viewers, the giveaway opens for that live automatically. It is split three ways below.`,
+    },
+  ];
+
+  // The split, in the order of the bar: the followers' share, the influencer's credit, the influencer's cash.
+  const pct = (kobo: number) => (prizeKobo > 0 ? (kobo / prizeKobo) * 100 : 0);
+  const split = [
+    { label: "Your followers", kobo: s.followersPoolKobo, cls: "bg-crimson-bright/35 text-crimson-deep" },
+    { label: "You", kobo: s.creditKobo, cls: "bg-crimson-bright text-white" },
+    { label: "You, in cash", kobo: s.cashKobo, cls: "bg-crimson-deep text-white" },
+  ].filter((x) => x.kobo > 0);
+
+  const rules = [
+    "Every view, follower and live viewer is counted and checked. Fake accounts, bots and self-viewing don't count, and an account that tries them is disqualified.",
+    "Enrolled influencers get a private challenge dashboard showing their qualified followers, views and live audience against each bar, and the status of any prize.",
+    `Each influencer can win once, and the first ${n(s.monthlySlots)} influencers to qualify each month are paid.`,
+    `A viewer counts after ${watch} of watching. Your follower picks come from a list of the viewers who were most active in the last ${plural(s.pickWindowMinutes, "minute")} of your live, ranked by shares, then likes, then comments. You can't pick yourself, your own other accounts, or accounts linked to you.`,
+    `Before the ${naira(s.cashKobo)} cash payout we confirm your identity (NIN and a face match, through Dojah) and handle any tax that applies.`,
+    `The influencer also gets ${badge} of the identity-checked gold ✔ badge, free. Every prize has a ${n(s.claimDays)}-day claim window, and an unclaimed prize expires.`,
+    "Bonus Credits can't be transferred or cashed out.",
+  ];
+
   return (
     <>
-      <PageHero eyebrow="For influencers" title={<>#1MillionNairaNotesAppChallenge</>}>
-        <p>Bring your audience to #NotesApp, go live, and open a ₦1,000,000 giveaway — for you and for the followers who show up.</p>
-      </PageHero>
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-
-      <Image
-        src="/images/challenge/challenge-banner.webp"
-        alt="#1MillionNairaNotesAppChallenge for influencers: ₦10m up for grabs each month. Reach 100k views and 10k new followers, go live, reach 2,000 viewers in one live, and the ₦1,000,000 giveaway opens."
-        width={2000}
-        height={1125}
-        priority
-        sizes="(min-width: 896px) 896px, 100vw"
-        className="mt-8 h-auto w-full rounded-lg border border-rule"
-      />
-
-      <section className="mt-12" aria-labelledby="how">
-        <h2 id="how" className="font-display text-2xl text-ink">How it works</h2>
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {STEPS.map((s) => (
-            <div key={s.n} className="card p-6">
-              <span className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">Step {s.n}</span>
-              <h3 className="mt-2 font-display text-xl text-ink">{s.title}</h3>
-              <p className="mt-2 text-sm text-slate">{s.body}</p>
+      {/* Hero */}
+      <section className="bg-[linear-gradient(135deg,#1a1210_0%,#2a0a14_60%,#4e0119_100%)] text-[#fbf6f2]">
+        <div className="mx-auto max-w-6xl px-4 pb-12 pt-12 sm:px-6 lg:px-8 lg:pt-20">
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <div>
+              <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-[#e8859f]">For influencers</p>
+              <h1 className="mt-4 break-words font-display text-[40px] font-medium leading-[1.1] sm:text-5xl lg:text-[58px]">
+                #1MillionNaira<br />NotesAppChallenge
+              </h1>
+              <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-[#dbd0ca] sm:text-[19px]">
+                Bring your audience to #NotesApp, go live, and open a {prize} giveaway, for you and for the followers who show up.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+                <Link href="/signup" className="rounded-full bg-crimson-bright px-7 py-4 font-ui text-base font-semibold text-white hover:opacity-90">
+                  Create your #NotesApp account
+                </Link>
+                <a href="#how" className="font-ui text-base font-semibold text-[#fbf6f2] hover:underline">How it works ↓</a>
+              </div>
             </div>
-          ))}
+            <Image
+              src="/images/challenge/challenge-banner.webp"
+              alt="#1MillionNairaNotesAppChallenge for influencers."
+              width={2000}
+              height={1125}
+              priority
+              sizes="(min-width: 1024px) 540px, 100vw"
+              className="aspect-video h-auto w-full rounded-[20px] object-cover lg:ml-auto lg:max-w-[540px]"
+            />
+          </div>
+
+          <dl className="mt-14 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[#5a2a36]">
+            <div className="sm:pr-8">
+              <dt className="font-display text-[30px] font-medium text-white sm:text-[34px]">Up to {naira(prizeKobo * s.monthlySlots)}</dt>
+              <dd className="mt-1 text-[15px] text-[#a99f9a]">a month</dd>
+            </div>
+            <div className="sm:px-8">
+              <dt className="font-display text-[30px] font-medium text-white sm:text-[34px]">{prize} each</dt>
+              <dd className="mt-1 text-[15px] text-[#a99f9a]">for the first {n(s.monthlySlots)} influencers who qualify</dd>
+            </div>
+            <ChallengeHeroStatus />
+          </dl>
         </div>
       </section>
 
-      <section className="mt-12" aria-labelledby="prizes">
-        <h2 id="prizes" className="font-display text-2xl text-ink">What each ₦1,000,000 is made of</h2>
-        <p className="mt-2 text-sm text-slate">Up to ₦10,000,000 a month: ₦1,000,000 each for the first 10 influencers who qualify.</p>
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {PRIZES.map((p) => (
-            <div key={p.to} className="card border-crimson p-6">
-              <p className="font-display text-3xl text-ink">{p.amount}</p>
-              <p className="mt-1 font-ui text-sm font-bold text-ink">{p.to}</p>
-              <p className="mt-2 text-sm text-slate">{p.body}</p>
+      {/* How it works */}
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 lg:px-8 lg:py-24" aria-labelledby="how-title">
+        <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-crimson-bright">Four steps</p>
+        <h2 id="how-title" className="mt-3 font-display text-4xl font-medium leading-tight text-ink sm:text-[52px]">How it works</h2>
+        <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((step, i) => {
+            const last = i === steps.length - 1;
+            return (
+              <li key={step.title} className={`rounded-[20px] p-6 ${last ? "bg-crimson-bright text-white" : "border border-rule bg-card"}`}>
+                <span className={`block font-display text-[58px] font-medium leading-none ${last ? "text-white" : "text-crimson-bright"}`}>{i + 1}</span>
+                <h3 className={`mt-6 font-display text-2xl font-semibold ${last ? "text-white" : "text-ink"}`}>{step.title}</h3>
+                <p className={`mt-3 text-base leading-relaxed ${last ? "text-[#fbe4ea]" : "text-slate"}`}>{step.body}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      {/* The prize */}
+      <section className="bg-field" aria-labelledby="prize-title">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+          <h2 id="prize-title" className="font-display text-4xl font-medium leading-tight text-ink sm:text-[52px]">What each {prize} is made of</h2>
+          <p className="mt-4 text-lg leading-relaxed text-slate">
+            Up to {naira(prizeKobo * s.monthlySlots)} a month: {prize} each for the first {n(s.monthlySlots)} influencers who qualify.
+          </p>
+
+          <div className="mt-8 flex gap-1.5" aria-hidden>
+            {split.map((x) => (
+              <div key={x.label} style={{ width: `${pct(x.kobo)}%` }} className={`flex h-10 min-w-0 items-center justify-center rounded-lg px-2 font-ui text-[11px] font-bold sm:text-[13px] ${x.cls}`}>
+                <span className="truncate"><span className="hidden sm:inline">{x.label} · </span>{naira(x.kobo)}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-[468fr_708fr]">
+            <div className="flex min-h-[320px] flex-col justify-end rounded-3xl bg-crimson-deep p-8 text-white lg:min-h-[560px] lg:p-10">
+              <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-[#e8859f]">You, in cash</p>
+              <p className="mt-3 font-display text-6xl font-medium sm:text-[83px] sm:leading-none">{naira(s.cashKobo)}</p>
+              <p className="mt-5 text-lg leading-relaxed text-[#dbd0ca]">
+                Paid to your bank account, less {s.vatPct}% VAT ({cashNet} reaches you).
+              </p>
             </div>
-          ))}
+            <div className="grid gap-6">
+              <div className="flex flex-col gap-4 rounded-3xl border border-rule bg-card p-8 sm:flex-row sm:items-center sm:gap-8">
+                <div className="sm:w-56 sm:shrink-0">
+                  <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-crimson-bright">You</p>
+                  <p className="mt-1 font-display text-5xl font-medium text-ink">{naira(s.creditKobo)}</p>
+                </div>
+                <p className="text-base leading-relaxed text-slate">In NotesApp Credit, to spend on anything on the platform: shops, services, calls, boosts and more.</p>
+              </div>
+              <div className="rounded-3xl border border-rule bg-card p-8">
+                <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-crimson-bright">Your followers</p>
+                <p className="mt-1 font-display text-5xl font-medium text-ink">{naira(s.followersPoolKobo)}</p>
+                <p className="mt-4 text-[15px] leading-relaxed text-slate">
+                  In Bonus Credits, between {naira(s.followerMinKobo)} and {naira(s.followerMaxKobo)} each, for followers who watched your live for at least {watch}, chosen by you from a list of the most active. Any follower can be picked, as long as they aren&apos;t a bot and didn&apos;t get on the list by fraud. Each follower also gets {badge} of the personal maroon ✔, and both arrive automatically once they are identity-checked (NIN and face match, through Dojah). They can upgrade to the gold ✔ with their Bonus Credits. Bonus Credits can be spent on boosts, badges, advert banner payments and games.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="mt-12" aria-labelledby="rules">
-        <h2 id="rules" className="font-display text-2xl text-ink">The ground rules</h2>
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate">
-          <li>Every view, follower and live viewer is counted and checked. Fake accounts, bots and self-viewing don&apos;t count, and an account that tries them is disqualified.</li>
-          <li>Enrolled influencers get a private challenge dashboard showing their qualified followers, views and live audience against each bar, and the status of any prize.</li>
-          <li>Each influencer can win once, and the first 10 influencers to qualify each month are paid.</li>
-          <li>A viewer counts after 5 minutes of watching. Your follower picks come from a list of the viewers who were most active in the last 5 minutes of your live, ranked by shares, then likes, then comments. You can&apos;t pick yourself, your own other accounts, or accounts linked to you.</li>
-          <li>Before the ₦500,000 cash payout we confirm your identity (NIN and a face match, through Dojah) and handle any tax that applies.</li>
-          <li>The influencer also gets 1 month of the identity-checked gold ✔ badge, free. Every prize has a 30-day claim window, and an unclaimed prize expires.</li>
-          <li>Bonus Credits can&apos;t be transferred or cashed out.</li>
-        </ul>
+      {/* Ground rules */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24" aria-labelledby="rules-title">
+        <div className="grid gap-8 lg:grid-cols-[340px_1fr] lg:gap-14">
+          <div>
+            <p className="font-ui text-[13px] font-bold uppercase tracking-eyebrow text-crimson-bright">Fair play</p>
+            <h2 id="rules-title" className="mt-3 font-display text-4xl font-medium leading-tight text-ink sm:text-[52px]">The ground rules</h2>
+            {/* Desktop only (owner, 21 Dec 2026): the challenge artwork from /brand fills the column under the heading. */}
+            <Image
+              src="/images/brand/challenge-graphic.webp"
+              alt="#1MillionNairaNotesAppChallenge: a creator going live on a phone"
+              width={1536}
+              height={1024}
+              sizes="340px"
+              className="mt-10 hidden h-auto w-full rounded-[20px] border border-rule lg:block"
+            />
+          </div>
+          <ol className="divide-y divide-rule">
+            {rules.map((r, i) => (
+              <li key={i} className="flex gap-5 py-5 first:pt-0 sm:gap-6">
+                <span className="w-8 shrink-0 font-display text-[28px] font-medium leading-none text-crimson-bright sm:w-12">{i + 1}</span>
+                <p className="text-[17px] leading-relaxed text-ink">{r}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      <ChallengeStatus />
-    </div>
+      <ChallengeClosing />
     </>
   );
 }
