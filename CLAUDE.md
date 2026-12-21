@@ -18,8 +18,9 @@ commit with the same title as the main commit (version included). naapp is the c
 - **Internal or working figures**: any file with our own revenue, costs, budgets, salaries, cap table, projections, member or
   payment counts, prices under negotiation or other working numbers (seeds, scripts, fixtures or notes that carry them).
 
-**Commit format** (owner, 21 Dec 2026): naapp commits go under the owner's name, never "Claude", and no Claude or model
-co-author line. Author: the same author as the notesapp main commit being copied (`git log -1 --format='%an <%ae>'`). Message:
+**Commit format** (owner, 21 Dec 2026): every naapp commit's author is exactly `Emmanuel Adams | Adams Consults
+<emmanuel@adams.com.ng>` (set both `--author` and the committer). Never "Claude" as author or committer, never a model name
+anywhere, and no `Co-authored-by: Claude …` (or any Claude/model co-author) line at the end. Message:
 
 ```
 <the main commit's title, without the "(#123)" PR number>
