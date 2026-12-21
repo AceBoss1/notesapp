@@ -60,3 +60,28 @@ export function sizedFrom(mediaBase: string | undefined, url: string | null | un
   u.searchParams.set("w", String(w));
   return u.toString();
 }
+
+// A next/image loader (docs/CLOUDFLARE_MOVE.md, stage 1, behind NEXT_PUBLIC_MEDIA_IMAGES; lib/media-image.ts has mediaLoader): a
+// media-bucket picture goes to the media-images worker at the width next/image asks for (already in device pixels, so not doubled
+// like sizedFrom), so Vercel's image optimisation, which Vercel bills, never sees it. Anything else gets exactly what next/image's own
+// loader gives (/_next/image), except SVGs, data: and blob: addresses, which next/image would show as they are anyway.
+export type LoaderParams = { src: string; width: number; quality?: number };
+export function mediaLoaderFrom(mediaBase: string | undefined) {
+  return ({ src, width, quality }: LoaderParams): string => {
+    if (/^(data|blob):/i.test(src) || /\.svg$/i.test(src.split(/[?#]/)[0])) return src;
+    if (mediaBase && /^https?:/i.test(src)) {
+      try {
+        const base = new URL(mediaBase);
+        const u = new URL(src);
+        const w = snapWidth(width);
+        if (u.origin === base.origin && isPicturePath(u.pathname) && w) {
+          u.searchParams.set("w", String(w));
+          return u.toString();
+        }
+      } catch {
+        // not an address: next/image's own loader below
+      }
+    }
+    return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
+  };
+}

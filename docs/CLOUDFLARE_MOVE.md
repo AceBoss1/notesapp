@@ -48,6 +48,49 @@ optimisation, data transfer, ISR writes) is the one to take off first.
 `workers/media-images/README.md`: enable Images → Transformations on `notesapp.name.ng`, give the GitHub Actions Cloudflare token
 **Workers Routes: Edit** on that zone, then run Actions → **Deploy media images**.
 
+**Then take next/image off Vercel's bill** (owner, 21 Dec 2026: "my vercel bill is becoming outrageous"). Pages that show members'
+pictures with next/image (avatars, featured images, comment pictures) used Vercel's image optimisation, which Vercel bills per picture.
+With `NEXT_PUBLIC_MEDIA_IMAGES` on, a media-bucket picture there goes to the media-images worker instead (`mediaLoader` for client
+components, `mediaImage()` for server components, both in `lib/media-image.ts`; the rule is `mediaLoaderFrom` in
+`lib/media-sizes.ts`). Our own `/images` files and other sites' pictures still go through Vercel as before (few, and cached).
+
+1. Check the worker first: open any picture address from the site with `?w=256` on the end; the response has a `cf-resized` header.
+2. Vercel → Settings → Environment Variables (Production): `NEXT_PUBLIC_MEDIA_IMAGES` = `on`, then **Redeploy**.
+3. Check: on a journal page, the featured picture's address is `media.notesapp.name.ng/…?w=…`, not `/_next/image?…`. Vercel → Usage →
+   Image Optimization should flatten over the next days.
+
+Undo: remove the variable and redeploy (or Vercel → Deployments → the previous one → **Instant Rollback**).
+
+## Where it stands (21 Dec 2026)
+
+| Stage | Code | Live |
+|---|---|---|
+| 0 Function region | Not needed | Owner to check |
+| 1 Pictures (worker) | Built | No: **Deploy media images** has never been run |
+| 1 next/image through Cloudflare | Built (`NEXT_PUBLIC_MEDIA_IMAGES`) | Off until stage 1 is live |
+| 2 Scheduled jobs (worker) | Built | No: **Deploy cron** has never been run; `vercel.json` still has the agents and nana-jobs crons |
+| 2 Turnstile | Built | Off until the keys are set |
+| Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
+| 3 to 6 | Not started | |
+
+The repository's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub secrets work (Deploy live rooms ran on 21 Dec), so the
+deploys only wait on the dashboard steps below. Order of the move (owner, 21 Dec 2026): "we are moving first things covered by the
+$100,000 cloudflare grant". Stages 1 to 6 all run on Workers, Images and R2, which the credits cover; Email Service, Realtime and
+Workers AI are not covered and stay as they are.
+
+## Deploys and rolling back on Cloudflare
+
+- **How we deploy:** GitHub Actions (`.github/workflows/deploy-*.yml`) runs `wrangler deploy` for each worker, by hand from the
+  Actions tab, so the owner chooses when. Cloudflare's own **Workers Builds** (connect the repository; deploys on every push, preview
+  addresses for branches) is the other option and is what stage 6 should use for the app itself.
+- **Every deploy is a version.** To go back: Cloudflare → Workers & Pages → the worker → **Deployments** → pick an earlier one →
+  **Rollback**, or `npx wrangler@4.40.0 rollback` in the worker's folder. It takes seconds and doesn't rebuild. It brings back the
+  code and settings, not data (Firestore, KV, D1 and Durable Object storage stay as they are).
+- **Gradual rollouts:** `wrangler versions upload` then `wrangler versions deploy` sends a share of traffic (say 10%) to the new
+  version first.
+- **Until stage 6, Vercel stays the safety net:** each stage has its own undo (above), and at stage 6 the domains can be pointed back
+  at Vercel.
+
 ## Stage 2 owner steps
 
 Both parts are off until these are done; merging the code changes nothing for members.

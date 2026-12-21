@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import NanaAssist from "./NanaAssist";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { Note, slugify, createNote, updateNote, slugTaken, getNoteById, logPublishedFor } from "@/lib/firestore-notes";
 import { reportValue } from "@/lib/growth-client";
 import { deleteField } from "firebase/firestore";
@@ -348,7 +349,7 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
         )}
         {featuredImage && (
           <Image
-            src={featuredImage}
+            src={featuredImage} loader={mediaLoader}
             alt="Featured"
             width={240}
             height={140}

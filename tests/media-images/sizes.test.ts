@@ -1,6 +1,6 @@
 // Smaller pictures through Cloudflare (lib/media-sizes.ts, workers/media-images). Run: npm run test:media-images → "ALL OK".
 import assert from "node:assert/strict";
-import { MEDIA_MAX_WIDTH, MEDIA_WIDTHS, isPicturePath, pictureVariant, sizedFrom, snapWidth } from "../../lib/media-sizes";
+import { MEDIA_MAX_WIDTH, MEDIA_WIDTHS, isPicturePath, mediaLoaderFrom, pictureVariant, sizedFrom, snapWidth } from "../../lib/media-sizes";
 import worker from "../../workers/media-images/src/index";
 
 const MEDIA = "https://media.notesapp.name.ng";
@@ -38,6 +38,18 @@ const req = (o: Partial<Parameters<typeof pictureVariant>[0]> = {}) =>
   assert.equal(sizedFrom(MEDIA, `${MEDIA}/drama/c.jpg`, 240), `${MEDIA}/drama/c.jpg?w=640`);
   assert.equal(sizedFrom(MEDIA, `${MEDIA}/drama/c.jpg?w=96`, 240), `${MEDIA}/drama/c.jpg?w=640`, "an old ?w= is replaced, not doubled");
   assert.equal(sizedFrom(MEDIA, `${MEDIA}/a.jpg?v=3`, 100), `${MEDIA}/a.jpg?v=3&w=256`, "other query values stay");
+
+  // ── next/image loader (NEXT_PUBLIC_MEDIA_IMAGES) ──
+  const load = mediaLoaderFrom(MEDIA);
+  assert.equal(load({ src: `${MEDIA}/u/1/avatar.webp`, width: 96 }), `${MEDIA}/u/1/avatar.webp?w=96`, "a media picture goes to Cloudflare");
+  assert.equal(load({ src: `${MEDIA}/n/c.jpg`, width: 750, quality: 90 }), `${MEDIA}/n/c.jpg?w=960`, "device pixels, rounded up, not doubled");
+  assert.equal(load({ src: `${MEDIA}/n/c.jpg`, width: 3840 }), `${MEDIA}/n/c.jpg?w=${MEDIA_MAX_WIDTH}`, "capped at the largest width");
+  assert.equal(load({ src: "/images/brand/notesapp-icon.webp", width: 64 }), "/_next/image?url=%2Fimages%2Fbrand%2Fnotesapp-icon.webp&w=64&q=75", "our own files: next/image's loader");
+  assert.equal(load({ src: "https://lh3.googleusercontent.com/a/x=s96", width: 96, quality: 60 }), "/_next/image?url=https%3A%2F%2Flh3.googleusercontent.com%2Fa%2Fx%3Ds96&w=96&q=60", "other sites: next/image's loader");
+  assert.equal(load({ src: `${MEDIA}/stickers/x.gif`, width: 96 }), `/_next/image?url=${encodeURIComponent(`${MEDIA}/stickers/x.gif`)}&w=96&q=75`, "media GIFs: next/image's loader, as before");
+  assert.equal(load({ src: "/images/logo.svg", width: 96 }), "/images/logo.svg", "SVGs as they are");
+  assert.equal(load({ src: "data:image/png;base64,AAAA", width: 96 }), "data:image/png;base64,AAAA");
+  assert.equal(mediaLoaderFrom(undefined)({ src: `${MEDIA}/a.jpg`, width: 96 }), `/_next/image?url=${encodeURIComponent(`${MEDIA}/a.jpg`)}&w=96&q=75`, "no media address: next/image's loader");
   assert.equal(sizedFrom(`${MEDIA}/`, `${MEDIA}/a.png`, 100), `${MEDIA}/a.png?w=256`, "a trailing slash on the setting is fine");
   assert.equal(sizedFrom(MEDIA, "/images/brand/icon-192.png", 40), "/images/brand/icon-192.png", "our own files: unchanged");
   assert.equal(sizedFrom(MEDIA, "https://res.cloudinary.com/x/a.jpg", 40), "https://res.cloudinary.com/x/a.jpg", "other sites: unchanged");

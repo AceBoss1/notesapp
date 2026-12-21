@@ -55,6 +55,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `R2_BUCKET_NAME` | no | Public media bucket (default notesapp-media): images, avatars, post videos. |
 | `R2_PRIVATE_BUCKET` | no | Private bucket for paid downloads, message files and live recordings (a name). |
 | `NEXT_PUBLIC_R2_PUBLIC_URL` | no | Public URL of the media bucket (https://media.notesapp.name.ng). |
+| `NEXT_PUBLIC_MEDIA_IMAGES` | no | on: pictures from the media bucket shown with next/image (avatars, featured images, post pictures) are made smaller by Cloudflare (the media-images worker) instead of Vercel's image optimisation, which Vercel bills for. Turn it on only after the Deploy media images workflow has run and a picture address with ?w=256 answers with the cf-resized header (workers/media-images/README.md); then redeploy. Off or unset: Vercel optimises them as before. docs/CLOUDFLARE_MOVE.md, stage 1. |
 | `CLOUDFLARE_STREAM_TOKEN` | **yes** | Cloudflare API token with Stream: Edit, for video lessons of view-only items and courses. Without it only PDF lessons work. |
 | `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream (and Workers AI and Email Sending) when it isn't R2_ACCOUNT_ID. |
 | `CLOUDFLARE_ANALYTICS_TOKEN` | **yes** | Cloudflare API token with Account Analytics: Read, for the admin dashboard's video-watched number (Stream minutes viewed in 30 days, by country). Without it the dashboard tries CLOUDFLARE_STREAM_TOKEN, and shows how to connect if that can't read analytics. |

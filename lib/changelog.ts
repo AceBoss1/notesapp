@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.287.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+    ],
+  },
+  {
     version: "v0.287.0",
     bump: "minor",
     date: "2026-12-21",

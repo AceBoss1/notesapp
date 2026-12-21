@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { NoteWithComputed } from "@/lib/firestore-notes";
 import { noteHeading, topicLabel, topicsOf } from "@/lib/topics";
 
@@ -46,7 +47,7 @@ export default function NotesGrid({ notes }: { notes: NoteWithComputed[] }) {
           <Link key={n.slug} href={`/journals/${n.slug}`} className="group">
             {n.featured_image && (
               <Image
-                src={n.featured_image}
+                src={n.featured_image} loader={mediaLoader}
                 alt={n.title}
                 width={400}
                 height={260}
