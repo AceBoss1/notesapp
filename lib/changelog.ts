@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.280.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "NotesCube videos no longer stop after about 3 seconds: the player kept reloading itself as the video played." },
+      { kind: "changed", text: "NotesCube: the top right of a video shows the channel's icon while it plays, and the #NotesApp account behind it (its picture and @username) when you tap to bring up the controls." },
+    ],
+  },
+  {
     version: "v0.280.0",
     bump: "minor",
     date: "2026-12-21",
@@ -21,6 +30,9 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "The remix count on a video opens every public remix of it, most watched or newest first, each saying how it was made. Tap one to watch them all one after another, or Remix it too to make your own." },
       { kind: "changed", text: "ClockIt-Na opens full screen with its own bar along the bottom: Home (back to #NotesApp's home), Analytics, + to make a ClockIt, Inbox (your NotesApp messages) and Profile. For you at the top takes you back to the start of the videos." },
       { kind: "fixed", text: "In the ClockIt-Na studio, the Post your ClockIt bar no longer sits over the video behind it." },
+    ],
+  },
+  {
     version: "v0.279.0",
     bump: "minor",
     date: "2026-12-21",
