@@ -98,6 +98,8 @@ export type MediaPostDoc = {
   // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
   // checked by the creator before posting. Drawn by the player, so viewers can turn them off and the creator can take them off.
   captions?: Captions;
+  // A photo ClockIt (lib/photo-reel.ts): where each photo starts, and whether the song is in the video (players don't play it again).
+  reel?: { cuts: number[]; songIn: boolean };
   // Original sounds (Adams, 19 Dec 2026; lib/original-sounds.ts): what became of the video's own sound in NotesApp Sounds. osPrint / osKeys /
   // osSilent: the device's print of the sound until it's settled; osPending: Cloudflare is making the audio file (the cron's query).
   originalSound?: PostOriginal; osPrint?: string; osKeys?: number[]; osSilent?: boolean; osPending?: boolean;
@@ -124,6 +126,7 @@ export type MediaPostView = {
   // A live's highlight: where the full live is (its NotesCube page).
   fullLive?: { href: string };
   captions?: Captions; // a video's subtitles (MediaPostDoc.captions)
+  reel?: { cuts: number[]; songIn: boolean }; // a photo ClockIt (MediaPostDoc.reel)
 };
 
 // Cloudflare Stream's own public addresses for a video (Media videos use public playback, not the signed playback courses use).
