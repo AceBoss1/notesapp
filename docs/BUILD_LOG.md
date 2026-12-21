@@ -3862,3 +3862,20 @@ row; ClockIt-Na's Share puts **Download video** there. It uses the Media downloa
 downloads (off by default; teen accounts can't), counted in downloadCount. With downloads off it is greyed with why; on your own video it
 reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Checked with screenshots: on, off and the download called.
 
+## ClockIt-Na: Duet, Stitch and Swap on every remix (v0.284.0, 21 Dec 2026)
+
+Adams approved the live mockups ("approved all your mocks-build"): screens 11 to 13 are Duet and Stitch in the remix chooser, picking their
+part, and a posted Stitch. Then: "all remix should have possibility of swapping creator position with other position".
+
+- **Duet:** `side` keeps its id (posts already carry it) and is labelled "Duet (side by side)"; a posted one says "Duet with @them".
+- **Stitch:** a new remix kind (`stitch`, server-validated through `isRemixKind`). In the studio a panel picks where their part starts and
+  how long it is (1 to 5 s, `stitchPart` keeps it inside the original) with Preview. Recording starts by playing their part full frame
+  (with its sound, mixed with the mic) and carries straight on into the camera; the record button can't pause in the middle of it. An
+  upload is rendered with their part first. It keeps the plan's limit (their part counts towards it). The posted video says "Stitched
+  from @them". A layout's dropped NotesApp sound rule applies (their sound is in the video).
+- **Swap:** the ⇄ tool on the right for every kind with the original showing, before the first clip. `remixRects(kind, W, H, corner,
+  swap)` swaps the two boxes; in picture in picture theirs then fills the frame and yours is the corner box (drawn on top with the
+  shadow and white edge). A swapped Stitch records yours, then on Next plays their part onto the end; yours stops early enough to fit.
+- Checked in Chromium with a fake camera and Stream's demo video: Stitch 7.2 s (theirs first), swapped Stitch 13.1 s (yours, then their
+  5 s), Duet and picture in picture swapped. Tests: `clockit.test.ts` (`remixRects` swap, `stitchPart`, `remixLimit` stitch).
+

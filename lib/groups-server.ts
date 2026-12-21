@@ -6,7 +6,8 @@ import { GROUP_MEMBERS_MAX, GROUP_TITLE_MAX, MESSAGE_MAX, attachmentLabel, newGr
 import { lockedPackIn } from "./emoji-packs";
 import { effectiveTier } from "./effective-tier";
 import { dropKept } from "./message-kept";
-import { MessageError, claimAttachments, groupInfoOf, mutedAmong, quoteOf, type FileDeps, type Notify, type SendInput } from "./messages-server";
+import { MessageError, claimAttachments, contactCardToSend, groupInfoOf, mutedAmong, quoteOf, type FileDeps, type Notify, type SendInput } from "./messages-server";
+import { contactCardPreview } from "./contact-card";
 import { notifyBell } from "./email";
 import { getAdminApp, getAdminDb } from "./firebase-admin";
 import { r2PublicUrl } from "./r2";
@@ -116,7 +117,8 @@ export async function sendGroupMessage(
   const ids = Array.isArray(input.attachmentIds) ? input.attachmentIds.map(String) : [];
   const sticker = input.sticker ? String(input.sticker) : "";
   if (sticker && !stickerById(sticker)) throw new MessageError(400, "That sticker isn't available.");
-  if (!text && !ids.length && !sticker) throw new MessageError(400, "Write a message first.");
+  const card = await contactCardToSend(db, input, !!(text || ids.length || sticker));
+  if (!text && !ids.length && !sticker && !card) throw new MessageError(400, "Write a message first.");
   if (text.length > MESSAGE_MAX) throw new MessageError(413, `Messages can be up to ${MESSAGE_MAX} characters.`);
   const me = await userOf(db, fromUid);
   const locked = lockedPackIn(text, me.tier, packCodesIn);
@@ -125,7 +127,7 @@ export async function sendGroupMessage(
   if (info.sendLocked && !info.adminUids.includes(fromUid)) throw new MessageError(403, "Only group admins can send messages in this group right now.");
 
   const attachments = ids.length ? await claimAttachments(db, fromUid, ids, files) : [];
-  const preview = (text || (attachments.length ? attachmentLabel(attachments) : "🖼 Sticker")).slice(0, 120);
+  const preview = (text || (attachments.length ? attachmentLabel(attachments) : card ? contactCardPreview(card.name) : "🖼 Sticker")).slice(0, 120);
   const replyTo = input.replyToId ? await quoteOf(db, cid, String(input.replyToId)) : undefined;
   const messageId = `${String(now.getTime()).padStart(13, "0")}_${randomBytes(4).toString("hex")}`;
   const createdAt = now.toISOString();
@@ -138,7 +140,7 @@ export async function sendGroupMessage(
     if (fresh.sendLocked === true && !((fresh.adminUids as string[] | undefined) ?? []).includes(fromUid)) throw new MessageError(403, "Only group admins can send messages in this group right now.");
     for (const u of fresh.participants as string[]) if (u !== fromUid && ((fresh.unread?.[u] as number | undefined) ?? 0) === 0) wasQuiet.push(u);
     const expireAt = expiryFor(fresh, now); // disappearing messages (lib/disappearing.ts)
-    t.set(ref.collection("messages").doc(messageId), { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(input.scheduledCall ? { scheduledCall: input.scheduledCall } : {}) });
+    t.set(ref.collection("messages").doc(messageId), { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(card ? { contactCard: card.uid } : {}), ...(replyTo ? { replyTo } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(input.scheduledCall ? { scheduledCall: input.scheduledCall } : {}) });
     const patch: Record<string, unknown> = { lastMessage: { from: fromUid, fromName: me.displayName, text: preview, at: createdAt }, lastMessageAt: createdAt, [`unread.${fromUid}`]: 0 };
     for (const u of others) patch[`unread.${u}`] = FieldValue.increment(1);
     t.update(ref, patch);
@@ -200,7 +202,7 @@ export async function wipeMessage(db: Firestore, cid: string, messageId: string,
   if (m.removed || m.call) return false;
   for (const f of (m.attachments as { key: string }[] | undefined) ?? []) await deleteFile(String(f.key)).catch(() => {});
   const at = now.toISOString();
-  await ref.update({ text: "", removed: { by, at }, attachments: FieldValue.delete(), sticker: FieldValue.delete(), momentRef: FieldValue.delete(), replyTo: FieldValue.delete(), reactions: FieldValue.delete() });
+  await ref.update({ text: "", removed: { by, at }, attachments: FieldValue.delete(), sticker: FieldValue.delete(), contactCard: FieldValue.delete(), momentRef: FieldValue.delete(), replyTo: FieldValue.delete(), reactions: FieldValue.delete() });
   await dropKept(db, ref.id).catch(() => {}); // kept copies go with it
   const label = by === "admin" ? "Message removed by a group admin" : "Message removed by #NotesApp";
   const quotes = await convRef.collection("messages").where("replyTo.id", "==", messageId).get();

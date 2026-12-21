@@ -31,6 +31,7 @@ export default function KeptMessages({ user }: { user: User }) {
             {k.text && <p className="mt-2 line-clamp-6 whitespace-pre-wrap text-[15px] text-ink">{k.text}</p>}
             {k.files.length > 0 && <p className="mt-2 text-xs text-slate">📎 {k.files.join(", ")}</p>}
             {k.sticker && !k.text && <p className="mt-2 text-xs text-slate">🖼 A sticker</p>}
+            {k.contactCard && !k.text && <p className="mt-2 text-xs text-slate">👤 A contact card</p>}
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               <Link href={`/messages/${k.cid}#m-${k.messageId}`} className="rounded-full border border-rule px-3 py-1.5 font-semibold text-ink hover:bg-paper">Open the chat</Link>
               {k.from === user.uid && k.text && <button type="button" onClick={() => toDraft(k.text)} className="rounded-full border border-rule px-3 py-1.5 font-semibold text-crimson hover:bg-paper">📝 Start a journal draft</button>}
