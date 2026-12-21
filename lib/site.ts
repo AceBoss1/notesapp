@@ -39,14 +39,15 @@ export const WHAT_IS_INTRO =
   "#NotesApp is one home for African creators, professionals and businesses and the people they serve, where everyone is welcome as family: publish your work, take bookings, sell, teach, talk and get paid in your local currency, all in one place.";
 export const WHAT_YOU_CAN_DO = [
   "Write journals and share them with readers who follow you and the topics they care about",
-  "Take bookings for 1:1 sessions and small paid meetings, in person or online, and run events people find in Discover",
+  "Take bookings for 1:1 sessions and small paid meetings, in person or online, share a free Book a call link on LinkedIn, and run events people find in Discover",
   "Sell physical goods, digital downloads, PDFs and video courses, in your own store and in Notes Market, with your own discount codes and coupons",
   "Teach free and paid courses in Notes Academy, on your own, with co-tutors or as an organisation, with quizzes, and give learners certificates anyone can check",
   "Prepare for JAMB, WAEC and NECO with Naija Exam Prep: free practice questions with explanations, timed mocks and packs that work offline",
   "Run a community for your church, school, club or business, with announcements, Spaces, private Circles, audio rooms, events with paid tickets, and giving",
   "Find a job on Notes Jobs and apply with your NotesApp account, or post jobs free as a verified organisation",
   "Message people and groups, and make free voice and video calls",
-  "Go live, free or with tickets, and let anyone watch a live that's open to everyone, even without an account",
+  "Watch and post long videos and audio on NotesCube, short videos on ClockIt-Na and drama series on NotesDrama, where free ones play without an account",
+  "Go live, free or with tickets, from your profile, ClockIt-Na or NotesCube, schedule lives and premieres ahead, and let anyone watch a live that's open to everyone, even without an account",
   "Ask Nana, our AI helper, about the platform, and let her suggest topics, summarise chats, and translate journals, messages, voice notes, NotesCube videos, ClockIt-Na and NotesDrama into eight languages",
   "Earn from journal subscriptions and gifts, from referrals, and by promoting other members' products on the affiliate marketplace",
   "Run it all under your own name, with your own site from Free Basic and your own domain on Business and Enterprise plans",

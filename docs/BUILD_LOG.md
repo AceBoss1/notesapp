@@ -3742,7 +3742,7 @@ top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCapti
 "(CC to change)". That corner stays free for the channel's logo and wordmark.
 
 
-## ClockIt-Na's logo, brand page, emoji and stickers (v0.278.0, 21 Dec 2026)
+## ClockIt-Na's logo, brand page, emoji and stickers (v0.279.0, 21 Dec 2026)
 
 Adams sent ClockIt-Na's brand sheet and logos ("Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na and on brand guide and add to
 emoji sets and and sticker sets"): the 👌 hand holding a clock with a red swoosh, as an icon (on white, black and crimson), a landscape
