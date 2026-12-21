@@ -26,6 +26,14 @@ export const isMediaAudience = (v: unknown): v is MediaAudience => MEDIA_AUDIENC
 export const AUDIENCE_LABEL: Record<MediaAudience, string> = { everyone: "Everyone", followers: "Followers", subscribers: "Subscribers" };
 
 export const MEDIA_CAPTION_MAX = 2200;
+// A short title over the description (👌 ClockIt-Na, Adams 21 Dec 2026: "I think it should have title which is short").
+export const MEDIA_TITLE_MAX = 80;
+// The kinds of remix (Adams, 21 Dec 2026: "placing the original video by side or top/bottom position or using only sound"). sound: your own
+// video over the original's sound (what Remix always did); the others put the original and yours in one frame.
+export const REMIX_KINDS = ["sound", "side", "stack", "pip"] as const;
+export type RemixKind = (typeof REMIX_KINDS)[number];
+export const isRemixKind = (v: unknown): v is RemixKind => REMIX_KINDS.includes(v as RemixKind);
+export const REMIX_KIND_LABEL: Record<RemixKind, string> = { sound: "Sound only", side: "Side by side", stack: "Top and bottom", pip: "Picture in picture" };
 export const MEDIA_PICTURES_MAX = 10; // pictures in one post (a carousel)
 export const MEDIA_PINNED_MAX = 3; // pinned posts at the top of a creator's Media
 export const MOMENTS_PINNED_MAX = 10; // pinned Moments (they stay past their 24–72 hours while pinned)
@@ -53,6 +61,7 @@ export type MediaStatus = "processing" | "ready" | "rejected";
 export type MediaPostDoc = {
   ownerUid: string; ownerUsername: string; kind: MediaKind;
   caption: string; sound: string; songId?: string; // songId: one of the NotesApp Sounds (lib/songs.ts); sound is then its label
+  title?: string; // a short title over the caption (MEDIA_TITLE_MAX)
   pictures?: MediaPicture[]; video?: MediaVideo;
   status: MediaStatus; rejectedReason?: string;
   audience: MediaAudience;
@@ -71,7 +80,7 @@ export type MediaPostDoc = {
   completeCount?: number; // watched to the end (👌 ClockIt-Na: lib/clockit.ts ranks by it), once per member
   commentsCount: number; reactions: Record<string, number>; reactionsCount: number; giftsTotal: number; giftsCount: number;
   // Remix (owner, 12 Nov 2026): a post made from another one (its sound, credited and linked), and how many remixes a post has.
-  remixOf?: { id: string; ownerUid: string; ownerUsername: string }; remixCount?: number;
+  remixOf?: { id: string; ownerUid: string; ownerUsername: string; kind?: RemixKind }; remixCount?: number;
   // A live's highlight (lib/live-highlights-server.ts): a clip of the replay on NotesCube, which it links to at its end.
   fullLive?: { cubeVideoId: string; roomId: string };
   // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
@@ -89,6 +98,7 @@ export const canRemix = (p: { status?: string; audience?: string; allowShares?: 
 // What a viewer gets: no keys or upload ids, only addresses.
 export type MediaPostView = {
   id: string; kind: MediaKind; caption: string; sound: string; songId?: string; status: MediaStatus; rejectedReason?: string;
+  title?: string;
   originalSoundId?: string; // the Original sound this video's own sound is (lib/original-sounds.ts): its page, "Use this sound"
   pictures: string[]; video?: { streamUid: string; durationSec: number; poster: string; player: string };
   cover: string; // the first picture or the video's poster; "" when there is none (the tile shows the pattern)
@@ -96,7 +106,7 @@ export type MediaPostView = {
   pinned: boolean; createdAt: string;
   viewCount: number; downloadCount: number; sharesCount: number; commentsCount: number; reactionsCount: number; giftsTotal: number;
   mine: boolean;
-  remixOf?: { id: string; username: string }; remixCount: number; remixable: boolean;
+  remixOf?: { id: string; username: string; kind?: RemixKind }; remixCount: number; remixable: boolean;
   // A video's download: "ready" for everyone who may download; the creator also sees "preparing" and "failed" (with why).
   videoDownload?: VideoDownloadView; videoDownloadWhy?: string;
   // A live's highlight: where the full live is (its NotesCube page).

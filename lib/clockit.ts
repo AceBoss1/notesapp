@@ -15,10 +15,15 @@ export const CLOCKIT_CREATE_PATH = "/clockit/create";
 
 // The feeds. For you: everyone's public videos, ranked. Following: the people you follow, newest first. Trending: the period's most
 // watched. A creator's: one member's videos, newest first (opened from their profile).
-export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator"] as const;
+// Remixes: every remix of one video (?remixes=<post>), opened from the pile behind its 🔁 count (Adams, 21 Dec 2026).
+export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator", "remixes"] as const;
 export type ClockitFeed = (typeof CLOCKIT_FEEDS)[number];
 export const isClockitFeed = (v: unknown): v is ClockitFeed => CLOCKIT_FEEDS.includes(v as ClockitFeed);
-export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos" };
+export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos", remixes: "Remixes" };
+// The pile of remixes behind a video's 🔁 count: most watched first, or newest.
+export const REMIX_SORTS = ["top", "new"] as const;
+export type RemixSort = (typeof REMIX_SORTS)[number];
+export const REMIX_PILE_MAX = 60; // remixes shown in the pile (the feed of them goes on past it)
 export const TRENDING_DAYS = [1, 7, 30] as const;
 export const cleanDays = (v: unknown) => (TRENDING_DAYS as readonly number[]).includes(Number(v)) ? Number(v) : 7;
 
@@ -27,9 +32,10 @@ export const POOL_SIZE = 400; // the newest ready videos the For you and Trendin
 export const HIDDEN_MAX = 500; // "Not interested" posts remembered per member (the oldest drop off)
 
 // A feed's address. start: a video to open on (it plays first); u: the creator, for their own feed.
-export function clockitHref(o: { feed?: ClockitFeed; start?: string; username?: string; days?: number } = {}): string {
+export function clockitHref(o: { feed?: ClockitFeed; start?: string; username?: string; days?: number; remixesOf?: string } = {}): string {
   const q = new URLSearchParams();
   if (o.username) q.set("u", o.username);
+  else if (o.remixesOf) q.set("remixes", o.remixesOf);
   else if (o.feed && o.feed !== "foryou") q.set("feed", o.feed);
   if (o.feed === "trending" && o.days && o.days !== 7) q.set("days", String(o.days));
   if (o.start) q.set("v", o.start);
@@ -109,6 +115,12 @@ export function rankTrending<T extends RankInput>(items: T[], now: Date, days: n
   return items.filter((p) => new Date(p.createdAt).getTime() >= from)
     .map((p) => ({ ...p, score: trendingScore(p), why: label }))
     .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+}
+
+// The pile of one video's remixes: most watched (the Trending score, any age) or newest first.
+export function sortRemixes<T extends RankInput>(items: T[], sort: RemixSort): T[] {
+  const byNew = (a: T, b: T) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+  return [...items].sort(sort === "new" ? byNew : (a, b) => trendingScore(b) - trendingScore(a) || byNew(a, b));
 }
 
 // The viewer's own videos in For you and Trending say so, in place of why they were picked.
