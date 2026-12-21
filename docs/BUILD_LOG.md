@@ -3849,3 +3849,40 @@ sound picker, as one change" (and "dont build back-fill": videos posted before O
   list when the chosen sound is an Original sound, with "Is this your audio?" to its claim page; a chosen sound outside the list (opened
   from Use this sound) is shown, chosen, at the top. ClockIt-Na's More → Use this sound carries a one-line version (`isOriginalSoundId`).
 - Tests: `tests/media/media.emulator.ts` adds, refuses an unknown song and takes it off.
+
+
+## ClockIt-Na profiles: creators' pages inside ClockIt-Na (v0.287.0, 21 Dec 2026)
+
+Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
+if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
+gifts, and messaging, opening your own profile add analytics, if i missed any important thing add it." Mockups in
+`docs/mockups/clockit-profile/` (mockups.html and the webp). On approval: "approved, build, but borrow top 20 fan leaderboard from profile".
+
+- **The page:** `/clockit/u/<username>` (`app/(main)/clockit/u/[username]/page.tsx`, `components/clockit/ClockitProfile.tsx`), dark and
+  full screen like the feed, with ClockIt-Na's bar. Picture (LIVE from `/api/lives?profile=`, opening the live with `?via=clockit`), name,
+  @username, bio; following, followers, likes and ClockIts; Follow (`lib/follows.ts`, the same record as everywhere), Message
+  (`/messages/new?to=`), Gift (`GiftButton` as a sheet); #NotesApp profile › and `SubscribeButton`; the top three fans; tabs Videos,
+  Pinned, Lives, Remixes and Sounds; ⋯ with Share (`ShareMenu`, link and QR), Report (`ReportDialog`) and Block (`/api/messages/block`).
+  On a computer, two columns: details, top fans and gifts on the left, the grid six across on the right, and the lists open in the
+  right-hand panel. `?view=` and `?tab=` follow what's open.
+- **Your own:** Edit profile, Share profile, Go live (`useGoLive`), a 7-day Analytics card (`clockitAnalytics`: first views by signed-in
+  members on your newest 50 ClockIts from `mediaPosts/{id}/views`, new followers from `follows.followedAt`, your share of gifts from the
+  ledger; each against the 7 days before, `change` from `lib/analytics.ts`), My fans, Gifts, Saved (`/api/clockit/saved`), and ☰ with
+  Privacy and settings and the Media studio.
+- **Server:** `lib/clockit-profile-server.ts`, every check borrowed: Media's `mediaPageVisible` / `mediaVisible` for the creator's
+  ClockIts (so a teen's profile shows only its details to anyone they don't follow back, and followers-only videos only to followers),
+  the Remixes feed's checks for remixes of theirs, `listFollows` for the lists, `receivedGifts` for gifts (kinds and counts only).
+- **Fans leaderboard:** the #NotesApp Top fans board as it is (`/api/fans/board`, `fanBoard`), its places 1–20 (`topOfBoard`), your
+  place, and how points are earned in words (Admin's rates aren't printed). Top gifters is `/api/gifts/boards?creator=` with counts only.
+  The full board (to #99, with the live entrance pick) stays on `/u/<username>/fans`.
+- **Gifts:** kinds and counts (`giftKinds`), the most gifted ClockIts from `gifts/{ref}.mediaId` (`mostGifted`, up to 500 read), and the
+  latest 15 gifters; anonymous gifts, and members kept off lists whom the viewer doesn't follow, show as "A fan". `mediaPosts.giftsCount`
+  isn't kept up by payments, so it isn't used. No money and no gift messages are sent.
+- **Friends:** of the first 200 accounts someone follows (`FRIENDS_SCAN`), those who follow them back. Each row in every list carries
+  whether you follow them and they follow you (Follow / Follow back / Following / Friends).
+- **Wired:** `ClockitFeed`'s picture and name, and `ClockitBar`'s Profile (lit on your own).
+- **Left out:** Liked (reactions live under each video; a list needs a collection-group index on `reactions.uid`), Suggested creators, the
+  fans board's "This live" tab, mockup 6's full ClockIt-Na analytics page (Open › goes to `/profile/analytics`), the ⌄ suggestions next to
+  Gift, and Duet / Stitch / download privacy switches, which don't exist yet.
+- **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)`, then the app.
+- Tests: `tests/clockit/clockit-profile.test.ts` (in `test:clockit`) and `tests/clockit/profile.emulator.ts` (in `test:clockit-server`).

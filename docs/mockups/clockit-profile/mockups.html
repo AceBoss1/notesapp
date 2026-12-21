@@ -1,0 +1,193 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EFE6E0;color:#1A1210;font:13px/1.4 Inter,system-ui,sans-serif;padding:28px 24px;width:1400px}
+h1{font:600 30px Newsreader,serif;text-align:center}
+.lede{max-width:1000px;margin:8px auto 0;text-align:center;color:#5C534E;font-size:14px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:30px 26px;justify-content:center;margin-top:26px}
+.item{width:300px}
+.capn{font-size:12.5px;line-height:1.45;color:#5C534E;margin-top:10px}.capn b{color:#1A1210}.capn>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.ph{width:300px;height:650px;border-radius:34px;border:8px solid #111;position:relative;overflow:hidden;background:#000;color:#fff;box-shadow:0 18px 40px -18px rgba(60,0,20,.5)}
+.vid{position:absolute;inset:0;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0,transparent 22%,transparent 50%,rgba(0,0,0,.75) 88%)}
+.top{position:absolute;left:0;right:0;top:12px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 13px Inter;padding:0 12px}
+.top span{opacity:.6}.top .on{opacity:1;position:relative}.top .on:after{content:"";position:absolute;left:20%;right:20%;bottom:-6px;height:3px;border-radius:2px;background:#fff}
+.top .live{position:absolute;left:12px;opacity:1;font-size:11px;display:flex;align-items:center;gap:4px}
+.top .live i{width:7px;height:7px;border-radius:50%;background:#e5122f;display:inline-block}
+.top .srch{position:absolute;right:12px;opacity:1;font-size:16px}
+.rail{position:absolute;right:8px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:12px;font:600 10px Inter;text-align:center}
+.rail .av{width:40px;height:40px;border-radius:50%;border:2px solid #fff;background-size:cover;position:relative;margin-bottom:6px}
+.rail .av b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:#A6093D;font-size:12px;line-height:15px}
+.rail .ic{font-size:22px;line-height:1;display:block}
+.rail .rmx{background:rgba(166,9,61,.9);border-radius:12px;padding:5px 6px}
+.meta{position:absolute;left:10px;right:58px;bottom:66px;font-size:11.5px;line-height:1.38}
+.meta .u{font-weight:700;font-size:13px}.meta .t{font-weight:800;font-size:13.5px;margin-top:3px}
+.meta .d{color:#eee;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta .more{font-weight:700;color:#fff}
+.meta .snd{margin-top:5px;font-size:11px;opacity:.9}
+.meta .rm{margin-top:5px;font-size:10.5px;background:rgba(255,255,255,.15);display:inline-block;padding:2px 7px;border-radius:9px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000;display:flex;justify-content:space-around;align-items:center;font:600 9.5px Inter;color:#bbb;border-top:1px solid #222}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:2px}.tabs .on{color:#fff}
+.tabs .plus{width:42px;height:28px;border-radius:9px;background:linear-gradient(90deg,#e5122f,#A6093D);display:grid;place-items:center;font-size:20px;color:#fff;font-weight:700}
+.tabs img{width:22px;height:22px}
+.hide{position:absolute;right:8px;top:44px;font:700 10px Inter;background:rgba(0,0,0,.45);border-radius:14px;padding:5px 8px;display:flex;gap:4px;align-items:center}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151012;border-radius:18px 18px 0 0;padding:14px 14px 18px;color:#f4ecee}
+.sheet h3{font:700 14px Inter;margin-bottom:10px}
+.field{background:#221a1d;border:1px solid #3a2c31;border-radius:12px;padding:9px 10px;font-size:12px;margin-bottom:8px}
+.field small{display:block;color:#9c8d92;font-size:10px;margin-bottom:3px}
+.btn{display:inline-block;background:#A6093D;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 16px}
+.btn2{display:inline-block;border:1px solid #4a3a40;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 14px}
+.opt{display:flex;gap:9px;align-items:center;border:1px solid #3a2c31;border-radius:12px;padding:8px;margin-bottom:7px;font-size:11.5px}
+.opt.on{border-color:#e8859f;background:#2a0f19}
+.opt .pic{width:44px;height:56px;border-radius:6px;background:#2b2226;flex-shrink:0;position:relative;overflow:hidden}
+.opt .pic i{position:absolute;background:#7a1022}.opt .pic u{position:absolute;background:#555}
+.opt b{display:block;font-size:12.5px}
+.opt span{color:#9c8d92;font-size:10.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.grid3 div{aspect-ratio:9/16;border-radius:6px;background-size:cover;background-position:center;position:relative}
+.grid3 div span{position:absolute;left:4px;bottom:3px;font:700 9px Inter}
+.grid3 div em{position:absolute;right:3px;top:3px;font:700 8px Inter;font-style:normal;background:rgba(0,0,0,.55);padding:1px 4px;border-radius:4px}
+.scroll{max-height:220px;overflow:hidden;position:relative}
+.bar{position:absolute;right:-6px;top:10px;width:3px;height:70px;border-radius:2px;background:rgba(255,255,255,.5)}
+.pf{position:absolute;inset:0;background:#0d0a0b;overflow:hidden}
+.ptop{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 4px;font:700 13px Inter}
+.ptop small{font:600 10px Inter;color:#bbb}
+.hd{text-align:center;padding:4px 14px 0}
+.hd .av{width:78px;height:78px;border-radius:50%;margin:4px auto 6px;background-size:cover;border:2px solid #e5122f;position:relative}
+.hd .av i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#e5122f;font:800 8px Inter;padding:1px 5px;border-radius:5px;font-style:normal}
+.hd .nm{font:800 15px Inter}.hd .un{font:500 11px Inter;color:#bbb}
+.st{display:flex;justify-content:center;gap:18px;margin:9px 0 8px}.st div{text-align:center;font:800 14px Inter}.st small{display:block;font:500 10px Inter;color:#aaa}
+.acts{display:flex;gap:6px;justify-content:center;margin:0 10px}
+.a1{background:#e5122f;color:#fff;font:700 12px Inter;border-radius:8px;padding:8px 0;flex:1.3;text-align:center}
+.a2{background:#2a2225;color:#fff;font:700 12px Inter;border-radius:8px;padding:8px 0;flex:1;text-align:center}
+.a3{background:#2a2225;border-radius:8px;padding:8px 9px;font:700 12px Inter}
+.bio{font-size:11.5px;color:#ddd;margin:8px 14px 0;text-align:center;line-height:1.4}
+.na{display:inline-flex;gap:5px;align-items:center;margin-top:6px;font:700 10.5px Inter;color:#fff;background:#1d1719;border:1px solid #3a2c31;border-radius:14px;padding:4px 9px}
+.na img{width:14px;height:14px;border-radius:4px}
+.fans{display:flex;align-items:center;gap:7px;margin:9px 12px 0;background:#1a1416;border-radius:12px;padding:7px 9px;font:700 11px Inter}
+.fans .f{width:26px;height:26px;border-radius:50%;background-size:cover;position:relative;margin-right:-4px;border:2px solid #1a1416}
+.fans .f b{position:absolute;bottom:-5px;right:-5px;font-size:10px}
+.fans span{margin-left:auto;color:#e8859f;font-size:10.5px}
+.ptabs{display:flex;justify-content:space-around;border-bottom:1px solid #2a2225;margin-top:9px;font:700 11px Inter;color:#999}
+.ptabs div{padding:7px 2px}.ptabs .on{color:#fff;border-bottom:2px solid #fff}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:2px}
+.g3 div{aspect-ratio:3/4;background-size:cover;background-position:center;position:relative}
+.g3 div span{position:absolute;left:4px;bottom:3px;font:700 9px Inter;text-shadow:0 1px 2px #000}
+.g3 div em{position:absolute;left:3px;top:3px;font:800 8px Inter;font-style:normal;background:#e5122f;padding:1px 4px;border-radius:3px}
+.row{display:flex;align-items:center;gap:9px;padding:7px 12px;font-size:11.5px;border-bottom:1px solid #1d1719}
+.row .r{width:22px;text-align:center;font:800 12px Inter}
+.row .p{width:32px;height:32px;border-radius:50%;background-size:cover;flex-shrink:0}
+.row b{display:block;font-size:12px}.row small{color:#aaa;font-size:10px}
+.row .x{margin-left:auto;font:700 10.5px Inter;background:#e5122f;border-radius:6px;padding:5px 9px}
+.row .x2{margin-left:auto;font:700 10.5px Inter;background:#2a2225;border-radius:6px;padding:5px 9px}
+.card{background:#1a1416;border-radius:12px;margin:8px 12px;padding:9px 10px}
+.card h4{font:800 12px Inter;display:flex;justify-content:space-between}.card h4 span{color:#e8859f;font-size:10.5px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}.kp div{background:#241c1f;border-radius:8px;padding:6px;font:800 13px Inter}.kp small{display:block;font:500 9.5px Inter;color:#aaa}.kp u{text-decoration:none;color:#5fd38a;font:700 9px Inter}
+.gw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px;text-align:center}.gw div{background:#241c1f;border-radius:8px;padding:6px 2px;font-size:20px}.gw small{display:block;font:700 9.5px Inter;color:#ddd}
+.chart{height:70px;display:flex;align-items:flex-end;gap:3px;margin-top:8px}.chart i{flex:1;background:linear-gradient(#e5122f,#A6093D);border-radius:3px 3px 0 0}
+</style></head><body>
+<h1>ClockIt-Na profile: creators' pages inside ClockIt-Na</h1>
+<p class="lede">Mockups for Adams, 21 Dec 2026. Tapping a creator in ClockIt-Na (their picture on a video, their name, or <b>Profile</b> in the bar) now opens their <b>ClockIt-Na profile</b>, dark like the feed, with a link out to their full #NotesApp profile. It has their details, their ClockIts, who they follow and who follows them, their fans leaderboard, the gifts they've been sent, and Message. Your own adds Analytics, Saved and Liked. The figures are made up.</p>
+<div class="grid">
+
+<!-- 1 creator profile -->
+<div class="item"><div class="ph"><div class="pf">
+  <div class="ptop"><span>‹</span><span>Ada Okafor <small>✔</small></span><span>⋯</span></div>
+  <div class="hd"><div class="av" style="background-image:url(a.jpg)"><i>LIVE</i></div><div class="nm">Ada Okafor</div><div class="un">@adaokafor · 🥁 Dancer · Lagos</div>
+    <div class="st"><div>312<small>Following</small></div><div>48.2K<small>Followers</small></div><div>1.3M<small>Likes</small></div><div>214<small>ClockIts</small></div></div></div>
+  <div class="acts"><div class="a1">Follow</div><div class="a2">💬 Message</div><div class="a2">🎁 Gift</div><div class="a3">⌄</div></div>
+  <div class="bio">Afrobeats choreo every Friday. Duet me 👇🏾<br><span class="na"><img src="ck.png">#NotesApp profile ›</span> <span class="na">🔗 Subscribe · from VIP</span></div>
+  <div class="fans"><div class="f" style="background-image:url(b.jpg)"><b>🥇</b></div><div class="f" style="background-image:url(c.jpg)"><b>🥈</b></div><div class="f" style="background-image:url(a.jpg)"><b>🥉</b></div>&nbsp;&nbsp;Top fans<span>Leaderboard ›</span></div>
+  <div class="ptabs"><div class="on">▦ Videos</div><div>📌 Pinned</div><div>🔴 Lives</div><div>⟲ Remixes</div><div>♫ Sounds</div></div>
+  <div class="g3"><div style="background-image:url(b.jpg)"><em>Pinned</em><span>▷ 210K</span></div><div style="background-image:url(c.jpg)"><em>Pinned</em><span>▷ 88K</span></div><div style="background-image:url(a.jpg)"><span>▷ 12K</span></div><div style="background-image:url(c.jpg)"><span>▷ 9.4K</span></div><div style="background-image:url(a.jpg)"><span>▷ 31K</span></div><div style="background-image:url(b.jpg)"><span>▷ 4K</span></div></div>
+  <div class="tabs"><div><img src="ck.png">Home</div><div><img src="ck.png">ClockIt-Na</div><div class="plus">+</div><div>💬<br>Inbox</div><div>👤<br>Profile</div></div>
+</div></div><p class="capn"><b>1 · A creator's ClockIt-Na profile</b>Opens from the picture or name on any ClockIt. Their picture shows <b>LIVE</b> when they're live; tap it to join. Under it: following, followers, likes and ClockIts. <b>Follow</b>, <b>Message</b> (opens the shared Inbox) and <b>Gift</b>, with ⌄ for suggested creators like them. <b>#NotesApp profile ›</b> opens their full profile (journals, store, and so on). <b>Subscribe</b> shows if they take subscribers. Their top three fans show with the leaderboard one tap away. Tabs: Videos, Pinned (up to 3 they choose), Lives (replays and highlights), Remixes of their ClockIts, and Sounds (their Original sounds).</p></div>
+
+<!-- 2 fans leaderboard -->
+<div class="item"><div class="ph"><div class="pf">
+  <div class="ptop"><span>‹</span><span>Ada's fans</span><span></span></div>
+  <div class="ptabs" style="margin-top:2px"><div class="on">🏆 Top fans</div><div>🎁 Gifts</div><div>🔴 This live</div></div>
+  <div class="row"><span class="r">🥇</span><div class="p" style="background-image:url(b.jpg)"></div><div><b>Tunde B. 🏆</b><small>VVIP · arrives by jet</small></div><span class="x2">9,820 pts</span></div>
+  <div class="row"><span class="r">🥈</span><div class="p" style="background-image:url(c.jpg)"></div><div><b>Chioma 🛡</b><small>VIP · arrives by SUV</small></div><span class="x2">7,104 pts</span></div>
+  <div class="row"><span class="r">🥉</span><div class="p" style="background-image:url(a.jpg)"></div><div><b>Femi O.</b><small>Starter</small></div><span class="x2">5,560 pts</span></div>
+  <div class="row"><span class="r">4</span><div class="p" style="background-image:url(c.jpg)"></div><div><b>Ngozi 🏅</b><small>Top 10</small></div><span class="x2">3,010 pts</span></div>
+  <div class="row"><span class="r">5</span><div class="p" style="background-image:url(b.jpg)"></div><div><b>Bayo 🏅</b><small>Top 10</small></div><span class="x2">2,880 pts</span></div>
+  <div class="row"><span class="r">6</span><div class="p" style="background-image:url(a.jpg)"></div><div><b>Kemi 🏅</b><small>Top 10</small></div><span class="x2">2,400 pts</span></div>
+  <div class="card" style="border:1px solid #e8859f"><h4>You · #24 🎖 <span>212 pts</span></h4><div style="font-size:10.5px;color:#ccc;margin-top:4px">Points come from gifts, subscribing, sharing, comments and reactions. 2 more shares a day count toward today.</div><div style="display:flex;gap:6px;margin-top:7px"><span class="btn" style="padding:6px 12px;font-size:11px">🎁 Send a gift</span><span class="btn2" style="padding:6px 12px;font-size:11px">Subscribe</span></div></div>
+</div></div><p class="capn"><b>2 · Fans leaderboard</b>The same fan points and badges as the #NotesApp fan board (🥇🥈🥉, 🏅 top 10, 🎖 top 99), shown in ClockIt-Na. <b>Top fans</b> is all-time. <b>Gifts</b> is who sent the most gifts. <b>This live</b> ranks gifters in the live that's on now. You always see your own place at the bottom.</p></div>
+
+<!-- 3 gifts wall -->
+<div class="item"><div class="ph"><div class="pf">
+  <div class="ptop"><span>‹</span><span>Gifts Ada's been sent</span><span></span></div>
+  <div class="card"><h4>All time <span>4,210 gifts</span></h4><div class="gw"><div>🌹<small>×1,920</small></div><div>💐<small>×830</small></div><div>🍾<small>×402</small></div><div>🚗<small>×61</small></div><div>🦁<small>×22</small></div><div>👑<small>×9</small></div><div>🛥<small>×3</small></div><div>✈️<small>×1</small></div></div></div>
+  <div class="card"><h4>Most gifted ClockIts</h4>
+    <div class="row" style="padding:6px 0"><div class="p" style="background-image:url(b.jpg);border-radius:6px"></div><div><b>Friday choreo #12</b><small>🌹 340 · 💐 90 · 🚗 4</small></div></div>
+    <div class="row" style="padding:6px 0;border:0"><div class="p" style="background-image:url(c.jpg);border-radius:6px"></div><div><b>Live: Fan wars vs @kelz</b><small>🍾 120 · 👑 2</small></div></div></div>
+  <div class="card"><h4>Recent <span>See all</span></h4>
+    <div class="row" style="padding:6px 0"><div class="p" style="background-image:url(a.jpg)"></div><div><b>Tunde B. sent 🛥 Yacht</b><small>2h ago · on "Friday choreo #12"</small></div></div>
+    <div class="row" style="padding:6px 0;border:0"><div class="p" style="background-image:url(c.jpg)"></div><div><b>Chioma sent 🌹 ×50</b><small>yesterday · in a live</small></div></div></div>
+  <div style="text-align:center;margin-top:6px"><span class="btn">🎁 Send Ada a gift</span></div>
+</div></div><p class="capn"><b>3 · Gifts</b>Everyone sees which gifts a creator has been sent and how many of each, the ClockIts and lives that drew the most, and the latest gifters. Gifters who chose to give anonymously show as "A fan". No money is shown here. The creator sees earnings only in their own Analytics.</p></div>
+
+<!-- 4 followers -->
+<div class="item"><div class="ph"><div class="pf">
+  <div class="ptop"><span>‹</span><span>@adaokafor</span><span></span></div>
+  <div class="ptabs" style="margin-top:2px"><div>Following 312</div><div class="on">Followers 48.2K</div><div>Friends 96</div><div>Suggested</div></div>
+  <div class="field" style="margin:8px 12px;background:#1a1416;border-color:#2a2225;color:#aaa">🔍 Search followers</div>
+  <div class="row"><div class="p" style="background-image:url(b.jpg)"></div><div><b>Tunde B.</b><small>@tundeb · 🥇 Ada's Top Fan</small></div><span class="x2">Friends</span></div>
+  <div class="row"><div class="p" style="background-image:url(c.jpg)"></div><div><b>Chioma</b><small>@chiomadances · follows you</small></div><span class="x">Follow back</span></div>
+  <div class="row"><div class="p" style="background-image:url(a.jpg)"></div><div><b>Femi O.</b><small>@femi.o</small></div><span class="x">Follow</span></div>
+  <div class="row"><div class="p" style="background-image:url(c.jpg)"></div><div><b>Ngozi</b><small>@ngozi_ · 🔴 live now</small></div><span class="x2">Following</span></div>
+  <div class="row"><div class="p" style="background-image:url(b.jpg)"></div><div><b>Bayo</b><small>@bayo</small></div><span class="x">Follow</span></div>
+  <div class="row"><div class="p" style="background-image:url(a.jpg)"></div><div><b>Kemi</b><small>@kemi.k</small></div><span class="x">Follow</span></div>
+</div></div><p class="capn"><b>4 · Following and followers</b>Tap a count to open the list. Tabs: Following, Followers, <b>Friends</b> (you both follow each other) and <b>Suggested</b> creators. Each row says if they follow you, if they're live, or if they're a top fan, with Follow / Follow back right there. A private account's lists stay hidden, as on #NotesApp.</p></div>
+
+<!-- 5 own profile -->
+<div class="item"><div class="ph"><div class="pf">
+  <div class="ptop"><span>👤+</span><span>You ⌄</span><span>☰</span></div>
+  <div class="hd"><div class="av" style="background-image:url(c.jpg)"></div><div class="nm">Chioma Eze</div><div class="un">@chiomadances</div>
+    <div class="st"><div>180<small>Following</small></div><div>3,412<small>Followers</small></div><div>41K<small>Likes</small></div><div>38<small>ClockIts</small></div></div></div>
+  <div class="acts"><div class="a2">Edit profile</div><div class="a2">Share profile</div><div class="a3">🔴 Go live</div></div>
+  <div class="card"><h4>📊 Analytics · last 7 days <span>Open ›</span></h4><div class="kp"><div>18.4K<small>Views</small><u>▲ 22%</u></div><div>+214<small>Followers</small><u>▲ 9%</u></div><div>₦12.6K<small>Gifts earned</small><u>▲ 31%</u></div></div></div>
+  <div style="display:flex;gap:6px;margin:0 12px"><span class="na" style="margin:0">🏆 My fans</span><span class="na" style="margin:0">🎁 Gifts</span><span class="na" style="margin:0"><img src="ck.png">#NotesApp profile ›</span></div>
+  <div class="ptabs"><div class="on">▦ Videos</div><div>🔴 Lives</div><div>⟲ Remixes</div><div>🔖 Saved</div><div>♡ Liked</div></div>
+  <div class="g3"><div style="background-image:url(c.jpg)"><span>▷ 6.1K</span></div><div style="background-image:url(a.jpg)"><em style="background:#555">Only you</em><span>▷ 0</span></div><div style="background-image:url(b.jpg)"><span>▷ 2.2K</span></div></div>
+  <div class="tabs"><div><img src="ck.png">Home</div><div><img src="ck.png">ClockIt-Na</div><div class="plus">+</div><div>💬<br>Inbox</div><div class="on">👤<br>Profile</div></div>
+</div></div><p class="capn"><b>5 · Your own ClockIt-Na profile</b><b>Profile</b> in the bar opens this. Edit profile, Share profile (link and QR) and Go live. Your <b>Analytics</b> summary for the last 7 days opens the full page. Shortcuts to My fans, Gifts and your #NotesApp profile. Tabs add <b>Saved</b> and <b>Liked</b>, which only you see. ClockIts set to Only you are marked. ☰ holds settings: who can Duet, Stitch, download and message you, and blocked accounts.</p></div>
+
+<!-- 6 analytics -->
+<div class="item"><div class="ph"><div class="pf" style="overflow:hidden">
+  <div class="ptop"><span>‹</span><span>ClockIt-Na analytics</span><span>7 days ⌄</span></div>
+  <div class="ptabs" style="margin-top:2px"><div class="on">Overview</div><div>ClockIts</div><div>Lives</div><div>Followers</div><div>Earnings</div></div>
+  <div class="card"><div class="kp"><div>18.4K<small>Views</small><u>▲ 22%</u></div><div>612h<small>Watch time</small><u>▲ 15%</u></div><div>+214<small>Followers</small><u>▲ 9%</u></div><div>2.9K<small>Likes</small><u>▲ 4%</u></div><div>188<small>Shares</small><u>▲ 40%</u></div><div>₦12.6K<small>Gifts earned</small><u>▲ 31%</u></div></div>
+  <div class="chart"><i style="height:30%"></i><i style="height:45%"></i><i style="height:38%"></i><i style="height:62%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:74%"></i></div><div style="display:flex;justify-content:space-between;font-size:9px;color:#888;margin-top:2px"><span>Tue</span><span>Mon</span></div></div>
+  <div class="card"><h4>Top ClockIts <span>All ›</span></h4>
+    <div class="row" style="padding:5px 0"><div class="p" style="background-image:url(c.jpg);border-radius:6px"></div><div><b>Shaku remix</b><small>8.1K views · 61% watched · 14 remixes</small></div></div>
+    <div class="row" style="padding:5px 0;border:0"><div class="p" style="background-image:url(b.jpg);border-radius:6px"></div><div><b>Duet with @adaokafor</b><small>4.4K views · 48% watched</small></div></div></div>
+  <div class="card"><h4>Where views came from</h4><div style="font-size:10.5px;color:#ccc;margin-top:5px;line-height:1.6">For you 64% · Following 18% · Your profile 9% · Sounds 5% · Shares 4%</div></div>
+</div></div><p class="capn"><b>6 · Your analytics</b>Only you see this. <b>Overview</b>: views, watch time, new followers, likes, shares and gifts earned, against the 7 days before. <b>ClockIts</b>: each one's views, how much people watched, remixes and gifts. <b>Lives</b>: viewers, peak, gifts and war results. <b>Followers</b>: growth, and when your followers are on. <b>Earnings</b>: gifts and subscriptions, with Withdraw (the same wallet as #NotesApp).</p></div>
+
+</div>
+<div class="grid">
+<!-- 7 desktop -->
+<div class="item" style="width:1100px"><div style="width:1100px;height:600px;border-radius:14px;border:8px solid #111;overflow:hidden;background:#0d0a0b;color:#fff;position:relative;display:flex">
+  <div style="width:280px;border-right:1px solid #2a2225;padding:18px 16px" class="hd">
+    <div class="av" style="background-image:url(a.jpg);width:110px;height:110px"><i>LIVE</i></div><div class="nm" style="font-size:18px">Ada Okafor ✔</div><div class="un">@adaokafor · 🥁 Dancer · Lagos</div>
+    <div class="st" style="gap:12px"><div>312<small>Following</small></div><div>48.2K<small>Followers</small></div><div>1.3M<small>Likes</small></div></div>
+    <div class="acts" style="margin:0"><div class="a1">Follow</div><div class="a2">💬 Message</div><div class="a2">🎁</div></div>
+    <div class="bio">Afrobeats choreo every Friday. Duet me 👇🏾<br><span class="na"><img src="ck.png">#NotesApp profile ›</span> <span class="na">Subscribe</span></div>
+    <div class="card" style="margin:12px 0;text-align:left"><h4>🏆 Top fans <span>All ›</span></h4>
+      <div class="row" style="padding:5px 0"><span class="r">🥇</span><div class="p" style="background-image:url(b.jpg);width:24px;height:24px"></div><b>Tunde B.</b></div>
+      <div class="row" style="padding:5px 0"><span class="r">🥈</span><div class="p" style="background-image:url(c.jpg);width:24px;height:24px"></div><b>Chioma</b></div>
+      <div class="row" style="padding:5px 0;border:0"><span class="r">🥉</span><div class="p" style="background-image:url(a.jpg);width:24px;height:24px"></div><b>Femi O.</b></div></div>
+    <div class="card" style="margin:0;text-align:left"><h4>🎁 Gifts sent to Ada <span>All ›</span></h4><div style="font-size:16px;margin-top:5px">🌹1.9K 💐830 🍾402 🚗61 👑9</div></div>
+  </div>
+  <div style="flex:1;padding:6px 14px">
+    <div class="ptabs" style="justify-content:flex-start;gap:22px"><div class="on">▦ Videos</div><div>📌 Pinned</div><div>🔴 Lives</div><div>⟲ Remixes</div><div>♫ Sounds</div></div>
+    <div class="g3" style="grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px"><div style="background-image:url(b.jpg)"><em>Pinned</em><span>▷ 210K</span></div><div style="background-image:url(c.jpg)"><em>Pinned</em><span>▷ 88K</span></div><div style="background-image:url(a.jpg)"><span>▷ 12K</span></div><div style="background-image:url(c.jpg)"><span>▷ 9.4K</span></div><div style="background-image:url(a.jpg)"><span>▷ 31K</span></div><div style="background-image:url(b.jpg)"><span>▷ 4K</span></div><div style="background-image:url(a.jpg)"><span>▷ 7K</span></div><div style="background-image:url(b.jpg)"><span>▷ 2K</span></div><div style="background-image:url(c.jpg)"><span>▷ 15K</span></div><div style="background-image:url(b.jpg)"><span>▷ 3K</span></div><div style="background-image:url(c.jpg)"><span>▷ 22K</span></div><div style="background-image:url(a.jpg)"><span>▷ 5K</span></div></div>
+  </div>
+</div><p class="capn"><b>7 · On a computer</b>The same profile with the details, top fans and gifts down the left and the ClockIts six across. Lists (followers, fans, gifts) open as a panel on the right instead of a new page.</p></div>
+</div>
+<p class="lede" style="margin-top:26px;text-align:left;max-width:1100px"><b>Things I've added that you didn't list:</b> LIVE on the picture to join their live; Pinned ClockIts; a Lives tab with replays and highlights; Remixes of their ClockIts; their Original sounds; Subscribe when they take subscribers; Friends and Suggested in the follow lists; Share profile with a QR code; Saved and Liked on your own; and privacy settings (who can Duet, Stitch, download and message you). ⋯ on someone else's profile has Share, Report and Block. A private account shows only its details and Follow, as on #NotesApp.</p>
+</body></html>

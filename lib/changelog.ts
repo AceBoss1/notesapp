@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.287.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na profiles: tap a creator's picture or name on any ClockIt to open their profile inside ClockIt-Na. You see their picture (with LIVE when they're live; tap it to join), bio, following, followers, likes and ClockIts, with Follow, Message and Gift, and #NotesApp profile › for their full profile. Subscribe shows when they take subscribers." },
+      { kind: "added", text: "Their ClockIts sit in tabs: Videos (pinned ones first), Pinned, Lives (replays and highlights), Remixes of their ClockIts and Sounds (their Original sounds). ⋯ has Share, Report and Block." },
+      { kind: "added", text: "Every ClockIt-Na profile has its fans leaderboard, the top 20 of the same Top fans board as #NotesApp, with your own place and how points are earned, plus this week's top gifters." },
+      { kind: "added", text: "See which gifts a creator has been sent and how many of each, the ClockIts that drew the most, and who sent them lately. People who gave anonymously show as \"A fan\", and no money is shown." },
+      { kind: "added", text: "Tap following or followers to see the lists, with Friends (you follow each other), a search, and Follow or Follow back on every row. Private lists stay private." },
+      { kind: "changed", text: "Profile on ClockIt-Na's bar now opens your own ClockIt-Na profile: Edit profile, Share profile (link and QR code), Go live, your last 7 days (views, new followers and gifts earned, against the week before), My fans, Gifts, and Saved." },
+    ],
+  },
+  {
     version: "v0.282.0",
     bump: "minor",
     date: "2026-12-21",
