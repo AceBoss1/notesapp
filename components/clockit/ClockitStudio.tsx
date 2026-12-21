@@ -1,5 +1,6 @@
 "use client";
 
+import ClockitMark from "./ClockitMark";
 import { mayGiveSound, printOfVideo } from "@/lib/sound-print-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
@@ -15,7 +16,7 @@ import SongPicker, { SongPlayer } from "@/components/media/SongPicker";
 import { ClockitGoLiveChip } from "./ClockitLive";
 import { SubtitlesBlock, SubtitlesCheck, useSubtitles } from "./ClockitSubtitles";
 import {
-  CLOCKIT_EMOJI, CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
+  CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
   clipsTotal, cleanText, extensionOf, lookFilter, recordLimit, roomLeft, textY, type LookId, type TextPlace, type TextStyleId,
 } from "@/lib/clockit";
 
@@ -388,7 +389,7 @@ export default function ClockitStudio() {
   if (phase === "signin") return shell(
     <div className="grid h-full place-items-center p-6 text-center">
       <div>
-        <p className="text-4xl" aria-hidden>{CLOCKIT_EMOJI}</p>
+        <ClockitMark className="mx-auto h-14 w-14" />
         <p className="mt-3 font-ui text-lg font-extrabold">Sign in to make a ClockIt</p>
         <p className="mt-1 text-sm text-white/70">Your videos post to your Media and show in {CLOCKIT_NAME}.</p>
         <Link href={`/login?next=${encodeURIComponent("/clockit/create")}`} className="mt-5 inline-block rounded-full bg-crimson px-6 py-3 font-ui font-bold">Sign in</Link>
@@ -404,7 +405,7 @@ export default function ClockitStudio() {
     return shell(
       <div className="grid h-full place-items-center p-6 text-center">
         <div>
-          <p className="text-4xl" aria-hidden>{CLOCKIT_EMOJI}</p>
+          <ClockitMark className="mx-auto h-14 w-14" />
           <p className="mt-3 font-ui text-lg font-extrabold">Make a ClockIt</p>
           <p className="mt-1 text-sm text-white/75">{text}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -419,7 +420,7 @@ export default function ClockitStudio() {
   if (phase === "done") return shell(
     <div className="grid h-full place-items-center p-6 text-center">
       <div>
-        <p className="text-5xl" aria-hidden>{CLOCKIT_EMOJI}</p>
+        <ClockitMark className="mx-auto h-20 w-20" />
         <p className="mt-3 font-ui text-xl font-extrabold">Posted</p>
         <p className="mx-auto mt-2 max-w-xs text-sm text-white/75">
           {posted?.status === "ready" ? `Your video is live on your Media and in ${CLOCKIT_NAME}.` : `Cloudflare is adding the NotesApp mark, usually within a minute. Then your video shows on your Media and in ${CLOCKIT_NAME}.`}

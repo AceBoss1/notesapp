@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.278.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own logo: the 👌 hand holding a clock, with a red swoosh. It's on the ClockIt-Na tab, the ClockIt-Na card in Explore, the studio, Saved, Original sounds and the browser tab while you watch." },
+      { kind: "added", text: "ClockIt-Na's logo page on Brand now has the icon, the app icon, the landscape logo on white and on black, the stacked logo with \"clock it. make it. done.\", its colours and the brand sheet, and they are all in the logo pack." },
+      { kind: "added", text: "The ClockIt-Na emoji in the Our brands pack is now its logo, and its logos are stickers in Messages." },
+    ],
+  },
+  {
     version: "v0.277.0",
     bump: "minor",
     date: "2026-12-20",

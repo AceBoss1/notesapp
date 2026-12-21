@@ -1,5 +1,6 @@
 "use client";
 
+import ClockitMark from "@/components/clockit/ClockitMark";
 import Link from "@/components/IntentLink";
 import { useSongs } from "@/lib/sounds-client";
 import { soundPath, type Song } from "@/lib/songs";
@@ -17,7 +18,7 @@ export default function SoundsIndex() {
       <Grid songs={songs.filter((s) => !s.original)} />
       {songs.some((s) => s.original) && (
         <section className="mt-10" aria-label="Original sounds from ClockIt-Na">
-          <h2 className="font-display text-2xl text-ink">👌 Original sounds from ClockIt-Na</h2>
+          <h2 className="flex items-center gap-2 font-display text-2xl text-ink"><ClockitMark className="h-8 w-8" /> Original sounds from ClockIt-Na</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate">The audio of ClockIt-Na videos, credited to the creator who posted it first. Use just the sound in your own ClockIt. Own one of these? Open it and claim it.</p>
           <Grid songs={songs.filter((s) => s.original)} />
         </section>
