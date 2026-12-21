@@ -423,7 +423,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
             ? <TranslateButton dark small lang={tr.lang} busy={tr.busy} onOpen={() => setPicking(true)} onOriginal={tr.original} />
             : <Link href={login(clockitHref({ start: post.id }))} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/30 px-2.5 py-0.5 font-ui text-[11.5px] font-semibold text-white">✨ Translate with Nana</Link>)}
           {tr.error && <p role="alert" className="text-[11.5px] text-red-300">{tr.error}</p>}
-          <p className="flex min-w-0 items-center gap-2 font-ui text-xs font-semibold text-white/80">{post.songId ? <SongTag songId={post.songId} fallback={post.sound} /> : <span className="truncate">♫ {post.sound} · @{owner.username}</span>}</p>
+          <p className="flex min-w-0 items-center gap-2 font-ui text-xs font-semibold text-white/80">{post.songId || post.originalSoundId ? <SongTag songId={post.songId ?? post.originalSoundId} fallback={post.sound} /> : <span className="truncate">♫ {post.sound} · @{owner.username}</span>}</p>
         </div>
       </div>
 
@@ -446,6 +446,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
             {captions && <MenuRow onClick={() => { setMenu(false); setCapOpen(true); }}>Aa Subtitle size and style</MenuRow>}
             {captions && post.mine && <MenuRow onClick={() => void removeSubtitles()}>✕ Remove subtitles from this video</MenuRow>}
             <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
+            {(post.songId || post.originalSoundId) && <MenuRow href={`/clockit/create?song=${encodeURIComponent(post.songId ?? post.originalSoundId!)}`}>♫ Use this sound<span className="block text-xs font-normal text-slate">Make a ClockIt with just this video&apos;s audio</span></MenuRow>}
             <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>
             {!post.mine && <div className="flex items-center justify-between rounded-xl px-4 py-3 font-ui text-sm font-semibold"><span>Gift, block or report @{owner.username}</span>
@@ -458,8 +459,10 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   );
 }
 
-function MenuRow({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
-  return <button type="button" role="menuitem" onClick={onClick} className="block w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper">{children}</button>;
+function MenuRow({ children, onClick, href }: { children: React.ReactNode; onClick?: () => void; href?: string }) {
+  const cls = "block w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper";
+  if (href) return <Link href={href} role="menuitem" className={cls}>{children}</Link>;
+  return <button type="button" role="menuitem" onClick={onClick} className={cls}>{children}</button>;
 }
 
 function Rail({ children, label, onClick, href, aria, on }: { children: React.ReactNode; label: React.ReactNode; onClick?: () => void; href?: string; aria: string; on?: boolean }) {

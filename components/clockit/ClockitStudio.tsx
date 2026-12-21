@@ -1,5 +1,6 @@
 "use client";
 
+import { mayGiveSound, printOfVideo } from "@/lib/sound-print-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
@@ -341,12 +342,14 @@ export default function ClockitStudio() {
     setPhase("posting"); setNote(null); setBlocked(null); setProgress(0);
     try {
       const f = result.file;
+      // Its own sound's print (Original sounds), read while the video uploads.
+      const printing = mayGiveSound({ songId, audience, allowShares: sw.allowShares }) ? printOfVideo(f) : Promise.resolve({});
       const up = await mediaApi<{ uploadId: string; uploadURL: string }>("/api/media/video", {
         body: { durationSec: result.durationSec, width: result.width, height: result.height, size: f.size, name: f.name }, signedIn: true,
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {
-        body: { kind: "video", videoUploadId: up.uploadId, caption, audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}), ...(subs.captions ? { captions: subs.captions } : {}) },
+        body: { kind: "video", videoUploadId: up.uploadId, caption, audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
         signedIn: true,
       });
       setPosted(r.post); setPhase("done");
@@ -490,7 +493,7 @@ export default function ClockitStudio() {
 
           <div className="mt-3">
             <Row title="Comments" sub="People who can see it can comment. Every comment is checked first."><Switch label="Comments" on={sw.allowComments} onChange={(v) => setSw({ ...sw, allowComments: v })} /></Row>
-            <Row title="Allow shares and remixes" sub="Others can share it and make their own take"><Switch label="Allow shares and remixes" disabled={s.teen} on={sw.allowShares && !s.teen} onChange={(v) => setSw({ ...sw, allowShares: v })} /></Row>
+            <Row title="Allow shares and remixes" sub={!songId && audience === "everyone" ? "Others can share it and make their own take. Your own sound also goes to NotesApp Sounds as an Original sound, credited to you, so others can use just the audio." : "Others can share it and make their own take"}><Switch label="Allow shares and remixes" disabled={s.teen} on={sw.allowShares && !s.teen} onChange={(v) => setSw({ ...sw, allowShares: v })} /></Row>
             <Row title="Gifts" sub="Paid to you after a 7-day hold"><Switch label="Gifts" disabled={s.teen} on={sw.allowGifts && !s.teen} onChange={(v) => setSw({ ...sw, allowGifts: v })} /></Row>
             <Row title="Allow downloads" sub={`Off unless you turn it on. ${DOWNLOADS_NOTE}`}><Switch label="Allow downloads" disabled={s.teen} on={sw.allowDownloads && !s.teen} onChange={(v) => setSw({ ...sw, allowDownloads: v })} /></Row>
           </div>

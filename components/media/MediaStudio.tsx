@@ -1,5 +1,6 @@
 "use client";
 
+import { mayGiveSound, printOfVideo } from "@/lib/sound-print-client";
 import ReplaysList from "@/components/replays/ReplaysList";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
@@ -153,11 +154,12 @@ function NewPost({ s, onPosted }: { s: Studio; onPosted: () => void }) {
       const common = { caption, audience, ...sw, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}) };
       if (isVideo) {
         const f = files[0];
+        const printing = mayGiveSound({ songId, audience, allowShares: sw.allowShares }) ? printOfVideo(f) : Promise.resolve({}); // Original sounds
         const { durationSec, width, height } = await videoInfo(f);
         const up = await mediaApi<{ uploadId: string; uploadURL: string }>("/api/media/video", { body: { durationSec, width, height, size: f.size, name: f.name }, signedIn: true });
         setProgress(0);
         await sendToStream(up.uploadURL, f, setProgress);
-        await mediaApi("/api/media/posts", { body: { kind: "video", videoUploadId: up.uploadId, ...common }, signedIn: true });
+        await mediaApi("/api/media/posts", { body: { kind: "video", videoUploadId: up.uploadId, ...common, ...(await printing) }, signedIn: true });
       } else {
         const keys: string[] = [];
         for (let k = 0; k < files.length; k++) {
@@ -239,7 +241,7 @@ function NewPost({ s, onPosted }: { s: Studio; onPosted: () => void }) {
 
       <div className="mt-4">
         <Row title="Comments" sub="Turn off any time. Comments arrive with the Media feed."><Switch label="Comments" on={sw.allowComments} onChange={(v) => setSw({ ...sw, allowComments: v })} /></Row>
-        <Row title="Allow shares" sub="Moments, journals, chats, other apps and remixes"><Switch label="Allow shares" disabled={s.teen} on={sw.allowShares && !s.teen} onChange={(v) => setSw({ ...sw, allowShares: v })} /></Row>
+        <Row title="Allow shares" sub={isVideo && !songId && audience === "everyone" ? "Moments, journals, chats, other apps and remixes. Your video's own sound also goes to NotesApp Sounds as an Original sound, credited to you." : "Moments, journals, chats, other apps and remixes"}><Switch label="Allow shares" disabled={s.teen} on={sw.allowShares && !s.teen} onChange={(v) => setSw({ ...sw, allowShares: v })} /></Row>
         <Row title="Gifts" sub="Paid to you after a 7-day hold"><Switch label="Gifts" disabled={s.teen} on={sw.allowGifts && !s.teen} onChange={(v) => setSw({ ...sw, allowGifts: v })} /></Row>
         <Row title="Allow downloads" sub={`Off unless you turn it on. ${DOWNLOADS_NOTE}`}><Switch label="Allow downloads" disabled={s.teen} on={sw.allowDownloads && !s.teen} onChange={(v) => setSw({ ...sw, allowDownloads: v })} /></Row>
         <Row title="Pin to the top of my Media" sub={`Up to ${MEDIA_PINNED_MAX} pinned · ${pinnedNow} now`}><Switch label="Pin to the top of my Media" disabled={!sw.pinned && pinnedNow >= MEDIA_PINNED_MAX} on={sw.pinned} onChange={(v) => setSw({ ...sw, pinned: v })} /></Row>
