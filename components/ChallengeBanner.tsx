@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { CHALLENGE_PROMO, challengePromoActive } from "@/lib/challenge-promo";
+import { useChallengeStatus } from "@/lib/challenge-client";
 
 const KEY = "na-challenge-bar-dismissed";
 
 // Slim bar at the very top of every page for the #1MillionNairaNotesAppChallenge, once the Independence Day bar has
-// expired. Dismissible, remembered per browser.
+// expired. Dismissible, remembered per browser. "Coming soon" until an admin opens the challenge, then "is on: enter now".
 export default function ChallengeBanner() {
   const [show, setShow] = useState(false);
+  const open = useChallengeStatus()?.open === true; // switched on in Admin → Growth → Challenge
 
   useEffect(() => {
     let dismissed = false;
@@ -27,10 +29,10 @@ export default function ChallengeBanner() {
       <div className="mx-auto flex max-w-7xl items-center justify-center gap-3 px-10 py-2 text-center font-ui text-xs sm:text-sm">
         <p>
           <strong>{CHALLENGE_PROMO.name}</strong>{" "}
-          <span className="hidden sm:inline">for influencers is coming soon — </span>
-          <span className="sm:hidden">coming soon — </span>
+          <span className="hidden sm:inline">for influencers {open ? "is on" : "is coming soon"} — </span>
+          <span className="sm:hidden">{open ? "is on" : "coming soon"} — </span>
           <Link href={CHALLENGE_PROMO.href} className="font-bold underline underline-offset-2">
-            read about it →
+            {open ? "enter now →" : "read about it →"}
           </Link>
         </p>
       </div>

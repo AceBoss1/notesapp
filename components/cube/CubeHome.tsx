@@ -8,6 +8,7 @@ import { cubeHref } from "@/lib/cube/format";
 import { CUBE_CATEGORIES, type CubeVideoView } from "@/lib/cube/types";
 import { CardSkeletonGrid, CubeEmpty, CubeError, VideoCard } from "./ui";
 import { LiveNowRow } from "./CubeLive";
+import { ComingUpRow } from "./CubeUpcoming";
 import { CubeMoreButton } from "./CubeMore";
 
 // NotesCube Home (owner, 2 Dec 2026): Home / Trending / Latest (?tab=), a row of category chips (?category=), and the grid of video cards
@@ -91,6 +92,7 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
 
       <div className="pt-3">
         {tab === "home" && !category && <LiveNowRow />}
+        {tab === "home" && !category && <ComingUpRow signedIn={!!user} />}
         {error ? (
           <CubeError message={error} onRetry={load} />
         ) : videos === null ? (

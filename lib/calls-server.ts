@@ -74,7 +74,8 @@ export async function startCall(db: Firestore, callerUid: string, toUid: unknown
   if (b2.exists) throw new MessageError(403, "You've blocked this member. Unblock them to call.");
   // A booked 1:1 session online on #NotesApp (lib/booking-time.ts sessionPlace): its two people may call each other around its time,
   // without following each other (blocks still apply, above).
-  const sessionNow = ((!f1.exists && !isAutoFollowed(them.username)) || (!f2.exists && !isAutoFollowed(me.username))) && await bookedSessionNow(db, callerUid, callee, now);
+  // A call booked through a "Book a call" link (lib/book-call.ts) works the same way around its time.
+  const sessionNow = ((!f1.exists && !isAutoFollowed(them.username)) || (!f2.exists && !isAutoFollowed(me.username))) && (await bookedSessionNow(db, callerUid, callee, now) || await bookedCallNow(db, callerUid, callee, now));
   if (!sessionNow && ((!f1.exists && !isAutoFollowed(them.username)) || (!f2.exists && !isAutoFollowed(me.username)))) throw new MessageError(403, `Calls are for people who follow each other. You and ${them.name} need to follow each other first.`);
   const id = `${now.getTime()}_${randomBytes(5).toString("hex")}`;
   const cid = conversationId(callerUid, callee);
@@ -215,6 +216,20 @@ export async function callRelayStep(db: Firestore, uid: string, id: unknown, bod
 
 // Is there a confirmed session between these two, online on #NotesApp, from 15 minutes before it starts until 15 minutes after it ends?
 export const SESSION_CALL_MARGIN_MS = 15 * 60_000;
+// A call booked through a "Book a call" link between the two, still on (not cancelled, not declined) and within the margin of its time.
+// One equality on cid (no composite index).
+export async function bookedCallNow(db: Firestore, a: string, b: string, now = new Date()): Promise<boolean> {
+  const snap = await db.collection("scheduledCalls").where("cid", "==", conversationId(a, b)).limit(200).get();
+  const t = now.getTime();
+  return snap.docs.some((s) => {
+    const d = s.data();
+    if (d.booked !== true || d.status !== "scheduled") return false;
+    if (Object.values((d.rsvp ?? {}) as Record<string, string>).includes("no")) return false;
+    const start = Date.parse(String(d.startsAt)), end = start + Number(d.minutes ?? 30) * 60_000;
+    return t >= start - SESSION_CALL_MARGIN_MS && t <= end + SESSION_CALL_MARGIN_MS;
+  });
+}
+
 export async function bookedSessionNow(db: Firestore, a: string, b: string, now = new Date()): Promise<boolean> {
   const [x, y] = await Promise.all([
     db.collection("bookings").where("clientUid", "==", a).limit(200).get(),

@@ -138,26 +138,62 @@ html[data-theme="night"] :is([data-site-theme], [data-theme-off]) {
 }
 /* Ivory words on crimson (buttons, badges, the footer and page heads) stay ivory. */
 html[data-theme="night"] :is([class*="text-paper"], .btn-primary):not(:is([data-site-theme], [data-theme-off]) *) { --c-paper: 251 246 242; }
-/* Crimson words, lines and rings take a light rose so they read on maroon; crimson fills (buttons, own chat bubbles) stay crimson, and
-   the deep crimson stays deep (it is mostly a fill). */
-html[data-theme="night"] :is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], .eyebrow):not(:is([data-site-theme], [data-theme-off]) *) {
+/* Crimson words, lines and rings take a light rose so they read on maroon; crimson fills (buttons, chips, toggles, own chat bubbles) stay
+   crimson, and the deep crimson stays deep (it is mostly a fill). The rose is set on the element that draws the crimson line or word and
+   handed back to its children (and so to everything inside them): CSS variables pass down, so a card with a crimson edge used to turn
+   every crimson button in it light pink with white words on it (Adams, 19 Dec 2026, Go live: Everyone, Approve and My profile picture). */
+html[data-theme="night"] :is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], [class*="fill-crimson"], [class*="stroke-crimson"], .eyebrow):not([class~="bg-crimson"], [class~="bg-crimson-bright"], [class~="bg-crimson-deep"], .btn-primary):not(:is([data-site-theme], [data-theme-off]) *) {
   --c-crimson: 247 164 190;
   --c-crimson-bright: 252 192 210;
 }
+html[data-theme="night"] :is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], [class*="fill-crimson"], [class*="stroke-crimson"], .eyebrow) > :is(:not(:is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], [class*="fill-crimson"], [class*="stroke-crimson"], .eyebrow)), [class~="bg-crimson"], [class~="bg-crimson-bright"], [class~="bg-crimson-deep"], .btn-primary):not([data-site-theme], [data-theme-off], :is([data-site-theme], [data-theme-off]) *) {
+  --c-crimson: 166 9 61;
+  --c-crimson-bright: 196 28 86;
+}
 /* White panels become cards; dark overlays (calls, audio rooms, viewers) stay dark. */
 html[data-theme="night"] .bg-white:not(:is([data-site-theme], [data-theme-off]) *) { background-color: rgb(var(--c-card)); }
-html[data-theme="night"] .text-black:not(:is([data-site-theme], [data-theme-off]) *) { color: rgb(var(--c-ink)); }
-html[data-theme="night"] [class*="bg-ink"]:not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 20 6 11; }
+html[data-theme="night"] .text-black:not([class*="bg-["], [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-emerald-"]):not(:is([data-site-theme], [data-theme-off]) *) { color: rgb(var(--c-ink)); }
+/* Dark overlays and scrims (bg-ink, and gradients that fade from or to ink over pictures) keep their near-black at Night. */
+html[data-theme="night"] :is([class*="bg-ink"], [class*="from-ink"], [class*="via-ink"], [class*="to-ink"]):not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 20 6 11; }
 /* …but a paper or card panel inside such an overlay (a sheet on a dimmed page, like Send a gift) is a Night panel again: without this its
    words took the overlay's near-black ink on maroon and could hardly be read (Adams, 17 Dec 2026, the gift sheet on NotesCube). */
-html[data-theme="night"] [class*="bg-ink"] :is(.bg-paper, .bg-card):not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 251 246 242; }
+html[data-theme="night"] [class*="bg-ink"] :is(.bg-paper, .bg-card, .bg-white):not(:is([data-site-theme], [data-theme-off]) *) { --c-ink: 251 246 242; }
 /* Pale notices (amber, green, red, blue…) become a soft maroon field, and their dark words a light shade of the same colour. */
-html[data-theme="night"] :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-orange-50"], [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"], [class*="bg-red-50"], [class*="bg-red-100"], [class*="bg-rose-50"], [class*="bg-blue-50"], [class*="bg-sky-50"], [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-slate-50"], [class*="bg-slate-100"]):not(:is([data-site-theme], [data-theme-off]) *) { background-color: rgb(var(--c-field)); }
+html[data-theme="night"] :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-orange-50"], [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"], [class*="bg-red-50"], [class*="bg-red-100"], [class*="bg-rose-50"], [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-sky-50"], [class*="bg-sky-100"], [class*="bg-pink-50"], [class*="bg-pink-100"], [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-slate-50"], [class*="bg-slate-100"]):not([class*="bg-amber-500"], [class*="bg-yellow-500"], [class*="bg-orange-500"], [class*="bg-emerald-500"], [class*="bg-green-500"], [class*="bg-red-500"], [class*="bg-rose-500"], [class*="bg-blue-500"], [class*="bg-sky-500"], [class*="bg-pink-500"], [class*="bg-gray-500"], [class*="bg-slate-500"]):not(:is([data-site-theme], [data-theme-off]) *) { background-color: rgb(var(--c-field)); }
 html[data-theme="night"] :is([class*="text-amber-7"], [class*="text-amber-8"], [class*="text-amber-9"], [class*="text-yellow-7"], [class*="text-yellow-8"], [class*="text-orange-7"], [class*="text-orange-8"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #fcd34d; }
-html[data-theme="night"] :is([class*="text-emerald-6"], [class*="text-emerald-7"], [class*="text-emerald-8"], [class*="text-emerald-9"], [class*="text-green-6"], [class*="text-green-7"], [class*="text-green-8"], [class*="text-moss"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #6ee7b7; }
-html[data-theme="night"] :is([class*="text-red-6"], [class*="text-red-7"], [class*="text-red-8"], [class*="text-red-9"], [class*="text-rose-7"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #fca5a5; }
-html[data-theme="night"] :is([class*="text-blue-6"], [class*="text-blue-7"], [class*="text-blue-8"], [class*="text-sky-7"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #93c5fd; }
+html[data-theme="night"] :is([class*="text-emerald-6"], [class*="text-emerald-7"], [class*="text-emerald-8"], [class*="text-emerald-9"], [class*="text-green-6"], [class*="text-green-7"], [class*="text-green-8"], [class*="text-green-9"], [class*="text-teal-7"], [class*="text-teal-8"], [class*="text-lime-7"], [class*="text-lime-8"], [class*="text-moss"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #6ee7b7; }
+html[data-theme="night"] :is([class*="text-red-6"], [class*="text-red-7"], [class*="text-red-8"], [class*="text-red-9"], [class*="text-rose-6"], [class*="text-rose-7"], [class*="text-rose-8"], [class*="text-pink-6"], [class*="text-pink-7"], [class*="text-pink-8"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #fca5a5; }
+html[data-theme="night"] :is([class*="text-blue-6"], [class*="text-blue-7"], [class*="text-blue-8"], [class*="text-sky-7"], [class*="text-sky-8"], [class*="text-sky-9"], [class*="text-blue-9"], [class*="text-cyan-7"], [class*="text-cyan-8"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #93c5fd; }
 html[data-theme="night"] :is([class*="text-gray-6"], [class*="text-gray-7"], [class*="text-gray-8"], [class*="text-gray-9"]):not(:is([data-site-theme], [data-theme-off]) *) { color: rgb(var(--c-slate)); }
+html[data-theme="night"] :is([class*="text-purple-7"], [class*="text-purple-8"], [class*="text-violet-7"], [class*="text-violet-8"], [class*="text-indigo-7"], [class*="text-indigo-8"]):not(:is([data-site-theme], [data-theme-off]) *) { color: #c4b5fd; }
+/* A paper panel inside ivory words (a light button on a crimson hero, a sheet in a dimmed overlay) is still ivory at Night, because its
+   ivory came from the words around it: it goes back to its Day colours (and crimson words and white cards in it with it), so its words
+   are dark ink and crimson again. */
+html[data-theme="night"] [class*="text-paper"] :is(.bg-paper, .bg-paper :is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], [class*="fill-crimson"], [class*="stroke-crimson"], .eyebrow, .bg-card, .bg-white)):not([class*="text-paper"]):not(:is([data-site-theme], [data-theme-off]) *) {
+  --c-ink: 26 18 16;
+  --c-card: 255 255 255;
+  --c-field: 243 236 231;
+  --c-slate: 92 83 78;
+  --c-rule: 231 218 211;
+  --c-crimson: 122 3 40;
+  --c-crimson-bright: 166 9 61;
+  --c-crimson-deep: 78 1 25;
+}
+/* Light fills that keep their colour at Night: gold and amber buttons, frosted white chips over pictures, mint and sky badges, and every
+   pale or bright background written out by hand (bg-[#FFF4D6], from-[#FFF6E0]…), which were chosen with their own dark words. Whatever
+   is written on them keeps its Day colours, so dark words stay dark instead of turning ivory on a pale box. :not(#\#) only lifts this rule
+   above the ones before it. tests/theme/night-colours.test.ts fails when a new hand-written light background isn't listed here. */
+html[data-theme="night"] :is(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-yellow-300"], [class~="bg-yellow-400"], [class~="bg-emerald-400"], [class~="bg-emerald-500"], [class~="bg-orange-500"], [class~="bg-pink-400"], [class~="bg-sky-500"], [class~="bg-blue-300"], [class~="bg-slate-200"], [class~="bg-slate-400"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="from-white"], [class~="from-sky-100"], [class~="from-sky-200"], [class~="from-amber-200"], [class~="bg-[#25d366]" i], [class~="bg-[#35c27a]" i], [class~="bg-[#c9a227]" i], [class~="bg-[#cfc3bc]" i], [class~="bg-[#d4a64a]" i], [class~="bg-[#d4af37]" i], [class~="bg-[#d5c9c2]" i], [class~="bg-[#d6f0e4]" i], [class~="bg-[#d8b45a]" i], [class~="bg-[#d98a1e]" i], [class~="bg-[#e3b23c]" i], [class~="bg-[#e3f4e8]" i], [class~="bg-[#e4e1df]" i], [class~="bg-[#e4e4e4]" i], [class~="bg-[#e5d9d3]" i], [class~="bg-[#e5e7eb]" i], [class~="bg-[#e7dad3]" i], [class~="bg-[#e8b23a]" i], [class~="bg-[#e8b23a]/85" i], [class~="bg-[#e8f0ea]" i], [class~="bg-[#e9d5ff]" i], [class~="bg-[#e9eef8]" i], [class~="bg-[#e9f7f1]" i], [class~="bg-[#eadbd2]" i], [class~="bg-[#eaf3ec]" i], [class~="bg-[#eaf7f0]" i], [class~="bg-[#ede9e6]" i], [class~="bg-[#eef3fb]" i], [class~="bg-[#eef6ff]" i], [class~="bg-[#efe3fa]" i], [class~="bg-[#eff4ff]" i], [class~="bg-[#f1f1f1]" i], [class~="bg-[#f1f2f5]" i], [class~="bg-[#f1f5f9]" i], [class~="bg-[#f2b544]" i], [class~="bg-[#f2c14e]" i], [class~="bg-[#f3ece7]" i], [class~="bg-[#f3eeeb]" i], [class~="bg-[#f3f0ec]" i], [class~="bg-[#f4b860]" i], [class~="bg-[#f59e0b]" i], [class~="bg-[#f5b83d]" i], [class~="bg-[#f5ede8]" i], [class~="bg-[#f8e7da]" i], [class~="bg-[#fbd3dc]" i], [class~="bg-[#fbe9ee]" i], [class~="bg-[#fbefef]" i], [class~="bg-[#fbf0f3]" i], [class~="bg-[#fbf6f2]" i], [class~="bg-[#fbf8f2]" i], [class~="bg-[#fbf8f2]/95" i], [class~="bg-[#fde68a]" i], [class~="bg-[#fde8ee]" i], [class~="bg-[#fdf1d8]" i], [class~="bg-[#fdf2f5]" i], [class~="bg-[#ffd23f]" i], [class~="bg-[#fff1e6]" i], [class~="bg-[#fff1f3]" i], [class~="bg-[#fff4d6]" i], [class~="bg-[#fff5d1]" i], [class~="bg-[#fffbeb]" i], [class~="bg-[#fffdf8]" i], [class~="bg-[#fffdf9]" i], [class~="from-[#eef3fb]" i], [class~="from-[#f3ece7]" i], [class~="from-[#ff6b8b]" i], [class~="from-[#fff6e0]" i]), :is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-yellow-300"], [class~="bg-yellow-400"], [class~="bg-emerald-400"], [class~="bg-emerald-500"], [class~="bg-orange-500"], [class~="bg-pink-400"], [class~="bg-sky-500"], [class~="bg-blue-300"], [class~="bg-slate-200"], [class~="bg-slate-400"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="from-white"], [class~="from-sky-100"], [class~="from-sky-200"], [class~="from-amber-200"], [class~="bg-[#25d366]" i], [class~="bg-[#35c27a]" i], [class~="bg-[#c9a227]" i], [class~="bg-[#cfc3bc]" i], [class~="bg-[#d4a64a]" i], [class~="bg-[#d4af37]" i], [class~="bg-[#d5c9c2]" i], [class~="bg-[#d6f0e4]" i], [class~="bg-[#d8b45a]" i], [class~="bg-[#d98a1e]" i], [class~="bg-[#e3b23c]" i], [class~="bg-[#e3f4e8]" i], [class~="bg-[#e4e1df]" i], [class~="bg-[#e4e4e4]" i], [class~="bg-[#e5d9d3]" i], [class~="bg-[#e5e7eb]" i], [class~="bg-[#e7dad3]" i], [class~="bg-[#e8b23a]" i], [class~="bg-[#e8b23a]/85" i], [class~="bg-[#e8f0ea]" i], [class~="bg-[#e9d5ff]" i], [class~="bg-[#e9eef8]" i], [class~="bg-[#e9f7f1]" i], [class~="bg-[#eadbd2]" i], [class~="bg-[#eaf3ec]" i], [class~="bg-[#eaf7f0]" i], [class~="bg-[#ede9e6]" i], [class~="bg-[#eef3fb]" i], [class~="bg-[#eef6ff]" i], [class~="bg-[#efe3fa]" i], [class~="bg-[#eff4ff]" i], [class~="bg-[#f1f1f1]" i], [class~="bg-[#f1f2f5]" i], [class~="bg-[#f1f5f9]" i], [class~="bg-[#f2b544]" i], [class~="bg-[#f2c14e]" i], [class~="bg-[#f3ece7]" i], [class~="bg-[#f3eeeb]" i], [class~="bg-[#f3f0ec]" i], [class~="bg-[#f4b860]" i], [class~="bg-[#f59e0b]" i], [class~="bg-[#f5b83d]" i], [class~="bg-[#f5ede8]" i], [class~="bg-[#f8e7da]" i], [class~="bg-[#fbd3dc]" i], [class~="bg-[#fbe9ee]" i], [class~="bg-[#fbefef]" i], [class~="bg-[#fbf0f3]" i], [class~="bg-[#fbf6f2]" i], [class~="bg-[#fbf8f2]" i], [class~="bg-[#fbf8f2]/95" i], [class~="bg-[#fde68a]" i], [class~="bg-[#fde8ee]" i], [class~="bg-[#fdf1d8]" i], [class~="bg-[#fdf2f5]" i], [class~="bg-[#ffd23f]" i], [class~="bg-[#fff1e6]" i], [class~="bg-[#fff1f3]" i], [class~="bg-[#fff4d6]" i], [class~="bg-[#fff5d1]" i], [class~="bg-[#fffbeb]" i], [class~="bg-[#fffdf8]" i], [class~="bg-[#fffdf9]" i], [class~="from-[#eef3fb]" i], [class~="from-[#f3ece7]" i], [class~="from-[#ff6b8b]" i], [class~="from-[#fff6e0]" i]) :is([class*="text-crimson"], [class*="border-crimson"], [class*="decoration-crimson"], [class*="ring-crimson"], [class*="outline-crimson"], [class*="fill-crimson"], [class*="stroke-crimson"], .eyebrow)):not(#\#):not(:is([data-site-theme], [data-theme-off]) *) {
+  --c-ink: 26 18 16;
+  --c-paper: 251 246 242;
+  --c-card: 255 255 255;
+  --c-field: 243 236 231;
+  --c-slate: 92 83 78;
+  --c-rule: 231 218 211;
+  --c-crimson: 122 3 40;
+  --c-crimson-bright: 166 9 61;
+  --c-crimson-deep: 78 1 25;
+}
 
 /* ── The #NotesApp African pattern (scripts/african-pattern.mjs) ───────────────────────────────────────────────────────────────────
    Line drawings of music, art, business and everyday life: maroon on warm ivory by Day, ivory on maroon by Night. Behind chats
@@ -205,3 +241,19 @@ html[data-menu-open] .nana-fab { transform: translateX(160%); opacity: 0; pointe
 @keyframes kbLeft { from { transform: scale(1.18) translateX(4%); } to { transform: scale(1.18) translateX(-4%); } }
 @keyframes kbRight { from { transform: scale(1.18) translateX(-4%); } to { transform: scale(1.18) translateX(4%); } }
 @media (prefers-reduced-motion: reduce) { [data-active] .kb, [data-active] .kb-fade { animation: none !important; } }
+
+/* Moments ring (components/moments/MomentAvatar.tsx; Adams, 19 Dec 2026: "an external 3D crimson ring… square for organisations, circle
+   for personal"). Drawn outside the picture, so nothing around it moves: a crimson band lit from the top left with a light top edge and
+   a dark lower one, a thin gap in the card's colour, then the picture. Fixed colours, so Night keeps the same crimson. */
+.moment-ring { position: relative; display: inline-flex; flex-shrink: 0; border-radius: 9999px; isolation: isolate; }
+.moment-ring > * { position: relative; z-index: 2; }
+.moment-ring::before, .moment-ring::after { content: ""; position: absolute; border-radius: 9999px; pointer-events: none; }
+.moment-ring::before {
+  inset: calc(-1 * (var(--mr-ring, 3px) + var(--mr-gap, 2px))); z-index: 0;
+  background: radial-gradient(120% 120% at 28% 18%, #f4628b 0%, #c8124c 34%, #7a0328 68%, #45001a 100%);
+  box-shadow: 0 2px 6px rgba(69, 0, 26, 0.45), 0 0 0 0.5px rgba(69, 0, 26, 0.55), inset 0 1.5px 1px rgba(255, 214, 226, 0.8), inset 0 -2px 2px rgba(30, 0, 10, 0.55);
+}
+.moment-ring::after { inset: calc(-1 * var(--mr-gap, 2px)); z-index: 1; background: var(--mr-gap-bg, rgb(var(--c-card))); box-shadow: 0 0 1.5px 0.5px rgba(40, 0, 14, 0.6); }
+.moment-ring[data-square] { border-radius: 1rem; }
+.moment-ring[data-square]::before { border-radius: calc(1rem + var(--mr-ring, 3px) + var(--mr-gap, 2px)); }
+.moment-ring[data-square]::after { border-radius: calc(1rem + var(--mr-gap, 2px)); }

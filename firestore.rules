@@ -23,6 +23,16 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.admin == true;
     }
 
+    // Names of companies and public bodies that scammers pose as (lib/protected-names.ts, which this list must match:
+    // tests/protected-names/protected-names.test.ts checks it). Whole words, in lower case.
+    function protectedName(s) {
+      return s is string && s.lower().matches('(?s)(.*[^a-z0-9])?(dhl|fedex|ups|tnt[^a-z0-9]+express|gig[^a-z0-9]+logistics|gigl|kwik[^a-z0-9]+delivery|aramex|nipost|paystack|flutterwave|opay|palmpay|moniepoint|kudabank|kuda[^a-z0-9]+bank|paga|remita|interswitch|mastercard|paypal|western[^a-z0-9]+union|moneygram|binance|payoneer|chipper[^a-z0-9]+cash|lemfi|gtbank|gtco|guaranty[^a-z0-9]+trust|access[^a-z0-9]+bank|zenith[^a-z0-9]+bank|first[^a-z0-9]+bank|firstbank|uba[^a-z0-9]+bank|united[^a-z0-9]+bank[^a-z0-9]+for[^a-z0-9]+africa|union[^a-z0-9]+bank|fidelity[^a-z0-9]+bank|sterling[^a-z0-9]+bank|wema[^a-z0-9]+bank|ecobank|stanbic|stanbic[^a-z0-9]+ibtc|fcmb|polaris[^a-z0-9]+bank|keystone[^a-z0-9]+bank|providus|providus[^a-z0-9]+bank|jaiz[^a-z0-9]+bank|heritage[^a-z0-9]+bank|unity[^a-z0-9]+bank|cbn|central[^a-z0-9]+bank[^a-z0-9]+of[^a-z0-9]+nigeria|efcc|firs|frsc|nimc|inec|nnpc|ndlea|customs[^a-z0-9]+service|mtn|airtel|globacom|glo[^a-z0-9]+mobile|9mobile|google|microsoft|facebook|instagram|whatsapp|tiktok|youtube|netflix|jumia|konga|notesapp[^a-z0-9]+support|notesapp[^a-z0-9]+team|notesapp[^a-z0-9]+admin|notesapp[^a-z0-9]+help|naapp[^a-z0-9]+support|naapp[^a-z0-9]+team|naapp[^a-z0-9]+admin)([^a-z0-9].*)?');
+    }
+    // An organisation whose registration we confirmed may use its own protected name.
+    function verifiedOrg(d) {
+      return d.get('accountKind', '') == 'organisation' && d.get('org', {}).get('rcStatus', '') == 'verified';
+    }
+
     // Staff roles (custom claims, set by /api/admin/access; see lib/admin-access.ts). A super admin does everything; an admin works in the
     // departments listed in `depts`. A bare `admin: true` with no `adminRole` (every account set up before roles existed) is a super admin.
     function isSuper() {
@@ -38,8 +48,8 @@ service cloud.firestore {
     // A self-serve paid/free-basic-publisher account, or an internal
     // staff/volunteer designation — either grants publish permission
     // over one's own notes. Deliberately does NOT include role==
-    // 'admin' — admin is covered separately by isAdmin() (the 2
-    // hardcoded founder emails) everywhere this is checked; keeping
+    // 'admin' — admin is covered separately by isAdmin() (the `admin`
+    // custom claim only; never an email address) everywhere this is checked; keeping
     // them separate here means this function's meaning stays exactly
     // "the self-serve or internal-writer path," not "any of the three
     // ways in." Mirrors lib/users.ts's canPublish() — keep both in
@@ -145,15 +155,22 @@ service cloud.firestore {
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'content', 'featured_image', 'videoPoster']))
         || journalChecked(request.resource.data);
     }
+    // A field the pass was issued for must match exactly. Fields added to passes on 19 Dec 2026 (security audit NA-SEC-06) are read
+    // with the saved value as their default, so a pass issued before then (an hour at most) still works; every pass since has them.
+    function passField(d, k, empty) { return passData(d).get(k, d.get(k, empty)) == d.get(k, empty); }
     function storeChecked(d) {
       return !checksOn() || (checkPassOf(d, 'store_item')
         && passData(d).title == d.get('title', '') && passData(d).subtitle == d.get('subtitle', '')
-        && passData(d).image == d.get('image', '') && passData(d).images == d.get('images', []));
+        && passData(d).image == d.get('image', '') && passData(d).images == d.get('images', [])
+        && passField(d, 'price', '') && passField(d, 'badge', '') && passField(d, 'cta', '') && passField(d, 'link', '')
+        && passField(d, 'shipsFrom', '') && passField(d, 'options', []));
     }
     function profileChecked(d) {
       return !checksOn() || (checkPassOf(d, 'profile')
         && passData(d).displayName == d.get('displayName', '') && passData(d).bio == d.get('bio', '')
-        && passData(d).avatar == d.get('avatar', ''));
+        && passData(d).avatar == d.get('avatar', '')
+        && passField(d, 'social', {}) && passField(d, 'industry', '') && passField(d, 'jobTitle', '')
+        && passField(d, 'workplace', '') && passField(d, 'experience', []));
     }
 
     // ============================================================
@@ -383,13 +400,24 @@ service cloud.firestore {
             request.resource.data.keys().hasOnly([
               'uid', 'username', 'displayName', 'bio', 'avatar', 'social',
               'role', 'createdAt', 'accountTier', 'suspended', 'consent',
-              'industry', 'jobTitle', 'workplace'
+              'industry', 'jobTitle', 'workplace', 'checkPass'
             ])
             && workOk(request.resource.data)
             && request.resource.data.role == 'reader'
             && request.resource.data.accountTier == 'standard'
             && request.resource.data.suspended == false
             && !throwawayEmail()
+            // A new profile starts with an empty bio, and links only a LinkedIn sign-up's own profile link: anything else is added
+            // later, through the content-checked edit (security audit NA-SEC-06, 19 Dec 2026; lib/users.ts signUpProfile).
+            && request.resource.data.get('bio', '') == ''
+            // The name is checked at sign-up too (19 Dec 2026): the AI content check, and no company's or public body's name.
+            && profileChecked(request.resource.data)
+            && !protectedName(request.resource.data.get('displayName', ''))
+            && (!('social' in request.resource.data)
+                || (request.resource.data.social is map && request.resource.data.social.keys().hasOnly(['linkedin'])
+                    && (!('linkedin' in request.resource.data.social)
+                        || (request.resource.data.social.linkedin is string && request.resource.data.social.linkedin.size() <= 300
+                            && request.resource.data.social.linkedin.matches('https://([a-z]+[.])?linkedin[.]com/.*')))))
           )
         );
 
@@ -435,8 +463,11 @@ service cloud.firestore {
               ])
           && workOk(request.resource.data)
           // A new name, bio or picture is checked first (AI content checks).
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName', 'bio', 'avatar'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName', 'bio', 'avatar', 'social', 'industry', 'jobTitle', 'workplace', 'experience'])
               || profileChecked(request.resource.data))
+          // A new name can't be a company's or public body's, unless this is that organisation, confirmed (lib/protected-names.ts).
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName'])
+              || !protectedName(request.resource.data.get('displayName', '')) || verifiedOrg(resource.data))
           && (!('showOnline' in request.resource.data) || request.resource.data.showOnline is bool)
           && (!('showLists' in request.resource.data) || request.resource.data.showLists is bool)
         );
@@ -719,7 +750,8 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && !isKid()
         && request.resource.data.uid == request.auth.uid
-        && !username.lower().matches('.*notesapp.*');
+        && !username.lower().matches('.*notesapp.*')
+        && !protectedName(username);
 
       // Username reservations cannot be deleted directly.
       allow delete: if false;
@@ -826,10 +858,7 @@ service cloud.firestore {
 
     // A listing's words and photos unchanged (stock, price, featured…), or checked (AI content checks).
     function storeContentOk() {
-      return (request.resource.data.get('title', '') == resource.data.get('title', '')
-          && request.resource.data.get('subtitle', '') == resource.data.get('subtitle', '')
-          && request.resource.data.get('image', '') == resource.data.get('image', '')
-          && request.resource.data.get('images', []) == resource.data.get('images', []))
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'subtitle', 'image', 'images', 'price', 'badge', 'cta', 'link', 'shipsFrom', 'options'])
         || storeChecked(request.resource.data);
     }
 
@@ -1494,8 +1523,14 @@ service cloud.firestore {
 
     match /subscriptions/{subId} {
 
-      // Public because subscriber counts are displayed publicly.
-      allow read: if true;
+      // Private: each record holds the subscriber's email and Paystack details. The subscriber reads their own (by id,
+      // `<uid>_<username>`: components/PremiumGate.tsx, components/SubscribeButton.tsx); finance and support read any. Subscriber
+      // counts come from the server (/api/public/journal-stats), never from a browser query. (Was readable by anyone until
+      // 19 Dec 2026, which exposed subscribers' emails.)
+      allow get: if adminHasAny(['finance', 'support'])
+        || (isSignedIn() && subId.matches(request.auth.uid + '_.*')
+            && (resource == null || resource.data.get('subscriberUid', '') == request.auth.uid));
+      allow list: if adminHasAny(['finance', 'support']);
 
       // Created/renewed only by the server after Paystack confirms a
       // charge (Admin SDK bypasses rules). No more free client writes.
@@ -1535,6 +1570,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /tierCharges/{id} {
+      allow read, write: if false;
+    }
+    // One record per payment webhook delivery we handled (lib/webhook-events.ts): server-only.
+    match /webhookEvents/{id} {
       allow read, write: if false;
     }
 
@@ -1814,6 +1853,8 @@ service cloud.firestore {
     match /cubeSubs/{id} { allow read, write: if false; }
     match /cubeLikes/{id} { allow read, write: if false; }
     match /cubeCommentLikes/{id} { allow read, write: if false; }
+    // Remind me on a premiere or scheduled live (lib/cube/upcoming-server.ts): server only.
+    match /cubeReminders/{id} { allow read, write: if false; }
     match /cubeHistory/{uid} {
       allow read, write: if false;
       match /{sub=**} { allow read, write: if false; }
@@ -1831,6 +1872,7 @@ service cloud.firestore {
     // Creator analytics (lib/cube/analytics-server.ts): counts only, server-written, read through /api/cube/studio/analytics.
     match /cubeStats/{id} { allow read, write: if false; }
     match /cubeVideoStats/{id} { allow read, write: if false; }
+    match /adItemStats/{id} { allow read, write: if false; } // ads on each journal, NotesCube or ClockIt-Na video and NotesDrama series (lib/ad-earnings-server.ts), read by the server for analytics
     // A video's top gifters (lib/cube/gifts-server.ts, written with the gift's payment): through /api/cube only.
     match /cubeGifters/{id} { allow read, write: if false; }
     // What each public video is about (lib/cube/ai-server.ts: numbers from its words, for smarter search and Up next): server only.

@@ -85,7 +85,7 @@ export default function CardtapTopUp({ user, naira, ok, onPaid }: { user: User; 
       <div className="mt-4 rounded-2xl border-2 border-[#1d4ed8]/30 bg-[#eff4ff] p-4" aria-live="polite">
         {state === "paid" ? (
           <>
-            <p className="font-ui text-base font-bold text-green-800">✓ Paid with CardTap</p>
+            <p className="font-ui text-base font-bold text-[#166534]">✓ Paid with CardTap</p>
             <p className="mt-1 text-sm text-ink">{nairaOf(started.topupKobo)} is in your wallet{started.bonusKobo ? `, plus 🎁 ${nairaOf(started.bonusKobo)} in Bonus Credits` : ""}.</p>
             <button type="button" onClick={() => { setStarted(null); setState("idle"); }} className="mt-3 text-sm font-semibold text-crimson underline">Top up again</button>
           </>

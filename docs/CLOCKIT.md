@@ -40,6 +40,18 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
   `clockitPrefs/<uid>.saved` (server only, removed with the account). `GET /api/clockit/saved` → `{ ids, videos }`: every id for the rail, and tiles
   for Saved (/saved → 👌 ClockIt-Na, components/saved/SavedClockit.tsx) checked like the feed. No new index or rule.
 
+## Sponsored slides (`lib/video-ads.ts`, Adams, 19 Dec 2026)
+
+After every `CLOCKIT_AD_EVERY` (5) videos in For you, Following and Trending, one advert with the `clockit` spot (`lib/ads.ts`): a video
+advert (uploaded on Admin → Content → NotesCube with the ClockIt-Na spot ticked) plays to its end, a picture advert stays
+`CLOCKIT_PICTURE_SEC` (6) seconds, and either can be swiped past. Never first, never after the last video loaded, never in one creator's
+own videos. Impressions and clicks go to `/api/ads/track` like every advert; Admin → Ads can switch the spot off.
+
+## Lives and highlights (Adams, 19 Dec 2026)
+
+Every live goes out to ClockIt-Na unless its host unticks it in the setup's "Where it goes out", and a recorded one leaves a 45-second
+highlight here that ends with "Watch the full live on NotesCube". How it works: `docs/CUBE_LIVE.md` → ClockIt-Na.
+
 ## Making (`/clockit/create`, `components/clockit/ClockitStudio.tsx`)
 
 - **Record:** camera (front or back) and microphone (kept separately, so flipping keeps the sound; Mic off mutes it) drawn onto a
@@ -52,6 +64,17 @@ blocks and reports all work exactly as they do on Media. This is Media's planned
   remixes / gifts / downloads switches. Posting uses the usual Media video route (`/api/media/video`, Stream, `/api/media/posts`);
   recordings say 720×1280 so Stream lays the 9:16 mark.
 - Signed out → sign in; a plan without videos, a used-up week or Stream switched off → a short note and See plans.
+- **Subtitles** (v0.271.0; Adams, 19 Dec 2026: "momemts have awesome subtitle that I want on ClockIt-Na as well"): the Moments
+  captions (`docs/MOMENTS_TIDY.md`, `lib/moments-tidy.ts`), offered on the details screen when Moments captions are switched on
+  (`GET /api/moments/captions`). The video's sound is read on the device (`readSound`) and sent a piece at a time to the same speech
+  route (`POST /api/moments/captions`, counted with Moments in `momentCaptionUse`, nothing kept), up to `CLOCKIT_CAPTION_WORDS` (1,600
+  words, about 10 minutes). **Check subtitles** shows the video with them on, every line to tap and fix, the look (Clean, Bold word,
+  Colour word) and the place (`components/clockit/ClockitSubtitles.tsx`). They go on the post as `captions` (`MediaPostDoc`), cut to the
+  video's length and checked with the caption (content checks); `PATCH /api/media/posts/<id>` with `captions: null` takes them off.
+- **Watching subtitles:** the feed draws the line being said with `CaptionOverlay`, its word marked, from the Stream player's
+  `timeupdate`, between the left edge and the rail and above the caption (`subtitleBox` in `ClockitVideo.tsx`). They follow the
+  viewer's caption settings (`lib/caption-prefs.ts`: Show captions, size, colours, font, place). More has Subtitles on/off, Subtitle
+  size and style, and, on your own video, Remove subtitles from this video. The Media viewer doesn't draw them yet.
 
 ## Ways in
 

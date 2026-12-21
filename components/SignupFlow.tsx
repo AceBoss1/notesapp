@@ -9,6 +9,7 @@ import { signUpProfile, isUsernameTaken, getAllUsers, UserProfile } from "@/lib/
 import { throwawayError } from "@/lib/throwaway-emails-client";
 import { followJournal } from "@/lib/follows";
 import { MANDATORY_JOURNALS, MANDATORY_USERNAMES, isReservedUsername } from "@/lib/journals-directory";
+import { protectedNameIn, protectedNameMessage } from "@/lib/protected-names";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { badgesOf } from "@/lib/name-badges";
@@ -105,6 +106,13 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       // exactly — this is a friendlier client-side message for the
       // same restriction, not a separate rule of its own.
       setError('Usernames can\'t contain "notesapp" — that\'s reserved for the platform.');
+      return;
+    }
+
+    // A company's or public body's name (lib/protected-names.ts): said here, before an account is made.
+    const protectedHit = protectedNameIn(displayName || cleanUsername) ?? protectedNameIn(cleanUsername);
+    if (protectedHit) {
+      setError(protectedNameMessage(protectedHit));
       return;
     }
 

@@ -19,6 +19,7 @@ import { joinRoom, leaveRoom, removeChat, setRoomMods } from "../../lib/rooms-se
 import { CommunityError } from "../../lib/community-server";
 import { publishReplay } from "../../lib/live-recording-server";
 
+process.env.AUTO_PAYOUTS = "on"; // automatic payouts run only when switched on (lib/payouts.ts)
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
 const MIN = 60_000;

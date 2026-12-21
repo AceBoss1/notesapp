@@ -35,8 +35,9 @@ export const AD_PLACEMENTS = {
   digest: { label: "Monthly digest email", scope: "site", where: "In the monthly digest email, in its sponsored slots. Each email sent counts as an impression." },
   life: { label: "Notes Life billboards (in the game)", scope: "site", where: "On the roadside billboards in Notes Life, the free life game. Needs a billboard picture as well." },
   arcade: { label: "Notes Arcade (in the games)", scope: "site", where: "In Notes Arcade's free games: the strip under the board of every game (the advert picture, or the title if there's no picture), and Naija Run's roadside billboards if you add a billboard picture." },
-  drama: { label: "NotesDrama (unlocking episodes)", scope: "site", where: "In NotesDrama, the adverts a viewer watches to unlock episodes after the free first part: full screen for at least 5 seconds, between episodes. Never in the free part." },
+  drama: { label: "NotesDrama (unlocking episodes)", scope: "site", where: "In NotesDrama, the adverts a viewer watches to unlock episodes after the free first part: full screen for at least 5 seconds (its picture, or a video advert that NotesApp adds), between episodes. Never in the free part." },
   cube: { label: "NotesCube (before and during videos)", scope: "site", where: "In NotesCube's sponsored breaks: \u201cSponsored ads coming up\u201d shows for a few seconds, then the advert plays over the video with \u201cSponsored ads... we'll be right back\u201d (its picture for a few seconds, or a video advert that NotesApp adds), before a video starts and every so often in long ones. Never on videos made for kids." },
+  clockit: { label: "ClockIt-Na (between videos)", scope: "site", where: "In ClockIt-Na's full-screen feed, a sponsored slide after every few videos: a video advert that NotesApp adds plays to its end, or the advert's picture shows for a few seconds. Viewers can swipe past it like any video. Never in one creator's own videos." },
   arcadesq: { label: "Notes Arcade square spots (in the games)", scope: "site", where: "The square spots in Notes Arcade's games: the middle of the Ludo board and its four yards, and the tiles beside Naija Landlord's dice. Needs a square picture as well." },
 } as const;
 export type AdPlacement = keyof typeof AD_PLACEMENTS;
@@ -73,8 +74,8 @@ export type AdCreative = {
   billboard?: string; // the billboard picture (1600 × 900), for Notes Life and Naija Run's roadside boards
   square?: string; // the square picture (1080 × 1080), for Notes Arcade's square spots
   pin?: string; // shows only in this one spot (forSpot), e.g. "ludo-centre"
-  video?: string; // a video advert's Cloudflare Stream id, for NotesCube's sponsored breaks (lib/cube/ads.ts; added on Admin → Content → NotesCube)
-  videoSec?: number; // its length
+  video?: string; // a video advert's Cloudflare Stream id, for the spots that play video (lib/video-ads.ts: NotesCube, NotesDrama, ClockIt-Na; added on Admin → Content → NotesCube)
+  videoSec?: number; // its length, set once Stream has it ready (until then the advert doesn't show)
   href: string;
   placements: AdPlacement[];
   weight: number; // 1–10, relative share of rotation

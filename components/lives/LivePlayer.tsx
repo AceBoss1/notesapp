@@ -9,6 +9,7 @@ import { auth } from "@/lib/firebase";
 import { followJournal, isFollowing } from "@/lib/follows";
 import { isAutoFollowed } from "@/lib/journals-directory";
 import { useGoLive } from "./useGoLive";
+import { FullIcon, ModeButtons, PipIcon, useFullscreen, useVideoPip } from "@/components/video/ScreenModes";
 
 // Notes Live, TikTok style (owner, 21 Nov 2026: "I need it to look like tiktok using old live"): the full-screen player one live fills.
 // Only the look lives here. The room itself (joining, the relay, the chat, likes, gifts) is the old live's: components/community/
@@ -56,10 +57,10 @@ export function FollowPlus({ username, onFollow, onGuest }: { username: string; 
   );
 }
 
-function VideoEl({ stream, className = "", mirror }: { stream: MediaStream; className?: string; mirror?: boolean }) {
+function VideoEl({ stream, className = "", mirror, main }: { stream: MediaStream; className?: string; mirror?: boolean; main?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted className={`${className} ${mirror ? "-scale-x-100" : ""}`} />;
+  return <video ref={ref} autoPlay playsInline muted className={`${className} ${mirror ? "-scale-x-100" : ""}`} {...(main ? { "data-live-main": "" } : {})} />;
 }
 
 // The sound of the stage. A browser may refuse to start sound before the viewer has tapped the page: then "Tap for sound" shows.
@@ -81,7 +82,7 @@ type Heart = { id: number; x: number; y: number; hue: string; drift: number };
 const HEART_HUES = ["#FE2C55", "#FF6B8B", "#FFB4C6", "#FF8A3D", "#E8B23A", "#C86BFF"];
 
 export default function LivePlayer({
-  title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, follow, faces = [],
+  title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, badge, follow, faces = [],
   loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, children,
 }: {
   title: string;
@@ -92,7 +93,7 @@ export default function LivePlayer({
   extraVideos?: { key: string; stream: MediaStream; label: string }[];
   screen?: ReactNode; // in place of the video (the studio's programme)
   sounds?: { key: string; stream: MediaStream; muted?: boolean }[];
-  lines?: PlayerLine[]; pinned?: string;
+  lines?: PlayerLine[]; pinned?: string; badge?: string; // badge: the #1MillionNairaNotesAppChallenge count
   follow?: ReactNode;
   faces?: PlayerPerson[];
   loadViewers?: () => Promise<PlayerPerson[]>;
@@ -162,6 +163,14 @@ export default function LivePlayer({
     if (!ok) { setText(t); setSendErr("Couldn't send. Try again."); setTimeout(() => setSendErr(""), 3000); }
   };
 
+  // Picture-in-picture of the live's picture (Adams, 18 Dec 2026), so it keeps playing in a corner while you use another app or tab,
+  // and full screen for the whole player. The sound keeps playing from the page either way. The picture is the camera, or the
+  // studio's programme (its first playing video); an audio live has no picture, so no picture-in-picture.
+  const picture = () => frame.current?.querySelector<HTMLVideoElement>("video[data-live-main]")
+    ?? Array.from(frame.current?.querySelectorAll<HTMLVideoElement>("[data-live-picture] video") ?? []).find((v) => !v.paused && v.readyState >= 2) ?? null;
+  const pip = useVideoPip(picture, !idle && !ended && (!!video || !!screen));
+  const full = useFullscreen(frame); // the whole player with its chat; where only a video can go full screen (iPhones), none
+
   const shown = lines.slice(-40);
   const pic = poster || host.avatar;
   const icon = "flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-[22px] text-white backdrop-blur-sm transition hover:bg-black/55 lg:bg-white/10 lg:hover:bg-white/20";
@@ -174,6 +183,8 @@ export default function LivePlayer({
 @keyframes lp-up{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}12%{transform:translate(-50%,-60%) scale(1.15);opacity:1}100%{transform:translate(calc(-50% + var(--drift)),-260px) scale(.9);opacity:0}}
 .lp-pulse{animation:lp-pulse 1.8s ease-in-out infinite}
 @keyframes lp-pulse{0%,100%{box-shadow:0 0 0 0 rgba(254,44,85,.55)}50%{box-shadow:0 0 0 18px rgba(254,44,85,0)}}
+[data-live-player]:fullscreen{background:#000}
+[data-live-player]:fullscreen .lp-rail{right:.5rem;bottom:calc(env(safe-area-inset-bottom) + 4.5rem)}
 .lp-chat{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 34%);mask-image:linear-gradient(to bottom,transparent 0,#000 34%)}
 .lp-line{animation:lp-in .25s ease-out}
 @keyframes lp-in{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
@@ -181,9 +192,9 @@ export default function LivePlayer({
 `}</style>
 
       {/* The picture: the camera, the studio's programme, or (an audio live, or before video is up) the poster. */}
-      <div className="absolute inset-0 overflow-hidden bg-black lg:rounded-2xl" onPointerUp={onTap}>
+      <div className="absolute inset-0 overflow-hidden bg-black lg:rounded-2xl" onPointerUp={onTap} data-live-picture>
         {screen ? <div className="absolute inset-0 flex items-center justify-center">{screen}</div>
-          : video ? <VideoEl stream={video} mirror={mirror} className="absolute inset-0 h-full w-full object-cover" />
+          : video ? <VideoEl stream={video} mirror={mirror} main className="absolute inset-0 h-full w-full object-cover" />
           : (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -223,6 +234,7 @@ export default function LivePlayer({
           {!idle && follow}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {!idle && <ModeButtons pip={pip} full={full} tone="bg-black/35 hover:bg-black/55" className="hidden lg:flex" />}
           {!idle && (
             <button type="button" onClick={() => void openViewers()} className="flex items-center rounded-full bg-black/35 py-1 pl-1 pr-2.5 backdrop-blur-sm" aria-label={`Viewers: ${watching} watching`}>
               <span className="flex -space-x-2">
@@ -256,6 +268,7 @@ export default function LivePlayer({
         {hearts.map((h) => <span key={h.id} className="lp-heart" style={{ left: h.x, top: h.y, color: h.hue, ["--drift" as string]: `${h.drift}px` }}>♥</span>)}
       </div>
 
+      {pip.error && !idle && <p role="status" className="absolute left-1/2 top-[calc(env(safe-area-inset-top)_+_4.5rem)] z-20 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 font-ui text-xs">{pip.error}</p>}
       {status && <p className="absolute left-1/2 top-[50%] max-w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-black/60 px-4 py-2 text-center text-sm" role="status" aria-live="polite">{status}</p>}
       {blocked && !idle && (
         <button type="button" onClick={() => { document.querySelectorAll<HTMLAudioElement>("audio[data-live-sound]").forEach((a) => void a.play().catch(() => {})); setBlocked(false); }}
@@ -285,13 +298,14 @@ export default function LivePlayer({
           </div>
         )}
         {pinned && !idle && <p className="mt-2 rounded-xl bg-black/45 px-2.5 py-1.5 text-[12.5px]">📌 {pinned}</p>}
+        {badge && !idle && <p className="mt-2 rounded-xl bg-black/45 px-2.5 py-1.5 text-[12.5px]">🏆 {badge}</p>}
         <h2 className="mt-2 line-clamp-2 font-ui text-[15px] font-bold leading-snug [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">{title}</h2>
         <p className="font-ui text-xs text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">@{host.username || host.name}</p>
       </div>
 
       {/* Right: the action column (outside the video on a computer). */}
       {!idle && (
-        <div className="absolute bottom-[calc(env(safe-area-inset-bottom)_+_4.5rem)] right-2 flex flex-col items-center gap-3 lg:-right-[4.75rem] lg:bottom-2">
+        <div className="lp-rail absolute bottom-[calc(env(safe-area-inset-bottom)_+_4.5rem)] right-2 flex flex-col items-center gap-3 lg:-right-[4.75rem] lg:bottom-2">
           {goLive && (
             <span className="flex flex-col items-center lg:hidden">
               <Link href="/lives/start" aria-label="Go live" className="flex h-11 w-11 items-center justify-center rounded-full text-lg text-white shadow-md" style={{ background: LIVE_RED }}>🔴</Link>
@@ -312,6 +326,19 @@ export default function LivePlayer({
             <span className="flex flex-col items-center">
               <button type="button" onClick={onShare} aria-label="Share the live" className={icon}>↗︎</button>
               <span className={label}>Share</span>
+            </span>
+          )}
+          {/* On phones, picture-in-picture and full screen sit in the column (the header has no room); on a computer, in the header. */}
+          {pip.supported && (
+            <span className="flex flex-col items-center lg:hidden">
+              <button type="button" onClick={pip.toggle} aria-pressed={pip.on} aria-label={pip.on ? "Leave picture-in-picture" : "Picture-in-picture"} className={icon} data-pip-button><PipIcon on={pip.on} className="h-[22px] w-[22px]" /></button>
+              <span className={label}>{pip.on ? "Back" : "Mini"}</span>
+            </span>
+          )}
+          {full.supported && (
+            <span className="flex flex-col items-center lg:hidden">
+              <button type="button" onClick={full.toggle} aria-pressed={full.on} aria-label={full.on ? "Exit full screen" : "Full screen"} className={icon} data-fullscreen-button><FullIcon on={full.on} className="h-[22px] w-[22px]" /></button>
+              <span className={label}>{full.on ? "Exit" : "Full"}</span>
             </span>
           )}
           {more.length > 0 && (

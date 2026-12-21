@@ -6,6 +6,7 @@ import { DRAMA_LANGUAGES } from "@/lib/drama";
 import { PREF_KEYS, SPEEDS, readSetting, readSpeed, settingOn, speedLabel, writeSetting } from "@/lib/drama-home";
 import { useDramaHref } from "./links";
 import { nairaShort, useBalance } from "./dramaData";
+import CaptionSettings from "@/components/captions/CaptionSettings";
 
 // Me (Adams, 17 Dec 2026: sample looks): who's signed in, their NotesApp Credit with Top up, their shelves, invites and series, and
 // NotesDrama's settings for this device (reading speed, captions, autoplay, sound, the language shown first), then help and the legal
@@ -16,12 +17,11 @@ export default function DramaMe() {
   const href = useDramaHref();
   const kobo = useBalance(user);
   const [speed, setSpeed] = useState(1);
-  const [captions, setCaptions] = useState(true);
   const [autoplay, setAutoplay] = useState(true);
   const [sound, setSound] = useState(true);
   const [lang, setLang] = useState("");
   useEffect(() => {
-    setSpeed(readSpeed()); setCaptions(settingOn(PREF_KEYS.captions)); setAutoplay(settingOn(PREF_KEYS.autoplay));
+    setSpeed(readSpeed()); setAutoplay(settingOn(PREF_KEYS.autoplay));
     setSound(readSetting(SOUND_PREF) !== "read"); setLang(readSetting(PREF_KEYS.lang) ?? "");
   }, []);
   const name = user?.displayName || user?.email?.split("@")[0] || "";
@@ -79,7 +79,6 @@ export default function DramaMe() {
           </div>
         </li>
         <Toggle label="Start with sound" note="Dramas start reading aloud as they open. Off: read the lines yourself." on={sound} set={(v) => { setSound(v); try { if (v) localStorage.removeItem(SOUND_PREF); else localStorage.setItem(SOUND_PREF, "read"); } catch { /* private mode */ } }} />
-        <Toggle label="Captions while listening" note="Show each line on screen as it's read." on={captions} set={(v) => { setCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); }} />
         <Toggle label="Play the next episode" note="When listening, carry on into the next episode by itself." on={autoplay} set={(v) => { setAutoplay(v); writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }} />
         <li className="flex items-center gap-3 px-4 py-3">
           <span className="flex-1"><span className="block text-sm font-semibold text-white">Language first</span><span className="block text-[11px] text-white/50">Dramas in this language show first on Home and Discover.</span></span>
@@ -89,6 +88,10 @@ export default function DramaMe() {
           </select>
         </li>
       </ul>
+
+      {/* Captions (Adams, 18 Dec 2026): the same settings as everywhere on NotesApp, kept on the account (lib/caption-prefs.ts). */}
+      <h2 className="mt-8 text-xs uppercase tracking-widest text-white/50">Captions</h2>
+      <div className="mt-2" data-me-captions><CaptionSettings title={false} /></div>
 
       <h2 className="mt-8 text-xs uppercase tracking-widest text-white/50">Help and rules</h2>
       <ul className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10">

@@ -1,5 +1,5 @@
 import { setting } from "@/lib/config";
-import { STREAM_MAX_BYTES as FORM_POST_MAX } from "./stream-config";
+import { STREAM_MAX_BYTES as FORM_POST_MAX, STREAM_TUS_LINK_HOURS } from "./stream-config";
 // Server-only. Cloudflare Stream, used for the video lessons of view-only items and courses. Every video is uploaded with
 // requireSignedURLs, so it can only be played with a short-lived token that /api/store/view/lesson hands to a buyer, and
 // MP4 downloads are never enabled for them (only for Media videos whose creator allows downloads, below). Set CLOUDFLARE_STREAM_TOKEN (an API token with Stream:Edit); the account id is the same
@@ -80,13 +80,22 @@ export async function createCubeUpload(o: { creatorUid: string; maxSeconds: numb
     return { ...r, protocol: "basic" };
   }
   const b64 = (s: string) => Buffer.from(s).toString("base64");
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream?direct_user=true`, {
+  // How long the link lasts (Adams, 18 Dec 2026: a 454 MB video stuck at 73%). Stream's own default is 30 minutes from creation, too short
+  // for a big file on a phone, so ask for STREAM_TUS_LINK_HOURS; if Stream refuses that expiry, make the link as before without one.
+  const expiry = new Date(Date.now() + STREAM_TUS_LINK_HOURS * 3600_000 - 60_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const base = [`maxdurationseconds ${b64(String(maxDurationSeconds))}`, `name ${b64(o.name)}`, `purpose ${b64("cube")}`, `videoId ${b64(o.videoId)}`];
+  const make = (metadata: string[]) => fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream?direct_user=true`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${setting("CLOUDFLARE_STREAM_TOKEN")}`, "Tus-Resumable": "1.0.0", "Upload-Length": String(o.size), "Upload-Creator": o.creatorUid,
-      "Upload-Metadata": [`maxdurationseconds ${b64(String(maxDurationSeconds))}`, `name ${b64(o.name)}`, `purpose ${b64("cube")}`, `videoId ${b64(o.videoId)}`].join(","),
+      "Upload-Metadata": metadata.join(","),
     },
   });
+  let res = await make([...base, `expiry ${b64(expiry)}`]);
+  if (!res.ok) {
+    const j = await res.clone().json().catch(() => ({}));
+    if (/expir/i.test(String(j.errors?.[0]?.message ?? ""))) res = await make(base);
+  }
   const uploadURL = res.headers.get("location") || "", uid = res.headers.get("stream-media-id") || "";
   if (!res.ok || !uploadURL || !uid) {
     const j = await res.json().catch(() => ({}));
@@ -132,6 +141,18 @@ export async function captionVtt(uid: string, language: string): Promise<string>
   });
   if (!res.ok) throw new StreamError(res.status, undefined, `captions request failed (${res.status})`);
   return res.text();
+}
+
+// A caption track we wrote ourselves (Translate with Nana, lib/cube/translate-server.ts): uploaded as WebVTT, it shows in Stream's own
+// player's CC menu next to the generated English one. Uploading again in the same language replaces it.
+export async function uploadCaptions(uid: string, language: string, vtt: string): Promise<void> {
+  const form = new FormData();
+  form.append("file", new Blob([vtt], { type: "text/vtt" }), `${language}.vtt`);
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream/${encodeURIComponent(uid)}/captions/${encodeURIComponent(language)}`, {
+    method: "PUT", headers: { Authorization: `Bearer ${setting("CLOUDFLARE_STREAM_TOKEN")}` }, body: form,
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.success === false) throw new StreamError(res.status, j.errors?.[0]?.code, j.errors?.[0]?.message || `caption upload failed (${res.status})`);
 }
 
 // ── The NotesApp mark and downloads of Media videos (lib/media-mark.ts) ──
@@ -192,6 +213,16 @@ export function copyFromUrl(url: string, creator: string, name: string, watermar
   return cf<{ uid: string }>("/copy", {
     method: "POST",
     body: JSON.stringify({ url, requireSignedURLs: signed, creator, meta: { name }, ...(watermarkUid ? { watermark: { uid: watermarkUid } } : {}) }),
+  });
+}
+
+// A clip of a video Stream already has ready (Stream's clip API: the part from start to end, as a video of its own that Stream makes from
+// the original's file). Used for a live's highlight on ClockIt-Na (lib/live-highlights-server.ts): cut from the NotesCube replay, which
+// already carries the host's NotesApp mark, so no second watermark. Plays publicly, as Media and NotesCube videos do.
+export function clipVideo(o: { sourceUid: string; start: number; end: number; creator: string; name: string }) {
+  return cf<{ uid: string }>("/clip", {
+    method: "POST",
+    body: JSON.stringify({ clippedFromVideoUID: o.sourceUid, startTimeSeconds: Math.max(0, Math.floor(o.start)), endTimeSeconds: Math.ceil(o.end), requireSignedURLs: false, creator: o.creator, meta: { name: o.name } }),
   });
 }
 

@@ -9,6 +9,7 @@ import type { MomentGroup } from "@/lib/moments-server";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import MomentViewer from "./MomentViewer";
+import { MomentRingFrame } from "./MomentAvatar";
 import MomentComposer from "./MomentComposer";
 import OwnPictureMenu from "./OwnPictureMenu";
 
@@ -69,15 +70,15 @@ export default function MomentsStrip({ look = "card" }: { look?: "card" | "feed"
               menu to change your picture or add a moment. */}
           <div className="relative flex w-16 shrink-0 flex-col items-center gap-1.5">
             <button type="button" onClick={() => (mine ? setViewing(mine) : setMenu(true))} aria-label={mine ? "View your moments" : "Your profile picture and moments"}
-              className={`rounded-full p-[3px] ${mine ? "bg-gradient-to-tr from-crimson via-crimson-bright to-amber-400" : "border-2 border-dashed border-rule"}`}>
-              <span className="block rounded-full bg-white p-[2px]"><Avatar src={data.me.avatar} alt="" size={mine ? 54 : 52} square={!!mine?.isOrg} /></span>
+              className={mine ? `my-[5px] ${mine.isOrg ? "rounded-2xl" : "rounded-full"}` : "rounded-full border-2 border-dashed border-rule p-[3px]"}>
+              {mine ? <MomentRingFrame square={!!mine.isOrg} size={54}><Avatar src={data.me.avatar} alt="" size={54} square={!!mine.isOrg} /></MomentRingFrame> : <Avatar src={data.me.avatar} alt="" size={52} />}
             </button>
             <button type="button" onClick={() => setMenu(true)} aria-label="Change your picture or add a moment" className="absolute left-[42px] top-[42px] flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-crimson text-base font-bold leading-none text-white shadow">+</button>
             <span className="text-xs text-slate">You</span>
           </div>
           {others.map((g) => (
             <button key={g.ownerUid} type="button" onClick={() => setViewing(g)} className="flex w-16 shrink-0 flex-col items-center gap-1.5" aria-label={`View ${g.displayName}'s moments`}>
-              <span className={`bg-[#C9A227] p-[3px] ${g.isOrg ? "rounded-2xl" : "rounded-full"}`}><span className={`block bg-white p-[2px] ${g.isOrg ? "rounded-2xl" : "rounded-full"}`}><Avatar src={g.avatar} alt="" size={54} square={!!g.isOrg} /></span></span>
+              <MomentRingFrame square={!!g.isOrg} size={54} className="my-[5px]"><Avatar src={g.avatar} alt="" size={54} square={!!g.isOrg} /></MomentRingFrame>
               <span className="w-full truncate text-center text-xs text-ink">{g.ownerUsername}</span>
             </button>
           ))}
@@ -93,7 +94,7 @@ export default function MomentsStrip({ look = "card" }: { look?: "card" | "feed"
             <div className="relative shrink-0">
               <button type="button" onClick={() => (mine ? setViewing(mine) : setMenu(true))} className={`relative flex h-[230px] w-[134px] flex-col items-center justify-between overflow-hidden rounded-2xl text-left ${mine ? "" : "border-2 border-dashed border-rule bg-gradient-to-b from-paper to-rule/60"}`} aria-label={mine ? "View your moments" : "Your profile picture and moments"}>
                 {mine && <Preview group={mine} />}
-                <span className="relative mt-3 block rounded-full bg-[#C9A227] p-[2px]"><Avatar src={data.me.avatar} alt="" size={48} /></span>
+                <span className="relative mt-4 block">{mine ? <MomentRingFrame square={!!mine.isOrg} size={48}><Avatar src={data.me.avatar} alt="" size={48} square={!!mine.isOrg} /></MomentRingFrame> : <Avatar src={data.me.avatar} alt="" size={48} />}</span>
                 <span className={`relative w-full px-3 pb-3 text-center font-ui text-sm font-semibold ${mine ? "bg-gradient-to-t from-black/70 to-transparent pt-6 text-white" : "text-ink"}`}>{mine ? "My moments" : "Add a moment"}</span>
               </button>
               {/* The same + as on your profile picture: change your picture, add a moment, view yours. */}
@@ -104,7 +105,7 @@ export default function MomentsStrip({ look = "card" }: { look?: "card" | "feed"
               return (
                 <button key={g.ownerUid} type="button" onClick={() => setViewing(g)} className="relative h-[230px] w-[134px] shrink-0 overflow-hidden rounded-2xl text-left" aria-label={`View ${g.displayName}'s moments`}>
                   <Preview group={g} />
-                  <span className={`absolute left-3 top-3 block bg-[#C9A227] p-[2px] ${g.isOrg ? "rounded-2xl" : "rounded-full"}`}><Avatar src={g.avatar} alt="" size={44} square={!!g.isOrg} /></span>
+                  <span className="absolute left-3 top-3 block"><MomentRingFrame square={!!g.isOrg} size={44}><Avatar src={g.avatar} alt="" size={44} square={!!g.isOrg} /></MomentRingFrame></span>
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 pb-3 pt-10 text-white">
                     <span className="flex items-center font-ui text-xs font-bold"><span className="truncate">{g.displayName.split(" ")[0]}</span><NameBadgeIcons username={g.ownerUsername} size={11} onDark /><span className="ml-1 shrink-0 font-normal opacity-80">· {l ? ago(l.createdAt) : ""}</span></span>
                   </span>
@@ -141,9 +142,7 @@ export default function MomentsStrip({ look = "card" }: { look?: "card" | "feed"
           {others.map((g) => (
             <button key={g.ownerUid} type="button" onClick={() => setViewing(g)} className={tile} aria-label={`View ${g.displayName}'s moments`}>
               <Preview group={g} />
-              <span className={`absolute left-2 top-2 block bg-gradient-to-tr from-crimson via-crimson-bright to-amber-400 p-[3px] shadow ${g.isOrg ? "rounded-2xl" : "rounded-full"}`}>
-                <span className={`block bg-white p-[2px] ${g.isOrg ? "rounded-2xl" : "rounded-full"}`}><Avatar src={g.avatar} alt="" size={36} square={!!g.isOrg} /></span>
-              </span>
+              <span className="absolute left-2.5 top-2.5 block"><MomentRingFrame square={!!g.isOrg} size={36}><Avatar src={g.avatar} alt="" size={36} square={!!g.isOrg} /></MomentRingFrame></span>
               <span className="absolute inset-x-0 bottom-0 flex items-center bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-6 text-xs font-bold text-white"><span className="truncate">{g.displayName}</span><NameBadgeIcons username={g.ownerUsername} size={12} onDark /></span>
             </button>
           ))}

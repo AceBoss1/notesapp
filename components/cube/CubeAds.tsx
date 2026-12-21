@@ -14,8 +14,9 @@ import { CubeIcon } from "./icons";
 // never an advert the viewer can't get past. Impressions and clicks are counted like every advert (/api/ads/track, spot "cube").
 type Phase = { kind: "idle" } | { kind: "soon"; at: number; left: number } | { kind: "ad"; ad: CubeAd; at: number };
 
-function track(adId: string, event: "impression" | "click") {
-  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "cube" })], { type: "application/json" })); } catch { /* never breaks the player */ }
+// The video is named too, so the break counts on it for its creator's and admins' analytics (lib/ad-earnings.ts).
+function track(adId: string, event: "impression" | "click", videoId: string) {
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "cube", item: { kind: "cube", id: videoId } })], { type: "application/json" })); } catch { /* never breaks the player */ }
 }
 
 export default function CubeAds({ video, control, mine }: { video: CubeVideoView; control: PlayerControl | null; mine: boolean }) {
@@ -36,8 +37,9 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
 
   const on = !!control && plan.ads.length > 0 && plan.breaks.length > 0;
 
-  // Starts the break at `at`: the video pauses (and leaves full screen, where nothing of the page shows), every break up to here counts
-  // as played (a jump forward past several plays only one), and an advert is chosen by weight, not the same one twice in a row.
+  // Starts the break at `at`: only now does the video pause, as the advert comes up (and it leaves full screen, where nothing of the
+  // page shows). Every break up to here counts as played (a jump forward past several plays only one), and an advert is chosen by
+  // weight, not the same one twice in a row.
   const startBreak = (at: number) => {
     if (!control) return;
     for (const t of plan.breaks) if (t <= at) played.current.add(t);
@@ -47,16 +49,17 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
     control.pause();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     setPhase({ kind: "ad", ad, at });
-    track(ad.id, "impression");
+    track(ad.id, "impression", video.id);
   };
 
-  // Before the video: the first play pauses it at once and the countdown runs over it, then the advert.
+  // Before the video (Adams, 19 Dec 2026: "Video can be playing while sponsored ads coming soon appears as overlay... video only pauses
+  // once the ad is up and continues immediately ad goes off or is skipped"): the first play starts the countdown in the corner while the
+  // video keeps playing, then the advert pauses it.
   useEffect(() => {
     if (!on || !control || !plan.breaks.includes(0)) return;
     const off = control.on("play", () => {
       if (played.current.has(0) || phaseRef.current.kind !== "idle") return;
       played.current.add(0);
-      control.pause();
       setPhase({ kind: "soon", at: 0, left: plan.headsUpSec });
     });
     return off;
@@ -81,11 +84,12 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, control, plan]);
 
-  // The countdown before the video (the one during the video follows the video's own time, above).
+  // The countdown before the video counts the seconds the video plays (a pause holds it); the one during the video follows the video's
+  // own time, above.
   useEffect(() => {
     if (phase.kind !== "soon" || phase.at !== 0) return;
     if (phase.left <= 0) { startBreak(0); return; }
-    const t = setTimeout(() => setPhase((p) => (p.kind === "soon" && p.at === 0 ? { ...p, left: p.left - 1 } : p)), 1000);
+    const t = setTimeout(() => setPhase((p) => (p.kind === "soon" && p.at === 0 ? (control?.paused() ? { ...p } : { ...p, left: p.left - 1 }) : p)), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -93,25 +97,25 @@ export default function CubeAds({ video, control, mine }: { video: CubeVideoView
   if (!on) return null;
   const done = () => { setPhase({ kind: "idle" }); control?.play(); };
 
+  // "Sponsored ads coming up" counts down over the corner of the playing video, before it and during it alike; taps go through to the
+  // player.
   if (phase.kind === "soon") {
-    return phase.at === 0 ? (
-      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/75 text-center" role="status" aria-live="polite">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#d4a64a] text-[20px] font-bold tabular-nums text-white">{Math.max(1, phase.left)}</span>
-        <p className="text-[16px] font-semibold text-white">{HEADS_UP_TEXT}</p>
-      </div>
-    ) : (
-      <div className="pointer-events-none absolute bottom-14 right-3 z-10 flex items-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-[13px] font-semibold text-white" role="status" aria-live="polite">
-        <CubeIcon name="megaphone" size={16} /> {HEADS_UP_TEXT} <span className="tabular-nums text-[#e8c77d]">{phase.left}</span>
+    return (
+      <div className="pointer-events-none absolute bottom-14 right-3 z-10 flex items-center gap-2 rounded-lg bg-black/40 px-3 py-2 text-[13px] font-semibold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]" role="status" aria-live="polite">
+        <CubeIcon name="megaphone" size={16} /> {HEADS_UP_TEXT} <span className="tabular-nums text-[#e8c77d]">{Math.max(1, phase.left)}</span>
       </div>
     );
   }
-  if (phase.kind === "ad") return <AdBreak key={`${phase.at}-${phase.ad.id}`} ad={phase.ad} plan={plan} onDone={done} />;
+  if (phase.kind === "ad") return <AdBreak key={`${phase.at}-${phase.ad.id}`} ad={phase.ad} plan={plan} videoId={video.id} onDone={done} />;
   return null;
 }
 
+// The words over the video sit on see-through boxes, half as dark as before (Adams, 19 Dec 2026: "the black transparency behind the duration
+// of video, sponsor ads text are too dark... make every text overlay lighter by half so it doesn't cover the video"); a soft shadow keeps
+// the words readable on a bright picture.
 // The advert itself, over the paused video: "Sponsored ads... we'll be right back", the advertiser, Skip once it's allowed, and the
 // video carries on when the advert ends. A video advert starts muted (browsers only play sound after a tap): "Tap for sound" turns it on.
-function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: () => void }) {
+function AdBreak({ ad, plan, videoId, onDone }: { ad: CubeAd; plan: CubeAdPlan; videoId: string; onDone: () => void }) {
   const length = ad.video ? Math.max(1, ad.videoSec ?? 15) : plan.pictureSec;
   const [left, setLeft] = useState(length);
   const [skipIn, setSkipIn] = useState(plan.skipAfterSec);
@@ -156,20 +160,20 @@ function AdBreak({ ad, plan, onDone }: { ad: CubeAd; plan: CubeAdPlan; onDone: (
           {ad.text && <p className="max-w-md text-[14px] text-[#d6d6d6]">{ad.text}</p>}
         </div>
       )}
-      <p className="absolute left-3 top-3 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold" aria-live="polite">{ON_AIR_TEXT}</p>
+      <p className="absolute left-3 top-3 rounded-md bg-black/40 px-2.5 py-1.5 text-[13px] font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]" aria-live="polite">{ON_AIR_TEXT}</p>
       {ad.video && muted && (
         <button type="button" onClick={() => { if (player.current) player.current.muted = false; setMuted(false); }}
-          className="cube-focus absolute right-3 top-3 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold">Tap for sound</button>
+          className="cube-focus absolute right-3 top-3 rounded-md bg-black/40 px-2.5 py-1.5 text-[13px] font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Tap for sound</button>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent p-3">
-        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click")}
-          className="cube-focus min-w-0 rounded-md bg-[#d4a64a] px-3 py-2 text-[13px] font-bold text-black">
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-3">
+        <a href={ad.href} target={external ? "_blank" : undefined} rel={external ? "sponsored noopener noreferrer" : "sponsored"} onClick={() => track(ad.id, "click", videoId)}
+          className="cube-focus min-w-0 rounded-md bg-[#d4a64a]/50 px-3 py-2 text-[13px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
           <span className="block max-w-[50vw] truncate sm:max-w-[320px]">{ad.title}</span>
-          <span className="block text-[11px] font-semibold">Visit advertiser · Sponsored: NotesApp Ads</span>
+          <span className="block text-[11px] font-semibold text-white/90">Visit advertiser · Sponsored: NotesApp Ads</span>
         </a>
         {skipIn > 0
-          ? <span className="rounded-md bg-black/75 px-3 py-2 text-[13px] tabular-nums">Skip in {skipIn}</span>
-          : <button type="button" onClick={() => finish.current()} className="cube-focus rounded-md bg-black/75 px-3 py-2 text-[13px] font-semibold ring-1 ring-white/40">Skip ad ▸</button>}
+          ? <span className="rounded-md bg-black/40 px-3 py-2 text-[13px] tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Skip in {skipIn}</span>
+          : <button type="button" onClick={() => finish.current()} className="cube-focus rounded-md bg-black/40 px-3 py-2 text-[13px] font-semibold ring-1 ring-white/40 [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">Skip ad ▸</button>}
       </div>
       <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden="true"><div className="h-full bg-[#d4a64a] transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min(100, Math.max(0, ((length - left) / length) * 100))}%` }} /></div>
     </div>

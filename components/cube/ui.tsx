@@ -39,13 +39,18 @@ export function ChannelTick({ verified, size = 14 }: { verified?: boolean; size?
   return verified ? <span className="ml-1 inline-flex align-middle"><VerifiedBadge size={size} onDark /></span> : null;
 }
 
+// The picture: the video's own thumbnail, else Stream's poster, else the NotesCube pattern. One that doesn't load moves on to the next
+// (Adams, 19 Dec 2026: older videos showed a broken-picture icon).
 function Thumb({ v, className = "" }: { v: CubeVideoView; className?: string }) {
-  const src = v.thumbnail || v.playback?.poster;
+  const options = [v.thumbnail, v.playback?.poster].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+  const [bad, setBad] = useState(0);
+  useEffect(() => setBad(0), [v.thumbnail, v.playback?.poster]);
+  const src = options[bad];
   return (
     <span className={`relative block aspect-video overflow-hidden rounded-xl bg-[#1d1d1d] ${className}`}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <img key={src} src={src} alt="" loading="lazy" onError={() => setBad((n) => n + 1)} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none" />
       ) : (
         <span className="cube-pattern flex h-full w-full items-center justify-center text-[#d4a64a]"><CubeIcon name="play" size={34} /></span>
       )}

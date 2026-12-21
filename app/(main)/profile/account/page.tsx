@@ -2,6 +2,7 @@
 
 import ChatBackgroundPicker from "@/components/messages/ChatBackgroundPicker";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
+import CaptionSettings from "@/components/captions/CaptionSettings";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
@@ -204,6 +205,13 @@ export default function AccountPage() {
         <h2 className="font-display text-2xl text-ink">Day or night</h2>
         <p className="mt-1 text-sm text-slate">How #NotesApp looks on this device: warm ivory paper by Day, #NotesApp maroon by Night, or Auto to follow the clock. Your site keeps its own look.</p>
         <div className="mt-4"><ThemeSwitch /></div>
+      </section>
+
+      {/* Captions (Adams, 18 Dec 2026, after Android's Caption preference): one choice for NotesDrama, Moments and NotesCube. */}
+      <section id="captions" className="mx-auto mt-10 max-w-2xl scroll-mt-6 px-6">
+        <h2 className="font-display text-2xl text-ink">Captions</h2>
+        <p className="mt-1 text-sm text-slate">Show captions, and how big and in what colours. Saved on your account, so it follows you to every device.</p>
+        <div className="mt-4"><CaptionSettings onDark={false} title={false} /></div>
       </section>
       {user && (
         <section id="chat-background" className="mx-auto mt-10 max-w-2xl scroll-mt-6 px-6">

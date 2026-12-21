@@ -41,9 +41,10 @@ export const ROOM_CHAT_MAX = 500;
 // ev: a line about what happened in the live (lib/room-events-server.ts), written by our server with no sender: shown in the chat as a
 // divider, like the day lines in Messages (owner, 7 Nov 2026).
 // teen: sent by a member in teen mode in a live people without an account can watch; never shown to them (lib/live-guests.ts).
-// src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "linkedin" a
+// src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "clockit" in a
+// live opened from ClockIt-Na, "linkedin" a
 // LinkedIn comment brought in by our server; none is #NotesApp.
-export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "linkedin" };
+export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "clockit" | "linkedin" };
 export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow"] as const;
 export type RoomEventKind = (typeof ROOM_EVENT_KINDS)[number];
 
@@ -64,6 +65,9 @@ export type RoomDoc = {
   handInfo?: Record<string, { name: string; avatar: string }>;
   // Recording (lib/live-recording.ts): set when the room starts recorded; consent: who agreed to speak on the record (uid → when).
   recording?: RoomRecordingState; consent?: Record<string, string>;
+  // A recorded profile live on ClockIt-Na: how busy its chat was, per `step` seconds from `from`, kept when it ends (the chat itself is
+  // deleted then) to pick its highlight (lib/live-highlights.ts activityMarks).
+  highlightMarks?: { from: string; step: number; w: number[] };
   // Relay rooms opened while the live-rooms worker is on (v0.127.0, lib/live-rooms.ts): the chat, the live count, raised hands and stage
   // signals go over a WebSocket to the room's Durable Object; edgeAt is when the worker last reported the count (it then sets listening).
   edge?: boolean; edgeAt?: string;
@@ -96,8 +100,12 @@ export type RoomDoc = {
   // were sent a bell. Like a paid live, only the moderators the host names moderate.
   // guests: whether people without an account can watch (docs/GUEST_LIVES.md; only for an Everyone live; absent means yes).
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
-  // cube / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md).
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; linkedin?: RoomLinkedIn };
+  // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
+  // ClockIt-Na (missing counts as on).
+  // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
+  // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
+  challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeFinal?: "due" | "done";
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;
@@ -216,7 +224,7 @@ export const isMicMuted = (r: Pick<RoomDoc, "micMuted">, uid: string) => !!r.mic
 
 // Relay rooms: one listener (communityRooms/{id}/people/{uid}, server-written). chatAt: their last chat message (for slow mode).
 // edgeIn (v0.127.0): in a room on the live-rooms worker, the worker last reported this listener connected (they don't heartbeat there).
-export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean };
+export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean; watchMs?: number }; // watchMs: time watched, from beats (the challenge)
 // Server-only (communityRooms/{id}/relay/{uid}): the person's Cloudflare session and the microphone track they send, if any.
 // video: the camera track they send (Live mode), if any.
 export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null };
@@ -260,7 +268,7 @@ export type RoomSettingKey = "relayOn" | "relayListeners" | "p2pListeners" | "ch
   | "dropPercent" | "dropWindowMinutes" | "videoKbps" | "videoFps" | "videoHeight"
   | "lateWindowMin" | "liveDiscountMaxPct" | "paidNoShowMin"
   | "ppmMinMinutes" | "ppmMaxMinutes" | "ppmGraceSec" | "ppmTopUpWaitSec" | "ppmNoShowMin"
-  | "guestsOn" | "guestsPerLive";
+  | "guestsOn" | "guestsPerLive" | "goLiveEveryone";
 // group "live": Live mode (lib/rooms-live.ts), shown under its own heading in Admin → Limits → Audio rooms. group "paid": paid lives
 // (lib/live-tickets.ts), under theirs. group "ppm": pay-per-minute sessions (lib/ppm.ts), under their own heading in Admin → Limits (they
 // are one-to-one calls, not rooms, but share this saved config so the help and the forms read them the same way).
@@ -276,6 +284,9 @@ export const ROOM_SETTINGS: RoomSettingDef[] = [
   // Each message is read by everyone in the room, so a big room's chat costs reads fast: slow mode spaces out each listener's messages.
   { key: "chatSlowAbove", label: "Relay rooms: room chat goes into slow mode above this many listeners", unit: "listeners", min: 10, max: ROOM_LISTENERS_CEILING, def: 200 },
   { key: "chatSlowSeconds", label: "Relay rooms: slow mode, seconds between one listener's messages (host and speakers are never slowed)", unit: "seconds", min: 2, max: 300, def: 10 },
+  // 🔴 Go live (owner, 18 Dec 2026: "we need to enable going live for everyone"; lib/profile-lives-server.ts goLiveCheck): every member can
+  // go live from their profile, ClockIt-Na and NotesCube. Off puts it back to #NotesApp team accounts on the staff test pass only.
+  { key: "goLiveEveryone", label: "Go live: every member can go live from their profile, ClockIt-Na and NotesCube (off: only the #NotesApp team, while the staff test pass is on). Teen-mode and child accounts never can.", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
   // Live mode (owner, 2 Nov 2026; lib/rooms-live.ts): video through the relay, a poster when it's off, a video-minutes budget per live,
   // and prompts to the host. A poster is only a picture: it never counts as video.
   { key: "videoOn", label: "Live mode: the host (and speakers, if the host allows) can turn video on in relay rooms", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "live" },

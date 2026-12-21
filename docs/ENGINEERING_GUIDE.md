@@ -28,7 +28,7 @@ What it means for engineering: a feature earns its place when it helps a member 
 
 ## Principles we build by
 
-1. **Measure, then move.** Nothing is rebuilt because it might be slow. Five numbers on the admin dashboard decide when each stage starts.
+1. **Measure, then move.** Nothing is rebuilt because it might be slow. The numbers on the admin dashboard decide when each stage starts.
 2. **One language, one team.** NotesApp is TypeScript from the page to the server. A second language comes in only for one measured hot path, never for the whole product.
 3. **Security before speed.** Every stage ships with its controls on day one. A breach or a lost database costs more than any speed gain.
 4. **Members' data is never in one place.** Every record of truth has a copy the attacker can't reach, and we prove we can restore it.
@@ -46,6 +46,8 @@ The systems we build ourselves carry the Na- name, so anyone reading code, dashb
 | **Na-Em-Press** | Our data layer at scale: members' data split across databases by member id, and a cache in front of the follow-and-like graph that answers "who follows whom, who liked what" in a millisecond | Facebook's sharded MySQL and TAO | Its first pieces at 1 million daily members (data split by member, the graph cache); in full at 20 million |
 | **Na-Conqueror** | Faster, leaner TypeScript: a strict, fully typed subset of our TypeScript for hot paths, measured by benchmarks, and in time compiled ahead of time to native code | Facebook's Hack language and HHVM engine, built to keep PHP and make it fast | The coding standard from 100,000 daily members; the compiler only at 20 million, and only if the numbers pay for it |
 | **Na-Emperor** | Everything else we run in-house: the worker and its queues, the vault and recovery, feed ranking, and the serving layer that runs Nana AI | The always-on service tier around any large platform | Starts now with the Stage 1 worker, and grows stage by stage |
+| **Na-Herald** | Our own video server: uploads encoded, stored and sent to phones from one rented rack in Lagos, joined to IXPN, with Cloudflare Stream and R2 kept as the fallback | Netflix's and Google's video caches placed inside local networks | When video watched passes 10 million minutes in 30 days with most of it in Nigeria (the dashboard's local card); planned in the seed round |
+| **Na-Citadel** | Our Lagos data centre: a rented cage of racks for video, calls, AI and app servers, then a second site for recovery; Cloudflare stays in front | The regional data centres every large platform grows into | When AI passes US$15,000 a month with most use in Nigeria, at about 1 million monthly members; planned in the Series A |
 
 Everything else keeps its supplier's name: Firestore, Postgres, Redis, Cloudflare, Paystack, Paylony, Resend, Anthropic's Claude for Nana, NKENNEAi for Kiswahili.
 
@@ -73,7 +75,7 @@ We grow the infrastructure in six stages. Stage 0 starts now; every later stage 
 | 4 | Search, large live rooms, video at scale, bought as services | Search over 500 ms, rooms past 20 people, video near the plan's limit |
 | 5 | Na-Conqueror: one measured hot path made faster | One service still too slow or costly after Stages 1 to 4 |
 
-The admin dashboard's card **When to grow the infrastructure** (built in v0.92.0) shows the five numbers against these lines every day: scheduled runs cut off and partner calls blocked; ledger entries and the slowest finance report; page and feed load time; daily active members and Firestore reads per member; search speed, the biggest live room and video stored. When one crosses its line, the stage beside it starts. The lines are starting points; adjust them as we learn, and write down why.
+The admin dashboard's card **When to grow the infrastructure** (built in v0.92.0) shows the five numbers against these lines every day: scheduled runs cut off and partner calls blocked; ledger entries and the slowest finance report; page and feed load time; daily active members and Firestore reads per member; search speed, the biggest live room and video stored. When one crosses its line, the stage beside it starts. A sixth card (v0.264.0) watches the step to our own hardware in Lagos: video watched on Stream in 30 days (line 10 million minutes), what AI costs us a month (line US$15,000) and the share of use from Nigeria (line 70%). Video or AI past its line starts **Na-Herald**, then **Na-Citadel**, only when most use is in Nigeria. The lines are starting points; adjust them as we learn, and write down why.
 
 ## Stage 0: protect what we have
 
@@ -326,7 +328,7 @@ Every decision adds a new place data lives or travels, so each ships with its co
 
 ## What to watch, and what's next
 
-Watch the five numbers on the admin dashboard's **When to grow the infrastructure** card every week; when one crosses its line, start the stage beside it and update this guide.
+Watch the numbers on the admin dashboard's **When to grow the infrastructure** card every week; when one crosses its line, start the stage beside it and update this guide.
 
 **Built and scheduled (waiting to deploy on 24 October 2026):** backfill safety and masked member details with the view log (v0.91.0); the secret scanner in CI; the five numbers on the dashboard (v0.92.0); Admin → Backups (v0.93.0).
 

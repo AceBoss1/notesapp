@@ -12,6 +12,7 @@ import {
   type MediaAudience, type MediaPicture, type MediaPostDoc, type MediaPostView, type MediaSettings, type Relation, type ReplayTile, type SitePicture,
 } from "./media-rules";
 import { STREAM_MAX_BYTES } from "./stream-config";
+import { cubeWatchHref } from "./cube/rules";
 import { isoWeekKey } from "./video-rules";
 import { limit } from "./limits-server";
 import { limitDef } from "./limits";
@@ -22,6 +23,9 @@ import { mentionedUsernames } from "./mentions-server";
 import { isPictureUrl } from "./profile-pictures";
 import { listPinnedMoments, type MomentDeps, type MomentView } from "./moments-server";
 import { replaysFor } from "./media-replays";
+import { firstViewToday } from "./view-once-server";
+import { captionText, cleanCaptions, type Captions } from "./moments-tidy";
+import { CLOCKIT_CAPTION_WORDS } from "./clockit";
 import {
   DOWNLOAD_GIVE_UP_MS, NOT_MARKED_YET, VIDEO_DL_NOT_SET_UP, VIDEO_DL_PREPARING, downloadView, shapeOf, videoDownloadName, withFilename,
   type VideoDownload, type WatermarkSettings,
@@ -158,6 +162,8 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
     // The video's download: others only learn it is ready; the creator also sees it being prepared, or why it failed.
     ...(p.download && p.allowDownloads && (mine || p.download.state === "ready") ? { videoDownload: downloadView(p.download) } : {}),
     ...(mine && p.download?.state === "failed" && p.download.why ? { videoDownloadWhy: p.download.why } : {}),
+    ...(p.fullLive?.cubeVideoId ? { fullLive: { href: cubeWatchHref(p.fullLive.cubeVideoId) } } : {}),
+    ...(p.kind === "video" && p.captions?.words?.length ? { captions: p.captions } : {}),
   };
 }
 
@@ -222,10 +228,17 @@ export async function startMediaVideo(db: Firestore, owner: Person, tier: Accoun
 
 export type CreateInput = {
   kind?: unknown; caption?: unknown; audience?: unknown; pictureKeys?: unknown; videoUploadId?: unknown; songId?: unknown; remixOf?: unknown;
+  captions?: unknown; // a video's subtitles: { words: [{ w, s, e, u? }], style, place } (lib/moments-tidy.ts)
   allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown;
 };
 
 const TAKEN_DOWN = "Taken down: our content check found something that breaks the rules. See your account page to ask for a review.";
+
+// A video's subtitles (lib/clockit.ts CLOCKIT_CAPTION_WORDS): Moments captions, with room for a longer video. Only words said while
+// the video plays are kept; none at all means no subtitles.
+const MAX_CAPTION_SECONDS = 3600;
+const videoCaptions = (raw: unknown, durationSec: number): Captions | null =>
+  raw === undefined || raw === null ? null : cleanCaptions(raw, "video", Number.isFinite(durationSec) && durationSec > 0 ? durationSec : MAX_CAPTION_SECONDS, CLOCKIT_CAPTION_WORDS);
 
 export async function createMediaPost(db: Firestore, owner: Person, tier: AccountTier, input: CreateInput, deps: MediaDeps, now = new Date()): Promise<MediaPostView> {
   if (!owner.username) throw new MediaError(400, "Finish setting up your profile first.");
@@ -286,8 +299,11 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   // A video: the upload this member started (once). It shows to others once Stream has it ready (refreshVideo).
   const uploadId = String(input.videoUploadId ?? "");
   if (!/^[0-9a-f]{16}$/.test(uploadId)) throw new MediaError(400, "Upload the video first.");
+  // Subtitles: cleaned here and again against the video's real length below; their words are checked with the caption.
+  const said = videoCaptions(input.captions, MAX_CAPTION_SECONDS);
   // The caption now; the video's poster and frames once Stream has it ready (refreshVideo), while it is still hidden.
-  if (caption) await gateContent(db, { uid: owner.uid, kind: "media", label: caption, text: caption, path: ref.path, takedown: { update: { status: "rejected", rejectedReason: TAKEN_DOWN } } });
+  const checkText = [caption, captionText(said)].filter(Boolean).join("\n");
+  if (checkText) await gateContent(db, { uid: owner.uid, kind: "media", label: caption || "a video's subtitles", text: checkText, path: ref.path, takedown: { update: { status: "rejected", rejectedReason: TAKEN_DOWN } } });
   const upRef = db.doc(`mediaUploads/${uploadId}`);
   const doc = await db.runTransaction(async (t) => {
     const up = (await t.get(upRef)).data();
@@ -295,7 +311,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     if (up.used === true) throw new MediaError(409, "That video is already posted.");
     t.update(upRef, { used: true, postId: ref.id, expireAt: FieldValue.delete() });
     const marked = up.marked === true;
-    const d: MediaPostDoc = { ...base, kind: "video", video: { streamUid: String(up.streamUid), durationSec: Number(up.durationSec), bytes: Number(up.size), uploadId, marked }, status: "processing", marked, bytes: Number(up.size) };
+    const caps = said ? videoCaptions(said, Number(up.durationSec)) : null;
+    const d: MediaPostDoc = { ...base, kind: "video", video: { streamUid: String(up.streamUid), durationSec: Number(up.durationSec), bytes: Number(up.size), uploadId, marked }, status: "processing", marked, bytes: Number(up.size), ...(caps ? { captions: caps } : {}) };
     t.set(ref, d);
     return d;
   });
@@ -462,7 +479,8 @@ export async function sweepProcessingVideos(db: Firestore, deps: MediaDeps, now 
   return s.size + r.size;
 }
 
-export type UpdateInput = { caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown };
+// captions: null takes a video's subtitles off (they can't be changed after posting, only removed, as on Moments).
+export type UpdateInput = { caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown };
 export async function updateMediaPost(db: Firestore, owner: Person, id: string, input: UpdateInput, deps: Pick<MediaDeps, "publicUrl" | "stream">, now = new Date()): Promise<MediaPostView> {
   const ref = db.doc(`mediaPosts/${id}`);
   const p = (await ref.get()).data() as MediaPostDoc | undefined;
@@ -473,6 +491,7 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     await mentionGate(db, owner, patch.caption);
     if (patch.caption && patch.caption !== p.caption) await gateContent(db, { uid: owner.uid, kind: "media", label: patch.caption, text: patch.caption, path: ref.path, restore: { update: { caption: patch.caption } }, takedown: { update: { caption: p.caption } } });
   }
+  if (input.captions === null && p.captions) patch.captions = FieldValue.delete() as unknown as Captions;
   if (input.audience !== undefined) {
     if (!isMediaAudience(input.audience)) throw new MediaError(400, "Choose who can see it.");
     patch.audience = input.audience;
@@ -488,7 +507,7 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.pinnedAt = input.pinned ? now.toISOString() : (FieldValue.delete() as unknown as string);
   }
   await ref.update(patch);
-  let next = { ...p, ...patch, pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt) } as MediaPostDoc;
+  let next = { ...p, ...patch, pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
   // A video's downloads: on asks Stream for the MP4 of the marked video (once it is ready and marked: refreshVideo and the re-marking
   // job start it otherwise); off removes the MP4.
   if (p.kind === "video" && patch.allowDownloads !== p.allowDownloads) {
@@ -511,8 +530,18 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
 }
 
 // Counts each signed-in member once; the owner's own views don't count. (M2's feed adds watch time and completion.)
-export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date()): Promise<void> {
-  if (!viewer) return;
+// A signed-out visitor's view (Adams, 18 Dec 2026: their views count on ClockIt-Na) needs `visitor` (lib/guest-viewers-server.ts
+// viewVisitor): it counts once a day for them, on a post anyone may see. It isn't a song play (members' first views are).
+export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date(), visitor?: string): Promise<void> {
+  if (!viewer) {
+    if (!visitor || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
+    const g = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
+    if (!g) return;
+    const ownerDoc = (await db.doc(`users/${g.ownerUid}`).get()).data();
+    if (!mediaVisible({ owner: ownerDoc, audience: g.audience, status: g.status, rel: await relationOf(db, null, { uid: g.ownerUid, username: g.ownerUsername }) })) return;
+    if (await firstViewToday(db, "media", id, visitor, now)) await db.doc(`mediaPosts/${id}`).update({ viewCount: FieldValue.increment(1) });
+    return;
+  }
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
   if (!p || p.ownerUid === viewer.uid) return;
   const owner = { uid: p.ownerUid, username: p.ownerUsername };

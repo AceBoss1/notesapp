@@ -4,17 +4,27 @@ import { useDramaHref } from "./links";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthUser, jobsApi } from "@/components/jobs/useAuthUser";
 import { streamPlayer } from "@/lib/media-rules";
-import { DRAMA_LANGUAGES, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
+import { DRAMA_LANGUAGES, episodeTexts, translatedEpisode, type DramaScene, type DramaSeason, type DramaSeries } from "@/lib/drama";
+import { TRANSLATE_LABEL, TRANSLATE_LANGUAGES, HTML_LANG, type TranslateLang } from "@/lib/translate";
+import { translateMany } from "@/lib/translate-client";
+import { LanguageSheet } from "@/components/nana/TranslateWithNana";
 import { listenTime, panelScript, readSeconds, sceneThemes } from "@/lib/drama-voice";
 import { soundPath } from "@/lib/songs";
 import { DramaAudio } from "./dramaAudio";
 import DramaReactionBar, { useDramaReactions } from "./DramaReactions";
 import DramaAuthorCard from "./DramaAuthorCard";
+import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { DEFAULT_EPISODE_PRICE_KOBO, DRAMA_AD_SECONDS, type EpisodeAccess } from "@/lib/drama-unlock";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import ClockitVideo from "@/components/clockit/ClockitVideo";
 import { PREF_KEYS, SPEEDS, compact, moreLikeThis, readSpeed, settingOn, speedLabel, writeSetting, type DramaHomeCard } from "@/lib/drama-home";
 import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/moments-rules";
 import { loadHome } from "./dramaData";
+import { FullIcon, ModeButtons, PipIcon, useCanvasPip, useFullscreen, type ModeState } from "@/components/video/ScreenModes";
+import { captionBox, wrapText } from "@/lib/screen-modes";
+import { useCaptionPrefs } from "@/lib/caption-prefs-client";
+import { captionLook, captionSummary, type CaptionLook } from "@/lib/caption-prefs";
+import { CaptionSheet, captionLineStyle } from "@/components/captions/CaptionSettings";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
 type Progress = { seen: number[]; done: number[]; last: number | null };
@@ -50,11 +60,17 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   // The viewer's settings for this device (Me, or the ⋮ menu): reading speed, captions while listening, and going on to the next
   // episode at an episode's end while listening.
   const [speed, setSpeed] = useState(1);
-  const [captions, setCaptions] = useState(true);
+  // Captions follow the member's caption settings (lib/caption-prefs.ts, Adams 18 Dec 2026): Show captions, and the size, style, font and
+  // place of the lines. Until a member has chosen there, NotesDrama's own "captions while listening" switch on this device still counts.
+  const [cap, setCap] = useCaptionPrefs();
+  const [dramaCaptions, setDramaCaptions] = useState(true);
+  const captions = cap.chosen ? cap.show : dramaCaptions;
+  const look = captionLook(cap);
+  const [capOpen, setCapOpen] = useState(false);
   const [autoplay, setAutoplay] = useState(true);
   const autoplayRef = useRef(true);
   useEffect(() => {
-    const read = () => { const sp = readSpeed(); setSpeed(sp); if (audio.current) audio.current.speed = sp; setCaptions(settingOn(PREF_KEYS.captions)); const ap = settingOn(PREF_KEYS.autoplay); setAutoplay(ap); autoplayRef.current = ap; };
+    const read = () => { const sp = readSpeed(); setSpeed(sp); if (audio.current) audio.current.speed = sp; setDramaCaptions(settingOn(PREF_KEYS.captions)); const ap = settingOn(PREF_KEYS.autoplay); setAutoplay(ap); autoplayRef.current = ap; };
     read();
     window.addEventListener("notesdrama-settings", read);
     return () => window.removeEventListener("notesdrama-settings", read);
@@ -64,6 +80,15 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(new Set<string>());
   const [current, setCurrent] = useState(-1); // the panel in view
+  // Translate with Nana (lib/translate.ts): the episode in view, in the language chosen, as the viewer reaches it (kept for every later
+  // viewer in that language). The voice still reads the original lines.
+  const [trLang, setTrLang] = useState<TranslateLang | null>(null);
+  const [trEps, setTrEps] = useState<Record<number, string[]>>({});
+  const [trBusy, setTrBusy] = useState<number | null>(null);
+  const [trErr, setTrErr] = useState("");
+  const [trPick, setTrPick] = useState(false);
+  const trRef = useRef<TranslateLang | null>(null);
+  trRef.current = trLang;
   const [listening, setListening] = useState(false);
   const [said, setSaid] = useState<{ panel: number; line: number | null } | null>(null);
   const audio = useRef<DramaAudio | null>(null);
@@ -186,6 +211,20 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     });
   }
   const panelKey = panels.map((p) => `${p.kind}${p.ep}.${p.sc ?? ""}`).join(",");
+  const trEpNow = panels[current]?.ep ?? (panels.length ? 0 : null);
+  useEffect(() => { setTrLang(null); setTrEps({}); setTrErr(""); }, [id]);
+  useEffect(() => {
+    if (!trLang || trEpNow === null || !w || trEps[trEpNow] || trBusy !== null) return;
+    const ep = w.series.episodes[trEpNow];
+    if (!ep) return;
+    const want = trEpNow, lang = trLang;
+    setTrBusy(want); setTrErr("");
+    translateMany(episodeTexts(ep), lang)
+      .then((out) => { if (trRef.current === lang) setTrEps((m) => ({ ...m, [want]: out })); })
+      .catch((e: Error) => { if (trRef.current === lang) { setTrErr(e.message); setTrLang(null); } })
+      .finally(() => setTrBusy(null));
+  }, [trLang, trEpNow, w, trEps, trBusy]);
+  const pickLang = (l: TranslateLang) => { setTrEps({}); setTrLang(l); };
   // Listen mode: read the panel in view, then scroll on to the next one, which starts it reading in turn.
   useEffect(() => {
     const a = audio.current;
@@ -206,7 +245,10 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         const next = scroller.current?.querySelector(`[data-panel="${panel + 1}"]`);
         // Play the next episode off: listening stops at the end of this episode.
         if (next && !autoplayRef.current && panels[panel + 1] && panels[panel + 1].ep !== p.ep) { setListening(false); return; }
-        if (next) next.scrollIntoView({ behavior: "smooth" });
+        // With the page hidden (picture-in-picture over another app or tab) the page doesn't scroll or watch what's in view, so the
+        // next panel is set straight away and the scroll jumps there.
+        if (next && document.hidden) { next.scrollIntoView(); setCurrent(panel + 1); }
+        else if (next) next.scrollIntoView({ behavior: "smooth" });
         // Auto unlock on: carry on to the lock, which opens the next episode, and keep listening there.
         else if (autoRef.current && scroller.current?.querySelector("[data-locked]")) scroller.current.querySelector("[data-locked]")!.scrollIntoView({ behavior: "smooth" });
         else setListening(false);
@@ -214,8 +256,24 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening, current, adFor, w, panelKey]);
   useEffect(() => () => audio.current?.stop(), []);
+  // Picture-in-picture (Adams, 18 Dec 2026: "enable picture-in-picture also on ... NotesDrama"): the panel in view, its picture and the line
+  // being said, drawn into a small window that stays on top of other apps and tabs while the voices carry on. Its play and pause
+  // buttons turn the voices on and off. A panel that is a video shows its picture and a line saying it plays in NotesDrama.
+  const shellBox = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(shellBox);
+  const pics = useRef(new Map<string, HTMLImageElement | null>());
+  const pipNow = useRef<PipFrame>({ top: "", who: "", text: "", told: true });
+  const listenRef = useRef(listening); listenRef.current = listening;
+  const listenFn = useRef<(on: boolean) => void>(() => undefined);
+  const lookRef = useRef(captionLook(cap)); lookRef.current = captionLook(cap);
+  const pip = useCanvasPip((ctx, cw, ch) => drawPipPanel(ctx, cw, ch, pipNow.current, pics.current, lookRef.current), {
+    width: 360, height: 640, fps: 4,
+    onOpen: () => { if (!listenRef.current) listenFn.current(true); },
+    onPlay: () => listenFn.current(true), onPause: () => listenFn.current(false),
+  });
+  const pipOn = useRef(false); pipOn.current = pip.on;
   useEffect(() => {
-    const off = () => { if (document.hidden) setListening(false); };
+    const off = () => { if (document.hidden && !pipOn.current) setListening(false); };
     document.addEventListener("visibilitychange", off);
     return () => document.removeEventListener("visibilitychange", off);
   }, []);
@@ -236,6 +294,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     } else audio.current?.stop();
     setListening(on);
   };
+  listenFn.current = (on) => { if (on) writePref(false); listen(on); };
   // Sound starts by itself where the browser allows it: a viewer who tapped their way here (the feed, a link inside NotesApp) has
   // already touched the page, so most phones play at once. Where the phone still holds sound back (a fresh tab, a link from another
   // app, iPhones), the first tap anywhere on the drama starts it, and a "Tap to listen" button says so. A swipe alone doesn't count:
@@ -298,13 +357,25 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
   const { series, access, parts, mine } = w;
   const seasons = w.seasons ?? [];
   const listenTotal = (w.listen ?? []).reduce((n, x) => n + x, 0); // every episode, locked ones too (worked out on the server)
+  // What the picture-in-picture window shows now (drawn a few times a second from this).
+  {
+    const p = panels[current];
+    const ep = p ? series.episodes[p.ep] : null;
+    const sc = p?.kind === "scene" && ep ? ep.scenes[p.sc!] : null;
+    const line = sc ? sc.lines[listening && said?.panel === current && said.line !== null ? said.line : 0] : undefined;
+    const top = p && ep ? `NotesDrama · Ep ${p.ep + 1}${ep.title ? ` · ${ep.title}` : ""}` : `NotesDrama · ${series.title}`;
+    pipNow.current = !p || !ep ? { img: series.cover, top, who: "", text: series.title, told: true }
+      : p.kind === "hook" ? { img: ep.cover || series.cover, top, who: "", text: ep.hook ?? "", told: true }
+      : p.kind === "video" || sc?.video ? { img: ep.cover || series.cover, top, who: "", text: "This part is a video. Watch it in NotesDrama.", told: true }
+      : { img: sc?.image || ep.cover || series.cover, top, who: line && line.who && line.who !== "Narrator" ? line.who : "", text: line?.text ?? sc?.action ?? sc?.setting ?? "", told: !line?.who || line.who === "Narrator" };
+  }
   const seasonNo = series.seasonOf ? series.season ?? 1 : 1;
   const nextSeason = seasons.find((x) => x.season > seasonNo);
   const speakers = new Set(series.characters.map((c) => c.name));
   const panelAt = (kind: Panel["kind"], ep: number, sc?: number) => panels.findIndex((p) => p.kind === kind && p.ep === ep && p.sc === sc);
   const active = (k: number) => (k === current ? { "data-active": "" } : {});
   const firstLocked = access.findIndex((a) => a.state !== "open");
-  const shown = firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked);
+  const shown = (firstLocked < 0 ? series.episodes : series.episodes.slice(0, firstLocked)).map((ep, i) => (trLang && trEps[i] ? translatedEpisode(ep, trEps[i]) : ep));
   const adDone = async (ep: number) => {
     setAdFor(null); setError("");
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "ad", id, episode: ep })) }); } catch (e) { setError((e as Error).message); }
@@ -323,7 +394,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
     try { setW({ ...(await jobsApi<Watch>(user, "/api/drama", { action: "unlock", id, ...body })) }); } catch (e) { setError((e as Error).message); }
   };
   return (
-    <Shell>
+    <Shell box={shellBox}>
       <div ref={scroller} className="h-[100dvh] snap-y snap-mandatory overflow-y-auto">
         <section data-away="cover" className="relative flex h-full snap-start flex-col justify-end gap-4 overflow-hidden p-6">
           {/* The poster shown whole (it may carry its own title), over a blurred copy of itself; the details sit under it. */}
@@ -397,7 +468,7 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
             const secs = Math.round(readSeconds(panelScript(sc, series.characters, series.sayings)));
             const move = `kb kb-${MOVES[(i * 7 + j) % MOVES.length]}`;
             return (
-            <section key={`${i}-${j}`} data-panel={k} {...active(k)} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className="relative flex h-full snap-start flex-col justify-end overflow-hidden">
+            <section key={`${i}-${j}`} data-panel={k} {...active(k)} {...(j === 0 ? { "data-ep": i } : {})} {...(!ep.hook && j === ep.scenes.length - 1 ? { "data-end": i } : {})} className={`relative flex h-full snap-start flex-col overflow-hidden ${look.place === "top" ? "justify-start pt-12" : look.place === "middle" ? "justify-center" : "justify-end"}`}>
               {/* The picture moves slowly (zoom in or out, pan left or right) for as long as the panel takes to read. */}
               {sc.video
                 ? <iframe src={`${streamPlayer(sc.video)}?preload=true&loop=false`} title={sc.setting || `Episode ${i + 1}, scene ${j + 1}`}
@@ -414,15 +485,21 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
                   </div>}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
               <p className="absolute left-4 top-4 z-[1] rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">Ep {i + 1}{ep.title ? ` · ${ep.title}` : ""} · {j + 1}/{ep.scenes.length}</p>
-              <div className={`relative space-y-2 p-5 pb-8 ${sc.video ? "pointer-events-none" : ""}`}>
+              {/* The lines keep 12% off each side (Adams, 18 Dec 2026: "subtitles should not run screen to screen"). */}
+              <div className={`relative space-y-2 px-[12%] pb-8 pt-5 ${sc.video ? "pointer-events-none" : ""}`}>
                 {sc.setting && <p className="text-xs uppercase tracking-wider text-[#d8b45a]">{sc.setting}</p>}
                 {sc.action && <p className="text-sm italic text-white/75">{sc.action}</p>}
                 {!(listening && !captions) && sc.lines.map((l, n) => {
                   const now = listening && said?.panel === k && said.line === n;
                   const told = !l.who || l.who === "Narrator";
+                  // The member's caption look (size, colours, box, font) on top of NotesDrama's own; with a colour of their own, the
+                  // speaker's name takes it too, in bold, so the contrast they chose holds for the whole line.
+                  const own = !look.color && !look.background;
                   return (
                     <p key={n} data-speaking={now || undefined} className={`rounded-lg drop-shadow transition-colors ${told ? "text-[15px] italic text-white/80" : "text-base text-white"} ${now ? "bg-black/55 px-2 py-0.5 ring-1 ring-[#d8b45a]/60" : ""}`}>
-                      {!told && <span className={speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70"}>{l.who}{l.tag ? <span className="font-normal italic text-white/50"> ({l.tag})</span> : null}: </span>}{l.text}
+                      <span style={captionLineStyle(look, told ? 15 : 16)}>
+                        {!told && <span className={own ? (speakers.has(l.who) ? "font-semibold text-[#e2463f]" : "font-semibold text-white/70") : "font-bold"}>{l.who}{l.tag ? <span className={`font-normal italic ${own ? "text-white/50" : ""}`}> ({l.tag})</span> : null}: </span>}{l.text}
+                      </span>
                     </p>
                   );
                 })}
@@ -487,9 +564,21 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
           } />
       )}
       <div className="absolute right-14 top-3 z-10 flex gap-2">
+        {/* Picture-in-picture and full screen: here on a tablet or computer, and in the ⋮ menu everywhere. */}
+        <ModeButtons pip={pip} full={full} className="hidden sm:flex" tone="bg-black/60 hover:bg-black/75" />
         <button type="button" onClick={() => openSheet("episodes")} aria-label="Episodes" className="grid h-9 place-items-center rounded-full bg-black/60 px-3 text-sm text-white">☰ {series.episodes.length}</button>
         <button type="button" onClick={() => { setSheet(false); setMoreOpen(true); }} aria-label="More: speed, captions, share, report" data-more-button className="grid h-9 w-9 place-items-center rounded-full bg-black/60 text-lg font-bold leading-none text-white">⋮</button>
       </div>
+      {pip.error && <p role="status" className="absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-xs text-white">{pip.error}</p>}
+      {(trLang || trErr) && (
+        <div className="absolute left-1/2 top-14 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white" role="status" data-drama-translated>
+          {trErr ? <span className="text-red-300">{trErr}</span>
+            : <span lang={trLang ? HTML_LANG[trLang] : undefined}>✨ {trBusy !== null ? "Translating…" : `${TRANSLATE_LANGUAGES[trLang!]} · Nana`}</span>}
+          {trLang && <button type="button" onClick={() => { setTrLang(null); setTrEps({}); }} className="font-semibold text-[#e8cf8a] underline">Show original</button>}
+          {trErr && <button type="button" onClick={() => setTrErr("")} aria-label="Close" className="text-white/70">×</button>}
+        </div>
+      )}
+      {trPick && <LanguageSheet dark current={trLang} note="Translated by Nana, our AI helper. The voice still reads the original lines. Machine translation can miss nuance." onPick={(l) => { if (!user) { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`; return; } pickLang(l); }} onClose={() => setTrPick(false)} />}
       {soundWait && !listening && adFor === null && (
         <button type="button" onClick={autoStart} data-sound-choice="listen" className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#d8b45a] px-5 py-2 text-sm font-semibold text-black shadow-lg">🔊 Tap to listen</button>
       )}
@@ -514,9 +603,12 @@ export default function DramaPlayer({ id, startEp = null }: { id: string; startE
         reactions={rx.summary?.targets.find((t) => t.ep === 0)?.total ?? 0} onAuthor={() => { setSheet(false); setAuthorOpen(true); }} />}
       {moreOpen && <MoreMenu series={series} ep={panels[current]?.ep ?? null} mine={mine} user={user} speed={speed} captions={captions} autoplay={autoplay}
         onSpeed={(v) => { setSpeed(v); if (audio.current) audio.current.speed = v; writeSetting(PREF_KEYS.speed, String(v)); }}
-        onCaptions={(v) => { setCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); }}
+        onCaptions={(v) => { setDramaCaptions(v); writeSetting(PREF_KEYS.captions, v ? "1" : "0"); setCap({ show: v }); }}
+        captionNote={captionSummary({ ...cap, show: captions })} onCaptionSettings={() => { setMoreOpen(false); setCapOpen(true); }}
         onAutoplay={(v) => { setAutoplay(v); autoplayRef.current = v; writeSetting(PREF_KEYS.autoplay, v ? "1" : "0"); }}
-        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} />}
+        onDetails={() => openSheet("synopsis")} onClose={() => setMoreOpen(false)} pip={pip} full={full}
+        trLang={trLang} onTranslate={() => { setMoreOpen(false); setTrPick(true); }} />}
+      {capOpen && <CaptionSheet onClose={() => setCapOpen(false)} />}
     </Shell>
   );
 }
@@ -562,15 +654,22 @@ function Locked({ ep, title, a, part, paidLive, error, signedIn, episodeKobo, on
             : <p className="text-[11px] text-white/40">Paying to unlock opens soon.</p>}
         </div>
       )}
+      {/* Signed out (Adams, 18 Dec 2026): the ads work without an account; paying needs one. */}
+      {!signedIn && paidLive && part && part.priceKobo > 0 && (a.state === "ads" || a.state === "wait") && (
+        <Link href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? href("/drama") : window.location.pathname)}`} className="mt-6 text-sm text-white/70 underline">Sign in to unlock it now with NotesApp Credit</Link>
+      )}
       {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
     </section>
   );
 }
 
-// One unlock ad, full screen, at least DRAMA_AD_SECONDS before it can be closed as watched. Uses the NotesDrama advert spot.
+// One unlock ad, full screen, at least DRAMA_AD_SECONDS before it can be closed as watched. Uses the NotesDrama advert spot: its picture, or
+// a video advert (Adams, 19 Dec 2026: "drama is supposed to load video ads too"), which plays muted until "Tap for sound" (browsers only
+// play sound after a tap), in Stream's player like ClockIt-Na's videos.
 function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const [ad, setAd] = useState<Ad | null | undefined>(undefined);
   const [left, setLeft] = useState(DRAMA_AD_SECONDS);
+  const [muted, setMuted] = useState(true);
   useEffect(() => { loadAds("drama").then((l) => setAd(weightedOrder(l.ads)[0] ?? null)); }, []);
   // The view and any click count for the advertiser and the month's ad revenue per view (adStats), like any other ad spot.
   const track = (event: "impression" | "click", adId: string) => {
@@ -584,6 +683,19 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         <span>{ad ? "Sponsored: NotesApp Ads" : "Advert"}</span>
         <button onClick={onClose} className="text-white/60">Cancel</button>
       </div>
+      {ad?.video ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <ClockitVideo player={ad.video} poster={ad.image ?? ""} durationSec={ad.videoSec ?? 15} active muted={muted} paused={false} onEnded={() => undefined} />
+            {muted && <button type="button" onClick={() => setMuted(false)} className="absolute right-3 top-3 z-10 rounded-md bg-black/75 px-2.5 py-1.5 text-[13px] font-semibold text-white">Tap for sound</button>}
+          </div>
+          <a href={ad.href} onClick={() => track("click", ad.id)} target="_blank" rel="noopener sponsored" className="block px-6 pt-3 text-center">
+            <p className="text-lg font-semibold text-white">{ad.title}</p>
+            {ad.text && <p className="text-sm text-white/70">{ad.text}</p>}
+            <span className="mt-1 inline-block text-sm text-[#e8cf8a] underline">Visit advertiser</span>
+          </a>
+        </div>
+      ) : (
       <a href={ad?.href || "#"} onClick={() => ad && track("click", ad.id)} target="_blank" rel="noopener sponsored" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         {ad?.image
           // eslint-disable-next-line @next/next/no-img-element
@@ -592,6 +704,7 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         <p className="text-lg font-semibold text-white">{ad?.title ?? "Thanks for watching: ads keep NotesDrama free."}</p>
         {ad?.text && <p className="text-sm text-white/70">{ad.text}</p>}
       </a>
+      )}
       <div className="p-4">
         <button disabled={left > 0} onClick={onDone} className="w-full rounded-full bg-[#9b1b1b] py-3 font-semibold text-white disabled:opacity-50">{left > 0 ? `Continue in ${left}` : "Continue"}</button>
       </div>
@@ -600,10 +713,10 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
 }
 
 // Full screen, over the site's header and tab bar, like Shorts; × goes back to the feed.
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, box }: { children: React.ReactNode; box?: React.RefObject<HTMLDivElement> }) {
   const href = useDramaHref();
   return (
-  <div className="fixed inset-0 z-[100] bg-black">
+  <div ref={box} className="fixed inset-0 z-[100] bg-black">
     <div className="relative mx-auto h-full max-w-md">
       {children}
       {/* The NotesDrama mark, see-through, in the middle of every panel and over videos (owner, 14 Dec 2026). It never takes a tap. */}
@@ -747,7 +860,7 @@ function EpisodeSheet({ w, progress, signedIn, firstLocked, onClose, onGo, onPay
               {a.state === "season" && <Link href={href(`/drama/${a.seasonId}`)} className="rounded-full bg-[#d8b45a] px-4 py-1.5 text-sm font-semibold text-black">▶ Season {a.season}</Link>}
               {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && <button type="button" onClick={() => onPay({ episode: pick }, `episode ${pick + 1}`, episodeKobo)} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">Unlock now · {naira(episodeKobo)}</button>}
               {signedIn && w.paidLive && a.state !== "signin" && a.state !== "season" && parts[a.part]?.episodes.length > 1 && <button type="button" onClick={() => onPay({ part: a.part }, `all of part ${a.part + 1}`, parts[a.part].priceKobo)} className="rounded-full border border-[#d8b45a]/60 px-4 py-1.5 text-sm text-[#e8cf8a]">Part {a.part + 1} · {naira(parts[a.part].priceKobo)}</button>}
-              {!signedIn && a.state !== "season" && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full bg-[#9b1b1b] px-4 py-1.5 text-sm font-semibold text-white">Sign in</a>}
+              {!signedIn && (a.state === "signin" || (w.paidLive && (a.state === "ads" || a.state === "wait"))) && <a href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/drama" : window.location.pathname)}`} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white">{a.state === "signin" ? "Sign in" : "Sign in to pay"}</a>}
             </div>
           </div>
         )}
@@ -837,9 +950,11 @@ function MoreLike({ series }: { series: DramaSeries }) {
 // The ⋮ menu (Adams, 17 Dec 2026: sample looks): reading speed, captions while listening, playing on into the next episode, the series'
 // details, sharing the episode in view, and reporting a problem with it to the NotesApp team (it reaches the same review queue as any
 // report of a member, with the series and episode attached).
-function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose }: {
+function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, onCaptions, onAutoplay, onDetails, onClose, pip, full, captionNote, onCaptionSettings, trLang, onTranslate }: {
   series: DramaSeries; ep: number | null; mine: boolean; user: ReturnType<typeof useAuthUser>; speed: number; captions: boolean; autoplay: boolean;
   onSpeed: (v: number) => void; onCaptions: (v: boolean) => void; onAutoplay: (v: boolean) => void; onDetails: () => void; onClose: () => void;
+  pip: ModeState & { prepare: () => void }; full: ModeState; captionNote: string; onCaptionSettings: () => void;
+  trLang: TranslateLang | null; onTranslate: () => void;
 }) {
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState<ReportReason | "">("");
@@ -847,15 +962,14 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const [err, setErr] = useState("");
-  const share = async () => {
+  // The #NotesApp share sheet (chats first, then Moments and Journals, then other apps) for this episode or the series.
+  const [sharing, setSharing] = useState(false);
+  const share = () => setSharing(true);
+  const shareUrl = () => {
     const u = new URL(window.location.href);
     u.search = ""; u.hash = "";
     if (ep !== null) u.searchParams.set("ep", String(ep + 1));
-    const title = ep !== null ? `Episode ${ep + 1} of ${series.title}` : series.title;
-    try {
-      if (navigator.share) await navigator.share({ title, text: `Watch ${title} on NotesDrama`, url: u.toString() });
-      else { await navigator.clipboard.writeText(u.toString()); setSaid("Link copied."); }
-    } catch { /* closed the share sheet */ }
+    return u.toString();
   };
   const send = async () => {
     if (!reason) { setErr("Choose a reason."); return; }
@@ -883,7 +997,15 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
               {SPEEDS.map((v) => <button key={v} type="button" aria-pressed={speed === v} onClick={() => onSpeed(v)} className={`rounded-full px-3 py-1 text-xs font-semibold ${speed === v ? "bg-[#d8b45a] text-black" : "border border-white/20 text-white/75"}`}>{speedLabel(v)}</button>)}
             </div>
           </div>
+          {pip.supported && <button type="button" onPointerDown={pip.prepare} onClick={() => { pip.toggle(); onClose(); }} data-pip-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span className="flex items-center gap-2"><PipIcon on={pip.on} />{pip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="text-xs text-white/45">{pip.on ? "" : "keeps playing over other apps"}</span></button>}
+          {full.supported && <button type="button" onClick={() => { full.toggle(); onClose(); }} data-fullscreen-button className="flex w-full items-center gap-2 py-3 text-left text-sm text-white">
+            <FullIcon on={full.on} />{full.on ? "Exit full screen" : "Full screen"}</button>}
+          <button type="button" onClick={onTranslate} data-translate-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span>✨ {TRANSLATE_LABEL}<span className="block text-xs text-[#7fb0ff]">{trLang ? `The lines are in ${TRANSLATE_LANGUAGES[trLang]}` : "Read the lines in Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda, French or English"}</span></span><span aria-hidden className="text-white/40">›</span></button>
           <Switch label="Captions while listening" on={captions} set={onCaptions} />
+          <button type="button" onClick={onCaptionSettings} data-caption-settings-button className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm text-white">
+            <span>Caption size and style<span className="block text-xs text-[#7fb0ff]">{captionNote}</span></span><span aria-hidden className="text-white/40">›</span></button>
           <Switch label="Play the next episode" on={autoplay} set={onAutoplay} />
           <button type="button" onClick={onDetails} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Details and synopsis<span aria-hidden className="text-white/40">›</span></button>
           <button type="button" onClick={share} className="flex w-full items-center justify-between py-3 text-left text-sm text-white">Share {ep !== null ? "this episode" : "the series"}<span aria-hidden className="text-white/40">›</span></button>
@@ -904,6 +1026,7 @@ function MoreMenu({ series, ep, mine, user, speed, captions, autoplay, onSpeed, 
           </div>
         )}
         {said && <p role="status" className="mt-3 text-sm text-[#e8cf8a]">{said}</p>}
+        {sharing && <ShareMenu shareRef={{ kind: "drama", id: ep !== null ? `${series.id}~${ep + 1}` : series.id }} url={shareUrl()} title={ep !== null ? `Episode ${ep + 1} of ${series.title}` : series.title} onClose={() => setSharing(false)} />}
       </div>
     </div>
   );
@@ -915,4 +1038,74 @@ function Switch({ label, on, set }: { label: string; on: boolean; set: (v: boole
       <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#d8b45a]" : "bg-white/20"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[1.375rem]" : "left-0.5"}`} /></span>
     </button>
   );
+}
+
+// One frame of the picture-in-picture window: the panel's picture filling it (or the house red), the episode at the top, and the line
+// being said at the bottom, 12% in from each side like the lines on the page. Pictures are loaded once each, as shareable images;
+// one that can't be (its server doesn't allow it) is left out and the house red shows instead.
+type PipFrame = { img?: string; top: string; who: string; text: string; told: boolean };
+function drawPipPanel(ctx: CanvasRenderingContext2D, cw: number, ch: number, f: PipFrame, pics: Map<string, HTMLImageElement | null>, look: CaptionLook) {
+  ctx.fillStyle = "#0b0505";
+  ctx.fillRect(0, 0, cw, ch);
+  let img: HTMLImageElement | null = null;
+  if (f.img) {
+    if (!pics.has(f.img)) {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onerror = () => pics.set(f.img!, null);
+      im.src = f.img;
+      pics.set(f.img, im);
+    }
+    const im = pics.get(f.img);
+    if (im && im.complete && im.naturalWidth > 0) img = im;
+  }
+  if (img) {
+    const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+    const iw = img.naturalWidth * scale, ih = img.naturalHeight * scale;
+    ctx.drawImage(img, (cw - iw) / 2, (ch - ih) / 2, iw, ih);
+  } else {
+    const g = ctx.createRadialGradient(cw / 2, ch * 0.3, 10, cw / 2, ch * 0.3, ch * 0.7);
+    g.addColorStop(0, "#5a1010"); g.addColorStop(1, "#0b0505");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, ch);
+  shade.addColorStop(0, "rgba(0,0,0,0.55)"); shade.addColorStop(0.25, "rgba(0,0,0,0.1)"); shade.addColorStop(0.55, "rgba(0,0,0,0.25)"); shade.addColorStop(1, "rgba(0,0,0,0.92)");
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, cw, ch);
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#d8b45a";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.fillText(wrapText(f.top, cw - 32, (t) => ctx.measureText(t).width, 1)[0] ?? "", 16, 16);
+  // The member's caption look (lib/caption-prefs.ts): size, colours, the box behind the words, font and where they sit.
+  const box = captionBox(cw);
+  const size = Math.round(20 * look.scale);
+  const family = look.fontFamily ?? "system-ui, sans-serif";
+  ctx.font = `${f.told ? "italic " : ""}500 ${size}px ${family}`;
+  const said = f.who ? `${f.who}: ${f.text}` : f.text;
+  const lines = wrapText(said, box.width, (t) => ctx.measureText(t).width, look.scale > 1.2 ? 5 : 6);
+  const lh = size * 1.3;
+  const block = lines.length * lh;
+  let y = look.place === "top" ? 48 : look.place === "middle" ? (ch - block) / 2 : ch - 40 - block;
+  const textColour = look.color ?? (f.told ? "rgba(255,255,255,0.85)" : "#fff");
+  if (look.background) {
+    ctx.fillStyle = look.background;
+    lines.forEach((l, n) => { const w = ctx.measureText(l).width; ctx.fillRect(box.left - 6, y + n * lh - 2, w + 12, lh); });
+  }
+  if (look.shadow) { ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 6; }
+  lines.forEach((l, n) => {
+    let x = box.left;
+    if (n === 0 && f.who && l.startsWith(`${f.who}:`)) {
+      ctx.fillStyle = look.color ?? "#e2463f";
+      ctx.font = `700 ${size}px ${family}`;
+      ctx.fillText(`${f.who}:`, x, y);
+      x += ctx.measureText(`${f.who}: `).width;
+      ctx.font = `500 ${size}px ${family}`;
+      ctx.fillStyle = look.color ?? "#fff";
+      ctx.fillText(l.slice(f.who.length + 1).trimStart(), x, y);
+    } else {
+      ctx.fillStyle = textColour;
+      ctx.fillText(l, x, y);
+    }
+    y += lh;
+  });
+  ctx.shadowBlur = 0;
 }

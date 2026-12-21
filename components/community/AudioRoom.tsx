@@ -1,5 +1,6 @@
 "use client";
 
+import { challengeRoomLine } from "@/lib/challenge";
 import { chatSourceOf, clientChatSource, showsSources } from "@/lib/live-destinations";
 import SourceMark from "@/components/lives/SourceMark";
 import ShareIcon from "@/components/share/ShareIcon";
@@ -37,6 +38,7 @@ import { studioOf, studioOn } from "@/lib/studio";
 import { createPortal } from "react-dom";
 import GiftButton from "@/components/GiftButton";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
+import ReportDialog from "@/components/moments/ReportDialog";
 import LivePlayer, { FollowPlus, type PlayerLine, type PlayerMore, type PlayerPerson } from "@/components/lives/LivePlayer";
 
 // Audio rooms (lib/rooms.ts): the live rooms on a community's Home, and the room itself. A room runs in the mode it opened with:
@@ -932,6 +934,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.25em] text-white/55">{room?.communityName || (room?.profile ? `@${room.profile.hostUsername}` : room?.paid ? "Paid live" : "Audio room")} · <span className="text-[#FF6B6B]">● Live</span> {room ? duration(secs) : ""}</p>
           <h1 className="mt-1 font-display text-2xl leading-tight sm:text-3xl">{room?.title ?? title ?? "Joining…"}</h1>
           <p className="mt-1 text-xs text-white/50" aria-live="polite">{note || (room ? `${stage.length} on stage · ${listening.toLocaleString("en-GB")}${cap ? ` of ${cap.toLocaleString("en-GB")}` : ""} listening${room?.guests ? ` · ${room.guests.toLocaleString("en-GB")} as guests` : ""}${full ? " (full)" : ""} · ${mode === "relay" ? "through the relay" : "phone to phone"}${room && isRecorded(room) ? "" : ", nothing recorded"}` : "Connecting…")}</p>
+          {challengeRoomLine(room) ? <p className="mt-1 text-xs text-white/70">🏆 {challengeRoomLine(room)}</p> : null}
           {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
           {role === "host" && room?.note && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.note}</p>}
@@ -1106,6 +1109,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   useEffect(() => (live.on ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on]);
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.255.0): a "person" report on the host, with the live as where
   const msgs = live.on ? live.msgs : fsMsgs;
   const lines: PlayerLine[] = msgs.map((m) => ({ id: m.id, name: m.ev ? "" : m.from === me ? "You" : m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(!m.ev && showsSources(room?.profile) ? { src: chatSourceOf(m) } : {}) }));
   const hostUsername = room?.profile?.hostUsername || room?.hostUsername || preview?.hostUsername || "";
@@ -1135,13 +1139,14 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
     ...(giftsOn && room ? room.speakers.filter((u) => u !== me).map((u) => ({ label: `🎁 Gift ${room.joined[u]?.name ?? "a speaker"}`, onClick: () => setGift({ uid: u, name: room.joined[u]?.name ?? "them", kind: "speaker" }) })) : []),
     ...(relay ? [{ label: "🔈 Audio only (data saver)", onClick: toggleAudioOnly, pressed: audioOnly }] : []),
     { label: "🗂 Full room view: stage, chat, people, report", onClick: onClassic },
+    ...(room && room.hostUid !== me ? [{ label: "🚩 Report this live", onClick: () => setReporting(true) }] : []),
     { label: "🎟 Paid lives", href: "/lives/paid" },
   ];
   return (
     <LivePlayer title={title || "Live"} host={host} watching={room ? listening + (room.guests ?? 0) : preview?.watching ?? 0} likes={room?.likes ?? 0}
       video={main ? videos[main] : null} poster={room ? room.poster ?? "" : preview?.poster ?? ""} extraVideos={extra} screen={screen}
       sounds={Object.entries(streams).map(([u, s]) => ({ key: u, stream: s, muted: !!room && isMicMuted(room, u) }))}
-      lines={lines} pinned={room?.pinned?.text} faces={faces} loadViewers={room ? loadViewers : undefined}
+      lines={lines} pinned={room?.pinned?.text} badge={challengeRoomLine(room) ?? undefined} faces={faces} loadViewers={room ? loadViewers : undefined}
       follow={hostUsername && room?.hostUid !== me ? <FollowPlus username={hostUsername} onFollow={() => void act({ action: "event", kind: "follow" })} /> : null}
       onClose={onClose} liked={liked} onLike={like}
       onGift={giftsOn && room ? () => setGift({ uid: room.hostUid, name: host.name, username: hostUsername || undefined, kind: "host" }) : undefined}
@@ -1152,6 +1157,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       {room && <LiveEntrance entrance={room.entrance} />}
       {room && <GiftShowWatcher uid={room.hostUid} toName={host.name} />}
       {gift && createPortal(<GiftButton sheetOnly onClose={() => setGift(null)} publisherUid={gift.uid} username={gift.username} toName={gift.name} toKind={gift.kind} context="live" liveId={id} />, document.body)}
+      {reporting && room && createPortal(<ReportDialog kind="person" targetId={room.hostUid} extra={{ where: "a live", href: livePath, text: room.title }} onClose={() => setReporting(false)} />, document.body)}
       {sharing && <ShareMenu shareRef={null} url={`${window.location.origin}${livePath}`} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />}
     </LivePlayer>
   );
@@ -1363,7 +1369,7 @@ export function Person({ name, avatar, big, talking, badge, hand, micOff, action
       {menu && actions.length > 0 && (
         <div role="menu" className="absolute top-full z-20 mt-1 flex min-w-[10rem] flex-col overflow-hidden rounded-2xl bg-white py-1 text-left shadow-xl">
           {actions.map((a) => (
-            <button key={a.label} role="menuitem" type="button" disabled={busy} onClick={() => { setMenu(false); a.run(); }} className={`whitespace-nowrap px-4 py-2 text-left font-ui text-xs font-semibold hover:bg-black/5 ${/Remove/.test(a.label) ? "text-[#C1121F]" : "text-ink"}`}>{a.label}</button>
+            <button key={a.label} role="menuitem" type="button" disabled={busy} onClick={() => { setMenu(false); a.run(); }} className={`whitespace-nowrap px-4 py-2 text-left font-ui text-xs font-semibold hover:bg-black/5 ${/Remove/.test(a.label) ? "text-red-700" : "text-ink"}`}>{a.label}</button>
           ))}
         </div>
       )}

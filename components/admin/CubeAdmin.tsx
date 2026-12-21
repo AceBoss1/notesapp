@@ -6,12 +6,13 @@ import Link from "@/components/IntentLink";
 import { hasAnyDept, hasDept, type Access } from "@/lib/admin-access";
 import { CUBE_AD_DEFAULTS, CUBE_AD_RANGES, HEADS_UP_TEXT, ON_AIR_TEXT, AD_VIDEO_MAX_SEC, type CubeAdSettings } from "@/lib/cube/ads";
 import type { AdCreative } from "@/lib/ads";
+import { VIDEO_AD_SPOTS, VIDEO_AD_SPOT_LABEL, type VideoAdSpot, type VideoAdState } from "@/lib/video-ads";
 
 // Admin → Content → NotesCube, beside the upload limits (Adams, 17 Dec 2026): the captions, AI summaries and smarter search, and the
 // sponsored ads. One GET /api/admin/cube fills both; Product & tech can catch up older videos, Marketing, Growth or Product & tech manage
 // the ads.
 type AiInfo = { ready: boolean; captions: boolean; counts: Record<string, number> | null };
-type VideoAd = AdCreative & { createdAt?: string };
+type VideoAd = AdCreative & { createdAt?: string; state?: VideoAdState | null };
 type Data = { ai: AiInfo; ads: { settings: CubeAdSettings; videos: VideoAd[]; upload: boolean } };
 
 async function call<T>(user: User, body?: unknown): Promise<T> {
@@ -112,7 +113,8 @@ function AdsCard({ user, ads, onChange }: { user: User; ads: Data["ads"]; onChan
 
 function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[]; upload: boolean; onList: (v: VideoAd[]) => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [form, setForm] = useState({ title: "", text: "", href: "", weight: 5, startsAt: "", endsAt: "" });
+  const blank = { title: "", text: "", href: "", weight: 5, startsAt: "", endsAt: "", placements: [...VIDEO_AD_SPOTS] as VideoAdSpot[] };
+  const [form, setForm] = useState(blank);
   const [pct, setPct] = useState(-1);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -133,6 +135,7 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
     if (!/^video\//.test(file.type)) return setErr("That file isn't a video.");
     if (file.size > 200 * 1024 ** 2) return setErr("The video is over 200 MB. Export it smaller (a 30-second advert is usually under 20 MB).");
     if (!form.title.trim() || !form.href.trim()) return setErr("Add the advert's title and where it goes.");
+    if (!form.placements.length) return setErr("Tick at least one spot for the advert.");
     try {
       const up = await call<{ uid: string; uploadURL: string }>(user, { action: "ad-upload", name: form.title });
       setPct(0);
@@ -146,8 +149,8 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
       });
       const r = await call<{ ready: boolean; videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...form, video: up.uid, active: true } });
       onList(r.videos);
-      setFile(null); setForm({ title: "", text: "", href: "", weight: 5, startsAt: "", endsAt: "" });
-      setMsg(r.ready ? "Added: it shows in breaks within about 5 minutes." : "Added. Stream is still preparing the video: it starts showing once that's done (reopen this page to check).");
+      setFile(null); setForm(blank);
+      setMsg(r.ready ? "Added: it starts showing within about 5 minutes." : "Added. Stream is still preparing the video: it starts showing by itself within a few minutes of that finishing.");
     } catch (e) { setErr((e as Error).message); } finally { setPct(-1); }
   }
   async function act(action: "ad-check" | "ad-delete", id: string) {
@@ -155,17 +158,31 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
     try { const r = await call<{ videos: VideoAd[] }>(user, { action, id }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
   }
   async function toggle(a: VideoAd) {
-    try { const r = await call<{ videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...a, active: !a.active } }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
+    try { const r = await call<{ videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...a, active: a.active === false } }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
+  }
+  // Which of the spots that play video it goes in (Adams, 19 Dec 2026: NotesCube, NotesDrama and ClockIt-Na all play video adverts).
+  async function spot(a: VideoAd, p: VideoAdSpot) {
+    const placements = VIDEO_AD_SPOTS.filter((x) => (x === p ? !a.placements.includes(x) : a.placements.includes(x)));
+    if (!placements.length) return setErr("A video advert needs at least one spot. Switch it off instead.");
+    try { const r = await call<{ videos: VideoAd[] }>(user, { action: "ad-save", ad: { ...a, placements } }); onList(r.videos); } catch (e) { setErr((e as Error).message); }
   }
 
   return (
     <div className="mt-6">
       <h4 className="font-ui text-sm font-bold text-ink">Video adverts</h4>
-      {list.length === 0 ? <p className="mt-1 text-sm text-slate">No video adverts yet. Until there are, breaks show the picture adverts that have the NotesCube spot, and none at all when there are neither.</p> : (
+      <p className="mt-1 text-sm text-slate">Video adverts play in NotesCube&apos;s sponsored breaks, NotesDrama&apos;s unlock ads and ClockIt-Na&apos;s feed (tick the spots for each). Picture adverts for those spots come from Admin → Ads.</p>
+      {list.length === 0 ? <p className="mt-1 text-sm text-slate">No video adverts yet, so those spots show only picture adverts, and none at all when there are neither.</p> : (
         <table className="mt-2 w-full border-collapse text-sm"><tbody>
           {list.map((a) => (
             <tr key={a.id} className="border-b border-rule">
-              <td className="py-2 pr-3"><span className="font-semibold text-ink">{a.title}</span> <span className="text-slate">→ {a.href}</span></td>
+              <td className="py-2 pr-3"><span className="font-semibold text-ink">{a.title}</span> <span className="text-slate">→ {a.href}</span>
+                {a.state && <span className={`mt-1 block text-xs font-semibold ${a.state.live ? "text-green-700" : "text-red-700"}`}>{a.state.live ? "● " : "○ "}{a.state.text}</span>}
+                <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate">
+                  {VIDEO_AD_SPOTS.map((p) => (
+                    <label key={p} className="flex items-center gap-1"><input type="checkbox" checked={a.placements.includes(p)} onChange={() => spot(a, p)} className="h-3.5 w-3.5 accent-crimson" /> {VIDEO_AD_SPOT_LABEL[p]}</label>
+                  ))}
+                </span>
+              </td>
               <td className="px-2 py-2 text-slate">{a.videoSec ? `${a.videoSec}s` : "Preparing"}</td>
               <td className="px-2 py-2 text-slate">Weight {a.weight}</td>
               <td className="px-2 py-2"><label className="flex items-center gap-1"><input type="checkbox" checked={a.active !== false} onChange={() => toggle(a)} className="h-4 w-4 accent-crimson" /> On</label></td>
@@ -183,6 +200,12 @@ function VideoAds({ user, list, upload, onList }: { user: User; list: VideoAd[];
           <label className="grid gap-1">Title (the advertiser or offer)<input value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} className="rounded border border-rule px-2 py-1" /></label>
           <label className="grid gap-1">Short line (optional)<input value={form.text} maxLength={140} onChange={(e) => setForm({ ...form, text: e.target.value })} className="rounded border border-rule px-2 py-1" /></label>
           <label className="grid gap-1">Where it goes (a NotesApp page starting with /, or an https:// address)<input value={form.href} onChange={(e) => setForm({ ...form, href: e.target.value })} className="rounded border border-rule px-2 py-1" /></label>
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1"><legend className="mb-1">Where it plays</legend>
+            {VIDEO_AD_SPOTS.map((p) => (
+              <label key={p} className="flex items-center gap-1"><input type="checkbox" checked={form.placements.includes(p)}
+                onChange={() => setForm({ ...form, placements: VIDEO_AD_SPOTS.filter((x) => (x === p ? !form.placements.includes(x) : form.placements.includes(x))) })} className="h-4 w-4 accent-crimson" /> {VIDEO_AD_SPOT_LABEL[p]}</label>
+            ))}
+          </fieldset>
           <div className="flex flex-wrap gap-3">
             <label className="grid gap-1">Weight (1–10)<input type="number" min={1} max={10} value={form.weight} onChange={(e) => setForm({ ...form, weight: Number(e.target.value) })} className="w-20 rounded border border-rule px-2 py-1" /></label>
             <label className="grid gap-1">Starts (optional)<input type="date" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} className="rounded border border-rule px-2 py-1" /></label>

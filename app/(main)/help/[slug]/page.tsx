@@ -1,5 +1,5 @@
 import Link from "@/components/IntentLink";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Markdownish from "@/components/Markdownish";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -24,6 +24,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
 export default async function HelpArticlePage({ params }: { params: { slug: string } }) {
   const all = await load();
+  // The Kiswahili (NKENNEAi) article became Translate with Nana on 19 Dec 2026; old links still land on it.
+  if (params.slug === "kiswahili-journals") redirect("/help/translate-with-nana");
   const a = all.find((x) => x.slug === params.slug);
   if (!a) notFound();
   const video = helpVideo(a.slug);

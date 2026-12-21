@@ -525,6 +525,18 @@ async function takeDown(db: Firestore, id: string, f: DocumentData, finding: Fin
 // A journal's words without its picture links (the pictures are checked as pictures).
 const withoutPictures = (md: string) => md.replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
 const str = (v: unknown, max: number) => (typeof v === "string" ? v : "").slice(0, max);
+// A small list or map from the browser (store options, profile links and roles), kept exactly as sent so firestore.rules can compare
+// it with what is saved; anything that isn't plain data, or is too big, is refused.
+function plainData(v: unknown, what: string, empty: unknown): unknown {
+  if (v === undefined || v === null) return empty;
+  const json = JSON.stringify(v);
+  if (typeof v !== "object" || json === undefined || json.length > 8000) throw new ContentAdminError(400, `That ${what} can't be checked.`);
+  return JSON.parse(json);
+}
+const optionWords = (options: unknown[]) => options.map((o) => {
+  const x = (o ?? {}) as { name?: unknown; choices?: unknown };
+  return [x.name, ...(Array.isArray(x.choices) ? x.choices : [])].filter((w) => typeof w === "string").join(", ");
+}).filter(Boolean).join("\n");
 export async function issuePass(db: Firestore, uid: string, kind: unknown, body: Record<string, unknown>): Promise<{ passId: string | null; status: GateResult["status"] }> {
   const now = deps().now();
   let fields: Record<string, unknown>;
@@ -545,18 +557,43 @@ export async function issuePass(db: Firestore, uid: string, kind: unknown, body:
     };
   } else if (kind === "store_item") {
     const images = Array.isArray(body.images) ? body.images.filter((x): x is string => typeof x === "string").slice(0, 5) : [];
-    fields = { title: str(body.title, 120), subtitle: str(body.subtitle, 1200), image: str(body.image, 500), images };
-    gate = { uid, kind, label: String(fields.title), text: `${fields.title}\n\n${fields.subtitle}`, pictures: [String(fields.image), ...images].filter(Boolean) };
+    // Everything a buyer reads on the listing is bound to the pass, not only the title and description (security audit NA-SEC-06,
+    // 19 Dec 2026): the price as shown, the badge, the button's words, where the button goes, where it ships from and the options.
+    const options = plainData(body.options, "options", []) as unknown[];
+    fields = {
+      title: str(body.title, 120), subtitle: str(body.subtitle, 1200), image: str(body.image, 500), images,
+      price: str(body.price, 24), badge: str(body.badge, 24), cta: str(body.cta, 30), link: str(body.link, 500), shipsFrom: str(body.shipsFrom, 60), options,
+    };
+    const optionText = optionWords(options);
+    gate = {
+      uid, kind, label: String(fields.title),
+      text: [fields.title, fields.subtitle, `Price: ${fields.price}`, fields.badge, fields.cta, `Link: ${fields.link}`, fields.shipsFrom && `Ships from: ${fields.shipsFrom}`, optionText].filter(Boolean).join("\n\n"),
+      pictures: [String(fields.image), ...images].filter(Boolean),
+    };
   } else if (kind === "profile") {
     const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
+    // The name, bio and picture, and since 19 Dec 2026 also the links and work lines shown on the profile (security audit NA-SEC-06).
     const next = {
       displayName: body.displayName !== undefined ? str(body.displayName, 200) : String(u.displayName ?? ""),
       bio: body.bio !== undefined ? str(body.bio, 5000) : String(u.bio ?? ""),
       avatar: body.avatar !== undefined ? str(body.avatar, 1000) : String(u.avatar ?? ""),
+      social: body.social !== undefined ? plainData(body.social, "social", {}) : (u.social ?? {}),
+      industry: body.industry !== undefined ? str(body.industry, 30) : String(u.industry ?? ""),
+      jobTitle: body.jobTitle !== undefined ? str(body.jobTitle, 60) : String(u.jobTitle ?? ""),
+      workplace: body.workplace !== undefined ? str(body.workplace, 80) : String(u.workplace ?? ""),
+      experience: body.experience !== undefined ? plainData(body.experience, "experience", []) : (u.experience ?? []),
     };
     fields = next;
-    const textChanged = next.displayName !== String(u.displayName ?? "") || next.bio !== String(u.bio ?? "");
-    gate = { uid, kind, label: next.displayName || String(u.username ?? ""), text: textChanged ? `${next.displayName}\n\n${next.bio}` : "", pictures: next.avatar && next.avatar !== String(u.avatar ?? "") ? [next.avatar] : [] };
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const extras = (["social", "industry", "jobTitle", "workplace", "experience"] as const).filter((k) => !same(next[k], u[k] ?? (k === "social" ? {} : k === "experience" ? [] : "")));
+    const textChanged = next.displayName !== String(u.displayName ?? "") || next.bio !== String(u.bio ?? "") || extras.length > 0;
+    const extraText = [
+      ...Object.values((next.social ?? {}) as Record<string, unknown>).filter((v) => typeof v === "string"),
+      next.jobTitle, next.workplace, next.industry,
+      ...((next.experience as { title?: string; org?: string }[]) ?? []).map((e) => `${e?.title ?? ""} ${e?.org ?? ""}`.trim()),
+    ].filter(Boolean).join("\n");
+    gate = { uid, kind, label: next.displayName || String(u.username ?? ""), text: textChanged ? [next.displayName, next.bio, extraText].filter(Boolean).join("\n\n") : "", pictures: next.avatar && next.avatar !== String(u.avatar ?? "") && !next.avatar.startsWith("/") ? [next.avatar] : [] };
+    // (A path on this site, such as the default picture a new profile starts with, is one of our own files and needs no check.)
   } else throw new ContentAdminError(400, "Which kind of post?");
   const r = await gateContent(db, gate);
   if (r.status === "off") return { passId: null, status: "off" };

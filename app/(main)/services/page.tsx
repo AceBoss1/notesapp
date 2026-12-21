@@ -75,7 +75,7 @@ export default function ServicesPage() {
       </div>
 
       <div className="mt-16 bg-ink text-paper p-8">
-        <p className="eyebrow text-gold">Other Services</p>
+        <p className="eyebrow text-[#F4B860]">Other Services</p>
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 font-body">
           {OTHER_SERVICES.map((s) => (
             <li key={s} className="flex items-start gap-2">

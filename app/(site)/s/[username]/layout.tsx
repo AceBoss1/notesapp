@@ -137,7 +137,7 @@ export default async function SiteLayout({ children, params }: Props) {
           <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-4 px-4 py-8 sm:flex-row sm:items-center sm:px-6">
             <div>
               <p className="font-ui text-sm font-bold">{p.displayName}</p>
-              <p className="mt-1 text-xs text-paper/55">
+              <p className="mt-1 text-xs text-paper/75">
                 © {new Date().getFullYear()} {p.displayName}. All rights reserved. ·{" "}
                 <Link href={`${base}/terms`} className="underline hover:text-paper">Terms</Link> ·{" "}
                 <Link href={`${base}/privacy`} className="underline hover:text-paper">Privacy</Link>
@@ -146,7 +146,7 @@ export default async function SiteLayout({ children, params }: Props) {
             </div>
             <SiteNav footer />
           </div>
-          <div className="border-t border-paper/10 py-4 text-center text-xs text-paper/55">
+          <div className="border-t border-paper/10 py-4 text-center text-xs text-paper/75">
             {/* The visitor's country and currency (owner, 12 Nov 2026: on members' own sites too, Business and Enterprise): detected,
                 and changeable; prices the seller set in their own currency show what the visitor pays in theirs. */}
             <p className="mb-3"><CurrencyPicker /></p>

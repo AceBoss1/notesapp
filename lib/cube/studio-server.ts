@@ -3,9 +3,10 @@ import { gateContent } from "../content-checks-server";
 import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, isBannerStyle, type CubeChannel, type CubeUploadLimits, type CubeVideoDoc } from "./types";
 import {
   CUBE_BELL_FANOUT_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
-  cleanLinks, cleanPicture, cleanSize, cleanTags, cleanTitle, cleanVisibility, cubeStudioHref, cubeWatchHref, isPublished, sniffAudio, uploadRefusal, type CubeViewer,
+  cleanLinks, cleanPicture, cleanSize, cleanStartsAt, cleanTags, cleanTitle, cleanVisibility, comingUp, cubeStudioHref, cubeWatchHref, isPublished, premiereWaiting,
+  scheduledVisibility, sniffAudio, uploadRefusal, type CubeViewer,
 } from "./rules";
-import { hoursText } from "./format";
+import { formatStart, hoursText } from "./format";
 import { cubeLimitsOf } from "./limits-server";
 import { firstAiState } from "./ai";
 import { bell, ensureChannel, orIndexless, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
@@ -234,6 +235,12 @@ export async function saveVideo(db: Firestore, me: CubeViewer, id: string, input
   if (input.aiOff !== undefined) patch.aiOff = bool(input.aiOff, "AI summary and chapters off");
   if (input.thumbnail !== undefined) patch.thumbnail = cleanPicture(input.thumbnail, deps.mediaBase, "thumbnail");
   if (v.kind === "audio" && patch.thumbnail === "") throw new CubeError(400, "Audio needs a cover picture: choose another one instead.");
+  // A premiere still waiting and a scheduled live (lib/cube/upcoming-server.ts) keep their cover (a Stream frame would show the video's
+  // address before its time) and stay public or unlisted, so the people waiting can still find them.
+  const scheduled = v.kind === "live" || (isPublished(v) && premiereWaiting(v, now));
+  if (scheduled && patch.thumbnail === "") throw new CubeError(400, "A premiere or scheduled live needs its cover: choose another one instead.");
+  if (scheduled && patch.visibility !== undefined) patch.visibility = scheduledVisibility(patch.visibility);
+  if (v.kind === "live" && (input.madeForKids === true || input.ageRestricted === true)) throw new CubeError(400, "A scheduled live can't be marked made for kids or 18+.");
   const next = { ...v, ...patch };
   const teenWhy = ageRestrictRefusal(me, !!next.ageRestricted && patch.ageRestricted === true);
   if (teenWhy) throw new CubeError(403, teenWhy);
@@ -265,10 +272,19 @@ export async function saveVideo(db: Firestore, me: CubeViewer, id: string, input
 }
 
 // ── 3. Publish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-export async function publishVideo(db: Firestore, me: CubeViewer, id: string, deps: CubeDeps, now = new Date()): Promise<{ video: CubeVideoDoc }> {
+// With `startsAt` (Adams, 19 Dec 2026: "schedule a video drop date like a premiere"): a premiere (lib/cube/upcoming-server.ts). The same
+// checks run now; its page goes up now (likes, comments, Remind me), and it plays and joins the feeds at startsAt (publishedAt = startsAt).
+export async function publishVideo(db: Firestore, me: CubeViewer, id: string, deps: CubeDeps, now = new Date(), opts: { startsAt?: unknown } = {}): Promise<{ video: CubeVideoDoc }> {
   if (me.suspended || me.kid) throw new CubeError(403, "Your account can't publish right now.");
   let v = await ownVideo(db, me.uid, id);
   if (isPublished(v)) return { video: toVideoDoc(v) };
+  if (v.kind === "live") throw new CubeError(400, "A scheduled live goes out when you go live from it.");
+  const premiere = opts.startsAt !== undefined && opts.startsAt !== null && opts.startsAt !== "";
+  const startsAt = premiere ? cleanStartsAt(opts.startsAt, now) : null;
+  if (premiere) {
+    if (!v.thumbnail) throw new CubeError(400, "Add a cover (thumbnail) before you schedule a premiere: it is what people see and share until it plays.");
+    if (v.visibility === "private") throw new CubeError(400, "A premiere is public or unlisted, so people can find it before it plays. Choose one, then schedule it.");
+  }
   v = (await refreshVideo(db, id, deps, now)) ?? v;
   if (v.status === "failed") throw new CubeError(409, v.failedReason || "This video couldn't be processed. Upload it again.");
   const audio = v.kind === "audio";
@@ -276,15 +292,18 @@ export async function publishVideo(db: Firestore, me: CubeViewer, id: string, de
   if (audio && !v.thumbnail) throw new CubeError(400, "Add a cover picture before you publish.");
   if (v.ageRestricted && me.teen) throw new CubeError(403, "Members under 18 can't publish an 18+ video.");
   const at = now.toISOString();
+  const published = startsAt ?? at;
+  const sched = startsAt ? { startsAt, scheduledAt: at, reminders: v.reminders ?? 0 } : {};
   // Blocked or held: gateContent throws (the route answers with what was found); the video stays unpublished. Held videos published
   // later by a reviewer get publishedAt from `restore` (no bell then: the moment has passed).
+  const thumbs = v.thumbnail && /^https?:\/\//.test(v.thumbnail) ? [v.thumbnail] : [];
   await gateContent(db, {
     uid: me.uid, kind: "cube_video", label: v.title, text: [v.title, v.description, v.tags.join(", ")].filter(Boolean).join("\n"),
-    ...(audio ? { pictures: /^https?:\/\//.test(v.thumbnail!) ? [v.thumbnail!] : [] } : { videos: [{ streamUid: v.streamUid!, durationSec: v.durationSec }] }), path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
-    restore: { update: { status: "ready", publishedAt: at } }, takedown: { update: { status: "failed", failedReason: TAKEN_DOWN } },
+    ...(audio ? { pictures: thumbs } : { videos: [{ streamUid: v.streamUid!, durationSec: v.durationSec }], ...(startsAt ? { pictures: thumbs } : {}) }), path: `cubeVideos/${id}`, where: { href: cubeWatchHref(id) },
+    restore: { update: { status: "ready", publishedAt: published, ...sched } }, takedown: { update: { status: "failed", failedReason: TAKEN_DOWN } },
   });
-  await db.doc(`cubeVideos/${id}`).update({ publishedAt: at, updatedAt: at });
-  const saved = { ...v, publishedAt: at, updatedAt: at };
+  await db.doc(`cubeVideos/${id}`).update({ publishedAt: published, updatedAt: at, ...sched });
+  const saved = { ...v, publishedAt: published, updatedAt: at, ...sched };
   await recountVideos(db, me.uid);
   if (saved.visibility === "public") await ringBell(db, saved, now);
   return { video: toVideoDoc(saved) };
@@ -318,11 +337,14 @@ export async function ringBell(db: Firestore, v: CubeVideoStored, now = new Date
   }
   const name = String(ch.data()?.name ?? "A channel you follow");
   const at = now.toISOString();
+  // A premiere or a scheduled live (lib/cube/upcoming-server.ts) says when; they hear again when it starts.
+  const message = v.kind === "live" ? `${name} scheduled a live: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}`
+    : v.startsAt && comingUp(v, now) ? `${name} scheduled a premiere: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}` : `${name} uploaded: ${v.title}`;
   for (let i = 0; i < uids.length; i += 400) {
     const batch = db.batch();
     for (const uid of uids.slice(i, i + 400)) {
       batch.set(db.collection("notifications").doc(), {
-        recipientUid: uid, type: "new_post", message: `${name} uploaded: ${v.title}`.slice(0, 280), read: false, createdAt: at, linkHref: cubeWatchHref(v.id),
+        recipientUid: uid, type: "new_post", message: message.slice(0, 280), read: false, createdAt: at, linkHref: cubeWatchHref(v.id),
         actorUsername: String(ch.data()?.username ?? ""), actorDisplayName: name, actorAvatar: String(ch.data()?.avatar ?? ""),
       });
     }
@@ -336,8 +358,13 @@ export async function removeVideo(db: Firestore, me: CubeViewer, id: string, dep
   const v = await ownVideo(db, me.uid, id);
   if (v.streamUid) await deps.stream.remove(v.streamUid).catch(() => {});
   if (v.kind === "audio") await dropAudioFiles(v, deps.files);
-  await db.doc(`cubeVideos/${id}`).update({ status: "removed", updatedAt: now.toISOString() });
+  await db.doc(`cubeVideos/${id}`).update({ status: "removed", highlightDue: false, updatedAt: now.toISOString() });
   if (isPublished(v)) await recountVideos(db, me.uid);
+  // A live's highlight on ClockIt-Na links here, so it goes too (lib/live-highlights-server.ts).
+  if (v.highlightPostId) {
+    const { dropHighlight } = await import("../live-highlights-server");
+    await dropHighlight(db, v.highlightPostId, (uid) => deps.stream.remove(uid)).catch(() => {});
+  }
   return { removed: true };
 }
 

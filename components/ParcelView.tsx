@@ -91,7 +91,7 @@ export default function ParcelView({ id, site }: { id: string; site?: { base: st
         ) : (
           <ol className="mt-5 grid grid-cols-4 gap-1 text-center text-[11px]">
             {MERCH_STEPS.map((s, i) => (
-              <li key={s.status} className={i <= merchStep ? "text-crimson" : "text-slate/60"}>
+              <li key={s.status} className={i <= merchStep ? "text-crimson" : "text-slate"}>
                 <span className={`mx-auto mb-1 block h-1.5 rounded-full ${i <= merchStep ? "bg-crimson" : "bg-rule"}`} />
                 <span className="font-semibold">{s.label}</span>
               </li>

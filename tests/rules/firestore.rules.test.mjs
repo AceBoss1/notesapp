@@ -64,6 +64,11 @@ test("profile work lines: optional, short, and only on your own profile", async 
   const base = { uid: "newbie", username: "newbie", displayName: "N", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false, consent: { version: "v", acceptedAt: "x" } };
   await assertSucceeds(setDoc(doc(as("newbie"), "users/newbie"), { ...base, industry: "coaching", jobTitle: "CEO", workplace: "Acme" }));
   await assertFails(setDoc(doc(as("newbie2"), "users/newbie2"), { ...base, uid: "newbie2", username: "newbie2", jobTitle: "x".repeat(200) }));
+  // A new profile starts with no bio, and links only a LinkedIn sign-up's own profile link (the rest goes through the checked edit).
+  await assertFails(setDoc(doc(as("newbie3"), "users/newbie3"), { ...base, uid: "newbie3", username: "newbie3", bio: "Pay me here" }));
+  await assertFails(setDoc(doc(as("newbie3"), "users/newbie3"), { ...base, uid: "newbie3", username: "newbie3", social: { x: "https://scam.example" } }));
+  await assertFails(setDoc(doc(as("newbie3"), "users/newbie3"), { ...base, uid: "newbie3", username: "newbie3", social: { linkedin: "https://scam.example/linkedin.com" } }));
+  await assertSucceeds(setDoc(doc(as("newbie3"), "users/newbie3"), { ...base, uid: "newbie3", username: "newbie3", social: { linkedin: "https://www.linkedin.com/in/newbie3" } }));
   await assertFails(setDoc(doc(as("newbie3"), "users/newbie3"), { ...base, uid: "newbie3", username: "newbie3", notAllowed: "x" }));
 });
 
@@ -83,6 +88,7 @@ test("money collections are never client-writable", async () => {
     ["goldSubscriptions/alice", { uid: "alice", status: "active" }],
     ["merchOrders/ref1", { uid: "alice", status: "delivered" }],
     ["tierCharges/x", {}],
+    ["webhookEvents/paystack_charge.success_1", { status: "done" }],
     ["boosts/new", { publisherUid: "alice", impressionsPurchased: 999999 }],
     ["gifts/new", { toUid: "alice", fromUid: "alice" }],
     ["pageViews/note_x_20260930", { count: 999999 }],
@@ -118,6 +124,21 @@ test("payout account readable only by its owner (and admins)", async () => {
 
 test("publisher settings are public to read", async () => {
   await assertSucceeds(getDoc(doc(anon(), "publisherSettings/pub")));
+});
+
+test("a creator subscription is readable only by its subscriber and finance/support (it holds their email)", async () => {
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_pub")));
+  await assertSucceeds(getDoc(doc(as("alice"), "subscriptions/alice_nobody"))); // their own, not there yet: reads as missing
+  await assertFails(getDoc(doc(anon(), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("mallory"), "subscriptions/alice_pub")));
+  await assertFails(getDoc(doc(as("pub"), "subscriptions/alice_pub"))); // not the creator either: counts come from the server
+  // a uid that starts like someone else's id doesn't reach their record
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "subscriptions/alice_x_pub"), { subscriberUid: "alice_x", username: "pub", status: "active" }));
+  await assertFails(getDoc(doc(as("alice"), "subscriptions/alice_x_pub")));
+  await assertFails(getDocs(query(collection(as("alice"), "subscriptions"), where("username", "==", "pub"))));
+  await assertFails(getDocs(collection(anon(), "subscriptions")));
+  await assertSucceeds(getDoc(doc(as("fin", { admin: true }), "subscriptions/alice_pub")));
+  await assertSucceeds(getDocs(query(collection(as("fin", { admin: true }), "subscriptions"), where("username", "==", "pub"))));
 });
 
 test("subscriber can delete their own subscription, others cannot", async () => {
@@ -888,6 +909,14 @@ test("ad stats are server-written; publishers read only their own totals", async
   await assertSucceeds(getDoc(doc(as("boss", { admin: true }), "adStats/a_20261001")));
 });
 
+test("per-item ad counts are server-only (read through /api/ad-earnings and /api/admin/ad-items)", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "adItemStats/cube_v1"), { kind: "cube", itemId: "v1", ownerUid: "pub", impressions: 3 });
+  });
+  await assertFails(getDoc(doc(as("pub"), "adItemStats/cube_v1")));
+  await assertFails(setDoc(doc(as("pub"), "adItemStats/cube_v2"), { kind: "cube", itemId: "v2", ownerUid: "pub", impressions: 999 }));
+});
+
 test("ad revenue is admin-only; publishers read only their own ad-share statements", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const d = ctx.firestore();
@@ -1196,6 +1225,10 @@ test("a child profile can't make itself public: no profile edits, username or fo
   await assertFails(updateDoc(doc(kid, "users/kid_abc"), { bio: "hi" }));
   await assertFails(setDoc(doc(kid, "usernames/adastar"), { uid: "kid_abc" }));
   await assertFails(setDoc(doc(kid, "follows/kid_abc_pub"), { followerUid: "kid_abc", username: "pub", followedAt: "x" }));
+  // Nor publish, sell or comment from the browser (security audit NA-SEC-12).
+  await assertFails(setDoc(doc(kid, "notes/kidnote"), { authorUid: "kid_abc", title: "Hi", content: "x", status: "draft" }));
+  await assertFails(setDoc(doc(kid, "storeItems/kiditem"), { ownerUid: "kid_abc", title: "Hi", price: "₦100", link: "https://x.ng", image: "/x.png", cta: "Buy", sellable: true, priceKobo: 10000, deliveryKobo: 0, stock: 1 }));
+  await assertFails(setDoc(doc(kid, "notes/n1/comments/kc"), { authorUid: "kid_abc", content: "hi" }));
   for (const path of ["kidProfiles/abc", "kidPlay/kid_abc_2026-10-23", "kidReports/x"]) await assertFails(getDoc(doc(kid, path)));
 });
 
@@ -2069,6 +2102,9 @@ test("AI content checks: publishing a journal, or changing a shop item's or prof
     await setDoc(doc(d, "contentPasses/sp"), { uid: "pub", kind: "store_item", title: "Book", subtitle: "", image: "/x.png", images: [], expiresAt: hour(1) });
     await setDoc(doc(d, "contentPasses/pp"), { uid: "alice", kind: "profile", displayName: "Alice", bio: "New bio", avatar: "", expiresAt: hour(1) });
     await setDoc(doc(d, "notes/live"), { authorUid: "pub", title: "Live", content: "Old words", status: "published", viewCount: 0 });
+    // Passes as issued since 19 Dec 2026: everything a buyer or visitor reads (security audit NA-SEC-06).
+    await setDoc(doc(d, "contentPasses/sp2"), { uid: "pub", kind: "store_item", title: "Book", subtitle: "", image: "/x.png", images: [], price: "₦1,000", badge: "", cta: "Buy now", link: "https://www.notesapp.name.ng", shipsFrom: "", options: [], expiresAt: hour(1) });
+    await setDoc(doc(d, "contentPasses/pp2"), { uid: "alice", kind: "profile", displayName: "Alice", bio: "", avatar: "", social: { x: "https://x.com/alice" }, industry: "", jobTitle: "Editor", workplace: "", experience: [], expiresAt: hour(1) });
   });
   const pub = as("pub");
   const note = { authorUid: "pub", title: "Hello", content: "Words", featured_image: "" };
@@ -2091,14 +2127,28 @@ test("AI content checks: publishing a journal, or changing a shop item's or prof
   await assertFails(setDoc(doc(pub, "storeItems/s0"), item));
   await assertSucceeds(setDoc(doc(pub, "storeItems/s1"), { ...item, checkPass: "sp" }));
   await assertFails(setDoc(doc(pub, "storeItems/s2"), { ...item, image: "/other.png", checkPass: "sp" }));
-  await assertSucceeds(updateDoc(doc(pub, "storeItems/s1"), { stock: 9 }), "stock and price don't need a check");
+  await assertSucceeds(updateDoc(doc(pub, "storeItems/s1"), { stock: 9 }), "stock doesn't need a check");
   await assertFails(updateDoc(doc(pub, "storeItems/s1"), { title: "Book two" }));
+  // The price as shown, the badge, the button and where it goes, where it ships from and the options are checked too.
+  await assertSucceeds(setDoc(doc(pub, "storeItems/s3"), { ...item, checkPass: "sp2" }));
+  await assertFails(setDoc(doc(pub, "storeItems/s4"), { ...item, link: "https://scam.example/pay", checkPass: "sp2" }));
+  await assertFails(setDoc(doc(pub, "storeItems/s5"), { ...item, price: "₦1,000 — pay to 0123456789", checkPass: "sp2" }));
+  await assertFails(setDoc(doc(pub, "storeItems/s6"), { ...item, badge: "WhatsApp me", checkPass: "sp2" }));
+  await assertFails(updateDoc(doc(pub, "storeItems/s3"), { link: "https://scam.example/pay" }));
+  await assertFails(updateDoc(doc(pub, "storeItems/s3"), { cta: "Pay on WhatsApp" }));
+  await assertFails(updateDoc(doc(pub, "storeItems/s3"), { price: "₦500" }), "a new price as shown needs a check");
   // Profiles: a new name, bio or picture needs a pass; other settings don't.
   const alice = as("alice");
   await assertFails(updateDoc(doc(alice, "users/alice"), { bio: "New bio" }));
   await assertSucceeds(updateDoc(doc(alice, "users/alice"), { bio: "New bio", checkPass: "pp" }));
   await assertFails(updateDoc(doc(alice, "users/alice"), { avatar: "https://x/y.jpg", checkPass: "pp" }));
   await assertSucceeds(updateDoc(doc(alice, "users/alice"), { showOnline: false }));
+  // Links and work lines shown on the profile need a pass too, for exactly what is saved.
+  // (Without a pass: the one saved above is an older kind that predates these fields, which the rules accept for its last hour.)
+  await assertFails(updateDoc(doc(alice, "users/alice"), { social: { x: "https://x.com/alice" }, checkPass: deleteField() }));
+  await assertFails(updateDoc(doc(alice, "users/alice"), { jobTitle: "Editor", checkPass: deleteField() }));
+  await assertFails(updateDoc(doc(alice, "users/alice"), { social: { x: "https://scam.example" }, jobTitle: "Editor", bio: "", checkPass: "pp2" }));
+  await assertSucceeds(updateDoc(doc(alice, "users/alice"), { social: { x: "https://x.com/alice" }, jobTitle: "Editor", bio: "", checkPass: "pp2" }));
   // Switched off in Admin: no pass is asked for.
   await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "contentCheckSettings/current"), { enabled: false }));
   await assertSucceeds(setDoc(doc(pub, "notes/p6"), { ...note, status: "published" }));
@@ -2267,4 +2317,45 @@ test("profile picture likes and comments are server-only; nobody can change a pi
     await assertFails(updateDoc(doc(db, "profilePictures/pp1"), { likes: 999 }));
   }
   await assertSucceeds(getDoc(doc(anon(), "profilePictures/pp1"))); // the picture and its counts stay public, as before
+});
+
+test("display names and usernames: no company's or public body's name, like DHL, at sign-up or after (lib/protected-names.ts)", async () => {
+  const base = { uid: "nb", username: "nb", displayName: "Ngozi B", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false };
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "DHL Express" }));
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "dhl" }));
+  await assertFails(setDoc(doc(as("nb"), "users/nb"), { ...base, displayName: "GTBank-Support" }));
+  await assertSucceeds(setDoc(doc(as("nb"), "users/nb"), base));
+  await assertSucceeds(setDoc(doc(as("nb2"), "users/nb2"), { ...base, uid: "nb2", username: "nb2", displayName: "Uba Chinedu" }), "a person's name that only looks like a bank's");
+  // Usernames too.
+  await assertFails(setDoc(doc(as("nb"), "usernames/dhl_delivery"), { uid: "nb" }));
+  await assertFails(setDoc(doc(as("nb"), "usernames/efcc"), { uid: "nb" }));
+  await assertSucceeds(setDoc(doc(as("nb"), "usernames/ngozib"), { uid: "nb" }));
+  // A later change of name: refused, unless the account is that organisation, confirmed.
+  await assertFails(updateDoc(doc(as("alice"), "users/alice"), { displayName: "DHL" }));
+  await assertSucceeds(updateDoc(doc(as("alice"), "users/alice"), { displayName: "Alice A" }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    const org = { bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "business", suspended: false, accountKind: "organisation" };
+    await setDoc(doc(d, "users/orgv"), { ...org, uid: "orgv", username: "orgv", displayName: "Org", org: { rcNumber: "RC1", rcStatus: "verified" } });
+    await setDoc(doc(d, "users/orgu"), { ...org, uid: "orgu", username: "orgu", displayName: "Org", org: { rcNumber: "RC2", rcStatus: "unverified" } });
+    await setDoc(doc(d, "users/old"), { uid: "old", username: "old", displayName: "DHL", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false });
+  });
+  await assertSucceeds(updateDoc(doc(as("orgv"), "users/orgv"), { displayName: "DHL Nigeria" }));
+  await assertFails(updateDoc(doc(as("orgu"), "users/orgu"), { displayName: "DHL Nigeria" }));
+  // An account that already has such a name can still change other things, and can move to an ordinary name.
+  await assertSucceeds(updateDoc(doc(as("old"), "users/old"), { bio: "" }));
+  await assertSucceeds(updateDoc(doc(as("old"), "users/old"), { displayName: "Tunde O" }));
+});
+
+test("sign-up with AI content checks on: the new profile needs a pass for its name", async () => {
+  const hour = (h) => new Date(Date.now() + h * 3_600_000);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await deleteDoc(doc(d, "contentCheckSettings/current")); // on by default
+    await setDoc(doc(d, "contentPasses/np"), { uid: "nc", kind: "profile", displayName: "Ngozi C", bio: "", avatar: "", social: {}, industry: "", jobTitle: "", workplace: "", experience: [], expiresAt: hour(1) });
+  });
+  const base = { uid: "nc", username: "nc", displayName: "Ngozi C", bio: "", avatar: "", social: {}, role: "reader", createdAt: "x", accountTier: "standard", suspended: false };
+  await assertFails(setDoc(doc(as("nc"), "users/nc"), base));
+  await assertFails(setDoc(doc(as("nc"), "users/nc"), { ...base, displayName: "Someone else", checkPass: "np" }));
+  await assertSucceeds(setDoc(doc(as("nc"), "users/nc"), { ...base, checkPass: "np" }));
 });

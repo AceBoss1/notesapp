@@ -32,8 +32,8 @@ import { hashtag, matchTopic, noteHeading, topicsOf } from "@/lib/topics";
 import { BAND_GRADIENT, isCrimsonTheme } from "@/lib/site-themes";
 import RecommendationsCard from "@/components/RecommendationsCard";
 import { SITE_URL } from "@/lib/host";
-import { setting } from "@/lib/config";
-import KiswahiliJournal from "@/components/KiswahiliJournal";
+import JournalTranslate from "@/components/JournalTranslate";
+import { sourceOf } from "@/lib/translate";
 
 // The reading page for one note (same Firestore doc as precheks.com.ng/notes/{slug}). Used by /journals/<slug> and a member's own site.
 // `site` is set on a member's own site: "more notes" are then only theirs, links stay inside the site
@@ -203,8 +203,10 @@ export default async function JournalDetail({
               contentHtml={contentHtml}
             />
           );
-          // Kiswahili (NKENNEAi) when the author offers it, the key is set, and the journal is free to read.
-          return note.offerSwahili && !note.premium && setting("NKENNE_API_KEY") ? <KiswahiliJournal noteId={note.id} english={gate} /> : gate;
+          // Translate with Nana (lib/translate.ts) on every journal that is free to read: subscriber-only words stay with subscribers.
+          if (note.premium) return gate;
+          const src = sourceOf(note.title, note.content);
+          return src.blocks.length ? <JournalTranslate title={src.title} blocks={src.blocks} cut={src.cut} original={gate} /> : gate;
         })()}
         </>
       )}
@@ -279,7 +281,7 @@ export default async function JournalDetail({
       {/* The author's recommendations: here on phones and narrow layouts (the sidebar has them on a computer). */}
       {authorProfile?.uid && authorProfile.username && <RecommendationsCard subjectUid={authorProfile.uid} username={authorProfile.username} name={authorProfile.displayName} profileBase={site ? SITE_URL : ""} className={`card mt-8 p-5 ${wide ? "lg:hidden" : ""}`} />}
 
-      <AdSlot placement="post" publisher={authorProfile ?? undefined} publisherUid={authorProfile?.uid} />
+      <AdSlot placement="post" publisher={authorProfile ?? undefined} publisherUid={authorProfile?.uid} item={{ kind: "post", id: note.id }} />
 
       <Comments noteId={note.id} slug={note.slug} title={note.title} noteAuthor={note.author} linkProfiles={!site} creatorUsername={linkedUsername || note.authorUsername || undefined} />
 

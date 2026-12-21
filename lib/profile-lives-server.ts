@@ -1,58 +1,84 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { CommunityError } from "./community-server";
 import { cleanRoomTitle, isProfileLiveAudience, isStageMode, type ProfileLiveAudience, type RoomDoc, type RoomMode } from "./rooms";
-import { mayWatchProfileLive, posterFor, startProfileRoom, type RoomDeps } from "./rooms-server";
+import { getRoomSettings, mayWatchProfileLive, posterFor, startProfileRoom, type RoomDeps } from "./rooms-server";
 import { hasStaffPass } from "./staff-pass-server";
 import { keptOffLists } from "./young";
 import { notifyBell } from "./email";
 import { sendPushToMany } from "./push-server";
-import { cleanDestinations, linkedinPostUrn } from "./live-destinations";
+import { cleanDestinations, linkedinPostUrn, onClockit } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
+import { linkScheduledLive, scheduledLiveFor } from "./cube/upcoming-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
-// same rooms as community and paid lives (lib/rooms-server.ts). Starting one is for #NotesApp team accounts while the staff test pass is
-// on (owner, 7 Nov 2026: "the gate is to stop non-team members from starting a live"); joining is for whoever the host lets watch:
-// everyone signed in, their followers, or their subscribers (rooms-server mayEnter). When it opens to everyone, `mayStart` changes.
+// same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
+// (owner, 7 Nov 2026); since v0.255.0 it is open to every member (owner, 18 Dec 2026: "we need to enable going live for everyone"), from
+// their profile, ClockIt-Na and NotesCube, while Admin → Limits → Audio rooms → "Go live" is on (goLiveCheck). Joining is for whoever the
+// host lets watch: everyone signed in, their followers, or their subscribers (rooms-server mayEnter).
 
-export const PROFILE_LIVE_GATE_TEXT = "Going live from your profile is being tried by the #NotesApp team first. It opens to everyone soon.";
+export const PROFILE_LIVE_GATE_TEXT = "Going live is closed for now. You can still schedule a paid live, or start a room in a community you run.";
+export const LIVE_TEEN_TEXT = "Going live is for members 18 and over. Teen-mode and child accounts can still watch lives.";
+export const LIVE_SUSPENDED_TEXT = "Your account can't go live right now.";
+export const LIVE_BLOCKED_TEXT = "Your account can't go live right now. If you think that's a mistake, write to #NotesApp support.";
 // Followers told when a live starts, at most this many (the most recent follows first); the rest find it on the profile and Live now.
 export const PROFILE_LIVE_NOTIFY_MAX = 2_000;
 
+// Who may start a live now, and why not. The order: a team account on the staff test pass always may (and skips the live limits, as
+// before); a suspended account, a child or teen-mode account, or a member Trust & safety stopped from going live (liveBlocks/{uid},
+// lib/live-safety-server.ts) may not; everyone else may while the "Go live" switch is on (lib/rooms.ts goLiveEveryone, on by default).
+// Any trouble reading the settings counts as on, so a slow settings read never shuts everyone out; the other checks still run.
+export type GoLiveCheck = { ok: true } | { ok: false; why: string };
+export async function goLiveCheck(db: Firestore, uid: string, now = new Date()): Promise<GoLiveCheck> {
+  const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
+  if (u.suspended === true) return { ok: false, why: LIVE_SUSPENDED_TEXT };
+  if (u.kid === true || u.teen === true || uid.startsWith("kid_")) return { ok: false, why: LIVE_TEEN_TEXT };
+  if ((await db.doc(`liveBlocks/${uid}`).get()).exists) return { ok: false, why: LIVE_BLOCKED_TEXT };
+  if (await hasStaffPass(db, uid, now, u)) return { ok: true };
+  const settings = await getRoomSettings(db).catch(() => null);
+  if (settings && settings.goLiveEveryone === 0) return { ok: false, why: PROFILE_LIVE_GATE_TEXT };
+  return { ok: true };
+}
 export async function mayStartProfileLive(db: Firestore, uid: string, now = new Date()): Promise<boolean> {
-  return hasStaffPass(db, uid, now);
+  return (await goLiveCheck(db, uid, now)).ok;
 }
 
 // guests: whether people without an account can watch an Everyone live (docs/GUEST_LIVES.md; on unless the host says no).
-// destinations: { cube?, linkedin? } (lib/live-destinations.ts): where else it goes out; linkedinPost: the LinkedIn live's post link, for its
+// destinations: { cube?, clockit?, linkedin? } (lib/live-destinations.ts): where else it goes out (ClockIt-Na unless clockit is false); linkedinPost: the LinkedIn live's post link, for its
 // comments. LinkedIn is honoured only when it's connected (lib/linkedin-live-server.ts), and a LinkedIn live is always recorded (the recorder
 // is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
-export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown };
+// scheduled: a NotesCube scheduled live this live is (lib/cube/upcoming-server.ts): it goes out to NotesCube for Everyone, its cover is the
+// poster unless the host picked another, its title is the default, and its page sends people into the live.
+export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
-  if (!(await mayStartProfileLive(db, uid, now))) throw new CommunityError(403, PROFILE_LIVE_GATE_TEXT);
+  const gate = await goLiveCheck(db, uid, now);
+  if (!gate.ok) throw new CommunityError(403, gate.why);
   const u = (await db.doc(`users/${uid}`).get()).data() ?? {};
-  if (u.suspended === true) throw new CommunityError(403, "Your account can't go live right now.");
   const hostUsername = String(u.username ?? "");
   if (!hostUsername) throw new CommunityError(400, "Choose a username first (Edit profile).");
-  const title = cleanRoomTitle(input.title);
+  const scheduled = input.scheduled ? await scheduledLiveFor(db, uid, input.scheduled, now).catch((e: Error & { status?: number }) => { throw new CommunityError(e.status ?? 400, e.message); }) : null;
+  const title = cleanRoomTitle(scheduled && !String(input.title ?? "").trim() ? scheduled.title : input.title);
   if (title.length < 3) throw new CommunityError(400, "Give your live a title, like Sunday chat.");
-  const audience: ProfileLiveAudience = isProfileLiveAudience(input.audience) ? input.audience : "everyone";
+  const audience: ProfileLiveAudience = scheduled ? "everyone" : isProfileLiveAudience(input.audience) ? input.audience : "everyone";
   const notify = input.notify !== false;
-  // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet).
+  // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet). A scheduled
+  // live's cover unless they chose another.
   const src = input.poster?.source;
-  const poster = !src || src === "profile" ? String(u.avatar ?? "") : await posterFor(db, uid, src, input.poster?.url);
-  const dest = cleanDestinations(input.destinations, linkedinLiveStatus().stream);
+  const poster = scheduled && (!src || src === "profile") ? String(scheduled.thumbnail ?? "") : !src || src === "profile" ? String(u.avatar ?? "") : await posterFor(db, uid, src, input.poster?.url);
+  const dest = { ...cleanDestinations(input.destinations, linkedinLiveStatus().stream), ...(scheduled ? { cube: true } : {}) };
   if (dest.cube && audience !== "everyone") throw new CommunityError(400, "A live on NotesCube is for everyone: choose Everyone, or leave NotesCube off.");
   const postUrn = dest.linkedin ? linkedinPostUrn(input.linkedinPost) : null;
   const r = await startProfileRoom(db, uid, {
     title, poster, record: input.record === true || dest.linkedin,
     profile: {
       audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}),
-      ...(dest.cube ? { cube: true } : {}), ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
+      ...(dest.cube ? { cube: true } : {}), clockit: dest.clockit, ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
     },
   }, now, deps, { stageMode: isStageMode(input.stageMode) ? input.stageMode : "approve", mods: input.mods });
   let told = 0;
   if (notify) told = await tell(db, { roomId: r.id, hostUid: uid, hostUsername, hostName: String(u.displayName || hostUsername), title, audience }).catch((e) => { console.error("[profile-live] telling followers", e); return 0; });
+  // Its NotesCube page now sends people into the live, and people who asked for a reminder (and don't follow the host) hear it's on.
+  if (scheduled) told += await linkScheduledLive(db, scheduled, r.id, hostUsername, now).catch((e) => { console.error("[profile-live] scheduled live", e); return 0; });
   return { ...r, told };
 }
 
@@ -80,11 +106,13 @@ export async function tellFollowers(db: Firestore, l: { roomId: string; hostUid:
 export type LiveCard = { id: string; title: string; hostUid: string; hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number; startedAt: string; audience: ProfileLiveAudience;
   // Voice only right now: no camera is up on the stage (videoOn is empty), so it shows its poster (cover) with an "Audio" badge (owner,
   // 3 Dec 2026: "the NotesCube content and LIVE can also be audio with cover image").
-  audio: boolean };
+  audio: boolean;
+  // Goes out to ClockIt-Na (lib/live-destinations.ts onClockit): ClockIt-Na lists only these.
+  clockit: boolean };
 export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
-  audio: Object.keys(r.videoOn ?? {}).length === 0,
+  audio: Object.keys(r.videoOn ?? {}).length === 0, clockit: onClockit(r.profile),
 });
 export async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
   if (!uids.length) return {};

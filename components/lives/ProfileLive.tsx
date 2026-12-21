@@ -12,9 +12,10 @@ import { PROFILE_AUDIENCE_LABEL, PROFILE_LIVE_AUDIENCES, type ProfileLiveAudienc
 import type { PosterSource } from "@/lib/rooms-live";
 import type { LiveCard, LiveSummary } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
+import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
 
-// 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is for #NotesApp team
-// accounts while the staff test pass is on (the server checks); joining follows the host's choice of who can watch.
+// 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
+// since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
 
 function useUser(): User | null | undefined {
   const [u, setU] = useState<User | null | undefined>(undefined);
@@ -41,13 +42,32 @@ export function GoLiveNow() {
   const [record, setRecord] = useState(false);
   const [guests, setGuests] = useState(true);
   const [poster, setPoster] = useState<{ source: PosterSource; url?: string; preview?: string }>({ source: "profile" });
-  // Where it goes out (docs/CUBE_LIVE.md): #NotesApp always; NotesCube (ticked when you came from the NotesCube Studio, ?to=cube);
-  // LinkedIn only once it's connected (the server says; it is never shown as connected before that).
+  // Where it goes out (docs/CUBE_LIVE.md): #NotesApp always; ClockIt-Na ticked unless the creator unticks it (Adams, 19 Dec 2026), so
+  // going live from ClockIt-Na (?from=clockit) or anywhere else starts with it on; NotesCube (ticked when you came from the NotesCube
+  // Studio, ?to=cube); LinkedIn only once it's connected (the server says; it is never shown as connected before that).
+  const [toClockit, setToClockit] = useState(true);
   const [toCube, setToCube] = useState(false);
   const [toLinkedIn, setToLinkedIn] = useState(false);
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("to") === "cube") setToCube(true); }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("to") === "cube") setToCube(true);
+    if (q.get("from") === "clockit") setToClockit(true);
+  }, []);
+  // Going live from a NotesCube scheduled live (?scheduled=<id>; lib/cube/upcoming-server.ts): its title and cover, for Everyone, on NotesCube.
+  const [scheduled, setScheduled] = useState<{ id: string; title: string; cover: string } | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("scheduled");
+    if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+    fetch(`/api/cube/videos/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const v = d?.video;
+      if (!v || v.kind !== "live") return;
+      setScheduled({ id, title: String(v.title ?? ""), cover: String(v.thumbnail ?? "") });
+      setTitle((t) => t || String(v.title ?? "").slice(0, 120));
+      setAudience("everyone"); setToCube(true);
+    }).catch(() => {});
+  }, []);
   useEffect(() => { capi<{ linkedin: { stream: boolean; comments: boolean } }>("/api/lives?destinations=1").then((r) => setLi(r.linkedin)).catch(() => setLi({ stream: false, comments: false })); }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -58,7 +78,7 @@ export function GoLiveNow() {
     try {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}),
+        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
       });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
@@ -70,24 +90,36 @@ export function GoLiveNow() {
     <section className="card mt-6 border-crimson p-5" aria-labelledby="golive-now">
       <h2 id="golive-now" className="font-ui text-lg font-bold text-ink">🔴 Go live now · free</h2>
       <p className="mt-1 text-sm text-slate">From your profile, no ticket and no community. {audience === "everyone" ? (guests ? "Anyone can watch, with or without an account; joining in needs one." : "Anyone signed in can join.") : `Only your ${audience} can join.`}</p>
+      {scheduled && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-rule bg-card p-3 text-sm text-ink" data-golive-scheduled>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {scheduled.cover && <img src={scheduled.cover} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />}
+          <span>Your scheduled live on NotesCube. Its cover is the poster, and people who set a reminder are told it&apos;s on.</span>
+        </div>
+      )}
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="What's it about? e.g. Sunday chat" aria-label="Title"
         className="mt-4 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
         {PROFILE_LIVE_AUDIENCES.map((a) => (
-          <button key={a} type="button" role="radio" aria-checked={audience === a} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
+          <button key={a} type="button" role="radio" aria-checked={audience === a} disabled={!!scheduled && a !== "everyone"} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}
       </div>
-      <div className="mt-4 rounded-xl bg-ink p-3 text-white"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
-      <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>
+      {/* A light panel, as StageModeChoice is drawn for light cards: on the old black box its unpicked choices were ink on ink (blank) and its notes grey on black. */}
+      <div className="mt-4 rounded-xl border border-rule bg-paper p-3 text-ink"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
+      {!scheduled && <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>}
       <div className="mt-4 rounded-xl border border-rule p-3" role="group" aria-labelledby="golive-where">
         <p id="golive-where" className="text-xs font-bold text-ink">Where it goes out</p>
         <p className="mt-0.5 text-xs text-slate">Comments from every place come into one chat, each marked with where it came from.</p>
         <label className="mt-2 flex items-center gap-2.5 text-sm text-ink"><input type="checkbox" checked disabled className="h-4 w-4 accent-crimson" /> <b>#NotesApp</b> <span className="text-xs text-slate">always</span></label>
         <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
-          <input type="checkbox" checked={toCube} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
-          <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
+          <input type="checkbox" checked={toClockit} onChange={(e) => setToClockit(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="clockit" />
+          <span><b>ClockIt-Na</b> <span className="block text-xs text-slate">{audience === "everyone" ? "Shows under Live now at the top of ClockIt-Na and on your ClockIt-Na videos, at the same time as here." : "Shows on your ClockIt-Na videos, at the same time as here, for the people you chose."} Comments typed there are marked ClockIt-Na. If it&apos;s recorded, a short highlight goes to ClockIt-Na and the feed once the full live is public on NotesCube, ending with a link to it.</span></span>
+        </label>
+        <label className="mt-1.5 flex items-start gap-2.5 text-sm text-ink">
+          <input type="checkbox" checked={toCube} disabled={!!scheduled} onChange={(e) => { setToCube(e.target.checked); if (e.target.checked) setAudience("everyone"); }} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="cube" />
+          <span><b>NotesCube</b> <span className="block text-xs text-slate">Shows first under Live now on NotesCube and on your channel, and the replay is saved to your NotesCube studio. For Everyone lives.</span></span>
         </label>
         <label className={`mt-1.5 flex items-start gap-2.5 text-sm ${li?.stream ? "text-ink" : "text-slate"}`}>
           <input type="checkbox" checked={toLinkedIn} disabled={!li?.stream} onChange={(e) => setToLinkedIn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" data-dest="linkedin" />
@@ -107,7 +139,7 @@ export function GoLiveNow() {
       </div>
       {err && <p className="mt-2 text-sm text-crimson" role="alert">{err}</p>}
       <button type="button" disabled={busy || title.trim().length < 3} onClick={start} className="btn-primary mt-3 w-full disabled:opacity-50">{busy ? "Going live…" : "🔴 Go live"}</button>
-      <p className="mt-2 text-center text-xs text-slate">Team test: only the #NotesApp team can go live from a profile for now. Nothing is recorded unless you switch it on.</p>
+      <p className="mt-2 text-center text-xs text-slate">Lives follow the <Link href="/content-rules" className="underline">content rules</Link>. Anyone watching can report a live, and #NotesApp can end one that breaks them. Nothing is recorded unless you switch it on.</p>
     </section>
   );
 }
@@ -157,7 +189,7 @@ export function LiveLobby({ id }: { id: string }) {
     setD(x);
     // Back from joining or signing in while watching as a guest (docs/GUEST_LIVES.md): counted once for the host, then straight in.
     if (user && new URLSearchParams(window.location.search).get("from") === "guest") {
-      window.history.replaceState(null, "", `/live/${id}`);
+      window.history.replaceState(null, "", viaClockit(window.location.search) ? clockitLiveHref(id) : `/live/${id}`);
       void capi("/api/lives/watch", { action: "converted", id }).catch(() => {});
       if (x.canJoin && x.status === "live") setInRoom(true);
     }

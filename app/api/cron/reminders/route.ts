@@ -1,3 +1,4 @@
+import { sweepChallenge } from "@/lib/challenge-server";
 import { sweepPaidLives } from "@/lib/live-tickets-server";
 import { sweepPpm } from "@/lib/ppm-server";
 import { sweepTasks } from "@/lib/tasks-server";
@@ -12,11 +13,13 @@ import { autoReleasePayouts } from "@/lib/payouts";
 import { reconcilePaylonyPayouts } from "@/lib/paylony-payouts";
 import { sweepExpiredMoments, sweepMomentCopies, sweepStaleAudio } from "@/lib/moments-server";
 import { sweepProcessingVideos } from "@/lib/media-server";
+import { makeLiveHighlights } from "@/lib/live-highlights-server";
 import { mediaDeps } from "@/lib/media-api";
 import { runBackfill } from "@/lib/media-mark-backfill";
 import { sweepMessageUploads } from "@/lib/messages-server";
 import { sweepMessageRequests } from "@/lib/message-edits";
 import { deleteObject, privateFilesConfigured } from "@/lib/private-files";
+import { sweepDisappeared } from "@/lib/disappearing-server";
 import { sendReportsDigest, liftExpiredSuspensions } from "@/lib/reports-server";
 import { recheckQueued } from "@/lib/content-checks-server";
 import { publishScheduledNotes } from "@/lib/scheduled-posts-server";
@@ -46,10 +49,13 @@ import { monthlyBooksReports } from "@/lib/books-report-server";
 import { sweepHolds } from "@/lib/hotel-server";
 import { monthlyReferralReports } from "@/lib/referral-report-server";
 import { sweepRecordings, transcribeReplays } from "@/lib/live-recording-server";
+import { publishCubeReplays } from "@/lib/cube/replays-server";
+import { cubeDeps } from "@/lib/cube/api";
 import { runDue as nanaJobsDue } from "@/lib/nana-jobs-server";
 import { liveDeps as nanaJobsDeps } from "@/lib/nana-jobs-api";
 import { withReturn } from "@/lib/growth";
 import { calendarBells, weekAheadEmails } from "@/lib/my-calendar-server";
+import { sweepUpcoming } from "@/lib/cube/upcoming-server";
 import { plannerBells } from "@/lib/planner-server";
 import { complianceReminders } from "@/lib/org-hub-server";
 
@@ -137,7 +143,13 @@ async function run() {
   // Live recordings: past their keep days (Admin → Limits → Live recording) and not published, deleted; a recording the recorder never
   // finished is finished from what arrived; queued replay transcripts, a few at a time (lib/live-recording-server.ts).
   await job("recordings", async () => { const r = await sweepRecordings(db); return r.deleted + r.finished; });
+  // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): lives that ended counted, prizes moved on or expired, influencers recounted.
+  await job("challenge", () => sweepChallenge(db));
   await job("replayTranscripts", () => transcribeReplays(db));
+  // Public replays saved to NotesCube: published once Stream has them ready, content checks first (lib/cube/replays-server.ts).
+  await job("cubeReplays", () => publishCubeReplays(db, cubeDeps()));
+  // Lives that went out to ClockIt-Na: once their replay is public on NotesCube, a highlight clip posted to ClockIt-Na (lib/live-highlights-server.ts).
+  await job("liveHighlights", () => makeLiveHighlights(db));
   await job("sweepMessageUploads", () => (privateFilesConfigured() ? sweepMessageUploads(db, deleteObject) : Promise.resolve(0)));
   await job("liftExpiredSuspensions", () => liftExpiredSuspensions(db));
   await job("contentRechecks", () => recheckQueued(db)); // AI content checks: posts published while the checker couldn't answer
@@ -173,6 +185,8 @@ async function run() {
   await job("eventReminders", () => sendEventReminders(db));
   await job("eventAnnouncements", () => sendAnnouncements(db)); // a new public event, to the host's followers, in batches
   await job("meetingReminders", () => sendMeetingReminders(db)); // meetings: a day and an hour before, to everyone with a seat
+  // Disappearing messages: each message whose timer is up goes, with its files and kept copies (lib/disappearing-server.ts).
+  await job("disappearing", async () => (await sweepDisappeared(db, new Date(), privateFilesConfigured() ? deleteObject : undefined)).deleted);
   await job("scheduledCalls", () => sendScheduledCallReminders(db)); // calls scheduled in Messages: one reminder in the 15 minutes before (lib/scheduled-calls-server.ts)
   await job("inviteJobs", () => sendInviteJobs(db)); // event and meeting invitations still to send, in batches
   await job("interviewReminders", () => sendInterviewReminders(db)); // job interviews: a day and an hour before (lib/interviews-server.ts)
@@ -181,6 +195,9 @@ async function run() {
   // Paid lives (lib/live-tickets-server.ts): reminders to ticket holders a day and an hour before; a live the host never opened is
   // cancelled after Admin's no-show minutes and everyone refunded to NotesApp Credit.
   await job("paidLives", () => sweepPaidLives(db));
+  // NotesCube premieres and scheduled lives (lib/cube/upcoming-server.ts): about an hour before, to people who tapped Remind me, then as it
+  // starts, to them and (a public premiere) subscribers with the bell on.
+  await job("cubeUpcoming", () => sweepUpcoming(db));
   // Pay-per-minute sessions (lib/ppm-server.ts): a call whose phones went quiet, or whose held minutes ran out and weren't topped up,
   // is ended and charged on the server's meter; a session whose call never started is ended and the hold given back.
   await job("ppmSessions", () => sweepPpm(db));

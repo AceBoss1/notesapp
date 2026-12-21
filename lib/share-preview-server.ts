@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getAdminDb } from "./firebase-admin";
 import { resolveShareCard } from "./share-targets-server";
 import type { ShareKind } from "./share-targets";
+import { upcomingLabel } from "./cube/format";
 
 // Link previews for one thing (Adams, 15 Dec 2026: "When a drama series is shared or a cube video, the share image and description
 // should reflect the item shared not notesdrama or cube image and description… Same with ClockIt-Na"). WhatsApp, X, Facebook and
@@ -35,6 +36,8 @@ export async function sharePreview(kind: "drama" | "cube" | "media", id: string,
       } else if (kind === "cube") {
         const v = (await db.doc(`cubeVideos/${id}`).get()).data();
         description = words(v?.description) || `${card.title}${card.creatorName ? `, by ${card.creatorName}` : ""} on NotesCube.`;
+        // A premiere or scheduled live (lib/cube/upcoming-server.ts): when it starts comes first.
+        if (v?.startsAt && (v.kind === "live" ? !v.liveRoomId : Date.parse(String(v.startsAt)) > Date.now())) description = words(`${upcomingLabel({ kind: v.kind, startsAt: String(v.startsAt) }, "Africa/Lagos")}. ${description}`);
       } else {
         description = `${card.creatorUsername ? `@${card.creatorUsername}` : "A video"} on 👌 ClockIt-Na`;
       }

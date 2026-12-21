@@ -2,6 +2,21 @@ import { getAdminDb } from "./firebase-admin";
 import { ttlCache } from "./ttl-cache";
 import type { AdCreative } from "./ads";
 import { openHouseAds } from "./house-ads";
+import { getVideo, streamConfigured } from "./stream";
+import { AD_VIDEO_MAX_SEC } from "./cube/ads";
+
+// A video advert counts as ready once Stream says so (lib/video-ads.ts videoAdReady). The admin page asks when it opens; this asks too,
+// each time the adverts are loaded, for up to 10 still being prepared, so an advert added and left starts showing by itself.
+async function markReadyVideos(db: ReturnType<typeof getAdminDb>, ads: AdCreative[]) {
+  const waiting = ads.filter((a) => a.video && !((Number(a.videoSec) || 0) > 0)).slice(0, 10);
+  if (!waiting.length || !streamConfigured()) return;
+  await Promise.all(waiting.map(async (a) => {
+    const v = await getVideo(a.video!).catch(() => null);
+    if (!v?.readyToStream || !((v.duration ?? 0) > 0)) return;
+    a.videoSec = Math.round(Math.min(v.duration!, AD_VIDEO_MAX_SEC));
+    await db.doc(`adCreatives/${a.id}`).update({ videoSec: a.videoSec }).catch(() => {});
+  }));
+}
 
 // Impressions delivered so far per ad id (sums the daily adStats docs).
 export async function deliveredByAd(ids: string[]): Promise<Record<string, { impressions: number; clicks: number }>> {
@@ -30,6 +45,7 @@ const loadStoredAds = async () => {
   const db = getAdminDb();
   const snap = await db.collection("adCreatives").where("active", "==", true).get();
   const all = snap.docs.map((d) => ({ provider: "notesapp", ...d.data(), id: d.id }) as AdCreative & { campaignId?: string; impressionsBudget?: number });
+  await markReadyVideos(db, all).catch(() => {});
   const campaigns = all.filter((a) => a.campaignId);
   if (campaigns.length === 0) return all;
 

@@ -46,6 +46,29 @@ The hooks:
 - **One video:** headline tiles, the **retention** line (share still watching at each 5%, hover for the time, plus a note where half have left), each day, and sources.
 - Periods: 7, 28, 90 days or a year. Anything else falls back to 28.
 
+## Ad share (v0.273.0)
+
+Adams, 19 Dec 2026: Analytics in the NotesCube profile menu, ad-share earnings in analytics, per-video ads on the admin dashboard, labelled as
+estimates with when the real earnings come, and the same for ClockIt-Na, NotesDrama and journals.
+
+- **Counting, from 19 Dec 2026:** `adItemStats/{kind}_{id}` (server only): `kind` (post, cube, clockit, drama), `itemId`, `ownerUid`, all-time
+  `impressions`/`clicks`, and `days.<YYYYMMDD Lagos>`. `/api/ads/track` takes `item: { kind, id }` and counts it after its own once-per-visitor
+  check, only when the spot is the item's own (`cube` break on the video, `clockit` slide after the video before it, `post` at the end of the
+  journal). NotesDrama counts its finished unlock ads in `recordAd` (`countDramaAd`), beside `dramaAdViews`.
+- **Shares:** only the ones already decided (`lib/ad-earnings.ts creatorShare`): journals at the plan's share once ads are on, NotesDrama at
+  `DRAMA_AD_SHARE` (60%). NotesCube and ClockIt-Na have none, so they show "Not set yet" and never an amount.
+- **Setting the shares (v0.276.0):** Adams, 20 Dec 2026: "There's no place in admin dashboard to set ad shares for ClockIt-Na, drama and cube".
+  `serverConfig/adShares` (server only): `cube`, `clockit`, `drama` as fractions, empty = not set (NotesDrama then 60%). Finance sets all three on
+  Admin → Ad share (`save_shares`); each product's staff set their own on its Admin → Content page (`POST /api/admin/ad-items`). Compute
+  statements then makes `{month}_{uid}_cube` and `_clockit` statements (`computeItemAdShares`, from `adItemStats`) and NotesDrama's at the set share.
+- **Estimate:** ads × the revenue per ad of the latest month with ad-share statements (`latestRpm`, song royalties left out) × the share.
+  Real earnings are the monthly statements (`lib/ad-share.ts`), listed under the estimate with their status.
+- **Where:** `/api/ad-earnings?kind=&days=` (yours) feeds `components/analytics/AdEarningsPanel.tsx`: Channel analytics (and its Ads and Est.
+  ad share columns, and a video's tiles), NotesDrama's analytics overview, and Analytics → Ad share on the main site
+  (`/profile/analytics?tab=adshare&kind=clockit`, linked from ClockIt-Na's studio). `/api/admin/ad-items?kind=&days=` feeds
+  `components/admin/AdItems.tsx` on Admin → Content → Journals, NotesCube, ClockIt-Na and NotesDrama (their staff and Finance).
+- Tests: `npm run test:ads` (`tests/ads/ad-earnings.test.ts`), `npm run test:ad-earnings` (emulator), `test:drama-server`, `test:rules`.
+
 ## Tests
 
 `npm run test:cube-server` (section 10) covers the sources, the watch-time rules, every hook, the totals, the period, the video detail and that a creator sees only their own channel.

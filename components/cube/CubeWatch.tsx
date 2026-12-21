@@ -6,10 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
-import { compactCount, cubeHref, formatDate, formatSubscribers, formatViews, timeAgo } from "@/lib/cube/format";
+import { compactCount, cubeHref, formatDate, formatSubscribers, formatViews, timeAgo, upcomingLabel } from "@/lib/cube/format";
 import type { CubeMyState, CubeVideoView } from "@/lib/cube/types";
 import CubePlayer, { type PlayerControl } from "./CubePlayer";
 import CubeAiSummary from "./CubeAiSummary";
+import CubeTranslate, { CubeTranslatedLines } from "./CubeTranslate";
+import type { CubeTranslation } from "@/lib/cube/translate-server";
 import CubeAds from "./CubeAds";
 import CubeComments from "./CubeComments";
 import { CubeGiftButton, VideoGifts } from "./CubeGift";
@@ -19,10 +21,11 @@ import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui";
 import { SaveDialog } from "./CubePlaylists";
 import { useIncognito } from "./useIncognito";
+import { UpcomingStage, isWaiting } from "./CubeUpcoming";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
-// count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the comments, and Up next
-// beside the player on a computer or under it on a phone. One GET /api/cube/videos/[id] fills it; the member's own state (`me`) comes
+// count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the AI summary, the comments, and Up next
+// beside the player on a computer or under the comments on a phone (owner, 19 Dec 2026: summary below the views panel, comments above Up next). One GET /api/cube/videos/[id] fills it; the member's own state (`me`) comes
 // back when their token is sent, so the request waits for Firebase to answer first.
 // A view is reported once, when the video first plays (the server counts one per visitor per day). Signed-in members' place is saved
 // every ~15 s while it plays (POST progress), unless they paused their history: history is private by design and theirs to stop.
@@ -38,6 +41,11 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const [missing, setMissing] = useState(false);
   const viewed = useRef(false);
   const [control, setControl] = useState<PlayerControl | null>(null);
+  // Translate with Nana (components/cube/CubeTranslate.tsx): the words shown in the language chosen, and where the player was when
+  // a new caption track made it reload.
+  const [tr, setTr] = useState<CubeTranslation | null>(null);
+  const [trAt, setTrAt] = useState<number | null>(null);
+  useEffect(() => { setTr(null); setTrAt(null); }, [id]);
 
   const load = useCallback(async () => {
     setError(""); setData(null); setMissing(false);
@@ -52,6 +60,13 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
     }
   }, [id]);
   useEffect(() => { if (user !== undefined) load(); }, [user, load]);
+  // A premiere's or scheduled live's time came (components/cube/CubeUpcoming.tsx): read it again quietly, without the loading skeleton.
+  const refresh = useCallback(async () => {
+    try {
+      const d = await cubeApi<VideoResponse>(`/api/cube/videos/${encodeURIComponent(id)}`);
+      if (d?.video) setData({ ...d, upNext: Array.isArray(d.upNext) ? d.upNext : [] });
+    } catch { /* the next look tries again */ }
+  }, [id]);
 
   const reportView = useCallback(() => {
     if (viewed.current) return;
@@ -75,16 +90,25 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const me = data.me;
   const resumeAt = startAt || (me?.positionSec && video.durationSec && me.positionSec < video.durationSec - 10 ? me.positionSec : 0);
   const mine = !!user && user.uid === video.channelUid;
+  // A premiere waiting for its time, or a scheduled live (lib/cube/upcoming-server.ts): its cover and countdown stand in for the player.
+  // (A premiere's page has no player until the server says it's time, whatever this device's clock says.)
+  const scheduled = video.kind === "live" || (!!video.startsAt && !video.playback && (isWaiting(video) || video.status === "ready"));
 
   return (
     <div className="mx-auto grid max-w-[1720px] gap-6 sm:px-5 sm:pt-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0">
         <div className="sticky top-[59px] z-20 sm:static">
-          <CubePlayer video={video} startAt={resumeAt} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
-            overlay={<CubeAds video={video} control={control} mine={mine} />} />
+          {scheduled ? (
+            <UpcomingStage video={video} me={me} signedIn={!!user} mine={mine} onTime={refresh}
+              onReminder={(reminded, reminders) => setData((d) => d && { ...d, video: { ...d.video, reminders }, me: { ...(d.me ?? defaultMe()), reminded } })} />
+          ) : (
+            <CubePlayer video={video} startAt={trAt ?? resumeAt} captionLang={tr?.captions === "track" ? tr.lang : null} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
+              overlay={<CubeAds video={video} control={control} mine={mine} />} />
+          )}
         </div>
         <div className="px-3 sm:px-0">
-          <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]">{video.title}</h1>
+          <h1 className="mt-3 text-[18px] font-bold leading-snug text-white sm:text-[20px]" lang={tr ? tr.lang : undefined}>{tr?.title || video.title}</h1>
+          {!scheduled && <CubeTranslate video={video} signedIn={!!user} tr={tr} onDone={(t) => { if (control && (t?.captions === "track" || tr?.captions === "track")) setTrAt(Math.floor(control.time())); setTr(t); }} />}
           {video.visibility !== "public" && (
             <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-[#c9a3ad]"><CubeIcon name={video.visibility === "private" ? "lock" : "link"} size={14} /> {video.visibility === "private" ? "Private: only you can see this" : "Unlisted: anyone with the link can watch"}</p>
           )}
@@ -95,10 +119,11 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           </div>
           <VideoGifts video={video} />
           <GiftShowWatcher uid={video.channelUid} toName={video.channel.name} cubeVideoId={video.id} />
-          <CubeAiSummary video={video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />
-          <Description video={video} />
-          <div className="lg:hidden"><UpNext videos={upNext} /></div>
+          {tr && <CubeTranslatedLines tr={tr} control={control} />}
+          <Description video={tr ? { ...video, description: tr.description } : video} scheduled={scheduled} />
+          {!scheduled && <CubeAiSummary video={tr ? { ...video, ...(tr.summary ? { summary: tr.summary } : {}), ...(tr.chapters ? { chapters: tr.chapters } : {}) } : video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
           <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />
+          <div className="lg:hidden"><UpNext videos={upNext} /></div>
         </div>
       </div>
       <aside className="hidden min-w-0 lg:block" aria-label="Up next"><UpNext videos={upNext} /></aside>
@@ -233,9 +258,18 @@ function Actions({ video, me, signedIn, onLikes, onSaved, onGift }: {
   );
 }
 
-function Description({ video }: { video: CubeVideoView }) {
+function Description({ video, scheduled }: { video: CubeVideoView; scheduled?: boolean }) {
   const [open, setOpen] = useState(false);
   const when = video.publishedAt || video.createdAt;
+  if (scheduled) {
+    return (
+      <section aria-label="Description" className="mt-4 rounded-xl bg-[#1a1a1a] p-3 text-[14px] text-[#e5e5e5]">
+        <p className="font-semibold text-white">{upcomingLabel(video)}{(video.reminders ?? 0) > 0 ? ` · ${compactCount(video.reminders ?? 0)} waiting` : ""}</p>
+        <div className={`mt-1 whitespace-pre-wrap break-words leading-relaxed ${open ? "" : "line-clamp-3"}`}>{video.description || <span className="text-[#8f8f8f]">No description.</span>}</div>
+        {(video.description || "").length > 180 && <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="cube-focus mt-1 rounded font-semibold text-white">{open ? "Show less" : "…more"}</button>}
+      </section>
+    );
+  }
   const long = (video.description || "").length > 180 || (video.description || "").split("\n").length > 3 || video.tags.length > 0;
   return (
     <section aria-label="Description" className="mt-4 rounded-xl bg-[#1a1a1a] p-3 text-[14px] text-[#e5e5e5]">

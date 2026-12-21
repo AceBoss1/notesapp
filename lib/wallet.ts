@@ -4,7 +4,7 @@ import { setting } from "@/lib/config";
 //
 // - Credit can't be withdrawn or sent to another member. Sellers and publishers are still paid to their bank accounts.
 // - Bonus Credits come with larger top-ups, last BONUS_DAYS, are spent before credit (soonest-ending first), and only on
-//   BONUS_KINDS (boosts, verification badges, advert banners; calls once paid calls exist).
+//   BONUS_KINDS (boosts, verification badges, advert banners, and games: Notes Life's game money).
 // - Refunds of a wallet payment go back to the wallet, the bonus share as a fresh bonus lot.
 
 export const WALLET_LIVE = setting("NEXT_PUBLIC_WALLET_LIVE") !== "false";
@@ -31,7 +31,10 @@ export function bonusFor(topupKobo: number): number {
 export const WALLET_KINDS = ["boost", "ad", "badge", "gift", "store", "digital", "booking", "life_naira", "nana_credit", "certificate", "course", "logistics_addon", "inventory_addon", "giving", "live_ticket"] as const;
 export type WalletKind = (typeof WALLET_KINDS)[number];
 // Tickets to paid lives (v0.141.0) are paid from credit, never Bonus Credits, as event tickets never take bonus either.
-export const BONUS_KINDS: readonly string[] = ["boost", "ad", "badge"];
+// Games and calls (owner, 20 Dec 2026: "Allow calls to spend from credits for games and any paid calls that is totally notesapp fund"):
+// Notes Life's game money (life_naira) is all NotesApp's, so Bonus Credits may buy it. A paid call whose whole price goes to NotesApp may
+// take them too once one exists; pay-per-minute calls pay the creator, so they stay credit only (NEVER_BONUS_KINDS).
+export const BONUS_KINDS: readonly string[] = ["boost", "ad", "badge", "life_naira"];
 // Never paid with Bonus Credits, whatever BONUS_KINDS holds (owner, 4 Nov 2026): gifts are earnings for the receiver, so they come only
 // from a member's own credit or a card.
 // Pay-per-minute sessions (v0.142.0) are held from credit only, never Bonus Credits (docs/LIVE_ECONOMY.md 1b).

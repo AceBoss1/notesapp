@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
+import { readCaptionPrefs } from "@/lib/caption-prefs-client";
+import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
+import { streamPosterUrl } from "@/lib/screen-modes";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -41,6 +44,8 @@ export type PlayerControl = {
 
 type PlayerProps = {
   video: CubeVideoView;
+  // Translate with Nana (lib/cube/translate-server.ts): a caption track in that language was just made, so the player opens on it.
+  captionLang?: string | null;
   startAt?: number;
   onFirstPlay?: () => void;
   onProgress?: (positionSec: number) => void; // every ~15 s while playing, and on pause / end
@@ -104,11 +109,35 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, o
   );
 }
 
-function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay }: PlayerProps) {
+function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay, captionLang }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // Show captions (the member's caption settings, lib/caption-prefs.ts; Adams, 18 Dec 2026): once a member has chosen it, the video opens
+  // with its captions on. Stream's player takes that only as it loads, so it's read once, before the player is drawn; its look stays
+  // Stream's own (the CC menu in the player changes the rest).
+  const [prefTrack, setTrack] = useState<string | null | undefined>(undefined);
+  useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
+  const track = prefTrack === undefined ? undefined : captionLang || prefTrack;
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
+  const poster = video.thumbnail || video.playback?.poster;
+  // A poster that doesn't load is left out of the player's address: Stream's player shows "poster value should be a valid encoded URL"
+  // in place of the video then (Adams, 19 Dec 2026, older videos).
+  // It's checked before the player is drawn (at most 2.5 seconds), since changing the player's address later would reload it.
+  const [posterCheck, setPosterCheck] = useState<"checking" | "ok" | "bad">("checking");
+  useEffect(() => {
+    if (!poster || typeof Image === "undefined") { setPosterCheck("ok"); return; }
+    setPosterCheck("checking");
+    let live = true;
+    const img = new Image();
+    const done = (r: "ok" | "bad") => { if (live) { live = false; setPosterCheck(r); } };
+    img.onload = () => done("ok");
+    img.onerror = () => done("bad");
+    const t = setTimeout(() => done("ok"), 2500);
+    img.src = poster;
+    return () => { live = false; clearTimeout(t); };
+  }, [poster]);
+  const posterOk = posterCheck !== "bad";
 
   useEffect(() => {
     if (!iframe || !frame.current) return;
@@ -142,16 +171,15 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
-  }, [iframe]);
+  }, [iframe, track, posterCheck]); // track and the poster check: the player is only drawn once both are known
 
-  const poster = video.thumbnail || video.playback?.poster;
   if (!iframe) {
     const msg = video.status === "processing" || video.status === "uploading" ? "This video is still processing. It will play here as soon as it's ready."
       : video.status === "failed" ? "This video couldn't be processed." : video.status === "removed" ? "This video was removed." : "This video can't be played right now.";
     return (
       <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {poster ? <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" /> : <div className="cube-pattern absolute inset-0" />}
+        {poster && posterOk ? <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" /> : <div className="cube-pattern absolute inset-0" />}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#7A0328] text-white"><CubeIcon name={video.status === "processing" ? "clock" : "play"} size={26} /></span>
           <p className="max-w-sm text-sm text-white">{msg}</p>
@@ -161,19 +189,22 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   }
 
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
-  if (poster) q.set("poster", poster);
+  const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
+  if (posterUrl && posterOk) q.set("poster", posterUrl);
   if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
+  if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   return (
     <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
-      <iframe
+      {track !== undefined && posterCheck !== "checking" && <iframe
+        key={track ?? "none"}
         ref={frame}
         src={src}
         title={video.title}
         className="absolute inset-0 h-full w-full border-0"
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
-      />
+      />}
       {overlay}
     </div>
   );

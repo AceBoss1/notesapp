@@ -18,6 +18,7 @@ import type { AccountTier } from "./users";
 import { getBoostPackage } from "./boost-config";
 import { periodEndFrom, cancelBadgeIfCovered, findPaystackSubscription } from "./tier-billing";
 import { tierOf, tierRate, type SubTier } from "./fans";
+import { codesOf, findSubscriptionDocs, subEventOf, type PaystackSubEvent } from "./paystack-subscriptions";
 import { addFanPoints, getFanSettings } from "./fans-server";
 import { cubeShowVideoId, readCubeGift, writeCubeGift } from "./cube/gifts-server";
 import { cubeWatchHref } from "./cube/rules";
@@ -193,7 +194,7 @@ export type LedgerEntry = {
   reference: string; // ledger doc id (the payment reference, or `<ref>_<uid>` for a co-author's share)
   paymentReference?: string; // the Paystack payment this entry belongs to (set on split entries)
   sharePercent?: number; // this author's % of a co-authored post's gift
-  kind: "booking" | "subscription" | "gift" | "adshare" | "order" | "digital" | "certificate" | "course" | "shipping" | "affiliate" | "giving" | "ticket" | "debt" | "gift_payout" | "live_ticket" | "ppm" | "hotel" | "task" | "meeting";
+  kind: "booking" | "subscription" | "gift" | "adshare" | "order" | "digital" | "certificate" | "course" | "shipping" | "affiliate" | "giving" | "ticket" | "debt" | "gift_payout" | "live_ticket" | "ppm" | "hotel" | "task" | "meeting" | "challenge";
   // Gift withdrawals (lib/gift-earnings-server.ts): a "gift_payout" entry carries how many gifts it gathered and, from the
   // withdrawal line up, needsApproval (it waits for a person to release it); each gathered gift entry carries withdrawalId.
   withdrawalOf?: number;
@@ -321,6 +322,9 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
   if (payment.payWith === "global" && !paidWith) await confirmSale(db, payment);
   const tx = payment.payWith === "wallet" || payment.payWith === "cardtap" || payment.payWith === "global" || payment.payWith === "paylony" || paidWith ? null : await verifyTransaction(reference);
   if (tx && tx.status !== "success") throw new Error(`Payment not successful (${tx.status})`);
+  // Paystack's customer code, kept on a plan, badge or creator subscription so later renewals and cancellations find this record by
+  // it, not by the email (security audit NA-SEC-02; lib/paystack-subscriptions.ts).
+  const customerCode = typeof tx?.customer?.customer_code === "string" && tx.customer.customer_code ? { customerCode: tx.customer.customer_code } : {};
   if (tx && (pricePaidKobo(tx) !== payment.amountKobo || tx.currency !== "NGN")) {
     // Keep the evidence (a plan-based charge uses the PLAN's amount, so a stale
     // plan shows up here) and say exactly what differed.
@@ -577,6 +581,7 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         tier: tr.tier,
         interval: tr.interval,
         planCode: tr.planCode,
+        ...customerCode,
         status: "active",
         subscribedAt: now,
         currentPeriodEnd: periodEndFrom(Date.now(), tr.interval),
@@ -622,6 +627,7 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         uid: current.uid,
         email: current.email,
         planCode: current.badge.planCode,
+        ...customerCode,
         // Paid from the wallet: one month with no Paystack plan behind it, so it can't renew. It reads as "auto-renewal off" (the
         // badge card shows when it ends and offers no Cancel, which would look for a Paystack plan).
         status: current.payWith === "wallet" ? "cancelled" : "active",
@@ -663,6 +669,7 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         uid: current.uid,
         email: current.email,
         planCode: g.planCode,
+        ...customerCode,
         kind: g.kind,
         track: g.track,
         status: "active",
@@ -729,6 +736,7 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         subscriberEmail: current.email,
         username,
         planCode,
+        ...customerCode,
         tier: tierOf(current.subscription),
         status: "active",
         subscribedAt: subPrev?.subscribedAt ?? now,
@@ -793,65 +801,67 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
 
 // A recurring Paystack charge for an existing plan subscription —
 // these arrive only via webhook, with no record of ours behind them.
+// The record is found by Paystack's codes first, the email only for records from before we kept them (lib/paystack-subscriptions.ts).
+// Applied once: the ledger entry is created in the same transaction that extends the period, so two deliveries of the same charge
+// arriving together can't both add a month (security audit NA-SEC-01).
 export async function fulfillRenewal(data: {
   reference: string;
   amount: number;
-  customer?: { email?: string };
+  customer?: { email?: string; customer_code?: string };
   plan?: { plan_code?: string } | null;
 }): Promise<void> {
-  const planCode = data.plan?.plan_code;
-  const email = data.customer?.email;
-  if (!planCode || !email) return;
+  const ev: PaystackSubEvent = subEventOf(data);
+  if (!ev.planCode || (!ev.email && !ev.customerCode)) return;
   await ensurePricing();
   const db = getAdminDb();
-  if ((await db.doc(`ledger/${data.reference}`).get()).exists) return; // already processed
+  const ledgerRef = db.doc(`ledger/${data.reference}`);
+  if ((await ledgerRef.get()).exists) return; // already processed
 
   const tx = await verifyTransaction(data.reference);
   if (tx.status !== "success") return;
 
-  const subs = await db
-    .collection("subscriptions")
-    .where("planCode", "==", planCode)
-    .where("subscriberEmail", "==", email)
-    .limit(1)
-    .get();
-  if (subs.empty) return;
-  const subDoc = subs.docs[0];
-  const sub = subDoc.data();
-  const pub = await db.doc(`usernames/${sub.username}`).get();
+  const subs = await findSubscriptionDocs(db, "subscriptions", "subscriberEmail", ev);
+  if (!subs.length) return;
+  const subDoc = subs[0];
+  const first = subDoc.data();
+  const pub = await db.doc(`usernames/${first.username}`).get();
   const publisherUid = pub.data()?.uid as string | undefined;
   if (!publisherUid) return;
   const user = (await db.doc(`users/${publisherUid}`).get()).data();
+  const fanSettings = await getFanSettings(db);
+  const planCode = ev.planCode;
 
   const now = new Date();
-  const base = Math.max(now.getTime(), new Date(sub.currentPeriodEnd).getTime());
-  const payment: PaymentRecord = {
-    reference: data.reference,
-    kind: "subscription",
-    uid: sub.subscriberUid,
-    email,
-    amountKobo: pricePaidKobo(tx),
-    status: "paid",
-    publisherUid,
-    publisherUsername: sub.username,
-    // The tier's share of the rate (lib/fans.ts), as on the first payment.
-    commissionRate: tierRate(commissionRateFor((user?.accountTier as AccountTier) || "basic", user?.customRates), tierOf(sub), await getFanSettings(db)),
-    subscription: { username: sub.username, planCode, tier: tierOf(sub) },
-    createdAt: now.toISOString(),
-    paidAt: now.toISOString(),
-  };
-  const batch = db.batch();
-  batch.update(subDoc.ref, {
-    status: "active",
-    currentPeriodEnd: new Date(base + PERIOD_DAYS * 86_400_000).toISOString(),
+  const applied = await db.runTransaction(async (t) => {
+    if ((await t.get(ledgerRef)).exists) return null; // the other delivery got here first
+    const sub = (await t.get(subDoc.ref)).data();
+    if (!sub) return null;
+    const base = Math.max(now.getTime(), new Date(sub.currentPeriodEnd).getTime());
+    const payment: PaymentRecord = {
+      reference: data.reference,
+      kind: "subscription",
+      uid: sub.subscriberUid,
+      email: String(sub.subscriberEmail ?? ev.email ?? ""),
+      amountKobo: pricePaidKobo(tx),
+      status: "paid",
+      publisherUid,
+      publisherUsername: sub.username,
+      // The tier's share of the rate (lib/fans.ts), as on the first payment.
+      commissionRate: tierRate(commissionRateFor((user?.accountTier as AccountTier) || "basic", user?.customRates), tierOf(sub), fanSettings),
+      subscription: { username: sub.username, planCode, tier: tierOf(sub) },
+      createdAt: now.toISOString(),
+      paidAt: now.toISOString(),
+    };
+    t.update(subDoc.ref, {
+      status: "active",
+      currentPeriodEnd: new Date(base + PERIOD_DAYS * 86_400_000).toISOString(),
+      ...codesOf({ customerCode: ev.customerCode }),
+    });
+    t.set(db.doc(`payments/${data.reference}`), payment);
+    t.create(ledgerRef, ledgerFor(payment, pricePaidKobo(tx), new Date(now.getTime() + SUBSCRIPTION_HOLD_DAYS * 86_400_000), now.toISOString()));
+    return payment;
   });
-  batch.set(db.doc(`payments/${data.reference}`), payment);
-  batch.set(
-    db.doc(`ledger/${data.reference}`),
-    ledgerFor(payment, pricePaidKobo(tx), new Date(now.getTime() + SUBSCRIPTION_HOLD_DAYS * 86_400_000), now.toISOString())
-  );
-  await batch.commit();
-  await addFanPoints(db, publisherUid, sub.subscriberUid, { kobo: pricePaidKobo(tx) }).catch((e) => console.error("fan points failed", e));
+  if (applied) await addFanPoints(db, publisherUid, applied.uid, { kobo: pricePaidKobo(tx) }).catch((e) => console.error("fan points failed", e));
 }
 
 // After a payment: fan points for subscriptions and gifts (1 per ₦100 to the creator), and a tier change stops the old tier's
@@ -868,13 +878,12 @@ async function afterFanPayment(db: FirebaseFirestore.Firestore, p: PaymentRecord
   }
 }
 
-export async function markSubscriptionCancelled(planCode: string, email: string): Promise<void> {
-  const subs = await getAdminDb()
-    .collection("subscriptions")
-    .where("planCode", "==", planCode)
-    .where("subscriberEmail", "==", email)
-    .get();
-  await Promise.all(subs.docs.map((d) => d.ref.update({ status: "cancelled" })));
+// subscription.disable / subscription.not_renew from Paystack: the creator subscription it names (by Paystack's codes; see
+// lib/paystack-subscriptions.ts), never every record that happens to share the plan and the email.
+export async function markSubscriptionCancelled(ev: PaystackSubEvent): Promise<number> {
+  const subs = await findSubscriptionDocs(getAdminDb(), "subscriptions", "subscriberEmail", ev);
+  await Promise.all(subs.map((d) => d.ref.update({ status: "cancelled", ...codesOf(ev) })));
+  return subs.length;
 }
 
 // Tell the seller's webhook endpoints (Enterprise API accounts) about a settled sale. Never throws.

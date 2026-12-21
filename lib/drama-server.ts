@@ -1,3 +1,4 @@
+import { countDramaAd } from "./ad-earnings-server";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { setting } from "@/lib/config";
@@ -5,8 +6,10 @@ import { gemModel, realDeps, runAi, type NanaDeps, type SystemBlock } from "./na
 import { memberTier } from "./nana-meter";
 import {
   DRAMA_AD_SHARE, DRAMA_PAID_UNLOCKS_LIVE, DRAMA_REFERRER_SHARE, lagosDay, cleanPrices, cleanUnlocks, creatorCut, episodeAccess, partsOf, partPriceKobo, readTarget, recordAd, recordPaid,
-  referrerCut, unlockQuote, withinReferrerWindow, seasonLocked, seasonFullyOpen, SEASON_TASTER_EPISODES, type EpisodeAccess,
+  referrerCut, unlockQuote, withinReferrerWindow, seasonLocked, seasonFullyOpen, noUnlocks, SEASON_TASTER_EPISODES, type EpisodeAccess, type DramaUnlocks,
 } from "./drama-unlock";
+import { GUEST_UNLOCK_DAYS } from "./guest-viewers";
+import { firstViewToday } from "./view-once-server";
 import { earnInTx, spendInTx, walletDoc } from "./wallet-server";
 import { HOLD_DAYS, type Earning } from "./referrals";
 import {
@@ -162,8 +165,11 @@ export async function setSeason(db: Firestore, uid: string, id: string, rawOf: u
   await ref.set({ seasonOf: of, season: n, updatedAt: now.toISOString() }, { merge: true });
   return { ...s, seasonOf: of, season: n };
 }
-export async function countView(db: Firestore, id: string, now = new Date()): Promise<void> {
+// visitor (lib/guest-viewers-server.ts viewVisitor): counted once a day for them (Adams, 18 Dec 2026: signed-out visitors' views count,
+// so a reload or a second tab mustn't count again). Without it every call counts.
+export async function countView(db: Firestore, id: string, now = new Date(), visitor?: string): Promise<void> {
   if (!/^[\w-]{1,64}$/.test(id)) return;
+  if (visitor && !(await firstViewToday(db, "drama", id, visitor, now))) return;
   await db.collection(COL).doc(id).update({ views: FieldValue.increment(1) }).catch(() => undefined);
   await bumpStats(db, id, now, { opens: 1 }).catch(() => undefined);
 }
@@ -200,16 +206,17 @@ const progressRef = (db: Firestore, uid: string, id: string) => db.collection("d
 const intList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x >= 0) : []);
 const readProgress = (d: Record<string, unknown> | undefined): DramaProgress => ({ seen: intList(d?.seen), done: intList(d?.done), last: Number.isInteger(d?.last) ? Number(d!.last) : null });
 
-// An episode started (done false) or reached its end (done true). Only an open episode counts. A guest (uid null) adds to plays only.
+// An episode started (done false) or reached its end (done true). Only an open episode counts. A guest (uid null) adds to plays only;
+// `guest` is their unlock key (lib/guest-viewers-server.ts guestUnlockKeyOf), so episodes they opened with ads count too.
 // The creator watching their own series doesn't count.
-export async function recordProgress(db: Firestore, uid: string | null, id: string, ep: unknown, done: unknown, now = new Date()): Promise<DramaProgress | null> {
+export async function recordProgress(db: Firestore, uid: string | null, id: string, ep: unknown, done: unknown, now = new Date(), guest: string | null = null): Promise<DramaProgress | null> {
   const s = await getSeries(db, id, uid);
   const e = Number(ep);
   if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
   if (s.status !== "published" || s.ownerUid === uid) return uid ? readProgress((await progressRef(db, uid, id).get()).data()) : null;
   const finished = done === true;
   if (!uid) {
-    if (episodeAccess(s.episodes.length, e, null, now).state !== "open") throw new DramaError(403, "That episode is locked.");
+    if (episodeAccess(s.episodes.length, e, await unlocksOf(db, guest, id), now).state !== "open") throw new DramaError(403, "That episode is locked.");
     if (!finished) await bumpStats(db, id, now, { plays: 1 }, { [e]: { plays: 1 } });
     return null;
   }
@@ -776,18 +783,25 @@ export async function dramaHome(db: Firestore, now = new Date()): Promise<DramaH
 
 // ── Watching: what a viewer may see (lib/drama-unlock.ts) ──
 // Locked episodes go to the page with their title and hook only: no scenes, lines or video, so nothing locked reaches the browser.
-const unlockRef = (db: Firestore, uid: string, id: string) => db.collection("dramaUnlocks").doc(`${uid}_${id}`);
+// key: a member's uid, or a signed-out visitor's guest key ("guest-…", lib/guest-viewers.ts), so a visitor can unlock episodes with ads
+// too (Adams, 18 Dec 2026). Paying stays for members.
+const unlockRef = (db: Firestore, key: string, id: string) => db.collection("dramaUnlocks").doc(`${key}_${id}`);
+// A viewer's unlocks of one series. A visitor with no guest cookie yet has none (and may start on the ads, which gives them one).
+async function unlocksOf(db: Firestore, key: string | null | undefined, id: string): Promise<DramaUnlocks> {
+  return key ? cleanUnlocks((await unlockRef(db, key, id).get()).data()) : noUnlocks();
+}
 export type Watch = { series: DramaSeries; access: EpisodeAccess[]; parts: { episodes: number[]; ads: number; priceKobo: number }[]; paidLive: boolean; progress?: DramaProgress; inList?: boolean; seasons?: DramaSeason[];
   saves?: number; // viewers who have it on My list (the Details sheet)
   // listen: each episode's listen time in seconds, worked out here from the full script because a locked episode reaches the page empty.
   listen: number[] };
-export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date()): Promise<Watch> {
+// guest: a signed-out visitor's unlock key (lib/guest-viewers-server.ts guestUnlockKeyOf), or null when they have no guest cookie yet.
+export async function watchSeries(db: Firestore, id: string, uid: string | null | undefined, now = new Date(), guest: string | null = null): Promise<Watch> {
   const s = await getSeries(db, id, uid);
   const creator = !!uid && uid === s.ownerUid;
-  const u = uid && !creator ? cleanUnlocks((await unlockRef(db, uid, id).get()).data()) : null;
+  const u = creator ? null : await unlocksOf(db, uid || guest, id);
   const n = s.episodes.length;
   const seasons = await seasonsOf(db, s, uid);
-  const gate = creator ? null : await seasonGate(db, s, seasons, uid, now);
+  const gate = creator ? null : await seasonGate(db, s, seasons, uid, now, guest);
   const access = s.episodes.map((_, i) => seasonLocked(episodeAccess(n, i, u, now, creator), i, gate));
   const prices = s.prices ?? cleanPrices(null);
   const parts = partsOf(n).map((episodes, p) => ({ episodes, ads: p === 0 ? 0 : (p * (p + 1)) / 2, priceKobo: p === 0 ? 0 : partPriceKobo(prices, episodes.length) }));
@@ -801,42 +815,49 @@ export async function watchSeries(db: Firestore, id: string, uid: string | null 
 }
 // A later season's first locked-by-season episode: the earliest season before it that this viewer hasn't fully unlocked (lib/drama-unlock.ts
 // seasonLocked). Seasons the viewer can't see (drafts) don't count. null: nothing to finish first.
-export async function seasonGate(db: Firestore, s: DramaSeries, seasons: DramaSeason[], uid: string | null | undefined, now = new Date()): Promise<{ season: number; id: string } | null> {
+export async function seasonGate(db: Firestore, s: DramaSeries, seasons: DramaSeason[], uid: string | null | undefined, now = new Date(), guest: string | null = null): Promise<{ season: number; id: string } | null> {
   if (!s.seasonOf || (uid && uid === s.ownerUid)) return null;
   const no = s.season ?? 1;
   const before = seasons.filter((x) => x.season < no && x.status === "published").sort((a, b) => a.season - b.season);
   if (!before.length) return null;
-  const docs = uid ? await db.getAll(...before.map((x) => unlockRef(db, uid, x.id))) : [];
+  const key = uid || guest;
+  const docs = key ? await db.getAll(...before.map((x) => unlockRef(db, key, x.id))) : [];
   for (const [i, x] of before.entries()) {
-    if (!seasonFullyOpen(x.episodes, uid ? cleanUnlocks(docs[i].data()) : null, now)) return { season: x.season, id: x.id };
+    if (!seasonFullyOpen(x.episodes, key ? cleanUnlocks(docs[i].data()) : noUnlocks(), now)) return { season: x.season, id: x.id };
   }
   return null;
 }
-async function refuseBySeason(db: Firestore, s: DramaSeries, uid: string, ep: number | null, now: Date) {
+async function refuseBySeason(db: Firestore, s: DramaSeries, uid: string | null, ep: number | null, now: Date, guest: string | null = null) {
   if (ep !== null && ep < SEASON_TASTER_EPISODES) return;
-  const gate = await seasonGate(db, s, await seasonsOf(db, s, uid), uid, now);
+  const gate = await seasonGate(db, s, await seasonsOf(db, s, uid), uid, now, guest);
   if (gate) throw new DramaError(409, `Unlock every episode of Season ${gate.season} first, then this season opens.`);
 }
-// One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first).
-export async function watchedAd(db: Firestore, uid: string, id: string, ep: unknown, now = new Date()): Promise<Watch> {
-  const s = await getSeries(db, id, uid);
+// One ad watched for an episode (the page shows it for DRAMA_AD_SECONDS first). A member (uid), or a signed-out visitor (uid null) by their
+// guest key: their unlocks are kept on their device's guest cookie, for GUEST_UNLOCK_DAYS after their last unlock ad.
+export async function watchedAd(db: Firestore, uid: string | null, id: string, ep: unknown, now = new Date(), guest: string | null = null): Promise<Watch> {
+  const key = uid || guest;
+  if (!key) throw new DramaError(400, "Open the episode again to watch its ads.");
+  const s = await getSeries(db, id, uid); // a draft is its creator's only
   const e = Number(ep);
   if (!Number.isInteger(e) || !s.episodes[e]) throw new DramaError(404, "That episode wasn't found.");
-  if (s.ownerUid === uid) return watchSeries(db, id, uid, now);
-  await refuseBySeason(db, s, uid, e, now);
-  const ref = unlockRef(db, uid, id);
+  if (uid && s.ownerUid === uid) return watchSeries(db, id, uid, now);
+  await refuseBySeason(db, s, uid, e, now, uid ? null : guest);
+  const ref = unlockRef(db, key, id);
   await db.runTransaction(async (t) => {
     const u = cleanUnlocks((await t.get(ref)).data());
     const r = recordAd(s.episodes.length, e, u, now);
     if ("error" in r) throw new DramaError(409, r.error);
-    t.set(ref, { ...r.unlocks, uid, seriesId: id, updatedAt: now.toISOString() });
+    t.set(ref, uid
+      ? { ...r.unlocks, uid, seriesId: id, updatedAt: now.toISOString() }
+      : { ...r.unlocks, guest: true, seriesId: id, updatedAt: now.toISOString(), expireAt: new Date(now.getTime() + GUEST_UNLOCK_DAYS * 86_400_000) });
     // The creator's ad views for the month's ad share (DRAMA_AD_SHARE): one per finished unlock ad, by Lagos day.
     if (r.unlocks === u) return; // the episode was already open: nothing watched to count
     const day = lagosDay(now);
     t.set(db.doc(`dramaAdViews/${day}_${s.ownerUid}`), { ownerUid: s.ownerUid, day, month: day.slice(0, 7), views: FieldValue.increment(1), bySeries: { [id]: FieldValue.increment(1) } }, { merge: true });
+    countDramaAd(t, db, id, s.ownerUid, day); // the series' own count, for the creator's Ad share and Admin → Content → NotesDrama
     t.set(statsRef(db, id), statsPatch(now, { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) }, { [e]: { adViews: 1, ...(r.open ? { adUnlocks: 1 } : {}) } }), { merge: true });
   });
-  return watchSeries(db, id, uid, now);
+  return watchSeries(db, id, uid, now, uid ? null : guest);
 }
 // Paying to unlock an episode or a part, from NotesApp Credit and Bonus Credits (lib/drama-unlock.ts): in one transaction the viewer
 // pays, the episodes open, the creator's share lands in their wallet, whoever invited the creator gets their referral earning, and
@@ -912,7 +933,8 @@ export function dramaAdInviterEarning(s: { id: string; uid: string; username: st
   };
 }
 
-export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string): Promise<{ statements: number; views: number }> {
+// `rate`: the share set on Admin → Ad share (lib/ad-earnings-server.ts getAdShareSettings), DRAMA_AD_SHARE unless changed; 0 makes none.
+export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo: number, nowIso: string, rate: number = DRAMA_AD_SHARE): Promise<{ statements: number; views: number }> {
   const rows = (await db.collection("dramaAdViews").where("month", "==", month).get()).docs.map((d) => d.data());
   const byOwner = new Map<string, { views: number; days: Set<string> }>();
   for (const r of rows) {
@@ -920,7 +942,7 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     t.views += Number(r.views ?? 0) || 0; t.days.add(String(r.day)); byOwner.set(String(r.ownerUid), t);
   }
   const views = [...byOwner.values()].reduce((n, t) => n + t.views, 0);
-  if (!(rpmKobo > 0) || !(views > 0)) return { statements: 0, views };
+  if (!(rpmKobo > 0) || !(views > 0) || !(rate > 0)) return { statements: 0, views };
   let statements = 0;
   for (const [uid, t] of byOwner) {
     const u = (await db.doc(`users/${uid}`).get()).data();
@@ -930,13 +952,13 @@ export async function computeDramaAdShares(db: Firestore, month: string, rpmKobo
     const existing = (await ref.get()).data();
     if (existing && existing.status !== "pending_review") continue;
     const grossKobo = Math.floor(t.views * rpmKobo);
-    const shareKobo = Math.floor(grossKobo * DRAMA_AD_SHARE);
+    const shareKobo = Math.floor(grossKobo * rate);
     // The inviter's 10% of the creator's share (owner, 2 Dec 2026), from NotesApp's 40%: the creator still gets all of shareKobo.
     const inviter = await dramaInviter(db, uid, null, new Date(nowIso));
     const inviterKobo = inviter ? referrerCut(shareKobo) : 0;
     await ref.set({
       id, uid, username: String(u.username ?? ""), month, kind: "drama",
-      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate: DRAMA_AD_SHARE, shareKobo,
+      impressions: t.views, clicks: 0, rpmKobo, grossKobo, rate, shareKobo,
       ...(inviter && inviterKobo > 0 ? { inviterUid: inviter.uid, inviterKobo } : {}),
       flags: t.days.size === 1 && t.views >= 500 ? ["one-day spike in unlock ads"] : [],
       status: "pending_review", createdAt: existing?.createdAt ?? nowIso,

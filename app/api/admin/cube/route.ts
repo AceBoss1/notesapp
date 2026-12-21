@@ -5,6 +5,9 @@ import { createAdUpload, deleteVideo, getVideo, streamConfigured } from "@/lib/s
 import { aiCounts, backfillAi, cubeAiDeps } from "@/lib/cube/ai-server";
 import { cleanVideoAd, getCubeAdSettings, saveCubeAdSettings } from "@/lib/cube/ads-server";
 import { AD_VIDEO_MAX_SEC } from "@/lib/cube/ads";
+import { VIDEO_AD_SPOTS, isVideoAdSpot, videoAdState } from "@/lib/video-ads";
+import { loadActiveAds } from "@/lib/ads-server";
+import { adConfig } from "@/lib/ad-config-server";
 import { CubeError } from "@/lib/cube/rules";
 import type { AdCreative } from "@/lib/ads";
 import type { Firestore } from "firebase-admin/firestore";
@@ -36,9 +39,16 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Each video advert with what the page says about it (lib/video-ads.ts videoAdState): showing, or why not. The advert list every spot
+// reads is loaded fresh here, so the answer is what viewers get now.
 async function videoAds(db: Firestore) {
-  const snap = await db.collection("adCreatives").where("placements", "array-contains", "cube").limit(100).get();
+  const snap = await db.collection("adCreatives").where("placements", "array-contains-any", [...VIDEO_AD_SPOTS]).limit(100).get();
+  loadActiveAds.invalidate();
+  const [active, cfg] = await Promise.all([loadActiveAds().catch(() => null), adConfig().catch(() => null)]);
+  const loaded = new Set((active ?? []).map((a) => a.id));
+  const now = Date.now();
   return snap.docs.map((d) => ({ ...(d.data() as AdCreative), id: d.id })).filter((a) => !!a.video)
+    .map((a) => ({ ...a, state: active ? videoAdState(a, { now, spotsOff: cfg?.spotsOff ?? [], loaded: loaded.has(a.id) }) : null }))
     .sort((a, b) => String((b as { createdAt?: string }).createdAt ?? "").localeCompare(String((a as { createdAt?: string }).createdAt ?? "")));
 }
 
@@ -76,7 +86,7 @@ export async function POST(req: NextRequest) {
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new CubeError(404, "That advert wasn't found.");
       const ref = db.doc(`adCreatives/${id}`);
       const ad = (await ref.get()).data() as AdCreative | undefined;
-      if (!ad?.video || !ad.placements?.includes("cube")) throw new CubeError(404, "That advert wasn't found.");
+      if (!ad?.video || !ad.placements?.some(isVideoAdSpot)) throw new CubeError(404, "That advert wasn't found.");
       if (action === "ad-delete") {
         await deleteVideo(ad.video).catch(() => undefined);
         await ref.delete();
