@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.286.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "A Book a call link shared in a chat or a comment shows a card with the photo, the call and Book a call, instead of a bare link." },
+      { kind: "changed", text: "Comments on journals and Media show the card of a #NotesApp link (a profile, journal, item, course, replay or Book a call link), as chats do, for visitors too." },
+    ],
+  },
+  {
     version: "v0.283.0",
     bump: "minor",
     date: "2026-12-21",
