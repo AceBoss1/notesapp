@@ -11,15 +11,6 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.285.0",
-    bump: "minor",
-    date: "2026-12-21",
-    changes: [
-      { kind: "added", text: "Photo ClockIts: post one photo or up to 10 with a NotesApp sound. Pick a transition (Fade, Slide, Zoom, Flip or To the beat) and how long each photo shows; each one zooms in slowly. It's made into a video with the song in it." },
-      { kind: "added", text: "A photo ClockIt shows a bar per photo at the top while it plays." },
-    ],
-  },
-  {
     version: "v0.284.0",
     bump: "minor",
     date: "2026-12-21",
@@ -27,6 +18,24 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Stitch on ClockIt-Na: pick up to 5 seconds of someone's video and yours plays straight after it, in one video. Choose where their part starts and how long it is, and preview it before you record or upload." },
       { kind: "added", text: "Swap on every remix: you on the left or on top, you in the corner with theirs filling the screen, or yours first and their part after in a Stitch." },
       { kind: "changed", text: "Side by side is now called Duet. A posted duet says Duet with @them and a Stitch says Stitched from @them, each linking to the original." },
+    ],
+  },
+  {
+    version: "v0.283.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Every ClockIt-Na video shows when it was posted beside the creator's name: 3h ago or 2d ago in its first week, then the day (21 Dec)." },
+      { kind: "added", text: "ClockIt-Na's Share has Download video: the video saves with the creator's @username and the NotesApp mark on it, when the creator allows downloads. On your own video it turns downloads on." },
+    ],
+  },
+  {
+    version: "v0.282.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "When someone mentions you in a moment, the bell now opens that moment, not their moments from the start." },
+      { kind: "fixed", text: "Your Book a call link's share card gets a fresh address, so LinkedIn fetches it again with your photo instead of the initials it kept from before." },
     ],
   },
   {

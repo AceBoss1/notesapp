@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, stitchPart, STITCH_MAX_SECONDS, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, stitchPart, STITCH_MAX_SECONDS, clockitWhen, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -205,6 +205,18 @@ assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), 
   assert.deepEqual(stitchPart(0, 5, 3), { from: 0, to: 3 }, "a 3-second original: all of it");
   assert.deepEqual(stitchPart(-2, 0.2, 24), { from: 0, to: 1 }, "at least a second, from the start");
   assert.equal(remixLimit(60, "stitch", 10), 60, "a Stitch keeps the plan's limit");
+}
+
+{
+  // The date beside the creator's name
+  const now = new Date("2026-12-21T12:00:00Z");
+  assert.equal(clockitWhen("2026-12-21T11:59:30Z", now), "just now");
+  assert.equal(clockitWhen("2026-12-21T11:15:00Z", now), "45m ago");
+  assert.equal(clockitWhen("2026-12-21T09:00:00Z", now), "3h ago");
+  assert.equal(clockitWhen("2026-12-19T12:00:00Z", now), "2d ago");
+  assert.equal(clockitWhen("2026-11-03T12:00:00Z", now), "3 Nov", "this year: no year");
+  assert.equal(clockitWhen("2025-12-21T12:00:00Z", now), "21 Dec 2025");
+  assert.equal(clockitWhen(undefined, now), "");
 }
 
 console.log("ALL OK");

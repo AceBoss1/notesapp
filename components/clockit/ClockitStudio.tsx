@@ -58,8 +58,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, 
   const mine = (r: Rect, round?: number) => drawPicture(ctx, src, r, { cover: o.cover, mirror: o.mirror, filter: lookFilter(o.look), round });
   const theirs = (r: Rect, round?: number) => drawPicture(ctx, layout!.original, r, { cover: true, mirror: false, filter: "none", round });
   // A Stitch: their part fills the frame while it plays, yours the rest of the time.
-  if (reel) drawReel(ctx, reel, lookFilter(o.look), W, H);
-  else if (layout?.kind === "stitch" && layout.intro?.current && layout.original) theirs(rects.you);
+  if (layout?.kind === "stitch" && layout.intro?.current && layout.original) theirs(rects.you);
   else if (!rects.original || !layout?.original) mine(rects.you);
   else if (layout.kind === "pip") {
     // The one in the corner box goes on top, with a shadow and a white edge (theirs, or yours when swapped).
@@ -906,6 +905,21 @@ export default function ClockitStudio() {
         <div className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/75 p-4 text-center text-sm" role="status">
           <p className="font-ui font-bold">{source === "photos" ? "Making your photo ClockIt…" : "Adding your look and words…"} {Math.round(renderAt * 100)}%</p>
           <p className="mt-1 text-xs text-white/65">{source === "photos" ? "It plays through once as it's made, so keep this screen open." : "This plays your video through once, so keep this screen open."}</p>
+        </div>
+      )}
+
+      {/* Stitch (approved mockup 12): which part of theirs, up to 5 seconds, and a preview of it. */}
+      {kind === "stitch" && showsOriginal && !haveClips && !recording && !rendering && !sheet && !chooser && (
+        <div className="absolute inset-x-0 bottom-36 mx-3 rounded-3xl bg-black/75 p-3.5 backdrop-blur" data-stitch-part>
+          <p className="text-center font-ui text-[12.5px] font-bold">Their part: {mmss(part.from)} to {mmss(part.to)} · {partSec}s {swap ? "after yours" : "before yours"}</p>
+          <label className="mt-2 flex items-center gap-2 text-xs text-white/75">Starts
+            <input type="range" min={0} max={Math.max(0, Math.floor((original.current?.durationSec || remix?.durationSec || 0) - 1))} step={0.5} value={part.from}
+              onChange={(e) => setStitchFrom(Number(e.target.value))} className="flex-1 accent-[#e5122f]" aria-label="Where their part starts" />
+          </label>
+          <label className="mt-1 flex items-center gap-2 text-xs text-white/75">Length
+            <input type="range" min={1} max={STITCH_MAX_SECONDS} step={0.5} value={partSec} onChange={(e) => setStitchLen(Number(e.target.value))} className="flex-1 accent-[#e5122f]" aria-label="How long their part is" />
+          </label>
+          <button type="button" onClick={() => (intro ? origRewind() : playPart())} className="mx-auto mt-2 block rounded-full bg-white/15 px-4 py-1.5 font-ui text-xs font-bold">{intro ? "■ Stop" : "▶ Preview their part"}</button>
         </div>
       )}
 
