@@ -24,6 +24,24 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.283.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Every ClockIt-Na video shows when it was posted beside the creator's name: 3h ago or 2d ago in its first week, then the day (21 Dec)." },
+      { kind: "added", text: "ClockIt-Na's Share has Download video: the video saves with the creator's @username and the NotesApp mark on it, when the creator allows downloads. On your own video it turns downloads on." },
+    ],
+  },
+  {
+    version: "v0.282.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "When someone mentions you in a moment, the bell now opens that moment, not their moments from the start." },
+      { kind: "fixed", text: "Your Book a call link's share card gets a fresh address, so LinkedIn fetches it again with your photo instead of the initials it kept from before." },
+    ],
+  },
+  {
     version: "v0.282.0",
     bump: "minor",
     date: "2026-12-21",

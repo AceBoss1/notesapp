@@ -32,8 +32,11 @@ const ago = (iso: string) => { const min = Math.max(0, Math.round((Date.now() - 
 
 // On a wide screen the viewer also shows who else has moments up (to jump between people), who this is, quick reactions and details about the
 // moment; on a phone it is just the player. `groups` is everyone with moments up, in the order of the Moments row.
-export default function MomentViewer({ moments, onClose, onChanged, groups, onSelectGroup }: { moments: MomentView[]; onClose: () => void; onChanged?: () => void; groups?: MomentGroup[]; onSelectGroup?: (g: MomentGroup) => void }) {
-  const [i, setI] = useState(0);
+export default function MomentViewer({ moments, onClose, onChanged, groups, onSelectGroup, startId }: { moments: MomentView[]; onClose: () => void; onChanged?: () => void; groups?: MomentGroup[]; onSelectGroup?: (g: MomentGroup) => void;
+  // Open on this moment (a mention's bell, owner 21 Dec 2026: "clicking the notification should take the mentioned person to that
+  // particular moment"); from the first one when it's gone or not given.
+  startId?: string }) {
+  const [i, setI] = useState(() => Math.max(0, startId ? moments.findIndex((m) => m.id === startId) : 0));
   const [items, setItems] = useState(moments);
   const [reply, setReply] = useState("");
   const [note, setNote] = useState<string | null>(null);

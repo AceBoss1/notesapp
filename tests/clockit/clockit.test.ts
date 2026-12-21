@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, clockitWhen, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -187,6 +187,18 @@ assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), 
   // The middle of a picture, cut to the box's shape.
   assert.deepEqual(coverCrop(720, 1280, 360, 1280), { x: 180, y: 0, w: 360, h: 1280 }, "a tall video in a half: its middle strip");
   assert.deepEqual(coverCrop(1280, 720, 720, 640), { x: 235, y: 0, w: 810, h: 720 }, "a wide camera in the bottom half");
+}
+
+{
+  // The date beside the creator's name
+  const now = new Date("2026-12-21T12:00:00Z");
+  assert.equal(clockitWhen("2026-12-21T11:59:30Z", now), "just now");
+  assert.equal(clockitWhen("2026-12-21T11:15:00Z", now), "45m ago");
+  assert.equal(clockitWhen("2026-12-21T09:00:00Z", now), "3h ago");
+  assert.equal(clockitWhen("2026-12-19T12:00:00Z", now), "2d ago");
+  assert.equal(clockitWhen("2026-11-03T12:00:00Z", now), "3 Nov", "this year: no year");
+  assert.equal(clockitWhen("2025-12-21T12:00:00Z", now), "21 Dec 2025");
+  assert.equal(clockitWhen(undefined, now), "");
 }
 
 console.log("ALL OK");
