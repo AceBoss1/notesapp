@@ -62,7 +62,7 @@ export default function SongPicker({ value, onChange, dark }: { value: string; o
       </div>
       {picked?.original && (
         <p className={`rounded-2xl px-3 py-2 text-xs ${dark ? "bg-white/10 text-white/75" : "bg-field text-slate"}`} data-original-notice>
-          ©️ <b className={dark ? "text-white" : "text-ink"}>{picked.title} by {picked.artist}</b> is an Original sound from ClockIt-Na. {ORIGINAL_USE_NOTICE}{" "}
+          ©️ <b className={dark ? "text-white" : "text-ink"}>{picked.artist}&apos;s Original sound</b>, from ClockIt-Na. {ORIGINAL_USE_NOTICE}{" "}
           <Link href={claimPath(picked.id)} className={`font-semibold underline ${dark ? "text-white" : "text-crimson"}`}>Is this your audio?</Link>
         </p>
       )}
