@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.278.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "NotesCube's player has its own look: while a video plays you see only the picture and its subtitles. Tap to bring up the channel and title, CC, sound, a NotesCube play button between back and on 10 seconds, the gold timeline with the time, share, speed and full screen. They hide again on their own while it plays; double-tap the left or right side to skip 10 seconds." },
+    ],
+  },
+  {
     version: "v0.277.0",
     bump: "minor",
     date: "2026-12-20",

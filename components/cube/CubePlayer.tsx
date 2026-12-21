@@ -111,12 +111,22 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, o
 
 function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay, captionLang }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Show captions (the member's caption settings, lib/caption-prefs.ts; Adams, 18 Dec 2026): once a member has chosen it, the video opens
   // with its captions on. Stream's player takes that only as it loads, so it's read once, before the player is drawn; its look stays
   // Stream's own (the CC menu in the player changes the rest).
   const [prefTrack, setTrack] = useState<string | null | undefined>(undefined);
   useEffect(() => { const p = readCaptionPrefs(); setTrack(p.chosen && p.show ? CUBE_CAPTION_LANG : null); }, []);
-  const track = prefTrack === undefined ? undefined : captionLang || prefTrack;
+  // CC in our own controls: null = off; undefined = not read yet. Turning it on or off reloads Stream's player at the same place.
+  const [ccPick, setCcPick] = useState<string | null | undefined>(undefined);
+  const track = prefTrack === undefined ? undefined : ccPick !== undefined ? ccPick : captionLang || prefTrack;
+  // Our own controls need Stream's SDK; without it (blocked) the player keeps Stream's own controls so the video still works.
+  const [sdkState, setSdkState] = useState<"loading" | "ok" | "none">("loading");
+  useEffect(() => { let live = true; loadSdk().then(() => live && setSdkState("ok"), () => live && setSdkState("none")); return () => { live = false; }; }, []);
+  const ctl = useRef<PlayerControl & { raw: StreamPlayer } | null>(null);
+  const [st, setSt] = useState({ playing: false, t: 0, d: video.durationSec ?? 0, muted: false, rate: 1 });
+  const resumeAt = useRef(startAt);
+  useEffect(() => { resumeAt.current = startAt; }, [startAt]); // a jump from the page (Translate with Nana) starts there
   const cbs = useRef({ onFirstPlay, onProgress, onNoSdk, onControl });
   cbs.current = { onFirstPlay, onProgress, onNoSdk, onControl };
   const iframe = video.playback?.iframe;
@@ -158,20 +168,25 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
       player.addEventListener("pause", onStop);
       player.addEventListener("ended", onStop);
       const p = player;
-      cbs.current.onControl?.({
+      const sync = () => { resumeAt.current = Number(p.currentTime) || resumeAt.current; setSt((x) => ({ ...x, playing: !p.paused, t: Number(p.currentTime) || 0, d: Number(p.duration) || x.d, muted: !!p.muted })); };
+      for (const ev of ["play", "pause", "ended", "timeupdate", "loadedmetadata", "volumechange", "seeked"]) p.addEventListener(ev, sync);
+      const c: PlayerControl = {
         time: () => Number(p.currentTime) || 0, paused: () => !!p.paused,
         seek: (t) => { p.currentTime = Math.max(0, t); void Promise.resolve(p.play()).catch(() => undefined); },
         play: () => { void Promise.resolve(p.play()).catch(() => undefined); }, pause: () => p.pause(),
         on: (ev, fn) => { p.addEventListener(ev, fn); return () => p.removeEventListener(ev, fn); },
-      });
+      };
+      ctl.current = { ...c, raw: p };
+      cbs.current.onControl?.(c);
     }).catch(() => { if (live) cbs.current.onNoSdk?.(); });
     return () => {
       live = false;
       cbs.current.onControl?.(null);
+      ctl.current = null;
       if (timer) clearInterval(timer);
       if (player) { player.removeEventListener("play", onPlay); player.removeEventListener("pause", onStop); player.removeEventListener("ended", onStop); }
     };
-  }, [iframe, track, posterCheck]); // track and the poster check: the player is only drawn once both are known
+  }, [iframe, track, posterCheck, sdkState]); // track and the poster check: the player is only drawn once both are known
 
   if (!iframe) {
     const msg = video.status === "processing" || video.status === "uploading" ? "This video is still processing. It will play here as soon as it's ready."
@@ -191,12 +206,14 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
   if (posterUrl && posterOk) q.set("poster", posterUrl);
-  if (startAt > 3) q.set("startTime", `${Math.floor(startAt)}s`);
+  if (resumeAt.current > 3) q.set("startTime", `${Math.floor(resumeAt.current)}s`);
+  if (sdkState === "ok") q.set("controls", "false");
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
+  const ccLang = captionLang || CUBE_CAPTION_LANG;
   return (
-    <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl">
-      {track !== undefined && posterCheck !== "checking" && <iframe
+    <div ref={box} className="cube-player relative aspect-video w-full overflow-hidden bg-black sm:rounded-2xl [&:fullscreen]:rounded-none">
+      {track !== undefined && posterCheck !== "checking" && sdkState !== "loading" && <iframe
         key={track ?? "none"}
         ref={frame}
         src={src}
@@ -205,7 +222,123 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />}
+      {sdkState === "ok" && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }} />}
       {overlay}
+    </div>
+  );
+}
+
+// ── Our own controls over the video (owner, 21 Dec 2026: "clear when playing without anything only subtitle ... when screen is tapped it
+// shows the other things ... must not follow YouTube pattern or layout, just do something better ... in our unique layout") ──
+// Playing: only the picture and its subtitles. A tap shows the controls for 3.5 seconds (they stay while paused); a second tap hides
+// them. Double-tap the left or right third to go back or on 10 seconds. The layout is NotesCube's: the channel and title in a top strip
+// with a gold and maroon hairline, the NotesCube square as the play button between two 10-second rings, and a frosted bar at the bottom
+// with the gold timeline, the time and the buttons. Keyboard: Space or K, ←/→ (10 s), M, C, F.
+type St = { playing: boolean; t: number; d: number; muted: boolean; rate: number };
+const RATES = [0.75, 1, 1.25, 1.5, 2];
+const clock = (s: number) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+
+function TapControls({ video, st, ctl, box, cc, onCc }: { video: CubeVideoView; st: St; ctl: React.MutableRefObject<(PlayerControl & { raw: StreamPlayer }) | null>; box: React.RefObject<HTMLDivElement>; cc: boolean; onCc: () => void }) {
+  const [shown, setShown] = useState(true);
+  const [menu, setMenu] = useState(false);
+  const [rate, setRate] = useState(1);
+  const [full, setFull] = useState(false);
+  const [flash, setFlash] = useState<"back" | "on" | null>(null);
+  const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTap = useRef<{ at: number; x: number } | null>(null);
+  const single = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const keep = (on = true) => { if (hide.current) clearTimeout(hide.current); setShown(on); if (on) hide.current = setTimeout(() => setShown(false), 3500); };
+  useEffect(() => { if (!st.playing) { if (hide.current) clearTimeout(hide.current); setShown(true); } else keep(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [st.playing]);
+  useEffect(() => { const f = () => setFull(document.fullscreenElement === box.current); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, [box]);
+
+  const c = () => ctl.current;
+  const toggle = () => { const x = c(); if (!x) return; if (x.paused()) x.play(); else x.pause(); keep(true); };
+  const skip = (by: number) => { const x = c(); if (!x) return; x.seek(Math.min(Math.max(0, x.time() + by), (st.d || Infinity) - 0.5)); setFlash(by < 0 ? "back" : "on"); setTimeout(() => setFlash(null), 600); keep(true); };
+  const mute = () => { const x = c(); if (x) { x.raw.muted = !x.raw.muted; keep(true); } };
+  const setSpeed = (r: number) => { const x = c(); if (x) { (x.raw as unknown as { playbackRate: number }).playbackRate = r; setRate(r); setMenu(false); keep(true); } };
+  const fullscreen = () => { const b = box.current; if (!b) return; if (document.fullscreenElement) void document.exitFullscreen(); else void b.requestFullscreen?.().catch(() => undefined); keep(true); };
+  const share = async () => { const url = window.location.href; try { if (navigator.share) await navigator.share({ title: video.title, url }); else await navigator.clipboard.writeText(url); } catch { /* cancelled */ } keep(true); };
+
+  // A tap anywhere that isn't a button: show or hide; two quick taps on a side: skip.
+  const onTap = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button,[role=slider]")) return;
+    const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, now = Date.now();
+    const prev = lastTap.current; lastTap.current = { at: now, x };
+    if (prev && now - prev.at < 300 && (x < 0.33 || x > 0.67)) { if (single.current) clearTimeout(single.current); lastTap.current = null; skip(x < 0.33 ? -10 : 10); return; }
+    if (single.current) clearTimeout(single.current);
+    single.current = setTimeout(() => { setMenu(false); if (shown) { if (st.playing) { if (hide.current) clearTimeout(hide.current); setShown(false); } } else keep(true); }, 220);
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const k = e.key.toLowerCase();
+    if (k === " " || k === "k") { e.preventDefault(); toggle(); } else if (k === "arrowleft") skip(-10); else if (k === "arrowright") skip(10);
+    else if (k === "m") mute(); else if (k === "c") { onCc(); keep(true); } else if (k === "f") fullscreen(); else return;
+  };
+  const seekTo = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); c()?.seek(f * (st.d || 0)); keep(true); };
+  const pct = st.d ? Math.min(100, (st.t / st.d) * 100) : 0;
+  const ch = video.channel;
+  const vis = shown ? "opacity-100" : "pointer-events-none opacity-0";
+
+  return (
+    <div className={`absolute inset-0 z-10 select-none outline-none ${shown ? "" : "cursor-none"}`} onPointerUp={onTap} onKeyDown={onKey} tabIndex={0}
+      aria-label={`${video.title}: video. Tap to show the controls.`} onMouseMove={() => { if (!shown) keep(true); }}>
+      {/* skip ripples */}
+      {flash && <div className={`pointer-events-none absolute inset-y-0 ${flash === "back" ? "left-0 rounded-r-full" : "right-0 rounded-l-full"} flex w-1/3 items-center justify-center bg-white/10 text-sm font-bold text-white`}>{flash === "back" ? "« 10 s" : "10 s »"}</div>}
+
+      <div className={`transition-opacity duration-200 ${vis}`}>
+        {/* top strip: who and what, then CC and sound */}
+        <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 via-black/40 to-transparent px-3 pb-8 pt-2.5 sm:px-4">
+          <div className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {ch.avatar ? <img src={ch.avatar} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover ring-2 ring-[#d4a64a]/80" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#7A0328] text-sm font-bold text-white ring-2 ring-[#d4a64a]/80">{(ch.name || "?")[0]}</span>}
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-[13px] font-semibold text-white sm:text-sm">{video.title}</p>
+              <p className="truncate text-[11px] text-white/70">{ch.name}</p>
+            </div>
+            <button type="button" onClick={() => { onCc(); keep(true); }} aria-pressed={cc} aria-label={cc ? "Subtitles on: turn off" : "Subtitles off: turn on"}
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-wide ${cc ? "border-[#d4a64a] bg-[#d4a64a] text-black" : "border-white/60 text-white"}`}>CC</button>
+            <button type="button" onClick={mute} aria-label={st.muted ? "Sound off: turn on" : "Sound on: mute"} className="flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/10">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" />{st.muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}</svg>
+            </button>
+          </div>
+          <div className="mt-2 h-px w-full bg-[linear-gradient(90deg,#d4a64a_0_20%,transparent_20%_25%,#7A0328_25%_45%,transparent_45%_50%,#d4a64a_50%_70%,transparent_70%_75%,#7A0328_75%)] opacity-70" />
+        </div>
+
+        {/* centre: back 10, the NotesCube square, on 10 */}
+        <div className="absolute inset-0 flex items-center justify-center gap-6 sm:gap-10">
+          <button type="button" onClick={() => skip(-10)} aria-label="Back 10 seconds" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/30 text-[11px] font-bold text-white backdrop-blur-sm">−10</button>
+          <button type="button" onClick={toggle} aria-label={st.playing ? "Pause" : "Play"}
+            className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#7A0328]/90 text-white shadow-[0_6px_24px_rgba(0,0,0,.5)] ring-2 ring-[#d4a64a]/70 backdrop-blur-sm sm:h-[72px] sm:w-[72px]">
+            <CubeIcon name={st.playing ? "pause" : "play"} size={30} filled />
+          </button>
+          <button type="button" onClick={() => skip(10)} aria-label="On 10 seconds" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/30 text-[11px] font-bold text-white backdrop-blur-sm">+10</button>
+        </div>
+
+        {/* bottom: frosted bar with the timeline, the time and the buttons */}
+        <div className="absolute inset-x-2 bottom-2 rounded-xl bg-black/45 px-3 pb-1.5 pt-2 backdrop-blur-md sm:inset-x-3 sm:bottom-3">
+          <div role="slider" aria-label="Where you are in the video" aria-valuemin={0} aria-valuemax={Math.round(st.d)} aria-valuenow={Math.round(st.t)} aria-valuetext={`${clock(st.t)} of ${clock(st.d)}`}
+            className="group relative h-4 cursor-pointer touch-none" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seekTo(e); }} onPointerMove={(e) => { if (e.buttons) seekTo(e); }}>
+            <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/25" />
+            <div className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[#d4a64a]" style={{ width: `${pct}%` }} />
+            <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] bg-[#7A0328] ring-2 ring-[#d4a64a]" style={{ left: `${pct}%` }} />
+          </div>
+          <div className="mt-0.5 flex items-center gap-1 text-white">
+            <span className="font-mono text-[11px] tabular-nums text-white/90">{clock(st.t)} <span className="text-white/50">/ {clock(st.d)}</span></span>
+            <span className="flex-1" />
+            <button type="button" onClick={share} aria-label="Share this video" className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10"><CubeIcon name="share" size={18} /></button>
+            <div className="relative">
+              <button type="button" onClick={() => { setMenu((m) => !m); keep(true); }} aria-label="Playback speed" aria-expanded={menu} className="flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-[11px] font-bold hover:bg-white/10">{rate === 1 ? <CubeIcon name="settings" size={18} /> : `${rate}×`}</button>
+              {menu && <div className="absolute bottom-10 right-0 w-28 rounded-lg bg-[#141414]/95 p-1 shadow-xl ring-1 ring-white/10">
+                <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#d4a64a]">Speed</p>
+                {RATES.map((r) => <button key={r} type="button" onClick={() => setSpeed(r)} className={`block w-full rounded px-2 py-1 text-left text-xs ${r === rate ? "bg-[#7A0328] text-white" : "text-white/85 hover:bg-white/10"}`}>{r === 1 ? "Normal" : `${r}×`}</button>)}
+              </div>}
+            </div>
+            <button type="button" onClick={fullscreen} aria-label={full ? "Leave full screen" : "Full screen"} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
