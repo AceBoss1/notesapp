@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.278.1",
+    version: "v0.278.2",
     bump: "patch",
     date: "2026-12-21",
     changes: [
@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesCube's settings button holds the speed, a volume slider and the subtitle languages a video has (English and each one made with Translate with Nana). Stream's controls, in the same menu, brings back Stream's own player for that video, for picking the quality, picture-in-picture and casting; NotesCube controls at the top switches back." },
       { kind: "added", text: "Channel branding on NotesCube: your channel starts with your #NotesApp name and picture, and you can give it a name of its own, like AceTV, and its own icon (a square transparent PNG looks best) in Studio's channel settings. They show on your channel, under your videos and top right of every video, the NotesCube logo top left with an 18+ or For kids badge where one applies, and your channel's name runs faint across the middle." },
       { kind: "changed", text: "NotesCube: the Subscribe button has a bell, the NotesCube name has a small shadow, the video summary says Made by Nana AI, Translate with Nana sits on one line with likes and Gift and the channel on the next with Subscribe, Share and Save, and More from #NotesApp now has ClockIt-Na and the #1MillionNairaNotesAppChallenge." },
+    ],
+  },
+  {
+    version: "v0.278.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "The #1MillionNairaNotesAppChallenge page has a new look: a dark hero with the banner and the headline figures, the four steps as cards, the prize shown as a bar and three cards, numbered ground rules, and a closing panel with Nana that shows the places left and the winners once the challenge opens. Every bar and amount on it now follows the challenge's current settings." },
     ],
   },
   {
