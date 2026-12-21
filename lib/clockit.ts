@@ -219,7 +219,13 @@ export const CLOCKIT_CAPTION_WORDS = 1600; // 10 minutes of fast speech
 export type Rect = { x: number; y: number; w: number; h: number };
 export const PIP_CORNERS = ["top-right", "top-left", "bottom-left", "bottom-right"] as const;
 export type PipCorner = (typeof PIP_CORNERS)[number];
-export function remixRects(kind: "sound" | "side" | "stack" | "pip", W: number, H: number, corner: PipCorner = "top-right"): { you: Rect; original: Rect | null } {
+// swap (Adams, 21 Dec 2026: "all remix should have possibility of swapping creator position with other position"): you take theirs and
+// they take yours (you on the left or on top; in picture in picture, theirs fills the frame and you go in the corner).
+export function remixRects(kind: "sound" | "side" | "stack" | "pip" | "stitch", W: number, H: number, corner: PipCorner = "top-right", swap = false): { you: Rect; original: Rect | null } {
+  const r = placeRects(kind, W, H, corner);
+  return swap && r.original ? { you: r.original, original: r.you } : r;
+}
+function placeRects(kind: "sound" | "side" | "stack" | "pip" | "stitch", W: number, H: number, corner: PipCorner): { you: Rect; original: Rect | null } {
   const full = { x: 0, y: 0, w: W, h: H };
   if (kind === "side") return { original: { x: 0, y: 0, w: W / 2, h: H }, you: { x: W / 2, y: 0, w: W / 2, h: H } };
   if (kind === "stack") return { original: { x: 0, y: 0, w: W, h: H / 2 }, you: { x: 0, y: H / 2, w: W, h: H / 2 } };
@@ -235,9 +241,18 @@ export function remixRects(kind: "sound" | "side" | "stack" | "pip", W: number, 
 export const nextCorner = (c: PipCorner): PipCorner => PIP_CORNERS[(PIP_CORNERS.indexOf(c) + 1) % PIP_CORNERS.length];
 // A layout remix can't run past the original: the recording stops when it ends (its length rounded down, never under a second).
 // Sound only keeps the plan's limit, as before.
-export function remixLimit(limit: number, kind: "sound" | "side" | "stack" | "pip", originalSec: number | undefined): number {
-  if (kind === "sound" || !originalSec || originalSec <= 0) return limit;
+export function remixLimit(limit: number, kind: "sound" | "side" | "stack" | "pip" | "stitch", originalSec: number | undefined): number {
+  if (kind === "sound" || kind === "stitch" || !originalSec || originalSec <= 0) return limit;
   return Math.max(1, Math.min(limit, Math.floor(originalSec)));
+}
+// Stitch (approved mockups 11 and 12, 21 Dec 2026): the part of theirs that plays first, up to STITCH_MAX_SECONDS, inside the original.
+// Its length counts towards the plan's longest video; the rest is yours. Stitch keeps the plan's limit (yours can run past their end).
+export const STITCH_MAX_SECONDS = 5;
+export function stitchPart(from: number, len: number, originalSec: number | undefined): { from: number; to: number } {
+  const end = originalSec && originalSec > 0 ? originalSec : from + STITCH_MAX_SECONDS;
+  const l = Math.max(1, Math.min(STITCH_MAX_SECONDS, Number.isFinite(len) ? len : STITCH_MAX_SECONDS, end));
+  const f = Math.max(0, Math.min(Number.isFinite(from) ? from : 0, end - l));
+  return { from: Math.round(f * 10) / 10, to: Math.round((f + l) * 10) / 10 };
 }
 // The part of a picture (sw × sh) that fills a box (bw × bh) without stretching: the middle, cut to the box's shape.
 export function coverCrop(sw: number, sh: number, bw: number, bh: number): Rect {

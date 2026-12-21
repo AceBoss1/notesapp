@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import LinkedText from "@/components/LinkedText";
+import OwnLinkCard from "@/components/OwnLinkCard";
 import { auth } from "@/lib/firebase";
 import { mediaApi } from "@/lib/media-client";
 import { compact } from "@/lib/media-rules";
@@ -76,6 +77,7 @@ export default function MediaComments({ postId, title, onClose, onCount }: { pos
       <div className="min-w-0 flex-1">
         <p className="text-xs text-slate"><Link href={`/u/${c.username}`} className="font-ui font-bold text-ink">{c.name}</Link>{c.byOwner && <span className="ml-1 rounded bg-crimson/10 px-1 font-ui text-[10px] font-bold text-crimson">Creator</span>} · {ago(c.createdAt)}</p>
         <p className="whitespace-pre-line break-words text-sm text-ink"><LinkedText text={c.text} linkClass="font-semibold text-crimson" /></p>
+        <OwnLinkCard text={c.text} />
         <p className="mt-0.5 flex gap-3 font-ui text-xs font-semibold text-slate">
           {t && !t.refusal && <button type="button" onClick={() => { setReplyTo(c); setText(c.username ? `@${c.username} ` : ""); }} className="hover:text-ink">Reply</button>}
           {(t?.mine || c.uid === me) && <button type="button" onClick={() => void remove(c)} className="hover:text-crimson">Remove</button>}

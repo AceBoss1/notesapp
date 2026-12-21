@@ -77,6 +77,8 @@ assert.deepEqual(parseCardLink("https://www.notesapp.name.ng/u/Emmanuel?ref=x", 
 assert.equal(parseCardLink("https://www.notesapp.name.ng/academy/teach", roots), null);
 assert.equal(parseCardLink("https://www.notesapp.name.ng/journals/a/comments", roots), null);
 assert.equal(parseCardLink("https://notesapp.name.ng.evil.com/u/emmanuel", roots), null, "look-alike domains don't count");
+// A Book a call link gets its card with Book a call (owner, 21 Dec 2026).
+assert.deepEqual(parseCardLink("https://www.naapp.tech/book/Emmanuel", [...roots, "naapp.tech"]), { kind: "booking", id: "emmanuel" });
 assert.equal(parseCardLink("https://example.com/journals/x", roots), null);
 assert.equal(parseCardLink("javascript:alert(1)", roots), null);
 assert.equal(parseCardLink("not a url", roots), null);

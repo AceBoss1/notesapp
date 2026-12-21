@@ -59,6 +59,8 @@ import { usePresence } from "@/lib/presence-client";
 import { isThreadRoute } from "@/lib/chrome";
 import { asWebp } from "@/lib/upload";
 import ContactInfo from "./ContactInfo";
+import ContactCardMessage from "./ContactCardMessage";
+import { AttachMenu, SharePersonSheet, type Pick, type ShareKind } from "./ShareInChat";
 import { ChatLockGate, CodeEntry, LockSheet, NewCode } from "./ChatLockPad";
 import { useChatLock } from "@/lib/chat-lock-client";
 import { useChatTranslate } from "@/lib/chat-translate-client";
@@ -157,6 +159,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const [translatingId, setTranslatingId] = useState<string | null>(null); // choosing a language for this message
   const [translations, setTranslations] = useState<Record<string, { label: string; text?: string; error?: string }>>({});
   const [summary, setSummary] = useState<{ context: string; count: number } | null>(null);
+  const [sharingPerson, setSharingPerson] = useState<ShareKind | null>(null); // the paperclip's Share a profile / Share a contact card
   const [contactOpen, setContactOpen] = useState(false); // the contact info panel (one-to-one chats; components/messages/ContactInfo.tsx)
   const [lockStep, setLockStep] = useState<null | "new" | "code-to-lock" | "code-to-unlock">(null); // locking a group chat from ⋮
   const [pickLang, setPickLang] = useState(false); // choosing the language for Translate messages (a group, from ⋮)
@@ -237,7 +240,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         const rows: ThreadMessage[] = snap.docs.reverse().map((d) => {
           const m = d.data();
           // A reply to a moment says whether the moment has expired; the moment itself is never in the message.
-          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}), ...(m.nanaText ? { nanaText: m.nanaText } : {}), ...(m.notice ? { notice: m.notice } : {}), ...(m.expireAt ? { disappears: true } : {}) };
+          return { id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.removed ? { removed: m.removed } : {}), ...(m.editedAt ? { editedAt: m.editedAt } : {}), ...(m.deleted ? { deleted: m.deleted } : {}), ...(m.pendingRequest ? { pendingRequest: m.pendingRequest } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.contactCard ? { contactCard: String(m.contactCard) } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments ? { attachments: (m.attachments as { name: string; size: number; type: string; kind: "image" | "video" | "document" | "audio"; durationSec?: number }[]).map(({ name, size, type, kind, durationSec }) => ({ name, size, type, kind, ...(durationSec ? { durationSec } : {}) })) } : {}), ...(m.momentRef ? { moment: { momentId: m.momentRef.momentId, expired: isMomentExpired(m.momentRef.expiresAt) } } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}), ...(m.voiceText ? { voiceText: m.voiceText } : {}), ...(m.nanaText ? { nanaText: m.nanaText } : {}), ...(m.notice ? { notice: m.notice } : {}), ...(m.expireAt ? { disappears: true } : {}) };
         });
         setMessages(rows);
         // Something new from them while this is open: it's read.
@@ -350,7 +353,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
   const missed = messages.filter((x) => openedMark.current !== null && x.from !== user?.uid && x.createdAt > openedMark.current && x.createdAt <= openedAt.current && !x.call && !x.notice && !x.deleted && !x.removed);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 1800); };
   const nameOf = (uid: string) => (uid === user?.uid ? "You" : people[uid]?.name || "Member");
-  const plain = (m: ThreadMessage) => stripFormat(m.text || "") || (m.sticker ? "[Sticker]" : m.attachments?.length ? m.attachments.map((a) => `[${a.name}]`).join(" ") : "");
+  const plain = (m: ThreadMessage) => stripFormat(m.text || "") || (m.sticker ? "[Sticker]" : m.contactCard ? "[Contact card]" : m.attachments?.length ? m.attachments.map((a) => `[${a.name}]`).join(" ") : "");
   async function copy(list: ThreadMessage[]) {
     const text = list.length === 1 ? plain(list[0]) : list.map((m) => `[${stamp(m.createdAt)}] ${nameOf(m.from)}: ${plain(m)}`).join("\n");
     try { await navigator.clipboard.writeText(text); flash(list.length === 1 ? "Copied" : `Copied ${list.length} messages`); } catch { setError("Couldn't copy. Select the words and copy them instead."); }
@@ -484,6 +487,24 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       if (!id) window.history.replaceState(null, "", `/messages/${r.conversationId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Share a profile (a link to it, shown as the profile card, as sharing from Contact info does) or Share a contact card (a message of
+  // its own carrying whose card it is; components/messages/ContactCardMessage.tsx draws it from their profile).
+  async function sharePerson(p: Pick) {
+    if (!sharingPerson) return;
+    setBusy(true); setError(null);
+    const share = sharingPerson === "contact" ? { text: "", contactCard: p.uid ? { uid: p.uid } : { username: p.username } } : { text: `${window.location.origin}/u/${p.username}` };
+    try {
+      const r = await api<{ conversationId: string }>("/api/messages", { body: isGroup ? { conversationId: cid, ...share } : to ? { toUsername: to, ...share } : { toUid: who?.uid, ...share } });
+      setCid(r.conversationId); setSharingPerson(null);
+      if (!id) window.history.replaceState(null, "", `/messages/${r.conversationId}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't send.");
+      setSharingPerson(null);
     } finally {
       setBusy(false);
     }
@@ -662,7 +683,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
         <div className="mx-4 mt-3 shrink-0 space-y-1 rounded-xl border border-rule bg-card px-3 py-2 text-xs lg:mx-7 lg:bg-paper">
           {pinned.map((p) => { const pm = messages.find((x) => x.id === p.id); return (
             <div key={p.id} className="flex items-center gap-2">
-              <button type="button" onClick={() => document.getElementById(`m-${p.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} className="flex min-w-0 flex-1 items-center gap-1.5 text-left"><PinIcon size={13} className="shrink-0 text-crimson" /><span className="truncate"><strong>{(people[pm?.from ?? ""]?.name || "Message").split(" ")[0]}:</strong> {pm ? (pm.text || (pm.attachments?.length ? "📎 Attachment" : pm.sticker ? "🖼 Sticker" : "…")) : "an earlier message"}</span></button>
+              <button type="button" onClick={() => document.getElementById(`m-${p.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} className="flex min-w-0 flex-1 items-center gap-1.5 text-left"><PinIcon size={13} className="shrink-0 text-crimson" /><span className="truncate"><strong>{(people[pm?.from ?? ""]?.name || "Message").split(" ")[0]}:</strong> {pm ? (pm.text || (pm.attachments?.length ? "📎 Attachment" : pm.sticker ? "🖼 Sticker" : pm.contactCard ? "👤 Contact card" : "…")) : "an earlier message"}</span></button>
               {(!isGroup || group?.adminUids.includes(user?.uid ?? "")) && <button type="button" onClick={() => pm && pinMsg(pm, false)} disabled={!pm} aria-label="Unpin" title="Unpin" className="text-slate hover:text-crimson">×</button>}
             </div>
           ); })}
@@ -789,7 +810,15 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
                       {person && <NameBadgeIcons username={person.username} size={13} badges={{ level: person.level, goldKind: person.goldKind, team: !!person.team }} />}
                     </p>
                   )}
-                  {sticker ? (
+                  {m.contactCard && !m.deleted && !m.removed ? (
+                    <div className={`flex max-w-full flex-col ${mine ? "items-end" : "items-start"}`}>
+                      {m.forwarded && <p className="mb-1 flex items-center gap-1 text-xs italic text-slate"><span aria-hidden="true">↪</span> Forwarded</p>}
+                      <ContactCardMessage uid={m.contactCard} user={user ?? null} />
+                      <p className={`mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate ${mine ? "justify-end" : ""}`}>{meta(m)}</p>
+                      {chips(m)}
+                      {pending(m)}
+                    </div>
+                  ) : sticker ? (
                     <div>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={sticker.src} alt={`${sticker.label} sticker`} className={sticker.wide ? "h-auto w-56 max-w-full object-contain" : "h-28 w-28 object-contain"} />
@@ -882,7 +911,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
             <button type="button" onClick={() => format("_")} aria-label="Italic" title="Italic (Ctrl+I)" className={`${CHIP} w-9 !px-0 font-medium italic max-lg:h-11 max-lg:w-11`}>I</button>
             <button type="button" onClick={() => format("__")} aria-label="Underline" title="Underline (Ctrl+U)" className={`${CHIP} w-9 !px-0 font-medium underline max-lg:h-11 max-lg:w-11`}>U</button>
             {!blockedByMe && <NanaAssist surface="chat" label="Nana" className={`${NANA_CHIP} max-lg:ml-auto max-lg:h-11`} getText={() => text} onApply={(t) => { setText(t); setTimeout(() => box.current?.focus(), 0); }}
-              getContext={() => messages.slice(-8).map((m) => `${m.from === user?.uid ? "Me" : (people[m.from]?.name || "Them").split(" ")[0]}: ${m.text || (m.sticker ? "(sticker)" : m.attachments?.length ? "(attachment)" : "")}`).join("\n")} />}
+              getContext={() => messages.slice(-8).map((m) => `${m.from === user?.uid ? "Me" : (people[m.from]?.name || "Them").split(" ")[0]}: ${m.text || (m.sticker ? "(sticker)" : m.contactCard ? "(contact card)" : m.attachments?.length ? "(attachment)" : "")}`).join("\n")} />}
             <input ref={picker} type="file" multiple accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => pick(e.target.files)} />
             {limits && <span className="ml-2 hidden text-xs text-slate lg:inline">up to {limits}</span>}
           </div>
@@ -909,10 +938,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
             </ul>
           )}
           <div className="relative flex items-end gap-1.5 border-t border-rule bg-card px-4 py-2.5 lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0">
-            <button type="button" onClick={() => picker.current?.click()} disabled={blockedByMe} aria-label="Attach files" title="Attach pictures, videos, voice notes or documents"
-              className={`flex h-12 w-12 shrink-0 items-center justify-center self-end rounded-full border border-rule bg-paper text-ink hover:border-crimson disabled:opacity-50 lg:h-14 lg:w-14 ${recordingVoice || official ? "!hidden" : ""}`}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-5 w-5"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></svg>
-            </button>
+            {!recordingVoice && !official && <AttachMenu disabled={blockedByMe} onFiles={() => picker.current?.click()} onShare={setSharingPerson}
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-rule bg-paper text-ink hover:border-crimson disabled:opacity-50 lg:h-14 lg:w-14" />}
             <MentionPicker target={box} value={text} onChange={typed} place="above" />
             <CountrySuggest target={box} value={text} onChange={typed} />
             {/* Grows with what's typed where the browser can (field-sizing), up to a few lines, then scrolls. */}
@@ -980,6 +1007,10 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       {reporting && cid && <ReportDialog kind="conversation" targetId={cid} onClose={() => setReporting(false)} />}
       {reportingMsg && cid && <ReportDialog kind="conversation" targetId={cid} messageId={reportingMsg} onClose={() => setReportingMsg(null)} />}
       {library && user && chatMedia && <ChatLibrary user={user} onClose={() => setLibrary(false)} />}
+      {sharingPerson && user && (
+        <SharePersonSheet kind={sharingPerson} busy={busy} onPick={(p) => void sharePerson(p)} onClose={() => setSharingPerson(null)}
+          me={people[user.uid]?.username ? { uid: user.uid, username: people[user.uid]!.username, name: people[user.uid]!.name, avatar: people[user.uid]!.avatar, isOrg: !!people[user.uid]!.isOrg } : null} />
+      )}
       {contactOpen && user && cid && who && !group && (
         <ContactInfo
           user={user} cid={cid} official={official} status={presence.statuses[who.uid]}
