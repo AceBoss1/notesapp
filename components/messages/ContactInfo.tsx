@@ -60,7 +60,8 @@ export default function ContactInfo(p: {
   }, [p, lockStep, picking]);
 
   const first = person.name.split(" ")[0] || person.name;
-  // Share opens the #NotesApp share sheet: your chats first, then Moments and Journals, then other apps (Adams, 19 Dec 2026).
+  // Share profile (Adams, 21 Dec 2026: sharing someone from a chat shares their profile; the paperclip also has Share a contact card)
+  // opens the #NotesApp share sheet: your chats first, then Moments and Journals, then other apps (Adams, 19 Dec 2026).
   const share = () => setSharing(true);
   async function addTo(g: GroupRow) {
     setAdding(g.id);
@@ -97,7 +98,7 @@ export default function ContactInfo(p: {
               {p.canCall && <button type="button" onClick={() => p.onCall("audio")} className={quick}><PhoneIcon size={20} />Voice</button>}
               {p.canCall && <button type="button" onClick={() => p.onCall("video")} className={quick}><VideoIcon size={22} />Video</button>}
               <button type="button" onClick={p.onSearch} className={quick}><span aria-hidden="true" className="text-lg leading-5">🔍</span>Search</button>
-              {!p.official && <button type="button" onClick={share} className={quick}><span aria-hidden="true" className="text-lg leading-5">↗</span>Share</button>}
+              {!p.official && <button type="button" onClick={share} aria-label={`Share ${person.name}'s profile`} className={quick}><span aria-hidden="true" className="text-lg leading-5">↗</span>Share profile</button>}
             </div>
           </section>
 
