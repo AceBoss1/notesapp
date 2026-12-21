@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.280.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "NotesCube videos no longer stop after about 3 seconds: the player kept reloading itself as the video played." },
+      { kind: "changed", text: "NotesCube: the top right of a video shows the channel's icon while it plays, and the #NotesApp account behind it (its picture and @username) when you tap to bring up the controls." },
+    ],
+  },
+  {
     version: "v0.280.0",
     bump: "minor",
     date: "2026-12-21",
