@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import Link from "@/components/IntentLink";
 import { compact, mediaDuration } from "@/lib/media-rules";
-import { CLOCKIT_EMOJI, CLOCKIT_NAME, clockitHref } from "@/lib/clockit";
+import { CLOCKIT_NAME, clockitHref } from "@/lib/clockit";
+import ClockitMark from "@/components/clockit/ClockitMark";
 import type { ClockitTile } from "@/lib/clockit-server";
 import { loadSaved, setSaved } from "@/lib/clockit-client";
 
@@ -29,7 +30,7 @@ export default function SavedClockit({ user }: { user: User }) {
   if (!videos?.length) return null;
   return (
     <section className="mt-10" aria-labelledby="saved-clockit">
-      <h2 id="saved-clockit" className="font-display text-2xl text-ink">{CLOCKIT_EMOJI} {CLOCKIT_NAME}</h2>
+      <h2 id="saved-clockit" className="flex items-center gap-2 font-display text-2xl text-ink"><ClockitMark className="h-8 w-8" /> {CLOCKIT_NAME}</h2>
       <p className="mt-1 text-sm text-slate">Videos you saved with the bookmark on {CLOCKIT_NAME}. Tap it again on the video, or Remove here, to take one off.</p>
       <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {videos.map((t) => (

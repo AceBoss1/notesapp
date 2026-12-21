@@ -3757,3 +3757,18 @@ the challenge" with places left, Enrol, Create an account and the winners once o
 only, the challenge artwork from `/brand` (`/images/brand/challenge-graphic.webp`) sits under "The ground rules" heading (Adams: "below
 the ground rules on desktop alone, can we have that challenge image on /brand page").
 
+## ClockIt-Na's logo, brand page, emoji and stickers (v0.279.0, 21 Dec 2026)
+
+Adams sent ClockIt-Na's brand sheet and logos ("Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na and on brand guide and add to
+emoji sets and and sticker sets"): the 👌 hand holding a clock with a red swoosh, as an icon (on white, black and crimson), a landscape
+logo on white and on black, a stacked logo with "clock it. make it. done.", the colours (black, white, crimson #C8102E, peach #F7C9A8 for
+the skin only) and the clear space (the clock's height). From his files: `public/images/brand/clockit-icon.png` (the icon cut out of its
+black field onto a clear background, 512, with `clockit-icon-192.png`), `clockit-app-icon-512.png` (on black), `clockit-favicon-48.png`,
+`clockit-apple-touch-180.png`, `clockit-lockup.webp`, `clockit-lockup-dark.webp`, `clockit-logo-stacked.webp`, `clockit-brand-sheet.webp`,
+and the 96 px emoji `public/images/emoji/brands/clockit-na.png`. `lib/brands.ts` gives ClockIt-Na those marks, colours, notes and the
+emoji picture in place of the 👌 glyph, so `/brand/clockit-na`, the Our brands emoji pack and the brand stickers (`lib/stickers.ts`, every
+mark but the app icon and the brand sheet) follow; `scripts/brand-pack.mjs` re-ran, so the logo pack has a clockit-na/ folder.
+In the app, `components/clockit/ClockitMark.tsx` (`CLOCKIT_ICON` in `lib/clockit.ts`) replaces the 👌 on the phone tab bar, the Explore
+apps card, the ClockIt-Na shelf, the studio's notices, Saved, a profile's "Watch in ClockIt-Na" and Original sounds; /clockit and
+/clockit/create use its favicon and home-screen icon. `CLOCKIT_EMOJI` stays for plain text (titles, tab labels, share text).
+

@@ -3,7 +3,8 @@
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { compact, mediaDuration } from "@/lib/media-rules";
-import { CLOCKIT_CREATE_PATH, CLOCKIT_EMOJI, CLOCKIT_NAME, TRENDING_DAYS, clockitHref } from "@/lib/clockit";
+import ClockitMark from "./ClockitMark";
+import { CLOCKIT_CREATE_PATH, CLOCKIT_NAME, TRENDING_DAYS, clockitHref } from "@/lib/clockit";
 import type { ClockitTile } from "@/lib/clockit-server";
 import { loadShelf } from "@/lib/clockit-client";
 
@@ -28,7 +29,7 @@ export default function ClockitShelf({ days: fixedDays, query = "", chips = true
   return (
     <div className="space-y-5" data-clockit-shelf>
       <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#14060a] p-5 text-white">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#7a1022] text-2xl" aria-hidden>{CLOCKIT_EMOJI}</span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black" aria-hidden><ClockitMark className="h-10 w-10" /></span>
         <div className="min-w-0 flex-1">
           <p className="font-ui text-lg font-bold">{CLOCKIT_NAME}</p>
           <p className="text-sm text-white/65">Short videos, full screen. Each one plays to the end, then the next comes up. Swipe for more, like, remix and share.</p>
@@ -63,7 +64,7 @@ export default function ClockitShelf({ days: fixedDays, query = "", chips = true
               <li key={t.id}>
                 <Link href={clockitHref({ feed: "trending", start: t.id, days })} className="group relative block aspect-[9/16] overflow-hidden rounded-xl bg-[#1a0b10]" aria-label={`Watch @${t.username}'s video${t.caption ? `: ${t.caption}` : ""}`}>
                   {/* Behind the picture, and in its place when it doesn't load: the ClockIt-Na mark, so no broken-picture icon shows. */}
-                  <span aria-hidden className="absolute inset-0 grid place-items-center text-3xl opacity-40">{CLOCKIT_EMOJI}</span>
+                  <span aria-hidden className="absolute inset-0 grid place-items-center opacity-40"><ClockitMark className="h-10 w-10" /></span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {t.cover && <img src={t.cover} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="relative h-full w-full object-cover transition group-hover:scale-105" />}
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 pt-8 text-white">
