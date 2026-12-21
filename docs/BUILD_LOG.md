@@ -3836,7 +3836,10 @@ creator's videos or a remix pile) or back to its first video. Analytics is still
 The bar is now Home (#NotesApp) · ClockIt-Na · + · Inbox · Profile.
 
 
-## ClockIt-Na: Download video in Share (v0.283.0, 21 Dec 2026)
+## ClockIt-Na: the date on every video, and Download video in Share (v0.283.0, 21 Dec 2026)
+
+Adams: "each clockit-na should have date we missed that". `clockitWhen` (lib/clockit.ts): just now, 5m, 3h, 2d ago for the first week, then "21 Dec" (with the year when it isn't this year), Lagos time; shown after the name with the full date on hover. "Share to journals also moments": Share to Moments was already in the menu (`ShareToNotesApp`, behind `NEXT_PUBLIC_MOMENTS_LIVE`); checked with the flag on.
+
 
 Adams: "share should have a download button that allows viewers to download clockit-na videos" and "if possible fix download". ClockIt-Na
 had no way to download at all (Media's viewer had Save). `ShareMenu` (components/share/ShareToNotesApp.tsx) now takes an optional `top`
