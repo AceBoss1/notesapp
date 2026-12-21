@@ -3742,6 +3742,21 @@ top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCapti
 "(CC to change)". That corner stays free for the channel's logo and wordmark.
 
 
+## The challenge page redesign (v0.278.1, 21 Dec 2026)
+
+Adams: "redo challenge page", from his Moda canvas "Challenge page redesign" (a 1440 desktop page and a 390 mobile page). `/challenge`
+(`app/(main)/challenge/page.tsx`) is now a server component in the canvas's sections: a dark gradient hero (eyebrow, the two-line title,
+the banner, and three figures: the monthly total, the prize each and the status), "How it works" as four numbered cards with the last filled
+crimson, "What each ₦… is made of" as a proportional bar plus the cash card and the credit and followers cards, the ground rules numbered
+1 to 7 beside their heading, and a dark closing band with Nana. Every bar and amount comes from `challengeSettings` (Admin → Growth →
+Challenge; the prize is credit + cash + the followers' pool, the monthly total that times the paid places, the cash after VAT from `vatPct`),
+falling back to `DEFAULT_CHALLENGE` without a database; the page revalidates every 5 minutes, and its metadata description no longer
+carries figures. `components/challenge/ChallengeStatus.tsx` now exports `ChallengeHeroStatus` (the hero's third figure: "Not live yet" or
+"Open now" with the places left) and `ChallengeClosing` (the closing band: the canvas's "Want to be first to know?" while closed; "Enter
+the challenge" with places left, Enrol, Create an account and the winners once open). On phones the bar shows only the amounts. On desktop
+only, the challenge artwork from `/brand` (`/images/brand/challenge-graphic.webp`) sits under "The ground rules" heading (Adams: "below
+the ground rules on desktop alone, can we have that challenge image on /brand page").
+
 ## ClockIt-Na's logo, brand page, emoji and stickers (v0.279.0, 21 Dec 2026)
 
 Adams sent ClockIt-Na's brand sheet and logos ("Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na and on brand guide and add to

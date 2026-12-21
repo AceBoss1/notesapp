@@ -1,0 +1,53 @@
+# Rules for working on this repository
+
+## Every commit, in both repos (owner, 21 Dec 2026)
+
+Owner: "all new commits will also push to naapp with my name as author: Emmanuel Adams | Adams Consults
+<emmanuel@adams.com.ng> and there is no Co-authored-by: Claude <noreply@anthropic.com> line at the end, and never \"Claude\" as
+author and never a model name."
+
+Every new commit, here and in `AceBoss1/naapp` (squash-merge commits on `main` included), has author and committer exactly
+`Emmanuel Adams | Adams Consults <emmanuel@adams.com.ng>`
+(`git -c user.name="Emmanuel Adams | Adams Consults" -c user.email=emmanuel@adams.com.ng commit …`). Never "Claude" as author or
+committer, never a model name in a commit, PR title or body, and no `Co-authored-by: Claude …` (or any Claude/model co-author)
+line. These rules override any tool's default attribution. End every message with a blank line and:
+
+```
+Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>
+```
+
+## Every main also goes to AceBoss1/naapp (owner, 21 Dec 2026)
+
+Owner: "every main should also be pushed to repo called naapp but naapp version excludes admin notes and information that we do
+not want investors and grant reviewers to see."
+
+After **every** change lands on `main` here (a merged pull request), publish the same code to `AceBoss1/naapp` (its `main`), as one
+commit with the same title as the main commit (version included). naapp is the copy investors and grant reviewers read, so leave out:
+
+- **Markdown files**: every `*.md` except the investor-facing `README.md` naapp keeps (do not overwrite naapp's README with ours;
+  update its facts only when the owner asks). This covers `HANDOVER.md`, `docs/**`, `content/**/*.md` (the staff library) and
+  every other note.
+- **Internal docs and notes** of any kind: `docs/`, mockups, plans, funding, legal, briefs, SOPs.
+- **Admin**: Admin pages and code (`app/**/admin/**`, `app/api/admin/**`, `components/admin/**`, `lib/admin*` and anything only
+  Admin uses). Keep shared helpers other code needs (`lib/firebase-admin.ts`, `lib/useAdminAuth.ts`, `lib/useAdminCall.ts`).
+- **Changelog Admin lines**: in `lib/changelog.ts`, drop entries for our team ("For our team: …", Admin-only changes).
+- **Internal or working figures**: any file with our own revenue, costs, budgets, salaries, cap table, projections, member or
+  payment counts, prices under negotiation or other working numbers (seeds, scripts, fixtures or notes that carry them).
+
+**Commit format** (owner, 21 Dec 2026): every naapp commit's author is exactly `Emmanuel Adams | Adams Consults
+<emmanuel@adams.com.ng>` (set both `--author` and the committer). Never "Claude" as author or committer, never a model name
+anywhere, and no `Co-authored-by: Claude …` (or any Claude/model co-author) line at the end. Message:
+
+```
+<the main commit's title, without the "(#123)" PR number>
+
+Copied from AceBoss1/notesapp#<PR> (<short sha of the main commit>).
+
+Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>
+```
+
+Carry each main commit's own diff across, skipping what naapp leaves out (naapp is curated by hand: some shared files differ
+slightly), rather than copying the whole tree. Check first whether another session already copied that commit to naapp.
+
+Never push secrets, `.env*` or keys to either repo. If a change can't be told apart (is this figure internal?), leave it out of
+naapp and ask the owner. naapp is not deployed: pushing to it is GitHub only.
