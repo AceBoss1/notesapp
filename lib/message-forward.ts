@@ -48,7 +48,7 @@ export async function forwardMessage(
         await db.doc(`messageUploads/${id}`).set({ uid, key, name: a.name, size: a.size, type: a.type, kind: a.kind, ...(a.durationSec ? { durationSec: a.durationSec } : {}), used: false, createdAt: now.toISOString() });
         attachmentIds.push(id);
       }
-      const input = { text: String(m.text ?? ""), attachmentIds, ...(m.sticker ? { sticker: String(m.sticker) } : {}), forwarded: true };
+      const input = { text: String(m.text ?? ""), attachmentIds, ...(m.sticker ? { sticker: String(m.sticker) } : {}), ...(m.contactCard ? { contactCard: { uid: String(m.contactCard) } } : {}), forwarded: true };
       if (conv.kind === "group") await sendGroupMessage(db, uid, target, input, now, notify, undefined, files);
       else await sendMessage(db, uid, (conv.participants as string[]).find((p) => p !== uid) ?? uid, input, now, notify, { email: async () => {}, push: async () => 0 }, files);
       sent.push(target);
@@ -61,7 +61,7 @@ export async function forwardMessage(
 
 export type KeptMessage = {
   uid: string; cid: string; messageId: string; from: string; fromName: string; chatTitle: string;
-  text: string; files: string[]; sticker?: string; sentAt: string; keptAt: string;
+  text: string; files: string[]; sticker?: string; contactCard?: string; sentAt: string; keptAt: string;
 };
 export const keptId = (uid: string, messageId: string) => `${uid}_${messageId}`;
 
@@ -78,7 +78,7 @@ export async function keepMessage(db: Firestore, uid: string, cid: string, messa
     uid, cid, messageId, from, fromName: String(fromUser.data()?.displayName ?? "Member"),
     chatTitle: conv.kind === "group" ? String(conv.title ?? "Group") : String(other?.data()?.displayName ?? "Member"),
     text: stripFormat(String(m.text ?? "")).slice(0, 2000), files: ((m.attachments as { name: string }[] | undefined) ?? []).map((a) => a.name),
-    ...(m.sticker ? { sticker: String(m.sticker) } : {}), sentAt: String(m.createdAt), keptAt: now.toISOString(),
+    ...(m.sticker ? { sticker: String(m.sticker) } : {}), ...(m.contactCard ? { contactCard: String(m.contactCard) } : {}), sentAt: String(m.createdAt), keptAt: now.toISOString(),
   };
   await ref.set(kept);
   return { kept: true };

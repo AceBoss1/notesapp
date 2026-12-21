@@ -117,7 +117,7 @@ async function apply(db: Firestore, cid: string, messageId: string, kind: "edit"
   if (kind === "edit") await ref.update({ text, editedAt: at, pendingRequest: FieldValue.delete() });
   else {
     for (const f of (m.attachments as { key: string }[] | undefined) ?? []) await deleteFile(String(f.key)).catch(() => {});
-    await ref.update({ text: "", deleted: { at }, attachments: FieldValue.delete(), sticker: FieldValue.delete(), momentRef: FieldValue.delete(), pendingRequest: FieldValue.delete(), reactions: FieldValue.delete() });
+    await ref.update({ text: "", deleted: { at }, attachments: FieldValue.delete(), sticker: FieldValue.delete(), contactCard: FieldValue.delete(), momentRef: FieldValue.delete(), pendingRequest: FieldValue.delete(), reactions: FieldValue.delete() });
     await dropKept(db, messageId).catch(() => {}); // kept copies go with it
     const quotes = await convRef.collection("messages").where("replyTo.id", "==", messageId).get();
     for (const q of quotes.docs) await q.ref.update({ "replyTo.text": DELETED_TEXT }).catch(() => {});
