@@ -12,6 +12,7 @@ import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import PersonActions from "@/components/gifts/PersonActions";
 import { SongPlayer, SongTag } from "@/components/media/SongPicker";
 import { REMIX_KIND_LABEL, compact, type MediaPostView } from "@/lib/media-rules";
+import { isOriginalSoundId } from "@/lib/original-sounds";
 import ClockitBar from "./ClockitBar";
 import RemixPile from "./RemixPile";
 import EditClockit from "./EditClockit";
@@ -479,7 +480,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
       {menu && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
-            {post.mine && <MenuRow onClick={() => { setMenu(false); setEditing(true); }}>✎ Edit title and description<span className="block text-xs font-normal text-slate">And who can see it.</span></MenuRow>}
+            {post.mine && <MenuRow onClick={() => { setMenu(false); setEditing(true); }}>✎ Edit title and description<span className="block text-xs font-normal text-slate">Its sound, and who can see it.</span></MenuRow>}
             <MenuRow onClick={() => { setMenu(false); onClean(); }}>◌ Clear screen<span className="block text-xs font-normal text-slate">Just the video: tap Show to bring everything back.</span></MenuRow>
             {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
             {spip.supported && <MenuRow onClick={() => void startPip()}><span className="inline-flex items-center gap-2"><PipIcon on={spip.on} />{spip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="block text-xs font-normal text-slate">Keep watching in a small window while you use other apps.</span></MenuRow>}
@@ -488,7 +489,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
             {captions && <MenuRow onClick={() => { setMenu(false); setCapOpen(true); }}>Aa Subtitle size and style</MenuRow>}
             {captions && post.mine && <MenuRow onClick={() => void removeSubtitles()}>✕ Remove subtitles from this video</MenuRow>}
             <MenuRow onClick={() => { onAutoNext(!autoNext); setMenu(false); }}>⏭ Play the next video by itself: {autoNext ? "on" : "off"}</MenuRow>
-            {(post.songId || post.originalSoundId) && <MenuRow href={`/clockit/create?song=${encodeURIComponent(post.songId ?? post.originalSoundId!)}`}>♫ Use this sound<span className="block text-xs font-normal text-slate">Make a ClockIt with just this video&apos;s audio</span></MenuRow>}
+            {(post.songId || post.originalSoundId) && <MenuRow href={`/clockit/create?song=${encodeURIComponent(post.songId ?? post.originalSoundId!)}`}>♫ Use this sound<span className="block text-xs font-normal text-slate">Make a ClockIt with just this video&apos;s audio</span>{isOriginalSoundId(post.songId ?? post.originalSoundId) && <span className="mt-0.5 block text-xs font-normal text-slate" data-original-notice>©️ An Original sound, credited to who posted it first. It can move to its real owner or come down if they claim it.</span>}</MenuRow>}
             <MenuRow onClick={() => { void navigator.clipboard?.writeText(link).then(() => setNote("Link copied.")); setMenu(false); }}>🔗 Copy link</MenuRow>
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>
             {!post.mine && <div className="flex items-center justify-between rounded-xl px-4 py-3 font-ui text-sm font-semibold"><span>Gift, block or report @{owner.username}</span>
