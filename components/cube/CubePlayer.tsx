@@ -130,6 +130,11 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const ctl = useRef<PlayerControl & { raw: StreamPlayer } | null>(null);
   const [st, setSt] = useState({ playing: false, t: 0, d: video.durationSec ?? 0, muted: false, rate: 1 });
   const resumeAt = useRef(startAt);
+  // Where the player starts, fixed when the player is (re)loaded: on opening, switching subtitles or controls, or a jump from the
+  // page. It must not follow the playing time, or the player's address changes as it plays and the browser reloads it, paused
+  // (owner, 21 Dec 2026: "the video only plays 3 seconds and pauses").
+  const [controlsUp, setControlsUp] = useState(true);
+  const frameStart = useRef<{ key: string; at: number }>({ key: "", at: startAt });
   // "Stream's controls" in the settings menu (owner, 21 Dec 2026): Stream's own player for this video, for quality, picture-in-picture
   // and casting, which our own buttons can't offer. For this video only; "NotesCube controls" at the top brings ours back.
   const [streamUi, setStreamUi] = useState(false);
@@ -213,7 +218,9 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   const q = new URLSearchParams({ primaryColor: "#d4a64a", letterboxColor: "transparent", preload: "metadata" });
   const posterUrl = streamPosterUrl(poster, typeof window === "undefined" ? undefined : window.location.origin);
   if (posterUrl && posterOk) q.set("poster", posterUrl);
-  if (resumeAt.current > 3) q.set("startTime", `${Math.floor(resumeAt.current)}s`);
+  const frameKey = `${track ?? "none"}|${streamUi ? "stream" : "ours"}|${sdkState}|${startAt}`;
+  if (frameStart.current.key !== frameKey) frameStart.current = { key: frameKey, at: resumeAt.current };
+  if (frameStart.current.at > 3) q.set("startTime", `${Math.floor(frameStart.current.at)}s`);
   if (sdkState === "ok" && !streamUi) q.set("controls", "false");
   if (track) q.set("defaultTextTrack", track);
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
@@ -229,9 +236,9 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
       />}
-      <BrandLayer video={video} />
+      <BrandLayer video={video} account={sdkState === "ok" && !streamUi && controlsUp} />
       {sdkState === "ok" && !streamUi && <TapControls video={video} st={st} ctl={ctl} box={box} cc={!!track} onCc={() => { setCcPick(track ? null : ccLang); }}
-        track={track ?? null} langs={video.captionLangs ?? [ccLang]} onTrack={(l) => setCcPick(l)} onStreamUi={() => setStreamUi(true)} />}
+        track={track ?? null} langs={video.captionLangs ?? [ccLang]} onTrack={(l) => setCcPick(l)} onStreamUi={() => setStreamUi(true)} onShown={setControlsUp} />}
       {streamUi && <button type="button" onClick={() => setStreamUi(false)} className="absolute left-1/2 top-[2cqw] z-10 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-semibold text-white ring-1 ring-[#d4a64a]/60 backdrop-blur-sm hover:bg-black/80">NotesCube controls</button>}
       {overlay}
     </div>
@@ -370,7 +377,9 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown, track, langs, onT
 // NotesCube on the left and the channel on the right, everything else sits in the bottom bar (owner, 21 Dec 2026). The channel's icon
 // is its own logo, else the member's or organisation's picture; its name is its own, else the account's. Sized in container units, so it's the same on a
 // phone, a computer and full screen.
-function BrandLayer({ video }: { video: CubeVideoView }) {
+// Top right (owner, 21 Dec 2026): the channel's icon while the video plays; on a tap, with the controls up, the #NotesApp account behind
+// it (its picture and @username), back to the channel's icon when the controls go.
+function BrandLayer({ video, account }: { video: CubeVideoView; account: boolean }) {
   const ch = video.channel;
   const name = ch.brandName || ch.name;
   const icon = ch.brandLogo || ch.avatar; // the channel's own icon, else the member's or organisation's picture
@@ -381,6 +390,14 @@ function BrandLayer({ video }: { video: CubeVideoView }) {
         <CubeWordmark size={0} className="!h-[4.2cqw] !w-auto" />
         {badge && <span className={`rounded-[0.6cqw] px-[0.9cqw] py-[0.25cqw] text-[1.9cqw] font-bold leading-none shadow-[0_1px_3px_rgba(0,0,0,.5)] ${badge.cls}`}>{badge.text}</span>}
       </div>
+      {account ? (
+        <div className="absolute right-[2.2cqw] top-[2cqw] flex items-center gap-[1cqw] opacity-95" data-brand-account>
+          <span className="max-w-[24cqw] truncate text-[2.3cqw] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">@{ch.username}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {ch.avatar ? <img src={ch.avatar} alt="" className="h-[6.5cqw] w-[6.5cqw] rounded-full object-cover ring-[0.3cqw] ring-[#d4a64a]/80" />
+            : <span className="flex h-[6.5cqw] w-[6.5cqw] items-center justify-center rounded-full bg-[#7A0328] text-[3cqw] font-bold text-white ring-[0.3cqw] ring-[#d4a64a]/80">{(ch.name || "?")[0]}</span>}
+        </div>
+      ) : (
       <div className="absolute right-[2.2cqw] top-[2cqw] flex items-center gap-[1cqw] opacity-95">
         {/* the name beside a picture; a channel's own logo usually carries its name already */}
         {!ch.brandLogo && <span className="max-w-[22cqw] truncate text-[2.3cqw] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">{name}</span>}
@@ -388,6 +405,7 @@ function BrandLayer({ video }: { video: CubeVideoView }) {
         {icon ? <img src={icon} alt="" className={`max-h-[6.5cqw] max-w-[14cqw] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,.6)] ${ch.brandLogo ? "" : "h-[6.5cqw] w-[6.5cqw] rounded-[1.2cqw] object-cover ring-[0.3cqw] ring-[#d4a64a]/80"}`} />
           : <span className="flex h-[6.5cqw] w-[6.5cqw] items-center justify-center rounded-[1.2cqw] bg-[#7A0328] text-[3cqw] font-bold text-white ring-[0.3cqw] ring-[#d4a64a]/80">{(name || "?")[0]}</span>}
       </div>
+      )}
       {name && <div className="absolute inset-0 flex items-center justify-center">
         <span className="-rotate-[18deg] whitespace-nowrap text-[7.5cqw] font-black uppercase tracking-[0.12em] text-white/[0.09] [text-shadow:0_0_1px_rgba(0,0,0,.15)]">{name}</span>
       </div>}
