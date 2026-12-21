@@ -13,6 +13,8 @@ import type { PosterSource } from "@/lib/rooms-live";
 import type { LiveCard, LiveSummary } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
 import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
+import { FormatPicker } from "./LiveWars";
+import type { LiveFormat } from "@/lib/live-wars";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
 // since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
@@ -50,11 +52,16 @@ export function GoLiveNow() {
   const [toLinkedIn, setToLinkedIn] = useState(false);
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
+  // Going live from ClockIt-Na (?from=clockit): the kind of live first (lib/live-wars.ts): Just me, Fan wars, Tap wars or a Gifting
+  // challenge. Fan wars and a challenge are paid in gifts, so gifts stay on for them.
+  const [fromClockit, setFromClockit] = useState(false);
+  const [format, setFormat] = useState<LiveFormat>("solo");
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("to") === "cube") setToCube(true);
-    if (q.get("from") === "clockit") setToClockit(true);
+    if (q.get("from") === "clockit") { setToClockit(true); setFromClockit(true); }
   }, []);
+  useEffect(() => { if (format === "fans" || format === "goal") setGifts(true); }, [format]);
   // Going live from a NotesCube scheduled live (?scheduled=<id>; lib/cube/upcoming-server.ts): its title and cover, for Everyone, on NotesCube.
   const [scheduled, setScheduled] = useState<{ id: string; title: string; cover: string } | null>(null);
   useEffect(() => {
@@ -78,7 +85,7 @@ export function GoLiveNow() {
     try {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
+        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
       });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
@@ -97,6 +104,7 @@ export function GoLiveNow() {
           <span>Your scheduled live on NotesCube. Its cover is the poster, and people who set a reminder are told it&apos;s on.</span>
         </div>
       )}
+      {fromClockit && !scheduled && <FormatPicker value={format} onChange={setFormat} />}
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="What's it about? e.g. Sunday chat" aria-label="Title"
         className="mt-4 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
@@ -133,7 +141,7 @@ export function GoLiveNow() {
       </div>
       <div className="mt-3">
         <Toggle label="🔔 Tell my followers" on={notify} set={setNotify} />
-        <Toggle label="🎁 Gifts" on={gifts} set={setGifts} />
+        <Toggle label="🎁 Gifts" on={gifts} set={(v) => setGifts(v || format === "fans" || format === "goal")} />
         {audience === "everyone" && <Toggle label="👀 People without an account can watch (they can't chat, gift or come on stage)" on={guests} set={setGuests} />}
         <Toggle label="⏺ Record for a replay (everyone in the live is told)" on={record} set={setRecord} />
       </div>

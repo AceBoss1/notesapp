@@ -17,7 +17,7 @@ export const HIGHLIGHT_WAIT_DAYS = 14;
 export const HIGHLIGHT_TRIES = 5;
 
 // What each line counts for. Joins are left out: they pile up at the start and say nothing about what was said.
-const WEIGHT: Record<string, number> = { chat: 1, gift: 3, burst: 4, follow: 1, share: 1, like: 0.5, join: 0, slow: 0 };
+const WEIGHT: Record<string, number> = { chat: 1, gift: 3, burst: 4, battle: 4, follow: 1, share: 1, like: 0.5, join: 0, slow: 0 };
 export type ActivityMarks = { from: string; step: number; w: number[] };
 
 export function activityMarks(lines: { at?: unknown; ev?: unknown }[], from: string, step = HIGHLIGHT_STEP, max = HIGHLIGHT_MAX_STEPS): ActivityMarks | null {

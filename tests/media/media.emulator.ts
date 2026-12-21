@@ -176,6 +176,18 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   assert.equal(noSong.songId, undefined); assert.equal(noSong.sound, "Original sound"); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.songId, undefined, "taken off");
   stream.set(await uidOf(vcp.id), { readyToStream: false, state: "error" });
   await refreshVideo(db, vcp.id, deps); // gives its slot back
+  // A photo ClockIt (lib/photo-reel.ts): where each photo starts, and whether the song is in the video (only with a song).
+  const vr = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr.uploadId, songId: "leave-am", reel: { cuts: [0, 2.5, 5, 7.5], songIn: true } }, deps);
+  assert.deepEqual(vrp.reel, { cuts: [0, 2.5, 5, 7.5], songIn: true });
+  await rejects(updateMediaPost(db, T, vrp.id, { songId: "" }, deps), /song in the video/, "its song can't be changed");
+  const vr2 = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp2 = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr2.uploadId, reel: { cuts: [0, 4, 8], songIn: true } }, deps);
+  assert.equal(vrp2.reel?.songIn, false, "no song: nothing in the video");
+  const vr3 = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp3 = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr3.uploadId, reel: { cuts: [0, 40] } }, deps);
+  assert.equal(vrp3.reel, undefined, "a bad reel is dropped");
+  for (const id of [vrp.id, vrp2.id, vrp3.id]) { stream.set(await uidOf(id), { readyToStream: false, state: "error" }); await refreshVideo(db, id, deps); } // their slots back
   const vn = await startMediaVideo(db, T, "pro", { durationSec: 30, size: 1000 }, deps);
   const vnp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vn.uploadId, captions: { words: "nope" } }, deps);
   assert.equal(vnp.captions, undefined, "no real words: no subtitles");

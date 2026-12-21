@@ -28,6 +28,8 @@ import { holdsLiveTicket, markLiveEnded } from "./live-door-server";
 import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./room-events-server";
 import { beatWatchMs, keepAtEnd, keepWatchTime, maybeCheckLive } from "./challenge-server";
 import type { LiveRecordChoice } from "./live-tickets";
+import { dropBattleDocs, finishBattle } from "./live-wars-server";
+import type { LiveFormat } from "./live-wars";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
 // Audio rooms (lib/rooms.ts). The server opens, joins, keeps and closes them and decides who is on stage; in a phone-to-phone room the
@@ -186,11 +188,11 @@ export async function startMemberLive(db: Firestore, uid: string, live: { eventI
 }
 
 // A free live from the member's own profile (lib/profile-lives-server.ts startProfileLive checks who may start one).
-export async function startProfileRoom(db: Firestore, uid: string, live: { title: string; poster: string; profile: NonNullable<RoomDoc["profile"]>; record: boolean }, now = new Date(), deps: RoomDeps = defaultDeps, opts: { stageMode?: unknown; mods?: unknown } = {}): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean }> {
-  return openRoom(db, uid, { cid: "", communityName: "", profile: live.profile }, cleanRoomTitle(live.title), live.poster, now, deps, { ...opts, record: live.record });
+export async function startProfileRoom(db: Firestore, uid: string, live: { title: string; poster: string; profile: NonNullable<RoomDoc["profile"]>; record: boolean; format?: LiveFormat }, now = new Date(), deps: RoomDeps = defaultDeps, opts: { stageMode?: unknown; mods?: unknown } = {}): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean }> {
+  return openRoom(db, uid, { cid: "", communityName: "", profile: live.profile, ...(live.format ? { format: live.format } : {}) }, cleanRoomTitle(live.title), live.poster, now, deps, { ...opts, record: live.record });
 }
 
-async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | "communityName" | "paid" | "profile">, t: string, posterUrl: string, now: Date, deps: RoomDeps, opts: { record?: unknown; stageMode?: unknown; mods?: unknown }): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean }> {
+async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | "communityName" | "paid" | "profile" | "format">, t: string, posterUrl: string, now: Date, deps: RoomDeps, opts: { record?: unknown; stageMode?: unknown; mods?: unknown }): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean }> {
   // One live room per host: an old one they left open is closed first.
   const mine = await db.collection("communityRooms").where("hostUid", "==", uid).where("status", "==", "live").limit(5).get();
   for (const d of mine.docs) await endRoom(db, d.id, now, deps);
@@ -218,7 +220,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
   if (rec.note) note = note ? `${note} ${rec.note}` : rec.note;
   const r: RoomDoc = {
     ...(rec.state ? { recording: rec.state, consent: { [uid]: at } } : {}),
-    cid: base.cid, communityName: base.communityName, ...(base.paid ? { paid: base.paid } : {}), ...(base.profile ? { profile: base.profile } : {}), title: t, hostUid: uid, hostName: me.name, speakers: [], hands: {}, joined: { [uid]: { ...me, at, seen: at } }, status: "live", mode, createdAt: at, peak: 1,
+    cid: base.cid, communityName: base.communityName, ...(base.paid ? { paid: base.paid } : {}), ...(base.profile ? { profile: base.profile } : {}), ...(base.format ? { format: base.format } : {}), title: t, hostUid: uid, hostName: me.name, speakers: [], hands: {}, joined: { [uid]: { ...me, at, seen: at } }, status: "live", mode, createdAt: at, peak: 1,
     stageMode, mods, invites: {}, micMuted: {},
     ...(mode === "relay" ? { published: {}, listening: 0, countedAt: at, chatSlow: 0, handInfo: {}, videoOn: {}, stageVideo: false, ...(liveRoomsOn() ? { edge: true } : {}) } : {}), ...(note ? { note } : {}),
     ...(posterUrl ? { poster: posterUrl } : {}), ...host, ...(staffPass ? { staffPass: true } : {}),
@@ -805,6 +807,8 @@ async function keepActivity(db: Firestore, id: string, from: string): Promise<vo
 }
 export async function endRoom(db: Firestore, id: string, now = new Date(), deps: Pick<RoomDeps, "recording"> = {}): Promise<void> {
   const ref = db.doc(`communityRooms/${id}`);
+  // A live war or gifting challenge still running is counted first, so its result stays on the room (lib/live-wars-server.ts).
+  await finishBattle(db, id, now).catch((e) => console.error("[rooms] battle at end", e));
   const videoUsedMs = await closeLive(db, id, now).catch(() => 0); // Live mode: the video minutes this live used, kept for replays (2c)
   const ended = await db.runTransaction(async (t) => {
     const r = (await t.get(ref)).data() as RoomDoc | undefined;
@@ -828,6 +832,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
     if (!chat.empty) { const b = db.batch(); chat.docs.forEach((d) => b.delete(d.ref)); await b.commit(); }
     more = chat.size === 400;
   }
+  // Live wars: each round's counters, fans and counted gifts go (the result stays on the room doc).
+  if (ended.battle) await dropBattleDocs(db, id).catch((e) => console.error("[rooms] battle docs", e));
   // Relay rooms: the Cloudflare session records and the listeners go (the sessions themselves close when the browsers do).
   for (const sub of ["relay", "people", "live"]) {
     for (let more = true; more;) {
