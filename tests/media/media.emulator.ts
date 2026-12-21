@@ -55,7 +55,7 @@ const deps: MediaDeps = {
     token: async (uid, secs) => `tok-${uid}-${secs}`,
     watermark: async (o) => { profiles.push(o); return { uid: `wm${++wm}` }; },
     dropWatermark: async (uid) => { dropped.push(uid); },
-    markPng: (u, shape, st) => import("../../lib/media-watermark").then((m) => m.renderVideoMark(u, shape, st)),
+    markPng: (u, shape, st, corner) => import("../../lib/media-watermark").then((m) => m.renderVideoMark(u, shape, st, corner)),
   },
 };
 const marked = (k: string) => k.replace(/\.webp$/, "-na.webp");
@@ -125,6 +125,21 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   await db.doc(`mediaUploads/${vAgain.uploadId}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) });
   await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1920, height: 1080 }, deps).then(async (x) => { await db.doc(`mediaUploads/${x.uploadId}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) }); });
   assert.deepEqual([created[2].watermarkUid, profiles[1].name], ["wm2", "NotesApp @tunde 16x9"], "a landscape video: a 16:9 profile");
+  // A remix that shows the original (Duet, Stitch...) gets the corner mark only, from a profile of its own, and posts only as such a remix;
+  // a sound-only remix shows nothing of the original, so it keeps both marks (Adams, 21 Dec 2026).
+  const giveBack = async (id: string) => { await db.doc(`mediaUploads/${id}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) }); };
+  const cr = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "side" }, deps);
+  assert.deepEqual([created[3].watermarkUid, profiles[2].name], ["wm3", "NotesApp @tunde 9x16-corner"], "a corner-only profile");
+  assert.ok(!profiles[2].png.equals(profiles[0].png), "drawn without the centre logo");
+  assert.equal((await db.doc(`mediaUploads/${cr.uploadId}`).get()).data()!.cornerOnly, true);
+  await rejects(createMediaPost(db, T, "pro", { kind: "video", videoUploadId: cr.uploadId }, deps), /made for a remix/, "never posted on its own");
+  assert.equal((await db.doc(`mediaUploads/${cr.uploadId}`).get()).data()!.used, false, "the refusal leaves the upload as it was");
+  await giveBack(cr.uploadId);
+  const cr2 = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "stitch" }, deps);
+  assert.equal(created[4].watermarkUid, "wm3", "the corner-only profile is used again"); await giveBack(cr2.uploadId);
+  const vs = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "sound" }, deps);
+  assert.equal(created[5].watermarkUid, "wm1", "a sound-only remix: the full mark"); assert.equal((await db.doc(`mediaUploads/${vs.uploadId}`).get()).data()!.cornerOnly, undefined);
+  await giveBack(vs.uploadId);
   assert.equal((await mediaQuota(db, "u_tunde", "pro")).videos.used, 1);
   const vp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: v1.uploadId, caption: "Ajo tracker", audience: "everyone" }, deps);
   assert.equal(vp.status, "processing");

@@ -117,8 +117,15 @@ export function shapeSize(shape: MarkShape): { w: number; h: number } {
 }
 export const STREAM_PROFILE = { opacity: 1, padding: 0, scale: 1, position: "center" } as const;
 // A creator's profile for a shape is made once and used again while their @username and the look stay the same.
-export const markProfileKey = (username: string, shape: MarkShape, s: WatermarkSettings) =>
-  [username.toLowerCase(), shape, ...WATERMARK_SETTINGS.map((d) => s[d.key])].join("|");
+export const markProfileKey = (username: string, shape: MarkShape, s: WatermarkSettings, cornerOnly = false) =>
+  [username.toLowerCase(), shape, ...WATERMARK_SETTINGS.map((d) => s[d.key]), ...(cornerOnly ? ["corner"] : [])].join("|");
+// A remix that shows the original on screen (Duet, top and bottom, picture in picture, Stitch) gets the corner mark only: the original
+// already carries its own centre logo, and a second one across the whole frame piled up on it (Adams, 21 Dec 2026: "Corner logo only").
+// Sound-only remixes show nothing of the original, so they keep both marks.
+export const CORNER_ONLY_REMIXES = ["side", "stack", "pip", "stitch"] as const;
+export const cornerOnlyRemix = (kind: unknown) => (CORNER_ONLY_REMIXES as readonly unknown[]).includes(kind);
+// Where a creator's profile for a frame shape is kept in mediaWatermarks/{uid}.profiles: "9x16", or "9x16-corner" for remixes.
+export const profileSlot = (shape: MarkShape, cornerOnly = false) => (cornerOnly ? `${shape}-corner` : shape);
 
 // ── Downloads (allowed per post by its creator): the stored file is already marked, so a download is that file ──
 // A video's MP4 is made by Stream from the (marked) video itself the first time downloads are allowed: rendering → ready, or failed.
