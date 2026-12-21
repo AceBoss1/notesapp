@@ -9,6 +9,7 @@ import { sendPushToMany } from "./push-server";
 import { cleanDestinations, linkedinPostUrn, onClockit } from "./live-destinations";
 import { linkedinLiveStatus } from "./linkedin-live-server";
 import { linkScheduledLive, scheduledLiveFor } from "./cube/upcoming-server";
+import { isLiveFormat } from "./live-wars";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
@@ -46,9 +47,10 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 // destinations: { cube?, clockit?, linkedin? } (lib/live-destinations.ts): where else it goes out (ClockIt-Na unless clockit is false); linkedinPost: the LinkedIn live's post link, for its
 // comments. LinkedIn is honoured only when it's connected (lib/linkedin-live-server.ts), and a LinkedIn live is always recorded (the recorder
 // is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
+// format: the kind of live chosen on ClockIt-Na (lib/live-wars.ts: solo, fans, taps, goal); Fan wars and a Gifting challenge need gifts on.
 // scheduled: a NotesCube scheduled live this live is (lib/cube/upcoming-server.ts): it goes out to NotesCube for Everyone, its cover is the
 // poster unless the host picked another, its title is the default, and its page sends people into the live.
-export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown };
+export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown; format?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
   const gate = await goLiveCheck(db, uid, now);
@@ -68,8 +70,10 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   const dest = { ...cleanDestinations(input.destinations, linkedinLiveStatus().stream), ...(scheduled ? { cube: true } : {}) };
   if (dest.cube && audience !== "everyone") throw new CommunityError(400, "A live on NotesCube is for everyone: choose Everyone, or leave NotesCube off.");
   const postUrn = dest.linkedin ? linkedinPostUrn(input.linkedinPost) : null;
+  const format = isLiveFormat(input.format) ? input.format : undefined;
+  if ((format === "fans" || format === "goal") && input.gifts === false) throw new CommunityError(400, "Fan wars and a Gifting challenge need gifts on.");
   const r = await startProfileRoom(db, uid, {
-    title, poster, record: input.record === true || dest.linkedin,
+    title, poster, record: input.record === true || dest.linkedin, ...(format ? { format } : {}),
     profile: {
       audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}),
       ...(dest.cube ? { cube: true } : {}), clockit: dest.clockit, ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),

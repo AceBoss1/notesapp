@@ -139,6 +139,7 @@ jobs:
       - run: npm run test:digest-month
       - run: npm run test:giving
       - run: npm run test:gifts
+      - run: npm run test:live-wars
       - run: npm run test:live-tickets
       - run: npm run test:ppm
       - run: npm run test:courses-server
@@ -206,6 +207,7 @@ jobs:
       - run: npm run test:gifts-server
       - run: npm run test:live-tickets-server
       - run: npm run test:profile-lives-server
+      - run: npm run test:live-wars-server
       - run: npm run test:ppm-server
       # Google and LinkedIn sign-in: the OpenID checks with a stand-in LinkedIn, then the Firestore and Auth emulators
       - run: npm run test:social-signin

@@ -47,6 +47,7 @@ import { afterPaidSeat, readForMeeting, writeMeetingSeat } from "./meetings-serv
 import { notifyLiveTicket, readForLiveTicket, refundLiveTicketToCredit, writeLiveTicket } from "./live-tickets-server";
 import { alertIfJump, recordPlanEarning, startReferralSubscription, writeProductEarning, type PaymentAffiliate } from "./referrals-server";
 import { handleOf, postRoomEvent } from "./room-events-server";
+import { countBattleGift } from "./live-wars-server";
 import { afterHotelPay, confirmPaylonyHotel, readHotelPay, writeHotelPay, type HotelPayInfo } from "./hotel-pay-server";
 import { logBadge, logBadgeIn } from "./badge-log-server";
 
@@ -1193,6 +1194,9 @@ async function notifyGift(p: PaymentRecord) {
     const giftName = p.gift.animName ? (qtyN > 1 ? `${qtyN} × ${p.gift.animName}` : `a ${p.gift.animName}`) : `a gift of ${formatNaira(p.amountKobo)}`;
     const from = p.gift.anonymous ? "Someone" : await handleOf(db, p.uid).catch(() => p.gift!.senderName || "Someone");
     await postRoomEvent(db, p.gift.liveId, "gift", `${from} gifted @${p.gift.username} ${giftName} 🎁`).catch((e) => console.error("[gifts] live event", e));
+    // ClockIt-Na live wars (lib/live-wars-server.ts): a gift to one side of a round running now adds to that side (once per payment).
+    await countBattleGift(db, { liveId: p.gift.liveId, reference: p.reference, fromUid: p.uid, toUid: p.publisherUid, kobo: p.amountKobo, animId: p.gift.animId, quantity: p.gift.quantity, anonymous: p.gift.anonymous, senderName: p.gift.senderName })
+      .catch((e) => console.error("[gifts] live battle", e));
   }
   // A grand gift: everyone on the app sees it announced, with a link to the live (lib/gifts-server.ts). Never blocks the rest.
   if (p.gift.animId) {

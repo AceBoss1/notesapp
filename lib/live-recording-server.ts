@@ -650,7 +650,7 @@ async function removeCubeReplayCopy(db: Firestore, rid: string, replayId: string
   await vref.update({ status: "removed", publishWhenReady: false, highlightDue: false, updatedAt: new Date().toISOString() });
   // Its highlight on ClockIt-Na would link to nothing now, so it goes too.
   const { dropHighlight } = await import("./live-highlights-server");
-  await dropHighlight(db, String(v.highlightPostId ?? ""), (uid) => deps.stream().remove(uid)).catch(() => {});
+  for (const pid of [v.highlightPostId, v.highlightGuestPostId]) await dropHighlight(db, String(pid ?? ""), (uid) => deps.stream().remove(uid)).catch(() => {});
   await rec.update({ cubeVideoId: FieldValue.delete() }).catch(() => {});
   const { recountVideos } = await import("./cube/core-server");
   await recountVideos(db, String(v.channelUid)).catch(() => {});

@@ -3850,32 +3850,45 @@ sound picker, as one change" (and "dont build back-fill": videos posted before O
   from Use this sound) is shown, chosen, at the top. ClockIt-Na's More → Use this sound carries a one-line version (`isOriginalSoundId`).
 - Tests: `tests/media/media.emulator.ts` adds, refuses an unknown song and takes it off.
 
-## ClockIt-Na: the date on every video, and Download video in Share (v0.283.0, 21 Dec 2026)
 
-Adams: "each clockit-na should have date we missed that". `clockitWhen` (lib/clockit.ts): just now, 5m, 3h, 2d ago for the first week, then "21 Dec" (with the year when it isn't this year), Lagos time; shown after the name with the full date on hover. "Share to journals also moments": Share to Moments was already in the menu (`ShareToNotesApp`, behind `NEXT_PUBLIC_MOMENTS_LIVE`); checked with the flag on.
+## ClockIt-Na: live wars, Fan wars, Tap wars and the Gifting challenge (v0.286.0, 21 Dec 2026)
 
+Adams, on the ClockIt-Na live mockups: "approved all your mocks-build". Built on the rooms, stage invites, gifts and highlights that
+were there; nothing new to join or pay through.
 
-Adams: "share should have a download button that allows viewers to download clockit-na videos" and "if possible fix download". ClockIt-Na
-had no way to download at all (Media's viewer had Save). `ShareMenu` (components/share/ShareToNotesApp.tsx) now takes an optional `top`
-row; ClockIt-Na's Share puts **Download video** there. It uses the Media download as it is (`downloadMediaVideo` →
-`/api/media/posts/<id>/download?video=1`): the marked MP4 with a see-through @username and the NotesApp mark, only when the creator allows
-downloads (off by default; teen accounts can't), counted in downloadCount. With downloads off it is greyed with why; on your own video it
-reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Checked with screenshots: on, off and the download called.
-
-## ClockIt-Na: Duet, Stitch and Swap on every remix (v0.284.0, 21 Dec 2026)
-
-Adams approved the live mockups ("approved all your mocks-build"): screens 11 to 13 are Duet and Stitch in the remix chooser, picking their
-part, and a posted Stitch. Then: "all remix should have possibility of swapping creator position with other position".
-
-- **Duet:** `side` keeps its id (posts already carry it) and is labelled "Duet (side by side)"; a posted one says "Duet with @them".
-- **Stitch:** a new remix kind (`stitch`, server-validated through `isRemixKind`). In the studio a panel picks where their part starts and
-  how long it is (1 to 5 s, `stitchPart` keeps it inside the original) with Preview. Recording starts by playing their part full frame
-  (with its sound, mixed with the mic) and carries straight on into the camera; the record button can't pause in the middle of it. An
-  upload is rendered with their part first. It keeps the plan's limit (their part counts towards it). The posted video says "Stitched
-  from @them". A layout's dropped NotesApp sound rule applies (their sound is in the video).
-- **Swap:** the ⇄ tool on the right for every kind with the original showing, before the first clip. `remixRects(kind, W, H, corner,
-  swap)` swaps the two boxes; in picture in picture theirs then fills the frame and yours is the corner box (drawn on top with the
-  shadow and white edge). A swapped Stitch records yours, then on Next plays their part onto the end; yours stops early enough to fit.
-- Checked in Chromium with a fake camera and Stream's demo video: Stitch 7.2 s (theirs first), swapped Stitch 13.1 s (yours, then their
-  5 s), Duet and picture in picture swapped. Tests: `clockit.test.ts` (`remixRects` swap, `stitchPart`, `remixLimit` stitch).
-
+- **The choice:** `GoLiveNow` (components/lives/ProfileLive.tsx) shows `FormatPicker` when opened with `?from=clockit`: Just me, Fan wars,
+  Tap wars, Gifting challenge, and Stream a game / Play a friend live as disabled "Coming soon" rows (`FORMAT_ROWS`). `go_live` takes
+  `format`; `startProfileLive` → `startProfileRoom` → `openRoom` stores `RoomDoc.format` (Fan wars and a challenge refuse gifts off).
+- **The round:** `RoomDoc.battle` (`LiveBattle` in lib/live-wars.ts): `kind` fans | taps | goal, `round`, `status` on | done, `sides`
+  (uid, name, username, `score`, top three `fans` { uid, name, n }), `minutes`, `startedAt`, `endsAt`, `forfeit`, `gifts` (Tap wars:
+  gifts add points), `goal` { giftId?, giftName?, target, promise?, reachedAt? }, `winner` (a side's uid, "" for a draw), `countedAt`.
+  Server-written only. `{ action: "battle", id, op: "start" | "finish" | "clear" }` on /api/community/rooms (`battleStep`): only the host
+  starts or clears, in a profile live; a war needs the guest on stage (`stageOf`; the host picks if several). With the studio on, the
+  layout goes to Auto with no focus (side by side); without it the screens draw `BattleStage`, the two side by side. The host may end a
+  round early; anyone may `finish` once `endsAt` passes (every screen asks when its timer hits 0, the host at once, others after 2–6 s).
+  `endRoom` finishes a round still on, and deletes `communityRooms/{id}/wars` once the live has ended. Start, goal reached and result are
+  chat lines (new room event kind `battle`, weighted like a burst for the highlight's busiest stretch).
+- **Points:** Fan wars ₦1 a point; Tap wars a tap a point and, with gifts on, ₦10 a point (`TAP_GIFT_NAIRA`); a challenge counts the
+  chosen gift's quantity, or naira for a total (`giftPoints`). Top fans are kept as each gift or batch arrives (scores only grow, so
+  `withFan` is exact). Anonymous gifters show as "Someone" under a hashed key.
+- **Gifts reach a side** from `notifyGift` in lib/payments.ts (runs once after a fresh settled payment) → `countBattleGift`: the gift's
+  `liveId` room, its `publisherUid` must be a side and the round on. One transaction reads the room, the payment's marker
+  `wars/r{n}/gifts/{reference}` (so a payment is never counted twice) and the fan's `wars/r{n}/people/{uid}`, then updates `battle`.
+  The receiver is chosen by the viewer: the bar's 🎁 Gift @x buttons open the usual gift sheet for that creator with the live's id.
+- **Taps:** phones batch taps and send `{ action: "taps", id, side, n }` about once a second (`useTaps`). `sendTaps` refuses the two
+  creators and people not in the live, and keeps each viewer to `TAP_RATE` (12) a second with a `TAP_BURST` (24) bucket on their own
+  people doc (`takeTaps`; extras dropped, a batch at most 60). Counted taps go to one of `TAP_SHARDS` (10) counters, never the room doc;
+  `refreshTaps` sums the counters and reads each side's top three (`orderBy("s0"|"s1")`) onto the room at most every 2 s (claimed with
+  `battle.countedAt`; totals never go down), and once more when the round ends. The route also rate-limits `room-taps`.
+- **Highlights:** `makeLiveHighlight` (lib/live-highlights-server.ts): when the room's last round is a finished Fan wars or Tap wars
+  (`warForHighlight`), the host's post takes the result as its caption (`highlightCaptionFor`, "Fan wars with @amaka · @emmanuel won
+  7,980 to 5,020") and `guestHighlight` cuts a second clip of the same window for the other creator (checked like the host: not suspended,
+  teen, child or hidden, has a username), posted as theirs with the same `fullLive`; its id is `cubeVideos.highlightGuestPostId`, and
+  removing the NotesCube video drops both. If the guest's clip fails the host's stands and the guest's isn't retried. With several rounds
+  in one live only the last finished one is named.
+- **Rules:** `communityRooms/{id}/wars/**` server-only in firestore.rules. No composite index (single-field orderBy on a subcollection).
+- **Not done:** the guest's camera being on is shown in the setup sheet (🎥) but not required by the server (an audio-only room can still
+  run a round). Stream a game and Play a friend live are placeholders only. Rounds aren't kept as a history (the room holds the latest).
+- Tests: `tests/live-wars/live-wars.test.ts` (`test:live-wars`: setup, points, fans, winner, tap bucket, lines) and
+  `tests/live-wars/live-wars.emulator.ts` (`test:live-wars-server`: format on the room, start rules, paid gifts → sides, once per
+  payment, anonymous fans, early finish host-only, tap caps and batched totals, taps-and-gifts, challenge reached, end of live), both in CI.

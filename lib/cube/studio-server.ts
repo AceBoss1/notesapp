@@ -361,9 +361,9 @@ export async function removeVideo(db: Firestore, me: CubeViewer, id: string, dep
   await db.doc(`cubeVideos/${id}`).update({ status: "removed", highlightDue: false, updatedAt: now.toISOString() });
   if (isPublished(v)) await recountVideos(db, me.uid);
   // A live's highlight on ClockIt-Na links here, so it goes too (lib/live-highlights-server.ts).
-  if (v.highlightPostId) {
+  if (v.highlightPostId || v.highlightGuestPostId) {
     const { dropHighlight } = await import("../live-highlights-server");
-    await dropHighlight(db, v.highlightPostId, (uid) => deps.stream.remove(uid)).catch(() => {});
+    for (const pid of [v.highlightPostId, v.highlightGuestPostId]) if (pid) await dropHighlight(db, pid, (uid) => deps.stream.remove(uid)).catch(() => {});
   }
   return { removed: true };
 }

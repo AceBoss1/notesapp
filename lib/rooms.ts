@@ -45,7 +45,8 @@ export const ROOM_CHAT_MAX = 500;
 // live opened from ClockIt-Na, "linkedin" a
 // LinkedIn comment brought in by our server; none is #NotesApp.
 export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "clockit" | "linkedin" };
-export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow"] as const;
+// battle: a live war or gifting challenge started, reached its goal or ended (lib/live-wars-server.ts).
+export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow", "battle"] as const;
 export type RoomEventKind = (typeof ROOM_EVENT_KINDS)[number];
 
 export type RoomMode = "p2p" | "relay";
@@ -113,6 +114,10 @@ export type RoomDoc = {
   likes?: number;
   // Notes Live Studio (v0.177.0, lib/studio.ts): the broadcast graphics every screen draws over the live. Server-written.
   studio?: import("./studio").StudioState;
+  // ClockIt-Na live wars (v0.286.0, lib/live-wars.ts): the kind of live chosen when going live from ClockIt-Na (Just me, Fan wars, Tap
+  // wars, Gifting challenge), and the round now running or last finished (scores, top fans, timer, result). Server-written.
+  format?: import("./live-wars").LiveFormat;
+  battle?: import("./live-wars").LiveBattle | null;
 };
 export const PROFILE_LIVE_AUDIENCES = ["everyone", "followers", "subscribers"] as const;
 export type ProfileLiveAudience = (typeof PROFILE_LIVE_AUDIENCES)[number];

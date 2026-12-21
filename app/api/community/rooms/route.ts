@@ -6,6 +6,7 @@ import { iceServers } from "@/lib/calls-server";
 import { CommunityError } from "@/lib/community-server";
 import { consentToRecording, recordingChoice } from "@/lib/live-recording-server";
 import { mintLiveToken } from "@/lib/live-rooms-server";
+import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import {
   answerInvite, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
@@ -37,6 +38,7 @@ const fail = (err: unknown, fallback: string) => (err instanceof CommunityError 
 //      or on) · { action: "stagemode", id, mode } · { action: "mods", id, mods } (host) · { action: "camoff", id, uid } ·
 //      { action: "ban", id, uid } (out of this live) · { action: "pin", id, text } · { action: "consentask", id, uid } ·
 //      { action: "modlog", id } → { log } (host). Each needs its permission (lib/rooms.ts MOD_PERMS), checked in lib/rooms-server.ts.
+//      { action: "battle", id, op, … } and { action: "taps", id, side, n }: ClockIt-Na live wars (lib/live-wars-server.ts)
 //      { action: "livetoken", id } → { url, token, exp } (relay rooms on the live-rooms worker: a 10-minute token for the room's
 //        WebSocket, for someone already in the room; lib/live-rooms-server.ts)
 export async function GET(req: NextRequest) {
@@ -118,6 +120,19 @@ export async function POST(req: NextRequest) {
         const limited = body.op === "say" ? await rateLimit(req, "room-subs", me.uid, 400, 600) : await rateLimit(req, "room-studio", me.uid, 120, 600);
         if (limited) return limited;
         return NextResponse.json(await studioStep(db, me.uid, body.id, body));
+      }
+      // ClockIt-Na live wars (lib/live-wars-server.ts): { action: "battle", id, op: "start" | "finish" | "clear", … } (the host starts and
+      // clears; anyone may finish once the time is up) · { action: "taps", id, side, n } (Tap wars: a viewer's taps, about once a second).
+      case "battle": {
+        const limited = await rateLimit(req, "room-battle", me.uid, 60, 600);
+        if (limited) return limited;
+        return NextResponse.json(await battleStep(db, me.uid, body.id, body));
+      }
+      case "taps": {
+        // About one a second from each viewer; the server also keeps each to TAP_RATE taps a second whatever they send.
+        const limited = await rateLimit(req, "room-taps", me.uid, 400, 300);
+        if (limited) return limited;
+        return NextResponse.json(await sendTaps(db, me.uid, body.id, body.side, body.n));
       }
       default: throw new CommunityError(400, "Unknown action.");
     }

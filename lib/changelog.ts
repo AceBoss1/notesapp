@@ -11,21 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.286.1",
-    bump: "patch",
-    date: "2026-12-21",
-    changes: [
-      { kind: "added", text: "A Book a call link shared in a chat or a comment shows a card with the photo, the call and Book a call, instead of a bare link." },
-      { kind: "changed", text: "Comments on journals and Media show the card of a #NotesApp link (a profile, journal, item, course, replay or Book a call link), as chats do, for visitors too." },
-    ],
-  },
-  {
-    version: "v0.283.0",
+    version: "v0.286.0",
     bump: "minor",
     date: "2026-12-21",
     changes: [
-      { kind: "added", text: "Every ClockIt-Na video shows when it was posted beside the creator's name: 3h ago or 2d ago in its first week, then the day (21 Dec)." },
-      { kind: "added", text: "ClockIt-Na's Share has Download video: the video saves with the creator's @username and the NotesApp mark on it, when the creator allows downloads. On your own video it turns downloads on." },
+      { kind: "added", text: "Going live from ClockIt-Na now asks what kind of live: Just me, Fan wars, Tap wars or a Gifting challenge. Stream a game and Play a friend live are coming soon." },
+      { kind: "added", text: "Fan wars: invite another creator on stage, agree a forfeit and start a 3 or 5 minute round. Gifts to each of you fill your side of the bar, with the timer and each side's top three fans on screen. When time's up the winner is crowned, and the host can call a rematch or the next round." },
+      { kind: "added", text: "Tap wars: free for viewers. Tap your creator's half of the screen and every tap is a point, with a +1 as you tap and your own count for them. The host can also let gifts add points." },
+      { kind: "added", text: "Gifting challenge: set a goal, like 50 Jollof Plates or a naira total, a time limit of 5, 10 or 15 minutes, and what you'll do when it's reached. The bar fills as gifts come in, with your top gifter and a celebration when you hit it." },
+      { kind: "added", text: "A recorded Fan wars or Tap wars live posts its highlight on ClockIt-Na for both creators, each linking to the same full live, with the result in the caption." },
     ],
   },
   {
