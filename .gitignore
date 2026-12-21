@@ -40,3 +40,6 @@ public/demo-cert/
 /workers/live-rooms/.wrangler
 /workers/nana-lite/node_modules
 /workers/nana-lite/.wrangler
+
+# Claude Code working folders (a session's own copies of this repository)
+.claude/worktrees/

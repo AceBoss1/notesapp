@@ -312,7 +312,7 @@ export async function createMoment(db: Firestore, owner: { uid: string; username
   if (full.songId) await countUse(db, full.songId, "moments");
   if (text.includes("@")) {
     const u = (await db.doc(`users/${owner.uid}`).get()).data();
-    await notifyMentions(db, { kind: "moment", sourceId: id, text, author: { uid: owner.uid, name: String(u?.displayName ?? owner.username), username: owner.username, avatar: String(u?.avatar ?? "") }, where: "in a moment", linkHref: `/u/${owner.username}` }, now).catch(() => {});
+    await notifyMentions(db, { kind: "moment", sourceId: id, text, author: { uid: owner.uid, name: String(u?.displayName ?? owner.username), username: owner.username, avatar: String(u?.avatar ?? "") }, where: "in a moment", linkHref: `/u/${owner.username}?moment=${encodeURIComponent(id)}` }, now).catch(() => {});
   }
   return toView(id, full, owner.uid, false, deps);
 }
@@ -356,7 +356,7 @@ export async function shareToMoment(
   // Fan points for sharing a creator's work (lib/fans.ts: 10 a share, 5 a day count).
   if (card.creatorUsername) await addFanPointsByUsername(db, card.creatorUsername, owner.uid, { action: "share" }).catch(() => 0);
   if (text.includes("@")) {
-    await notifyMentions(db, { kind: "moment", sourceId: id, text, author: { uid: owner.uid, name: String(ownerDoc?.displayName ?? owner.username), username: owner.username, avatar: String(ownerDoc?.avatar ?? "") }, where: "in a moment", linkHref: `/u/${owner.username}` }, now).catch(() => {});
+    await notifyMentions(db, { kind: "moment", sourceId: id, text, author: { uid: owner.uid, name: String(ownerDoc?.displayName ?? owner.username), username: owner.username, avatar: String(ownerDoc?.avatar ?? "") }, where: "in a moment", linkHref: `/u/${owner.username}?moment=${encodeURIComponent(id)}` }, now).catch(() => {});
   }
   return toView(id, full, owner.uid, false, deps);
 }

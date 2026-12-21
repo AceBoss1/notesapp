@@ -17,7 +17,8 @@ import type { CallKind } from "./calls";
 
 export const BOOK_PATH = "/book";
 // Goes up when the card is drawn differently, so LinkedIn and others fetch it again instead of keeping the old picture.
-export const CARD_REV = 2;
+// 3 (owner, 21 Dec 2026): LinkedIn still showed "EA" from a card made before the photo was converted from WebP (#498).
+export const CARD_REV = 3;
 export const BOOK_MINUTES = [15, 20, 30, 45, 60] as const;
 export const BOOK_TITLE_MAX = 70;
 export const BOOK_ABOUT_MAX = 240;
