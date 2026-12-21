@@ -7,7 +7,7 @@ import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
 import type { Studio } from "@/lib/media-server";
-import { AUDIENCE_LABEL, MEDIA_AUDIENCES, MEDIA_CAPTION_MAX, secondsText, type MediaAudience, type MediaPostView } from "@/lib/media-rules";
+import { AUDIENCE_LABEL, MEDIA_AUDIENCES, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, secondsText, type MediaAudience, type MediaPostView } from "@/lib/media-rules";
 import { LIMIT_TIER_LABEL } from "@/lib/limits";
 import { DOWNLOADS_NOTE, MARK_NOTE } from "@/lib/media-mark";
 import { loadStudio, mediaApi, sendToStream, videoInfo } from "@/lib/media-client";
@@ -101,6 +101,7 @@ export default function ClockitStudio() {
   const [remix, setRemix] = useState<Remix | null>(null);
   const [songId, setSongId] = useState("");
   const [caption, setCaption] = useState("");
+  const [title, setTitle] = useState(""); // a short title over the description (Adams, 21 Dec 2026)
 
   useEffect(() => {
     let q: URLSearchParams | null = null; try { q = new URLSearchParams(window.location.search); } catch { /* no query */ }
@@ -110,7 +111,7 @@ export default function ClockitStudio() {
       if (!j?.source) { setNote({ ok: false, text: "That video can't be remixed any more, so this will be a new video of your own." }); return; }
       setRemix(j.source);
       if (j.source.songId) setSongId(j.source.songId);
-      setCaption((c) => c || `Remix of @${j.source.username} `);
+      setTitle((t) => t || `Remix of @${j.source.username}`.slice(0, MEDIA_TITLE_MAX));
     }).catch(() => {});
     loadStudio().then((st) => {
       setS(st);
@@ -349,7 +350,7 @@ export default function ClockitStudio() {
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {
-        body: { kind: "video", videoUploadId: up.uploadId, caption, audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
+        body: { kind: "video", videoUploadId: up.uploadId, caption, ...(title.trim() ? { title } : {}), audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id, remixKind: "sound" } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
         signedIn: true,
       });
       setPosted(r.post); setPhase("done");
@@ -375,8 +376,10 @@ export default function ClockitStudio() {
       <div className={`relative h-full w-full max-w-[520px] ${scroll ? "overflow-y-auto" : "overflow-hidden"}`}>{children}</div>
     </div>
   );
-  const top = (title: string, back?: () => void) => (
-    <div className="sticky top-0 z-10 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
+  // solid: on the post screen the form scrolls under it, so it is solid black there (Adams's screenshot, 21 Dec 2026: "Caption" showed
+  // through "Post your ClockIt").
+  const top = (title: string, back?: () => void, solid = false) => (
+    <div className={`sticky top-0 z-10 flex items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)] ${solid ? "bg-black" : "bg-gradient-to-b from-black/80 to-transparent"}`}>
       {back ? <button type="button" onClick={back} className="rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold">‹ Back</button>
         : <Link href={CLOCKIT_PATH} className="rounded-full bg-white/15 px-3 py-1.5 font-ui text-sm font-bold" aria-label={`Close and go to ${CLOCKIT_NAME}`}>✕</Link>}
       <p className="min-w-0 flex-1 truncate font-ui text-[15px] font-extrabold">{title}</p>
@@ -455,13 +458,16 @@ export default function ClockitStudio() {
     const busy = phase === "posting";
     return shell(
       <>
-        {top("Post your ClockIt", busy ? undefined : () => setPhase("review"))}
+        {top("Post your ClockIt", busy ? undefined : () => setPhase("review"), true)}
         <div className="px-4 pb-10">
           <div className="flex gap-3">
             <video src={result.url} muted playsInline className="h-[150px] w-[84px] shrink-0 rounded-xl bg-white/10 object-cover" />
             <div className="min-w-0 flex-1">
-              <label htmlFor="clockit-caption" className="font-ui text-[12.5px] font-bold">Caption</label>
-              <textarea id="clockit-caption" rows={4} maxLength={MEDIA_CAPTION_MAX} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Say what it is. #hashtags and @mentions work."
+              <label htmlFor="clockit-title" className="font-ui text-[12.5px] font-bold">Title</label>
+              <input id="clockit-title" maxLength={MEDIA_TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="A short title"
+                className="mt-1 w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm font-semibold text-white outline-none placeholder:text-white/45 focus:border-white/50" />
+              <label htmlFor="clockit-caption" className="mt-2 block font-ui text-[12.5px] font-bold">Description</label>
+              <textarea id="clockit-caption" rows={3} maxLength={MEDIA_CAPTION_MAX} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Say what it is. #hashtags and @mentions work."
                 className="mt-1 w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/45 focus:border-white/50" />
             </div>
           </div>

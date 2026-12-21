@@ -3740,3 +3740,34 @@ Adams, after v0.275.1: "The CC top right is taking position for the channel logo
 Stream's own CC button in the player's controls at the bottom, and its menu lists every caption track, translated ones included. So the
 top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCaptionTracks` are gone again, and the watch page goes back to
 "(CC to change)". That corner stays free for the channel's logo and wordmark.
+
+
+## ClockIt-Na like TikTok: titles, Hide, editing, the remix pile and its own bar (v0.280.0, 21 Dec 2026)
+
+Adams sent four TikTok screenshots: "it should have title which is short... the long Descriptions on ClockIt-Na should on default show
+first 3 lines with a show more/less link... the full description should be scrollable... a hide all icon and text button. Creators should
+be able to edit title or descriptions... Remix should also allow placing the original video by side or top/bottom position or using only
+sound... links back to original and shows a remix counter on the original as well as clicking counter should show a pile of remix... that's
+how ClockIt-Na should be on opening it". The mockups (`docs/mockups/clockit-tiktok/`) were approved with "they can have inbox which is
+shared with whole of notesapp, replace friends with any other important tab... maybe analytics, retain everything else we had already".
+
+- **Title:** `mediaPosts.title`, one line, up to 80 (`MEDIA_TITLE_MAX`, `cleanTitle`), checked with the caption by the same content gate
+  and removed with it on a takedown. The studio has a Title box above the (now) Description; a remix's title starts as "Remix of @x".
+- **Description:** `Description` in `ClockitFeed` clamps to three lines with more; opened, it scrolls inside 38% of the screen with less,
+  and the video darkens behind it. Taps on it don't pause the video.
+- **Hide:** the eye at the top (and Clear screen in More) hides the rail, the words, the top bar and the bottom bar; Show brings them back.
+- **Edit:** `EditClockit` (More → Edit title and description, own videos) PATCHes title, caption and audience.
+- **Remix pile:** the 🔁 count opens `RemixPile`: public remixes (`remixOf.id ==`, audience everyone, not teen or suspended creators),
+  Most watched (`trendingScore`) or Newest, up to `REMIX_PILE_MAX`; a tile opens the Remixes feed (`/clockit?remixes=<id>&v=<tile>`).
+  With no remixes yet, the count goes straight to the studio. Each remix stores `remixOf.kind`; only `sound` is recorded today. The
+  side-by-side, top-and-bottom and picture-in-picture recorder is the next PR: it needs the original's HLS drawn onto the studio canvas
+  (hls.js) with its audio mixed in.
+- **Bar:** `ClockitBar` takes the phone's bottom tabs' place inside ClockIt-Na: Home (#NotesApp's home, `/journals`, with the #NotesApp
+  mark: Adams, "there has to be a way to get back to either notesapp home or profile"; For you at the top is the feed's start), Analytics (`/profile/analytics?tab=adshare&kind=clockit`),
+  +, Inbox (`/messages`, the shared NotesApp inbox with its unread count) and Profile. The top + moved into it; back, the tabs, sound, full
+  screen and Go live stay.
+- **Studio:** the Post your ClockIt bar is solid, so it no longer overlaps the preview.
+
+Tests: `clockit.test.ts` (`sortRemixes`, the remixes link), `tests/clockit/remixes.emulator.ts` (`test:clockit-server`: the pile and
+feed leave out followers-only, teen and suspended remixes; title edit, clear and owner-only).
+

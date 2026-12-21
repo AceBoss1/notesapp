@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.280.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na videos can have a short title, shown in bold above the description. The description shows its first three lines with more to read the rest, which scrolls when it's long, and less to fold it again." },
+      { kind: "added", text: "Edit the title, description and who can see it on your own ClockIt-Na videos after posting, from More → Edit title and description." },
+      { kind: "added", text: "Hide (the eye at the top) clears everything off the screen so you can watch the video alone; tap Show to bring it all back. Clear screen in More does the same." },
+      { kind: "added", text: "The remix count on a video opens every public remix of it, most watched or newest first, each saying how it was made. Tap one to watch them all one after another, or Remix it too to make your own." },
+      { kind: "changed", text: "ClockIt-Na opens full screen with its own bar along the bottom: Home (back to #NotesApp's home), Analytics, + to make a ClockIt, Inbox (your NotesApp messages) and Profile. For you at the top takes you back to the start of the videos." },
+      { kind: "fixed", text: "In the ClockIt-Na studio, the Post your ClockIt bar no longer sits over the video behind it." },
+    ],
+  },
+  {
     version: "v0.278.0",
     bump: "minor",
     date: "2026-12-21",

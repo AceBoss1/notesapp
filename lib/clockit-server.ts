@@ -3,8 +3,8 @@ import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
 import {
-  PAGE_SIZE, POOL_SIZE, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, startWith, withHidden, withSaved,
-  type ClockitFeed, type RankInput,
+  PAGE_SIZE, POOL_SIZE, REMIX_PILE_MAX, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, sortRemixes, startWith, withHidden, withSaved,
+  type ClockitFeed, type RankInput, type RemixSort,
 } from "./clockit";
 
 // 👌 ClockIt-Na on the server (lib/clockit.ts has the rules, docs/CLOCKIT.md the plan). Every video is a Media video post
@@ -57,7 +57,8 @@ const ownerOf = (uid: string, u: Record<string, unknown>, username: string): Clo
   uid, username: String(u.username ?? username), displayName: String(u.displayName ?? u.username ?? username), avatar: String(u.avatar ?? ""),
 });
 
-export type FeedInput = { feed: ClockitFeed; cursor?: unknown; start?: unknown; username?: unknown; days?: number };
+// remixesOf and sort: the Remixes feed (every remix of one video). pageSize: the pile asks for more than a page at once.
+export type FeedInput = { feed: ClockitFeed; cursor?: unknown; start?: unknown; username?: unknown; days?: number; remixesOf?: unknown; sort?: RemixSort; pageSize?: number };
 
 export async function clockitFeed(db: Firestore, viewer: Person | null, input: FeedInput, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitPage> {
   const offset = offsetOf(input.cursor);
@@ -94,6 +95,14 @@ export async function clockitFeed(db: Firestore, viewer: Person | null, input: F
     const snap = await db.collection("mediaPosts").where("ownerUid", "==", uid).get();
     rows = snap.docs.map((d) => ({ id: d.id, p: d.data() as MediaPostDoc })).filter((x) => isClockit(x.p))
       .map((x) => rowOf(x.id, x.p)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => ({ ...r, why: `@${feedOwner!.username}'s videos` }));
+  } else if (input.feed === "remixes") {
+    // Every remix of one video, wherever it was made (any kind), with the same checks as For you: a remix is seen here only by those who
+    // could see it in a public feed.
+    if (!isPostId(input.remixesOf)) throw new MediaError(404, "That video wasn't found.");
+    publicOnly = true;
+    const snap = await db.collection("mediaPosts").where("remixOf.id", "==", input.remixesOf).limit(POOL_SIZE).get();
+    const pool = snap.docs.map((d) => rowOf(d.id, d.data() as MediaPostDoc)).filter((r) => isClockit(r.doc) && r.doc.audience === "everyone");
+    rows = markOwn(sortRemixes(pool, input.sort ?? "top").map((r) => ({ ...r, why: `Remix of @${r.doc.remixOf?.ownerUsername ?? ""}` })), viewer?.uid ?? null);
   } else {
     publicOnly = true;
     const snap = await db.collection("mediaPosts").where("kind", "==", "video").where("status", "==", "ready").orderBy("createdAt", "desc").limit(POOL_SIZE).get();
@@ -124,8 +133,9 @@ export async function clockitFeed(db: Firestore, viewer: Person | null, input: F
   // Fill the page, checking each creator once: suspended, blocked either way, teen rules and the post's audience.
   const items: ClockitItem[] = [];
   let i = offset;
-  for (; i < ordered.length && items.length < PAGE_SIZE; ) {
-    const batch = ordered.slice(i, i + PAGE_SIZE * 2);
+  const size = Math.max(1, Math.min(REMIX_PILE_MAX, input.pageSize ?? PAGE_SIZE));
+  for (; i < ordered.length && items.length < size; ) {
+    const batch = ordered.slice(i, i + size * 2);
     await who.load(batch.map((r) => r.ownerUid));
     for (const r of batch) {
       i++;
@@ -137,7 +147,7 @@ export async function clockitFeed(db: Firestore, viewer: Person | null, input: F
       const rel = await who.rel(owner);
       if (!mediaPageVisible(u, rel) || !mediaVisible({ owner: u, audience: r.doc.audience, status: r.doc.status, rel })) continue;
       items.push({ post: toView(r.id, r.doc, viewer?.uid ?? null, deps), owner: ownerOf(r.ownerUid, u, r.ownerUsername), why: r.why, following: rel.viewerFollows && !rel.self });
-      if (items.length >= PAGE_SIZE) break;
+      if (items.length >= size) break;
     }
   }
   return { items, next: i < ordered.length ? cursorOf(i) : null, feed: input.feed, ...(feedOwner ? { owner: feedOwner } : {}) };
@@ -206,5 +216,14 @@ export async function clockitShelf(db: Firestore, viewer: Person | null, days: n
     cursor = page.next;
   }
   return out.slice(0, 12);
+}
+// The pile behind a video's 🔁 count: its remixes as tiles (each with its kind), most watched or newest, and how many there are in all.
+export type RemixTile = ClockitTile & { kind: string };
+export async function clockitRemixes(db: Firestore, viewer: Person | null, id: unknown, sort: RemixSort, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<{ total: number; tiles: RemixTile[] }> {
+  if (!isPostId(id)) throw new MediaError(404, "That video wasn't found.");
+  const total = Number((await db.doc(`mediaPosts/${id}`).get()).data()?.remixCount ?? 0);
+  const page = await clockitFeed(db, viewer, { feed: "remixes", remixesOf: id, sort, pageSize: REMIX_PILE_MAX }, deps, now);
+  const tiles = page.items.map((it) => ({ id: it.post.id, cover: it.post.cover, durationSec: it.post.video?.durationSec ?? 0, viewCount: it.post.viewCount, caption: (it.post.title || it.post.caption).slice(0, 120), username: it.owner.username, avatar: it.owner.avatar, kind: it.post.remixOf?.kind ?? "sound" }));
+  return { total: Math.max(total, tiles.length), tiles };
 }
 // Account deletion removes clockitPrefs/{uid} (Not interested and Saved) with the rest of Media (lib/account-server.ts).

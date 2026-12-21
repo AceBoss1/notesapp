@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -158,5 +158,15 @@ assert.equal(followBadge({ mine: false, following: true, justFollowed: true }), 
 assert.equal(followBadge({ mine: false, following: true, justFollowed: false }), null, "already followed: no badge");
 assert.equal(followBadge({ mine: true, following: false, justFollowed: false }), null, "never on your own videos");
 assert.equal(followBadge({ mine: true, following: false, justFollowed: true }), null);
+
+// ── Remixes: the pile behind a video's 🔁 count, and the feed that plays them ──
+const rmx = (id: string, viewCount: number, createdAt: string): RankInput => ({ id, ownerUid: "u", createdAt, viewCount, completeCount: 0, reactionsCount: 0, sharesCount: 0, remixCount: 0, commentsCount: 0, giftsCount: 0 });
+const pile = [rmx("a", 5, "2026-12-20T10:00:00Z"), rmx("b", 50, "2026-12-19T10:00:00Z"), rmx("c", 5, "2026-12-21T10:00:00Z")];
+assert.deepEqual(sortRemixes(pile, "top").map((r) => r.id), ["b", "c", "a"], "most watched first, newer on a tie");
+assert.deepEqual(sortRemixes(pile, "new").map((r) => r.id), ["c", "a", "b"], "newest first");
+assert.deepEqual(pile.map((r) => r.id), ["a", "b", "c"], "the list it was given is left alone");
+assert.ok(REMIX_PILE_MAX >= 30 && REMIX_PILE_MAX <= 100);
+assert.equal(isClockitFeed("remixes"), true);
+assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), `${CLOCKIT_PATH}?remixes=orig00000001&v=rmx000000002`);
 
 console.log("ALL OK");

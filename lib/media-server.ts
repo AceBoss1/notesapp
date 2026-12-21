@@ -8,7 +8,7 @@ import { originalEligible } from "./original-sounds";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
 import {
-  DOWNLOADS_OFF, GB, MEDIA_CAPTION_MAX, MEDIA_PICTURES_MAX, MEDIA_PICTURE_MAX_BYTES, MEDIA_PINNED_MAX, MEDIA_REACTIONS, MEDIA_SOUND, TEEN_DOWNLOAD_BLOCKED,
+  DOWNLOADS_OFF, GB, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, isRemixKind, MEDIA_PICTURES_MAX, MEDIA_PICTURE_MAX_BYTES, MEDIA_PINNED_MAX, MEDIA_REACTIONS, MEDIA_SOUND, TEEN_DOWNLOAD_BLOCKED,
   allowedSwitches, cleanMediaSettings, isMediaAudience, isMediaKind, isOwnMediaKey, mediaPageVisible, mediaVisible, sitePicturesOf, sniffPicture,
   streamPlayer, streamPoster, canRemix,
   type MediaAudience, type MediaPicture, type MediaPostDoc, type MediaPostView, type MediaSettings, type Relation, type ReplayTile, type SitePicture,
@@ -158,13 +158,13 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
   const video = p.video ? { streamUid: p.video.streamUid, durationSec: p.video.durationSec, poster: streamPoster(p.video.streamUid), player: streamPlayer(p.video.streamUid) } : undefined;
   const mine = viewerUid === p.ownerUid;
   return {
-    id, kind: p.kind, caption: p.caption, sound: p.sound, ...(p.songId ? { songId: p.songId } : {}), ...(originalSoundOf(p) ? { originalSoundId: originalSoundOf(p) } : {}), status: p.status, ...(mine && p.rejectedReason ? { rejectedReason: p.rejectedReason } : {}),
+    id, kind: p.kind, caption: p.caption, ...(p.title ? { title: p.title } : {}), sound: p.sound, ...(p.songId ? { songId: p.songId } : {}), ...(originalSoundOf(p) ? { originalSoundId: originalSoundOf(p) } : {}), status: p.status, ...(mine && p.rejectedReason ? { rejectedReason: p.rejectedReason } : {}),
     pictures, ...(video ? { video } : {}), cover: video && p.status === "ready" ? video.poster : pictures[0] ?? "",
     audience: p.audience, allowComments: p.allowComments, allowShares: p.allowShares, allowGifts: p.allowGifts, allowDownloads: p.allowDownloads,
     pinned: p.pinned, createdAt: p.createdAt,
     viewCount: p.viewCount ?? 0, downloadCount: p.downloadCount ?? 0, sharesCount: p.sharesCount ?? 0, commentsCount: p.commentsCount ?? 0, reactionsCount: p.reactionsCount ?? 0, giftsTotal: p.giftsTotal ?? 0,
     mine,
-    ...(p.remixOf ? { remixOf: { id: p.remixOf.id, username: p.remixOf.ownerUsername } } : {}), remixCount: p.remixCount ?? 0, remixable: canRemix(p),
+    ...(p.remixOf ? { remixOf: { id: p.remixOf.id, username: p.remixOf.ownerUsername, ...(p.remixOf.kind ? { kind: p.remixOf.kind } : {}) } } : {}), remixCount: p.remixCount ?? 0, remixable: canRemix(p),
     // The video's download: others only learn it is ready; the creator also sees it being prepared, or why it failed.
     ...(p.download && p.allowDownloads && (mine || p.download.state === "ready") ? { videoDownload: downloadView(p.download) } : {}),
     ...(mine && p.download?.state === "failed" && p.download.why ? { videoDownloadWhy: p.download.why } : {}),
@@ -193,6 +193,12 @@ async function mentionGate(db: Firestore, author: Person, text: string): Promise
 const cleanCaption = (v: unknown) => {
   const s = String(v ?? "").replace(/\r\n/g, "\n").trim();
   if (s.length > MEDIA_CAPTION_MAX) throw new MediaError(413, `Captions can be up to ${MEDIA_CAPTION_MAX.toLocaleString("en-NG")} characters.`);
+  return s;
+};
+// A title: one line, spaces tidied, up to MEDIA_TITLE_MAX characters. Empty means none.
+export const cleanTitle = (v: unknown) => {
+  const s = String(v ?? "").replace(/\s+/g, " ").trim();
+  if (s.length > MEDIA_TITLE_MAX) throw new MediaError(413, `Titles can be up to ${MEDIA_TITLE_MAX} characters.`);
   return s;
 };
 const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
@@ -234,6 +240,7 @@ export async function startMediaVideo(db: Firestore, owner: Person, tier: Accoun
 
 export type CreateInput = {
   kind?: unknown; caption?: unknown; audience?: unknown; pictureKeys?: unknown; videoUploadId?: unknown; songId?: unknown; remixOf?: unknown;
+  title?: unknown; remixKind?: unknown; // the short title, and the kind of remix (lib/media-rules.ts REMIX_KINDS; sound when left out)
   captions?: unknown; // a video's subtitles: { words: [{ w, s, e, u? }], style, place } (lib/moments-tidy.ts)
   // Original sounds (lib/original-sounds.ts): the print of the video's sound read on the device (lib/sound-print-client.ts), the keys
   // to look it up by, or silent when it has no sound.
@@ -253,6 +260,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   if (!owner.username) throw new MediaError(400, "Finish setting up your profile first.");
   if (!isMediaKind(input.kind)) throw new MediaError(400, "Choose a video or pictures.");
   const caption = cleanCaption(input.caption);
+  const title = cleanTitle(input.title);
   await mentionGate(db, owner, caption);
   const audience: MediaAudience = isMediaAudience(input.audience) ? input.audience : "everyone";
   const user = (await db.doc(`users/${owner.uid}`).get()).data();
@@ -267,8 +275,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   if (input.remixOf && !remix) throw new MediaError(409, "That post can't be remixed any more.");
   if (remix && remix.ownerUid === owner.uid) throw new MediaError(400, "That's your own post: post it again instead.");
   const base = {
-    ...(remix ? { remixOf: { id: remix.id, ownerUid: remix.ownerUid, ownerUsername: remix.username } } : {}),
-    ownerUid: owner.uid, ownerUsername: owner.username, kind: input.kind, caption, sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
+    ...(remix ? { remixOf: { id: remix.id, ownerUid: remix.ownerUid, ownerUsername: remix.username, kind: isRemixKind(input.remixKind) ? input.remixKind : "sound" as const } } : {}),
+    ownerUid: owner.uid, ownerUsername: owner.username, kind: input.kind, caption, ...(title ? { title } : {}), sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
     pinned, ...(pinned ? { pinnedAt: now.toISOString() } : {}), createdAt: now.toISOString(), updatedAt: now.toISOString(),
     viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0,
   };
@@ -291,7 +299,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     // AI content checks: the caption and every picture, before the post exists. A blocked or held post isn't made; the uploads stay so
     // the member can take the photo out and post again.
     await gateContent(db, {
-      uid: owner.uid, kind: "media", label: caption || "pictures", text: caption, pictures: pictures.map((x) => deps.publicUrl(x.key)),
+      uid: owner.uid, kind: "media", label: title || caption || "pictures", text: [title, caption].filter(Boolean).join("\n"), pictures: pictures.map((x) => deps.publicUrl(x.key)),
       where: { href: `/u/${owner.username}` }, path: ref.path, takedown: { update: { status: "rejected", rejectedReason: TAKEN_DOWN } },
     });
     const bytes = pictures.reduce((n, p) => n + p.bytes, 0);
@@ -311,8 +319,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   // Subtitles: cleaned here and again against the video's real length below; their words are checked with the caption.
   const said = videoCaptions(input.captions, MAX_CAPTION_SECONDS);
   // The caption now; the video's poster and frames once Stream has it ready (refreshVideo), while it is still hidden.
-  const checkText = [caption, captionText(said)].filter(Boolean).join("\n");
-  if (checkText) await gateContent(db, { uid: owner.uid, kind: "media", label: caption || "a video's subtitles", text: checkText, path: ref.path, takedown: { update: { status: "rejected", rejectedReason: TAKEN_DOWN } } });
+  const checkText = [title, caption, captionText(said)].filter(Boolean).join("\n");
+  if (checkText) await gateContent(db, { uid: owner.uid, kind: "media", label: title || caption || "a video's subtitles", text: checkText, path: ref.path, takedown: { update: { status: "rejected", rejectedReason: TAKEN_DOWN } } });
   const upRef = db.doc(`mediaUploads/${uploadId}`);
   const doc = await db.runTransaction(async (t) => {
     const up = (await t.get(upRef)).data();
@@ -495,7 +503,7 @@ export async function sweepProcessingVideos(db: Firestore, deps: MediaDeps, now 
 }
 
 // captions: null takes a video's subtitles off (they can't be changed after posting, only removed, as on Moments).
-export type UpdateInput = { caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown };
+export type UpdateInput = { title?: unknown; caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown };
 export async function updateMediaPost(db: Firestore, owner: Person, id: string, input: UpdateInput, deps: Pick<MediaDeps, "publicUrl" | "stream">, now = new Date()): Promise<MediaPostView> {
   const ref = db.doc(`mediaPosts/${id}`);
   const p = (await ref.get()).data() as MediaPostDoc | undefined;
@@ -505,6 +513,12 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.caption = cleanCaption(input.caption);
     await mentionGate(db, owner, patch.caption);
     if (patch.caption && patch.caption !== p.caption) await gateContent(db, { uid: owner.uid, kind: "media", label: patch.caption, text: patch.caption, path: ref.path, restore: { update: { caption: patch.caption } }, takedown: { update: { caption: p.caption } } });
+  }
+  // The title (ClockIt-Na's Edit, Adams 21 Dec 2026): checked like the caption; empty takes it off.
+  if (input.title !== undefined) {
+    const title = cleanTitle(input.title);
+    if (title && title !== (p.title ?? "")) await gateContent(db, { uid: owner.uid, kind: "media", label: title, text: title, path: ref.path, restore: { update: { title } }, takedown: { update: { title: p.title ?? "" } } });
+    patch.title = title ? title : (FieldValue.delete() as unknown as string);
   }
   if (input.captions === null && p.captions) patch.captions = FieldValue.delete() as unknown as Captions;
   if (input.audience !== undefined) {
@@ -522,7 +536,7 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.pinnedAt = input.pinned ? now.toISOString() : (FieldValue.delete() as unknown as string);
   }
   await ref.update(patch);
-  let next = { ...p, ...patch, pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
+  let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
   // A video's downloads: on asks Stream for the MP4 of the marked video (once it is ready and marked: refreshVideo and the re-marking
   // job start it otherwise); off removes the MP4.
   if (p.kind === "video" && patch.allowDownloads !== p.allowDownloads) {
@@ -824,7 +838,9 @@ export async function deleteAllMedia(db: Firestore, uid: string, deps: MediaDeps
 // ── Remix (owner, 12 Nov 2026) ──────────────────────────────────────────────────────────────────────────────────────────────────
 // What a remix starts from: the post's id, its creator, its sound and a cover to show in the studio. null when it can't be remixed
 // (not ready, not for everyone, shares switched off, or a creator who is a child or in teen mode).
-export type RemixSource = { id: string; ownerUid: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string };
+// player and durationSec: the original video itself, for the remixes that put it in the frame (side by side, top and bottom, picture in
+// picture), played in the studio from Stream's public address (lib/screen-modes.ts streamHls).
+export type RemixSource = { id: string; ownerUid: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; player?: string; durationSec?: number };
 export async function remixSource(db: Firestore, id: unknown): Promise<RemixSource | null> {
   if (typeof id !== "string" || !/^[A-Za-z0-9]{10,40}$/.test(id)) return null;
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
@@ -833,7 +849,8 @@ export async function remixSource(db: Firestore, id: unknown): Promise<RemixSour
   if (!u || u.teen === true || u.kid === true || u.suspended === true) return null;
   // A video with an Original sound hands it on: the remix uses just that audio, credited to whoever it belongs to.
   const songId = p.songId ?? originalSoundOf(p);
-  return { id, ownerUid: p.ownerUid, username: p.ownerUsername, kind: p.kind, ...(songId ? { songId } : {}), sound: p.sound, caption: p.caption.slice(0, 140), cover: p.video ? streamPoster(p.video.streamUid) : "" };
+  return { id, ownerUid: p.ownerUid, username: p.ownerUsername, kind: p.kind, ...(songId ? { songId } : {}), sound: p.sound, caption: p.caption.slice(0, 140), cover: p.video ? streamPoster(p.video.streamUid) : "",
+    ...(p.video ? { player: streamPlayer(p.video.streamUid), durationSec: p.video.durationSec } : {}) };
 }
 // Once a remix is posted: the original counts it, and its creator hears about it.
 async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string) {
