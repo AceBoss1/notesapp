@@ -52,6 +52,13 @@ export default function MomentRing({ username, uid, name, isOwn, children, avata
     api<{ moments: MomentView[] }>(`/api/moments?username=${encodeURIComponent(username)}`).then((r) => setMoments(r.moments)).catch(() => setMoments([]));
   }, [user, username]);
   useEffect(() => { load(); }, [load]);
+  // A bell about a mention in a moment links to /u/<username>?moment=<id>: play that moment as soon as their moments are in.
+  const [momentId, setMomentId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let id = ""; try { id = new URLSearchParams(window.location.search).get("moment") ?? ""; } catch { /* no query */ }
+    if (/^[A-Za-z0-9_-]{1,128}$/.test(id)) setMomentId(id);
+  }, []);
+  useEffect(() => { if (momentId && moments.some((m) => m.id === momentId)) setViewing(true); }, [momentId, moments]);
 
   const viewer = pictures && <PictureViewer uid={uid} name={name} current={avatar} isOwn={isOwn} startId={startId} startComments onClose={() => { setPictures(false); setStartId(undefined); }} />;
   if (!MOMENTS_LIVE || !user) {
@@ -91,7 +98,7 @@ export default function MomentRing({ username, uid, name, isOwn, children, avata
         </div>
       )}
       {viewer}
-      {viewing && has && <MomentViewer moments={moments} onClose={() => { setViewing(false); load(); }} onChanged={load} />}
+      {viewing && has && <MomentViewer moments={moments} startId={momentId} onClose={() => { setViewing(false); setMomentId(undefined); load(); }} onChanged={load} />}
       {menu && <OwnPictureMenu avatar={avatar} square={square} hasMoments={has} onViewMoments={() => setViewing(true)} onAddMoment={() => setComposing(true)} onAvatarChanged={() => window.location.reload()} onClose={() => setMenu(false)} />}
       {composing && <MomentComposer onClose={() => setComposing(false)} onPosted={load} />}
     </>
