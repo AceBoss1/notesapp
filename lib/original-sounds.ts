@@ -41,6 +41,11 @@ export const CLAIM_STATUS_LABEL: Record<ClaimStatus, string> = { open: "Waiting 
 export const CLAIM_LINKS_MAX = 5;
 export const CLAIM_NOTE_MAX = 2000;
 export const claimPath = (soundId: string) => `/sounds/${encodeURIComponent(soundId)}/claim`;
+// Original sound ids start "original-" (lib/original-sounds-server.ts).
+export const isOriginalSoundId = (id: string | undefined): boolean => !!id && id.startsWith("original-");
+// The notice where an Original sound is picked or used ("Use this sound" and the sound picker; Adams, 21 Dec 2026). The sound page has
+// the longer one for whoever owns the audio.
+export const ORIGINAL_USE_NOTICE = "Credited to the creator who posted it first. If the real owner claims it, the credit can move to them or the sound can be taken down; your video then keeps its own sound and plays without this one.";
 
 export type ClaimInput = { name: string; email: string; role: ClaimRole; ask: ClaimAsk; links: string[]; note: string };
 export class ClaimError extends Error {

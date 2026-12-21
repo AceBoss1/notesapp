@@ -503,7 +503,7 @@ export async function sweepProcessingVideos(db: Firestore, deps: MediaDeps, now 
 }
 
 // captions: null takes a video's subtitles off (they can't be changed after posting, only removed, as on Moments).
-export type UpdateInput = { title?: unknown; caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown };
+export type UpdateInput = { title?: unknown; caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown; songId?: unknown };
 export async function updateMediaPost(db: Firestore, owner: Person, id: string, input: UpdateInput, deps: Pick<MediaDeps, "publicUrl" | "stream">, now = new Date()): Promise<MediaPostView> {
   const ref = db.doc(`mediaPosts/${id}`);
   const p = (await ref.get()).data() as MediaPostDoc | undefined;
@@ -521,6 +521,17 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.title = title ? title : (FieldValue.delete() as unknown as string);
   }
   if (input.captions === null && p.captions) patch.captions = FieldValue.delete() as unknown as Captions;
+  // The sound after posting (Adams, 21 Dec 2026: "every clockit-na should have option of adding notesapp sound if creator wants"):
+  // a NotesApp Sounds song added, changed or taken off (""). The video's own sound stays as it is, and so does its Original sound.
+  let songMove: { from?: string; to?: string } | null = null;
+  if (input.songId !== undefined && (input.songId ?? "") !== (p.songId ?? "")) {
+    const song = input.songId === "" || input.songId === null ? undefined : await findSong(db, input.songId, deps);
+    if (input.songId && !song) throw new MediaError(400, "That song isn't in NotesApp Sounds.");
+    if (song && song.id === originalSoundOf(p)) throw new MediaError(400, "That's already this video's own sound.");
+    patch.sound = song ? songLabel(song) : MEDIA_SOUND;
+    patch.songId = song ? song.id : (FieldValue.delete() as unknown as string);
+    songMove = { from: p.songId, to: song?.id };
+  }
   if (input.audience !== undefined) {
     if (!isMediaAudience(input.audience)) throw new MediaError(400, "Choose who can see it.");
     patch.audience = input.audience;
@@ -536,7 +547,9 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.pinnedAt = input.pinned ? now.toISOString() : (FieldValue.delete() as unknown as string);
   }
   await ref.update(patch);
-  let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
+  if (songMove?.from) await countUse(db, songMove.from, "posts", -1);
+  if (songMove?.to) await countUse(db, songMove.to, "posts");
+  let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), ...(songMove && !songMove.to ? { songId: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
   // A video's downloads: on asks Stream for the MP4 of the marked video (once it is ready and marked: refreshVideo and the re-marking
   // job start it otherwise); off removes the MP4.
   if (p.kind === "video" && patch.allowDownloads !== p.allowDownloads) {

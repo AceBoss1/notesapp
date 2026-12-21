@@ -168,6 +168,12 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions.words.length, 2, "kept on the post");
   const vcOff = await updateMediaPost(db, T, vcp.id, { captions: null }, deps);
   assert.equal(vcOff.captions, undefined); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions, undefined, "taken off");
+  // A NotesApp sound added after posting, then taken off (ClockIt-Na's Edit, 21 Dec 2026).
+  const withSong = await updateMediaPost(db, T, vcp.id, { songId: "leave-am" }, deps);
+  assert.equal(withSong.songId, "leave-am"); assert.match(withSong.sound, /Leave Am/);
+  await rejects(updateMediaPost(db, T, vcp.id, { songId: "not-a-song" }, deps), /isn't in NotesApp Sounds/);
+  const noSong = await updateMediaPost(db, T, vcp.id, { songId: "" }, deps);
+  assert.equal(noSong.songId, undefined); assert.equal(noSong.sound, "Original sound"); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.songId, undefined, "taken off");
   stream.set(await uidOf(vcp.id), { readyToStream: false, state: "error" });
   await refreshVideo(db, vcp.id, deps); // gives its slot back
   const vn = await startMediaVideo(db, T, "pro", { durationSec: 30, size: 1000 }, deps);
