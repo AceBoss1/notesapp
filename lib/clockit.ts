@@ -211,3 +211,38 @@ export const extensionOf = (mime: string) => (mime.startsWith("video/mp4") ? "mp
 // by the feed with the word being said marked. A ClockIt can run to 10 minutes, so it keeps more words than a 90-second moment.
 export const CLOCKIT_CAPTION_WORDS = 1600; // 10 minutes of fast speech
 
+// ── Remix layouts (Adams, 21 Dec 2026: "Remix should also allow placing the original video by side or top/bottom position or using
+// only sound... people should be able to choose the kind of remix they want") ──
+// Where the original and your own picture go on the 9:16 frame. Side by side: theirs left, yours right. Top and bottom: theirs on top.
+// Picture in picture: yours fills the frame and theirs sits in a corner (a 9:16 box a third of the frame wide, with a margin).
+// Sound only: just yours; their sound plays under it.
+export type Rect = { x: number; y: number; w: number; h: number };
+export const PIP_CORNERS = ["top-right", "top-left", "bottom-left", "bottom-right"] as const;
+export type PipCorner = (typeof PIP_CORNERS)[number];
+export function remixRects(kind: "sound" | "side" | "stack" | "pip", W: number, H: number, corner: PipCorner = "top-right"): { you: Rect; original: Rect | null } {
+  const full = { x: 0, y: 0, w: W, h: H };
+  if (kind === "side") return { original: { x: 0, y: 0, w: W / 2, h: H }, you: { x: W / 2, y: 0, w: W / 2, h: H } };
+  if (kind === "stack") return { original: { x: 0, y: 0, w: W, h: H / 2 }, you: { x: 0, y: H / 2, w: W, h: H / 2 } };
+  if (kind === "pip") {
+    const w = Math.round(W / 3), h = Math.round((w * 16) / 9), m = Math.round(W * 0.04);
+    // Clear of the studio's top bar and the record button.
+    const top = Math.round(H * 0.12), bottom = H - h - Math.round(H * 0.2);
+    const x = corner.endsWith("left") ? m : W - w - m, y = corner.startsWith("top") ? top : bottom;
+    return { you: full, original: { x, y, w, h } };
+  }
+  return { you: full, original: null };
+}
+export const nextCorner = (c: PipCorner): PipCorner => PIP_CORNERS[(PIP_CORNERS.indexOf(c) + 1) % PIP_CORNERS.length];
+// A layout remix can't run past the original: the recording stops when it ends (its length rounded down, never under a second).
+// Sound only keeps the plan's limit, as before.
+export function remixLimit(limit: number, kind: "sound" | "side" | "stack" | "pip", originalSec: number | undefined): number {
+  if (kind === "sound" || !originalSec || originalSec <= 0) return limit;
+  return Math.max(1, Math.min(limit, Math.floor(originalSec)));
+}
+// The part of a picture (sw × sh) that fills a box (bw × bh) without stretching: the middle, cut to the box's shape.
+export function coverCrop(sw: number, sh: number, bw: number, bh: number): Rect {
+  const scale = Math.max(bw / sw, bh / sh);
+  const w = bw / scale, h = bh / scale;
+  return { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
+}
+

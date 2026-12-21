@@ -3800,3 +3800,30 @@ In the app, `components/clockit/ClockitMark.tsx` (`CLOCKIT_ICON` in `lib/clockit
 apps card, the ClockIt-Na shelf, the studio's notices, Saved, a profile's "Watch in ClockIt-Na" and Original sounds; /clockit and
 /clockit/create use its favicon and home-screen icon. `CLOCKIT_EMOJI` stays for plain text (titles, tab labels, share text).
 
+
+## ClockIt-Na: side by side, top and bottom, picture in picture and sound only remixes (v0.281.0, 21 Dec 2026)
+
+Adams: "Remix should also allow placing the original video by side or top/bottom position or using only sound... people should be able
+to choose the kind of remix they want... but which ever also links back to original and shows a remix counter". Built to mockups 5 and 6
+(`docs/mockups/clockit-tiktok/`), after v0.280.0 stored the kind and added the pile, then "merge these and build the remix layouts next".
+
+- **Choosing:** a remix with a video opens the studio on `RemixChooser` (Side by side, Top and bottom, Picture in picture, Sound only,
+  `REMIX_CHOICES` and `REMIX_KIND_NOTE`); the chip at the top reopens it until the first clip. Picture in picture has **Move**
+  (`nextCorner`), starting top left, clear of the tools.
+- **The original:** `remixSource` now gives `hls` (`streamHlsOf`, Stream's playlist). `lib/remix-original.ts` plays it in a
+  `crossOrigin="anonymous"` element of its own (made once, so its sound can be taken once) through hls.js 1.7.4, imported only here, or
+  Safari's own HLS. Stream answers playlists and segments with `Access-Control-Allow-Origin: *`, so the canvas stays readable; the first
+  frame is checked (`canvasReadable`) and a tainted canvas or a load that fails switches to Sound only with a note.
+- **Drawing:** `drawFrame` takes the layout: `remixRects` puts theirs left or on top or in a 9:16 corner box a third wide, and
+  `drawPicture` fills each box with the middle of its picture (`coverCrop`). The look applies to yours only; words go over everything.
+- **Sound:** one studio `AudioContext` (`routeSound`): mic + original while recording, upload + original while rendering an upload; the
+  original is also heard, so you can move to it. A layout leaves off the NotesApp or Original sound it came with (the original's sound is
+  already in the video, and posting matches the Original sound again from the audio, so its creator keeps the credit); Sound only puts it
+  back.
+- **Length:** a layout stops at the original's end (`remixLimit`), and an upload longer than the original is refused with why.
+- **Posting:** `remixKind` is the chosen kind (Sound only when the original isn't showing).
+
+Checked in Chromium with a fake camera and Stream's public demo video: each layout draws, Move cycles the corners, and a 4.6 s side by
+side recording is a 720×1280 MP4 with the original on the left, the camera on the right and sound. Tests: `clockit.test.ts`
+(`remixRects`, `remixLimit`, `coverCrop`, `nextCorner`).
+

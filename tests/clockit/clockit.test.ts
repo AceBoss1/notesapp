@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -168,5 +168,25 @@ assert.deepEqual(pile.map((r) => r.id), ["a", "b", "c"], "the list it was given 
 assert.ok(REMIX_PILE_MAX >= 30 && REMIX_PILE_MAX <= 100);
 assert.equal(isClockitFeed("remixes"), true);
 assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), `${CLOCKIT_PATH}?remixes=orig00000001&v=rmx000000002`);
+
+// ── Remix layouts: where theirs and yours go on the 720×1280 frame ──
+{
+  const W = 720, H = 1280;
+  assert.deepEqual(remixRects("side", W, H), { original: { x: 0, y: 0, w: 360, h: 1280 }, you: { x: 360, y: 0, w: 360, h: 1280 } }, "theirs left, you right");
+  assert.deepEqual(remixRects("stack", W, H), { original: { x: 0, y: 0, w: 720, h: 640 }, you: { x: 0, y: 640, w: 720, h: 640 } }, "theirs on top");
+  assert.deepEqual(remixRects("sound", W, H), { you: { x: 0, y: 0, w: 720, h: 1280 }, original: null }, "sound only: just you");
+  const tr = remixRects("pip", W, H, "top-right"), bl = remixRects("pip", W, H, "bottom-left");
+  assert.deepEqual(tr.you, { x: 0, y: 0, w: 720, h: 1280 }, "picture in picture: you fill the frame");
+  assert.equal(tr.original!.w, 240); assert.equal(tr.original!.h, 427, "theirs is a 9:16 box a third wide");
+  assert.ok(tr.original!.x + tr.original!.w < W && tr.original!.x > W / 2, "top right");
+  assert.ok(bl.original!.x < W / 2 && bl.original!.y + bl.original!.h <= H * 0.8 && bl.original!.y > tr.original!.y + tr.original!.h - 200, "bottom left, clear of the record button");
+  assert.equal(nextCorner("top-right"), "top-left"); assert.equal(nextCorner("bottom-right"), "top-right");
+  // A layout stops at the original's end; sound only keeps the plan's limit.
+  assert.equal(remixLimit(60, "side", 23.7), 23); assert.equal(remixLimit(60, "sound", 23.7), 60);
+  assert.equal(remixLimit(15, "pip", 40), 15); assert.equal(remixLimit(60, "stack", undefined), 60); assert.equal(remixLimit(60, "side", 0.4), 1);
+  // The middle of a picture, cut to the box's shape.
+  assert.deepEqual(coverCrop(720, 1280, 360, 1280), { x: 180, y: 0, w: 360, h: 1280 }, "a tall video in a half: its middle strip");
+  assert.deepEqual(coverCrop(1280, 720, 720, 640), { x: 235, y: 0, w: 810, h: 720 }, "a wide camera in the bottom half");
+}
 
 console.log("ALL OK");

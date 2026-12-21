@@ -34,6 +34,15 @@ export const REMIX_KINDS = ["sound", "side", "stack", "pip"] as const;
 export type RemixKind = (typeof REMIX_KINDS)[number];
 export const isRemixKind = (v: unknown): v is RemixKind => REMIX_KINDS.includes(v as RemixKind);
 export const REMIX_KIND_LABEL: Record<RemixKind, string> = { sound: "Sound only", side: "Side by side", stack: "Top and bottom", pip: "Picture in picture" };
+// What each kind is, in the studio's chooser (Adams's mockup 5, 21 Dec 2026).
+export const REMIX_KIND_NOTE: Record<RemixKind, string> = {
+  side: "Theirs on the left, you on the right, playing together",
+  stack: "Theirs on top, you underneath",
+  pip: "You full screen, theirs in a corner you can move",
+  sound: "Your own video over their sound",
+};
+// The chooser's order: the layouts first, then Sound only.
+export const REMIX_CHOICES: RemixKind[] = ["side", "stack", "pip", "sound"];
 export const MEDIA_PICTURES_MAX = 10; // pictures in one post (a carousel)
 export const MEDIA_PINNED_MAX = 3; // pinned posts at the top of a creator's Media
 export const MOMENTS_PINNED_MAX = 10; // pinned Moments (they stay past their 24–72 hours while pinned)
@@ -116,6 +125,8 @@ export type MediaPostView = {
 
 // Cloudflare Stream's own public addresses for a video (Media videos use public playback, not the signed playback courses use).
 export const streamPoster = (uid: string) => `https://videodelivery.net/${encodeURIComponent(uid)}/thumbnails/thumbnail.jpg?time=1s&height=640`;
+// The HLS playlist the remix studio plays the original from (drawn onto its canvas, so it must be fetched with CORS).
+export const streamHlsOf = (uid: string) => `https://videodelivery.net/${encodeURIComponent(uid)}/manifest/video.m3u8`;
 export const streamPlayer = (uid: string) => `https://iframe.videodelivery.net/${encodeURIComponent(uid)}`;
 
 // ── Who sees what ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
