@@ -87,9 +87,9 @@ async function runInviteJob(db: Firestore, jobId: string): Promise<number> {
     const text = `${line}${j.message ? `\n\n"${j.message}"` : ""}\n\nSee it and say if you're coming: ${link}\n\nYou're getting this because ${j.hostName} invited you on #NotesApp.`;
     if ("uid" in r) {
       const to = await getUserEmail(r.uid).catch(() => null);
-      if (to) await sendEmail({ to, subject: `${j.hostName} invited you: ${j.title}`, text, bell: { uid: r.uid, type: "event", linkHref: `${j.href}?r=invite`, message: line } }).catch(() => {});
+      if (to) await sendEmail({ to, subject: `${j.hostName} invited you: ${j.title}`, text, bell: { uid: r.uid, type: "event", linkHref: `${j.href}?r=invite`, message: line }, bulk: true }).catch(() => {});
       else await notifyBell({ uid: r.uid, type: "event", linkHref: `${j.href}?r=invite`, message: line }).catch(() => {});
-    } else await sendEmail({ to: r.email, subject: `${j.hostName} invited you: ${j.title}`, text }).catch(() => {});
+    } else await sendEmail({ to: r.email, subject: `${j.hostName} invited you: ${j.title}`, text, bulk: true }).catch(() => {});
   }
   const at = j.at + slice.length;
   await ref.update({ at, done: at >= all.length });

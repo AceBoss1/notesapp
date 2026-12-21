@@ -273,7 +273,7 @@ const ADVANTAGES: { id: string; tab: string; title: string; body: string; points
   },
   {
     id: "grow", tab: "Grow", title: "Get your course in front of learners",
-    body: "Courses are filed under topics, so they reach people interested in them on Notes Academy, Trending, Explore and the weekly digest. Run discount codes, and let affiliates on the marketplace promote your course for a share you set.",
+    body: "Courses are filed under topics, so they reach people interested in them on Notes Academy, Trending, Explore and the monthly digest. Run discount codes, and let affiliates on the marketplace promote your course for a share you set.",
     points: ["Discount codes for a naira amount or a percentage", "Affiliate shares up to 50%", "Your courses on your own site too"],
     link: { href: "/affiliates", label: "The affiliate marketplace" },
   },

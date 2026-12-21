@@ -170,6 +170,7 @@ export async function bookPpm(db: Firestore, uid: string, raw: PpmBookInput, now
   await notifyBell({ uid: h.uid, type: "booking", linkHref: `/ppm/${ref.id}`, message: `${doc.viewerName} booked a per-minute ${kind} session for ${when} (${m.minutes} minutes held).` }).catch(() => {});
   const to = await getUserEmail(uid).catch(() => null);
   if (to) await sendEmail({
+    priority: true, // a booking confirmation
     to, subject: `Booked: per-minute ${kind} session with @${h.username}`,
     text: `Your per-minute ${kind} session with ${hostName} (@${h.username}) is booked for ${when} (Lagos time).\n${formatNaira(holdKobo)} (${m.minutes} minutes at ${formatNaira(perMinuteKobo)} a minute) is held from your NotesApp Credit. You pay only for the minutes you use; the rest comes back when the call ends.\n\nOpen the session to start the call: ${SITE_URL}/ppm/${ref.id}\n\n#NotesApp`,
     action: { label: "Open the session", url: `${SITE_URL}/ppm/${ref.id}` },

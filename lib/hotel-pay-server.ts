@@ -223,7 +223,7 @@ export async function afterSettle(db: Firestore, kind: HotelPayInfo["target"], i
   }
   if (kind === "booking" && d.status === "confirmed") {
     await bookingBells(db, h, { ...(d as Booking), id }).catch(() => {});
-    if (d.email) await sendEmail({ to: String(d.email), subject: `Your booking at ${h.name} is confirmed`, text: `Hello ${String(d.guestName).split(" ")[0]},\n\nYour booking is confirmed: ${d.roomName}, ${d.nights} night${d.nights === 1 ? "" : "s"}, check-in ${d.checkIn} from ${h.policy.checkIn}, check-out ${d.checkOut} by ${h.policy.checkOut}. Paid: ${naira(Number(d.totalKobo))}.\n\nCancellation: ${h.policy.cancellation}\n\nYour booking: ${guestUrl(String(d.code))}\n\n${h.name}, with #NotesApp`, action: { label: "See your booking", url: guestUrl(String(d.code)) } }).catch(() => false);
+    if (d.email) await sendEmail({ priority: true, to: String(d.email), subject: `Your booking at ${h.name} is confirmed`, text: `Hello ${String(d.guestName).split(" ")[0]},\n\nYour booking is confirmed: ${d.roomName}, ${d.nights} night${d.nights === 1 ? "" : "s"}, check-in ${d.checkIn} from ${h.policy.checkIn}, check-out ${d.checkOut} by ${h.policy.checkOut}. Paid: ${naira(Number(d.totalKobo))}.\n\nCancellation: ${h.policy.cancellation}\n\nYour booking: ${guestUrl(String(d.code))}\n\n${h.name}, with #NotesApp`, action: { label: "See your booking", url: guestUrl(String(d.code)) } }).catch(() => false);
   }
   if (kind === "order" && d.status === "paid") {
     await orderBells(db, h, { ...(d as Order), id }).catch(() => {});

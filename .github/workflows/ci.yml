@@ -131,6 +131,11 @@ jobs:
       # Cloudflare stage 2: the cron worker's schedule (workers/cron) and the Turnstile check on the server (lib/turnstile-server.ts)
       - run: npm run test:cron-worker
       - run: npm run test:turnstile
+      # Email: Resend for the first RESEND_DAILY_LIMIT single emails a day (the rest held, priority ones to Cloudflare), Cloudflare for
+      # bulk within CLOUDFLARE_EMAIL_MONTHLY_LIMIT (lib/email-route.ts)
+      - run: npm run test:email-route
+      # The monthly digest's schedule, its place across runs and months, and its ClockIt-Na, NotesCube and NotesDrama sections
+      - run: npm run test:digest-month
       - run: npm run test:giving
       - run: npm run test:gifts
       - run: npm run test:live-tickets

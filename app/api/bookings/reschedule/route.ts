@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     const pubEmail = await getUserEmail(result.publisherUid);
     await Promise.all([
       sendEmail({
+        priority: true, // a booking change
         to: result.clientEmail,
         bell: { uid: user.uid, type: "booking", linkHref: "/bookings" },
         subject: `Session rescheduled — ${newWhen}`,
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
       }),
       pubEmail
         ? sendEmail({
+            priority: true,
             to: pubEmail,
             bell: { uid: result.publisherUid, type: "booking", linkHref: "/bookings" },
             subject: `Session rescheduled — ${newWhen}`,

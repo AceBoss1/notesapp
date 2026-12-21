@@ -158,7 +158,7 @@ export async function takeFreeSeat(db: Firestore, uid: string, id: string, now =
 async function confirmSeat(db: Firestore, m: Mt, uid: string) {
   const message = `Your seat is booked: ${m.title}, ${whenText(new Date(m.startsAt), new Date(m.endsAt))}. ${m.where.format === "in_person" ? whereLine(m.where) : "The link is on the meeting page"}.`;
   const to = await getUserEmail(uid).catch(() => null);
-  if (to) await sendEmail({ to, subject: `Booked: ${m.title}`, text: `${message}\n\n${SITE_URL}/meetings/${m.id}\n\n#NotesApp`, bell: { uid, type: "booking", linkHref: `/meetings/${m.id}`, message } }).catch(() => {});
+  if (to) await sendEmail({ priority: true, to, subject: `Booked: ${m.title}`, text: `${message}\n\n${SITE_URL}/meetings/${m.id}\n\n#NotesApp`, bell: { uid, type: "booking", linkHref: `/meetings/${m.id}`, message } }).catch(() => {});
   await notifyBell({ uid: m.hostUid, type: "booking", linkHref: `/meetings/${m.id}`, message: `A seat was booked for ${m.title}.` }).catch(() => {});
 }
 

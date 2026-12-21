@@ -9,7 +9,7 @@ export type AdConfig = {
   boostRotateSec: number; // how long each set of boosts stays
   adRotateSec: number; // how long each advert stays
   feedPromoted: number; // promoted posts between the posts in the journal feed
-  digestSlots: number; // sponsored slots in the weekly digest (0 to 3)
+  digestSlots: number; // sponsored slots in the monthly digest (0 to 3)
   spotsOff: AdPlacement[]; // spots switched off
 };
 
@@ -36,7 +36,7 @@ export const spotOn = (c: AdConfig, p: AdPlacement) => !c.spotsOff.includes(p);
 // ---- the creative specification ----
 export const AD_TITLE_MAX = 60;
 export const AD_TEXT_MAX = 120;
-// The advert picture, shown in the same 1.91 : 1 frame everywhere (the site, the app, the weekly digest).
+// The advert picture, shown in the same 1.91 : 1 frame everywhere (the site, the app, the monthly digest).
 export const AD_IMAGE = { width: 1200, height: 628, sharpWidth: 2400, sharpHeight: 1256, minWidth: 600, minHeight: 314, bestBytes: 500 * 1024, maxBytes: 1024 * 1024, safe: { width: 960, height: 502 } };
 // A Notes Life billboard (the wide roadside board in the game), for campaigns that also run there.
 export const BILLBOARD_IMAGE = { width: 1600, height: 900, minWidth: 800, minHeight: 450, bestBytes: 500 * 1024, maxBytes: 1024 * 1024, safe: { width: 1280, height: 720 } };

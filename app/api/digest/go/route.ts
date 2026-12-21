@@ -9,7 +9,7 @@ import { SITE_URL } from "@/lib/host";
 
 export const dynamic = "force-dynamic";
 
-// A click on a sponsored slot in the weekly digest: ?b=<boostId> or ?a=<adId>. Counts the click (once per visitor per day,
+// A click on a sponsored slot in the monthly digest: ?b=<boostId> or ?a=<adId>. Counts the click (once per visitor per day,
 // a visitor being a hash of IP and browser, as on the site; the email itself already counted as the impression) and sends
 // the reader on to the boosted journal or item, or the advert's link. The destination is always looked up here, never
 // taken from the address, so the link can't be used to send people anywhere else.

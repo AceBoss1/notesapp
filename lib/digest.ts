@@ -1,17 +1,18 @@
-// The #NotesApp Weekly Digest email (pure: no Firestore; the server side is lib/digest-server.ts).
+// The #NotesApp Monthly Digest email (pure: no Firestore; the server side is lib/digest-server.ts). It was weekly until 18 Dec 2026,
+// when the owner made it monthly, sent through Cloudflare, with "more items from ClockIt-Na, cube, drama".
 //
 // The look takes the best of two digests:
 //   from Medium: "Stories for <name>" with the reader's own picture and @username at the top, a big serif title, a
-//     "This week's highlights" heading, and for each story the writer's picture and name ("in" their organisation), a bold
+//     "This month's highlights" heading, and for each story the writer's picture and name ("in" their organisation), a bold
 //     title, a grey summary and a quiet row with reading time, likes and comments; then a box to choose what you see, and a
 //     dark footer with the app;
 //   from Quora: the story's picture sits at the right and the words wrap around it (img align="right", which every mail app,
 //     Outlook included, honours), a longer opening of the story with an inline "Read more »", and a "Read more in your feed"
 //     button.
-// Then, when there are any, "From Notes Market" and "From Notes Academy": four each, two to a row, the week's most viewed on
-// the reader's interests. Up to three sponsored slots (Admin → Ads): after the 2nd journal a boosted journal, after the 6th an
+// Then, when there are any, "From ClockIt-Na", "From NotesCube" and "From NotesDrama" (the month's most watched short videos, videos
+// and dramas), and "From Notes Market" and "From Notes Academy" (the most viewed): four each, two to a row, the reader's interests first. Up to three sponsored slots (Admin → Ads): after the 2nd journal a boosted journal, after the 6th an
 // advert, and near the end, before the interests box, a boosted store item or an advert; each in the 1200 × 628 frame.
-// The #NotesApp mark leads the title ("Weekly Digest" drops to its own line on phones), and the logo the other emails carry
+// The #NotesApp mark leads the title ("Monthly Digest" drops to its own line on phones), and the logo the other emails carry
 // sits above the interests box.
 // Built with tables and inline styles only (mail apps ignore stylesheets); 600px wide on a computer, full width on a phone.
 
@@ -42,6 +43,9 @@ export type DigestEmail = {
   stories: DigestStory[];
   market?: DigestItem[]; // Notes Market: most viewed and most bought, when there are any
   courses?: DigestItem[]; // Notes Academy: the same, once courses exist
+  clockit?: DigestItem[]; // 👌 ClockIt-Na: the month's most watched short videos
+  cube?: DigestItem[]; // NotesCube: the month's most watched videos and audio
+  drama?: DigestItem[]; // NotesDrama: the month's most played dramas, new ones too
   sponsored?: DigestSponsored[]; // up to three, by slot
   site: string; // https://www.<root>
   appUrl: string; // where "Install #NotesApp" goes
@@ -58,7 +62,7 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
 
 export const digestSubject = (d: Pick<DigestEmail, "stories">) =>
-  d.stories.length ? `${d.stories[0].title} | #NotesApp Weekly Digest` : "#NotesApp Weekly Digest";
+  d.stories.length ? `${d.stories[0].title} | #NotesApp Monthly Digest` : "#NotesApp Monthly Digest";
 
 function story(s: DigestStory, last: boolean): string {
   const by = `${esc(s.writerName)}${s.inName ? ` <span style="color:${C.muted};">in</span> ${esc(s.inName)}` : ""}`;
@@ -125,7 +129,7 @@ const slot = (d: DigestEmail, n: 1 | 2 | 3) => d.sponsored?.find((x) => x.slot =
 function tagged(d: DigestEmail): DigestEmail {
   const t = (href: string) => withReturn(href, "digest", d.site);
   const items = (xs?: DigestItem[]) => xs?.map((x) => ({ ...x, href: t(x.href) }));
-  return { ...d, stories: d.stories.map((s) => ({ ...s, href: t(s.href) })), market: items(d.market), courses: items(d.courses), interestsUrl: t(d.interestsUrl) };
+  return { ...d, stories: d.stories.map((s) => ({ ...s, href: t(s.href) })), market: items(d.market), courses: items(d.courses), clockit: items(d.clockit), cube: items(d.cube), drama: items(d.drama), interestsUrl: t(d.interestsUrl) };
 }
 
 export function renderDigestHtml(digest: DigestEmail): string {
@@ -133,7 +137,7 @@ export function renderDigestHtml(digest: DigestEmail): string {
   const r = d.reader;
   const button = (href: string, label: string, bg: string) =>
     `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;"><a href="${esc(href)}" style="display:inline-block;padding:12px 28px;font-family:${SANS};font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">${label}</a></td></tr></table>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>#NotesApp Weekly Digest</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>#NotesApp Monthly Digest</title>
 <style>@media only screen and (max-width:480px){.na-title-line{display:block !important;}}</style></head>
 <body style="margin:0;padding:0;background:${C.paper};">
 <div style="display:none;max-height:0;overflow:hidden;">${esc(d.stories.map((s) => s.title).slice(0, 3).join(" · "))}</div>
@@ -144,13 +148,16 @@ export function renderDigestHtml(digest: DigestEmail): string {
     <td style="padding-right:10px;vertical-align:middle;"><img src="${esc(r.avatar)}" width="36" height="36" alt="" style="display:block;width:36px;height:36px;border-radius:50%;object-fit:cover;border:0;"></td>
     <td style="vertical-align:middle;font-family:${SANS};font-size:14px;line-height:1.35;color:${C.ink};">Stories for <strong>${esc(r.name)}</strong><br><span style="color:${C.muted};font-size:13px;">@${esc(r.username)} &middot; <a href="${esc(d.interestsUrl)}" style="color:${C.link};text-decoration:none;">Choose your interests</a></span></td>
   </tr></table>
-  <p style="margin:22px 0 14px;font-family:${SERIF};font-size:34px;line-height:1.1;color:${C.ink};"><img src="${esc(d.site)}/images/brand/icon-192.png" width="34" height="34" alt="#" style="display:inline-block;width:34px;height:34px;border:0;border-radius:8px;vertical-align:-5px;margin-right:8px;"><strong style="color:${C.crimson};">NotesApp</strong> <span class="na-title-line" style="display:inline;">Weekly Digest</span></p>
-  <p style="margin:0;padding:12px 0;border-top:1px solid ${C.ink};border-bottom:1px solid ${C.rule};font-family:${SANS};font-size:15px;font-weight:800;letter-spacing:1px;color:${C.ink};">THIS WEEK&rsquo;S HIGHLIGHTS</p>
+  <p style="margin:22px 0 14px;font-family:${SERIF};font-size:34px;line-height:1.1;color:${C.ink};"><img src="${esc(d.site)}/images/brand/icon-192.png" width="34" height="34" alt="#" style="display:inline-block;width:34px;height:34px;border:0;border-radius:8px;vertical-align:-5px;margin-right:8px;"><strong style="color:${C.crimson};">NotesApp</strong> <span class="na-title-line" style="display:inline;">Monthly Digest</span></p>
+  <p style="margin:0;padding:12px 0;border-top:1px solid ${C.ink};border-bottom:1px solid ${C.rule};font-family:${SANS};font-size:15px;font-weight:800;letter-spacing:1px;color:${C.ink};">THIS MONTH&rsquo;S HIGHLIGHTS</p>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${d.stories.map((s, i) => story(s, i === d.stories.length - 1) + (i === 1 ? sponsoredBlock(slot(d, 1)) : i === 5 ? sponsoredBlock(slot(d, 2)) : "")).join("")}${d.stories.length < 2 ? sponsoredBlock(slot(d, 1)) : ""}${d.stories.length >= 2 && d.stories.length < 6 ? sponsoredBlock(slot(d, 2)) : ""}</table>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:8px 24px 28px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">${button(withReturn(`${d.site}/journals`, "digest", d.site), "Read more in your feed", C.crimson)}</td></tr>
+${itemSection("FROM CLOCKIT-NA", d.clockit, { href: withReturn(`${d.site}/clockit?feed=trending&days=30`, "digest", d.site), label: "Watch more on ClockIt-Na" })}
+${itemSection("FROM NOTESCUBE", d.cube, { href: withReturn(`${d.site}/cube`, "digest", d.site), label: "Watch more on NotesCube" })}
+${itemSection("FROM NOTESDRAMA", d.drama, { href: withReturn(`${d.site}/drama`, "digest", d.site), label: "Watch more on NotesDrama" })}
 ${itemSection("FROM NOTES MARKET", d.market, { href: withReturn(`${d.site}/shop`, "digest", d.site), label: "Browse Notes Market" })}
 ${itemSection("FROM NOTES ACADEMY", d.courses, { href: withReturn(`${d.site}/academy`, "digest", d.site), label: "Browse Notes Academy" })}
 ${slot(d, 3) ? `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24px 8px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${sponsoredBlock(slot(d, 3))}</table></td></tr>` : ""}
@@ -163,23 +170,23 @@ ${slot(d, 3) ? `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24
   <p style="margin:0 0 12px;font-family:${SANS};font-size:17px;font-weight:700;color:#ffffff;">Read from anywhere.</p>
   <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border:1px solid #6B5E5A;border-radius:8px;"><a href="${esc(d.appUrl)}" style="display:inline-block;padding:9px 16px;font-family:${SANS};font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">&#11015;&nbsp; Install #NotesApp on your phone or computer</a></td></tr></table>
   <p style="margin:18px 0 0;padding-top:16px;border-top:1px solid #3B302C;font-family:${SANS};font-size:12px;line-height:1.7;color:#BFB3AE;">Sent by #NotesApp &middot; ${esc(d.company)}<br>
-  You get this because you have a #NotesApp account. <a href="${esc(d.unsubscribeUrl)}" style="color:#ffffff;">Unsubscribe from the weekly digest</a> &middot; <a href="${esc(d.settingsUrl ?? d.interestsUrl)}" style="color:#BFB3AE;">Email settings</a> &middot; <a href="${esc(d.site)}/help" style="color:#BFB3AE;">Help</a></p>
+  You get this because you have a #NotesApp account. <a href="${esc(d.unsubscribeUrl)}" style="color:#ffffff;">Unsubscribe from the monthly digest</a> &middot; <a href="${esc(d.settingsUrl ?? d.interestsUrl)}" style="color:#BFB3AE;">Email settings</a> &middot; <a href="${esc(d.site)}/help" style="color:#BFB3AE;">Help</a></p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
 export function renderDigestText(digest: DigestEmail): string {
   const d = tagged(digest);
-  const lines = [`Stories for ${d.reader.name} (@${d.reader.username})`, "", "#NotesApp Weekly Digest: this week's highlights", ""];
+  const lines = [`Stories for ${d.reader.name} (@${d.reader.username})`, "", "#NotesApp Monthly Digest: this month's highlights", ""];
   for (const s of d.stories) {
     lines.push(`${s.title}`, `${s.writerName}${s.inName ? ` in ${s.inName}` : ""} · ${s.readMinutes} min read${s.views ? ` · ${count(s.views)} views` : ""}${s.premium ? " · Members only" : ""}`, s.summary, `Read more: ${s.href}`, "");
   }
   for (const x of d.sponsored ?? []) lines.push(`${x.label}: ${x.title}${x.text ? ` — ${x.text}` : ""}: ${x.href}`, "");
-  for (const [title, items] of [["From Notes Market", d.market], ["From Notes Academy", d.courses]] as const) {
+  for (const [title, items] of [["From ClockIt-Na", d.clockit], ["From NotesCube", d.cube], ["From NotesDrama", d.drama], ["From Notes Market", d.market], ["From Notes Academy", d.courses]] as const) {
     if (!items?.length) continue;
     lines.push(`${title}:`, ...items.map((it) => `- ${it.title} · ${it.price} · ${it.by} (${it.why}): ${it.href}`), "");
   }
-  lines.push(`Read more in your feed: ${withReturn(`${d.site}/journals`, "digest", d.site)}`, `Choose your interests: ${d.interestsUrl}`, "", `Unsubscribe from the weekly digest: ${d.unsubscribeUrl}`, `Sent by #NotesApp · ${d.company}`);
+  lines.push(`Read more in your feed: ${withReturn(`${d.site}/journals`, "digest", d.site)}`, `Choose your interests: ${d.interestsUrl}`, "", `Unsubscribe from the monthly digest: ${d.unsubscribeUrl}`, `Sent by #NotesApp · ${d.company}`);
   return lines.join("\n");
 }
 
@@ -187,19 +194,20 @@ export function renderDigestText(digest: DigestEmail): string {
 export type PoolStory = DigestStory & { id: string; authorUid: string; authorUsername: string; tags: string[]; publishedAt: string };
 
 // Up to `max` stories for one reader, the reader's interests first (the hashtags they choose; `interests` on their profile),
-// with people they follow mixed in, each ranked by views this week; then the week's most viewed fill any gaps. Never their own.
+// with people they follow mixed in, each ranked by views; then the month's most viewed fill any gaps. Never their own.
 export function pickStories(pool: PoolStory[], reader: { uid: string; follows: Set<string>; interests: string[] }, max = 10): PoolStory[] {
   const wanted = new Set(reader.interests.map(norm));
   const score = (s: PoolStory) =>
     s.tags.filter((t) => wanted.has(norm(t))).length * 1000 +
     (reader.follows.has(s.authorUsername) ? 600 : 0) +
     Math.log1p(s.views ?? 0) * 40 + Math.log1p(s.likes) * 8 + Math.log1p(s.comments) * 10 +
-    (Date.parse(s.publishedAt) || 0) / 86_400_000 / 7; // newer by a hair, as a tie-break
+    (Date.parse(s.publishedAt) || 0) / 86_400_000 / 30; // newer by a hair, as a tie-break
   return pool.filter((s) => s.authorUid !== reader.uid).sort((a, b) => score(b) - score(a)).slice(0, max);
 }
 const norm = (t: string) => t.toLowerCase().replace(/^#/, "");
 
-// A Market item or course with what it's about and how much it was looked at, for picking per reader.
+// A Market item, course, ClockIt-Na video, NotesCube video or NotesDrama series with what it's about and how much it was looked at or
+// watched, for picking per reader.
 export type PoolItem = DigestItem & { id: string; tags: string[]; heat: number; ownerUid?: string };
 // Up to `max`, the most viewed on the reader's interests first, then the most viewed of the rest. Never their own.
 export function pickItems(pool: PoolItem[], reader: { uid?: string; interests: string[] }, max = 4): DigestItem[] {

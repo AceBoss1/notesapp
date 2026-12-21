@@ -18,6 +18,10 @@ explains the pieces added from v0.37.0 on.
   `digestRuns/{sunday}`), choices in `emailPrefs/{uid}` (server-only) via `/api/account/email-prefs` and Account settings →
   Emails, one-click unsubscribe `/api/digest/unsubscribe` with List-Unsubscribe headers. Interests: `users/{uid}.interests`
   (hashtags) are already used for ranking; the hashtag picker that fills them is the next step.
+- **Monthly since 18 Dec 2026:** cron job `monthlyDigest` (`sendMonthlyDigests`), the first week of each month from 5 PM Lagos on the
+  1st, `digestRuns/{YYYY-MM}` (with `from`/`cursor`/`wrapped` so a month stopped at the email limit carries on next month, and the
+  month's ClockIt-Na, NotesCube and NotesDrama pools kept as `extras`); bulk through Cloudflare within `CLOUDFLARE_EMAIL_MONTHLY_LIMIT`
+  (docs/CLOUDFLARE_MOVE.md, "Email on Cloudflare"). The preference field stays `emailPrefs/{uid}.weeklyDigest`.
 
 
 ## Server-owned writes (v0.38.0)

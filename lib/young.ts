@@ -47,7 +47,7 @@ export const CHOICE_LABEL: Record<keyof GraduationChoice, string> = {
   messages: "Messages and group invites from anyone, not only people I follow",
   replies: "Replies and moments open to everyone, not only people I follow",
   realName: "My real name on the Exam Prep board, not my nickname",
-  offers: "NotesApp's weekly digest, newsletters and offers",
+  offers: "NotesApp's monthly digest, newsletters and offers",
 };
 export function cleanChoice(b: Record<string, unknown>): GraduationChoice {
   if (b.consent !== true) throw new YoungError("Agree to the Terms and Privacy Policy yourself to make the account yours.");

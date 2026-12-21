@@ -7,7 +7,7 @@ import { reportWanted, setReportWanted } from "@/lib/referral-report-server";
 
 export const dynamic = "force-dynamic";
 
-// The member's email choices (emailPrefs/{uid}, server-only), each on unless switched off: the weekly digest, #NotesApp
+// The member's email choices (emailPrefs/{uid}, server-only), each on unless switched off: the monthly digest, #NotesApp
 // announcements (news to every member, lib/announcements-server.ts), the monthly referrals report and the monthly Business books
 // summary. GET → { weeklyDigest, announcements, referralReport, booksReport }; POST with any of them.
 async function uid(req: NextRequest) {
