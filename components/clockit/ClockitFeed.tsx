@@ -36,6 +36,7 @@ import { CaptionSheet } from "@/components/captions/CaptionSettings";
 import { useCaptionPrefs } from "@/lib/caption-prefs-client";
 import { captionLook } from "@/lib/caption-prefs";
 import { downloadMediaVideo, mediaApi } from "@/lib/media-client";
+import { slideAt } from "@/lib/photo-reel";
 import { clockitProfileHref } from "@/lib/clockit-profile";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on

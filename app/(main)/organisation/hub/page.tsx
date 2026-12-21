@@ -6,10 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import PayrollTab from "./payroll-tab";
+import StaffCardsTab from "@/components/cards/StaffCardsTab";
 import { DOC_KIND_LABEL, RATING_LABEL, REPEAT_LABEL, hoursText, type Attendance, type DocKind, type Goal, type HubCompliance, type HubDoc, type HubProfile, type HubReview, type Repeat } from "@/lib/org-hub";
 
 // The Team hub for organisations (lib/org-hub.ts): responsibilities, SOPs and policies, attendance, performance reviews, compliance and
-// payroll (payroll-tab.tsx, lib/org-payroll.ts).
+// payroll (payroll-tab.tsx, lib/org-payroll.ts) and staff cards (components/cards/StaffCardsTab.tsx, lib/staff-cards-server.ts).
 type Person = { uid: string; name: string; username: string; role: string };
 type Doc = HubDoc & { mine: boolean; summary: { done: number; waiting: string[] } | null };
 type Hub = {
@@ -26,6 +27,7 @@ const TABS = [
   { id: "reviews", label: "Reviews" },
   { id: "compliance", label: "Compliance" },
   { id: "payroll", label: "Payroll" },
+  { id: "cards", label: "Staff cards" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
@@ -116,6 +118,7 @@ function Hub() {
           {tab === "reviews" && <Reviews hub={hub} busy={busy} act={act} name={name} me={user?.uid ?? ""} />}
           {tab === "compliance" && <Compliance hub={hub} busy={busy} act={act} name={name} me={user?.uid ?? ""} />}
           {tab === "payroll" && <PayrollTab user={user} org={hub.org.uid} />}
+          {tab === "cards" && <StaffCardsTab user={user} org={hub.org.uid} />}
         </>
       )}
     </section>

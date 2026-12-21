@@ -24,7 +24,9 @@ import { currentPricing } from "@/lib/pricing";
 import { ADDONS } from "@/lib/hotel";
 import { isPlacement } from "@/lib/ads";
 import { r2PublicUrl } from "@/lib/r2";
-import { MerchError, merchBatchOpen, merchOrderInfo, quoteMerch, validateAddress } from "@/lib/merch";
+import { MerchError, merchBatchOpen, merchItemId, merchOrderInfo, quoteMerch, validateAddress, type MerchCardFor } from "@/lib/merch";
+import { contactCardFor } from "@/lib/contact-card-server";
+import { nfcCardUrl } from "@/lib/nfc-card";
 import { TIERS, badgeIncluded, digitalCommissionRateFor, physicalCommissionRateFor } from "@/lib/tiers";
 import { privateFilesConfigured } from "@/lib/private-files";
 import { STORE_ITEM_MAX_KOBO, STORE_MAX_QTY } from "@/lib/orders";
@@ -747,7 +749,15 @@ export async function POST(req: NextRequest) {
         city: String(a.city).trim(),
         state: String(a.state),
       };
-      const itemId = r.kind === "item" ? r.item.id : `design-${r.design.id}`; // what a discount code can be limited to
+      const itemId = merchItemId(r); // what a discount code can be limited to
+      // An NFC contact card is made for the buyer: their username and card address come from their profile now, never from the form,
+      // and only when their card can be shown (lib/contact-card.ts: a username, not suspended, not a child's profile).
+      let cardFor: MerchCardFor | undefined;
+      if (r.kind === "card") {
+        const card = await contactCardFor(db, user.uid, SITE_URL).catch(() => null);
+        if (!card) return NextResponse.json({ error: "An NFC card is made with your username: choose one on your profile (Edit profile) first." }, { status: 409 });
+        cardFor = { username: card.username, url: nfcCardUrl(SITE_URL, card.username) };
+      }
       const code = await codeFor(NOTESAPP_OWNER, "merch", quote.subtotalKobo, { itemId, extraKobo: quote.deliveryKobo });
       const amountKobo = quote.subtotalKobo - (code?.discountKobo ?? 0) + quote.deliveryKobo;
       const reference = newReference();
@@ -760,7 +770,7 @@ export async function POST(req: NextRequest) {
         reference, kind: "merch", uid: user.uid, email: user.email, amountKobo,
         status: "pending", publisherUid: user.uid, publisherUsername: "", commissionRate: 0,
         ...(code ? { discount: paymentDiscount(code, quote.subtotalKobo + quote.deliveryKobo) } : {}),
-        merch: merchOrderInfo(q, address),
+        merch: merchOrderInfo(q, address, cardFor),
         createdAt: new Date().toISOString(),
       };
       await savePayment(record);

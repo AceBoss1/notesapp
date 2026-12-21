@@ -11,6 +11,24 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.290.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Digital contact card: Exchange contacts. Signed in, open someone's card and tap Exchange contacts: your own contact card arrives in their Messages, and you go on each other's People I've met." },
+      { kind: "added", text: "People I've met, in your menu under Business and jobs: everyone you've exchanged contacts with, each as their card, with when and how you met (on the card, by its QR code or by an NFC tap), a note of your own and Delete." },
+      { kind: "added", text: "Your card's counts for the last 30 days, on People I've met: how often it was opened from its QR code, an NFC tap or a link, saved to a phone's contacts, and exchanged. Each visitor counts once a day, and your own visits don't count." },
+      { kind: "added", text: "Book a call on the contact card: when your Book a call link is on, your card in chats and your digital card show a Book a call button that leads to it." },
+      { kind: "added", text: "Add to Apple Wallet and Add to Google Wallet on your digital contact card: a pass with your photo, name, role and organisation, and a QR code that opens your card at naapp.tech/cc/your-name. Shown on your own card once each Wallet is switched on." },
+      { kind: "added", text: "Staff cards for organisations on Business and Enterprise: set your card design once on the Team hub (your logo, a colour from a set that keeps names easy to read, and a tagline), and everyone on your team can turn on a matching contact card with your logo and the job title you gave them, around their own photo and links." },
+      { kind: "added", text: "A staff card is the card its owner shares in chats and at their digital card's address. Their own card comes back if they turn it off or leave the team." },
+      { kind: "added", text: "Write your contact card to an NFC tag: on your digital card, Write to an NFC tag puts your card's address on a blank NFC sticker, key fob or card from Chrome on Android. Anyone who taps it with their phone opens your card, no app needed. On an iPhone or a computer it shows the address to copy into the NFC Tools app instead." },
+      { kind: "added", text: "Print your contact card: a business card PDF (85 × 55 mm, front and back) for a print shop, or an A4 sheet of 10 with crop marks for home printing. The front has your photo, name and role; the back a QR code to your digital card and its address." },
+      { kind: "added", text: "NFC contact cards and NFC sticker packs in the Merch Store: printed with your own contact card and written with your card's address, so a tap on a phone opens it. Each is made for you: your username comes from your profile at checkout." },
+      { kind: "changed", text: "The roadmap, the home page and About describe the digital contact card with everything it now does." },
+    ],
+  },
+  {
     version: "v0.287.0",
     bump: "minor",
     date: "2026-12-21",

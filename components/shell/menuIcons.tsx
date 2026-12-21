@@ -24,6 +24,7 @@ const PATHS: Record<IconKey | "settings" | "business" | "upgrades" | "apps" | "c
   cycle: <><circle cx="12" cy="12" r="7.5" /><path d="M12 4.5v3M12 16.5v3M4.5 12h3M16.5 12h3" /></>,
   interests: <><path d="m12 4 2.4 5 5.3.6-4 3.6 1.1 5.3L12 15.8 7.2 18.5l1.1-5.3-4-3.6 5.3-.6L12 4Z" /></>,
   family: <><circle cx="8" cy="8" r="2.6" /><circle cx="16.5" cy="9.5" r="2" /><path d="M3.5 18.5c.7-2.8 2.4-4.2 4.5-4.2s3.8 1.4 4.5 4.2M13 18.5c.5-2 1.8-3.1 3.5-3.1s3 1.1 3.5 3.1" /></>,
+  people: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.5c1-3.1 3.3-4.8 6-4.8s5 1.7 6 4.8" /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.6.6 2.8 2.2 3.5 4.6" /></>,
   profile: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1.3-3.6 4.2-5.5 7.5-5.5s6.2 1.9 7.5 5.5" /></>,
   account: <><rect x="4" y="5.5" width="16" height="13" rx="2" /><path d="m4.5 6.5 7.5 6 7.5-6" /></>,
   payouts: <><rect x="3.5" y="6.5" width="17" height="11" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 9.5v5M17.5 9.5v5" /></>,
