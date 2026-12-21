@@ -28,6 +28,7 @@ export type ThreadMessage = {
   moment?: { momentId: string; expired: boolean };
   replyTo?: { id: string; from: string; text: string }; // the message this one answers (a short copy, so the quote still reads if it is long gone)
   sticker?: string; // a sticker's id (lib/stickers.ts); a sticker is a message of its own
+  contactCard?: string; // whose contact card this is (their uid; lib/contact-card.ts); drawn from their profile, a message of its own
   readAt?: string; // when the other person opened it (shown to the sender as a double tick)
   attachments?: AttachmentInfo[];
   call?: { kind: "audio" | "video"; outcome: "declined" | "missed" | "ended" | "failed"; seconds: number; group?: boolean; peak?: number }; // a line recording a call (lib/calls.ts, lib/group-calls.ts)

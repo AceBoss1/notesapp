@@ -160,7 +160,8 @@ export function MomentShareSheet({ shareRef, onClose, inline = false }: { shareR
 // of #NotesApp (the phone's own share sheet, Copy link, a QR code). It sits above every full-screen player (NotesDrama z-100, ClockIt-Na
 // z-90, comment sheets z-120, calls and audio rooms z-130): at z-90 it opened behind the NotesDrama player, so Share looked like it did
 // nothing (Adams, 15 Dec 2026). Its own sheets sit above it.
-export function ShareMenu({ shareRef, url, title, onClose, onShared }: { shareRef: ShareRef | null; url: string; title: string; onClose: () => void; onShared?: () => void }) {
+// `top`: a row of the caller's own above the rest (ClockIt-Na puts Download video there).
+export function ShareMenu({ shareRef, url, title, onClose, onShared, top }: { shareRef: ShareRef | null; url: string; title: string; onClose: () => void; onShared?: () => void; top?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -174,6 +175,7 @@ export function ShareMenu({ shareRef, url, title, onClose, onShared }: { shareRe
     <Layer><div className="fixed inset-0 z-[145] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share" data-share-menu="" onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card text-ink shadow-xl" onClick={(e) => e.stopPropagation()}>
         <p className="flex items-center justify-between border-b border-rule px-4 py-3"><span className="truncate font-ui text-sm font-bold">Share “{title}”</span><button type="button" onClick={onClose} aria-label="Close" className="pl-3 text-xl leading-none text-slate">×</button></p>
+        {top}
         <ShareToChats url={url} onSent={onShared} />
         {shareRef && <ShareToNotesApp shareRef={shareRef} look="menu" onPicked={() => { onShared?.(); onClose(); }} />}
         <p className="px-4 pb-1 pt-3 font-ui text-xs font-semibold text-slate">Outside NotesApp</p>
