@@ -6,6 +6,9 @@
 
 export const CLOCKIT_NAME = "ClockIt-Na";
 export const CLOCKIT_EMOJI = "👌";
+// The picture mark (Adams, 21 Dec 2026: "Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na"): the 👌 hand holding a clock.
+// CLOCKIT_EMOJI stays for plain text (titles, tab labels, share text) where a picture can't go.
+export const CLOCKIT_ICON = "/images/brand/clockit-icon-192.png";
 export const CLOCKIT_TITLE = `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
 export const CLOCKIT_PATH = "/clockit";
 export const CLOCKIT_CREATE_PATH = "/clockit/create";

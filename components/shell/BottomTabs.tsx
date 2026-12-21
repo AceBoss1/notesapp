@@ -7,6 +7,7 @@ import { showsBottomTabs } from "@/lib/chrome";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { MEDIA_LIVE } from "@/lib/media-rules";
 import { CLOCKIT_PATH } from "@/lib/clockit";
+import ClockitMarkPicture from "@/components/clockit/ClockitMark";
 import { AcademyIcon, ExploreIcon, HomeIcon, MarketIcon, MessagesIcon, ProfileIcon, TrendingIcon } from "./icons";
 
 // Whether the phone tab bar is on screen, for things that sit above it (Nana's button, the write button).
@@ -16,8 +17,9 @@ export function useBottomTabs(): boolean {
   return showsBottomTabs(pathname, { member: !!user, appHost });
 }
 
-// 👌 ClockIt-Na's tab (Adams, 11 Dec 2026: "Bottom bar"): the 👌 mark in place of a line icon, the same size.
-const ClockitMark = ({ className }: { className?: string }) => <span className={`${className} grid place-items-center text-[19px] leading-none`} aria-hidden="true">👌</span>;
+// ClockIt-Na's tab (Adams, 11 Dec 2026: "Bottom bar"): its picture mark (21 Dec 2026 brand sheet) in place of a line icon, a touch larger
+// than the line icons so the hand reads.
+const ClockitMark = ({ className }: { className?: string }) => <ClockitMarkPicture className={`${className} scale-125`} />;
 
 // The tab bar along the bottom of a phone (Moda redesign): Feed, Explore, ClockIt-Na, Market, Academy, Messages, Profile.
 export default function BottomTabs() {

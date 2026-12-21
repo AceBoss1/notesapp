@@ -21,6 +21,13 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "The remix count on a video opens every public remix of it, most watched or newest first, each saying how it was made. Tap one to watch them all one after another, or Remix it too to make your own." },
       { kind: "changed", text: "ClockIt-Na opens full screen with its own bar along the bottom: Home (back to #NotesApp's home), Analytics, + to make a ClockIt, Inbox (your NotesApp messages) and Profile. For you at the top takes you back to the start of the videos." },
       { kind: "fixed", text: "In the ClockIt-Na studio, the Post your ClockIt bar no longer sits over the video behind it." },
+    version: "v0.279.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own logo: the 👌 hand holding a clock, with a red swoosh. It's on the ClockIt-Na tab, the ClockIt-Na card in Explore, the studio, Saved, Original sounds and the browser tab while you watch." },
+      { kind: "added", text: "ClockIt-Na's logo page on Brand now has the icon, the app icon, the landscape logo on white and on black, the stacked logo with \"clock it. make it. done.\", its colours and the brand sheet, and they are all in the logo pack." },
+      { kind: "added", text: "The ClockIt-Na emoji in the Our brands pack is now its logo, and its logos are stickers in Messages." },
     ],
   },
   {

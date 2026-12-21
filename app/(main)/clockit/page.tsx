@@ -3,7 +3,10 @@ import ClockitFeed from "@/components/clockit/ClockitFeed";
 import { CLOCKIT_NAME, cleanDays, clockitHref, isClockitFeed } from "@/lib/clockit";
 import { previewMetadata, sharePreview } from "@/lib/share-preview-server";
 
+// ClockIt-Na's own tab icon (Adams, 21 Dec 2026 brand sheet), on the feed and on a shared video's page.
+const ICONS: Metadata["icons"] = { icon: "/images/brand/clockit-favicon-48.png", apple: "/images/brand/clockit-apple-touch-180.png" };
 const PLAIN: Metadata = {
+  icons: ICONS,
   title: `${CLOCKIT_NAME}: short videos on #NotesApp`,
   description: "👌 ClockIt-Na: short videos from #NotesApp creators, full screen. Each one plays to its end and the next comes up; swipe to move on, remix what you like, and make your own.",
 };
@@ -11,7 +14,7 @@ const PLAIN: Metadata = {
 export async function generateMetadata({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }): Promise<Metadata> {
   const v = typeof searchParams.v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(searchParams.v) ? searchParams.v : null;
   const p = v ? await sharePreview("media", v) : null;
-  return p ? previewMetadata(p, clockitHref({ start: v! })) : PLAIN;
+  return p ? { ...previewMetadata(p, clockitHref({ start: v! })), icons: ICONS } : PLAIN;
 }
 
 // 👌 ClockIt-Na (lib/clockit.ts, docs/CLOCKIT.md). ?feed=following|trending, ?u=<username> (one creator's videos), ?remixes=<post> (every remix of one video), ?v=<post> (open on it).

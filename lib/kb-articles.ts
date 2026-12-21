@@ -179,6 +179,8 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Where to find it:** the **ClockIt-Na** tab on **Explore** and on **Trending**, the ClockIt-Na card under Apps on #NotesApp, and **Watch in ClockIt-Na** on anyone's Media tab, which plays that member's videos one after another. On a phone, it's the 👌 **ClockIt-Na** tab in the bar along the bottom.
 
+**The logo:** ClockIt-Na's mark is the 👌 hand holding a clock. Its icon, landscape and stacked logos, colours and brand sheet are on [its logo page](/brand/clockit-na), the logo pack on [Brand](/brand#logo-pack) has the files, and the icon is the ClockIt-Na emoji in the Our brands pack and a sticker in Messages.
+
 **The tabs:** **For you** mixes videos from people you follow with popular and new videos from everyone, so you don't see the same creator more than twice in a row. **Following** is only people you follow (sign in first). **Trending** is the most watched, liked, shared and remixed videos today, this week or this month. Videos that are watched to the end count most.
 
 **On each video:** like it, open the **comments** (read them, add yours, reply to someone, or remove your own), **Remix** it (make your own take, which links back to theirs), share it, follow the creator (tap the **+** at the bottom of their picture; it turns into a ✔ once you follow them), or open **More** for Not interested (that video stops showing for you), **Subtitles** on or off and their size and style (on videos that have them; your caption settings apply), **Remove subtitles** on your own video, Copy link, gifts, block and report. Turn off **Play the next video by itself** in More if you'd rather swipe yourself.
