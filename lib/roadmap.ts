@@ -4,7 +4,7 @@
 import type { Release } from "./changelog";
 
 // When the hand-written parts of the roadmap were last checked against what has shipped. Change it whenever you review them.
-export const ROADMAP_REVIEWED = "2026-12-20";
+export const ROADMAP_REVIEWED = "2026-12-21";
 
 // Release lines written for our own team (admin pages, staff tools) stay on /changelog but don't belong on the roadmap.
 const TEAM_ONLY = /^(for (our|the) (#notesapp )?team\b|admins?\b|staff:)/i;
