@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.281.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na remixes: choose how yours sits with the original. Side by side (theirs on the left, you on the right), Top and bottom (theirs on top), Picture in picture (you full screen, theirs in a corner you can move) or Sound only (your own video over their sound)." },
+      { kind: "added", text: "The original plays while you record, with its sound in your video, and recording stops when it ends. Uploading a clip instead of recording works for every kind too." },
+      { kind: "changed", text: "Every remix, whatever its kind, links back to the original, adds to its remix count and shows its kind in the pile of remixes." },
+    ],
+  },
+  {
     version: "v0.280.0",
     bump: "minor",
     date: "2026-12-21",
@@ -21,6 +31,9 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "The remix count on a video opens every public remix of it, most watched or newest first, each saying how it was made. Tap one to watch them all one after another, or Remix it too to make your own." },
       { kind: "changed", text: "ClockIt-Na opens full screen with its own bar along the bottom: Home (back to #NotesApp's home), Analytics, + to make a ClockIt, Inbox (your NotesApp messages) and Profile. For you at the top takes you back to the start of the videos." },
       { kind: "fixed", text: "In the ClockIt-Na studio, the Post your ClockIt bar no longer sits over the video behind it." },
+    ],
+  },
+  {
     version: "v0.279.0",
     bump: "minor",
     date: "2026-12-21",

@@ -8,7 +8,8 @@ import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
 import type { Studio } from "@/lib/media-server";
-import { AUDIENCE_LABEL, MEDIA_AUDIENCES, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, secondsText, type MediaAudience, type MediaPostView } from "@/lib/media-rules";
+import { AUDIENCE_LABEL, MEDIA_AUDIENCES, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, REMIX_CHOICES, REMIX_KIND_LABEL, REMIX_KIND_NOTE, secondsText, type MediaAudience, type MediaPostView, type RemixKind } from "@/lib/media-rules";
+import { canvasReadable, loadOriginal, type Original } from "@/lib/remix-original";
 import { LIMIT_TIER_LABEL } from "@/lib/limits";
 import { DOWNLOADS_NOTE, MARK_NOTE } from "@/lib/media-mark";
 import { loadStudio, mediaApi, sendToStream, videoInfo } from "@/lib/media-client";
@@ -17,7 +18,8 @@ import { ClockitGoLiveChip } from "./ClockitLive";
 import { SubtitlesBlock, SubtitlesCheck, useSubtitles } from "./ClockitSubtitles";
 import {
   CLOCKIT_NAME, CLOCKIT_PATH, FRAME, LOOKS, MIN_SECONDS, RECORDER_TYPES, TEXT_MAX, TEXT_PLACES, TEXT_STYLES, TIMERS,
-  clipsTotal, cleanText, extensionOf, lookFilter, recordLimit, roomLeft, textY, type LookId, type TextPlace, type TextStyleId,
+  clipsTotal, cleanText, coverCrop, extensionOf, lookFilter, nextCorner, recordLimit, remixLimit, remixRects, roomLeft, textY, type LookId, type PipCorner,
+  type Rect, type TextPlace, type TextStyleId,
 } from "@/lib/clockit";
 
 // 👌 ClockIt-Na studio (/clockit/create), "like new Moments but better" (Adams, 11 Dec 2026). Record in clips (tap to record, tap to
@@ -27,7 +29,9 @@ import {
 
 type Phase = "loading" | "signin" | "closed" | "capture" | "rendering" | "review" | "details" | "subtitles" | "posting" | "done";
 type Source = "camera" | "upload";
-type Remix = { id: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string };
+type Remix = { id: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; hls?: string; durationSec?: number };
+// A remix's layout (Adams, 21 Dec 2026): the kind, where picture in picture sits, and the original's player when it is showing.
+type Layout = { kind: RemixKind; corner: PipCorner; original: HTMLVideoElement | null };
 // What will be posted: a recording made here (from the canvas), or an uploaded file sent as it is.
 type Result = { file: File; url: string; durationSec: number; width: number; height: number };
 type Upload = { file: File; url: string; durationSec: number; width: number; height: number };
@@ -38,19 +42,21 @@ const pickType = () => {
 };
 
 // Draws one frame: the picture (filling the frame from the camera, fitted whole from an upload), the look, then the words.
-function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, o: { cover: boolean; mirror: boolean; look: string; words: string; place: TextPlace; style: TextStyleId }) {
+// A remix draws the original too: beside, above or in a corner of yours (lib/clockit.ts remixRects); the look is yours only.
+function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, o: { cover: boolean; mirror: boolean; look: string; words: string; place: TextPlace; style: TextStyleId }, layout?: Layout) {
   const W = FRAME.width, H = FRAME.height;
+  const rects = layout?.original ? remixRects(layout.kind, W, H, layout.corner) : { you: { x: 0, y: 0, w: W, h: H }, original: null };
   ctx.save();
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-  if (src && src.readyState >= 2 && src.videoWidth) {
-    const sw = src.videoWidth, sh = src.videoHeight;
-    const scale = o.cover ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
-    const dw = sw * scale, dh = sh * scale;
-    ctx.filter = lookFilter(o.look);
-    if (o.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
-  }
   ctx.restore();
+  drawPicture(ctx, src, rects.you, { cover: o.cover, mirror: o.mirror, filter: lookFilter(o.look) });
+  if (rects.original && layout?.original) {
+    const r = rects.original, pip = layout.kind === "pip";
+    if (pip) { ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 18; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.fill(); ctx.restore(); }
+    drawPicture(ctx, layout.original, r, { cover: true, mirror: false, filter: "none", round: pip ? 22 : 0 });
+    if (pip) { ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.stroke(); ctx.restore(); }
+    else { ctx.save(); ctx.fillStyle = "#000"; if (layout.kind === "side") ctx.fillRect(W / 2 - 2, 0, 4, H); else ctx.fillRect(0, H / 2 - 2, W, 4); ctx.restore(); }
+  }
   const text = cleanText(o.words);
   if (!text) return;
   const st = TEXT_STYLES.find((s) => s.id === o.style) ?? TEXT_STYLES[0];
@@ -71,6 +77,26 @@ function drawFrame(ctx: CanvasRenderingContext2D, src: HTMLVideoElement | null, 
     ctx.fillStyle = st.color; ctx.fillText(l, W / 2, y + 2);
     ctx.shadowBlur = 0;
   });
+  ctx.restore();
+}
+
+// One picture into its box: filling it (cut to shape) from a camera or the original, fitted whole from an upload.
+function drawPicture(ctx: CanvasRenderingContext2D, v: HTMLVideoElement | null, r: Rect, o: { cover: boolean; mirror: boolean; filter: string; round?: number }) {
+  if (!v || v.readyState < 2 || !v.videoWidth) return;
+  ctx.save();
+  ctx.beginPath();
+  if (o.round) ctx.roundRect(r.x, r.y, r.w, r.h, o.round); else ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  ctx.filter = o.filter;
+  if (o.mirror) { ctx.translate(r.x * 2 + r.w, 0); ctx.scale(-1, 1); }
+  const sw = v.videoWidth, sh = v.videoHeight;
+  if (o.cover) {
+    const c = coverCrop(sw, sh, r.w, r.h);
+    ctx.drawImage(v, c.x, c.y, c.w, c.h, r.x, r.y, r.w, r.h);
+  } else {
+    const scale = Math.min(r.w / sw, r.h / sh), dw = sw * scale, dh = sh * scale;
+    ctx.drawImage(v, r.x + (r.w - dw) / 2, r.y + (r.h - dh) / 2, dw, dh);
+  }
   ctx.restore();
 }
 
@@ -103,6 +129,11 @@ export default function ClockitStudio() {
   const [songId, setSongId] = useState("");
   const [caption, setCaption] = useState("");
   const [title, setTitle] = useState(""); // a short title over the description (Adams, 21 Dec 2026)
+  // The kind of remix (Adams, 21 Dec 2026: "people should be able to choose the kind of remix they want"): chosen on opening, and
+  // again from the chip at the top until the first clip.
+  const [kind, setKind] = useState<RemixKind>("sound");
+  const [chooser, setChooser] = useState(false);
+  const [corner, setCorner] = useState<PipCorner>("top-left");
 
   useEffect(() => {
     let q: URLSearchParams | null = null; try { q = new URLSearchParams(window.location.search); } catch { /* no query */ }
@@ -112,6 +143,7 @@ export default function ClockitStudio() {
       if (!j?.source) { setNote({ ok: false, text: "That video can't be remixed any more, so this will be a new video of your own." }); return; }
       setRemix(j.source);
       if (j.source.songId) setSongId(j.source.songId);
+      if (j.source.hls) { setKind("side"); setChooser(true); }
       setTitle((t) => t || `Remix of @${j.source.username}`.slice(0, MEDIA_TITLE_MAX));
     }).catch(() => {});
     loadStudio().then((st) => {
@@ -127,7 +159,7 @@ export default function ClockitStudio() {
     });
   }, []);
 
-  const limit = s ? recordLimit(s.quota.maxVideoSeconds, s.quota.videos.limit) : 0;
+  const planLimit = s ? recordLimit(s.quota.maxVideoSeconds, s.quota.videos.limit) : 0;
 
   // ── Capture ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const [source, setSource] = useState<Source>("camera");
@@ -154,11 +186,67 @@ export default function ClockitStudio() {
   const micStream = useRef<MediaStream | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
-  const audio = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode; el: HTMLVideoElement } | null>(null);
+  // One sound mixer for the studio: an upload's sound, the mic and a remix's original are each taken once and routed into the recording.
+  const mixer = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode; nodes: Map<HTMLMediaElement | MediaStream, AudioNode> } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // The latest drawing settings, read by the frame loop without restarting it.
   const opts = useRef({ cover: true, mirror: true, look: "none", words: "", place: "bottom" as TextPlace, style: "label" as TextStyleId, source: "camera" as Source });
   opts.current = { cover: source === "camera", mirror: source === "camera" && facing === "user", look, words, place, style, source };
+
+  // ── The remix's original ────────────────────────────────────────────────────────────────────────────────────────────────────
+  // Played from Stream's HLS in an element of its own (made once, so its sound can be taken once), drawn beside, above or in a corner
+  // of yours, and its sound mixed into the recording. Sound only plays just its sound, when it has no NotesApp or Original sound to use.
+  const origEl = useRef<HTMLVideoElement | null>(null);
+  const original = useRef<Original | null>(null);
+  const [origState, setOrigState] = useState<"off" | "loading" | "ready" | "failed">("off");
+  const wantsOriginal = !!remix?.hls && (kind !== "sound" || !remix.songId);
+  const showsOriginal = !!remix?.hls && kind !== "sound" && origState === "ready";
+  const layout = useRef<Layout | undefined>(undefined);
+  layout.current = showsOriginal ? { kind, corner, original: origEl.current } : undefined;
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!wantsOriginal || !remix?.hls || original.current || origState === "loading" || origState === "failed") return;
+    if (!origEl.current) origEl.current = document.createElement("video");
+    setOrigState("loading");
+    loadOriginal(origEl.current, remix.hls).then((o) => { original.current = o; o.el.currentTime = 0; setOrigState("ready"); })
+      .catch((e) => { setOrigState("failed"); setKind("sound"); setNote({ ok: false, text: e instanceof Error ? e.message : "The original didn't load, so this will be Sound only." }); });
+  }, [wantsOriginal, remix?.hls, origState]);
+  useEffect(() => () => original.current?.stop(), []);
+  // A layout's sound is the original's own, in the video: a NotesApp or Original sound it came with is left off (posting matches the
+  // Original sound again from the audio, so its creator keeps the credit). Sound only puts it back.
+  useEffect(() => {
+    if (!remix?.songId) return;
+    if (kind === "sound") setSongId((cur) => cur || remix.songId!);
+    else setSongId((cur) => (cur === remix.songId ? "" : cur));
+  }, [kind, remix?.songId]);
+  const audioMix = () => {
+    if (!mixer.current) { const ctx = new AudioContext(); mixer.current = { ctx, dest: ctx.createMediaStreamDestination(), nodes: new Map() }; }
+    return mixer.current;
+  };
+  // Routes just these into the recording (the original is also heard, so you can move to it; headphones keep it out of the mic).
+  const routeSound = async (from: (HTMLMediaElement | MediaStream | null | undefined)[]) => {
+    const m = audioMix();
+    m.nodes.forEach((n) => { try { n.disconnect(m.dest); } catch { /* wasn't connected */ } });
+    for (const k of from) {
+      if (!k) continue;
+      let n = m.nodes.get(k);
+      if (!n) {
+        n = k instanceof MediaStream ? m.ctx.createMediaStreamSource(k) : m.ctx.createMediaElementSource(k);
+        m.nodes.set(k, n);
+        if (k === origEl.current) n.connect(m.ctx.destination);
+      }
+      n.connect(m.dest);
+    }
+    await m.ctx.resume();
+    return m.dest.stream.getAudioTracks();
+  };
+  const origPlaying = (on: boolean) => {
+    const v = original.current?.el; if (!v || !wantsOriginal) return;
+    if (on) void v.play().catch(() => {}); else v.pause();
+  };
+  const origRewind = () => { const v = original.current?.el; if (v) { v.pause(); v.currentTime = 0; } };
+  // A layout can't run past the original's end.
+  const limit = remixLimit(planLimit, showsOriginal ? kind : "sound", original.current?.durationSec || remix?.durationSec);
 
   const stopTracks = (st: MediaStream | null) => st?.getTracks().forEach((t) => t.stop());
 
@@ -193,7 +281,7 @@ export default function ClockitStudio() {
   useEffect(() => () => {
     stopTracks(camStream.current); stopTracks(micStream.current);
     try { rec.current?.state !== "inactive" && rec.current?.stop(); } catch { /* already stopped */ }
-    void audio.current?.ctx.close().catch(() => {});
+    void mixer.current?.ctx.close().catch(() => {});
   }, []);
 
   // The mic can be turned off and on at any time: its track is kept and just muted.
@@ -205,7 +293,14 @@ export default function ClockitStudio() {
     let raf = 0;
     const tick = () => {
       const c = canvas.current?.getContext("2d");
-      if (c) drawFrame(c, opts.current.source === "camera" ? cam.current : fileVid.current, opts.current);
+      if (c) {
+        drawFrame(c, opts.current.source === "camera" ? cam.current : fileVid.current, opts.current, layout.current);
+        // The first frame with the original on it: if the canvas can't be read any more, it can't be recorded either.
+        if (layout.current?.original && layout.current.original.readyState >= 2 && !checked.current) {
+          checked.current = true;
+          if (!canvasReadable(c)) { setOrigState("failed"); setKind("sound"); setNote({ ok: false, text: "This browser won't let us record the original next to you, so this will be Sound only." }); }
+        }
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -238,14 +333,18 @@ export default function ClockitStudio() {
   // Recording in clips: tap to record, tap again to pause; the clips add up to the plan's longest video.
   const clipsRef = useRef<number[]>([]);
   clipsRef.current = clips;
-  const begin = () => {
+  const begin = async () => {
     try {
-      if (!rec.current) { rec.current = makeRecorder(micStream.current?.getAudioTracks() ?? []); rec.current.start(1000); }
-      else rec.current.resume();
+      if (!rec.current) {
+        // With the original playing, the mic and its sound are mixed; otherwise the mic goes in as it is.
+        const tracks = wantsOriginal && original.current ? await routeSound([micStream.current, original.current.el]) : micStream.current?.getAudioTracks() ?? [];
+        rec.current = makeRecorder(tracks); rec.current.start(1000);
+      } else rec.current.resume();
+      origPlaying(true); setChooser(false);
       setClips((c) => [...c, 0]); setRecording(true); setNote(null);
     } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't start recording." }); }
   };
-  const pauseRec = () => { try { rec.current?.pause(); } catch { /* not recording */ } setRecording(false); };
+  const pauseRec = () => { try { rec.current?.pause(); } catch { /* not recording */ } origPlaying(false); setRecording(false); };
   const next = async () => {
     pauseRec();
     if (!rec.current || clipsTotal(clipsRef.current) < MIN_SECONDS) return;
@@ -263,18 +362,18 @@ export default function ClockitStudio() {
   useEffect(() => { if (recording && limit > 0 && roomLeft(clips, limit) <= 0) void next(); }); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (countdown <= 0) return;
-    const t = setTimeout(() => { if (countdown === 1) begin(); setCountdown(countdown - 1); }, 1000);
+    const t = setTimeout(() => { if (countdown === 1) void begin(); setCountdown(countdown - 1); }, 1000);
     return () => clearTimeout(t);
   }, [countdown]); // eslint-disable-line react-hooks/exhaustive-deps
   const recordButton = () => {
     if (countdown) { setCountdown(0); return; }
     if (recording) { pauseRec(); return; }
     if (limit > 0 && roomLeft(clips, limit) <= 0) return;
-    if (timer > 0) setCountdown(timer); else begin();
+    if (timer > 0) setCountdown(timer); else void begin();
   };
   const startOver = () => {
     if (rec.current) { rec.current.onstop = null; try { rec.current.stop(); } catch { /* stopped */ } rec.current = null; }
-    chunks.current = []; setClips([]); setRecording(false); setCountdown(0);
+    chunks.current = []; setClips([]); setRecording(false); setCountdown(0); origRewind();
     if (result && result.url !== upload?.url) URL.revokeObjectURL(result.url);
     setResult(null); setNote(null); setPhase("capture");
   };
@@ -284,7 +383,7 @@ export default function ClockitStudio() {
     if (!f) return;
     if (!f.type.startsWith("video/")) { setNote({ ok: false, text: "Choose a video (MP4, WebM or MOV)." }); return; }
     videoInfo(f).then((info) => {
-      if (info.durationSec > limit + 0.5) { setNote({ ok: false, text: `That video is ${secondsText(Math.round(info.durationSec))} long. Your plan allows up to ${secondsText(limit)} per video, so trim it first.` }); return; }
+      if (info.durationSec > limit + 0.5) { setNote({ ok: false, text: `That video is ${secondsText(Math.round(info.durationSec))} long. ${limit < planLimit ? `The original is ${secondsText(limit)}, so a ${REMIX_KIND_LABEL[kind].toLowerCase()} remix can be up to that` : `Your plan allows up to ${secondsText(limit)} per video`}, so trim it first.` }); return; }
       if (upload) URL.revokeObjectURL(upload.url);
       const url = URL.createObjectURL(f);
       setUpload({ file: f, url, ...info }); setNote(null);
@@ -300,32 +399,24 @@ export default function ClockitStudio() {
   const takeUpload = async () => {
     if (!upload) return;
     // Nothing to draw in: the file goes up as it is (best quality, and no waiting).
-    if (look === "none" && !cleanText(words)) {
+    if (look === "none" && !cleanText(words) && !wantsOriginal) {
       setResult({ file: upload.file, url: upload.url, durationSec: upload.durationSec, width: upload.width, height: upload.height });
       setPhase("review"); return;
     }
     const v = fileVid.current; if (!v) return;
     try {
-      // An element's sound can be taken only once, so a new element (after Start over) gets a new audio graph.
-      if (audio.current?.el !== v) {
-        void audio.current?.ctx.close().catch(() => {});
-        const ctx = new AudioContext();
-        const node = ctx.createMediaElementSource(v);
-        const dest = ctx.createMediaStreamDestination();
-        node.connect(dest);
-        audio.current = { ctx, dest, el: v };
-      }
-      await audio.current.ctx.resume();
-      const r = makeRecorder(audio.current.dest.stream.getAudioTracks());
-      setPhase("rendering"); setRenderAt(0);
-      v.pause(); v.loop = false; v.muted = false; v.currentTime = 0;
+      // The upload's sound (and a remix's original, playing alongside from its start) go into the recording.
+      const r = makeRecorder(await routeSound([v, wantsOriginal ? original.current?.el : null]));
+      setPhase("rendering"); setRenderAt(0); setChooser(false);
+      v.pause(); v.loop = false; v.muted = false; v.currentTime = 0; origRewind();
       const ontime = () => setRenderAt(v.duration ? v.currentTime / v.duration : 0);
       v.addEventListener("timeupdate", ontime);
-      await new Promise<void>((resolve) => { v.onended = () => resolve(); r.start(1000); void v.play(); });
+      await new Promise<void>((resolve) => { v.onended = () => resolve(); r.start(1000); void v.play(); origPlaying(true); });
+      origPlaying(false);
       v.removeEventListener("timeupdate", ontime); v.onended = null;
       await finishRecorder(r, upload.durationSec);
     } catch (e) {
-      setPhase("capture");
+      setPhase("capture"); origRewind();
       setNote({ ok: false, text: e instanceof Error ? e.message : "Couldn't add the look and words. You can post it without them." });
     }
   };
@@ -351,7 +442,7 @@ export default function ClockitStudio() {
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {
-        body: { kind: "video", videoUploadId: up.uploadId, caption, ...(title.trim() ? { title } : {}), audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id, remixKind: "sound" } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
+        body: { kind: "video", videoUploadId: up.uploadId, caption, ...(title.trim() ? { title } : {}), audience, ...sw, pinned: false, ...(songId ? { songId } : {}), ...(remix ? { remixOf: remix.id, remixKind: showsOriginal ? kind : "sound" } : {}), ...(subs.captions ? { captions: subs.captions } : {}), ...(await printing) },
         signedIn: true,
       });
       setPosted(r.post); setPhase("done");
@@ -477,7 +568,7 @@ export default function ClockitStudio() {
               {remix.cover ? <img src={remix.cover} alt="" className="h-14 w-10 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-10 shrink-0 place-items-center rounded-lg bg-white/10" aria-hidden>🎞</span>}
               <span className="min-w-0 flex-1 text-sm">
                 <b className="block font-ui">Remixing @{remix.username}&apos;s video</b>
-                <span className="block truncate text-xs text-white/65">{remix.songId ? `With its sound: ${remix.sound}` : "Your take links back to theirs"}</span>
+                <span className="block truncate text-xs text-white/65">{showsOriginal ? `${REMIX_KIND_LABEL[kind]} · links back to theirs` : remix.songId ? `With its sound: ${remix.sound}` : "Your take links back to theirs"}</span>
               </span>
               <button type="button" onClick={() => setRemix(null)} className="shrink-0 text-xs underline">Not a remix</button>
             </div>
@@ -537,6 +628,13 @@ export default function ClockitStudio() {
             {clips.map((c, i) => <span key={i} className="h-full bg-crimson" style={{ width: `${(c / limit) * 100}%` }} />)}
           </div>
         )}
+        {remix?.hls && !haveClips && !rendering && (
+          <div className="mt-2 flex justify-center">
+            <button type="button" onClick={() => setChooser(true)} aria-haspopup="dialog" className="rounded-full bg-black/55 px-3.5 py-1.5 font-ui text-[13px] font-bold backdrop-blur">
+              {REMIX_KIND_LABEL[kind]} ▾
+            </button>
+          </div>
+        )}
         {!haveClips && !rendering && (
           <div className="mt-3 flex justify-center gap-1">
             {(["camera", "upload"] as Source[]).map((m) => (
@@ -552,6 +650,7 @@ export default function ClockitStudio() {
       {!rendering && (
         <div className="absolute right-3 top-28 flex flex-col gap-3 text-center font-ui text-[11px] font-bold">
           {source === "camera" && <button type="button" disabled={recording} onClick={() => setFacing(facing === "user" ? "environment" : "user")} className="disabled:opacity-40"><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">⟲</span>Flip</button>}
+          {showsOriginal && kind === "pip" && <button type="button" disabled={recording} onClick={() => setCorner(nextCorner(corner))} className="disabled:opacity-40"><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg" aria-hidden>⇱</span>Move</button>}
           <button type="button" onClick={() => setSheet(sheet === "look" ? "" : "look")}><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">✨</span>Look</button>
           <button type="button" onClick={() => setSheet(sheet === "words" ? "" : "words")}><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">Aa</span>Words</button>
           <button type="button" onClick={() => setSheet(sheet === "sound" ? "" : "sound")}><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-black/45 text-lg">♫</span>Sound</button>
@@ -560,6 +659,10 @@ export default function ClockitStudio() {
         </div>
       )}
 
+      {origState === "loading" && kind !== "sound" && <p className="absolute inset-x-6 top-1/2 rounded-2xl bg-black/70 p-3 text-center text-sm" role="status">Loading @{remix?.username}&apos;s video…</p>}
+      {chooser && remix && !rendering && (
+        <RemixChooser remix={remix} kind={kind} onPick={setKind} onDone={() => setChooser(false)} />
+      )}
       {countdown > 0 && <p className="absolute inset-0 grid place-items-center font-ui text-8xl font-extrabold drop-shadow-lg" aria-live="assertive">{countdown}</p>}
       {camError && source === "camera" && <p className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/70 p-4 text-center text-sm">{camError}</p>}
       {source === "upload" && !upload && !rendering && (
@@ -634,3 +737,36 @@ export default function ClockitStudio() {
     </>,
   );
 }
+
+// Choosing the kind of remix (Adams's mockup 5, 21 Dec 2026): side by side, top and bottom, picture in picture or sound only. Every kind
+// links back to the original and adds to its remix count.
+function RemixChooser({ remix, kind, onPick, onDone }: { remix: Remix; kind: RemixKind; onPick: (k: RemixKind) => void; onDone: () => void }) {
+  const icon = (k: RemixKind) => {
+    const a = "absolute bg-crimson", b = "absolute bg-white/35";
+    return (
+      <span className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-white/10" aria-hidden>
+        {k === "side" && <><span className={`${a} inset-y-0 left-0 w-1/2`} /><span className={`${b} inset-y-0 right-0 w-[calc(50%-2px)]`} /></>}
+        {k === "stack" && <><span className={`${a} inset-x-0 top-0 h-1/2`} /><span className={`${b} inset-x-0 bottom-0 h-[calc(50%-2px)]`} /></>}
+        {k === "pip" && <><span className={`${b} inset-0`} /><span className={`${a} right-1 top-1.5 h-5 w-3 rounded-sm`} /></>}
+        {k === "sound" && <span className="absolute inset-0 grid place-items-center text-lg text-white">♫</span>}
+      </span>
+    );
+  };
+  return (
+    <div className="absolute inset-0 z-20 overflow-y-auto bg-black/90 px-4 pb-8 pt-[max(env(safe-area-inset-top),14px)] backdrop-blur" role="dialog" aria-label={`Remix @${remix.username}`}>
+      <button type="button" onClick={onDone} className="font-ui text-[17px] font-extrabold">‹ Remix @{remix.username}</button>
+      <div className="mt-4 space-y-2.5" role="radiogroup" aria-label="Kind of remix">
+        {REMIX_CHOICES.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => onPick(k)}
+            className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left ${kind === k ? "border-crimson-bright bg-crimson/25" : "border-white/10 bg-white/5"}`}>
+            {icon(k)}
+            <span className="min-w-0"><b className="block font-ui text-[14.5px]">{REMIX_KIND_LABEL[k]}</b><span className="block text-xs text-white/60">{REMIX_KIND_NOTE[k]}</span></span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 rounded-2xl border border-dashed border-white/15 p-3 text-xs text-white/60">Every kind links back to @{remix.username}&apos;s video and adds to its remix count. Uploading a clip instead of recording works for every kind.</p>
+      <button type="button" onClick={onDone} className="mx-auto mt-4 block rounded-full bg-crimson px-6 py-2.5 font-ui font-bold">Continue</button>
+    </div>
+  );
+}
+

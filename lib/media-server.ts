@@ -10,7 +10,7 @@ import { randomBytes } from "crypto";
 import {
   DOWNLOADS_OFF, GB, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, isRemixKind, MEDIA_PICTURES_MAX, MEDIA_PICTURE_MAX_BYTES, MEDIA_PINNED_MAX, MEDIA_REACTIONS, MEDIA_SOUND, TEEN_DOWNLOAD_BLOCKED,
   allowedSwitches, cleanMediaSettings, isMediaAudience, isMediaKind, isOwnMediaKey, mediaPageVisible, mediaVisible, sitePicturesOf, sniffPicture,
-  streamPlayer, streamPoster, canRemix,
+  streamPlayer, streamPoster, streamHlsOf, canRemix,
   type MediaAudience, type MediaPicture, type MediaPostDoc, type MediaPostView, type MediaSettings, type Relation, type ReplayTile, type SitePicture,
 } from "./media-rules";
 import { STREAM_MAX_BYTES } from "./stream-config";
@@ -840,7 +840,7 @@ export async function deleteAllMedia(db: Firestore, uid: string, deps: MediaDeps
 // (not ready, not for everyone, shares switched off, or a creator who is a child or in teen mode).
 // player and durationSec: the original video itself, for the remixes that put it in the frame (side by side, top and bottom, picture in
 // picture), played in the studio from Stream's public address (lib/screen-modes.ts streamHls).
-export type RemixSource = { id: string; ownerUid: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; player?: string; durationSec?: number };
+export type RemixSource = { id: string; ownerUid: string; username: string; kind: string; songId?: string; sound: string; caption: string; cover: string; player?: string; hls?: string; durationSec?: number };
 export async function remixSource(db: Firestore, id: unknown): Promise<RemixSource | null> {
   if (typeof id !== "string" || !/^[A-Za-z0-9]{10,40}$/.test(id)) return null;
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
@@ -850,7 +850,7 @@ export async function remixSource(db: Firestore, id: unknown): Promise<RemixSour
   // A video with an Original sound hands it on: the remix uses just that audio, credited to whoever it belongs to.
   const songId = p.songId ?? originalSoundOf(p);
   return { id, ownerUid: p.ownerUid, username: p.ownerUsername, kind: p.kind, ...(songId ? { songId } : {}), sound: p.sound, caption: p.caption.slice(0, 140), cover: p.video ? streamPoster(p.video.streamUid) : "",
-    ...(p.video ? { player: streamPlayer(p.video.streamUid), durationSec: p.video.durationSec } : {}) };
+    ...(p.video ? { player: streamPlayer(p.video.streamUid), hls: streamHlsOf(p.video.streamUid), durationSec: p.video.durationSec } : {}) };
 }
 // Once a remix is posted: the original counts it, and its creator hears about it.
 async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string) {

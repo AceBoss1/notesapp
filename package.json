@@ -237,6 +237,7 @@
     "@simplewebauthn/server": "^14.0.3",
     "firebase": "^10.13.0",
     "firebase-admin": "^12.7.0",
+    "hls.js": "1.7.4",
     "next": "14.2.35",
     "pdfjs-dist": "^3.11.174",
     "qrcode": "^1.5.4",
