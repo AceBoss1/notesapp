@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.293.0",
+    version: "v0.294.0",
     bump: "minor",
     date: "2026-12-22",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.293.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "fixed", text: "New releases are announced in #announcements on our Discord again. When several were missed, one message lists them all." },
     ],
   },
   {
