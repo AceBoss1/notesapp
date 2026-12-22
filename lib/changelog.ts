@@ -25,6 +25,50 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.291.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "ClockIt-Na analytics: 📊 Analytics on your own ClockIt-Na profile (and Open › on its 7-day card) opens your full analytics. Pick the last 7, 28 or 60 days, each compared with the same length of time before. Only you can see it." },
+      { kind: "added", text: "Overview shows your views, new followers, likes and gifts earned with ▲/▼ against the period before, your views day by day and your top ClockIts with their views, how many watched to the end and remixes." },
+      { kind: "added", text: "ClockIts lists each of your ClockIts with its views, % watched to the end, likes, remixes and gifts. Lives shows your recent lives with who joined, the peak, gifts, the result of a live war and the replay's views. Followers shows your follower count and new followers day by day." },
+      { kind: "added", text: "Earnings shows the gifts you earned and your subscriptions (your share after #NotesApp's commission), with Withdraw, which opens Gifts on your #NotesApp profile." },
+      { kind: "changed", text: "Watch time, shares and where views came from aren't shown yet, because ClockIt-Na doesn't record them; the page says so instead of guessing." },
+    ],
+  },
+  {
+    version: "v0.290.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+      { kind: "changed", text: "For our team: Vercel no longer builds previews of every branch, or the live site for commits that only change notes, docs, tests or workers (builds were most of the Vercel bill)." },
+      { kind: "fixed", text: "Pictures shared to LinkedIn, WhatsApp and other apps always arrive as the original JPEG or PNG; only pictures shown on our own pages are made smaller." },
+    ],
+  },
+  {
+    version: "v0.290.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Links to ClockIt-Na profiles and ClockIts, NotesCube channels and videos, and NotesDrama series and episodes now show a card with a button when you share them on #NotesApp, like profiles and journals already did." },
+      { kind: "added", text: "These cards now show in more places: comments on NotesDrama, NotesCube and pictures, community posts and their comments, and Notes Life chats." },
+    ],
+  },
+  {
+    version: "v0.290.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Stream a game: going live from ClockIt-Na can now be you playing an Arcade game. Pick the game, who you play and what sits in the corner (your camera, your avatar or nothing). Your voice is the commentary, and viewers chat and send gifts as on any live." },
+      { kind: "added", text: "Chess and Draughts stream as the board itself, so everyone watching sees every move sharply on any phone, with your camera as a small tile. Play Nana, the Arcade's computer player, or a person." },
+      { kind: "added", text: "Let viewers vote: on each of your moves your viewers tap the move they'd play. You see the top votes with a timer and can play the winner, or go your own way." },
+      { kind: "added", text: "Invite a player: ask someone on your stage to play you live. Every move is checked, both your cameras shrink to small tiles so the board gets the room, and everyone else watches." },
+      { kind: "added", text: "Naija Run and Puff-Puff Rush stream as your screen, with you in the corner. Ludo, Whot, Achi, Ace of Spades and Ncho are coming soon." },
+      { kind: "added", text: "A recorded game stream's highlight on ClockIt-Na says what you played and how it went, like \"Streamed chess · won in 32 moves\"." },
+    ],
+  },
+  {
     version: "v0.289.0",
     bump: "minor",
     date: "2026-12-21",

@@ -1063,6 +1063,20 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "remixOf.ownerUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mediaPosts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
           "fieldPath": "kind",
           "order": "ASCENDING"
         },

@@ -8,6 +8,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { MediaDeps } from "../../lib/media-server";
 import type { MediaPostDoc } from "../../lib/media-rules";
 import { clockitGifts, clockitPeople, clockitProfile } from "../../lib/clockit-profile-server";
+import { clockitStudio } from "../../lib/clockit-analytics-server";
+import { MediaError } from "../../lib/media-server";
 import { FollowError } from "../../lib/follows-server";
 
 initializeApp({ projectId: "demo-notesapp" });
@@ -97,6 +99,55 @@ const priv = { uid: "p_priv", username: "privp" };
   const own = await clockitProfile(db, ada, ada.username, deps, now);
   assert.equal(own.self, true);
   assert.deepEqual(own.analytics, { days: 7, views: { now: 1, before: 1 }, followers: { now: 1, before: 1 }, giftsKobo: { now: 9_000, before: 4_000 } });
+
+  // ── Her full analytics (lib/clockit-analytics-server.ts): only hers, only for her ──
+  await db.doc("mediaPosts/pv000000001/views/p_bayo").set({ uid: bayo.uid, at: at(4), completed: true, completedAt: at(4) });
+  await db.doc("mediaPosts/pv000000001/reactions/p_bayo").set({ uid: bayo.uid, emoji: "❤️", at: at(4) });
+  await db.doc("mediaPosts/pv000000001/reactions/p_chi").set({ uid: chi.uid, emoji: "🔥", at: at(24 * 9) });
+  await db.doc("mediaPosts/pv000000001").update({ remixCount: 4 });
+  const room = (id: string, extra: Record<string, unknown>) => db.doc(`communityRooms/${id}`).set({ cid: "", title: "Friday choreo live", hostUid: ada.uid, hostName: "ADAP", status: "ended", mode: "stage", createdAt: at(3), endedAt: at(2), peak: 7, speakers: [], hands: {}, joined: {}, profile: { audience: "everyone", hostUsername: ada.username, gifts: true, notified: true }, ...extra });
+  await room("live1", { battle: { kind: "fans", round: 1, status: "done", minutes: 5, startedAt: at(3), endsAt: at(2.9), winner: ada.uid, sides: [{ uid: ada.uid, name: "ADAP", username: ada.username, score: 120, fans: [] }, { uid: bayo.uid, name: "BAYOP", username: bayo.username, score: 80, fans: [] }] } });
+  await db.doc("communityRooms/live1/people/p_bayo").set({ at: at(3) }); await db.doc("communityRooms/live1/people/p_chi").set({ at: at(3) });
+  await room("live-old", { createdAt: at(24 * 10), endedAt: at(24 * 10 - 1) });
+  await room("community-room", { profile: null, cid: "c1" });
+  await db.doc("replays/rp1").set({ roomId: "live1", hostUid: ada.uid, status: "ready", listed: true, views: 33, title: "Friday choreo live", publishedAt: at(1) });
+
+  await assert.rejects(clockitStudio(db, null, {}, deps, now), (e: unknown) => e instanceof MediaError && e.status === 401, "signed out: no analytics");
+  await assert.rejects(clockitStudio(db, bayo, { u: ada.username }, deps, now), (e: unknown) => e instanceof MediaError && e.status === 403, "nobody sees someone else's");
+  const st = await clockitStudio(db, ada, { days: "7", u: "@ADAP" }, deps, now);
+  assert.equal(st.owner.uid, ada.uid); assert.equal(st.period.days, 7);
+  const m = Object.fromEntries(st.metrics.map((x) => [x.key, [x.now, x.before]]));
+  assert.deepEqual(m.views, [1, 1], "Bayo this week, Chi the week before");
+  assert.deepEqual(m.followers, [1, 1]); assert.deepEqual(m.likes, [1, 1]); assert.deepEqual(m.gifts, [9_000, 4_000], "her share, the refund left out");
+  assert.deepEqual(m.watchTime, [null, null], "watch time isn't recorded: left out, never 0");
+  assert.deepEqual(m.shares, [null, null], "shares aren't recorded: left out");
+  assert.deepEqual(st.omitted, ["Watch time", "Shares", "Where views came from"]);
+  assert.equal(st.daily.length, 7); assert.equal(st.daily[6].n, 1, "today's view on the chart"); assert.equal(st.daily.reduce((n, b) => n + b.n, 0), 1, "the week before isn't on the chart");
+  assert.deepEqual(st.clockits.map((c) => c.id), ["pv000000001", "rx000000005", "pv000000002", "pv000000004"], "her ClockIts (any audience), the most viewed this week first");
+  const c1 = st.clockits[0];
+  assert.deepEqual([c1.views, c1.viewsBefore, c1.allViews, c1.watchedPct, c1.likes, c1.remixes, c1.allRemixes, c1.gifts], [1, 1, 210, 100, 1, 4, 4, 2], "remixes by others this week (not her own of herself); 2 gifts on it");
+  assert.equal(st.clockits.find((c) => c.id === "pv000000002")!.gifts, 1);
+  assert.equal(st.clockits.find((c) => c.id === "pv000000002")!.watchedPct, null, "no views: no % watched");
+  assert.equal(st.clockitCount, 4);
+  assert.equal(st.lives.length, 1, "her lives from her profile this week only");
+  assert.deepEqual([st.lives[0].id, st.lives[0].viewers, st.lives[0].peak, st.lives[0].gifts], ["live1", 7, 7, 1]);
+  assert.ok(st.lives[0].war && /won 120 to 80/.test(st.lives[0].war), st.lives[0].war ?? "no war");
+  assert.deepEqual(st.lives[0].replay, { href: "/replays/rp1", views: 33 });
+  assert.deepEqual(st.followers.added, { now: 1, before: 1 }); assert.equal(st.followers.total, 2); assert.equal(st.followers.daily.reduce((n, b) => n + b.n, 0), 1);
+  assert.deepEqual(st.earnings.giftsKobo, { now: 9_000, before: 4_000 }); assert.deepEqual(st.earnings.subscriptionsKobo, { now: 70_000, before: 0 });
+  assert.equal(st.earnings.withdrawHref, `/u/${ada.username}?tab=gifts`);
+  assert.ok(!/https?:\/\//.test(st.earnings.withdrawHref + st.earnings.payoutsHref), "site-relative links");
+  // 28 days: the follow from 200 hours ago and the live from 10 days ago are now inside the period.
+  const st28 = await clockitStudio(db, ada, { days: 28 }, deps, now);
+  assert.equal(st28.period.days, 28); assert.equal(st28.daily.length, 28);
+  assert.deepEqual(st28.followers.added, { now: 2, before: 0 }); assert.equal(st28.lives.length, 2);
+  assert.equal(st28.metrics.find((x) => x.key === "views")!.now, 2);
+  // Bayo's own: nothing of Ada's, and no subscriptions recorded, so that line is left out.
+  const sb = await clockitStudio(db, bayo, { days: 7 }, deps, now);
+  assert.equal(sb.owner.uid, bayo.uid);
+  assert.ok(!sb.clockits.some((c) => c.id.startsWith("pv")), "only his own ClockIts");
+  assert.equal(sb.earnings.subscriptionsKobo, null, "no subscriptions: left out, not ₦0");
+  assert.equal(sb.lives.length, 0);
 
   // ── A teen's profile: only the details for someone they don't follow back ──
   const teenOut = await clockitProfile(db, bayo, teen.username, deps, now);

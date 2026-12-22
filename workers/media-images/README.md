@@ -4,10 +4,11 @@ Smaller pictures from the media bucket (docs/CLOUDFLARE_MOVE.md, stage 1). It ru
 (`media.notesapp.name.ng/*`, wrangler.toml) and, for pictures only (JPEG, PNG, WebP, AVIF), asks Cloudflare Images for a copy that is:
 
 - WebP or AVIF when the browser takes them (the picture's own format otherwise),
-- no wider than the page asked for with `?w=` (rounded up to one of `MEDIA_WIDTHS` in `lib/media-sizes.ts`), else no wider than 1920,
+- no wider than the page asked for with `?w=` (rounded up to one of `MEDIA_WIDTHS` in `lib/media-sizes.ts`; at most 1920),
 - without the camera's hidden details (place, phone model).
 
-Videos, sounds, GIFs, files, part-file (Range) requests and anything Cloudflare can't make smaller go straight to the bucket, exactly
+Only when the address has `?w=`: a plain address (a share picture LinkedIn or WhatsApp reads, a download, an email) is the file
+exactly as uploaded, so a JPEG stays a JPEG. Videos, sounds, GIFs, files, part-file (Range) requests and anything Cloudflare can't make smaller go straight to the bucket, exactly
 as before. Pages add `?w=` through `sized()` (`lib/media-image.ts`); without this worker the bucket ignores it.
 
 This folder is not part of the Next.js build (the app's `tsconfig.json` excludes `workers/`); wrangler bundles `src/index.ts` with

@@ -1,6 +1,7 @@
 // ClockIt-Na live wars (owner, 21 Dec 2026: "approved all your mocks-build", the ClockIt-Na live mockups). Going live from ClockIt-Na
-// offers a kind of live: Just me (the free profile live as before), Fan wars, Tap wars or a Gifting challenge (Stream a game and Play a
-// friend live come later and show as "Coming soon"). The choice is kept on the room (RoomDoc.format) and a round is RoomDoc.battle.
+// offers a kind of live: Just me (the free profile live as before), Fan wars, Tap wars, a Gifting challenge or, since v0.289.0, Stream a
+// game (lib/live-games.ts; Play a friend live comes later and shows as "Coming soon"). The choice is kept on the room (RoomDoc.format)
+// and a round is RoomDoc.battle.
 // Pure and client-safe; the server side is lib/live-wars-server.ts.
 //
 // - Fan wars: the host invites another creator onto the stage (the usual invite), then starts a round of 3 or 5 minutes. Every paid gift
@@ -19,19 +20,19 @@
 // worker compiles lib/rooms.ts on its own, without the rest of the app.
 type GiftMotif = string;
 
-export const LIVE_FORMATS = ["solo", "fans", "taps", "goal"] as const;
+export const LIVE_FORMATS = ["solo", "fans", "taps", "goal", "game"] as const;
 export type LiveFormat = (typeof LIVE_FORMATS)[number];
 export const isLiveFormat = (v: unknown): v is LiveFormat => typeof v === "string" && (LIVE_FORMATS as readonly string[]).includes(v);
-export type BattleKind = Exclude<LiveFormat, "solo">;
+export type BattleKind = Exclude<LiveFormat, "solo" | "game">;
 export const isBattleKind = (v: unknown): v is BattleKind => v === "fans" || v === "taps" || v === "goal";
 
 // The Go live picker on ClockIt-Na. soon: shown, not chosen yet.
-export const FORMAT_ROWS: { id: LiveFormat | "game" | "friend"; icon: string; label: string; hint: string; soon?: boolean }[] = [
+export const FORMAT_ROWS: { id: LiveFormat | "friend"; icon: string; label: string; hint: string; soon?: boolean }[] = [
   { id: "solo", icon: "🎙", label: "Just me", hint: "A free live from your profile, as always." },
   { id: "fans", icon: "⚔️", label: "Fan wars", hint: "Invite another creator on stage. Gifts to each of you fill your side of the bar. Most points when the time ends wins." },
   { id: "taps", icon: "👆", label: "Tap wars", hint: "Free for viewers: they tap their creator's half of the screen. Every tap is a point." },
   { id: "goal", icon: "🎯", label: "Gifting challenge", hint: "Just you: set a gift goal and a time limit. The bar fills as gifts come in." },
-  { id: "game", icon: "🎮", label: "Stream a game", hint: "Coming soon.", soon: true },
+  { id: "game", icon: "🎮", label: "Stream a game", hint: "Play an Arcade game live: your camera or avatar in a corner, your voice on top. Viewers can vote on your moves, or invite a player." },
   { id: "friend", icon: "🤝", label: "Play a friend live", hint: "Coming soon.", soon: true },
 ];
 export const FORMAT_LABEL: Record<BattleKind, string> = { fans: "Fan wars", taps: "Tap wars", goal: "Gifting challenge" };

@@ -32,13 +32,16 @@ export type PictureVariant = { width: number; format?: PictureFormat; quality: n
 // What the worker asks Cloudflare for, or null to send the original as it is.
 //   - only GET, only whole files (a Range request is someone reading part of a file), only pictures;
 //   - the format the browser says it takes (AVIF first, then WebP), else the picture's own;
-//   - the asked width (?w=) rounded up to a listed one, else the largest listed one; "scale-down" never makes a picture bigger.
+//   - only with a usable ?w=, rounded up to a listed width (no ?w=: the original, untouched); "scale-down" never makes a picture bigger.
 export function pictureVariant(req: { method: string; pathname: string; w: string | null; accept: string | null; range: string | null }): PictureVariant | null {
   if (req.method !== "GET" || req.range || !isPicturePath(req.pathname)) return null;
+  // Only when a page asked for a width (sized(), mediaLoader). A plain address (a share picture read by LinkedIn, WhatsApp or X, a
+  // download, an email) is always the file exactly as uploaded, JPEG stays JPEG (owner, 22 Dec 2026).
+  const asked = req.w == null ? null : snapWidth(Number(req.w));
+  if (asked == null) return null;
   const accept = req.accept ?? "";
   const format: PictureFormat | undefined = /image\/avif/i.test(accept) ? "avif" : /image\/webp/i.test(accept) ? "webp" : undefined;
-  const asked = req.w == null ? null : snapWidth(Number(req.w));
-  return { width: asked ?? MEDIA_MAX_WIDTH, ...(format ? { format } : {}), quality: MEDIA_QUALITY, fit: "scale-down", metadata: "none" };
+  return { width: asked, ...(format ? { format } : {}), quality: MEDIA_QUALITY, fit: "scale-down", metadata: "none" };
 }
 
 // The address of a media-bucket picture at about `cssWidth` pixels wide on screen (asks for twice that, for sharp phone screens).
@@ -59,4 +62,29 @@ export function sizedFrom(mediaBase: string | undefined, url: string | null | un
   if (!w) return url;
   u.searchParams.set("w", String(w));
   return u.toString();
+}
+
+// A next/image loader (docs/CLOUDFLARE_MOVE.md, stage 1, behind NEXT_PUBLIC_MEDIA_IMAGES; lib/media-image.ts has mediaLoader): a
+// media-bucket picture goes to the media-images worker at the width next/image asks for (already in device pixels, so not doubled
+// like sizedFrom), so Vercel's image optimisation, which Vercel bills, never sees it. Anything else gets exactly what next/image's own
+// loader gives (/_next/image), except SVGs, data: and blob: addresses, which next/image would show as they are anyway.
+export type LoaderParams = { src: string; width: number; quality?: number };
+export function mediaLoaderFrom(mediaBase: string | undefined) {
+  return ({ src, width, quality }: LoaderParams): string => {
+    if (/^(data|blob):/i.test(src) || /\.svg$/i.test(src.split(/[?#]/)[0])) return src;
+    if (mediaBase && /^https?:/i.test(src)) {
+      try {
+        const base = new URL(mediaBase);
+        const u = new URL(src);
+        const w = snapWidth(width);
+        if (u.origin === base.origin && isPicturePath(u.pathname) && w) {
+          u.searchParams.set("w", String(w));
+          return u.toString();
+        }
+      } catch {
+        // not an address: next/image's own loader below
+      }
+    }
+    return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
+  };
 }

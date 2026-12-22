@@ -15,5 +15,6 @@
       "path": "/api/cron/nana-jobs",
       "schedule": "20 3 * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh"
 }
