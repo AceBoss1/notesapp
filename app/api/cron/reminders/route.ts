@@ -81,6 +81,13 @@ export async function GET(req: NextRequest) {
 
 async function run() {
   const db = getAdminDb();
+  // Each job is isolated so one failure can't stop the others, and is recorded for /status.
+  const failed: string[] = [];
+  const job = (name: string, fn: () => Promise<number>) =>
+    fn().catch((e) => (console.error(`${name} failed`, e), failed.push(name), 0));
+  // First, because it's quick and nothing waits on it: new releases to the Discord #announcements channel (lib/discord.ts). At the end of
+  // the run it was cut off by the 5-minute limit whenever the jobs before it ran long.
+  await job("discordChangelog", () => announceReleases(db).then((v) => v.length));
   const now = Date.now();
   const soon = new Date(now + 25 * 3_600_000).toISOString();
   // Range on one field only — no composite index needed; status/flags filtered below.
@@ -112,11 +119,7 @@ async function run() {
   }
   // Same scheduler run also downgrades lapsed Pro/Business plans, releases store
   // orders whose 7 "delivered" days passed without a buyer reply, and gives back
-  // stock reserved by checkouts that were never paid. Each job is isolated so one
-  // failure can't stop the others, and is recorded for /status.
-  const failed: string[] = [];
-  const job = (name: string, fn: () => Promise<number>) =>
-    fn().catch((e) => (console.error(`${name} failed`, e), failed.push(name), 0));
+  // stock reserved by checkouts that were never paid (job, above).
   // This route runs every 15 minutes. Jobs that send at most one message a day per item read their whole list each run, so they run
   // once an hour instead (the first run in each hour): a reminder can be up to an hour later, never twice (Query insights, 9 Nov 2026:
   // the work board alone was ~7,800 reads a day).
@@ -221,7 +224,6 @@ async function run() {
   // Nana Jobs: members' daily shortlists at the hour each chose, a few per run within a time limit (lib/nana-jobs-server.ts). The shared
   // pool they read is collected once a day by /api/cron/nana-jobs.
   await job("nanaJobs", () => nanaJobsDue(db, nanaJobsDeps(), { max: 3, budgetMs: 60_000 }));
-  await job("discordChangelog", () => announceReleases(db).then((v) => v.length)); // new releases to the Discord #announcements channel
   await job("reconcilePaylonyPayouts", () => reconcilePaylonyPayouts().then((r) => r.paid + r.failed));
   // Single emails held past a day's Resend limit (lib/email.ts): oldest first, within today's limit, last so the jobs above go first.
   await job("heldEmails", () => sendHeldEmails());
