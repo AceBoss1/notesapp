@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.293.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "fixed", text: "New releases are announced in #announcements on our Discord again. When several were missed, one message lists them all." },
+    ],
+  },
+  {
     version: "v0.292.1",
     bump: "patch",
     date: "2026-12-22",
