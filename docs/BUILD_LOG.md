@@ -4191,6 +4191,21 @@ now one shared helper and one component, used on every profile surface.
   ClockIts, a teen's and a blocked profile, suspended and child accounts, and the field on each surface's response.
 - **NotesDrama profile cards** (promised with #525): `lib/chat-cards.ts` reads `/drama/u/<name>` on the main site and `/u/<name>` or `/@<name>` on drama.<domain> as `dramaProfile`. `lib/chat-cards-server.ts` builds the card from `dramaProfilePreview`, so suspended and child accounts get no card, and a teen's card has no bio or picture. Tests: `tests/messages/chat-tools.test.ts` and `forward.emulator.ts`.
 
+## Large amounts are asked about, not refused (v0.299.1, 22 Dec 2026)
+
+Adams tried to record ₦130,000,000 in the Money ledger and got "That amount looks too large. Check for an extra zero.", with no way past
+it: "I couldn't bypass it... I hope users won't have such issues using our teamhub". Built to the sample he approved the same day.
+
+- **The rule** is `lib/large-amount.ts`. Over the usual size (staff ₦100 million, an hourly rate ₦100,000, organisations ₦1 billion) the page
+  asks "Is this amount right?" (`components/AskLargeAmount.tsx`) in figures and in words. The keyboard starts on "Change the amount", so
+  a second Enter can't agree by accident. One record holds up to ₦1 trillion, so totals stay exact.
+- **The server decides.** The request carries the agreed amounts as `confirmLarge` (whole kobo), and a large amount is saved only when it is
+  in that list: a yes to ₦130 million isn't a yes to ₦1.3 billion. The list isn't stored.
+- **Not asked twice:** a salary marked paid and a client invoice paid go to the ledger without a question, as the amount was agreed earlier.
+- **Business books** asks before an entry is kept on the phone, since there's nobody to ask when it syncs. A sale, purchase or invoice is asked
+  about by its total; one made only of ordinary prices still syncs from an older page.
+- **Not touched:** limits on money that moves (gifts, top-ups, tickets, store prices, withdrawals) and Hotel's ₦100 million a price.
+
 ## The staff Team hub, up to date with organisations' (v0.298.0, 22 Dec 2026)
 
 Adams: "NotesApp staff needs updated teamhub", then "why would staff card be limited to only digital share card... I thought there were

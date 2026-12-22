@@ -7,6 +7,7 @@
 //   and expenses a month, customers owing at once, rows per import, and the P&L for a day or a week. Pro and above: no caps, and the month.
 // - Honest numbers: sales recorded, expenses recorded and stock value are always separate numbers. Stock value is never added to sales,
 //   profit or any headline.
+import { LARGE_ORG_KOBO, MAX_RECORD_KOBO, largeProblem, tooMuch } from "./large-amount";
 import type { AccountTier } from "./users";
 
 export const BOOKS_IMPORT_MAX_ROWS = 5_000;
@@ -17,7 +18,7 @@ export const MAX_RECEIPT_PHOTOS = 3;
 export const RECEIPT_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 export const RECEIPT_PHOTO_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", pdf: "application/pdf" };
 export const MAX_LINES = 50;
-export const MAX_KOBO = 1_000_000_000 * 100; // ₦1 billion: a typo guard on any one amount
+export const MAX_KOBO = MAX_RECORD_KOBO; // the most any one amount can be; over ₦1 billion is asked about first (largeAmountOf)
 export const MAX_QTY = 100_000;
 
 // ---- Kinds, methods, categories ----
@@ -300,6 +301,23 @@ export const cleanName = (v: unknown) => cleanText(v, 80);
 // A whole number of units, 1 to 100,000.
 export const cleanQty = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= MAX_QTY ? n : null; };
 export const cleanKobo = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= MAX_KOBO ? n : null; };
+// The amount an action records, for "Is this amount right?" (lib/large-amount.ts): the total for anything made of lines. Null when it has none.
+export function largeAmountOf(action: unknown, b: Record<string, unknown>): number | null {
+  if (action === "expense" || action === "payment" || action === "supplierPaid") return Number(b.amountKobo) || 0;
+  if (action === "party") return Number(b.balanceKobo) || 0;
+  if (action === "settings") return Number(b.floatKobo) || 0;
+  if (action === "sale" || action === "purchase" || action === "invoiceSave") return bodyLines(b).reduce((n, l) => n + l.qty * l.unitKobo, 0);
+  return null;
+}
+const bodyLines = (b: Record<string, unknown>) => (Array.isArray(b.lines) ? b.lines : []).map((l: { qty?: unknown; unitKobo?: unknown } | null) => ({ qty: Number(l?.qty) || 0, unitKobo: Number(l?.unitKobo) || 0 }));
+// Why the server won't save it yet, or null. A large total made of ordinary prices is let through unasked: an entry made offline before the
+// question existed still has to sync.
+export function largeRefusal(action: unknown, b: Record<string, unknown>): string | null {
+  const kobo = largeAmountOf(action, b);
+  if (!kobo) return null;
+  const lines = bodyLines(b);
+  return lines.length && lines.every((l) => l.unitKobo <= LARGE_ORG_KOBO) ? tooMuch(kobo) : largeProblem(kobo, LARGE_ORG_KOBO, b.confirmLarge);
+}
 export const cleanCategory = (v: unknown) => cleanText(v, 40).toLowerCase().replace(/[^a-z0-9 _-]/g, "").trim() || "other";
 
 // ---- Staff and roles (docs/BUSINESS-BOOKS.md, step 10) ----

@@ -1,4 +1,5 @@
-import { FinanceError, CATEGORIES, toKobo, MAX_AMOUNT_KOBO } from "./finance";
+import { FinanceError, CATEGORIES, toKobo } from "./finance";
+import { LARGE_STAFF_KOBO, largeProblem } from "./large-amount";
 import { addDays, daysLeft, kobo, monthlyAfter, type Grant } from "./grants";
 
 // Expenses due: money the company will have to pay on a known date (a bill, a renewal, a free plan turning paid). Manual ones are entered by
@@ -25,7 +26,7 @@ export type Due = {
   createdByEmail: string;
 };
 export const DUE_REMIND_DAYS = [14, 7, 3, 1, 0];
-export type DueInput = { assigneeUid?: unknown; payBy?: unknown; title?: unknown; party?: unknown; amount?: unknown; dueOn?: unknown; category?: unknown; note?: unknown };
+export type DueInput = { confirmLarge?: unknown; assigneeUid?: unknown; payBy?: unknown; title?: unknown; party?: unknown; amount?: unknown; dueOn?: unknown; category?: unknown; note?: unknown };
 
 export function cleanDue(input: DueInput, today: string): Pick<Due, "title" | "party" | "amountKobo" | "dueOn" | "category" | "note"> & { payBy?: string } {
   const title = String(input.title ?? "").trim().slice(0, 120);
@@ -35,7 +36,8 @@ export function cleanDue(input: DueInput, today: string): Pick<Due, "title" | "p
   const raw = String(input.amount ?? "").trim();
   const amountKobo = raw ? toKobo(raw) ?? 0 : 0;
   if (raw && amountKobo <= 0) throw new FinanceError("Enter the amount in naira, for example 12500, or leave it empty if you don't know it yet.");
-  if (amountKobo > MAX_AMOUNT_KOBO) throw new FinanceError("That amount looks too large. Check for an extra zero.");
+  const large = largeProblem(amountKobo, LARGE_STAFF_KOBO, input.confirmLarge);
+  if (large) throw new FinanceError(large);
   const category = CATEGORIES.expense.some((c) => c.key === input.category) ? String(input.category) : "other_expense";
   const rawBy = String(input.payBy ?? "").trim();
   let payBy: string | undefined;
