@@ -93,6 +93,7 @@ export default function AdminChallengePage() {
               <p className="font-ui font-bold text-ink">@{w.hostUsername} · {w.title || "Live"} · {day(w.qualifiedAt)}{w.slot ? ` · place ${w.slot} of ${w.month}` : ""}</p>
               <span className="rounded-full bg-field px-3 py-1 text-xs font-bold text-ink">{w.status}{w.review !== "ok" ? ` · checks: ${w.review}` : ""}{w.announced ? " · announced" : ""}</span>
             </div>
+            {w.holdReasons?.length ? <p className="mt-1 text-sm text-crimson">Held for a person: {w.holdReasons.join("; ")}.</p> : null}
             <p className="mt-1 text-sm text-slate">{w.counted.toLocaleString("en-GB")} counted ({w.flagged} flagged), {w.held} held out, {w.excluded} not eligible{w.final ? "" : " · still counting"}{w.note ? ` · ${w.note}` : ""}</p>
             {v.can.review && (
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
@@ -112,7 +113,7 @@ export default function AdminChallengePage() {
                 <tbody>{w.prizes.map((p) => (
                   <tr key={p.id} className="border-t border-rule">
                     <td className="py-2">{p.kind === "credit" ? "NotesApp Credit + gold ✔" : p.kind === "cash" ? "Cash" : "Bonus Credits + maroon ✔"}</td>
-                    <td>@{p.username}</td><td>{naira(p.kobo)}{p.kind === "cash" ? ` (${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} after VAT)` : ""}</td><td>{PRIZE_STATUS_TEXT[p.status]}{p.holdUntil && p.kind === "cash" && p.status !== "paid" ? ` (hold to ${day(p.holdUntil)})` : ""}</td><td>{day(p.expiresAt)}</td>
+                    <td>@{p.username}</td><td>{naira(p.kobo)}{p.kind === "cash" ? ` (${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} after VAT)` : ""}</td><td>{PRIZE_STATUS_TEXT[p.status]}{v.standing[p.uid]?.length ? <span className="block text-xs text-crimson">Waits: {v.standing[p.uid].join("; ")}</span> : null}{p.holdUntil && p.kind === "cash" && p.status !== "paid" ? ` (hold to ${day(p.holdUntil)})` : ""}</td><td>{day(p.expiresAt)}</td>
                     <td className="space-x-2 text-right">
                       {v.can.money && p.kind !== "cash" && p.status === "ready" && <button disabled={busy} onClick={() => { if (window.confirm(`Grant ${naira(p.kobo)} to @${p.username}?`)) void act({ action: "grant", id: p.id }, "Granted."); }} className="font-bold text-crimson">Grant</button>}
                       {v.can.money && p.kind === "cash" && p.status === "ready" && <button disabled={busy} onClick={() => { if (window.confirm(`Approve ${naira(cashAfterVat(p.kobo, s.vatPct).netKobo)} cash (${naira(p.kobo)} less ${s.vatPct}% VAT) for @${p.username} into the payout ledger? It then waits in Payments for release to their bank.`)) void act({ action: "cash", id: p.id }, "Approved into the payout ledger. Release it in Payments."); }} className="font-bold text-crimson">Approve cash</button>}

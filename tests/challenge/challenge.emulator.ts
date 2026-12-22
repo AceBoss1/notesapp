@@ -10,6 +10,9 @@ const db = getFirestore();
 
 (async () => {
   const C = await import("../../lib/challenge-server");
+  const CC = await import("../../lib/content-checks-server");
+  let checkerDown = false;
+  CC.setContentCheckDeps({ check: async () => { if (checkerDown) throw new Error("checker down"); return []; }, frames: async () => [] });
   const deps = { auth: async (uids: string[]) => new Map(uids.map((u) => [u, { emailVerified: !u.startsWith("unv"), emailDomain: u.startsWith("throw") ? "mailinator.com" : "gmail.com" }])) };
   const day = 86_400_000;
   const T0 = new Date("2027-01-05T09:00:00Z");
@@ -92,6 +95,13 @@ const db = getFirestore();
   await db.doc("badgeRequests/v1").set({ kind: "identity", track: "personal", dojah: { passed: true, terminal: true } });
   await C.onIdentityPassed(db, "v1", end);
   assert.equal((await db.doc("challengePrizes/live1_f_v1").get()).data()!.status, "ready");
+  // Good standing is checked again at payout: a suspension or an open report holds the prize until it's cleared.
+  await db.doc("users/v1").update({ suspended: true });
+  await assert.rejects(C.grantPrize(db, "fin1", "live1_f_v1", end), /good standing.*suspended/);
+  await db.doc("users/v1").update({ suspended: false });
+  await db.doc("contentReports/r1").set({ targetUid: "v1", status: "open" });
+  await assert.rejects(C.grantPrize(db, "fin1", "live1_f_v1", end), /open report/);
+  await db.doc("contentReports/r1").update({ status: "resolved" });
   await C.grantPrize(db, "fin1", "live1_f_v1", end);
   await C.grantPrize(db, "fin1", "live1_f_v1", end); // twice: still once
   const wv1 = (await db.doc("wallets/v1").get()).data()!;
@@ -110,6 +120,9 @@ const db = getFirestore();
   assert.equal(hu.goldBadge.kind, "identity"); assert.ok(hu.goldUntil);
   await assert.rejects(C.grantPrize(db, "fin1", "live1_cash", end), /ledger/);
   await assert.rejects(C.approveCash(db, "fin1", "live1_cash", end), /hold/);
+  await db.doc("challengeEntries/host").update({ status: "paused" });
+  await assert.rejects(C.approveCash(db, "fin1", "live1_cash", new Date(end.getTime() + 8 * day)), /paused in the challenge/);
+  await db.doc("challengeEntries/host").update({ status: "won" });
   await C.approveCash(db, "fin1", "live1_cash", new Date(end.getTime() + 8 * day));
   const led = (await db.doc("ledger/challenge_live1_cash").get()).data()!;
   assert.deepEqual([led.kind, led.status, led.netKobo, led.vatKobo, led.needsApproval], ["challenge", "held", 462_500_00, 37_500_00, true], "₦500,000 less 7.5% VAT, held for Finance to release; nothing sent");
@@ -123,6 +136,26 @@ const db = getFirestore();
   await C.maybeCheckLive(db, "live2", room2 as never, new Date(L.getTime() + 10 * 60_000), deps);
   assert.equal((await db.doc("challengeWins/live2").get()).data()!.status, "waitlisted");
   assert.equal((await db.doc("challengeEntries/host2").get()).data()!.status, "unlocked", "their one win isn't used");
+
+  // Fail closed: a winning live whose content check can't run goes to review, and its prizes wait.
+  await C.saveChallengeSettings(db, "admin1", { monthlySlots: 5 }, end);
+  await db.doc("users/host3").set({ username: "host3", createdAt: old });
+  await db.doc("challengeEntries/host3").set({ uid: "host3", username: "host3", enrolledAt: T0.toISOString(), status: "unlocked", views: 99, followers: 9, followersFlagged: 0, followersHeld: 0, followersPending: 0 });
+  const room3 = { ...room, hostUid: "host3", title: "Live three", profile: { ...room.profile, hostUsername: "host3" } };
+  await db.doc("communityRooms/live3").set(room3);
+  for (const v of ["v1", "v2", "v3"]) await db.doc(`communityRooms/live3/watchTime/${v}`).set({ ms: 10 * 60_000 });
+  checkerDown = true;
+  await C.maybeCheckLive(db, "live3", room3 as never, new Date(L.getTime() + 10 * 60_000), deps);
+  const w3 = (await db.doc("challengeWins/live3").get()).data()!;
+  assert.equal(w3.status, "review"); assert.match(w3.holdReasons.join(" "), /couldn't run/);
+  assert.equal((await db.collection("challengePrizes").where("winId", "==", "live3").get()).size, 0, "no prizes until a person clears it");
+  checkerDown = false;
+  await C.decideWin(db, "mod1", "live3", "clear", "looked at it", end);
+  assert.equal((await db.collection("challengePrizes").where("winId", "==", "live3").get()).size, 2, "cleared: the prizes open");
+  // An end by Trust & safety holds a win too.
+  assert.deepEqual(await C.winHoldReasons(db, "live2", room2 as never), []);
+  await db.collection("liveSafetyLog").add({ op: "end", roomId: "live2", hostUid: "host2", byUid: "mod1", at: end.toISOString() });
+  assert.match((await C.winHoldReasons(db, "live2", room2 as never)).join(" "), /Trust & safety ended/);
 
   // Review decisions: cancelling a win cancels its unclaimed prizes and frees the place.
   await C.decideWin(db, "mod1", "live1", "review", "a report came in", end);

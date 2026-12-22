@@ -132,6 +132,21 @@ async function findingsFor(db: Firestore, items: Item[], d: CheckerDeps, now: Da
   }
 }
 
+// A check that publishes nothing and acts on nothing (no flag, no strike): for something that is already out, where a person decides what
+// follows (the #1MillionNairaNotesAppChallenge's winning live, lib/challenge-server.ts). "down" when the checker couldn't answer, "off" when
+// checks are switched off: the caller treats both as not checked (fail closed).
+export async function checkOnly(db: Firestore, input: { uid: string; text?: string; pictures?: string[] }): Promise<"pass" | "hold" | "down" | "off"> {
+  const d = deps();
+  const s = await getCheckSettings(db);
+  if (!s.enabled) return "off";
+  const items = await buildItems(input, d);
+  if (!items.length) return "pass";
+  const teen = (await db.doc(`users/${input.uid}`).get()).data()?.teen === true;
+  const { findings, down } = await findingsFor(db, items, d, d.now());
+  if (decide(findings, { teen, settings: s }).outcome !== "pass") return "hold";
+  return down ? "down" : "pass";
+}
+
 export async function gateContent(db: Firestore, input: GateInput): Promise<GateResult> {
   const d = deps();
   const now = d.now();
