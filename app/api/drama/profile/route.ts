@@ -8,8 +8,8 @@ import { dramaProfile, dramaViewer } from "@/lib/drama-profile-server";
 export const dynamic = "force-dynamic";
 
 // GET ?u=<username> → a creator's NotesDrama profile (lib/drama-profile-server.ts): their details and counts, their published series with
-// seasons grouped, the Episodes tab, the gifts they've been sent (kinds and counts, no money) and links to their ClockIt-Na profile and
-// NotesCube channel; on your own, your drafts and your 7 days too. Signed out works. Never cached: what a viewer may see depends on who
+// seasons grouped, the Episodes tab, the gifts they've been sent (kinds and counts, no money) and their other #NotesApp profiles
+// (lib/platform-links.ts); on your own, your drafts and your 7 days too. Signed out works. Never cached: what a viewer may see depends on who
 // they are.
 export async function GET(req: NextRequest) {
   try {

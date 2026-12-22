@@ -2,16 +2,21 @@ import type { Firestore } from "firebase-admin/firestore";
 import { isKidUid } from "./kids";
 import { GROUP_MEMBERS_MAX, isGroupId } from "./messages-rules";
 import { MessageError } from "./messages-server";
+import { platformLinksFor } from "./platform-links-server";
+import type { PlatformLink } from "./platform-links";
 
 // Server-only. What the contact info panel (components/messages/ContactInfo.tsx) needs from the server for a one-to-one chat:
 //   common:  the groups you're both in (you can already see every member of a group you're in, so this shows you nothing new), with the
 //            first few names in each, like "Ada, Tunde, You";
 //   addable: your groups where you're an admin and they aren't in it yet, for "Add to a group" (adding still goes through the usual
-//            checks in lib/groups-server.ts: a follow either way, no block, teen rules, bans).
+//            checks in lib/groups-server.ts: a follow either way, no block, teen rules, bans);
+//   platforms: their profiles on #NotesApp (lib/platform-links.ts): the #NotesApp profile, and ClockIt-Na, NotesCube and NotesDrama once
+//            they have something there, with each profile's own rules (none for a suspended member; across a block or for a teen who
+//            doesn't follow you back, only the #NotesApp profile).
 // It reads only your own conversations.
 
 export type GroupRow = { id: string; title: string; avatar?: string; team: boolean; members: number; names?: string[] };
-export type ContactInfo = { common: GroupRow[]; addable: GroupRow[] };
+export type ContactInfo = { common: GroupRow[]; addable: GroupRow[]; platforms?: PlatformLink[] };
 
 const NAMES_IN_ROW = 3;
 const SCAN_MAX = 1000;
@@ -25,6 +30,9 @@ export async function contactInfo(db: Firestore, me: string, cid: string): Promi
   const other = parts.find((p) => p !== me);
   if (!other) return { common: [], addable: [] };
 
+  const platforms = db.doc(`users/${me}`).get()
+    .then((s) => platformLinksFor(db, { uid: me, username: String(s.data()?.username ?? "") }, { uid: other }, "messages"))
+    .catch(() => [] as PlatformLink[]);
   const snap = await db.collection("conversations").where("participants", "array-contains", me).select("kind", "scope", "title", "avatar", "participants", "adminUids", "bannedUids").limit(SCAN_MAX).get();
   const common: (GroupRow & { uids: string[] })[] = [];
   const addable: GroupRow[] = [];
@@ -48,5 +56,6 @@ export async function contactInfo(db: Firestore, me: string, cid: string): Promi
   return {
     common: common.map(({ uids, ...c }) => ({ ...c, names: [...uids.map((u) => name.get(u) ?? "Member"), "You"] })).sort(byTitle),
     addable: addable.sort(byTitle),
+    platforms: await platforms,
   };
 }

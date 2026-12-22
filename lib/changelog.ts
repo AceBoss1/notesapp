@@ -21,6 +21,19 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.292.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Every profile now links to the person's other profiles on #NotesApp, as NotesDrama profiles already did. Their #NotesApp profile shows ClockIt-Na, NotesCube channel and NotesDrama under the bio, each with its own icon." },
+      { kind: "added", text: "ClockIt-Na profiles now link to the person's NotesCube channel and NotesDrama profile, next to #NotesApp profile ›. NotesCube channels link to their #NotesApp profile, ClockIt-Na and NotesDrama." },
+      { kind: "added", text: "In Messages, a chat's contact info has a new Also on #NotesApp section, with the person's ClockIt-Na profile, NotesCube channel and NotesDrama profile." },
+      { kind: "added", text: "A link to someone's NotesDrama profile now shows its own card in chats, comments and posts, with their picture, name and a View profile button." },
+      { kind: "changed", text: "A link only shows once there's something there: a ClockIt you're allowed to see, a NotesCube video or a published NotesDrama series. A profile never links to itself." },
+      { kind: "changed", text: "Each profile's privacy still applies. Suspended accounts and child profiles show no links. A teen's profile shows them only to people they follow back, and nobody sees them across a block. On the NotesCube and NotesDrama sites, the links open the main #NotesApp site." },
+    ],
+  },
+  {
     version: "v0.292.0",
     bump: "minor",
     date: "2026-12-22",

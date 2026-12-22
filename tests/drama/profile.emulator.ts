@@ -85,7 +85,7 @@ const series = (id: string, owner: { uid: string }, extra: Record<string, unknow
   assert.ok(!json.includes("dpSecret") && !json.includes("dpRunaway3") && !json.includes("Secret draft"), "no draft reaches anyone else");
   assert.deepEqual(out.counts, { followers: 2, following: 1, series: 2, episodes: 11, views: 35, reactions: 3 }, "a draft's views and reactions aren't counted");
   assert.equal(out.episodes[0].seriesId, "dpRunaway2"); assert.equal(out.episodes[0].ep, 3);
-  assert.equal(out.links.clockit, "/clockit/u/tobid"); assert.equal(out.links.cube, "/cube/channel/tobid");
+  assert.deepEqual(out.platforms, [{ key: "notesapp", href: "/u/tobid" }, { key: "cube", href: "/cube/channel/tobid" }], "#NotesApp and his NotesCube channel; no ClockIt-Na (none posted) and never NotesDrama itself");
   assert.deepEqual(out.gifts, { kinds: [{ key: "jollof", animId: "jollof", name: "Jollof Plate", count: 3 }], total: 3 });
   assert.ok(!json.includes("valueKobo") && !json.includes("1500000"), "no money on the public profile");
   assert.equal(out.week, undefined, "the 7 days are the owner's alone");
@@ -104,6 +104,7 @@ const series = (id: string, owner: { uid: string }, extra: Record<string, unknow
   await assert.rejects(dramaProfile(db, null, "nobody-here", now), /Profile not found/);
   const teenOut = await dramaProfile(db, bayo, teen.username, now);
   assert.equal(teenOut.visible, false); assert.deepEqual(teenOut.shows, []); assert.equal(teenOut.gifts, null); assert.equal(teenOut.counts.views, null);
+  assert.deepEqual(teenOut.platforms, [{ key: "notesapp", href: "/u/teend" }], "a hidden profile: only the #NotesApp profile link");
   await follow(bayo, teen); await follow(teen, bayo);
   assert.deepEqual((await dramaProfile(db, bayo, teen.username, now)).shows.map((s) => s.id), ["dpTeen"], "mutual followers see it");
 
