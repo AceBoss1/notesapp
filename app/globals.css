@@ -263,3 +263,62 @@ html[data-menu-open] .nana-fab { transform: translateX(160%); opacity: 0; pointe
 .moment-ring[data-square] { border-radius: 1rem; }
 .moment-ring[data-square]::before { border-radius: calc(1rem + var(--mr-ring, 3px) + var(--mr-gap, 2px)); }
 .moment-ring[data-square]::after { border-radius: calc(1rem + var(--mr-gap, 2px)); }
+
+/* ── Christmas header (components/ChristmasHeader.tsx) ─────────────────────────────────────────────────────────────────────────────
+   Only while html[data-season="xmas"] (20 December to 5 January every year, lib/seasonal-looks.ts). The phone bar takes the crimson of the
+   computer one, so the snow shows by Day and by Night. */
+html[data-season="xmas"] .xmas-bar { background-color: #7a0328; background-image: linear-gradient(180deg, #7a0328 0%, #5c021e 100%) !important; border-color: #5c021e; box-shadow: none; }
+html[data-season="xmas"] .xmas-bar .xmas-ivory { color: #fbf6f2; }
+html[data-season="xmas"] .xmas-bar .xmas-signin { background-color: #fbf6f2; color: #7a0328; }
+html[data-season="xmas"] .xmas-bar :focus-visible { outline-color: #fbf6f2; }
+.xmas-layer, .xmas-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.xmas-layer > .xmas-snow { opacity: .6; } /* fainter behind a header, so its words and links stay easy to read */
+/* Each layer is whole tiles taller and wider than the band and slides by exactly that much, so the loop has no seam. */
+.xmas-snow > i { position: absolute; left: -240px; right: 0; top: -360px; bottom: 0; background: url("/images/seasonal/header/snow-near.svg") 0 0 / 240px 180px; animation: xmas-near 24s linear infinite; }
+.xmas-snow > i + i { left: 0; right: -170px; top: -280px; background: url("/images/seasonal/header/snow-far.svg") 0 0 / 170px 140px; animation: xmas-far 30s linear infinite; }
+@keyframes xmas-near { to { transform: translate3d(240px, 360px, 0); } }
+@keyframes xmas-far { to { transform: translate3d(-170px, 280px, 0); } }
+.xmas-sky { --sky-top: #5c021e; --sky-low: #8f0835; --sky-hill: rgb(var(--c-paper, 251 246 242)); --sky-bar: 70px; position: relative; height: 54px; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-low) 100%); }
+.xmas-drama { --sky-top: #0b0505; --sky-low: #6b1216; --sky-hill: #0b0505; --sky-bar: 64px; }
+.xmas-cube { --sky-top: #0b0b0b; --sky-low: #7a0328; --sky-hill: #0b0b0b; --sky-bar: 59px; }
+.xmas-arcade { --sky-top: #14231b; --sky-low: #2f6046; --sky-hill: #f7f7f2; --sky-bar: 64px; }
+.xmas-sky.xmas-arcade { margin-bottom: 14px; } /* its first card starts right under the bar */
+/* Santa crosses, then the sky is his snow's for a few seconds. The box is as wide as the band, so it starts and ends just out of sight. */
+.xmas-flight { position: absolute; inset: 0; animation: xmas-fly 16s linear infinite; }
+.xmas-bob { position: absolute; left: 0; top: 3px; animation: xmas-bob 2.6s ease-in-out infinite alternate; }
+.xmas-sleigh { width: 160px; height: 43px; overflow: hidden; }
+.xmas-sleigh > i { display: block; width: 200%; height: 100%; background: url("/images/seasonal/header/santa-sleigh.svg") 0 0 / 100% 100% no-repeat; animation: xmas-gallop .5s step-end infinite; }
+@keyframes xmas-fly { 0% { transform: translate3d(-170px, 0, 0); } 78%, 100% { transform: translate3d(100%, 0, 0); } }
+@keyframes xmas-bob { from { transform: translate3d(0, 2px, 0) rotate(-1.2deg); } to { transform: translate3d(0, -2px, 0) rotate(1.2deg); } }
+@keyframes xmas-gallop { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(-50%, 0, 0); } }
+.xmas-hills { position: absolute; left: 0; bottom: -1px; width: 100%; height: 11px; }
+.xmas-hills path { fill: var(--sky-hill); }
+/* Notes Arcade: its bar sits inside a padded, light page, so for the season the bar goes night green from edge to edge. */
+.xmas-wide { left: 50%; right: auto; width: 100vw; margin-left: -50vw; }
+.xmas-layer.xmas-arcade { bottom: -1px; background: linear-gradient(180deg, #1d3327 0%, #14231b 100%); }
+html[data-season="xmas"] :is(.arc-page, .snake-page) { overflow-x: clip; }
+html[data-season="xmas"] .arc-topbar { border-color: transparent; }
+html[data-season="xmas"] .arc-topbar > :not(.xmas-layer) { position: relative; }
+html[data-season="xmas"] .arc-topbar :is(.arc-brand, .arc-nav, .arc-home, .arc-live) { color: #f0f5e8; }
+/* ClockIt-Na: over the top of the video. */
+.xmas-over { position: absolute; inset: 0 0 auto 0; z-index: 20; height: calc(max(.75rem, env(safe-area-inset-top)) + 100px); overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.xmas-over .xmas-snow { opacity: .75; }
+.xmas-over .xmas-flight { top: calc(max(.75rem, env(safe-area-inset-top)) + 40px); animation: xmas-fly-rare 32s linear infinite; }
+@keyframes xmas-fly-rare { 0% { transform: translate3d(-170px, 0, 0); } 40%, 100% { transform: translate3d(100%, 0, 0); } }
+/* The sky's snow starts where the bar's ends, so a flake crosses from one to the other whole. */
+.xmas-sky .xmas-snow > i { background-position-y: calc(-1 * var(--sky-bar)); }
+@media (min-width: 1024px) {
+  .xmas-sky { --sky-bar: 72px; height: 72px; }
+  .xmas-drama { --sky-bar: 64px; }
+  .xmas-cube { --sky-bar: 59px; }
+  .xmas-arcade { --sky-bar: 82px; }
+  .xmas-sky .xmas-sleigh { width: 216px; height: 58px; }
+  .xmas-sky .xmas-flight { animation-name: xmas-fly-wide; animation-duration: 24s; }
+}
+@keyframes xmas-fly-wide { 0% { transform: translate3d(-226px, 0, 0); } 82%, 100% { transform: translate3d(100%, 0, 0); } }
+/* Reduced motion: the same picture, holding still. */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow > i, .xmas-sky .xmas-flight, .xmas-over .xmas-flight, .xmas-bob, .xmas-sleigh > i { animation: none; }
+  .xmas-sky .xmas-flight, .xmas-over .xmas-flight { left: calc(50% - 80px); }
+}
+@media print { .xmas-sky, .xmas-layer, .xmas-over { display: none !important; } }

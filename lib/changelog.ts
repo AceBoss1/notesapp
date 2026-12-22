@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.296.0",
+    version: "v0.297.0",
     bump: "minor",
     date: "2026-12-22",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.296.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Christmas header: snow falls and Santa's sleigh and reindeer fly by at the top of #NotesApp, Notes Arcade, NotesDrama, NotesCube and ClockIt-Na, each in its own colours. It comes back every year by itself, from 20 December to 5 January, with the Christmas caps." },
+      { kind: "added", text: "The Christmas header holds still if your phone or computer is set to reduce motion, and on ClockIt-Na, Hide takes it off the video." },
     ],
   },
   {
