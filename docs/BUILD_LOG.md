@@ -4014,7 +4014,76 @@ and not open profile or original".
 - Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
   refused on its own, a sound-only remix keeps the full mark).
 
-## ClockIt-Na analytics (v0.290.0, 22 Dec 2026)
+## Stream a game on ClockIt-Na (v0.290.0, 22 Dec 2026; built as v0.289.0, renumbered after #522)
+
+Adams approved the ClockIt-Na live mockups (`docs/mockups/clockit-live/mockups.html`, screens 1 to 4 and 14 for this) and asked "what
+about game streaming, lets build it", with "the player video should be made smaller if multiplayers are playing the game" and "stream a
+game can also have invite player to play with you if it is a multi player game". Screen 5 (Play a friend live) and 10 (commentate a
+replay) are not in this.
+
+- **Going live:** `FORMAT_ROWS` (lib/live-wars.ts) enables Stream a game; `LIVE_FORMATS` gains "game". `GoLiveNow` shows
+  `GameSetupFields` (components/lives/LiveGames.tsx, screen 3): the game (Chess, Draughts with its rules, Naija Run, Puff-Puff Rush; Ludo,
+  Whot, Achi, Ace of Spades and Ncho as Coming soon), who you play (Me vs Nana, Let viewers vote, Invite a player; board games only) and
+  the corner (camera, avatar, nothing). `startProfileLive` checks it (`cleanGameSetup`) and `startGame` puts `RoomDoc.game` on the room.
+  In the live the host's **🎮 Stream a game** / **🎮 Game** opens `GameSheet` (change, new game, stop, invite).
+- **Why two ways:** phones have no `getDisplayMedia`, so a screen can't be shared from one. Board games send their moves; canvas games
+  send their picture.
+- **Board games (Chess, Draughts):** `RoomDoc.game.moves` is the move list in the notation the Arcade's tournaments use (UCI; draughts
+  numbering with every landing square). `lib/live-games-play.ts` replays it with lib/arcade/chess.ts and draughts.ts (`legalOf`,
+  `playKey`, `seatToMove`, `outcomeOf`, `nanaMove`), so repetition and the draw rules hold and a move is checked by matching its spelling.
+  The host is seat 0 and moves first. `playMove` (in a transaction) checks the mover is the player whose turn it is, the ply (so a late tap
+  can't land twice) and legality, then writes the move, `last` and, when the rules say so, `result`. Nana's reply is worked out on our
+  server (`nanaReply`, medium, capped by the engines' own limits), asked for by the host's screen after `NANA_WAIT_MS`, or by someone on
+  stage after `NANA_ANYONE_MS`. Every screen draws `GameStage` from the room doc it already listens to: the board
+  (`components/lives/GameBoards.tsx`, the Arcade's look), the players' tiles (78×104, or 52×68 when two people play), whose turn, the
+  last move. The room's WebSocket channel wasn't used: its protocol is fixed in the deployed worker, and a move a few seconds apart is
+  what the room doc already carries for live wars.
+- **Let viewers vote (screen 4):** while it's the host's move a vote is open for `VOTE_SECONDS` (`RoomDoc.game.vote`). A viewer taps a
+  move on the board; `castVote` checks the turn, the time, that they're in the live and not a player, and legality, then writes
+  `games/g{round}/turns/p{ply}/people/{uid}` (one each; a second is refused) and bumps one of `VOTE_SHARDS` counters. The top three and the
+  total come onto the room at most every `VOTE_REFRESH_MS` (`refreshVotes`, claimed, as Tap wars' taps). The host sees the counts, the
+  timer, the votes marked on the board and **Play … (top vote)**; `last.voted` records whether they followed it. Route rate limits:
+  `room-game-vote`, `room-game-nana`, `room-game`.
+- **Invite a player (screen 14):** chess and draughts. The host invites someone already on stage (`op: "invite"`, checked against
+  `stageOf`); they answer in the live (`op: "answer"`), then play Black / dark, their board flipped. Viewers watch read-only. Resign and
+  New game (which asks the same player again if they're still on stage).
+- **Canvas games (Naija Run, Puff-Puff Rush):** `GameCapture` opens the Arcade game inside the live (`ArcadeEmbed` in
+  components/games/ArcadeShell.tsx renders only its console, so no link leads out of the live; the games are unchanged), draws its
+  `<canvas>` and the host's camera (mirrored, top left, as screen 2) or avatar onto one canvas each frame, and sends `captureStream(24)` as
+  the host's video: `startVideo` in AudioRoom now takes a ready stream as well as camera or screen. Viewers just see the host's video.
+  **Chat and stage** tucks the game away while it keeps going. Needs video on in the live; the game's own sounds stay on the phone (only
+  the mic goes out).
+- **Wired:** AudioRoom's classic view (the board above the room, the plain screen hidden), Notes Live's feed player (`programme`) and the
+  studio (`belowStage`). Chat lines (`ev: "game"`) when a game starts and ends.
+- **Highlights:** `makeLiveHighlight` captions a game stream with `gameCaption` ("Streamed chess · won in 32 moves", "Streamed chess with
+  @amaka · lost to @amaka in 40 moves", "Streamed Naija Run"), from the last game. Moves counted are the host's own.
+- **Server-only:** `communityRooms/{id}/games/**` in firestore.rules; deleted with the live (`dropGameDocs` in `endRoom`); the last game
+  stays on the room doc.
+- **Left out:** the mockup's "game sounds quieter while I talk" (the canvas games' sounds aren't in the stream at all), a draggable
+  corner, invites by Inbox or link and "Fill with Nana" for 4-seat games (only 2-player chess and draughts can invite, from the stage),
+  and Ludo, Whot, Achi, Spades and Ncho (each needs a move format, and the card games hidden hands). A draughts capture that can end on
+  the same square by two routes takes the first.
+- Tests: `tests/live-games/live-games.test.ts` (`test:live-games`: setup, the games, replaying, chess mate and promotion, draughts, Nana,
+  vote count, captions) and `tests/live-games/live-games.emulator.ts` (`test:live-games-server`), both in CI.
+
+## Link cards for ClockIt-Na, NotesCube and NotesDrama (v0.290.1, 22 Dec 2026)
+
+Adams: "sharing any profile link from notesapp anywhere on notesapp atleast should have a preview be it .../clockit/u/emmanuel or drama
+profile, or cube profile same way the contents on each should show a unique link and meta description".
+
+- In-app cards (`lib/chat-cards.ts`, `lib/chat-cards-server.ts`, `components/messages/NotesAppCard.tsx`): five new kinds. ClockIt-Na
+  profiles, ClockIts (`/clockit?v=` and the Media page's `?post=`), NotesCube channels and videos and NotesDrama series and episodes, on
+  the main domains and at cube.<domain> and drama.<domain> short paths. ClockIts, videos and series reuse Share to Moments'
+  `resolveShareCard`, so only what a guest may see gets a card (no followers-only ClockIt, private or 18+ video, or draft series). Channels
+  come from `getChannel` as a guest. A ClockIt card opens ClockIt-Na on the video.
+- Where cards show: chats and comments already had them; now also comments on NotesDrama, NotesCube and pictures, community posts and
+  their comments, and Notes Life chat (which showed only the plain web preview, empty for our own pages).
+- Outside #NotesApp the pages already give their own title, description and picture (ClockIt-Na profiles, `/clockit?v=`, NotesCube
+  channels and videos, NotesDrama series and episodes). `/u/<name>/media?post=` keeps the profile's preview: the page is cached as a
+  static page, and ClockIt-Na's own share links use `/clockit?v=`.
+- Tests: `test:chat` (the addresses), `test:messages` (the cards: guest-only, drafts and followers-only have none).
+
+## ClockIt-Na analytics (v0.291.0, 22 Dec 2026; built as v0.290.0, renumbered after #524 and #525)
 
 Adams, 22 Dec 2026: "clockit profile for profile owner should have analytics button". Built from the approved mockup 6 in
 `docs/mockups/clockit-profile` ("ClockIt-Na analytics", 7 days ⌄, Overview · ClockIts · Lives · Followers · Earnings).

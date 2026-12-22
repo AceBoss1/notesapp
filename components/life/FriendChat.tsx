@@ -11,6 +11,9 @@ import LinkedText from "@/components/LinkedText";
 import LinkPreview from "@/components/LinkPreview";
 import MentionPicker from "@/components/MentionPicker";
 import { NameBadgeIcons } from "@/components/PersonName";
+import NotesAppCard from "@/components/messages/NotesAppCard";
+import { parseCardLink } from "@/lib/chat-cards";
+import { KNOWN_ROOTS } from "@/lib/host";
 
 export type ChatFriend = { uid: string; username: string; name: string; avatar: string };
 type Line = { id: string; from: string; text: string; createdAt: string; sticker?: string; attachments?: unknown[]; removed?: unknown };
@@ -93,7 +96,7 @@ export default function FriendChat({ user, friend, here, where, social, gains, o
         {lines === null ? <p className="text-slate">Loading…</p> : lines.length === 0 ? <p className="text-slate">Say hello to {first}. It&apos;s the same chat as your NotesApp Messages.</p> : lines.map((l) => {
           const mine = l.from === user.uid;
           return (<div key={l.id} className="flex flex-col">
-            <div className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 ${mine ? "self-end rounded-tr-sm bg-crimson text-white" : "rounded-tl-sm bg-[#f1f5f9]"}`}>{l.text && !l.removed ? <LinkedText text={l.text} format base={SITE.url} linkClass={mine ? "font-semibold text-white underline" : undefined} /> : what(l)}{l.text && !l.removed && firstUrl(l.text) && <LinkPreview url={firstUrl(l.text)!} user={user} mine={mine} />}<span className={`mt-0.5 block text-[10px] ${mine ? "text-white/70" : "text-slate"}`}>{time(l.createdAt)}</span></div>
+            <div className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 ${mine ? "self-end rounded-tr-sm bg-crimson text-white" : "rounded-tl-sm bg-[#f1f5f9]"}`}>{l.text && !l.removed ? <LinkedText text={l.text} format base={SITE.url} linkClass={mine ? "font-semibold text-white underline" : undefined} /> : what(l)}{l.text && !l.removed && firstUrl(l.text) && (parseCardLink(firstUrl(l.text)!, KNOWN_ROOTS) ? <NotesAppCard url={firstUrl(l.text)!} user={user} mine={mine} /> : <LinkPreview url={firstUrl(l.text)!} user={user} mine={mine} />)}<span className={`mt-0.5 block text-[10px] ${mine ? "text-white/70" : "text-slate"}`}>{time(l.createdAt)}</span></div>
             {gains.filter((g) => g.after === l.id).map((g, i) => <span key={i} className="mt-1 self-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">{g.text}</span>)}
           </div>);
         })}

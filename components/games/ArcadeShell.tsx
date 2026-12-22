@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { arcadeReady, subscribeArcadeAccount, type ArcadeAccount } from "@/lib/arcade/store";
 import { ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade/catalogue";
 import ArcadeAdSpot from "./ArcadeAdSpot";
@@ -13,11 +13,22 @@ import ArcadeBoard from "./ArcadeBoard";
 // Shared pieces a game can use inside its console: .arc-console (the white card), .arc-head (score row), .arc-label,
 // .arc-btn (green button), .arc-btn-ghost, .arc-select, .arc-status (one line of what's happening), .arc-overlay (start / game over).
 // The game's number is its place in the catalogue (the `index` prop is kept for older callers and ignored).
+// Stream a game (lib/live-games.ts, components/lives/LiveGames.tsx): a canvas game played inside a live renders only its console, with
+// no top bar, side panel, ads or links that would take the host out of their live. The game itself doesn't change.
+export const ArcadeEmbed = createContext(false);
+
 export default function ArcadeShell({ game, children }: { game: ArcadeGame; index?: number; children: ReactNode }) {
   const index = ARCADE_GAMES.findIndex((g) => g.slug === game.slug) + 1;
+  const embedded = useContext(ArcadeEmbed);
   // A signed-in member's saved progress loads before the game first reads it (lib/arcade/store.ts); guests wait only for the sign-in check.
   const [ready, setReady] = useState(false);
   useEffect(() => { let live = true; arcadeReady().then(() => { if (live) setReady(true); }); return () => { live = false; }; }, []);
+  if (embedded) return (
+    <section className="arc-page arc-embed" aria-label={`${game.name}, streaming`}>
+      {ready ? children : <div className="arc-console arc-loading" aria-busy="true"><p className="arc-status">Loading your game…</p></div>}
+      <ArcadeStyles />
+    </section>
+  );
   return (
     <section className="arc-page" aria-label={`${game.name}, Notes Arcade`}>
       <ArcadeTopbar />
@@ -111,6 +122,7 @@ export function ArcadeStyles() {
       .arc-overlay { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; background:#14231fdc; color:#fff; text-align:center; backdrop-filter:blur(3px); }
       .arc-overlay-kicker { margin:0 0 7px; color:#c1e993; font:600 9px ui-monospace,monospace; letter-spacing:.16em; }.arc-overlay h2 { margin:0 0 8px; color:#fff; font:500 clamp(28px,4vw,40px)/1.1 Georgia,serif; letter-spacing:-.04em; }.arc-overlay p { margin:0 0 18px; color:#c1cbc3; font-size:12px; }
       .arc-footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; justify-content:space-between; width:min(1120px,100%); margin:0 auto; padding:20px 0 24px; border-top:1px solid var(--arc-rule); color:#98a098; font:600 8px ui-monospace,monospace; letter-spacing:.12em; }.arc-footer b { padding:0 4px; color:#a5d95c; }
+      .arc-page.arc-embed { min-height:0; padding:8px; }
       @media(max-width:820px) { .arc-page { padding:0 16px; }.arc-topbar { height:64px; }.arc-home, .arc-live { display:none; }.arc-topbar-right { gap:12px; }.arc-footer { justify-content:center; text-align:center; }.arc-layout { grid-template-columns:1fr; gap:22px; padding:26px 0 40px; }.arc-intro h1 { font-size:clamp(44px,12vw,62px); }.arc-description { max-width:none; margin:14px 0; font-size:13px; }.arc-howto { max-width:none; }.arc-howto:not([open]) ul { display:none; }.arc-console { padding:10px; border-radius:14px; }.arc-footer { font-size:7px; } }
       @media(prefers-reduced-motion:reduce) { .arc-btn { transition:none; } }
     `}</style>

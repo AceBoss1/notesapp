@@ -7,6 +7,7 @@ import { CommunityError } from "@/lib/community-server";
 import { consentToRecording, recordingChoice } from "@/lib/live-recording-server";
 import { mintLiveToken } from "@/lib/live-rooms-server";
 import { battleStep, sendTaps } from "@/lib/live-wars-server";
+import { gameStep } from "@/lib/live-games-server";
 import {
   answerInvite, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
@@ -39,6 +40,7 @@ const fail = (err: unknown, fallback: string) => (err instanceof CommunityError 
 //      { action: "ban", id, uid } (out of this live) · { action: "pin", id, text } · { action: "consentask", id, uid } ·
 //      { action: "modlog", id } → { log } (host). Each needs its permission (lib/rooms.ts MOD_PERMS), checked in lib/rooms-server.ts.
 //      { action: "battle", id, op, … } and { action: "taps", id, side, n }: ClockIt-Na live wars (lib/live-wars-server.ts)
+//      { action: "game", id, op, … }: Stream a game (lib/live-games-server.ts: setup, invite, answer, move, nana, vote, resign, again, stop)
 //      { action: "livetoken", id } → { url, token, exp } (relay rooms on the live-rooms worker: a 10-minute token for the room's
 //        WebSocket, for someone already in the room; lib/live-rooms-server.ts)
 export async function GET(req: NextRequest) {
@@ -133,6 +135,15 @@ export async function POST(req: NextRequest) {
         const limited = await rateLimit(req, "room-taps", me.uid, 400, 300);
         if (limited) return limited;
         return NextResponse.json(await sendTaps(db, me.uid, body.id, body.side, body.n));
+      }
+      // Stream a game (lib/live-games-server.ts): { action: "game", id, op, … }. A viewer's vote has its own allowance (one counts per move
+      // anyway); Nana's reply runs the Arcade's search, so it's kept to a pace a real game never reaches.
+      case "game": {
+        const limited = body.op === "vote" ? await rateLimit(req, "room-game-vote", me.uid, 40, 300)
+          : body.op === "nana" ? await rateLimit(req, "room-game-nana", me.uid, 60, 300)
+          : await rateLimit(req, "room-game", me.uid, 240, 600);
+        if (limited) return limited;
+        return NextResponse.json(await gameStep(db, me.uid, body.id, body));
       }
       default: throw new CommunityError(400, "Unknown action.");
     }

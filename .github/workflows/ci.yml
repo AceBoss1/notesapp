@@ -42,6 +42,8 @@ jobs:
       - run: npm run test:courses
       - run: npm run test:social
       - run: npm run test:team
+      # Contact cards: staff card colours and Wallet passes (pass.json, the Google payload, the zip and a signature checked by openssl)
+      - run: npm run test:cards
       - run: npm run test:chat
       - run: npm run test:book-call
       - run: npm run test:uploads
@@ -140,11 +142,13 @@ jobs:
       - run: npm run test:giving
       - run: npm run test:gifts
       - run: npm run test:live-wars
+      - run: npm run test:live-games
       - run: npm run test:live-tickets
       - run: npm run test:ppm
       - run: npm run test:courses-server
       - run: npm run test:quizzes-server
       - run: npm run test:team-server
+      - run: npm run test:cards-server
       # Careers and Nana-HR: the drafting templates (offer, the contract agreements, grant, announcement), then hiring on the emulators
       - run: npm run test:hr
       # Admin → #Nana-HR inbox: applicants' replies on our own roles, read and answered by the hiring team
@@ -208,6 +212,7 @@ jobs:
       - run: npm run test:live-tickets-server
       - run: npm run test:profile-lives-server
       - run: npm run test:live-wars-server
+      - run: npm run test:live-games-server
       - run: npm run test:ppm-server
       # Google and LinkedIn sign-in: the OpenID checks with a stand-in LinkedIn, then the Firestore and Auth emulators
       - run: npm run test:social-signin

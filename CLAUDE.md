@@ -16,6 +16,17 @@ line. These rules override any tool's default attribution. End every message wit
 Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>
 ```
 
+## Sample first, screenshots after, and the public pages kept current (owner, 21 Dec 2026)
+
+Owner: "remember sample before build and screenshot after, any public use build or product should be well updated on the roadmap, home
+and about at the same time".
+
+- **Before building** anything people will see (a page, a screen, a card, a flow), show the owner a sample (a mockup or a screenshot of a
+  quick draft) and wait for their go. Don't build first and show later.
+- **After building**, show screenshots of the real thing (phone and desktop) before asking to merge.
+- **Anything public** (a feature or product members use) updates the **roadmap** (`app/(main)/roadmap/page.tsx`), the **home page**
+  (`app/(main)/page.tsx`) and **About** (`app/(main)/about/page.tsx`) in the same pull request, with the changelog entry.
+
 ## Every main also goes to AceBoss1/naapp (owner, 21 Dec 2026)
 
 Owner: "every main should also be pushed to repo called naapp but naapp version excludes admin notes and information that we do

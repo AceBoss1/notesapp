@@ -8,6 +8,7 @@ import type { SocialLinks } from "./admin";
 import { cleanExperience, headline } from "./profile-work";
 import { socialHref } from "./social-links";
 import { isKidUid } from "./kids";
+import type { CardBrand } from "./card-brand";
 
 export type ContactLinkKey = "notesapp" | keyof SocialLinks;
 export type ContactLink = { key: ContactLinkKey; label: string; href: string };
@@ -17,6 +18,10 @@ export type ContactCard = {
   links: ContactLink[]; // #NotesApp first, always; then the links they added to their profile, in LINK_ORDER
   profilePath: string; // /u/<username>
   cardPath: string; // /cc/<username>: the digital card (app/(main)/cc/[username]), where the QR code leads
+  bookPath?: string; // /book/<username> when their Book a call link is on (lib/contact-card-server.ts)
+  // Set when the member turned on their organisation's staff card (lib/staff-cards-server.ts): the organisation's logo, accent and
+  // tagline; title and org are then the job title the organisation gave them and the organisation's name.
+  brand?: CardBrand;
 };
 
 // The digital card's address (owner, 21 Dec 2026: "instead of the qrcode opening notesapp profile, can it actually open a digital card
