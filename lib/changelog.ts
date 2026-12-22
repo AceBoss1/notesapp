@@ -19,6 +19,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.293.3",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na descriptions: the link under a long description now reads Show more, and Show less once it's open." },
+    ],
+  },
+  {
     version: "v0.293.2",
     bump: "patch",
     date: "2026-12-22",
