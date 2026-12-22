@@ -73,5 +73,7 @@ each changes. Then:
 - **Version**: take the next free version after every open pull request's changelog entry, not just after `main`.
 - **Merge order**: the new pull request goes last. Its description says "Merge after #…" naming each open pull request that changes
   the same files (almost always `lib/changelog.ts`), and it is not merged before them.
+- **Left out of the queue**: #439 (NotesDrama: take a withdrawn story off the site). Owner, 22 Dec 2026: "Please exclude 439 from
+  queue to wait for". No pull request waits for it or names it in "Merge after"; #439 takes the next free version when it moves again.
 - **After each one ahead of it merges**: merge `main` into the waiting branch, keep its changelog entry on top, and let CI go green
   again before asking to merge.
