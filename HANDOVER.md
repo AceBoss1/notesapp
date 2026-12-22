@@ -556,7 +556,7 @@ on `main` that isn't understood is raised with the owner first.
     the chat. No new Firestore rules or indexes (the `edge` subcollection is denied to browsers by default; the settings push queries
     `status ==` and `edge ==`, equality only). Without the workflow: `npx wrangler deploy` from `workers/live-rooms`
     (`workers/live-rooms/README.md`). The worker deploys again by itself on pushes to `main` that touch it, and skips (green) while the
-    two repository secrets are missing. **Cost to watch:** Durable Objects bill requests (a WebSocket message counts as 1/20 of a
+    two production environment secrets are missing. **Cost to watch:** Durable Objects bill requests (a WebSocket message counts as 1/20 of a
     request; "ping" keep-alives are answered by the runtime without waking the room) and duration (a hibernating room costs nothing
     between messages); each chat message is one incoming message and N outgoing sends. **Unverified until it is deployed:** no part ran
     on Cloudflare; the Durable Object was tested against an in-memory stand-in of the runtime (storage, alarm, hibernatable sockets

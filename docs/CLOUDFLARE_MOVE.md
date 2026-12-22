@@ -94,25 +94,38 @@ not the site's traffic.
     build. This doesn't use `vercel.json`'s `"main": false`, which would stop Vercel's deploys before GitHub's are working. A skipped
     build may still use a few seconds of build time (Vercel runs the ignore step once the build starts); once GitHub's deploys have
     run well for a while, `"main": false` under `git.deploymentEnabled` in `vercel.json` stops those too.
-  - **Secrets on a public repository:** `vercel pull` brings every production setting (keys included) onto GitHub's runner, into
+  - **Settings stored as Secret in Vercel:** Vercel never hands back a variable stored as **Secret** (its docs: Secret values are
+    write-only after saving), so `vercel pull` can bring one back empty. Vercel's docs don't say whether a prebuilt deployment still
+    gets the real values at run time. So the step **Check every setting came back** stops the run before building if any production
+    setting came back empty, and names the keys (never the values). Nothing is deployed and the live site stays as it was. If it
+    stops: either store those keys as **Config** in Vercel (readable by team members; fine for ids and addresses, a judgement call
+    for keys such as `FIREBASE_SERVICE_ACCOUNT_KEY` or payment secrets), or leave Vercel building main itself and disable this
+    workflow. Don't set `VERCEL_BUILDS_ON_GITHUB` until a run has gone green and the site checked out.
+  - **Secrets on a public repository:** `vercel pull` brings every readable production setting onto GitHub's runner, into
     `.vercel/`. Nothing prints them, nothing is uploaded as an artifact, and `.vercel/` is deleted at the end of every run. The job
     runs only for pushes to this repository's main and by hand on main: never for pull requests or forks (GitHub gives forks and
-    pull requests from forks no secrets anyway). The run's GitHub token is read-only (`contents: read`) and isn't kept on disk, and
-    the Vercel CLI is pinned. Logs are public, so never add a step that prints the environment or `.vercel/`. The Vercel token can
-    deploy to the team, so if it ever leaks, delete it in Vercel → Account Settings → Tokens and make a new one.
+    pull requests from forks no secrets anyway). Logs are public, so never add a step that prints the environment or `.vercel/`.
+  - **Who can reach the Vercel token:** only people with write access to the repository can push to main or run the workflow, and
+    anyone with write access could also add a workflow of their own. So the three secrets go in the **`production` environment**,
+    not the repository: with **Deployment branches** set to **main** only, a job can read them only when it runs on main in that
+    environment, which a workflow on any other branch can't do. Adding **Required reviewers** to the environment makes every
+    deploy wait for a click, which is safer but means each change waits for you; leave it off unless more people get write access.
+    The narrowest token Vercel offers is one scoped to the team that owns the project (it can deploy and change any project in that
+    team), with the shortest expiry you're happy to renew: 90 days is a sensible middle. If it ever leaks, delete it in Vercel →
+    Account Settings → Tokens and make a new one; the CLI is pinned so an update can't change what runs with it.
 
   **Owner steps, in order:**
 
-  1. Vercel → **Account Settings** → **Tokens** → **Create**: scope it to the team that owns the #NotesApp project; no expiry (or a
-     long one). Copy it.
+  1. Vercel → **Account Settings** → **Tokens** → **Create**: scope it to the team that owns the #NotesApp project; expiry 90 days
+     (put a reminder to renew it). Copy it straight into step 3, nowhere else.
   2. The ids: Vercel → the project → **Settings** → **General** → **Project ID**, and the team's **Settings** → **General** → **Team
      ID**. (Or run `npx vercel link` in the project folder on your computer and read `projectId` and `orgId` in
      `.vercel/project.json`.)
-  3. GitHub → the repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, three times:
-     `VERCEL_TOKEN` = the token, `VERCEL_ORG_ID` = the Team ID, `VERCEL_PROJECT_ID` = the Project ID. The job runs in the
-     `production` environment (GitHub → Settings → Environments; GitHub may already list it as Production from Vercel's own
-     deployments), so the three can go there instead if you'd rather.
-  4. GitHub → **Actions** → **Deploy to Vercel** → **Run workflow** (branch main). When it's green, open the site and check it; Vercel
+  3. GitHub → the repository → **Settings** → **Environments** → **production** (create it if it isn't there; GitHub may list
+     Vercel's own as "Production", which is a different name). Set **Deployment branches and tags** to **Selected branches** →
+     `main`. Then under **Environment secrets** → **Add secret**, three times: `VERCEL_TOKEN` = the token, `VERCEL_ORG_ID` = the
+     Team ID, `VERCEL_PROJECT_ID` = the Project ID. Not as repository secrets.
+  4. GitHub → **Actions** → **Deploy to Vercel** → **Run workflow** (branch main). If it stops at **Check every setting came back**, see "Settings stored as Secret" above. When it's green, open the site and check it (sign in, a journal, the shop, a payment page); Vercel
      → Deployments shows the new production deployment with no build time.
   5. Then Vercel → the project → **Settings** → **Environment Variables**: `VERCEL_BUILDS_ON_GITHUB` = `1`, **Production** only, so
      Vercel stops building main itself. Undo: remove it (Vercel then builds the next main commit as before; Deploy to Vercel can stay

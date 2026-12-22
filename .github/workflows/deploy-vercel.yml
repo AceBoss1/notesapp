@@ -2,7 +2,8 @@ name: Deploy to Vercel
 # Builds the live site on GitHub Actions and sends Vercel the finished build (`vercel deploy --prebuilt --prod`), so Vercel bills no
 # build minutes (docs/CLOUDFLARE_MOVE.md, "Vercel's build bill"; Vercel's guide "How can I use GitHub Actions with Vercel").
 # Every push to main, and by hand (Actions → Deploy to Vercel → Run workflow, on main), which always deploys.
-# Needs the repository secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID. Without them the job says so and stops, green, and
+# Needs the secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID, stored as secrets of the `production` environment (Settings →
+# Environments → production, deployment branches: main only), not as repository secrets, so no other workflow or branch can read them. Without them the job says so and stops, green, and
 # Vercel keeps building main itself. Once this works, VERCEL_BUILDS_ON_GITHUB=1 in Vercel (Production) stops Vercel's own builds
 # (scripts/vercel-ignore-build.sh).
 #
@@ -81,7 +82,7 @@ jobs:
     steps:
       - name: No Vercel keys yet
         if: env.HAS_KEYS != 'true'
-        run: echo "::notice title=Not deployed by GitHub::Add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (docs/CLOUDFLARE_MOVE.md, \"Vercel's build bill\"), then run this workflow again. Vercel still builds main itself; nothing was deployed from here."
+        run: echo "::notice title=Not deployed by GitHub::Add the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets to the production environment (docs/CLOUDFLARE_MOVE.md, \"Vercel's build bill\"), then run this workflow again. Vercel still builds main itself; nothing was deployed from here."
       - uses: actions/checkout@v4
         if: env.HAS_KEYS == 'true'
         with: { persist-credentials: false }
@@ -98,6 +99,31 @@ jobs:
         if: env.HAS_KEYS == 'true'
         env: { VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}" }
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      # Vercel never hands back a variable stored as a Secret (its docs: Secret values are write-only after saving), so `vercel pull`
+      # can bring one back empty. A build with an empty Firebase key or NEXT_PUBLIC_ value would ship a broken site, so any empty
+      # value stops the run here, before building or deploying, and names the keys (never the values). Vercel keeps serving the last
+      # deployment, and keeps building main itself until VERCEL_BUILDS_ON_GITHUB=1 is set.
+      - name: Check every setting came back
+        if: env.HAS_KEYS == 'true'
+        run: |
+          f=.vercel/.env.production.local
+          if [ ! -s "$f" ]; then echo "::error title=No settings::vercel pull wrote no production settings; not deploying."; exit 1; fi
+          empty=$(node -e '
+            const lines = require("fs").readFileSync(process.argv[1], "utf8").split(/\r?\n/);
+            const out = [];
+            for (const l of lines) {
+              const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(l);
+              if (!m || m[1].startsWith("VERCEL_")) continue;
+              const v = m[2].trim().replace(/^"(.*)"$/s, "$1").replace(/^\x27(.*)\x27$/s, "$1");
+              if (!v) out.push(m[1]);
+            }
+            process.stdout.write(out.join(" "));
+          ' "$f")
+          if [ -n "$empty" ]; then
+            echo "::error title=Settings came back empty::These production settings came back empty from Vercel, probably because they are stored as Secret: $empty. Not deploying, so nothing breaks. docs/CLOUDFLARE_MOVE.md, \"Vercel's build bill\", says what to do."
+            exit 1
+          fi
+          echo "Every production setting came back with a value ($(grep -c '=' "$f") settings)."
       - name: Build (vercel build)
         if: env.HAS_KEYS == 'true'
         env: { VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}" }
