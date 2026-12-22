@@ -14,6 +14,7 @@ import { SongPlayer, SongTag } from "@/components/media/SongPicker";
 import { REMIX_KIND_LABEL, compact, type MediaPostView } from "@/lib/media-rules";
 import { isOriginalSoundId } from "@/lib/original-sounds";
 import ClockitBar from "./ClockitBar";
+import { SantaOverVideo } from "@/components/ChristmasHeader";
 import RemixPile from "./RemixPile";
 import EditClockit from "./EditClockit";
 import {
@@ -180,6 +181,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
           className={`absolute right-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 font-ui text-[11.5px] font-bold backdrop-blur hover:bg-black/60 ${clean ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3rem)]"}`}>
           <EyeIcon off={!clean} />{clean ? "Show" : "Hide"}
         </button>
+        {!clean && <SantaOverVideo />}
         {/* The top bar: close, the tabs (or the creator's name), sound and full screen. Making a ClockIt is + on the bar along the bottom. */}
         <div className={`pointer-events-none absolute inset-x-0 top-0 z-30 ${clean ? "hidden" : ""} bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))]`}>
           <div className="pointer-events-auto flex items-center gap-2">

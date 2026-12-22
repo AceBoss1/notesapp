@@ -17,6 +17,7 @@ import { AccountsSheet, rememberAccount } from "./CubeYou";
 import { useIncognito } from "./useIncognito";
 import { MoreFromNotesApp } from "./CubeMore";
 import CubeBell from "./CubeBell";
+import { HeaderSnow, SantaSky } from "@/components/ChristmasHeader";
 
 // The frame every NotesCube page sits in (owner, 2 Dec 2026: "scaffold our own version of youtube (just youtube not youtube shorts
 // yet)"). NotesCube is a sub-product with its own look and address, like Notes Arcade (components/games/ArcadeShell.tsx): its own top
@@ -100,7 +101,8 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
     <>
       <a href="#cube-main" className="cube-skip">Skip to content</a>
       <header className="cube-top">
-        <div className="flex h-14 items-center gap-2 px-2 sm:gap-3 sm:px-4">
+        <HeaderSnow />
+        <div className="relative flex h-14 items-center gap-2 px-2 sm:gap-3 sm:px-4">
           <button type="button" onClick={toggleMenu} className="cube-iconbtn" aria-label="Menu" aria-expanded={drawer}>
             <CubeIcon name="menu" />
           </button>
@@ -121,9 +123,10 @@ function Frame({ tab, list, q, children }: { tab: string; list: string; q: strin
             <MemberButton user={user} profile={profile} channelHref={channelHref} />
           </div>
         </div>
-        {phoneSearch && <div className="px-3 pb-3 md:hidden"><SearchBox autoFocus initial={path === "/cube/search" ? q : ""} /></div>}
-        <div className="cube-band" aria-hidden="true" />
+        {phoneSearch && <div className="relative px-3 pb-3 md:hidden"><SearchBox autoFocus initial={path === "/cube/search" ? q : ""} /></div>}
+        <div className="cube-band relative" aria-hidden="true" />
       </header>
+      <SantaSky look="cube" />
 
       <div className="flex">
         <nav aria-label="NotesCube" className={`cube-rail hidden lg:block ${collapsed ? "w-[76px]" : "w-60"}`}>

@@ -15,6 +15,7 @@ import { isThreadRoute, usesAppHeader } from "@/lib/chrome";
 import AccountSheet from "./AccountSheet";
 import { MenuIcon, PenIcon } from "./icons";
 import SeasonalHat from "@/components/SeasonalHat";
+import { HeaderSnow, SantaSky } from "@/components/ChristmasHeader";
 
 type L = { href: string; label: string };
 const GRADIENT = { backgroundImage: "linear-gradient(100deg, #4E0119 0%, #7A0328 60%, #A6093D 100%)" };
@@ -38,10 +39,12 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
   const app = usesAppHeader(pathname, appHost);
 
   return (
+    <>
     <header className={`sticky top-0 z-40 ${isThreadRoute(pathname) ? "max-lg:hidden" : ""}`}>
       {/* Phones and small tablets */}
-      <div className="border-b border-rule bg-card lg:hidden">
-        <div className="flex items-center gap-2.5 px-4 py-3">
+      <div className="xmas-bar relative border-b border-rule bg-card lg:hidden">
+        <HeaderSnow />
+        <div className="relative flex items-center gap-2.5 px-4 py-3">
           <Link href="/" className="relative shrink-0" aria-label="#NotesApp home">
             <Image src="/images/brand/notesapp-icon.webp" alt="#NotesApp" width={40} height={40} className="h-10 w-10 rounded-xl" />
             <SeasonalHat />
@@ -58,8 +61,8 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
             </>
           ) : user === null ? (
             <>
-              <Link href="/login" className="shrink-0 rounded-full bg-crimson px-4 py-2 font-ui text-sm font-bold text-paper">Sign in</Link>
-              <button type="button" onClick={() => setSheet(true)} aria-label="Open menu" aria-expanded={sheet} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink"><MenuIcon /></button>
+              <Link href="/login" className="xmas-signin shrink-0 rounded-full bg-crimson px-4 py-2 font-ui text-sm font-bold text-paper">Sign in</Link>
+              <button type="button" onClick={() => setSheet(true)} aria-label="Open menu" aria-expanded={sheet} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink xmas-ivory"><MenuIcon /></button>
             </>
           ) : <span className="h-10 w-[5.5rem] shrink-0" />}
         </div>
@@ -67,9 +70,10 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
       <AccountSheet open={sheet} onClose={close} links={appHost ? appLinks : links} />
 
       {/* Computers */}
-      <div className="hidden text-paper shadow-md lg:block" style={GRADIENT}>
+      <div className="xmas-bar relative hidden text-paper shadow-md lg:block" style={GRADIENT}>
+        <HeaderSnow />
         {app ? (
-          <div className="mx-auto flex max-w-[90rem] items-center gap-6 px-8 py-3.5">
+          <div className="relative mx-auto flex max-w-[90rem] items-center gap-6 px-8 py-3.5">
             <div className="w-[15rem] shrink-0"><Logo /></div>
             <SearchBar className="min-w-0 max-w-2xl flex-1" placeholder="Search journals, people, #topics…"
               inputClassName="w-full rounded-full bg-card px-6 py-3 text-center font-body text-sm text-ink placeholder:text-slate outline-none focus:text-left focus:ring-2 focus:ring-paper/60" />
@@ -82,7 +86,7 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
             ) : <div className="shrink-0 font-ui text-sm font-semibold"><AuthNav onDark /></div>}
           </div>
         ) : (
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-8 py-4">
+          <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-4 px-8 py-4">
             <Logo />
             <nav className="flex items-center gap-5 font-ui text-sm font-semibold text-paper xl:gap-7">
               <NavLinks links={links} appLinks={appLinks} />
@@ -95,5 +99,7 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
         )}
       </div>
     </header>
+    <SantaSky />
+    </>
   );
 }
