@@ -387,4 +387,17 @@ ok("premieres and scheduled lives: when, a countdown, and the pages that show th
   assert.match(cron, /sweepUpcoming\(db\)/, "the reminders job sends the bells");
 });
 
+// Channel branding (owner, 22 Dec 2026: "Show name beside logo"): top right of a video, the channel's name sits beside its icon, its own
+// uploaded logo as much as its #NotesApp picture; the name isn't hidden when a logo is set.
+ok("the channel's name shows beside its own logo, top right of its videos", () => {
+  const src = readFileSync(new URL("../../components/cube/CubePlayer.tsx", import.meta.url), "utf8");
+  const layer = src.slice(src.indexOf("function BrandLayer"));
+  assert.ok(layer.includes("data-brand-name"), "the name in the top-right corner");
+  assert.ok(!/!ch\.brandLogo\s*&&\s*<span/.test(layer), "not hidden when the channel has its own logo");
+  // the same shadow as the NotesCube wordmark, on the name and the icon (owner, 22 Dec 2026)
+  assert.equal((layer.match(/filter: CUBE_WORDMARK_SHADOW/g) || []).length, 2, "the wordmark's shadow on the name and the icon");
+  const ui = readFileSync(new URL("../../components/cube/ui.tsx", import.meta.url), "utf8");
+  assert.match(ui, /filter: CUBE_WORDMARK_SHADOW/, "the wordmark itself uses the same shadow");
+});
+
 console.log(`NOTESCUBE UI OK (${checks} groups)`);
