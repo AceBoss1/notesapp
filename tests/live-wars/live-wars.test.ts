@@ -10,11 +10,11 @@ const T0 = new Date("2026-12-21T18:00:00Z");
 const gift = (id: unknown) => (id === "jollof" ? { id: "jollof" as const, name: "Jollof Plate" } : null);
 const sides = [{ uid: "emma", name: "Emmanuel", username: "emmanuel" }, { uid: "amaka", name: "Amaka", username: "amaka" }];
 
-// ── The Go live picker: four to choose, two coming soon ──
-assert.deepEqual(FORMAT_ROWS.filter((f) => !f.soon).map((f) => f.id), ["solo", "fans", "taps", "goal"]);
-assert.deepEqual(FORMAT_ROWS.filter((f) => f.soon).map((f) => f.label), ["Stream a game", "Play a friend live"]);
-assert.ok(isLiveFormat("solo") && isLiveFormat("taps") && !isLiveFormat("game") && !isLiveFormat(""));
-assert.ok(isBattleKind("fans") && !isBattleKind("solo"));
+// ── The Go live picker: five to choose (Stream a game since v0.289.0, lib/live-games.ts), one coming soon ──
+assert.deepEqual(FORMAT_ROWS.filter((f) => !f.soon).map((f) => f.id), ["solo", "fans", "taps", "goal", "game"]);
+assert.deepEqual(FORMAT_ROWS.filter((f) => f.soon).map((f) => f.label), ["Play a friend live"]);
+assert.ok(isLiveFormat("solo") && isLiveFormat("taps") && isLiveFormat("game") && !isLiveFormat("friend") && !isLiveFormat(""));
+assert.ok(isBattleKind("fans") && !isBattleKind("solo") && !isBattleKind("game"));
 assert.ok(!FORMAT_ROWS.some((f) => /rose/i.test(f.hint + f.label)), "our gifts, never roses");
 
 // ── The host's setup ──
