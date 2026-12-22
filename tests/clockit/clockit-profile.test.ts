@@ -5,6 +5,11 @@ import {
   A_FAN, CLOCKIT_PROFILE_PATH, FAN_BOARD_TOP, FAN_POINTS_WORDS, clockitProfileHref, followLabel, friendsOf, giftKinds, giftTotal, gifterShown, isProfileTab,
   isProfileView, mostGifted, orderVideos, short, sumLikes, tabsFor, topOfBoard, trend, weekCounts, weekWindows,
 } from "../../lib/clockit-profile";
+import {
+  ANALYTICS_TABS, addCompare, byPeriodViews, changePct, cleanPeriod, dailyBars, isAnalyticsTab, leftOut, periodCounts, periodWindows, pickForAnalytics,
+  shownMetrics, watchedPct, type Metric,
+} from "../../lib/clockit-analytics";
+import { CLOCKIT_ANALYTICS_PATH, clockitAnalyticsHref } from "../../lib/clockit";
 
 // ── Addresses ──
 assert.equal(CLOCKIT_PROFILE_PATH, "/clockit/u");
@@ -90,5 +95,39 @@ assert.equal(short(1234), "1.2K");
 assert.equal(short(48_200), "48.2K");
 assert.equal(short(1_300_000), "1.3M");
 assert.equal(short(-3), "0");
+
+// ── ClockIt-Na analytics (lib/clockit-analytics.ts) ──
+assert.equal(CLOCKIT_ANALYTICS_PATH, "/clockit/analytics");
+assert.equal(clockitAnalyticsHref(), "/clockit/analytics");
+assert.equal(clockitAnalyticsHref({ tab: "overview", days: 7 }), "/clockit/analytics", "the defaults are left out");
+assert.equal(clockitAnalyticsHref({ tab: "earnings", days: 28 }), "/clockit/analytics?tab=earnings&days=28");
+assert.deepEqual([...ANALYTICS_TABS], ["overview", "clockits", "lives", "followers", "earnings"]);
+assert.ok(isAnalyticsTab("lives") && !isAnalyticsTab("sources"));
+assert.equal(cleanPeriod("28"), 28); assert.equal(cleanPeriod(60), 60); assert.equal(cleanPeriod(30), 7, "only 7, 28 or 60"); assert.equal(cleanPeriod(undefined), 7);
+// The period and the same length before it.
+const p28 = periodWindows(now, 28);
+assert.equal(p28.from, "2026-11-23T12:00:00.000Z"); assert.equal(p28.before, "2026-10-26T12:00:00.000Z"); assert.equal(p28.to, now.toISOString());
+assert.deepEqual(periodCounts(["2026-12-01T00:00:00Z", "2026-11-23T12:00:00.000Z", "2026-11-23T11:59:59Z", "2026-10-26T12:00:00.000Z", "2026-10-26T11:00:00Z", "2026-12-22T00:00:00Z"], now, 28), { now: 2, before: 2 }, "the edges: from counts as now, before as before; later than now isn't counted");
+assert.deepEqual(addCompare([{ now: 3, before: 1 }, { now: 2, before: 4 }]), { now: 5, before: 5 });
+assert.equal(changePct(122, 100), 22); assert.equal(changePct(50, 200), -75); assert.equal(changePct(9, 0), null, "nothing before: no change");
+assert.deepEqual(trend(60, 40), { text: "▲ 50%", up: true });
+// The daily chart: 7 bars, oldest first, the last ending now (Lagos dates).
+const bars = dailyBars(["2026-12-21T11:00:00Z", "2026-12-21T01:00:00Z", "2026-12-20T13:00:00Z", "2026-12-15T12:30:00Z", "2026-12-14T13:00:00Z", "2026-12-14T11:00:00Z", "bad"], now, 7);
+assert.equal(bars.length, 7);
+assert.deepEqual(bars.map((b) => b.n), [1, 1, 0, 0, 0, 0, 3], "a bar per 24 hours back from now; older than the period left out");
+assert.equal(bars[6].day, "2026-12-21"); assert.equal(bars[0].day, "2026-12-15");
+// % watched to the end of the period's viewers.
+assert.equal(watchedPct(61, 100), 61); assert.equal(watchedPct(5, 3), 100, "never over 100"); assert.equal(watchedPct(0, 0), null, "no views: nothing to say");
+// A metric we don't record (null) is left out, never shown as 0.
+const ms: Metric[] = [
+  { key: "views", label: "Views", now: 10, before: 4 }, { key: "watchTime", label: "Watch time", now: null, before: null },
+  { key: "likes", label: "Likes", now: 0, before: 0 }, { key: "shares", label: "Shares", now: null, before: null },
+];
+assert.deepEqual(shownMetrics(ms).map((m) => m.key), ["views", "likes"], "a real 0 stays; not recorded goes");
+assert.deepEqual(leftOut(ms), ["Watch time", "Shares"]);
+// Which ClockIts are read: the newest, then the most viewed of the rest.
+const posts = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, createdAt: `2026-12-0${i + 1}`, viewCount: i === 0 ? 900 : i }));
+assert.deepEqual(pickForAnalytics(posts, 3, 2).map((p) => p.id), ["p5", "p4", "p3", "p0", "p2"]);
+assert.deepEqual(byPeriodViews([{ id: "a", views: 1, allViews: 9, createdAt: "1" }, { id: "b", views: 5, allViews: 1, createdAt: "2" }, { id: "c", views: 1, allViews: 9, createdAt: "3" }]).map((r) => r.id), ["b", "c", "a"]);
 
 console.log("ALL OK");

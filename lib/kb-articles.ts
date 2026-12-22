@@ -197,7 +197,16 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Following and followers:** tap either count to see the lists, with **Friends** (people who follow each other) and a search. Each row says if they follow you, with **Follow** or **Follow back** right there. If someone keeps their lists private, they stay private here too, as on #NotesApp.
 
-**Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before; **Open ›** goes to your full Analytics. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio, where you pin up to 3 ClockIts.
+**Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **📊 Analytics** opens your ClockIt-Na analytics (see below), and **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before, with **Open ›** to the same page. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio, where you pin up to 3 ClockIts.
+
+**Your analytics:** [ClockIt-Na analytics](/clockit/analytics) is only for you (nobody else can open yours). Pick **7 days**, **28 days** or **60 days** at the top; every figure is compared with the same length of time before it (▲ up, ▼ down, — when there was nothing before).
+- **Overview:** views, new followers, likes and gifts earned, your views day by day, and your **Top ClockIts** with their views, how many watched to the end and remixes (**All ›** opens the ClockIts tab).
+- **ClockIts:** each of your ClockIts with its views, % watched to the end, likes, remixes and gifts in the period, and its views ever. Tap one to watch it.
+- **Lives:** your lives from your profile in the period: how many joined, the peak at once, gifts, the result of the last live war round, and the replay with its views.
+- **Followers:** how many follow you now and your new followers day by day. Unfollows aren't counted.
+- **Earnings:** the gifts you earned and your subscriptions, your share after #NotesApp's commission, from everywhere on #NotesApp. **Withdraw gifts** opens Gifts on your #NotesApp profile, the same wallet as the rest of #NotesApp; subscriptions are paid under **Rates & payouts**.
+
+Views, "watched to the end" and likes are from signed-in members, never your own. Watch time, shares and where views came from aren't shown: ClockIt-Na doesn't record them yet.
 
 **Remixes:** every remix links back to the video it came from. The 🔁 number on a video counts its remixes; tap it to see them all (most watched or newest), each labelled with how it was made, and tap one to watch them one after another. **Remix it too** makes yours.
 

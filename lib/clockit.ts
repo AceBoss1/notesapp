@@ -12,6 +12,16 @@ export const CLOCKIT_ICON = "/images/brand/clockit-icon-192.png";
 export const CLOCKIT_TITLE = `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
 export const CLOCKIT_PATH = "/clockit";
 export const CLOCKIT_CREATE_PATH = "/clockit/create";
+// Your ClockIt-Na analytics (Adams, 22 Dec 2026: "clockit profile for profile owner should have analytics button"; lib/clockit-analytics.ts).
+// Only you see it. ?tab= a tab other than Overview, ?days= a period other than 7 days.
+export const CLOCKIT_ANALYTICS_PATH = "/clockit/analytics";
+export function clockitAnalyticsHref(o: { tab?: string; days?: number } = {}): string {
+  const q = new URLSearchParams();
+  if (o.tab && o.tab !== "overview") q.set("tab", o.tab);
+  if (o.days && o.days !== 7) q.set("days", String(o.days));
+  const s = q.toString();
+  return s ? `${CLOCKIT_ANALYTICS_PATH}?${s}` : CLOCKIT_ANALYTICS_PATH;
+}
 
 // The feeds. For you: everyone's public videos, ranked. Following: the people you follow, newest first. Trending: the period's most
 // watched. A creator's: one member's videos, newest first (opened from their profile).
