@@ -4,7 +4,7 @@ import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { ensurePricing } from "@/lib/pricing-server";
 import { headObject, presignGet, presignUpload, privateFilesConfigured } from "@/lib/private-files";
-import { BOOKS_IMPORTS_PER_DAY, booksAccess, can, roleRefusal, type BooksAct } from "@/lib/books";
+import { BOOKS_IMPORTS_PER_DAY, booksAccess, can, largeRefusal, roleRefusal, type BooksAct } from "@/lib/books";
 import { isImportKind, templateCsv } from "@/lib/books-import";
 import { booksCaps } from "@/lib/pricing";
 import { effectiveTier } from "@/lib/effective-tier";
@@ -134,6 +134,8 @@ export async function POST(req: NextRequest) {
       crmTags: "crm", crmNote: "crm", crmNoteDelete: "crm", crmAdd: "crm",
     };
     if (ACT[b.action]) need(c, ACT[b.action]);
+    const large = largeRefusal(b.action, b);
+    if (large) throw new BooksError(400, large);
     switch (b.action) {
       case "sale": { const sale = await recordSale(c, b); await firstValue(db, me.uid, "sale"); return NextResponse.json(sale); } // growth: a business's first value
       case "expense": return NextResponse.json({ entry: await recordExpense(c, b) });

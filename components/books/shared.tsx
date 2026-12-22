@@ -2,12 +2,24 @@
 
 import type { User } from "firebase/auth";
 import type { ReactNode } from "react";
-import { methodLabel, naira, type Entry } from "@/lib/books";
+import { largeAmountOf, methodLabel, naira, type Entry } from "@/lib/books";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_ORG_KOBO } from "@/lib/large-amount";
 
 // Shared pieces of the Business books screens (/profile/books): the API call, money, tiles, badges, the sheet and the icons.
 export type Api = <T = Record<string, unknown>>(path: string, body?: Record<string, unknown>) => Promise<T>;
+// Asks "Is this amount right?" when what's about to be saved is large, and puts the answer in the body (the server looks for it).
+export async function agreeLarge(body: Record<string, unknown>, label: string) {
+  const kobo = largeAmountOf(body.action, body);
+  if (!kobo || body.confirmLarge) return;
+  const agreed = await askLargeAmount([{ label, kobo }], LARGE_ORG_KOBO);
+  if (agreed.length) body.confirmLarge = agreed;
+}
+const bodyLabel = (b: Record<string, unknown>) =>
+  b.action === "invoiceSave" ? (b.kind === "proforma" ? "Proforma total" : "Invoice total") : b.action === "party" ? `What you owe ${String(b.name ?? "")}`.trim() : b.action === "supplierPaid" ? "Paid to your supplier" : "";
 export function makeApi(user: User, owner: string): Api {
   return async (path, body) => {
+    if (body) await agreeLarge(body, bodyLabel(body));
     const url = body ? "/api/books" : `/api/books?${path}${owner ? `&owner=${encodeURIComponent(owner)}` : ""}`;
     const res = await fetch(url, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, ...(body ? { body: JSON.stringify({ ...body, ...(owner ? { owner } : {}) }) } : {}) });
     const j = await res.json().catch(() => ({}));

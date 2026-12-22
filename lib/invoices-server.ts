@@ -159,7 +159,7 @@ async function settlePaid(db: Firestore, id: string, via: PayMethod, payRef: str
   });
   if (!won) return false;
   try {
-    const e = await createEntry(db, who, { kind: "income", category: "client_invoice", amountKobo: won.totalKobo, occurredOn: lagosDate(now), party: won.client || won.project, description: `Invoice ${won.number}: ${won.project}, ${monthLabel(won.month)}` }, now);
+    const e = await createEntry(db, who, { kind: "income", category: "client_invoice", amountKobo: won.totalKobo, occurredOn: lagosDate(now), party: won.client || won.project, description: `Invoice ${won.number}: ${won.project}, ${monthLabel(won.month)}`, confirmLarge: [won.totalKobo] }, now); // the money is in: nothing to ask
     await ref.update({ ledgerEntryId: e.id });
   } catch (err) {
     console.error("[invoices] ledger entry failed", id, err); // the invoice stays paid; finance adds the entry by hand

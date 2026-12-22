@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const b = await req.json().catch(() => ({}));
     switch (b.action) {
       case "add": return NextResponse.json({ due: await addDue(db, c, b.due ?? {}) });
-      case "paid": return NextResponse.json(await markPaid(db, c, b.id, b.amount));
+      case "paid": return NextResponse.json(await markPaid(db, c, b.id, b.amount, undefined, b.confirmLarge));
       case "assign": await assignDue(db, c, b.id, { assigneeUid: b.assigneeUid, payBy: b.payBy }); return NextResponse.json({ ok: true });
       case "cancel": await cancelDue(db, c, b.id); return NextResponse.json({ ok: true });
       default: throw new FinanceError("Unknown action.");

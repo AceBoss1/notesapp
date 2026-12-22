@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.298.1",
+    version: "v0.299.3",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+{ kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+    ],
+  },
+  {
+    version: "v0.299.1",
     bump: "patch",
     date: "2026-12-22",
     changes: [
-      { kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+      { kind: "fixed", text: "Business books and your Team hub's Payroll now save amounts over ₦1 billion. You're asked once, \"Is this amount right?\", with the amount in figures and in words so an extra zero is easy to spot, and it works offline too. Before, Books only said to enter the amount." },
+      { kind: "fixed", text: "Tell Nana in Business books understands billions, like \"1.2 billion\" and \"2bn\"." },
+      { kind: "fixed", text: "For our team: the Money ledger, Expenses due, Payroll and Add to ledger on Grants & subscriptions no longer refuse an amount over ₦100 million. They ask the same question once, then save it." },
     ],
   },
   {
