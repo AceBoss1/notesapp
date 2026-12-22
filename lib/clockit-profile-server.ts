@@ -6,6 +6,8 @@ import { visibilityOf, canViewList, type FollowPage, type ListedPerson } from ".
 import { FollowError, listFollows, visibilityFor, whoIs } from "./follows-server";
 import { replaysFor } from "./media-replays";
 import { receivedGifts } from "./gift-earnings-server";
+import { platformLinks } from "./platform-links-server";
+import type { PlatformLink } from "./platform-links";
 import {
   A_FAN, FRIENDS_SCAN, friendsOf, giftKinds, giftTotal, gifterShown, mostGifted, orderVideos, sumLikes, weekWindows,
   type GiftKind, type GiftedClockit,
@@ -51,6 +53,9 @@ export type ClockitProfile = {
   sounds: SoundTile[];
   gifts: { kinds: GiftKind[]; total: number } | null; // null: kept from this viewer (teen mode)
   analytics?: ClockitAnalytics; // your own profile only
+  // Their other #NotesApp profiles (lib/platform-links.ts): the #NotesApp profile always; their NotesCube channel and NotesDrama profile
+  // once there's something there, and only when this profile is visible to the viewer.
+  platforms: PlatformLink[];
 };
 
 const tileOf = (id: string, p: MediaPostDoc, viewerUid: string | null, deps: Pick<MediaDeps, "publicUrl">): ProfileTile => {
@@ -89,18 +94,23 @@ export async function clockitProfile(db: Firestore, viewer: Person | null, usern
     self, signedIn: rel.signedIn, visible, lists: self || vis.showLists,
     rel: { youFollow: !self && rel.viewerFollows, followsYou: !self && rel.followsViewer },
     counts: { followers, following, likes: 0, clockits: 0 },
-    videos: [], lives: [], remixes: [], sounds: [], gifts: null,
+    videos: [], lives: [], remixes: [], sounds: [], gifts: null, platforms: [],
   };
-  if (!visible) return base;
+  if (!visible) {
+    base.platforms = await platformLinks(db, { uid, username: owner.username, u }, rel, "clockit");
+    return base;
+  }
 
   const viewerUid = viewer?.uid ?? null;
-  const [mine, replays, remixSnap, soundSnap, gifts] = await Promise.all([
+  const [mine, replays, remixSnap, soundSnap, gifts, platforms] = await Promise.all([
     db.collection("mediaPosts").where("ownerUid", "==", uid).get(),
     replaysFor(db, uid).catch(() => []),
     db.collection("mediaPosts").where("remixOf.ownerUid", "==", uid).limit(200).get(),
     db.collection("sounds").where("ownerUid", "==", uid).get(),
     /^[a-z0-9_-]{2,30}$/.test(owner.username) ? receivedGifts(db, viewer, owner.username, now).catch(() => null) : Promise.resolve(null),
+    platformLinks(db, { uid, username: owner.username, u }, rel, "clockit"),
   ]);
+  base.platforms = platforms;
 
   // Their ClockIts: ready videos this viewer may see (yours: all of them, with who each is for).
   const docs = mine.docs.map((d) => ({ id: d.id, p: d.data() as MediaPostDoc }))

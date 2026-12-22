@@ -79,6 +79,9 @@ assert.equal(parseCardLink("https://www.notesapp.name.ng/journals/a/comments", r
 assert.equal(parseCardLink("https://notesapp.name.ng.evil.com/u/emmanuel", roots), null, "look-alike domains don't count");
 // ClockIt-Na, NotesCube and NotesDrama profiles and videos (Adams, 22 Dec 2026), on the main site and on cube. and drama.
 assert.deepEqual(parseCardLink("https://www.naapp.tech/clockit/u/Emmanuel", roots), { kind: "clockitProfile", id: "emmanuel" });
+assert.deepEqual(parseCardLink("https://www.naapp.tech/drama/u/@Emmanuel", roots), { kind: "dramaProfile", id: "emmanuel" });
+assert.deepEqual(parseCardLink("https://drama.naapp.tech/@Emmanuel", roots), { kind: "dramaProfile", id: "emmanuel" });
+assert.deepEqual(parseCardLink("https://drama.naapp.tech/u/emmanuel", roots), { kind: "dramaProfile", id: "emmanuel" });
 assert.deepEqual(parseCardLink("https://naapp.tech/clockit?v=AbC123xyz", roots), { kind: "clockit", id: "AbC123xyz" });
 assert.deepEqual(parseCardLink("https://naapp.tech/clockit?remixes=orig00000001&v=rmx000000002", roots), { kind: "clockit", id: "rmx000000002" });
 assert.deepEqual(parseCardLink("https://naapp.tech/u/ada/media?post=AbC123xyz", roots), { kind: "clockit", id: "AbC123xyz" });

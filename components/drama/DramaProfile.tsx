@@ -25,6 +25,7 @@ import {
 } from "@/lib/drama-profile";
 import { useMine } from "./dramaData";
 import { useDramaHref, useOffDramaHref } from "./links";
+import PlatformLinks from "@/components/profile/PlatformLinks";
 import { DramaFansList, DramaGiftKinds, DramaGiftsList, DramaPeopleList, dcard, dchip } from "./DramaProfileLists";
 
 // A creator's NotesDrama profile (Adams, 22 Dec 2026: "build Drama creator profile page with analytics, the Drama creator profile page
@@ -110,7 +111,6 @@ export default function DramaProfile({ username, view: firstView, tab: firstTab 
     const inner = <><b className="block text-[15px] font-bold">{n === null ? "—" : short(n)}</b><small className="text-[11px] text-white/55">{label}</small></>;
     return v && n !== null && p.lists ? <button type="button" onClick={() => go(v)} className="min-w-[54px] text-center hover:opacity-80">{inner}</button> : <div className="min-w-[54px] text-center" title={n === null ? "Kept private" : undefined}>{inner}</div>;
   };
-  const pill = "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold hover:border-[#d8b45a]/70";
 
   // ── The details: picture, name, counts, actions, bio, links ──
   const details = (
@@ -140,15 +140,8 @@ export default function DramaProfile({ username, view: firstView, tab: firstTab 
         </div>
       )}
       {o.bio && <p className="mx-auto mt-3 max-w-md whitespace-pre-line text-[13px] leading-snug text-white/85 lg:mx-0">{o.bio}</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 lg:justify-start" data-drama-links>
-        <a href={off(`/u/${o.username}`)} className={pill} data-notesapp-profile>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/brand/icon-192.png" alt="" width={16} height={16} className="h-4 w-4 rounded" />#NotesApp profile ›
-        </a>
-        {p.visible && <a href={off(p.links.clockit)} className={pill} data-clockit-link>👌 ClockIt-Na ›</a>}
-        {p.visible && p.links.cube && <a href={off(p.links.cube)} className={pill} data-cube-link>▶ NotesCube channel ›</a>}
-        {subscribe}
-      </div>
+      {/* Their other #NotesApp profiles (components/profile/PlatformLinks.tsx): #NotesApp, ClockIt-Na, NotesCube; to the main site on drama.<domain>. */}
+      <PlatformLinks links={p.platforms} tone="drama" className="mt-3 justify-center lg:justify-start" label={`${o.displayName} on #NotesApp`}>{subscribe}</PlatformLinks>
       {note && <p role="status" className="mt-2 text-xs text-white/70">{note}</p>}
     </div>
   );
