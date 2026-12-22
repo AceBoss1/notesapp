@@ -1,7 +1,8 @@
 "use client";
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
-import { useAuthUser } from "@/components/jobs/useAuthUser";
+import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
+import { dramaProfileHref } from "@/lib/drama-profile";
 import { DRAMA_LANGUAGES } from "@/lib/drama";
 import { PREF_KEYS, SPEEDS, readSetting, readSpeed, settingOn, speedLabel, writeSetting } from "@/lib/drama-home";
 import { useDramaHref } from "./links";
@@ -20,6 +21,12 @@ export default function DramaMe() {
   const [autoplay, setAutoplay] = useState(true);
   const [sound, setSound] = useState(true);
   const [lang, setLang] = useState("");
+  // Your @username, for the link to your NotesDrama profile (the author card's own lookup: /api/drama?author=).
+  const [username, setUsername] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    jobsApi<{ author: { username: string | null } }>(user, `/api/drama?author=${encodeURIComponent(user.uid)}`).then((j) => setUsername(j.author.username ?? "")).catch(() => setUsername(""));
+  }, [user]);
   useEffect(() => {
     setSpeed(readSpeed()); setAutoplay(settingOn(PREF_KEYS.autoplay));
     setSound(readSetting(SOUND_PREF) !== "read"); setLang(readSetting(PREF_KEYS.lang) ?? "");
@@ -30,7 +37,8 @@ export default function DramaMe() {
     { label: "Saved", to: "/drama/library" },
     { label: "Invite friends", to: "/profile/referrals", main: true, note: "Earn when friends you invite join" },
     { label: "My series", to: "/drama/studio" },
-    { label: "Analytics", to: "/drama/studio/analytics" },
+    { label: "Analytics", to: "/drama/analytics" },
+    ...(username ? [{ label: "My NotesDrama profile", to: dramaProfileHref(username), note: "Your series, fans and gifts, as others see them" }] : []),
   ];
   return (
     <div className="mx-auto max-w-xl px-4 pb-28 pt-4" data-drama-me>

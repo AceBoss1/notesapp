@@ -47,7 +47,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "NotesDrama: short drama series for your phone",
     tag: "Live · Drama",
     body: "Live now: short drama series in seasons, with Listen mode reading every line aloud in a voice for each character, sound effects and background music where the story calls for them, and a cover for every episode. Write a series yourself or with as much help from Nana as you want. Part 1 is free; later episodes unlock with a few short ads or NotesApp Credit, and creators earn 60% of paid unlocks and of the ad money. Discover, Top charts, Library and Me sit in a tab bar along the bottom, and you can unlock with ads without an account.",
-    detail: "Stories can be in English, Nigerian Pidgin, Yorùbá, Igbo, Hausa, Kiswahili or French, and Translate with Nana shows any episode's lines in your language. Likes, reactions, comments, Save, Share to Moments and Journals, and Auto unlock are live. Next, in 2027: co-writers on a series (below).",
+    detail: "Stories can be in English, Nigerian Pidgin, Yorùbá, Igbo, Hausa, Kiswahili or French, and Translate with Nana shows any episode's lines in your language. Likes, reactions, comments, Save, Share to Moments and Journals, and Auto unlock are live, and every writer has a NotesDrama profile (their series and seasons, fans leaderboard, gifts, followers, Follow, Message and Gift) with their own analytics over 7, 28 or 60 days. Next, in 2027: co-writers on a series (below).",
     link: { href: "/drama", label: "Open NotesDrama →" },
   },
   {

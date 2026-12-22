@@ -4013,3 +4013,43 @@ and not open profile or original".
 - Remixes posted before this keep both logos; nothing is re-marked.
 - Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
   refused on its own, a sound-only remix keeps the full mark).
+
+## NotesDrama creator profiles and analytics (v0.292.0, 22 Dec 2026)
+
+Adams: "build Drama creator profile page with analytics, the Drama creator profile page should have same functions needed like others
+already created". The others are the ClockIt-Na profile (v0.288.0, approved from `docs/mockups/clockit-profile`), so this is the same
+set of functions in NotesDrama's dark, gold look, with the pieces reused rather than written again.
+
+- **The page** `/drama/u/[username]` (`components/drama/DramaProfile.tsx`; drama.<domain> serves it at `/u/<name>` and `/@<name>`,
+  middleware.ts). Picture, name, @handle, bio; following, followers, series, views (`dramaSeries.views`, the times a series was opened)
+  and reactions (summed from `dramaReactions` pages, capped at 400). Follow (`DarkFollow tone="drama"`), Message, Gift (`GiftButton`
+  sheet, context profile), Subscribe (`SubscribeButton`), #NotesApp profile ›, ClockIt-Na › and NotesCube channel › (once
+  `cubeChannels/{uid}.videos > 0`). ⋯: Share (`ShareMenu`, link and QR), Report (`ReportDialog`), Block (`/api/messages/block`).
+- **Tabs:** Series (published only; later seasons grouped under Season 1 with S1/S2 chips, `groupShows`), Episodes (every episode,
+  newest show and season first, free ones marked; episodes keep no dates of their own), and on your own Drafts and My list.
+- **Lists** (`components/drama/DramaProfileLists.tsx`): the Top fans board's top 20 (`/api/fans/board`) with your place, Top gifters
+  (`/api/gifts/boards`), gifts sent (`/api/drama/profile/gifts`: `receivedGifts` kinds, the latest 15 gifters through `giftSenders`,
+  split out of `clockitGifts`; "A fan" for anonymous; no money or messages), followers / following / friends
+  (`/api/drama/profile/people` → `clockitPeople` → `listFollows`) with search and Follow back. Private lists stay private.
+- **Who sees what** (`lib/drama-profile-server.ts`): no profile for a suspended member or a child profile; `relationOf` +
+  `mediaPageVisible` as on ClockIt-Na (teen mode: mutual followers only; blocks hide it); drafts never leave the server for anyone but
+  their creator. The link preview (`dramaProfilePreview`) is the creator's name, @username, bio and picture, plain for a teen.
+- **Your own:** Edit profile, Share profile, 📊 Analytics, ＋ New series, the 7-day card (opens, plays, new followers, earned from
+  unlocks, each against the week before; `dramaWeek`) with Open › to the analytics, My fans and Gifts.
+- **Analytics** `/drama/analytics` (`components/drama/DramaCreatorAnalytics.tsx`, `lib/drama-analytics-server.ts`,
+  `GET /api/drama/analytics`): owner only (401 signed out, 403 when `u` is someone else or the account is suspended). 7/28/60 days by
+  Lagos day against the same span before. Overview (11 figures and plays a day), Series (per series for the period, linking to the
+  existing `/drama/studio/<id>/analytics` deep page), Episodes (all-time `dramaStats.eps`: plays, viewers, reach, finished, unlocks,
+  reactions, comments), Audience (followers with count(), new followers and new viewers a day, reactions and comments by `createdAt` on
+  the 24 most reacted pages), Earnings (unlock earnings, gifts net after commission from the ledger, paid unlocks, unlock ads).
+  Left out because NotesDrama doesn't record them: watch time, traffic sources, and per-episode figures by day; the page says so.
+  Me's Analytics now opens this page; the studio's overview stays where it was.
+- **Links in:** the author card's picture and name and an "Open NotesDrama profile" button, a commenter's name, and Me → My NotesDrama
+  profile. On drama.<domain>, #NotesApp links (`/u/…`, `/clockit/…`, `/cube/…`, `/profile/…`) go to the main site of the same family
+  (`useOffDramaHref`, `lib/host.ts mainSiteUrl`) because `/u/<name>` there is now the NotesDrama profile.
+- **Costs:** count() for followers and following; up to 100 series, 400 reaction pages, one `dramaStats` read per series (50 for
+  analytics), 96 count() queries at most for reactions and comments, 3000 follows and 3000 ledger rows at most. No new index
+  (`follows (username, followedAt)`, `ledger (publisherUid, createdAt)` and `gifts (toUid, createdAt desc)` exist).
+- Tests: `tests/drama/profile.test.ts` (in `test:drama`) and `tests/drama/profile.emulator.ts` (in `test:drama-server`): drafts hidden,
+  seasons grouped, suspended and child accounts with no profile, teen mutual-only, gifts without money, the preview, owner-only
+  analytics and the period maths.
