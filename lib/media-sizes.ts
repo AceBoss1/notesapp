@@ -32,13 +32,16 @@ export type PictureVariant = { width: number; format?: PictureFormat; quality: n
 // What the worker asks Cloudflare for, or null to send the original as it is.
 //   - only GET, only whole files (a Range request is someone reading part of a file), only pictures;
 //   - the format the browser says it takes (AVIF first, then WebP), else the picture's own;
-//   - the asked width (?w=) rounded up to a listed one, else the largest listed one; "scale-down" never makes a picture bigger.
+//   - only with a usable ?w=, rounded up to a listed width (no ?w=: the original, untouched); "scale-down" never makes a picture bigger.
 export function pictureVariant(req: { method: string; pathname: string; w: string | null; accept: string | null; range: string | null }): PictureVariant | null {
   if (req.method !== "GET" || req.range || !isPicturePath(req.pathname)) return null;
+  // Only when a page asked for a width (sized(), mediaLoader). A plain address (a share picture read by LinkedIn, WhatsApp or X, a
+  // download, an email) is always the file exactly as uploaded, JPEG stays JPEG (owner, 22 Dec 2026).
+  const asked = req.w == null ? null : snapWidth(Number(req.w));
+  if (asked == null) return null;
   const accept = req.accept ?? "";
   const format: PictureFormat | undefined = /image\/avif/i.test(accept) ? "avif" : /image\/webp/i.test(accept) ? "webp" : undefined;
-  const asked = req.w == null ? null : snapWidth(Number(req.w));
-  return { width: asked ?? MEDIA_MAX_WIDTH, ...(format ? { format } : {}), quality: MEDIA_QUALITY, fit: "scale-down", metadata: "none" };
+  return { width: asked, ...(format ? { format } : {}), quality: MEDIA_QUALITY, fit: "scale-down", metadata: "none" };
 }
 
 // The address of a media-bucket picture at about `cssWidth` pixels wide on screen (asks for twice that, for sharp phone screens).

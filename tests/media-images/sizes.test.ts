@@ -5,7 +5,7 @@ import worker from "../../workers/media-images/src/index";
 
 const MEDIA = "https://media.notesapp.name.ng";
 const req = (o: Partial<Parameters<typeof pictureVariant>[0]> = {}) =>
-  pictureVariant({ method: "GET", pathname: "/drama/abc/cover.jpg", w: null, accept: "image/avif,image/webp,*/*", range: null, ...o });
+  pictureVariant({ method: "GET", pathname: "/drama/abc/cover.jpg", w: "640", accept: "image/avif,image/webp,*/*", range: null, ...o });
 
 (async () => {
   // ── Widths ──
@@ -21,9 +21,10 @@ const req = (o: Partial<Parameters<typeof pictureVariant>[0]> = {}) =>
   for (const p of ["/a.gif", "/a.svg", "/a.mp4", "/a.mp3", "/a.pdf", "/a", "/jpg"]) assert.ok(!isPicturePath(p), p);
 
   // ── What the worker asks for ──
-  assert.deepEqual(req(), { width: MEDIA_MAX_WIDTH, format: "avif", quality: 80, fit: "scale-down", metadata: "none" }, "no ?w=: capped, best format");
+  assert.equal(req({ w: null }), null, "no ?w=: the original as uploaded (share pictures stay JPEG for LinkedIn and others)");
+  assert.deepEqual(req({ w: "5000" }), { width: MEDIA_MAX_WIDTH, format: "avif", quality: 80, fit: "scale-down", metadata: "none" }, "capped, best format");
   assert.equal(req({ w: "300" })?.width, 384, "?w= rounds up");
-  assert.equal(req({ w: "junk" })?.width, MEDIA_MAX_WIDTH, "a broken ?w= is ignored");
+  assert.equal(req({ w: "junk" }), null, "a broken ?w=: the original");
   assert.equal(req({ accept: "image/webp,*/*" })?.format, "webp");
   assert.equal(req({ accept: "*/*" })?.format, undefined, "an old browser keeps the picture's own format");
   assert.equal(req({ accept: null })?.format, undefined);

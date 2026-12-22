@@ -61,6 +61,24 @@ components, `mediaImage()` for server components, both in `lib/media-image.ts`; 
 
 Undo: remove the variable and redeploy (or Vercel → Deployments → the previous one → **Instant Rollback**).
 
+## Vercel's build bill (22 Dec 2026)
+
+Vercel → Usage for December (to the 22nd): **US$38.06**, of which **Build CPU Minutes US$28.78** (137 hours), functions US$4.15,
+ISR US$2.96, observability US$1.25, image optimisation US$0.34. GitHub's record shows **219 Vercel builds** this month: 103
+production and 116 previews of fix/feat branches (`vercel.json` only switched off `claude/*` and `push/*`). So the bill is the builds,
+not the site's traffic.
+
+- **Done in code:** `vercel.json` → `ignoreCommand` runs `scripts/vercel-ignore-build.sh`: no preview builds (CI already builds and
+  smoke-tests every pull request; `VERCEL_BUILD_PREVIEWS=1` in Vercel turns them back on), and no production build for a main commit
+  that only changes notes, docs, tests, workers or CI.
+- **Owner, Vercel → Settings → Build and Deployment → Build Machine:** choose **Standard** if it says Enhanced or Turbo (those bill
+  far more CPU minutes for the same build). Also check **On-Demand Concurrent Builds** is off.
+- **Hobby (free) isn't an option for #NotesApp:** Vercel's Hobby plan is for personal, non-commercial projects only, and the site
+  takes payments. The floor on Vercel is Pro (US$20 a month, which includes US$20 of usage). With the builds cut, usage should fall
+  inside that, so the bill should go back to about US$20. Leaving Vercel completely is stage 6.
+- **Next, if needed:** build on GitHub Actions and send Vercel the finished build (`vercel deploy --prebuilt`), so Vercel bills no
+  build minutes at all. Needs a Vercel token in GitHub secrets.
+
 ## Where it stands (21 Dec 2026)
 
 | Stage | Code | Live |
@@ -113,7 +131,9 @@ it, so an outage never locks anyone out. More: `lib/turnstile.ts`, `docs/ENVIRON
 **Scheduled jobs.** `workers/cron/README.md` has the details.
 
 1. GitHub → the repository → Settings → Secrets and variables → Actions → **New repository secret**: `CRON_SECRET`, the same value as
-   `CRON_SECRET` in Vercel.
+   `CRON_SECRET` in Vercel. Vercel doesn't show a Sensitive value again: if nobody has it, make a new one (a password manager, or
+   `openssl rand -hex 32`), put it in Vercel (CRON_SECRET → Edit, then Redeploy) and in GitHub, then pause the cron-job.org jobs
+   straight away (they still send the old one and would be refused).
 2. GitHub → Actions → **Deploy cron** → Run workflow. Within 15 minutes, Cloudflare → Workers & Pages → **notesapp-cron** → Logs shows
    lines like `[cron] reminders: 200 in … ms`.
 3. After a day of good runs: pause the cron-job.org jobs (reminders, agents, the status check: switch **Enabled** off) and remove the
