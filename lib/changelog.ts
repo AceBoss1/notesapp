@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.298.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "Staff cards for organisations now print in your organisation's colours, with its logo and tagline, on the business card PDF and the A4 sheet of 10." },
+      { kind: "changed", text: "On a phone, the filings on your Team hub's Compliance tab are easier to read: the buttons sit under each one." },
+      { kind: "added", text: "For our team: the Team hub now has the tabs organisations have. People & duties, Reviews, Compliance, My payslips and Staff cards join the board, SOPs & policies, Time and Payroll. Your staff card can be printed, ordered as an NFC card, written to an NFC sticker, saved to a phone wallet and shared." },
+      { kind: "added", text: "For our team: staff library files show on the staff pages they're for, starting with the ones you still have to read and confirm." },
+      { kind: "added", text: "For our team: Payroll can take PAYE, pension and the National Housing Fund off a person's pay, and put what's owed on Compliance with its due date. It's off for everyone until finance turns it on, person by person." },
+    ],
+  },
+  {
     version: "v0.297.0",
     bump: "minor",
     date: "2026-12-22",

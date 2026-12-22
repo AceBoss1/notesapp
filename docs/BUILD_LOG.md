@@ -4190,3 +4190,36 @@ now one shared helper and one component, used on every profile surface.
   `tests/platforms/platform-links.emulator.ts` (`npm run test:platforms-server`): only with content, no self-link, audience-only
   ClockIts, a teen's and a blocked profile, suspended and child accounts, and the field on each surface's response.
 - **NotesDrama profile cards** (promised with #525): `lib/chat-cards.ts` reads `/drama/u/<name>` on the main site and `/u/<name>` or `/@<name>` on drama.<domain> as `dramaProfile`. `lib/chat-cards-server.ts` builds the card from `dramaProfilePreview`, so suspended and child accounts get no card, and a teen's card has no bio or picture. Tests: `tests/messages/chat-tools.test.ts` and `forward.emulator.ts`.
+
+## The staff Team hub, up to date with organisations' (v0.298.0, 22 Dec 2026)
+
+Adams: "NotesApp staff needs updated teamhub", then "why would staff card be limited to only digital share card... I thought there were
+printed card options, nice, etc. Also I hope teams library files will be seen at important pages in the staff portal". Built to the sample
+he approved the same day.
+
+- **Where it's kept:** `orgHubProfiles`, `orgHubReviews`, `orgHubCompliance`, `orgCardDesigns` and `staffCards`, as for organisations,
+  under the reserved id `STAFF_ORG` = `notesapp-staff-team` (`lib/staff-hub.ts`). It isn't an account and has no `orgMembers`, so
+  `/api/org/*` refuses it. All five are closed to browsers in `firestore.rules` already: nothing to deploy.
+- **Who does what** (`staffRights`, checked in `lib/staff-hub-server.ts`):
+  - People & duties: everyone on staff sees it; super admins, the Chief of Staff and People & HR change it.
+  - Reviews: the same three write them. The person sees theirs once shared. A manager never sees a draft about themselves, and nobody
+    reviews themselves.
+  - Compliance: super admins, the Chief of Staff, Legal and Finance; anyone else sees and can mark done what they look after. Every item has
+    a person, who gets the bell from the organisations' reminder cron (`complianceReminders`), linked to `/admin/team/compliance`.
+  - Card design: super admins and the Chief of Staff. Each person turns their own card on; it replaces an organisation's staff card (one at
+    a time) and stops showing the moment they lose staff access (`staffBrandFor` reads the account's claims).
+- **Tabs** (`components/admin/StaffHub.tsx`) on the board, the library, Time, Payroll and the new pages. The shared parts of People,
+  Reviews and Compliance moved from `app/(main)/organisation/hub/page.tsx` to `components/hub/HubParts.tsx`; organisations see the same
+  as before, except that a filing's buttons go under it on a phone.
+- **Use your card** (`components/cards/CardTools.tsx`): print, order an NFC card, write a tag, share, people you've met, wallet buttons.
+- **Printed cards** (`lib/card-pdf.ts` `FaceBrand`): a staff card prints in its accent, with its tagline (or "Staff card"), logo and
+  organisation. Before, the PDF ignored them, for organisations too. A see-through logo prints on white.
+- **Library files on staff pages** (`LIBRARY_PLACES`, `pickLibrary`, `components/admin/LibraryPanel.tsx`): up to four files, those to
+  confirm first, only what the person may open. The dashboard and the board show the person's own. A new staff page gets files by adding its
+  address to `LIBRARY_PLACES`. `/admin/team/library?doc=<id>` opens one.
+- **Payroll** (`lib/payroll.ts` `payLine`): `PayStaff.tax` switches PAYE, pension and NHF on for one person; without it their pay is worked
+  out exactly as before. Rates come from `lib/org-payroll.ts`. The whole monthly pay counts as basic pay; an extra is taxed at the rate the
+  year's pay reaches and isn't pensionable; a deduction comes off after tax. "Put remittances on Compliance" adds PAYE, pension and NHF for
+  the month with due dates, and again updates the same items. The remittances themselves aren't written to the money ledger: record each
+  payment there when it's made. My payslips shows a person their own months, once marked paid.
+- Tests: `npm run test:staff-hub`, `npm run test:staff-hub-server`, and the staff card part of `tests/cards/card-pdf.test.ts`.

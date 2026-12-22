@@ -3,12 +3,17 @@
 // staffCards/{memberUid}: { orgUid } when that member's contact card is their staff card for that organisation (one at a time).
 // Both are server-only (firestore.rules). A staff card shows only while the member is still on the team and the organisation is on
 // Business or Enterprise (as team publishing, lib/org.ts canHaveTeam); otherwise their own card shows again, with nothing to undo.
+// #NotesApp's own staff have one too (lib/staff-hub-server.ts, Admin → Team hub → Staff cards), under the reserved id STAFF_ORG: it shows
+// only while the person still has staff access, read from their account's claims.
+import { getAuth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import { CardDesignError, DEFAULT_DESIGN, cleanDesign, isAccent, type CardBrand, type CardDesign, type CardDesignDoc } from "./card-brand";
 import { contactCardFrom, type ContactCard } from "./contact-card";
 import { canHaveTeam } from "./org";
 import { HubError, canManage } from "./org-hub";
 import { hubPeople, mustRole, PROFILES } from "./org-hub-server";
+import { getAdminApp } from "./firebase-admin";
+import { STAFF_ORG, STAFF_ORG_NAME } from "./staff-hub";
 
 export const DESIGNS = "orgCardDesigns", STAFF_CARDS = "staffCards";
 export const STAFF_CARD_PLANS_NOTE = "Staff cards come with Business and Enterprise.";
@@ -34,6 +39,14 @@ function brandOf(orgUid: string, o: Record<string, unknown>, design: CardDesign)
     logo: design.showLogo && typeof o.avatar === "string" ? o.avatar : "", accent: design.accent, tagline: design.tagline,
   };
 }
+
+// #NotesApp's own side of a staff card: the company's name and the #NotesApp mark.
+export const notesAppBrand = (design: CardDesign): CardBrand => ({
+  orgUid: STAFF_ORG, orgName: STAFF_ORG_NAME, orgUsername: "na-notesapp", logo: design.showLogo ? "/images/brand/notesapp-icon.png" : "", accent: design.accent, tagline: design.tagline,
+});
+// Does this account still have staff access? One account read, only for someone whose #NotesApp staff card is on.
+export type IsStaff = (uid: string) => Promise<boolean>;
+const isStaffNow: IsStaff = async (uid) => { const u = await getAuth(getAdminApp()).getUser(uid); return !u.disabled && u.customClaims?.admin === true; };
 
 // The owner or an admin sets the design. Business and Enterprise only.
 export async function saveCardDesign(db: Firestore, orgUid: string, actor: string, input: Parameters<typeof cleanDesign>[0], now = new Date()): Promise<CardDesign> {
@@ -68,10 +81,14 @@ export async function setStaffCard(db: Firestore, orgUid: string, memberUid: str
 }
 
 // The staff card a member has on, if it can still show: still on the team, the organisation still on Business or Enterprise.
-export async function staffBrandFor(db: Firestore, memberUid: string): Promise<{ brand: CardBrand; title: string } | null> {
+export async function staffBrandFor(db: Firestore, memberUid: string, isStaff: IsStaff = isStaffNow): Promise<{ brand: CardBrand; title: string } | null> {
   if (!memberUid || !/^[A-Za-z0-9_-]{1,128}$/.test(memberUid)) return null;
   const row = (await db.doc(`${STAFF_CARDS}/${memberUid}`).get()).data() as StaffCardRow | undefined;
   if (!row?.orgUid) return null;
+  if (row.orgUid === STAFF_ORG) {
+    const [staff, design, prof] = await Promise.all([isStaff(memberUid), cardDesignFor(db, STAFF_ORG), db.doc(`${PROFILES}/${STAFF_ORG}_${memberUid}`).get()]);
+    return staff ? { brand: notesAppBrand(design), title: String(prof.data()?.title ?? "") } : null;
+  }
   const [member, o, design, prof] = await Promise.all([
     db.doc(`orgMembers/${row.orgUid}_${memberUid}`).get(), orgOf(db, row.orgUid), cardDesignFor(db, row.orgUid), db.doc(`${PROFILES}/${row.orgUid}_${memberUid}`).get(),
   ]);

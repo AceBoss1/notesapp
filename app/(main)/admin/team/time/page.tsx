@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
+import { StaffHubHead } from "@/components/admin/StaffHub";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
 import { DEPARTMENTS, DEPT_LABEL, type Dept } from "@/lib/admin-access";
@@ -158,8 +159,8 @@ export default function TimePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <Link href="/admin/team" className="font-ui text-xs font-semibold text-crimson">← Team hub</Link>
-      <h1 className="mt-2 font-display text-4xl text-ink">Time</h1>
+      <StaffHubHead />
+      <h2 className="mt-6 font-display text-2xl text-ink">Time &amp; attendance</h2>
       <p className="mt-2 max-w-3xl text-sm text-slate">
         Track your hours on work items, projects, meetings or other work. The week is {WEEK_MINUTES / 60} hours: 4 a day, Monday to Friday. Hours are what count:
         approved hours are paid at your hourly rate. Your team lead or a super admin approves your timesheet. No screenshots, no keystrokes: only the hours you log.

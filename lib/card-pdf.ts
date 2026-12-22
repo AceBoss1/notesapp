@@ -1,7 +1,7 @@
 // The printable contact card (owner, 21 Dec 2026): a two-sided business card, 85 × 55 mm, and an A4 sheet of 10 for home printing.
 // Front: the photo, the name, the role and where (lib/contact-card.ts), in the card's deep crimson and gold. Back: a QR code to
 // /cc/<username>?s=print, the #NotesApp mark and the short address. Drawn as a vector PDF here (text, shapes and the QR code as
-// rectangles: sharp at any printer's resolution), with the photo as the only picture (a JPEG). The repo has no PDF library, so this
+// rectangles: sharp at any printer's resolution), with the photo (and a staff card's logo) as the only pictures (JPEGs). The repo has no PDF library, so this
 // writes the few PDF objects it needs itself. Pure: the layout maths and the file are tested in tests/cards/card-pdf.test.ts; the photo
 // is fetched and turned into a JPEG by lib/card-pdf-server.ts.
 
@@ -113,7 +113,12 @@ function rounded(x: number, y: number, w: number, h: number, r: number): string 
 }
 const text = (font: "F1" | "F2" | "F3", size: number, x: number, y: number, c: Rgb, s: string) => `BT /${font} ${n(size)} Tf ${fill(c)} ${n(x)} ${n(y)} Td ${pdfString(s)} Tj ET`;
 
-export type CardFace = { name: string; title: string; org: string; username: string; initial: string };
+// A staff card (lib/card-brand.ts) is printed in its organisation's colours, with its tagline (or "Staff card") and its logo.
+export type FaceBrand = { label: string; org: string; deep: string; mid: string; bright: string; trim: string; light: string };
+export type CardFace = { name: string; title: string; org: string; username: string; initial: string; brand?: FaceBrand };
+const palette = (b?: FaceBrand) => (b
+  ? { deep: hex(b.deep), crimson: hex(b.mid), bright: hex(b.bright), gold: hex(b.trim), goldLight: hex(b.light) }
+  : { deep: COLOURS.deep, crimson: COLOURS.crimson, bright: COLOURS.bright, gold: COLOURS.gold, goldLight: COLOURS.goldLight });
 export type Photo = { jpeg: Uint8Array; width: number; height: number };
 export type QrMatrix = { size: number; get: (row: number, col: number) => boolean | number };
 
@@ -123,53 +128,69 @@ export const PHOTO_MM = { x: 5, y: 9, w: 24, h: 29 } as const;
 // about 0.8 mm, well above what phone cameras read from a printed card.
 export const QR_MM = { x: 52, y: 14, size: 27, quiet: 2 } as const;
 
+// The organisation's logo on a staff card: a white square in the front's top right corner, the logo whole inside it.
+export const LOGO_MM = { x: 72.5, y: 43.2, size: 8.5, pad: 0.8 } as const;
+export function containBox(w: number, h: number, size: number): Box {
+  const scale = size / Math.max(w, h);
+  return { w: w * scale, h: h * scale, x: (size - w * scale) / 2, y: (size - h * scale) / 2 };
+}
+
 // How a photo of w × h covers the photo box (scaled up until it fills it, centred; the clip cuts off the rest), in mm from the box.
 export function coverBox(w: number, h: number, box: { w: number; h: number } = PHOTO_MM): Box {
   const scale = Math.max(box.w / w, box.h / h);
   return { w: w * scale, h: h * scale, x: (box.w - w * scale) / 2, y: (box.h - h * scale) / 2 };
 }
 
+type Img = { name: string; width: number; height: number }; // a picture in the file: its XObject name and size
 // The card's front, drawn at (ox, oy) mm on the page. `photo` is the photo's XObject name and size, when there is one.
 // `corner`: 3 mm rounded for a print shop's die-cut card; square (0) on the home sheet, which is cut straight along the crop marks.
-export function frontOps(face: CardFace, ox: number, oy: number, photo: { name: string; width: number; height: number } | null, corner = 3): string {
+export function frontOps(face: CardFace, ox: number, oy: number, photo: Img | null, corner = 3, logo: Img | null = null): string {
   const X = (mm: number) => (ox + mm) * MM, Y = (mm: number) => (oy + mm) * MM, S = (mm: number) => mm * MM;
+  const C = palette(face.brand);
   const ops: string[] = ["q", corner ? rounded(X(0), Y(0), S(CARD_MM.w), S(CARD_MM.h), S(corner)) : `${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(CARD_MM.h))} re`, "W n"];
   // The background: deep crimson to crimson, left to right, in 24 bands.
   const bands = 24;
   for (let i = 0; i < bands; i++) {
     const t = i / (bands - 1);
-    ops.push(`${fill(t < 0.62 ? mix(COLOURS.deep, COLOURS.crimson, t / 0.62) : mix(COLOURS.crimson, COLOURS.bright, (t - 0.62) / 0.38))} ${n(X((CARD_MM.w * i) / bands))} ${n(Y(0))} ${n(S(CARD_MM.w / bands + 0.2))} ${n(S(CARD_MM.h))} re f`);
+    ops.push(`${fill(t < 0.62 ? mix(C.deep, C.crimson, t / 0.62) : mix(C.crimson, C.bright, (t - 0.62) / 0.38))} ${n(X((CARD_MM.w * i) / bands))} ${n(Y(0))} ${n(S(CARD_MM.w / bands + 0.2))} ${n(S(CARD_MM.h))} re f`);
   }
-  ops.push(`${fill(COLOURS.gold)} ${n(X(0))} ${n(Y(CARD_MM.h - 1.2))} ${n(S(CARD_MM.w))} ${n(S(1.2))} re f`); // the gold edge along the top
+  ops.push(`${fill(C.gold)} ${n(X(0))} ${n(Y(CARD_MM.h - 1.2))} ${n(S(CARD_MM.w))} ${n(S(1.2))} re f`); // the gold edge along the top
   // The photo (or their initial), framed in gold.
   const p = PHOTO_MM;
-  ops.push(`${fill(COLOURS.gold)} ${rounded(X(p.x - 0.6), Y(p.y - 0.6), S(p.w + 1.2), S(p.h + 1.2), S(2.4))} f`);
+  ops.push(`${fill(C.gold)} ${rounded(X(p.x - 0.6), Y(p.y - 0.6), S(p.w + 1.2), S(p.h + 1.2), S(2.4))} f`);
   ops.push("q", rounded(X(p.x), Y(p.y), S(p.w), S(p.h), S(2)), "W n");
   if (photo) { const c = coverBox(photo.width, photo.height); ops.push(`${n(S(c.w))} 0 0 ${n(S(c.h))} ${n(X(p.x + c.x))} ${n(Y(p.y + c.y))} cm /${photo.name} Do`); }
-  else ops.push(`${fill(mix(COLOURS.deep, COLOURS.white, 0.12))} ${n(X(p.x))} ${n(Y(p.y))} ${n(S(p.w))} ${n(S(p.h))} re f`, text("F3", 30, X(p.x + p.w / 2 - 4), Y(p.y + p.h / 2 - 4), COLOURS.goldLight, face.initial));
+  else ops.push(`${fill(mix(C.deep, COLOURS.white, 0.12))} ${n(X(p.x))} ${n(Y(p.y))} ${n(S(p.w))} ${n(S(p.h))} re f`, text("F3", 30, X(p.x + p.w / 2 - 4), Y(p.y + p.h / 2 - 4), C.goldLight, face.initial));
   ops.push("Q");
   // The words, right of the photo.
   const tx = p.x + p.w + 5, tw = CARD_MM.w - tx - 5;
   let y = CARD_MM.h - 12;
-  ops.push(text("F1", 5.5, X(tx), Y(y), COLOURS.gold, "CONTACT CARD"));
+  const label = (face.brand?.label ?? "Contact card").toUpperCase();
+  wrap(label, S(logo ? LOGO_MM.x - tx - 2 : tw), 5.5, 2).reverse().forEach((line, i) => ops.push(text("F1", 5.5, X(tx), Y(y + 2.4 * i), C.gold, line)));
+  if (logo) {
+    const l = LOGO_MM, inner = l.size - 2 * l.pad, c = containBox(logo.width, logo.height, inner);
+    ops.push(`${fill(COLOURS.white)} ${rounded(X(l.x), Y(l.y), S(l.size), S(l.size), S(1.4))} f`);
+    ops.push("q", `${n(S(c.w))} 0 0 ${n(S(c.h))} ${n(X(l.x + l.pad + c.x))} ${n(Y(l.y + l.pad + c.y))} cm /${logo.name} Do`, "Q");
+  }
   y -= 6.2;
   const nameSize = fitSize(face.name, S(tw), 15, 10, true);
   for (const line of nameSize ? [face.name] : wrap(face.name, S(tw), 10, 2, true)) { ops.push(text("F2", nameSize ?? 10, X(tx), Y(y), COLOURS.white, line)); y -= nameSize ? 6 : 4.4; }
-  if (face.title) for (const line of wrap(face.title, S(tw), 9, 2)) { y -= 0.4; ops.push(text("F3", 9, X(tx), Y(y), COLOURS.goldLight, line)); y -= 3.8; }
-  if (face.org) for (const line of wrap(face.org, S(tw), 7.5, 2, true)) { y -= 0.4; ops.push(text("F2", 7.5, X(tx), Y(y), mix(COLOURS.white, COLOURS.crimson, 0.15), line)); y -= 3.4; }
-  if (!face.title && !face.org) ops.push(text("F1", 7.5, X(tx), Y(y - 0.4), mix(COLOURS.white, COLOURS.crimson, 0.25), `@${face.username}`));
-  ops.push(text("F2", 6, X(5), Y(4), COLOURS.gold, "#NotesApp"));
+  if (face.title) for (const line of wrap(face.title, S(tw), 9, 2)) { y -= 0.4; ops.push(text("F3", 9, X(tx), Y(y), C.goldLight, line)); y -= 3.8; }
+  if (face.org) for (const line of wrap(face.org, S(tw), 7.5, 2, true)) { y -= 0.4; ops.push(text("F2", 7.5, X(tx), Y(y), mix(COLOURS.white, C.crimson, 0.15), line)); y -= 3.4; }
+  if (!face.title && !face.org) ops.push(text("F1", 7.5, X(tx), Y(y - 0.4), mix(COLOURS.white, C.crimson, 0.25), `@${face.username}`));
+  ops.push(text("F2", 6, X(5), Y(4), C.gold, "#NotesApp"));
   ops.push("Q");
   return ops.join("\n");
 }
 
 // The card's back: paper-coloured, the QR code in deep crimson on white, "Scan or tap for my card", the #NotesApp mark and the
 // short address (naapp.tech/cc/ada).
-export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, corner = 3): string {
+export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, corner = 3, brand?: FaceBrand): string {
   const X = (mm: number) => (ox + mm) * MM, Y = (mm: number) => (oy + mm) * MM, S = (mm: number) => mm * MM;
+  const C = palette(brand);
   const ops: string[] = ["q", corner ? rounded(X(0), Y(0), S(CARD_MM.w), S(CARD_MM.h), S(corner)) : `${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(CARD_MM.h))} re`, "W n"];
   ops.push(`${fill(COLOURS.paper)} ${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(CARD_MM.h))} re f`);
-  ops.push(`${fill(COLOURS.crimson)} ${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(1.2))} re f`);
+  ops.push(`${fill(C.crimson)} ${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(1.2))} re f`);
   const q = QR_MM;
   ops.push(`${fill(COLOURS.white)} ${rounded(X(q.x - q.quiet), Y(q.y - q.quiet), S(q.size + 2 * q.quiet), S(q.size + 2 * q.quiet), S(1.5))} f`);
   const m = q.size / qr.size;
@@ -178,12 +199,15 @@ export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, c
     // Each dark module, a hair over size so neighbours join without white seams.
     if (qr.get(r, c)) cells.push(`${n(X(q.x + c * m))} ${n(Y(q.y + q.size - (r + 1) * m))} ${n(S(m) + 0.05)} ${n(S(m) + 0.05)} re`);
   }
-  ops.push(fill(COLOURS.deep), ...cells, "f");
-  ops.push(text("F2", 13, X(6), Y(36), COLOURS.crimson, "#NotesApp"));
-  ops.push(text("F3", 9, X(6), Y(29.5), COLOURS.deep, "Scan or tap"));
-  ops.push(text("F3", 9, X(6), Y(25.5), COLOURS.deep, "for my contact card"));
+  ops.push(fill(C.deep), ...cells, "f");
+  const left = S(q.x - q.quiet - 8);
+  // The organisation's name on a staff card, the #NotesApp mark on everyone else's.
+  if (brand) wrap(brand.org, left, 10, 3, true).reverse().forEach((line, i) => ops.push(text("F2", 10, X(6), Y(36 + i * 4), C.crimson, line)));
+  else ops.push(text("F2", 13, X(6), Y(36), C.crimson, "#NotesApp"));
+  ops.push(text("F3", 9, X(6), Y(29.5), C.deep, "Scan or tap"));
+  ops.push(text("F3", 9, X(6), Y(25.5), C.deep, "for my contact card"));
   const size = fitSize(address, S(q.x - q.quiet - 9), 7, 4.5) ?? 4.5;
-  ops.push(text("F1", size, X(6), Y(15), COLOURS.crimson, address));
+  ops.push(text("F1", size, X(6), Y(15), C.crimson, address));
   ops.push("Q");
   return ops.join("\n");
 }
@@ -192,29 +216,30 @@ const cropOps = (marks: [number, number, number, number][]) =>
 
 // ── The file ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type PdfPage = { w: number; h: number; ops: string }; // points
-export function pdfBytes(pages: PdfPage[], photo: Photo | null): Uint8Array {
+export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | null = null): Uint8Array {
   const enc = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
   let len = 0;
   const push = (b: Uint8Array) => { chunks.push(b); len += b.length; };
   const str = (s: string) => push(enc.encode(s));
-  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo (or unused), then a page and its content for each page.
-  const nObj = 6 + pages.length * 2;
+  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo and 7 logo (or unused), then a page and its content for each page.
+  const nObj = 7 + pages.length * 2;
   const obj = (id: number, body: () => void) => { offsets[id] = len; str(`${id} 0 obj\n`); body(); str("\nendobj\n"); };
   push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // %PDF-1.4 and a binary marker
-  const pageIds = pages.map((_, i) => 7 + i * 2);
+  const pageIds = pages.map((_, i) => 8 + i * 2);
   obj(1, () => str("<< /Type /Catalog /Pages 2 0 R >>"));
   obj(2, () => str(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`));
   obj(3, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
   obj(4, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"));
   obj(5, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>"));
-  obj(6, () => {
-    if (!photo) { str("<< >>"); return; }
-    str(`<< /Type /XObject /Subtype /Image /Width ${photo.width} /Height ${photo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${photo.jpeg.length} >>\nstream\n`);
-    push(photo.jpeg); str("\nendstream");
-  });
-  const res = `<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${photo ? " /XObject << /Im1 6 0 R >>" : ""} >>`;
+  [photo, logo].forEach((im, i) => obj(6 + i, () => {
+    if (!im) { str("<< >>"); return; }
+    str(`<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n`);
+    push(im.jpeg); str("\nendstream");
+  }));
+  const images = [photo && "/Im1 6 0 R", logo && "/Im2 7 0 R"].filter(Boolean).join(" ");
+  const res = `<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${images ? ` /XObject << ${images} >>` : ""} >>`;
   pages.forEach((p, i) => {
     const id = pageIds[i];
     obj(id, () => str(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(p.w)} ${n(p.h)}] /Resources ${res} /Contents ${id + 1} 0 R >>`));
@@ -233,18 +258,19 @@ export function pdfBytes(pages: PdfPage[], photo: Photo | null): Uint8Array {
 // The two PDFs: "card" is one card, front then back (85 × 55 mm pages, for a print shop); "sheet" is A4, ten fronts then ten backs
 // mirrored for a long-edge flip, with crop marks.
 export type CardLayout = "card" | "sheet";
-export function cardPdf(face: CardFace, qr: QrMatrix, address: string, photo: Photo | null, layout: CardLayout): Uint8Array {
+export function cardPdf(face: CardFace, qr: QrMatrix, address: string, photo: Photo | null, layout: CardLayout, logo: Photo | null = null): Uint8Array {
+  const mark = logo && face.brand ? { name: "Im2", width: logo.width, height: logo.height } : null, b = face.brand;
   const img = photo ? { name: "Im1", width: photo.width, height: photo.height } : null;
   if (layout === "card") {
     const w = CARD_MM.w * MM, h = CARD_MM.h * MM;
-    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img) }, { w, h, ops: backOps(qr, address, 0, 0) }], photo);
+    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img, 3, mark) }, { w, h, ops: backOps(qr, address, 0, 0, 3, b) }], photo, mark && logo);
   }
   const w = A4_MM.w * MM, h = A4_MM.h * MM;
   const fronts = sheetSlots(), backs = backSlots();
   return pdfBytes([
-    { w, h, ops: [...fronts.map((b) => frontOps(face, b.x, b.y, img, 0)), cropOps(cropMarks(fronts))].join("\n") },
-    { w, h, ops: [...backs.map((b) => backOps(qr, address, b.x, b.y, 0)), cropOps(cropMarks(backs))].join("\n") },
-  ], photo);
+    { w, h, ops: [...fronts.map((s) => frontOps(face, s.x, s.y, img, 0, mark)), cropOps(cropMarks(fronts))].join("\n") },
+    { w, h, ops: [...backs.map((s) => backOps(qr, address, s.x, s.y, 0, b)), cropOps(cropMarks(backs))].join("\n") },
+  ], photo, mark && logo);
 }
 
 // A JPEG's width and height, from its frame header (SOF0–SOF15, not DHT/JPG/DAC); null if it isn't a JPEG we can embed.

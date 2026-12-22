@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
+import LibraryPanel from "@/components/admin/LibraryPanel";
+import { StaffHubTabs } from "@/components/admin/StaffHub";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import NanaPanel from "@/components/NanaPanel";
 import DuesPanel from "@/components/DuesPanel";
@@ -351,9 +353,6 @@ export default function AdminTeamPage() {
           <Link href="/admin/team/review" className="btn-ghost !px-4 !py-2 text-xs">Weekly review →</Link>
           <Link href="/admin/team/vision" className="btn-ghost !px-4 !py-2 text-xs">Vision model →</Link>
           <Link href="/admin/team/messages" className="btn-ghost !px-4 !py-2 text-xs">Message hub →</Link>
-          <Link href="/admin/team/library" className="btn-ghost !px-4 !py-2 text-xs">Staff library →</Link>
-          <Link href="/admin/team/time" className="btn-ghost !px-4 !py-2 text-xs">Time →</Link>
-          {hasAnyDept(access, ["finance"]) && <Link href="/admin/team/payroll" className="btn-ghost !px-4 !py-2 text-xs">Payroll →</Link>}
           {hasAnyDept(access, ["finance", "product"]) && <Link href="/admin/team/finance" className="btn-ghost !px-4 !py-2 text-xs">Money ledger →</Link>}
           <label className="flex items-center gap-2">Show
             <select value={whose} onChange={(e) => setWhose(e.target.value)} className="rounded-lg border border-rule bg-card px-2 py-1 text-xs text-ink">
@@ -366,6 +365,8 @@ export default function AdminTeamPage() {
           </label>
         </span>
       </div>
+      <StaffHubTabs />
+      <LibraryPanel here className="mt-6" />
       {newTask && <NewTaskForm people={people} me={data.me} today={today} send={send} onClose={() => setNewTask(false)} />}
       {error && <p className="mt-3 text-sm text-crimson">{error}</p>}
       {allOverdue.length > 0 && (

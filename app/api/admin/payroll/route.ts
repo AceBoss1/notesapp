@@ -4,7 +4,7 @@ import { getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { hasDept } from "@/lib/admin-access";
 import { FinanceError } from "@/lib/finance";
 import type { Caller } from "@/lib/finance-server";
-import { addStaff, adjustRunLine, markLinePaid, payrollView, removeRunLine, revealAccount, startRun, updateStaff } from "@/lib/payroll-server";
+import { addStaff, adjustRunLine, markLinePaid, myPayslips, payrollView, postRemittances, removeRunLine, revealAccount, startRun, updateStaff } from "@/lib/payroll-server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +22,14 @@ const fail = (err: unknown, fallback: string) => {
   return NextResponse.json({ error: f.message }, { status: f.status });
 };
 
-// Finance and super admins: GET → staff, runs, totals.
-// POST { action: "addStaff" | "updateStaff" | "reveal" | "startRun" | "adjust" | "removeLine" | "paid", … }
+// Finance and super admins: GET → staff, runs, totals. Any staff member: GET ?mine=1 → their own payslips, and nothing else.
+// POST { action: "addStaff" | "updateStaff" | "reveal" | "startRun" | "adjust" | "removeLine" | "paid" | "remittances", … }
 export async function GET(req: NextRequest) {
   try {
+    if (req.nextUrl.searchParams.get("mine")) {
+      const me = await verifyAdminAccess(bearer(req));
+      return NextResponse.json({ payslips: await myPayslips(getAdminDb(), me.uid) }, { headers: { "Cache-Control": "no-store" } });
+    }
     return NextResponse.json(await payrollView(getAdminDb(), await caller(req)), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return fail(err, "Couldn't load payroll");
@@ -46,6 +50,7 @@ export async function POST(req: NextRequest) {
       case "startRun": return NextResponse.json({ run: await startRun(db, c, b.period) });
       case "adjust": await adjustRunLine(db, c, String(b.period), String(b.staffId), b.adjust, b.note); return NextResponse.json({ ok: true });
       case "removeLine": await removeRunLine(db, c, String(b.period), String(b.staffId)); return NextResponse.json({ ok: true });
+      case "remittances": return NextResponse.json({ remittances: await postRemittances(db, c, String(b.period)) });
       case "paid": return NextResponse.json(await markLinePaid(db, c, String(b.period), String(b.staffId)));
       default: throw new FinanceError("Unknown action.");
     }
