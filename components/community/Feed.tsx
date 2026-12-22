@@ -12,6 +12,7 @@ import { useMember } from "@/lib/member-client";
 import { capi, field, ago } from "./api";
 import { communityUrl, mainHref } from "./place";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
+import OwnLinkCard from "@/components/OwnLinkCard";
 
 // A channel of a community (General or a Space), laid out like a Facebook group: a "Write something…" box that opens into the composer
 // (words and a photo), then posts newest first (pinned on top), each with the author, the words, the photo edge to edge, the counts, and
@@ -155,6 +156,8 @@ function PostCard({ p, cid, role, me, as, onChange, shareable }: { p: Post; cid:
         )}
       </div>
       {p.text && <p className={`whitespace-pre-line px-4 pt-3 text-ink ${p.text.length < 90 && !p.image ? "text-xl leading-snug" : "text-[15px] leading-relaxed"}`}>{p.text}</p>}
+      {/* A #NotesApp link in the post gets its card: a profile, a ClockIt, a NotesCube video, a series (components/OwnLinkCard.tsx). */}
+      {p.text && <div className="px-4"><OwnLinkCard text={p.text} /></div>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {p.image && <img src={p.image} alt="" className="mt-3 max-h-[34rem] w-full object-cover" loading="lazy" />}
       {(likes > 0 || p.comments > 0) && (
@@ -176,7 +179,7 @@ function PostCard({ p, cid, role, me, as, onChange, shareable }: { p: Post; cid:
               <li key={c.id} className="flex gap-2">
                 <Face src={c.authorAvatar} size={32} />
                 <div className="min-w-0">
-                  <div className="rounded-2xl bg-card px-3 py-2 ring-1 ring-rule"><Link href={mainHref(`/u/${c.authorUsername}`)} className="block font-ui text-xs font-bold text-ink hover:underline">{c.authorName}</Link><p className="whitespace-pre-line text-sm text-ink">{c.text}</p></div>
+                  <div className="rounded-2xl bg-card px-3 py-2 ring-1 ring-rule"><Link href={mainHref(`/u/${c.authorUsername}`)} className="block font-ui text-xs font-bold text-ink hover:underline">{c.authorName}</Link><p className="whitespace-pre-line text-sm text-ink">{c.text}</p><OwnLinkCard text={c.text} /></div>
                   <p className="mt-0.5 px-3 text-[11px] text-slate">{ago(c.createdAt)}{(c.authorUid === me || can(role, "remove_post")) && <> · <button type="button" className="underline" onClick={() => act({ action: "remove_comment", commentId: c.id }, () => { loadComments(); onChange(); })}>Remove</button></>}</p>
                 </div>
               </li>

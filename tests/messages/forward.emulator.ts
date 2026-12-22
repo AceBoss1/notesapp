@@ -85,6 +85,22 @@ const quiet = async () => {};
   assert.equal(await cardFor(db, { kind: "item", id: "it2" }), null);
   assert.equal((await cardFor(db, { kind: "course", id: "excel" }))!.subtitle, "Free course · 3 lessons · Tola");
   assert.equal((await cardFor(db, { kind: "profile", id: "fb" }))!.title, "FB");
+  // ClockIt-Na, NotesCube and NotesDrama links (Adams, 22 Dec 2026): what a guest may see, opening in the right place.
+  const cp = (await cardFor(db, { kind: "clockitProfile", id: "fb" }))!;
+  assert.deepEqual([cp.href, cp.title, cp.cta], ["/clockit/u/fb", "FB", "View profile"]); assert.match(cp.subtitle, /^@fb on ClockIt-Na/);
+  await db.doc("users/fb").set({ displayName: "FB" }, { merge: true });
+  await db.doc("mediaPosts/clip0001").set({ ownerUid: "fb", ownerUsername: "fb", kind: "video", caption: "Payday dance", status: "ready", audience: "everyone" });
+  await db.doc("mediaPosts/clip0002").set({ ownerUid: "fb", ownerUsername: "fb", kind: "video", caption: "Close friends", status: "ready", audience: "followers" });
+  const ck = (await cardFor(db, { kind: "clockit", id: "clip0001" }))!;
+  assert.deepEqual([ck.kind, ck.title, ck.subtitle, ck.cta], ["clockit", "Payday dance", "@fb on ClockIt-Na", "Watch"]);
+  assert.match(ck.href, /^\/clockit\?.*v=clip0001/, "opens on the video in ClockIt-Na");
+  assert.equal(await cardFor(db, { kind: "clockit", id: "clip0002" }), null, "a followers-only ClockIt has no card");
+  await db.doc("dramaSeries/AbCdEfGhIjKlMnOpQrSt").set({ ownerUid: "fb", title: "Lagos Nights", status: "published", ownerName: "FB", episodes: [{ title: "Pilot" }] });
+  const dr = (await cardFor(db, { kind: "drama", id: "AbCdEfGhIjKlMnOpQrSt~1" }))!;
+  assert.deepEqual([dr.href, dr.title, dr.cta], ["/drama/AbCdEfGhIjKlMnOpQrSt?ep=1", "Episode 1: Pilot · Lagos Nights", "Watch"]);
+  await db.doc("dramaSeries/AbCdEfGhIjKlMnOpQrSt").update({ status: "draft" });
+  assert.equal(await cardFor(db, { kind: "drama", id: "AbCdEfGhIjKlMnOpQrSt" }), null, "a draft has no card");
+  assert.equal(await cardFor(db, { kind: "cubeChannel", id: "nochannel" }), null, "no channel, no card");
   await db.doc("users/fb").set({ suspended: true }, { merge: true });
   assert.equal(await cardFor(db, { kind: "profile", id: "fb" }), null);
 

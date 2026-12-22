@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.290.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Links to ClockIt-Na profiles and ClockIts, NotesCube channels and videos, and NotesDrama series and episodes now show a card with a button when you share them on #NotesApp, like profiles and journals already did." },
+      { kind: "added", text: "These cards now show in more places: comments on NotesDrama, NotesCube and pictures, community posts and their comments, and Notes Life chats." },
+    ],
+  },
+  {
     version: "v0.290.0",
     bump: "minor",
     date: "2026-12-22",

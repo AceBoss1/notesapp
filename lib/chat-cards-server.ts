@@ -2,6 +2,9 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { CardRef, ChatCard } from "./chat-cards";
 import { publicLink } from "./book-call-server";
 import { BOOK_PATH, kindWords, minutesWords } from "./book-call";
+import { resolveShareCard } from "./share-targets-server";
+import { getChannel } from "./cube/channels-server";
+import { clockitHref, CLOCKIT_NAME } from "./clockit";
 
 // What a #NotesApp link's card shows, from our own data. Only things anyone can see: published journals (a members-only one says so but
 // shows nothing of its body), items on sale, published courses and profiles that aren't suspended. Anything else gets no card.
@@ -35,8 +38,26 @@ export async function cardFor(db: Firestore, ref: CardRef): Promise<ChatCard | n
     if (!l) return null;
     return { kind: "booking", href: `${BOOK_PATH}/${l.username}`, title: l.title, subtitle: `${minutesWords(l.minutes)} ${kindWords(l.kind).toLowerCase()} with ${l.displayName}`, image: /default-avatar/.test(l.avatar) ? "" : l.avatar, cta: "Book a call" };
   }
+  if (ref.kind === "clockit" || ref.kind === "cube" || ref.kind === "drama") {
+    // The same card as Share to Moments (lib/share-targets-server.ts), so only what a guest may see: a followers-only or private ClockIt,
+    // a private, 18+ or hidden NotesCube video and a draft series have no card.
+    const s = await resolveShareCard(db, { kind: ref.kind === "clockit" ? "media" : ref.kind, id: ref.id });
+    if (!s) return null;
+    const by = s.creatorUsername ? `@${s.creatorUsername}` : s.creatorName ?? "";
+    if (ref.kind === "clockit") return { kind: "clockit", href: clockitHref({ start: ref.id }), title: s.title, subtitle: by ? `${by} on ${CLOCKIT_NAME}` : CLOCKIT_NAME, image: s.image ?? "", cta: "Watch" };
+    if (ref.kind === "cube") return { kind: "cube", href: s.path, title: s.title, subtitle: by ? `${by} on NotesCube` : "NotesCube", image: s.image ?? "", cta: "Watch" };
+    return { kind: "drama", href: s.path, title: s.title, subtitle: [s.label, s.creatorName ?? by].filter(Boolean).join(" · "), image: s.image ?? "", cta: ref.id.includes("~") ? "Watch" : "Watch series" };
+  }
+  if (ref.kind === "cubeChannel") {
+    // As a guest sees the channel (lib/cube/channels-server.ts): a hidden channel or a young creator's has none.
+    const c = (await getChannel(db, null, ref.id, null).catch(() => null))?.channel;
+    if (!c) return null;
+    const count = `${c.videos.toLocaleString("en-GB")} ${c.videos === 1 ? "video" : "videos"}`;
+    return { kind: "cubeChannel", href: `/cube/channel/${c.username}`, title: c.name, subtitle: `@${c.handle} · ${count} on NotesCube`, image: c.avatar ?? "", cta: "View channel" };
+  }
   const uid = (await db.doc(`usernames/${ref.id}`).get()).data()?.uid;
   const u = uid ? (await db.doc(`users/${uid}`).get()).data() : undefined;
   if (!u || u.suspended === true) return null;
+  if (ref.kind === "clockitProfile") return { kind: "clockitProfile", href: `/clockit/u/${ref.id}`, title: String(u.displayName ?? ref.id), subtitle: `@${ref.id} on ${CLOCKIT_NAME}${u.bio ? ` · ${String(u.bio).slice(0, 80)}` : ""}`, image: String(u.avatar ?? ""), cta: "View profile" };
   return { kind: "profile", href: `/u/${ref.id}`, title: String(u.displayName ?? ref.id), subtitle: `@${ref.id}${u.bio ? ` · ${String(u.bio).slice(0, 80)}` : ""}`, image: String(u.avatar ?? ""), cta: "View profile" };
 }
