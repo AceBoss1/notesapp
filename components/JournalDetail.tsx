@@ -1,5 +1,6 @@
 import ProfileAvatar from "@/components/ProfileAvatar";
 import Image from "next/image";
+import { mediaImage } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import PromoPostBox from "@/components/promos/PromoPostBox";
 import { notFound } from "next/navigation";
@@ -103,7 +104,7 @@ export default async function JournalDetail({
             {site ? (
               <Link href={site.base || "/"} className="flex-shrink-0">
                 <Image
-                  src={authorProfile?.avatar || note.author_avatar}
+                  {...mediaImage(authorProfile?.avatar || note.author_avatar, 44)}
                   alt={authorProfile?.displayName || note.author}
                   width={44}
                   height={44}
@@ -134,7 +135,7 @@ export default async function JournalDetail({
         ) : (
           <div className="flex items-center gap-3">
             <Image
-              src={authorProfile?.avatar || note.author_avatar}
+              {...mediaImage(authorProfile?.avatar || note.author_avatar, 44)}
               alt={authorProfile?.displayName || note.author}
               width={44}
               height={44}
@@ -169,7 +170,7 @@ export default async function JournalDetail({
 
       {note.featured_image && (
         <Image
-          src={note.featured_image}
+          {...mediaImage(note.featured_image, 900)}
           alt={note.title}
           width={900}
           height={520}
@@ -293,7 +294,7 @@ export default async function JournalDetail({
               <Link key={n.slug} href={`${notesBase}/${n.slug}`} className="group">
                 {n.featured_image && (
                   <Image
-                    src={n.featured_image}
+                    {...mediaImage(n.featured_image, 400)}
                     alt={n.title}
                     width={400}
                     height={260}

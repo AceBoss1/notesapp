@@ -12,6 +12,7 @@ import OwnLinkCard from "@/components/OwnLinkCard";
 import MentionPicker from "@/components/MentionPicker";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { getUserByUid, UserProfile } from "@/lib/users";
@@ -87,7 +88,7 @@ function CommentRow({
       ) : (
         <span className="flex-shrink-0">
           <Image
-            src={suspended ? "/images/brand/suspended-avatar.png" : comment.authorAvatar}
+            src={suspended ? "/images/brand/suspended-avatar.png" : comment.authorAvatar} loader={mediaLoader}
             alt={comment.authorDisplayName}
             width={isReply ? 32 : 40}
             height={isReply ? 32 : 40}
@@ -320,7 +321,7 @@ export default function Comments({
       {user && profile && !currentUserSuspended ? (
         <form onSubmit={handleSubmit} className="mt-6 flex gap-3">
           <Image
-            src={postAsBrand ? NA_NOTESAPP_PROFILE.avatar : profile.avatar}
+            src={postAsBrand ? NA_NOTESAPP_PROFILE.avatar : profile.avatar} loader={mediaLoader}
             alt={postAsBrand ? NA_NOTESAPP_PROFILE.displayName : profile.displayName}
             width={40}
             height={40}
