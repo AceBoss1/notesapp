@@ -3864,7 +3864,85 @@ reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Ch
 
 
 
-## ClockIt-Na profiles: creators' pages inside ClockIt-Na (v0.287.0, 21 Dec 2026)
+## ClockIt-Na: Duet, Stitch and Swap on every remix (v0.284.0, 21 Dec 2026)
+
+Adams approved the live mockups ("approved all your mocks-build"): screens 11 to 13 are Duet and Stitch in the remix chooser, picking their
+part, and a posted Stitch. Then: "all remix should have possibility of swapping creator position with other position".
+
+- **Duet:** `side` keeps its id (posts already carry it) and is labelled "Duet (side by side)"; a posted one says "Duet with @them".
+- **Stitch:** a new remix kind (`stitch`, server-validated through `isRemixKind`). In the studio a panel picks where their part starts and
+  how long it is (1 to 5 s, `stitchPart` keeps it inside the original) with Preview. Recording starts by playing their part full frame
+  (with its sound, mixed with the mic) and carries straight on into the camera; the record button can't pause in the middle of it. An
+  upload is rendered with their part first. It keeps the plan's limit (their part counts towards it). The posted video says "Stitched
+  from @them". A layout's dropped NotesApp sound rule applies (their sound is in the video).
+- **Swap:** the ⇄ tool on the right for every kind with the original showing, before the first clip. `remixRects(kind, W, H, corner,
+  swap)` swaps the two boxes; in picture in picture theirs then fills the frame and yours is the corner box (drawn on top with the
+  shadow and white edge). A swapped Stitch records yours, then on Next plays their part onto the end; yours stops early enough to fit.
+- Checked in Chromium with a fake camera and Stream's demo video: Stitch 7.2 s (theirs first), swapped Stitch 13.1 s (yours, then their
+  5 s), Duet and picture in picture swapped. Tests: `clockit.test.ts` (`remixRects` swap, `stitchPart`, `remixLimit` stitch).
+
+## ClockIt-Na: photo ClockIts with a sound and transitions (v0.286.0, 21 Dec 2026)
+
+Adams: "creators can post one image patched with sound or multiple image patched with sound and transitions"; mockups 15 and 16 approved
+("approved all your mocks-build").
+
+- **Timing (`lib/photo-reel.ts`):** `reelCuts` (one photo shows 8 s; several show 1.5, 2.5 or 4 s each, shrunk to fit the plan's longest
+  video; up to 10). "To the beat": `findOnsets` finds the song's beats from its hook (energy jumps in 50 ms windows), `beatCuts` moves each
+  cut to the nearest beat within half a photo, keeping a second per photo. `reelFrame` gives the photo showing, its slow zoom (8%) and the
+  next one coming in over the last half second.
+- **Studio:** a third source, **Photos** (not in a remix). Pick, reorder (tap to move earlier), remove, add; the preview loops on the
+  studio canvas with the look and words, and the song plays. **Next** records it in real time from the canvas, with the song decoded
+  (`decodeAudioData`) and played from its hook into the recording, so the video has the song in it. If the song can't be fetched, the
+  video is silent and the song is played beside it like any other post.
+- **Posts:** `reel: { cuts, songIn }` (`cleanReel`; songIn only with a song). The feed and the Media viewer don't play the song again
+  when it's in the video; a photo ClockIt with its song in it can't change song (Edit hides the picker, the server refuses). The feed
+  shows a bar per photo (`slideAt`).
+- Checked in Chromium: three photos with Leave Am, Slide, rendered to a 7.4 s video with sound (rms 0.14). Tests: `photo-reel.test.ts`
+  and `media.emulator.ts`.
+
+## ClockIt-Na: live wars, Fan wars, Tap wars and the Gifting challenge (v0.287.0, 21 Dec 2026)
+
+Adams, on the ClockIt-Na live mockups: "approved all your mocks-build". Built on the rooms, stage invites, gifts and highlights that
+were there; nothing new to join or pay through.
+
+- **The choice:** `GoLiveNow` (components/lives/ProfileLive.tsx) shows `FormatPicker` when opened with `?from=clockit`: Just me, Fan wars,
+  Tap wars, Gifting challenge, and Stream a game / Play a friend live as disabled "Coming soon" rows (`FORMAT_ROWS`). `go_live` takes
+  `format`; `startProfileLive` → `startProfileRoom` → `openRoom` stores `RoomDoc.format` (Fan wars and a challenge refuse gifts off).
+- **The round:** `RoomDoc.battle` (`LiveBattle` in lib/live-wars.ts): `kind` fans | taps | goal, `round`, `status` on | done, `sides`
+  (uid, name, username, `score`, top three `fans` { uid, name, n }), `minutes`, `startedAt`, `endsAt`, `forfeit`, `gifts` (Tap wars:
+  gifts add points), `goal` { giftId?, giftName?, target, promise?, reachedAt? }, `winner` (a side's uid, "" for a draw), `countedAt`.
+  Server-written only. `{ action: "battle", id, op: "start" | "finish" | "clear" }` on /api/community/rooms (`battleStep`): only the host
+  starts or clears, in a profile live; a war needs the guest on stage (`stageOf`; the host picks if several). With the studio on, the
+  layout goes to Auto with no focus (side by side); without it the screens draw `BattleStage`, the two side by side. The host may end a
+  round early; anyone may `finish` once `endsAt` passes (every screen asks when its timer hits 0, the host at once, others after 2–6 s).
+  `endRoom` finishes a round still on, and deletes `communityRooms/{id}/wars` once the live has ended. Start, goal reached and result are
+  chat lines (new room event kind `battle`, weighted like a burst for the highlight's busiest stretch).
+- **Points:** Fan wars ₦1 a point; Tap wars a tap a point and, with gifts on, ₦10 a point (`TAP_GIFT_NAIRA`); a challenge counts the
+  chosen gift's quantity, or naira for a total (`giftPoints`). Top fans are kept as each gift or batch arrives (scores only grow, so
+  `withFan` is exact). Anonymous gifters show as "Someone" under a hashed key.
+- **Gifts reach a side** from `notifyGift` in lib/payments.ts (runs once after a fresh settled payment) → `countBattleGift`: the gift's
+  `liveId` room, its `publisherUid` must be a side and the round on. One transaction reads the room, the payment's marker
+  `wars/r{n}/gifts/{reference}` (so a payment is never counted twice) and the fan's `wars/r{n}/people/{uid}`, then updates `battle`.
+  The receiver is chosen by the viewer: the bar's 🎁 Gift @x buttons open the usual gift sheet for that creator with the live's id.
+- **Taps:** phones batch taps and send `{ action: "taps", id, side, n }` about once a second (`useTaps`). `sendTaps` refuses the two
+  creators and people not in the live, and keeps each viewer to `TAP_RATE` (12) a second with a `TAP_BURST` (24) bucket on their own
+  people doc (`takeTaps`; extras dropped, a batch at most 60). Counted taps go to one of `TAP_SHARDS` (10) counters, never the room doc;
+  `refreshTaps` sums the counters and reads each side's top three (`orderBy("s0"|"s1")`) onto the room at most every 2 s (claimed with
+  `battle.countedAt`; totals never go down), and once more when the round ends. The route also rate-limits `room-taps`.
+- **Highlights:** `makeLiveHighlight` (lib/live-highlights-server.ts): when the room's last round is a finished Fan wars or Tap wars
+  (`warForHighlight`), the host's post takes the result as its caption (`highlightCaptionFor`, "Fan wars with @amaka · @emmanuel won
+  7,980 to 5,020") and `guestHighlight` cuts a second clip of the same window for the other creator (checked like the host: not suspended,
+  teen, child or hidden, has a username), posted as theirs with the same `fullLive`; its id is `cubeVideos.highlightGuestPostId`, and
+  removing the NotesCube video drops both. If the guest's clip fails the host's stands and the guest's isn't retried. With several rounds
+  in one live only the last finished one is named.
+- **Rules:** `communityRooms/{id}/wars/**` server-only in firestore.rules. No composite index (single-field orderBy on a subcollection).
+- **Not done:** the guest's camera being on is shown in the setup sheet (🎥) but not required by the server (an audio-only room can still
+  run a round). Stream a game and Play a friend live are placeholders only. Rounds aren't kept as a history (the room holds the latest).
+- Tests: `tests/live-wars/live-wars.test.ts` (`test:live-wars`: setup, points, fans, winner, tap bucket, lines) and
+  `tests/live-wars/live-wars.emulator.ts` (`test:live-wars-server`: format on the room, start rules, paid gifts → sides, once per
+  payment, anonymous fans, early finish host-only, tap caps and batched totals, taps-and-gifts, challenge reached, end of live), both in CI.
+
+## ClockIt-Na profiles: creators' pages inside ClockIt-Na (v0.288.0, 21 Dec 2026)
 
 Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
 if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
@@ -3899,6 +3977,42 @@ gifts, and messaging, opening your own profile add analytics, if i missed any im
   Gift, and Duet / Stitch / download privacy switches, which don't exist yet.
 - **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)`, then the app.
 - Tests: `tests/clockit/clockit-profile.test.ts` (in `test:clockit`) and `tests/clockit/profile.emulator.ts` (in `test:clockit-server`).
+
+## Main builds again; the changelog, help and handover put back after the 21 Dec merges (v0.288.1, 21 Dec 2026)
+
+Merging #512 to #519 one after another dropped work in the conflict resolutions (the code itself all landed):
+
+- `components/clockit/ClockitFeed.tsx` lost `import { slideAt } from "@/lib/photo-reel"`, so the type check failed on main from #518
+  (Vercel kept the earlier deploy).
+- `lib/changelog.ts` lost the entries for the date and Download, Duet/Stitch/Swap, contact cards, the Book a call card, photo ClockIts
+  and live wars (live wars' text sat under a v0.283.0 heading). Put back from each PR's own branch and renumbered in merge order, as the
+  rule says (#516 and #513 both claimed v0.284.0): #512 v0.283.0, #513 v0.284.0, #516 v0.285.0, #519 v0.285.1, #514 v0.286.0,
+  #517 v0.287.0, #518 v0.288.0.
+- The BUILD_LOG sections for #513, #514 and #517, the photo paragraph in the ClockIt-Na help article and the HANDOVER rows for #514 and
+  #517 are back. The roadmap, home and about now mention photos, Duet and Stitch, live wars and ClockIt-Na profiles.
+
+## Duet fixes: one logo, and a tapped remix opens that remix (v0.288.2, 21 Dec 2026)
+
+Adams sent two screenshots of a Duet: the original's half carried its own centre logo (burnt in by Stream when it was posted) and the
+new video's centre logo was laid over the whole frame as well, so the two piled up. Asked how to fix it, Adams chose **Corner logo only**;
+and "tapping any duet inside the list or tapping notification that someone made a duet from your video should open that particular duet
+and not open profile or original".
+
+- `lib/media-mark.ts`: `CORNER_ONLY_REMIXES` (side, stack, pip, stitch), `cornerOnlyRemix`, `profileSlot`; `markProfileKey` takes
+  `cornerOnly` so the two looks never share a profile. `lib/media-watermark.tsx`: `renderMarks`/`renderVideoMark` leave out the centre
+  logo when asked.
+- `lib/media-mark-server.ts`: `markProfile(..., cornerOnly)` keeps the remix profile in its own slot (`"9x16-corner"`), named
+  `NotesApp @user 9x16-corner` on Stream; retired and deleted with the rest.
+- `lib/media-server.ts`: `startMediaVideo` takes `remixKind` (the studio sends it only for a remix that shows the original) and stores
+  `cornerOnly` on the upload. `createMediaPost` refuses a corner-only upload unless the post is that kind of remix, so the centre logo
+  can't be skipped by calling the API with a remix kind and then posting on its own. The remix notice links to the Remixes feed opening on
+  the new remix (`clockitHref({ remixesOf, start })`).
+- `components/clockit/ClockitFeed.tsx`: the feed read `start` and the feed kind once, when it first opened, so tapping a tile in the remix
+  pile (or a notice) while ClockIt-Na was open kept playing what was on screen. It now follows a change of creator, remix pile or video:
+  it jumps to the video when it's already loaded, or loads the right feed opening on it. The address it writes as you swipe is ignored.
+- Remixes posted before this keep both logos; nothing is re-marked.
+- Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
+  refused on its own, a sound-only remix keeps the full mark).
 
 ## Stream a game on ClockIt-Na (v0.289.0, 21 Dec 2026)
 
@@ -3949,6 +4063,5 @@ replay) are not in this.
   corner, invites by Inbox or link and "Fill with Nana" for 4-seat games (only 2-player chess and draughts can invite, from the stage),
   and Ludo, Whot, Achi, Spades and Ncho (each needs a move format, and the card games hidden hands). A draughts capture that can end on
   the same square by two routes takes the first.
-- **Also:** `components/clockit/ClockitFeed.tsx` imports `slideAt` (lib/photo-reel.ts); `main` hadn't type-checked since #514.
 - Tests: `tests/live-games/live-games.test.ts` (`test:live-games`: setup, the games, replaying, chess mate and promotion, draughts, Nana,
   vote count, captions) and `tests/live-games/live-games.emulator.ts` (`test:live-games-server`), both in CI.
