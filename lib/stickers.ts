@@ -1,5 +1,8 @@
 import { CAMPAIGN_MARKS, ICON_MARKS, SEASONAL, WORDMARK_MARKS } from "./brand-marks";
 import { BRANDS } from "./brands";
+import { LOOKS, SEASONAL_BRANDS, stickerFile } from "./seasonal-looks";
+
+const BRAND_NAMES: Record<string, string> = { notesapp: "#NotesApp", "notes-arcade": "Notes Arcade", notesdrama: "NotesDrama", notescube: "NotesCube", "clockit-na": "ClockIt-Na" };
 
 // Chat stickers: moment packs for big national days (MOMENT_PACKS, shown first), our brands' logos (BRAND_STICKERS) and every icon on the /brand page, each sent as a message
 // of its own. A message stores only the sticker's id; the picture is one of our own static files, so nothing is uploaded and anything not
@@ -9,14 +12,12 @@ export type Sticker = { id: string; label: string; src: string; wide?: boolean }
 // Moment packs: stickers for a big national moment, first in the picker while it's fresh. Our own drawings (public/images/stickers/),
 // each carrying the "na" mark. Add a pack at the top; older packs stay sendable (messages store only the id).
 export const MOMENT_PACKS: { name: string; stickers: Sticker[] }[] = [
-  {
-    // Christmas (Adams, 22 Dec 2026): every platform's icon in a Santa cap (scripts/xmas-caps.mjs), also on each brand's logo page.
-    name: "Christmas",
-    stickers: [
-      ["notesapp", "#NotesApp Christmas"], ["notes-arcade", "Notes Arcade Christmas"], ["notesdrama", "NotesDrama Christmas"],
-      ["notescube", "NotesCube Christmas"], ["clockit-na", "ClockIt-Na Christmas"],
-    ].map(([slug, label]) => ({ id: `xmas-${slug}`, label, src: `/images/seasonal/xmas/${slug}.webp` })),
-  },
+  // The seasonal looks (lib/seasonal-looks.ts): every platform's icon dressed for Christmas, Valentine, Easter and Independence Day with
+  // our launch anniversary, one pack each. The Christmas ids (xmas-<brand>) were the first and stay as they are.
+  ...LOOKS.map((l) => ({
+    name: l.label,
+    stickers: SEASONAL_BRANDS.map((brand) => ({ id: `${l.id}-${brand}`, label: `${BRAND_NAMES[brand]} ${l.label}`, src: stickerFile(l.id, brand) })),
+  })),
   {
     // Nigeria's Flamingos win the U-17 Women's World Cup, beating Japan 2-1 (7 November 2026).
     name: "Flamingos: world champions",

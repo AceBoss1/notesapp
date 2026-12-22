@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { NOTESAPP_EMOJI, NOTESAPP_EMOJI_RE, isNotesAppEmoji } from "@/lib/messages-rules";
 import { AFRICA_DRAWINGS } from "@/lib/africa-drawings";
-import { XMAS_EMOJI } from "@/lib/seasonal-caps";
+import { LOOKS, emojiFor } from "@/lib/seasonal-looks";
 
 // One emoji: ours (:na:, :academy:, :football:) as a small picture the size of the text around it; a pack emoji (:x-talking-drum:, :x-grin:)
 // drawn in one colour, maroon crimson by Day and warm ivory by Night (`.na-emoji` in app/globals.css); any other as itself.
@@ -13,10 +13,14 @@ export function Emoji({ e, className = "" }: { e: string; className?: string }) 
   if (x.flag) return <span role="img" aria-label={x.label} title={x.label} className={`na-emoji-flag ${className}`}>{x.glyph}</span>;
   if (x.glyph) return <span role="img" aria-label={x.label} title={x.label} className={`na-emoji na-emoji-glyph ${className}`}>{x.glyph}</span>;
   const cls = `inline-block h-[1.2em] w-[1.2em] align-[-0.25em] ${className}`;
-  // Our brands wear the Santa cap over Christmas (lib/seasonal-caps.ts): both pictures are sent, and the page shows one.
-  const xmas = x.src ? XMAS_EMOJI[x.src] : undefined;
+  // Our brands dress up for the season (lib/seasonal-looks.ts): every look's picture is in the page, and CSS shows the one that's on.
   /* eslint-disable @next/next/no-img-element */
-  if (xmas) return <><img src={x.src} alt={x.label} title={x.label} draggable={false} className={`xmas-off ${cls}`} /><img src={xmas} alt={x.label} title={x.label} draggable={false} loading="lazy" className={`xmas-on ${cls}`} /></>;
+  if (x.src && emojiFor("xmas", x.src)) return (
+    <>
+      <img src={x.src} alt={x.label} title={x.label} draggable={false} className={`season-base ${cls}`} />
+      {LOOKS.map((l) => <img key={l.id} src={emojiFor(l.id, x.src!)} alt={x.label} title={x.label} draggable={false} loading="lazy" className={`season-${l.id} ${cls}`} />)}
+    </>
+  );
   return <img src={x.src} alt={x.label} title={x.label} draggable={false} className={cls} />;
   /* eslint-enable @next/next/no-img-element */
 }

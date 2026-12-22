@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.294.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "The Christmas caps now come back every year by themselves, from 20 December to 5 January." },
+      { kind: "added", text: "Valentine look, every year from 9 to 19 February: hearts on the logos of #NotesApp, Notes Arcade, NotesDrama, NotesCube and ClockIt-Na, at the top of each platform and on the browser tab." },
+      { kind: "added", text: "Easter look, every year from 5 days before Good Friday to 5 days after Easter Monday (21 March to 3 April in 2027): bunny ears on every platform's logo and tab icon. The dates follow Easter each year." },
+      { kind: "added", text: "Independence Day and #NotesApp's launch anniversary, both on 1 October: a green-white-green party hat on every platform's logo and tab icon, every year from 26 September to 6 October." },
+      { kind: "added", text: "Each look has its own sticker pack in chat, its icons on every brand's logo page and in the logo pack, and a free emoji pack for everyone: Valentine, Easter, and Independence & anniversary, 30 emojis each. The \"Our brands\" emojis dress up for each season too." },
+    ],
+  },
+  {
     version: "v0.293.0",
     bump: "minor",
     date: "2026-12-22",

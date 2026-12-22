@@ -1,5 +1,5 @@
 import { THEME_SCRIPT } from "@/lib/theme";
-import { XMAS_SCRIPT } from "@/lib/seasonal-caps";
+import { SEASON_SCRIPT } from "@/lib/seasonal-looks";
 import ThemeWatcher from "@/components/theme/ThemeWatcher";
 import ErrorReporter from "@/components/ErrorReporter";
 import WebVitals from "@/components/WebVitals";
@@ -71,7 +71,7 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: XMAS_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SEASON_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"

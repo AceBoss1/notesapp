@@ -7,7 +7,7 @@ import { CLOCKIT_CREATE_PATH } from "@/lib/clockit";
 import { clockitProfileHref } from "@/lib/clockit-profile";
 import { MessagesIcon, ProfileIcon } from "@/components/shell/icons";
 import ClockitMark from "./ClockitMark";
-import SantaCap from "@/components/SantaCap";
+import SeasonalHat from "@/components/SeasonalHat";
 
 // ClockIt-Na's own bar along the bottom (Adams, 21 Dec 2026: TikTok's opening screen, "they can have inbox which is shared with whole of
 // notesapp, replace friends with any other important tab... maybe analytics"; then "there has to be a way to get back to either notesapp
@@ -26,10 +26,10 @@ export default function ClockitBar({ onClockit, here, profileHere = false }: { o
     <nav aria-label="ClockIt-Na" className="flex shrink-0 items-stretch border-t border-white/10 bg-black pb-[env(safe-area-inset-bottom)] text-white/70" data-clockit-bar>
       <Link href={NOTESAPP_HOME} aria-label="#NotesApp home" className={`${cell} hover:text-white`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <span className="relative"><img src="/images/brand/icon-192.png" alt="" width={24} height={24} className="h-6 w-6 rounded-[6px]" /><SantaCap /></span>Home
+        <span className="relative"><img src="/images/brand/icon-192.png" alt="" width={24} height={24} className="h-6 w-6 rounded-[6px]" /><SeasonalHat /></span>Home
       </Link>
       <button type="button" onClick={onClockit} aria-current={here ? "page" : undefined} className={`${cell} ${here ? "text-white" : "hover:text-white"}`}>
-        <span className="relative"><ClockitMark className="h-6 w-6" /><SantaCap fit="hand" /></span>ClockIt-Na
+        <span className="relative"><ClockitMark className="h-6 w-6" /><SeasonalHat fit="hand" /></span>ClockIt-Na
       </button>
       <div className="flex flex-1 items-center justify-center">
         <Link href={signedIn ? CLOCKIT_CREATE_PATH : login(CLOCKIT_CREATE_PATH)} aria-label="Make a ClockIt"

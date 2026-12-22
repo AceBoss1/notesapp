@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { jumpTo, type MenuGroup, type MenuPage } from "@/lib/side-menu";
-import SantaCap from "@/components/SantaCap";
+import SeasonalHat from "@/components/SeasonalHat";
 
 // A frame with a grouped side menu, from the Moda redesigns (November 2026): Admin (components/admin/AdminShell.tsx) and My account
 // (components/account/AccountShell.tsx). On a computer a sidebar: a way back, an optional label and "Jump to a page", then the groups
@@ -199,7 +199,7 @@ export default function SideShell({
           <button type="button" aria-label={`Close the ${title} menu`} onClick={() => setDrawer(false)} className="absolute inset-0 bg-ink/40" />
           <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-[22rem] flex-col overflow-y-auto bg-card px-3 pb-8 pt-4 shadow-2xl">
             <div className="mb-4 flex items-center gap-2.5 px-1">
-              <span className="relative shrink-0"><Image src="/images/brand/notesapp-icon.webp" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" /><SantaCap /></span>
+              <span className="relative shrink-0"><Image src="/images/brand/notesapp-icon.webp" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" /><SeasonalHat /></span>
               <span className="flex-1 font-ui text-base font-bold text-ink">{title}</span>
               <button type="button" onClick={() => setDrawer(false)} aria-label={`Close the ${title} menu`} className="flex h-9 w-9 items-center justify-center rounded-full text-ink hover:bg-field">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="h-5 w-5"><path d="M6 6l12 12M18 6 6 18" /></svg>

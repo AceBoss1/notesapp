@@ -2,6 +2,7 @@
 // packs"). /brand lists them, each has its own logo page at /brand/<slug> (app/(main)/brand/[slug]/page.tsx), each is an emoji in the
 // "Our brands" pack (lib/emoji-packs.ts) and its logos are chat stickers (lib/stickers.ts), and scripts/brand-pack.mjs puts their marks in the logo pack. To add a brand: add it here
 // with its files under public/, a 96 px emoji picture in public/images/emoji/brands/, then run the logo pack script.
+import { LOOKS, SEASONAL_BRANDS, stickerFile } from "./seasonal-looks";
 
 export type BrandMark = {
   file: string; // served path under public/
@@ -39,7 +40,6 @@ export const BRANDS: Brand[] = [
       { file: "/images/brand/notesapp-icon.webp", label: "Icon", use: "Favicons, app tiles, avatars, anywhere space is tight.", width: 891, height: 891, pack: "notesapp/notesapp-icon.webp" },
       { file: "/images/brand/notesapp-logo-full.webp", label: "Full wordmark", use: "Headers, decks and anywhere the name needs to be read.", width: 800, height: 533, pack: "notesapp/notesapp-logo-full.webp" },
       { file: "/images/brand/notesapp-icon-alt.webp", label: "Alternate icon", use: "A second cut of the icon for small sizes.", width: 800, height: 800, pack: "notesapp/notesapp-icon-alt.webp" },
-      { file: "/images/seasonal/xmas/notesapp.webp", label: "Christmas icon", use: "Christmas and the new year: the icon in a Santa cap.", width: 512, height: 512, sticker: false, pack: "notesapp/notesapp-christmas.webp" },
     ],
     colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Crimson Bright", hex: "#A6093D" }, { name: "Ink", hex: "#1A1210" }, { name: "Paper", hex: "#FBF6F2" }],
     emoji: { code: ":x-notesapp:", label: "NotesApp", src: "/images/emoji/na.png" },
@@ -53,7 +53,6 @@ export const BRANDS: Brand[] = [
       { file: "/images/brand/notescube-icon-512.png", label: "Icon", use: "App icon, favicon and channel avatar.", width: 512, height: 512, pack: "notescube/notescube-icon-512.png" },
       { file: "/images/brand/notescube-logo.webp", label: "Lockup", use: "Splash screens, banners and decks.", width: 1280, height: 853, dark: true, pack: "notescube/notescube-lockup.webp" },
       { file: "/images/brand/notescube-wordmark.png", label: "Wordmark", use: "The top bar and anywhere the name sits on a line.", width: 882, height: 160, dark: true, sticker: false, pack: "notescube/notescube-wordmark.png" },
-      { file: "/images/seasonal/xmas/notescube.webp", label: "Christmas icon", use: "Christmas and the new year: the icon in a Santa cap.", width: 512, height: 512, sticker: false, pack: "notescube/notescube-christmas.webp" },
     ],
     colours: [{ name: "Black", hex: "#0B0B0B" }, { name: "Maroon", hex: "#7A0328" }, { name: "Maroon Bright", hex: "#9B1035" }, { name: "Gold", hex: "#D4A64A" }],
     emoji: { code: ":x-notescube:", label: "NotesCube", src: "/images/emoji/brands/notescube.png" },
@@ -67,7 +66,6 @@ export const BRANDS: Brand[] = [
       { file: "/drama/icon-512.png", label: "Icon", use: "App icon and favicon.", width: 512, height: 512, pack: "notesdrama/notesdrama-icon-512.png" },
       { file: "/drama/lockup.webp", label: "Lockup", use: "Splash screens, posters and decks.", width: 880, height: 790, dark: true, pack: "notesdrama/notesdrama-lockup.webp" },
       { file: "/drama/wordmark.png", label: "Wordmark", use: "Headers and title cards.", width: 794, height: 113, pack: "notesdrama/notesdrama-wordmark.png" },
-      { file: "/images/seasonal/xmas/notesdrama.webp", label: "Christmas icon", use: "Christmas and the new year: the icon in a Santa cap.", width: 512, height: 512, sticker: false, pack: "notesdrama/notesdrama-christmas.webp" },
     ],
     colours: [{ name: "Night", hex: "#120808" }, { name: "Maroon", hex: "#9B1B1B" }, { name: "Gold", hex: "#D8B45A" }, { name: "Pale gold", hex: "#E8CF8A" }],
     emoji: { code: ":x-notesdrama:", label: "NotesDrama", src: "/images/emoji/brands/notesdrama.png" },
@@ -84,7 +82,6 @@ export const BRANDS: Brand[] = [
       { file: "/images/brand/clockit-lockup-dark.webp", label: "Landscape logo on black", use: "The same on black and dark backgrounds.", width: 1100, height: 402, dark: true, pack: "clockit-na/clockit-na-landscape-on-black.webp" },
       { file: "/images/brand/clockit-logo-stacked.webp", label: "Stacked logo", use: "Square spaces, with the line “clock it. make it. done.”", width: 892, height: 836, pack: "clockit-na/clockit-na-stacked.webp" },
       { file: "/images/brand/clockit-brand-sheet.webp", label: "Brand sheet", use: "The whole system on one page: icon, logos, colours, lettering and clear space.", width: 1027, height: 1280, sticker: false, pack: "clockit-na/clockit-na-brand-sheet.webp" },
-      { file: "/images/seasonal/xmas/clockit-na.webp", label: "Christmas icon", use: "Christmas and the new year: the icon in a Santa cap.", width: 512, height: 512, sticker: false, pack: "clockit-na/clockit-na-christmas.webp" },
     ],
     colours: [{ name: "Black", hex: "#000000" }, { name: "White", hex: "#FFFFFF" }, { name: "Crimson", hex: "#C8102E" }, { name: "Peach (skin tone, accent only)", hex: "#F7C9A8" }],
     emoji: { code: ":x-clockit-na:", label: "ClockIt-Na", src: "/images/emoji/brands/clockit-na.png" },
@@ -103,7 +100,6 @@ export const BRANDS: Brand[] = [
     marks: [
       { file: "/images/brand/arcade-icon-512.png", label: "Icon", use: "App icon, favicon and tournament cards.", width: 512, height: 512, pack: "notes-arcade/notes-arcade-icon-512.png" },
       { file: "/images/brand/arcade-icon-maskable-512.png", label: "App icon (maskable)", use: "Home-screen icons that phones crop to a shape.", width: 512, height: 512, sticker: false, pack: "notes-arcade/notes-arcade-icon-maskable-512.png" },
-      { file: "/images/seasonal/xmas/notes-arcade.webp", label: "Christmas icon", use: "Christmas and the new year: the icon in a Santa cap.", width: 512, height: 512, sticker: false, pack: "notes-arcade/notes-arcade-christmas.webp" },
     ],
     colours: [{ name: "Arcade green", hex: "#2B6A01" }, { name: "Night green", hex: "#17251F" }],
     emoji: { code: ":x-notes-arcade:", label: "Notes Arcade", src: "/images/emoji/brands/notes-arcade.png" },
@@ -173,3 +169,9 @@ export const BRANDS: Brand[] = [
 ];
 
 export const brandBySlug = (slug: string) => BRANDS.find((b) => b.slug === slug);
+
+// Seasonal icons (lib/seasonal-looks.ts): each platform's icon in every look's accessory, on its logo page and in the logo pack.
+for (const b of BRANDS) {
+  if (!(SEASONAL_BRANDS as readonly string[]).includes(b.slug)) continue;
+  for (const l of LOOKS) b.marks.push({ file: stickerFile(l.id, b.slug), label: `${l.label} icon`, use: `${l.name} (${l.when}): the icon dressed for it.`, width: 512, height: 512, sticker: false, pack: `${b.slug}/seasonal/${b.slug}-${l.id}.webp` });
+}
