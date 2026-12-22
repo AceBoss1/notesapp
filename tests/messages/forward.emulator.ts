@@ -100,6 +100,10 @@ const quiet = async () => {};
   assert.deepEqual([dr.href, dr.title, dr.cta], ["/drama/AbCdEfGhIjKlMnOpQrSt?ep=1", "Episode 1: Pilot · Lagos Nights", "Watch"]);
   await db.doc("dramaSeries/AbCdEfGhIjKlMnOpQrSt").update({ status: "draft" });
   assert.equal(await cardFor(db, { kind: "drama", id: "AbCdEfGhIjKlMnOpQrSt" }), null, "a draft has no card");
+  // A NotesDrama writer's profile: the card is the profile's own preview, and opens /drama/u/<name>.
+  const dp = (await cardFor(db, { kind: "dramaProfile", id: "fb" }))!;
+  assert.deepEqual([dp.kind, dp.href, dp.title, dp.cta], ["dramaProfile", "/drama/u/fb", "FB", "View profile"]); assert.match(dp.subtitle, /^@fb on NotesDrama · /);
+  assert.equal(await cardFor(db, { kind: "dramaProfile", id: "nobody-here" }), null, "no such writer, no card");
   assert.equal(await cardFor(db, { kind: "cubeChannel", id: "nochannel" }), null, "no channel, no card");
   await db.doc("users/fb").set({ suspended: true }, { merge: true });
   assert.equal(await cardFor(db, { kind: "profile", id: "fb" }), null);

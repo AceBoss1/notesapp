@@ -6,9 +6,8 @@ import { createPortal } from "react-dom";
 import Avatar from "@/components/Avatar";
 import GiftButton from "@/components/GiftButton";
 import { useMember } from "@/lib/member-client";
-import { useMainSiteUrl } from "@/lib/use-family-url";
 import { compactCount, cubeHref } from "@/lib/cube/format";
-import { giftsLabel, notesAppProfilePath } from "@/lib/cube/gifts";
+import { giftsLabel } from "@/lib/cube/gifts";
 import type { CubeVideoView } from "@/lib/cube/types";
 import type { GiftContext, GiftToKind } from "@/lib/gift-catalogue";
 
@@ -67,18 +66,6 @@ export function CubeGiftButton({ to, context, toKind = "creator", cubeVideoId, c
         document.body,
       )}
     </>
-  );
-}
-
-// The member's #NotesApp profile on the main site, in the visitor's own family (cube.naapp.tech → www.naapp.tech/u/…).
-export function NotesAppProfileLink({ username, className = "cube-btn cube-btn-ghost" }: { username: string; className?: string }) {
-  const href = useMainSiteUrl(notesAppProfilePath(username));
-  return (
-    <a href={href} className={className} data-notesapp-profile={username}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/brand/notesapp-icon.webp" alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" />
-      #NotesApp profile
-    </a>
   );
 }
 

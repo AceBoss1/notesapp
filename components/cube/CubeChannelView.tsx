@@ -12,7 +12,9 @@ import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { CUBE_CHANNEL_TABS, channelTabHref, type CubeChannelTab } from "@/lib/cube/gifts";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
 import { CubeIcon } from "./icons";
-import { CubeGiftButton, NotesAppProfileLink } from "./CubeGift";
+import { CubeGiftButton } from "./CubeGift";
+import PlatformLinks from "@/components/profile/PlatformLinks";
+import type { PlatformLink } from "@/lib/platform-links";
 import CubeFans from "./CubeFans";
 import { CardSkeletonGrid, ChannelBanner, ChannelTick, CubeEmpty, CubeError, VideoCard } from "./ui";
 
@@ -20,9 +22,10 @@ import { CardSkeletonGrid, ChannelBanner, ChannelTick, CubeEmpty, CubeError, Vid
 // #NotesApp account. The banner, picture, name, @handle, subscribers and videos, Subscribe with the bell, then two tabs: Videos (newest or
 // most viewed among those loaded) and About (what they wrote, their links, when they joined). The owner sees "Customise channel" and
 // "Manage videos" (the studio) instead of Subscribe. Gifts and fans (owner, 2 Dec 2026: "profile should have gift and notesapp profile"):
-// a Gift button (the site's gift sheet, to the channel's #NotesApp account, components/cube/CubeGift.tsx), a #NotesApp profile button
-// (the member's main-site page in the visitor's family), and a Fans tab (Top fans and the weekly Top gifters, components/cube/CubeFans.tsx).
-type ChannelResponse = { channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean } };
+// a Gift button (the site's gift sheet, to the channel's #NotesApp account, components/cube/CubeGift.tsx), a row of their other
+// #NotesApp profiles (#NotesApp, ClockIt-Na, NotesDrama; components/profile/PlatformLinks.tsx, on the main site of the visitor's
+// family), and a Fans tab (Top fans and the weekly Top gifters, components/cube/CubeFans.tsx).
+type ChannelResponse = { channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean }; platforms?: PlatformLink[] };
 
 export default function CubeChannelView({ username, tab }: { username: string; tab: CubeChannelTab }) {
   const { user } = useMember();
@@ -117,8 +120,9 @@ export default function CubeChannelView({ username, tab }: { username: string; t
             )}
             <WatchLiveButton username={c.username} />
             {!mine && <CubeGiftButton to={{ uid: c.uid, username: c.username, name: c.name }} context="cube" />}
-            <NotesAppProfileLink username={c.username} />
           </div>
+          {/* Their other #NotesApp profiles: #NotesApp, ClockIt-Na and NotesDrama, on the main site of the visitor's family. */}
+          <PlatformLinks links={data.platforms ?? []} tone="cube" className="mt-3" label={`${c.name} on #NotesApp`} />
           {subErr && <p role="alert" className="mt-2 text-[13px] text-[#e7a3b3]">{subErr}</p>}
         </div>
       </header>
