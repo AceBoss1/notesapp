@@ -3,6 +3,7 @@ import { AD_PACKAGES } from "./ad-packages";
 import { SQUARE_IMAGE } from "./ad-config";
 import { WHAT_IS_INTRO, WHAT_YOU_CAN_DO, WHAT_IS_FREE, WHAT_IS_TIERS } from "./site";
 import { BOOST_PACKAGES, GIFT_MAX_KOBO, GIFT_MIN_KOBO } from "./boost-config";
+import { LARGE_STAFF_KOBO, MAX_RECORD_KOBO } from "./large-amount";
 import { LIMITS, formatNaira } from "./booking-time";
 import { GOLD_KIND_LIVE } from "./badges";
 import { POLICY_TEXT } from "./cancellation";
@@ -2250,7 +2251,9 @@ Open [Team hub](/admin/team) and tap **+ New task** at the top. Give it a **Titl
 For a quick one, type the title in **Quick add** on the work board and tap **Add**; open the item afterwards to fill in the rest. The owner gets a bell and the due-date reminders (see [Using the team hub work board](/help/hub-work-board)).
 `),
     A("hub-money-ledger", "Recording money in the ledger", `
-The [Money ledger](/admin/team/finance) holds expenses, payroll and money in that is not platform revenue (grants, sponsorships, direct transfers), with receipts, next to platform revenue. Finance records entries dated today or up to 3 days back, adds receipts to any entry and can void recent ones with a reason. Product can read everything except payroll lines. Only the owner can enter older dates, edit an entry, void old history and import a CSV. Nothing is ever deleted: a voided entry stays with who voided it and why. Salaries are paid from [Payroll](/admin/team/payroll), which writes its own Payroll entries here.`),
+The [Money ledger](/admin/team/finance) holds expenses, payroll and money in that is not platform revenue (grants, sponsorships, direct transfers), with receipts, next to platform revenue. Finance records entries dated today or up to 3 days back, adds receipts to any entry and can void recent ones with a reason. Product can read everything except payroll lines. Only the owner can enter older dates, edit an entry, void old history and import a CSV. Nothing is ever deleted: a voided entry stays with who voided it and why. Salaries are paid from [Payroll](/admin/team/payroll), which writes its own Payroll entries here.
+
+An amount over ${money(LARGE_STAFF_KOBO)} asks **Is this amount right?** first, in figures and in words. Check the zeros, then tap **Yes, save it**, or **Change the amount** to go back. Expenses due, monthly pay and **Add to ledger** on Grants & subscriptions ask the same way. One entry can hold up to ${money(MAX_RECORD_KOBO)}.`),
     A("hub-expenses-due", "Expenses due: who pays, and by when", `
 **Expenses due** on the team hub and the [Money ledger](/admin/team/finance) lists bills, renewals and free plans turning paid, soonest first. Finance adds an item, and can **Assign** it to a staff member with a **pay-by** date (on or before the due date). The person assigned gets a bell, and reminders (14, 7, 3 and 1 days before, on the day, then once when overdue) count down to the pay-by date and go to finance and to them. Anyone on staff sees the items assigned to them; tick **Assigned to me** to filter. Only finance marks an item paid, which records the expense in the ledger.`),
     A("hub-payroll", "Payroll", `

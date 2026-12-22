@@ -103,6 +103,8 @@ jobs:
       - run: npm run test:scheduled-posts
       - run: npm run test:org-hub
       - run: npm run test:org-payroll
+      # Large amounts are asked about once and saved, never refused (22 Dec 2026)
+      - run: npm run test:money
       - run: npm run test:staff-hub
       - run: npm run test:seat-packs
       - run: npm run test:calendar

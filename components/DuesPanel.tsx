@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
-import { CATEGORIES, naira } from "@/lib/finance";
+import { CATEGORIES, naira, toKobo } from "@/lib/finance";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_STAFF_KOBO } from "@/lib/large-amount";
 import { daysLeft } from "@/lib/grants";
 import type { Due } from "@/lib/dues";
 
@@ -35,9 +37,15 @@ export default function DuesPanel({ user, onPaid }: { user: User; onPaid?: () =>
   }, [user]);
   const load = useCallback(() => call().then(setData).catch((e) => setError(e.message)), [call]);
   useEffect(() => { load(); }, [load]);
-  const run = async (body: Record<string, unknown>, ok: string) => {
+  // `large`: the amount in this change, asked about first when it is large (lib/large-amount.ts).
+  const run = async (body: Record<string, unknown>, ok: string, large?: { label: string; amount: string }) => {
     setBusy(true); setError(""); setNote("");
-    try { await call(body); setNote(ok); await load(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
+    try {
+      if (large) {
+        const confirmLarge = await askLargeAmount([{ label: large.label, kobo: toKobo(large.amount) ?? 0 }], LARGE_STAFF_KOBO);
+        body = body.due ? { ...body, due: { ...(body.due as object), confirmLarge } } : { ...body, confirmLarge };
+      }
+      await call(body); setNote(ok); await load(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   };
 
   if (!data) return error ? <p className="mt-6 text-sm text-crimson">{error}</p> : null;
@@ -63,7 +71,7 @@ export default function DuesPanel({ user, onPaid }: { user: User; onPaid?: () =>
       {error && <p className="mt-2 text-sm text-red-700" role="alert">{error}</p>}
 
       {form && (
-        <form className="mt-4 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: "add", due: form }, "Added. You will be reminded before it is due.")) setForm(null); }}>
+        <form className="mt-4 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: "add", due: form }, "Added. You will be reminded before it is due.", { label: `Expense due · ${form.title}`, amount: form.amount })) setForm(null); }}>
           <label className="text-xs sm:col-span-2">What is due<input className={field} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="For example: Vercel Pro renewal" /></label>
           <label className="text-xs">To whom<input className={field} value={form.party} onChange={(e) => setForm({ ...form, party: e.target.value })} /></label>
           <label className="text-xs">Amount, ₦ <span className="text-slate">(blank if not known)</span><input className={field} inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
@@ -106,7 +114,7 @@ export default function DuesPanel({ user, onPaid }: { user: User; onPaid?: () =>
                   </form>
                 )}
                 {paying === d.id && (
-                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: "paid", id: d.id, amount: payAmount }, "Recorded in the money ledger.")) { setPaying(null); onPaid?.(); } }}>
+                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: "paid", id: d.id, amount: payAmount }, "Recorded in the money ledger.", { label: `Paid · ${d.title}`, amount: payAmount })) { setPaying(null); onPaid?.(); } }}>
                     <label className="text-xs">Amount paid, ₦<input className={field} inputMode="decimal" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
                     <button disabled={busy} className="rounded-full bg-crimson px-4 py-1.5 font-ui text-xs font-semibold text-paper disabled:opacity-50">Record as an expense</button>
                   </form>

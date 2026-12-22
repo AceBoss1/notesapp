@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.299.0",
+    version: "v0.300.0",
     bump: "minor",
-    date: "2026-12-22",
+    date: "2026-12-23",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.299.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "fixed", text: "Business books and your Team hub's Payroll now save amounts over ₦1 billion. You're asked once, \"Is this amount right?\", with the amount in figures and in words so an extra zero is easy to spot, and it works offline too. Before, Books only said to enter the amount." },
+      { kind: "fixed", text: "Tell Nana in Business books understands billions, like \"1.2 billion\" and \"2bn\"." },
+      { kind: "fixed", text: "For our team: the Money ledger, Expenses due, Payroll and Add to ledger on Grants & subscriptions no longer refuse an amount over ₦100 million. They ask the same question once, then save it." },
     ],
   },
   {

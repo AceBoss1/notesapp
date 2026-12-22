@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { User } from "firebase/auth";
 import { applyResults, badgeText, batchFailed, discard, due, enqueue, prune, resultText, retry, stuckCount, waitingCount, type OutboxAction, type OutboxItem, type SyncResult } from "@/lib/books-outbox";
 import { naira } from "@/lib/books";
-import { Icon } from "./shared";
+import { Icon, agreeLarge } from "./shared";
 
 // The phone's side of offline entry (docs/BUSINESS-BOOKS.md, step 8; the rules are lib/books-outbox.ts, the server lib/books-sync-server.ts).
 // IndexedDB "notesapp-books": the outbox (one record per entry, by clientId), and a few snapshots so Books opens with no connection (the
@@ -115,6 +115,7 @@ export function OutboxProvider({ user, owner, onSynced, children }: { user: User
 
 // Save an entry: straight to the server when there's a connection; into the outbox when there isn't (or the request couldn't get out).
 export async function saveOrQueue<T>(o: Ctx | null, send: () => Promise<T>, action: OutboxAction, body: Record<string, unknown>, label: string, totalKobo: number): Promise<{ queued: true; item: OutboxItem } | { queued: false; result: T }> {
+  await agreeLarge(body, label); // before anything is kept: offline, there is no server to ask later
   if (o && typeof navigator !== "undefined" && navigator.onLine === false) return { queued: true, item: await o.queue(action, body, label, totalKobo) };
   try { return { queued: false, result: await send() }; }
   catch (e) {

@@ -7,6 +7,7 @@
 //   - Product (and finance) read everything except payroll, which only finance and super admins see.
 //   - The owner alone enters older (backdated) entries, edits or voids history, and imports past records in bulk.
 //   - Nothing is ever deleted: a voided entry stays in the list with who voided it and why.
+import { LARGE_STAFF_KOBO, largeProblem } from "./large-amount";
 import { addDays } from "./team";
 
 export type EntryKind = "income" | "expense" | "payroll";
@@ -43,7 +44,6 @@ export const categoryLabel = (kind: EntryKind, key: string) => CATEGORIES[kind].
 
 // Entries dated within this many days of today are ordinary; older ones are backdated and need the owner.
 export const BACKDATE_DAYS = 3;
-export const MAX_AMOUNT_KOBO = 100_000_000_00; // ₦100 million per entry: a typo guard, not a business limit
 export const MAX_RECEIPTS = 5;
 export const MAX_IMPORT_ROWS = 500;
 export const RECEIPT_MAX_BYTES = 15 * 1024 * 1024;
@@ -72,7 +72,8 @@ export type FinanceEntry = {
   voidReason?: string;
 };
 
-export type FinanceInput = { inKind?: unknown; kind?: unknown; category?: unknown; amount?: unknown; amountKobo?: unknown; occurredOn?: unknown; party?: unknown; description?: unknown; period?: unknown };
+// confirmLarge: the large amounts (kobo) the person agreed to on "Is this amount right?" (lib/large-amount.ts).
+export type FinanceInput = { confirmLarge?: unknown; inKind?: unknown; kind?: unknown; category?: unknown; amount?: unknown; amountKobo?: unknown; occurredOn?: unknown; party?: unknown; description?: unknown; period?: unknown };
 export type CleanInput = { inKind?: boolean; kind: EntryKind; category: string; amountKobo: number; occurredOn: string; party: string; description: string; period?: string };
 
 export class FinanceError extends Error {
@@ -110,7 +111,8 @@ export function cleanEntry(input: FinanceInput, today: string): CleanInput {
   if (!CATEGORIES[kind].some((c) => c.key === category)) throw new FinanceError("Choose a category from the list.");
   const amountKobo = input.amountKobo !== undefined ? Number(input.amountKobo) : toKobo(input.amount);
   if (!amountKobo || !Number.isInteger(amountKobo) || amountKobo <= 0) throw new FinanceError("Enter the amount in naira, for example 12500 or 12,500.50.");
-  if (amountKobo > MAX_AMOUNT_KOBO) throw new FinanceError("That amount looks too large. Check for an extra zero.");
+  const large = largeProblem(amountKobo, LARGE_STAFF_KOBO, input.confirmLarge);
+  if (large) throw new FinanceError(large);
   if (!isDate(input.occurredOn)) throw new FinanceError("Enter the date the money moved.");
   if (input.occurredOn > today) throw new FinanceError("The date can't be in the future.");
   const party = String(input.party ?? "").trim().slice(0, 120);
