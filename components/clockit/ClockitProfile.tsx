@@ -32,11 +32,12 @@ import {
 import ClockitBar from "./ClockitBar";
 import { CLOCKIT_GO_LIVE_PATH } from "./ClockitLive";
 import { DarkFollow, FansList, GiftKindsRow, GiftsList, PeopleList, card, chip, useFanBoard } from "./ClockitProfileLists";
+import PlatformLinks from "@/components/profile/PlatformLinks";
 
 // 👌 A ClockIt-Na profile (Adams, 21 Dec 2026; mockups in docs/mockups/clockit-profile, lib/clockit-profile.ts). Dark, like the feed. Opened
 // from the picture or name on any ClockIt and from Profile on ClockIt-Na's bar:
 // - anyone's: their picture (LIVE when they're live, which opens the live), name, @username and bio; following, followers, likes on their
-//   ClockIts and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile › to their full profile and Subscribe when they
+//   ClockIts and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile ›, NotesCube channel › and NotesDrama › (when they have them) and Subscribe when they
 //   take subscribers; their top three fans with the leaderboard one tap away; tabs Videos, Pinned, Lives, Remixes and Sounds; ⋯ with Share,
 //   Report and Block.
 // - your own: Edit profile, Share profile (link and QR code), 📊 Analytics (your full analytics, /clockit/analytics) and Go live; your 7
@@ -165,13 +166,8 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
         </div>
       )}
       {o.bio && <p className="mx-auto mt-3 max-w-md whitespace-pre-line text-[13px] leading-snug text-white/85 lg:mx-0">{o.bio}</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-        <Link href={`/u/${o.username}`} className="inline-flex items-center gap-1.5 rounded-full border border-[#3a2c31] bg-[#1d1719] px-3 py-1.5 font-ui text-xs font-bold hover:border-[#e8859f]" data-notesapp-profile>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/brand/icon-192.png" alt="" width={16} height={16} className="h-4 w-4 rounded" />#NotesApp profile ›
-        </Link>
-        {subscribe}
-      </div>
+      {/* Their other #NotesApp profiles (components/profile/PlatformLinks.tsx): #NotesApp, NotesCube and NotesDrama. */}
+      <PlatformLinks links={p.platforms ?? []} tone="clockit" className="mt-3 justify-center lg:justify-start" label={`${o.displayName} on #NotesApp`}>{subscribe}</PlatformLinks>
       {isLive && <p className="mt-2 font-ui text-xs"><Link href={clockitLiveHref(live!.id)} className="font-bold text-[#ff6a88] underline">{live!.canJoin ? `Live now · ${live!.watching.toLocaleString("en-GB")} watching` : `Live now (for ${live!.audience})`}</Link></p>}
       {note && <p role="status" className="mt-2 text-xs text-white/70">{note}</p>}
     </div>

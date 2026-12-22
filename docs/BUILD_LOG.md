@@ -4155,3 +4155,38 @@ set of functions in NotesDrama's dark, gold look, with the pieces reused rather 
 - Tests: `tests/drama/profile.test.ts` (in `test:drama`) and `tests/drama/profile.emulator.ts` (in `test:drama-server`): drafts hidden,
   seasons grouped, suspended and child accounts with no profile, teen mutual-only, gifts without money, the preview, owner-only
   analytics and the period maths.
+
+## Other platform profiles on every profile (v0.292.1, 22 Dec 2026)
+
+Adams: "I LIKE HOW YOU ADDED OTHER PLATFORM PROFILES in notes drama profile, can you do same to other profiles including original
+notesapp profile and chat profile". The NotesDrama profile's row of pills (#NotesApp profile ›, ClockIt-Na ›, NotesCube channel ›) is
+now one shared helper and one component, used on every profile surface.
+
+- **The rules** (`lib/platform-links.ts`, pure, and `lib/platform-links-server.ts`, the reads):
+  - #NotesApp profile (`/u/<username>`): always, except on the #NotesApp profile itself.
+  - ClockIt-Na (`/clockit/u/<username>`): once they have a ready ClockIt (a video or a photo ClockIt, `kind == "video"`, as the
+    ClockIt-Na profile counts them) that this viewer may see by its audience (`mediaVisible`). One query, `limit(10)`.
+  - NotesCube (`cubeChannelHref`): once `cubeChannels/{uid}.videos > 0`. One doc read.
+  - NotesDrama (`/drama/u/<username>`): once a `dramaSeries` with `ownerUid` and `status == "published"`. One query, `limit(1)`.
+  - Never a link to the surface the row is on; the reads for that surface are skipped. The three reads run in parallel.
+  - Suspended members and child profiles: nothing. A profile hidden from this viewer (`mediaPageVisible` false: a teen's, or anyone who
+    hears only from people they follow, for someone who isn't a mutual follower; a block either way): the #NotesApp link only, and so
+    nothing on the #NotesApp profile itself.
+- **Where:**
+  - `/u/[username]` (`components/ProfilePageClient.tsx`): the page reads Firestore in the browser, so it makes one call,
+    `GET /api/profile/platforms?u=<username>` (signed-in viewer from the bearer token, rate-limited, no-store), and shows the row in
+    `ProfileHeader`'s children, under the facts and above Dashboard/Follow. Not for the official channels or a suspended member.
+  - Messages, a chat's Contact info (`components/messages/ContactInfo.tsx`): an "Also on #NotesApp" section under About, from
+    `contactInfo().platforms` in the existing `/api/messages/[id]/info` call (no extra round trip). #NotesApp itself is the
+    View profile row already there.
+  - ClockIt-Na profile: `clockitProfile().platforms`, read alongside its other reads; the row replaces the lone #NotesApp profile ›.
+  - NotesCube channel: `getChannel().platforms` with the first page only, under the action row; it replaces the #NotesApp profile button
+    (`NotesAppProfileLink` removed).
+  - NotesDrama profile: `dramaProfile().platforms` replaces `links: { clockit, cube }` (its own channel read went into the helper).
+- **Hosts:** on drama.<domain> and cube.<domain> each link goes to the main site of the visitor's own family (`offSiteHref`, through
+  `lib/host.ts mainSiteUrl`); elsewhere a site path. No domain is written in.
+- **Index:** none new. The ClockIt-Na and NotesDrama queries are equality-only, which Firestore serves from single-field indexes.
+- Tests: `tests/platforms/platform-links.test.ts` (`npm run test:platforms`, run for both roots) and
+  `tests/platforms/platform-links.emulator.ts` (`npm run test:platforms-server`): only with content, no self-link, audience-only
+  ClockIts, a teen's and a blocked profile, suspended and child accounts, and the field on each surface's response.
+- **NotesDrama profile cards** (promised with #525): `lib/chat-cards.ts` reads `/drama/u/<name>` on the main site and `/u/<name>` or `/@<name>` on drama.<domain> as `dramaProfile`. `lib/chat-cards-server.ts` builds the card from `dramaProfilePreview`, so suspended and child accounts get no card, and a teen's card has no bio or picture. Tests: `tests/messages/chat-tools.test.ts` and `forward.emulator.ts`.

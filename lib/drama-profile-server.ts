@@ -5,8 +5,9 @@ import { hearsOnlyFromFollowed } from "./young";
 import { visibilityOf } from "./social-graph";
 import { receivedGifts } from "./gift-earnings-server";
 import { giftSenders, type GiftSender } from "./clockit-profile-server";
-import { clockitProfileHref, giftKinds, giftTotal, type GiftKind } from "./clockit-profile";
-import { cubeChannelHref } from "./cube/rules";
+import { giftKinds, giftTotal, type GiftKind } from "./clockit-profile";
+import { platformLinks } from "./platform-links-server";
+import type { PlatformLink } from "./platform-links";
 import { DramaError, readSeries } from "./drama-server";
 import { totalOf, cleanCounts } from "./drama-reactions";
 import type { DramaSeries } from "./drama";
@@ -44,7 +45,9 @@ export type DramaProfile = {
   episodes: EpisodeRow[];
   drafts: DramaShow[]; // your own profile only
   gifts: { kinds: GiftKind[]; total: number } | null; // null: kept from this viewer (teen mode)
-  links: { clockit: string; cube: string | null };
+  // Their other #NotesApp profiles (lib/platform-links.ts): the #NotesApp profile always; ClockIt-Na and the NotesCube channel once there's
+  // something there, and only when this profile is visible to the viewer.
+  platforms: PlatformLink[];
   week?: DramaWeek; // your own profile only
 };
 
@@ -93,13 +96,16 @@ export async function dramaProfile(db: Firestore, viewer: Person | null, usernam
     rel: { youFollow: !self && rel.viewerFollows, followsYou: !self && rel.followsViewer },
     counts: { followers, following, series: 0, episodes: 0, views: null, reactions: null },
     shows: [], episodes: [], drafts: [], gifts: null,
-    links: { clockit: clockitProfileHref(owner.username), cube: null },
+    platforms: [],
   };
-  if (!visible) return base;
+  if (!visible) {
+    base.platforms = await platformLinks(db, { uid, username: owner.username, u }, rel, "drama");
+    return base;
+  }
 
-  const [seriesSnap, channel, gifts, reactions] = await Promise.all([
+  const [seriesSnap, platforms, gifts, reactions] = await Promise.all([
     db.collection("dramaSeries").where("ownerUid", "==", uid).limit(SERIES_READ).get(),
-    db.doc(`cubeChannels/${uid}`).get(),
+    platformLinks(db, { uid, username: owner.username, u }, rel, "drama"),
     /^[a-z0-9_-]{2,30}$/.test(owner.username) ? receivedGifts(db, viewer, owner.username, now).catch(() => null) : Promise.resolve(null),
     db.collection("dramaReactions").where("ownerUid", "==", uid).limit(REACTION_PAGES).get(),
   ]);
@@ -115,9 +121,7 @@ export async function dramaProfile(db: Firestore, viewer: Person | null, usernam
   base.counts.views = published.reduce((n, s) => n + (Number(s.views) || 0), 0);
   base.counts.reactions = reactions.docs.reduce((n, d) => (ids.has(String(d.data().seriesId ?? "")) ? n + totalOf(cleanCounts(d.data().counts)) : n), 0);
 
-  // Their NotesCube channel, once it has a video (a teen's only reaches here for someone they follow back, as the channel itself rules).
-  const c = channel.data();
-  if (c && Number(c.videos) > 0) base.links.cube = cubeChannelHref(owner.username);
+  base.platforms = platforms;
 
   if (gifts) {
     const kinds = giftKinds([...gifts.rows, ...gifts.archived.rows]);

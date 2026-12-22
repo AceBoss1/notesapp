@@ -1,6 +1,6 @@
 // A #NotesApp link in a message (a journal, a store item, a course or a profile) shows as a card with what it is, a picture and a button,
 // instead of the ordinary web preview. Pure: which links count, read from the address alone (tests/messages/chat-tools.test.ts).
-export type CardKind = "journal" | "item" | "course" | "profile" | "replay" | "booking" | "clockitProfile" | "clockit" | "cubeChannel" | "cube" | "drama";
+export type CardKind = "journal" | "item" | "course" | "profile" | "replay" | "booking" | "clockitProfile" | "clockit" | "cubeChannel" | "cube" | "drama" | "dramaProfile";
 export type CardRef = { kind: CardKind; id: string };
 export type ChatCard = { kind: CardKind; href: string; title: string; subtitle: string; image: string; cta: string; badge?: string };
 
@@ -19,6 +19,7 @@ const PATHS: [RegExp, CardKind][] = [
   [/^\/cube\/channel\/@?([a-z0-9][a-z0-9._-]{0,40})\/?$/i, "cubeChannel"],
   [/^\/cube\/watch\/([A-Za-z0-9_-]{6,128})\/?$/, "cube"],
   [/^\/drama\/([A-Za-z0-9]{20})\/?$/, "drama"],
+  [/^\/drama\/u\/@?([a-z0-9][a-z0-9._-]{0,40})\/?$/i, "dramaProfile"], // a NotesDrama writer's profile (#527)
 ];
 // NotesCube and NotesDrama standing alone at cube.<domain> and drama.<domain> (middleware.ts) use short paths.
 const CUBE_SHORT: [RegExp, CardKind][] = [
@@ -26,9 +27,12 @@ const CUBE_SHORT: [RegExp, CardKind][] = [
   [/^\/channel\/@?([a-z0-9][a-z0-9._-]{0,40})\/?$/i, "cubeChannel"],
   [/^\/watch\/([A-Za-z0-9_-]{6,128})\/?$/, "cube"],
 ];
-const DRAMA_SHORT: [RegExp, CardKind][] = [[/^\/([A-Za-z0-9]{20})\/?$/, "drama"]];
+const DRAMA_SHORT: [RegExp, CardKind][] = [
+  [/^\/([A-Za-z0-9]{20})\/?$/, "drama"],
+  [/^\/(?:u\/@?|@)([a-z0-9][a-z0-9._-]{0,40})\/?$/i, "dramaProfile"],
+];
 const VIDEO_ID = /^[A-Za-z0-9_-]{6,128}$/;
-const LOWER: CardKind[] = ["journal", "course", "profile", "booking", "clockitProfile", "cubeChannel"]; // usernames and slugs, matched without case
+const LOWER: CardKind[] = ["journal", "course", "profile", "booking", "clockitProfile", "cubeChannel", "dramaProfile"]; // usernames and slugs, matched without case
 const RESERVED = new Set(["teach", "new", "notesapp"]); // pages, not things
 
 // `roots`: our own domains (lib/host.ts KNOWN_ROOTS); www., app. and the bare domain all count.

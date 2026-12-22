@@ -19,6 +19,7 @@ import GroupAvatar from "./GroupAvatar";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import MomentAvatar from "@/components/moments/MomentAvatar";
 import HandleLine from "./HandleLine";
+import PlatformLinks from "@/components/profile/PlatformLinks";
 import { CodeEntry, LockSheet, NewCode } from "./ChatLockPad";
 import { PhoneIcon, VideoIcon } from "./icons";
 
@@ -46,6 +47,7 @@ export default function ContactInfo(p: {
   const [lockStep, setLockStep] = useState<null | "new" | "code-to-lock" | "code-to-unlock">(null);
   const [sharing, setSharing] = useState(false);
   const locked = lock.locked(p.cid);
+  const others = (info?.platforms ?? []).filter((l) => l.key !== "notesapp");
 
   useEffect(() => {
     let live = true;
@@ -103,6 +105,14 @@ export default function ContactInfo(p: {
           </section>
 
           {bio && <section className="mt-2 bg-card px-5 py-4"><p className="font-ui text-xs font-semibold text-slate">About</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink">{bio}</p></section>}
+
+          {/* Their profiles on #NotesApp (lib/platform-links.ts): ClockIt-Na, NotesCube and NotesDrama when they have them; #NotesApp is View profile below. */}
+          {!p.official && !!others.length && (
+            <section className="mt-2 bg-card px-5 py-4" data-contact-platforms>
+              <p className="font-ui text-xs font-semibold text-slate">Also on #NotesApp</p>
+              <PlatformLinks links={others} tone="chat" className="mt-2" label={`${person.name} on #NotesApp`} />
+            </section>
+          )}
 
           <section className="mt-2 divide-y divide-rule bg-card">
             <Row icon="▦" label="Media, links and docs" hint={p.mediaHere ? `${p.mediaHere} in recent messages` : undefined} onClick={p.onLibrary} chevron />
