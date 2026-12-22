@@ -163,7 +163,7 @@ const db = getFirestore();
   await assert.rejects(C.decideWin(db, "mod1", "live1", "cancel", "", end), /why/);
   await C.decideWin(db, "mod1", "live1", "cancel", "bought viewers", end);
   assert.equal((await db.doc("challengePrizes/live1_f_v2").get()).data()!.status, "cancelled");
-  assert.equal((await db.doc("challengeMonths/" + w.month).get()).data()!.taken, 0);
+  assert.equal((await db.doc("challengeMonths/" + w.month).get()).data()!.taken, 1, "live1's place is freed; live3 keeps its own");
 
   // Closed again: lives aren't counted.
   await C.saveChallengeSettings(db, "admin1", { open: false }, end);
