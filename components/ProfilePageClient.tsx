@@ -7,6 +7,7 @@ import { headline } from "@/lib/profile-work";
 import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { recordView } from "@/lib/track";
@@ -507,7 +508,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
                     <div key={c.id} className="flex gap-3 py-4 first:pt-0">
                       <Link href={`/u/${c.authorUsername}`} className="flex-shrink-0">
                         <Image
-                          src={c.authorAvatar}
+                          src={c.authorAvatar} loader={mediaLoader}
                           alt={c.authorDisplayName}
                           width={36}
                           height={36}

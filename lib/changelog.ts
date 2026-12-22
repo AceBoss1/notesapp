@@ -18,6 +18,7 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Every profile now links to the person's other profiles on #NotesApp, as NotesDrama profiles already did. Their #NotesApp profile shows ClockIt-Na, NotesCube channel and NotesDrama under the bio, each with its own icon." },
       { kind: "added", text: "ClockIt-Na profiles now link to the person's NotesCube channel and NotesDrama profile, next to #NotesApp profile ›. NotesCube channels link to their #NotesApp profile, ClockIt-Na and NotesDrama." },
       { kind: "added", text: "In Messages, a chat's contact info has a new Also on #NotesApp section, with the person's ClockIt-Na profile, NotesCube channel and NotesDrama profile." },
+      { kind: "added", text: "A link to someone's NotesDrama profile now shows its own card in chats, comments and posts, with their picture, name and a View profile button." },
       { kind: "changed", text: "A link only shows once there's something there: a ClockIt you're allowed to see, a NotesCube video or a published NotesDrama series. A profile never links to itself." },
       { kind: "changed", text: "Each profile's privacy still applies. Suspended accounts and child profiles show no links. A teen's profile shows them only to people they follow back, and nobody sees them across a block. On the NotesCube and NotesDrama sites, the links open the main #NotesApp site." },
     ],
@@ -34,6 +35,50 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "NotesDrama analytics: 📊 Analytics opens your own analytics, over 7, 28 or 60 days against the same time before. Overview, Series, Episodes, Audience (new followers, new viewers, reactions and comments) and Earnings (from unlocks, and gifts after commission). Only you can see them, and figures NotesDrama doesn't record, like watch time, are left out and said so." },
       { kind: "changed", text: "The roadmap, the home page and About mention NotesDrama writer profiles and analytics." },
       { kind: "added", text: "A shared NotesDrama profile link shows the creator's own name, picture and bio in the preview. On the NotesDrama site, profiles are at /u/username and /@username." },
+    ],
+  },
+  {
+    version: "v0.291.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "ClockIt-Na analytics: 📊 Analytics on your own ClockIt-Na profile (and Open › on its 7-day card) opens your full analytics. Pick the last 7, 28 or 60 days, each compared with the same length of time before. Only you can see it." },
+      { kind: "added", text: "Overview shows your views, new followers, likes and gifts earned with ▲/▼ against the period before, your views day by day and your top ClockIts with their views, how many watched to the end and remixes." },
+      { kind: "added", text: "ClockIts lists each of your ClockIts with its views, % watched to the end, likes, remixes and gifts. Lives shows your recent lives with who joined, the peak, gifts, the result of a live war and the replay's views. Followers shows your follower count and new followers day by day." },
+      { kind: "added", text: "Earnings shows the gifts you earned and your subscriptions (your share after #NotesApp's commission), with Withdraw, which opens Gifts on your #NotesApp profile." },
+      { kind: "changed", text: "Watch time, shares and where views came from aren't shown yet, because ClockIt-Na doesn't record them; the page says so instead of guessing." },
+    ],
+  },
+  {
+    version: "v0.290.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+      { kind: "changed", text: "For our team: Vercel no longer builds previews of every branch, or the live site for commits that only change notes, docs, tests or workers (builds were most of the Vercel bill)." },
+      { kind: "fixed", text: "Pictures shared to LinkedIn, WhatsApp and other apps always arrive as the original JPEG or PNG; only pictures shown on our own pages are made smaller." },
+    ],
+  },
+  {
+    version: "v0.290.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Links to ClockIt-Na profiles and ClockIts, NotesCube channels and videos, and NotesDrama series and episodes now show a card with a button when you share them on #NotesApp, like profiles and journals already did." },
+      { kind: "added", text: "These cards now show in more places: comments on NotesDrama, NotesCube and pictures, community posts and their comments, and Notes Life chats." },
+    ],
+  },
+  {
+    version: "v0.290.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Stream a game: going live from ClockIt-Na can now be you playing an Arcade game. Pick the game, who you play and what sits in the corner (your camera, your avatar or nothing). Your voice is the commentary, and viewers chat and send gifts as on any live." },
+      { kind: "added", text: "Chess and Draughts stream as the board itself, so everyone watching sees every move sharply on any phone, with your camera as a small tile. Play Nana, the Arcade's computer player, or a person." },
+      { kind: "added", text: "Let viewers vote: on each of your moves your viewers tap the move they'd play. You see the top votes with a timer and can play the winner, or go your own way." },
+      { kind: "added", text: "Invite a player: ask someone on your stage to play you live. Every move is checked, both your cameras shrink to small tiles so the board gets the room, and everyone else watches." },
+      { kind: "added", text: "Naija Run and Puff-Puff Rush stream as your screen, with you in the corner. Ludo, Whot, Achi, Ace of Spades and Ncho are coming soon." },
+      { kind: "added", text: "A recorded game stream's highlight on ClockIt-Na says what you played and how it went, like \"Streamed chess · won in 32 moves\"." },
     ],
   },
   {

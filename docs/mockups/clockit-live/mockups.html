@@ -1,0 +1,236 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EFE6E0;color:#1A1210;font:13px/1.4 Inter,system-ui,sans-serif;padding:28px 24px;width:1720px}
+h1{font:600 30px Newsreader,serif;text-align:center}
+.lede{max-width:1000px;margin:8px auto 0;text-align:center;color:#5C534E;font-size:14px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:30px 26px;justify-content:center;margin-top:26px}
+.item{width:300px}
+.capn{font-size:12.5px;line-height:1.45;color:#5C534E;margin-top:10px}.capn b{color:#1A1210}.capn>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.ph{width:300px;height:650px;border-radius:34px;border:8px solid #111;position:relative;overflow:hidden;background:#000;color:#fff;box-shadow:0 18px 40px -18px rgba(60,0,20,.5)}
+.vid{position:absolute;inset:0;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0,transparent 22%,transparent 50%,rgba(0,0,0,.75) 88%)}
+.top{position:absolute;left:0;right:0;top:12px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 13px Inter;padding:0 12px}
+.top span{opacity:.6}.top .on{opacity:1;position:relative}.top .on:after{content:"";position:absolute;left:20%;right:20%;bottom:-6px;height:3px;border-radius:2px;background:#fff}
+.top .live{position:absolute;left:12px;opacity:1;font-size:11px;display:flex;align-items:center;gap:4px}
+.top .live i{width:7px;height:7px;border-radius:50%;background:#e5122f;display:inline-block}
+.top .srch{position:absolute;right:12px;opacity:1;font-size:16px}
+.rail{position:absolute;right:8px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:12px;font:600 10px Inter;text-align:center}
+.rail .av{width:40px;height:40px;border-radius:50%;border:2px solid #fff;background-size:cover;position:relative;margin-bottom:6px}
+.rail .av b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:#A6093D;font-size:12px;line-height:15px}
+.rail .ic{font-size:22px;line-height:1;display:block}
+.rail .rmx{background:rgba(166,9,61,.9);border-radius:12px;padding:5px 6px}
+.meta{position:absolute;left:10px;right:58px;bottom:66px;font-size:11.5px;line-height:1.38}
+.meta .u{font-weight:700;font-size:13px}.meta .t{font-weight:800;font-size:13.5px;margin-top:3px}
+.meta .d{color:#eee;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta .more{font-weight:700;color:#fff}
+.meta .snd{margin-top:5px;font-size:11px;opacity:.9}
+.meta .rm{margin-top:5px;font-size:10.5px;background:rgba(255,255,255,.15);display:inline-block;padding:2px 7px;border-radius:9px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000;display:flex;justify-content:space-around;align-items:center;font:600 9.5px Inter;color:#bbb;border-top:1px solid #222}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:2px}.tabs .on{color:#fff}
+.tabs .plus{width:42px;height:28px;border-radius:9px;background:linear-gradient(90deg,#e5122f,#A6093D);display:grid;place-items:center;font-size:20px;color:#fff;font-weight:700}
+.tabs img{width:22px;height:22px}
+.hide{position:absolute;right:8px;top:44px;font:700 10px Inter;background:rgba(0,0,0,.45);border-radius:14px;padding:5px 8px;display:flex;gap:4px;align-items:center}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151012;border-radius:18px 18px 0 0;padding:14px 14px 18px;color:#f4ecee}
+.sheet h3{font:700 14px Inter;margin-bottom:10px}
+.field{background:#221a1d;border:1px solid #3a2c31;border-radius:12px;padding:9px 10px;font-size:12px;margin-bottom:8px}
+.field small{display:block;color:#9c8d92;font-size:10px;margin-bottom:3px}
+.btn{display:inline-block;background:#A6093D;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 16px}
+.btn2{display:inline-block;border:1px solid #4a3a40;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 14px}
+.opt{display:flex;gap:9px;align-items:center;border:1px solid #3a2c31;border-radius:12px;padding:8px;margin-bottom:7px;font-size:11.5px}
+.opt.on{border-color:#e8859f;background:#2a0f19}
+.opt .pic{width:44px;height:56px;border-radius:6px;background:#2b2226;flex-shrink:0;position:relative;overflow:hidden}
+.opt .pic i{position:absolute;background:#7a1022}.opt .pic u{position:absolute;background:#555}
+.opt b{display:block;font-size:12.5px}
+.opt span{color:#9c8d92;font-size:10.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.grid3 div{aspect-ratio:9/16;border-radius:6px;background-size:cover;background-position:center;position:relative}
+.grid3 div span{position:absolute;left:4px;bottom:3px;font:700 9px Inter}
+.grid3 div em{position:absolute;right:3px;top:3px;font:700 8px Inter;font-style:normal;background:rgba(0,0,0,.55);padding:1px 4px;border-radius:4px}
+.scroll{max-height:220px;overflow:hidden;position:relative}
+.bar{position:absolute;right:-6px;top:10px;width:3px;height:70px;border-radius:2px;background:rgba(255,255,255,.5)}
+</style><style>
+.livebar{position:absolute;left:10px;right:10px;top:12px;display:flex;align-items:center;gap:7px;font:700 11px Inter}
+.livebar .me{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.45);border-radius:20px;padding:3px 9px 3px 3px}
+.livebar .me i{width:26px;height:26px;border-radius:50%;background-size:cover;display:block}
+.pill{background:#e5122f;border-radius:5px;padding:2px 6px;font:800 10px Inter}
+.view{background:rgba(0,0,0,.45);border-radius:10px;padding:2px 7px;font:600 10px Inter}
+.x{margin-left:auto;font-size:16px}
+.board{position:absolute;left:0;right:0;top:120px;height:290px;background:#1c2b24 center/contain no-repeat}
+.pip{position:absolute;width:86px;height:130px;border-radius:14px;border:2px solid #fff;background-size:cover;background-position:center;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.pip small{position:absolute;left:5px;bottom:4px;font:700 9px Inter;background:rgba(0,0,0,.5);padding:1px 5px;border-radius:6px}
+.mic{position:absolute;display:flex;align-items:center;gap:5px;font:700 10px Inter;background:rgba(0,0,0,.55);border-radius:12px;padding:3px 8px}
+.wave{display:inline-flex;gap:2px;align-items:center}.wave b{width:2px;background:#5bd68a;border-radius:1px;display:block}
+.cmts{position:absolute;left:10px;right:70px;bottom:64px;font-size:11px;line-height:1.35}
+.cmts p{margin-top:4px;text-shadow:0 1px 2px rgba(0,0,0,.8)}.cmts b{color:#ffd0dc}
+.cmts .g{display:inline-block;background:linear-gradient(90deg,#A6093D,#e5122f);padding:3px 8px;border-radius:12px;text-shadow:none}
+.livein{position:absolute;left:10px;right:10px;bottom:12px;display:flex;gap:8px;align-items:center}
+.livein .say{flex:1;background:rgba(255,255,255,.14);border-radius:18px;padding:8px 12px;font-size:11px;color:#ccc}
+.livein .gift{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#e5122f,#A6093D);display:grid;place-items:center;font-size:17px}
+.halves{position:absolute;left:0;right:0;top:92px;height:300px;display:flex;gap:2px}
+.halves div{flex:1;background-size:cover;background-position:center;position:relative}
+.halves span{position:absolute;left:6px;bottom:6px;font:700 10px Inter;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:8px}
+.war{position:absolute;left:10px;right:10px;top:50px}
+.war .bars{display:flex;height:18px;border-radius:9px;overflow:hidden;font:800 10px Inter}
+.war .bars i{display:flex;align-items:center;padding:0 7px;font-style:normal}
+.timer{position:absolute;left:50%;top:400px;transform:translateX(-50%);background:#000;border:2px solid #f1c24a;color:#f1c24a;border-radius:14px;padding:3px 10px;font:800 12px Inter;white-space:nowrap}
+.tops{position:absolute;left:0;right:0;top:420px;display:flex;justify-content:space-between;padding:12px 10px 0;font:600 10px Inter}
+.tops div{display:flex;gap:3px;align-items:center}.tops i{width:20px;height:20px;border-radius:50%;background-size:cover;display:block;border:1.5px solid #fff}
+.goal{position:absolute;left:10px;right:10px;top:52px;background:rgba(0,0,0,.6);border-radius:14px;padding:8px 10px;font:600 11px Inter}
+.goal .track{height:9px;border-radius:5px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}.goal .track i{display:block;height:100%;background:linear-gradient(90deg,#f1c24a,#e5122f)}
+.poll{position:absolute;left:12px;right:12px;top:330px;background:rgba(20,10,14,.92);border-radius:14px;padding:10px;font-size:11px}
+.poll .o{display:flex;justify-content:space-between;border-radius:9px;padding:6px 9px;margin-top:6px;background:#2a1f23;position:relative;overflow:hidden}
+.poll .o i{position:absolute;left:0;top:0;bottom:0;background:rgba(229,18,47,.35)}
+.poll .o span{position:relative}
+.studio{position:absolute;inset:0;background:#000}
+.tl{position:absolute;left:12px;right:12px;bottom:120px;height:46px;border-radius:8px;display:flex;overflow:hidden;border:1px solid #333}
+.tl div{flex:1;background-size:cover;background-position:center;opacity:.45}
+.sel{position:absolute;top:-3px;bottom:-3px;border:3px solid #f1c24a;border-radius:8px}
+.chip{display:inline-block;background:rgba(0,0,0,.55);border-radius:14px;padding:4px 10px;font:700 11px Inter}
+.recbtn{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:62px;height:62px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center}
+.recbtn i{width:44px;height:44px;border-radius:50%;background:#e5122f;display:block}
+h2{font:600 20px Newsreader,serif;margin:34px 0 0;text-align:center}
+</style></head><body>
+<h1>ClockIt-Na live games, fan wars, gifting challenges, Duet and Stitch</h1>
+<p class="lede">Mockups for Adams, 21 Dec 2026, from "2-people games like fan wars, gifting challenge, some of our arcade that can be streamed and multi-played… streaming a single player arcade on solo mode while adding audio commentary and allowing avatar or player live video in picture-in-picture… also remix should try including duets". Nothing is built yet. Numbers on screen are examples.</p>
+<h2>Going live with a game</h2><div class="grid"><div class="item"><div class="ph"><div class="vid" style="background-image:url(b.jpg);filter:brightness(.45)"></div>
+<div class="sheet" style="top:150px">
+<h3>Go live on ClockIt-Na</h3>
+<div class="opt"><div class="pic" style="background:url(b.jpg) center/cover"></div><div><b>Just me</b><span>Camera and mic, as today</span></div></div>
+<div class="opt on"><div class="pic" style="background:url(ludo-board.png) center/cover"></div><div><b>Stream a game</b><span>Play any Arcade game; your camera or avatar in a corner, your voice on top</span></div></div>
+<div class="opt"><div class="pic"><i style="left:0;top:0;bottom:0;width:50%;background:#7a1022"></i><u style="right:0;top:0;bottom:0;width:48%;background:#c08a1a"></u></div><div><b>Fan wars</b><span>Invite another creator: side by side, gifts or taps decide</span></div></div>
+<div class="opt"><div class="pic" style="display:grid;place-items:center;font-size:20px">🎯</div><div><b>Gifting challenge</b><span>Set a gift goal and a time; everyone sees the bar fill</span></div></div>
+<div class="opt"><div class="pic" style="background:url(whot-table.png) center/cover"></div><div><b>Play a friend, live</b><span>Whot, Ludo, Draughts, Chess… two players, everyone watching</span></div></div>
+<div style="text-align:center;margin-top:6px"><span class="btn">Next</span></div></div></div><p class="capn"><b>1 · Go live: what are you streaming?</b>The Go live button opens these choices. <b>Just me</b> is today's live. The other four are new and are explained below.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#101a15"></div><div class="livebar"><div class="me"><i style="background-image:url(a.jpg)"></i>@emmanuel</div><span class="pill">LIVE</span><span class="view">👁 1.2k</span><span class="x">✕</span></div>
+<div class="board" style="background-image:url(ludo-board.png);top:96px;height:300px"></div>
+<div class="pip" style="background-image:url(a.jpg);left:10px;top:96px"><small>You</small></div>
+<div class="mic" style="right:10px;top:100px">🎙 <span class="wave"><b style="height:4px"></b><b style="height:9px"></b><b style="height:6px"></b><b style="height:12px"></b><b style="height:7px"></b><b style="height:10px"></b><b style="height:5px"></b></span></div>
+<div class="cmts" style="bottom:60px"><p><b>tunde</b> roll am! 6 dey come 🙏</p><p><b>chi</b> why you no kill that blue seed 😂</p><p><span class="g">🌰 ada sent 5 Kola Nuts</span></p></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>2 · Stream a game (solo)</b>The game fills the screen. Your camera sits in a corner, which you can drag anywhere or switch to your avatar, and your mic carries the commentary. Viewers chat and send gifts as on any live. The live saves as a replay and can make highlights, like other lives.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#101a15"></div>
+<div class="board" style="background-image:url(whot-table.png);top:60px;height:220px"></div>
+<div class="sheet" style="top:300px"><h3>Stream Whot</h3>
+<div class="field"><small>In the corner</small>📷 My camera &nbsp; · &nbsp; 🙂 My avatar &nbsp; · &nbsp; Nothing</div>
+<div class="field"><small>Commentary</small>🎙 Mic on · game sounds quieter while I talk</div>
+<div class="field"><small>Viewers can</small>✅ Vote on my next move &nbsp; ✅ Send gifts</div>
+<div class="field"><small>Opponent</small>Nana (computer) &nbsp;·&nbsp; a friend (sends an invite)</div>
+<div style="text-align:center"><span class="btn">Go live</span></div></div></div><p class="capn"><b>3 · Setting up a game stream</b>Choose what goes in the corner (camera, avatar or nothing) and whether your voice ducks the game sounds. Choose whether viewers may vote on your moves, and who you play: Nana or a friend.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#16241e"></div><div class="livebar"><div class="me"><i style="background-image:url(b.jpg)"></i>@amaka</div><span class="pill">LIVE</span><span class="view">👁 860</span><span class="x">✕</span></div>
+<div class="board" style="background-image:url(whot-table.png);top:70px;height:250px"></div>
+<div class="pip" style="background-image:url(b.jpg);right:10px;top:250px;width:70px;height:105px"><small>@amaka</small></div>
+<div class="poll" style="top:370px"><b>📊 Which card should @amaka play? · 0:12</b>
+<div class="o"><i style="width:58%"></i><span>Whot 20 (call circle)</span><span>58%</span></div>
+<div class="o"><i style="width:30%"></i><span>Circle 13</span><span>30%</span></div>
+<div class="o"><i style="width:12%"></i><span>Go to market</span><span>12%</span></div></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>4 · Viewers vote on the next move</b>When the streamer turns it on, viewers get a quick poll on each turn. The streamer sees the result and may follow it or not, which adds to the fun.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#16241e"></div><div class="livebar"><div class="me"><i style="background-image:url(a.jpg)"></i>@emmanuel vs @tunde</div><span class="pill">LIVE</span><span class="view">👁 2.4k</span><span class="x">✕</span></div>
+<div class="board" style="background-image:url(whot-table.png);top:118px;height:300px"></div>
+<div class="pip" style="background-image:url(a.jpg);left:10px;top:48px;width:48px;height:64px;border-radius:10px"><small style="font-size:7px;left:2px;bottom:2px;padding:0 3px">4 cards</small></div>
+<div class="pip" style="background-image:url(c.jpg);right:10px;top:48px;width:48px;height:64px;border-radius:10px"><small style="font-size:7px;left:2px;bottom:2px;padding:0 3px">2 cards</small></div>
+<div class="chip" style="position:absolute;left:50%;top:62px;transform:translateX(-50%);white-space:nowrap"><span style="color:#f1c24a">@tunde's turn</span></div>
+<div class="cmts" style="bottom:60px"><p><b>ife</b> tunde go win this one</p><p><span class="g">👑 kemi sent @emmanuel a Kente Crown</span></p></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>5 · Play a friend, live</b>Two people play Whot, Ludo, Draughts, Chess, Achi or Spades in real time. With two or more players, each camera or avatar shrinks to a small tile in a top corner (with the cards or seeds left) so the board gets the room, and everyone else watches, chats and sends gifts to either player. This needs online play between people, which the Arcade doesn't have yet, so it is the biggest build.</p></div>
+</div>
+<h2>Fan wars and gifting challenges</h2><div class="grid"><div class="item"><div class="ph"><div class="vid" style="background:#000"></div><div class="livebar"><div class="me"><i style="background-image:url(a.jpg)"></i>Fan wars</div><span class="pill">LIVE</span><span class="view">👁 5.1k</span><span class="x">✕</span></div>
+<div class="war"><div class="bars"><i style="width:62%;background:#A6093D">@emmanuel 6,240</i><i style="width:38%;background:#c08a1a;justify-content:flex-end">3,810 @amaka</i></div></div>
+<div class="halves" style="top:78px;height:318px"><div style="background-image:url(a.jpg)"><span>@emmanuel</span></div><div style="background-image:url(b.jpg)"><span>@amaka</span></div></div>
+<div class="timer">⚔️ 03:12</div>
+<div class="tops"><div><i style="background-image:url(c.jpg)"></i><i style="background-image:url(b.jpg)"></i><i style="background-image:url(a.jpg)"></i></div><div style="opacity:.8">Top fans</div><div><i style="background-image:url(a.jpg)"></i><i style="background-image:url(c.jpg)"></i></div></div>
+<div class="cmts" style="bottom:60px"><p><span class="g">🍛×20 Jollof Plates ada → @emmanuel</span></p><p><b>zee</b> amaka fans wake up!!</p></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>6 · Fan wars</b>Two creators go live side by side for 3 to 5 minutes. Every gift fills its creator's side of the bar at the top, and each side's top fans show under the timer. Viewers pick a side when they send a gift.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#000"></div><div class="livebar"><div class="me"><i style="background-image:url(a.jpg)"></i>Fan wars</div><span class="pill">LIVE</span><span class="view">👁 5.3k</span><span class="x">✕</span></div>
+<div class="halves" style="top:78px;height:318px"><div style="background-image:url(a.jpg)"><span>👑 @emmanuel</span></div><div style="background-image:url(b.jpg);filter:grayscale(.7)"><span>@amaka</span></div></div>
+<div style="position:absolute;left:20px;right:20px;top:150px;background:rgba(10,5,8,.88);border:2px solid #f1c24a;border-radius:16px;padding:14px;text-align:center">
+<div style="font:800 18px Inter;color:#f1c24a">@emmanuel wins!</div><div style="font-size:11px;margin-top:4px;color:#ddd">7,980 to 5,020 · top fan @ada</div>
+<div style="font-size:11px;margin-top:8px;background:#2a1f23;border-radius:10px;padding:7px">Forfeit for @amaka: sing the chorus of a song the chat picks 🎤</div>
+<div style="margin-top:10px"><span class="btn">Rematch</span> <span class="btn2">Next round</span></div></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>7 · The result</b>The winner gets a crown for the rest of the live and a Fan wars badge on their profile for the week. The two creators agree the forfeit before they start. Either can offer a rematch.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background:#000"></div><div class="livebar"><div class="me"><i style="background-image:url(a.jpg)"></i>Tap wars</div><span class="pill">LIVE</span><span class="view">👁 8.7k</span><span class="x">✕</span></div>
+<div class="war"><div class="bars"><i style="width:54%;background:#A6093D">@emmanuel 18,402</i><i style="width:46%;background:#c08a1a;justify-content:flex-end">15,990 @amaka</i></div><div style="text-align:center;font:700 9px Inter;margin-top:3px;opacity:.85">👆 taps · free for everyone</div></div>
+<div class="halves" style="top:92px;height:304px"><div style="background-image:url(a.jpg)"><span>@emmanuel</span></div><div style="background-image:url(b.jpg)"><span>@amaka</span></div></div>
+<div style="position:absolute;left:28px;top:170px;font-size:26px;opacity:.95">❤️</div><div style="position:absolute;left:66px;top:210px;font-size:18px;opacity:.7">❤️</div><div style="position:absolute;left:40px;top:250px;font-size:14px;opacity:.5">❤️</div>
+<div style="position:absolute;left:56px;top:276px;width:60px;height:60px;border-radius:50%;border:3px solid rgba(255,255,255,.8);box-shadow:0 0 0 10px rgba(255,255,255,.18)"></div>
+<div style="position:absolute;left:70px;top:298px;font:800 13px Inter">+1</div>
+<div class="timer">👆 01:24</div>
+<div class="tops"><div style="font-weight:700">You: 214 taps for @emmanuel</div><div style="opacity:.8">🔥 3x for 10s</div></div>
+<div class="cmts" style="bottom:60px"><p><b>zee</b> tap tap tap!! amaka side wake up</p><p><span class="g">🍆×10 Garden Eggs boost @amaka</span></p></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>8 · Tap wars</b>The free version of Fan wars. Viewers tap their creator's half of the screen and every tap is a point, so anyone can join in without spending. Taps are capped per viewer per second so bots and auto-clickers can't win it. Creators choose "taps only" or "taps and gifts": with gifts on, a gift from the catalogue (Garden Egg up to Kilimanjaro Sunrise) gives that side a short tap boost. Same crown, forfeit and rematch as Fan wars.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background-image:url(c.jpg)"></div><div class="shade"></div><div class="livebar"><div class="me"><i style="background-image:url(c.jpg)"></i>@chi</div><span class="pill">LIVE</span><span class="view">👁 940</span><span class="x">✕</span></div>
+<div class="goal"><b>🎯 Goal: 50 Jollof Plates in 10 minutes · I dance to the song you pick</b><div class="track"><i style="width:71%"></i></div><div style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px;opacity:.85"><span>36 / 50 🍛</span><span>06:40 left</span></div></div>
+<div class="cmts" style="bottom:60px"><p><span class="g">🥁×3 Talking Drums tunde · top gifter</span></p><p><b>bayo</b> 14 more plates, we fit do am</p><p><b>ife</b> pick Unavailable 🔥</p></div>
+<div class="livein"><div class="say">Say something…</div><div class="gift">🎁</div><div class="gift" style="background:rgba(255,255,255,.15)">↗</div></div></div><p class="capn"><b>9 · Gifting challenge</b>The creator sets a goal (a number of gifts and a time) and what happens when it is reached. The bar fills live. Top gifters get a shout-out and a ClockIt-Na sticker in their next comment.</p></div>
+</div>
+<h2>Without a live: replays, Duet and Stitch</h2><div class="grid"><div class="item"><div class="ph"><div class="studio"></div><div class="top" style="justify-content:flex-start"><span style="opacity:1;font-size:15px">✕</span><span style="opacity:1;margin-left:8px">Commentate a replay</span></div>
+<div class="board" style="background-image:url(ludo-board.png);top:50px;height:330px"></div>
+<div class="pip" style="background-image:url(a.jpg);right:10px;top:290px;width:74px;height:110px"><small>You</small></div>
+<div class="chip" style="position:absolute;left:12px;top:400px">Ludo vs Nana · 19 Dec · you won</div>
+<div class="tl" style="bottom:110px"><div style="background-image:url(ludo-board.png)"></div><div style="background-image:url(ludo-board.png)"></div><div style="background-image:url(ludo-board.png)"></div><div style="background-image:url(ludo-board.png)"></div><div style="background-image:url(ludo-board.png)"></div><div class="sel" style="left:30%;width:40%;position:absolute"></div></div>
+<div class="mic" style="left:12px;bottom:170px">🎙 talk over it <span class="wave"><b style="height:4px"></b><b style="height:9px"></b><b style="height:6px"></b><b style="height:12px"></b><b style="height:7px"></b><b style="height:10px"></b><b style="height:5px"></b></span></div>
+<div class="recbtn"><i></i></div></div><p class="capn"><b>10 · Commentate a replay</b>Every Arcade game you play is already saved as a replay. Pick one and a stretch of it (up to your plan's length), then talk over it with your face in a corner. It posts as a normal ClockIt, with no live needed.</p></div>
+<div class="item"><div class="ph"><div class="studio" style="background:#0d0a0b"></div><div style="position:absolute;inset:0;padding:14px">
+<div style="font:800 15px Inter">‹ Remix @amaka</div>
+<div style="margin-top:12px">
+<div class="opt on"><div class="pic"><i style="left:0;top:0;bottom:0;width:50%"></i><u style="right:0;top:0;bottom:0;width:48%"></u></div><div><b>Duet (side by side)</b><span>Theirs on the left, you on the right, playing together</span></div></div>
+<div class="opt"><div class="pic" style="display:flex"><i style="position:static;width:35%;height:100%"></i><u style="position:static;width:65%;height:100%;background:#555"></u></div><div><b>Stitch</b><span>Up to 5 seconds of theirs, then yours</span></div></div>
+<div class="opt"><div class="pic"><i style="left:0;right:0;top:0;height:50%"></i><u style="left:0;right:0;bottom:0;height:48%"></u></div><div><b>Top and bottom</b><span>Theirs on top, you underneath</span></div></div>
+<div class="opt"><div class="pic"><u style="inset:0"></u><i style="right:4px;top:5px;width:12px;height:20px;border-radius:2px"></i></div><div><b>Picture in picture</b><span>You full screen, theirs in a corner you can move</span></div></div>
+<div class="opt"><div class="pic" style="display:grid;place-items:center;font-size:18px">♫</div><div><b>Sound only</b><span>Your own video over their sound</span></div></div></div>
+<div style="text-align:center;margin-top:10px"><span class="btn">Continue</span></div></div></div><p class="capn"><b>11 · Duet and Stitch in the remix chooser</b>"Side by side" is renamed <b>Duet (side by side)</b>, which is what it is on TikTok. <b>Stitch</b> joins the list. Every kind still links back and adds to the original's remix count.</p></div>
+<div class="item"><div class="ph"><div class="studio"></div><div class="vid" style="background-image:url(b.jpg);bottom:200px"></div>
+<div class="top" style="justify-content:flex-start"><span style="opacity:1;font-size:15px">✕</span><span style="opacity:1;margin-left:8px">Stitch @amaka</span></div>
+<div class="chip" style="position:absolute;left:50%;transform:translateX(-50%);bottom:206px">Pick up to 5 seconds of theirs · 0:08 – 0:13</div>
+<div class="tl" style="bottom:140px"><div style="background-image:url(b.jpg)"></div><div style="background-image:url(b.jpg)"></div><div style="background-image:url(b.jpg)"></div><div style="background-image:url(b.jpg)"></div><div style="background-image:url(b.jpg)"></div><div style="background-image:url(b.jpg)"></div><div class="sel" style="left:34%;width:20%;position:absolute"></div></div>
+<div style="position:absolute;left:12px;right:12px;bottom:96px;display:flex;justify-content:space-between;font:600 10px Inter;opacity:.7"><span>0:00</span><span>0:24</span></div>
+<div style="position:absolute;left:0;right:0;bottom:24px;text-align:center"><span class="btn2">▶ Preview</span> <span class="btn">Next: record yours</span></div></div><p class="capn"><b>12 · Stitch: pick their part</b>Drag the yellow box over the part of their video you're answering, up to 5 seconds. Then record or upload yours, which plays straight after it. The posted video is one clip: theirs first, then yours.</p></div>
+<div class="item"><div class="ph"><div class="vid" style="background-image:url(a.jpg)"></div><div class="shade"></div>
+<div class="top"><span class="live" style="font-size:16px">‹</span><span class="on">For you</span><span>Following</span><span>Trending</span></div>
+<div class="chip" style="position:absolute;left:10px;top:44px">Stitched from @amaka ›</div>
+<div class="rail"><div class="av" style="background-image:url(a.jpg)"><b>+</b></div><div><span class="ic">♥</span>2.1k</div><div><span class="ic">💬</span>88</div><div class="rmx"><span class="ic">🔁</span>4</div><div><span class="ic">↗</span>40</div></div>
+<div class="meta"><div class="u">@emmanuel</div><div class="t">Replying to #Zatima: who is right?</div><div class="d">She asked who is right. Here's my take after watching episode 9 twice…</div><div class="rm">🔁 Stitch of @amaka</div></div>
+<div class="tabs"><div><img src="na.png" alt="">Home</div><div class="on"><img src="ck.png" alt="">ClockIt-Na</div><div class="plus">+</div><div>💬<br>Inbox</div><div>👤<br>Profile</div></div></div><p class="capn"><b>13 · A posted Stitch</b>It plays like any ClockIt. "Stitched from @amaka" at the top opens hers, and it counts in her remix pile labelled Stitch. The bar is the new one: Home · ClockIt-Na · + · Inbox · Profile.</p></div>
+</div>
+
+<h2>Inviting a player, photo ClockIts and live highlights</h2><div class="grid">
+<div class="item"><div class="ph"><div class="board" style="background-image:url(ludo-board.png);top:40px;height:300px;filter:brightness(.4)"></div>
+<div class="sheet" style="top:230px">
+<h3>Invite a player · Ludo</h3>
+<div style="font-size:10.5px;color:#9c8d92;margin:-2px 0 8px">2 of 4 seats taken · the game starts when you tap Start</div>
+<div class="opt on"><div class="pic" style="background:url(a.jpg) center/cover;width:36px;height:36px;border-radius:50%"></div><div><b>@emmanuel (you)</b><span>Red · streaming</span></div></div>
+<div class="opt"><div class="pic" style="background:url(c.jpg) center/cover;width:36px;height:36px;border-radius:50%"></div><div style="flex:1"><b>@tunde</b><span>Joined · Green</span></div><span style="color:#5bd68a;font:700 11px Inter">✓</span></div>
+<div class="opt"><div class="pic" style="background:url(b.jpg) center/cover;width:36px;height:36px;border-radius:50%"></div><div style="flex:1"><b>@amaka</b><span>Follows you back</span></div><span class="btn" style="padding:5px 11px;font-size:11px">Invite</span></div>
+<div class="opt"><div class="pic" style="display:grid;place-items:center;width:36px;height:36px;border-radius:50%">🔗</div><div style="flex:1"><b>Share an invite link</b><span>Anyone with it takes a free seat</span></div></div>
+<div style="text-align:center;margin-top:4px"><span class="btn2">Fill with Nana</span> <span class="btn">Start</span></div></div></div><p class="capn"><b>14 · Invite a player while you stream</b>When the game you're streaming has more than one player (Ludo, Whot, Draughts, Chess, Achi, Spades), Stream a game offers Invite a player. People you follow each other with get the invite in Inbox; a link lets anyone take a seat. Empty seats can be filled by Nana. Each player shows as a small tile, as in screen 5.</p></div>
+
+<div class="item"><div class="ph"><div class="studio"></div>
+<div class="vid" style="background-image:url(b.jpg);bottom:190px;top:40px;border-radius:0"></div>
+<div class="top" style="justify-content:space-between"><span style="opacity:1">✕</span><span class="chip">♫ Leave Am · Emmanuel Adams ▾</span><span style="opacity:1">Next</span></div>
+<div style="position:absolute;left:10px;right:10px;bottom:132px;display:flex;gap:6px;align-items:center">
+<div style="width:44px;height:58px;border-radius:7px;background:url(b.jpg) center/cover;border:2px solid #f1c24a"></div><span style="font-size:10px;opacity:.7">⇢</span>
+<div style="width:44px;height:58px;border-radius:7px;background:url(a.jpg) center/cover"></div><span style="font-size:10px;opacity:.7">⇢</span>
+<div style="width:44px;height:58px;border-radius:7px;background:url(c.jpg) center/cover"></div>
+<div style="width:44px;height:58px;border-radius:7px;border:1.5px dashed #777;display:grid;place-items:center;font-size:18px">+</div></div>
+<div style="position:absolute;left:10px;right:10px;bottom:96px;font:700 10px Inter;opacity:.85">Transition</div>
+<div style="position:absolute;left:10px;right:10px;bottom:60px;display:flex;gap:5px;flex-wrap:nowrap"><span class="chip" style="background:#fff;color:#A6093D">Fade</span><span class="chip">Slide</span><span class="chip">Zoom</span><span class="chip">Flip</span><span class="chip">To the beat</span></div>
+<div style="position:absolute;left:10px;right:10px;bottom:22px;display:flex;justify-content:space-between;font:600 10px Inter;opacity:.8"><span>3 photos · 2.5s each</span><span>Slow zoom on each: on</span></div></div>
+<p class="capn"><b>15 · Photos with a sound</b>+ → Photos. Pick one photo or up to 10, drag to reorder, choose a NotesApp sound (or record a voice-over), and a transition between them: Fade, Slide, Zoom, Flip or To the beat (changes on the song's beat). Each photo gets a slow zoom so it doesn't sit still. One photo with a sound is a ClockIt too.</p></div>
+
+<div class="item"><div class="ph"><div class="vid" style="background-image:url(a.jpg);transform:scale(1.08)"></div><div class="shade"></div>
+<div class="top"><span class="live" style="font-size:16px">‹</span><span class="on">For you</span><span>Following</span><span>Trending</span></div>
+<div style="position:absolute;left:50%;top:44px;transform:translateX(-50%);display:flex;gap:4px"><i style="width:22px;height:3px;border-radius:2px;background:#fff"></i><i style="width:22px;height:3px;border-radius:2px;background:#fff"></i><i style="width:22px;height:3px;border-radius:2px;background:rgba(255,255,255,.4)"></i></div>
+<div class="rail"><div class="av" style="background-image:url(a.jpg)"><b>+</b></div><div><span class="ic">♥</span>4.8k</div><div><span class="ic">💬</span>310</div><div><span class="ic">🔁</span>12</div><div><span class="ic">↗</span>96</div></div>
+<div class="meta"><div class="u">@emmanuel</div><div class="t">Sunday in Ibadan</div><div class="d">Three photos, one song. 📸</div><div class="rm">♫ Leave Am · Emmanuel Adams</div></div>
+<div class="tabs"><div><img src="na.png" alt="">Home</div><div class="on"><img src="ck.png" alt="">ClockIt-Na</div><div class="plus">+</div><div>💬<br>Inbox</div><div>👤<br>Profile</div></div></div><p class="capn"><b>16 · A photo ClockIt in the feed</b>It plays like a video: the photos move to the song with their transitions, and the bars at the top show which photo you're on. Likes, comments, remix (Use this sound) and download work the same; a download is an MP4 made from the photos, with the mark.</p></div>
+
+<div class="item"><div class="ph"><div class="vid" style="background:#000"></div>
+<div class="halves" style="top:0;height:100%;filter:brightness(.35)"><div style="background-image:url(a.jpg)"></div><div style="background-image:url(b.jpg)"></div></div>
+<div class="top"><span class="live" style="font-size:16px">‹</span><span class="on">For you</span><span>Following</span><span>Trending</span></div>
+<div style="position:absolute;left:22px;right:22px;top:200px;background:rgba(10,5,8,.9);border-radius:16px;padding:16px;text-align:center">
+<div style="font:800 15px Inter">That was the highlight</div><div style="font-size:11px;color:#ccc;margin-top:4px">Fan wars · @emmanuel vs @amaka · 1 h 12 min</div>
+<div style="margin-top:12px"><span class="btn" style="background:#FE2C55">▶ Watch the full live on NotesCube</span></div>
+<div style="font-size:10px;color:#9c8d92;margin-top:8px">Next video in 5 s</div></div>
+<div class="meta"><div class="u">@emmanuel</div><div class="d">🔴 Highlight from a live · Fan wars with @amaka</div><div class="rm">🏆 @emmanuel won 7,980 to 5,020</div></div>
+<div class="tabs"><div><img src="na.png" alt="">Home</div><div class="on"><img src="ck.png" alt="">ClockIt-Na</div><div class="plus">+</div><div>💬<br>Inbox</div><div>👤<br>Profile</div></div></div><p class="capn"><b>17 · Every kind of live gets a highlight</b>Today a solo live that was recorded gets a 45-second highlight of its busiest stretch on ClockIt-Na, ending with "Watch the full live on NotesCube". This extends it to game streams, play-a-friend, Fan wars, Tap wars, gifting challenges and Duet lives: the replay is recorded as people saw it (both halves, the board and the tiles), and a two-person live posts the highlight to both creators, each linking to the same full live on NotesCube.</p></div>
+</div>
+</body></html>

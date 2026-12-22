@@ -21,7 +21,7 @@ import type { ClockitTile } from "@/lib/clockit-server";
 import type { ClockitProfile as Profile, LiveTile, ProfileTile, SoundTile } from "@/lib/clockit-profile-server";
 import type { LiveCard } from "@/lib/profile-lives-server";
 import { clockitLiveHref } from "@/lib/live-destinations";
-import { CLOCKIT_NAME, CLOCKIT_PATH, clockitHref } from "@/lib/clockit";
+import { CLOCKIT_NAME, CLOCKIT_PATH, clockitAnalyticsHref, clockitHref } from "@/lib/clockit";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { formatNaira } from "@/lib/booking-time";
 import { REMIX_KIND_LABEL } from "@/lib/media-rules";
@@ -40,7 +40,8 @@ import PlatformLinks from "@/components/profile/PlatformLinks";
 //   ClockIts and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile ›, NotesCube channel › and NotesDrama › (when they have them) and Subscribe when they
 //   take subscribers; their top three fans with the leaderboard one tap away; tabs Videos, Pinned, Lives, Remixes and Sounds; ⋯ with Share,
 //   Report and Block.
-// - your own: Edit profile, Share profile (link and QR code) and Go live; your 7 days of Analytics; My fans and Gifts; Saved.
+// - your own: Edit profile, Share profile (link and QR code), 📊 Analytics (your full analytics, /clockit/analytics) and Go live; your 7
+//   days of Analytics, whose Open › goes to the same page; My fans and Gifts; Saved.
 // - the lists (fans, gifts, followers, following, friends) open as their own page on a phone and as the right-hand panel on a computer,
 //   with ?view= in the address so Back closes them.
 // A private account (a teen's for someone they don't follow back, or a block) shows only its details and Follow, as on #NotesApp.
@@ -160,6 +161,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
         <div className="mx-auto mt-3 flex max-w-sm gap-1.5 lg:mx-0">
           <Link href="/profile/edit" className={`${chip} flex flex-1 items-center justify-center py-2 text-[13px]`}>Edit profile</Link>
           <button type="button" onClick={() => setSharing(true)} className={`${chip} flex-1 py-2 text-[13px]`}>Share profile</button>
+          <Link href={clockitAnalyticsHref()} className={`${chip} flex flex-1 items-center justify-center whitespace-nowrap py-2 text-[13px]`} data-clockit-analytics-button>📊 Analytics</Link>
           {goLive && <Link href={CLOCKIT_GO_LIVE_PATH} className="flex flex-1 items-center justify-center rounded-lg bg-[#e5122f] py-2 font-ui text-[13px] font-bold hover:bg-[#c90f28]">🔴 Go live</Link>}
         </div>
       )}
@@ -178,7 +180,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
   );
   const analytics = a && (
     <div className={`${card} mx-3 mt-3 p-3 lg:mx-0`} data-clockit-analytics>
-      <p className="flex items-center justify-between font-ui text-[13px] font-extrabold">📊 Analytics · last 7 days<Link href="/profile/analytics" className="text-xs text-[#e8859f]">Open ›</Link></p>
+      <p className="flex items-center justify-between font-ui text-[13px] font-extrabold">📊 Analytics · last 7 days<Link href={clockitAnalyticsHref()} className="text-xs text-[#e8859f]">Open ›</Link></p>
       <div className="mt-2 grid grid-cols-3 gap-1.5">
         {stat("Views", short(a.views.now), trend(a.views.now, a.views.before))}
         {stat("Followers", `+${short(a.followers.now)}`, trend(a.followers.now, a.followers.before))}

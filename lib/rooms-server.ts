@@ -29,6 +29,7 @@ import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./
 import { beatWatchMs, keepAtEnd, keepWatchTime, maybeCheckLive } from "./challenge-server";
 import type { LiveRecordChoice } from "./live-tickets";
 import { dropBattleDocs, finishBattle } from "./live-wars-server";
+import { dropGameDocs } from "./live-games-server";
 import type { LiveFormat } from "./live-wars";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
@@ -834,6 +835,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   }
   // Live wars: each round's counters, fans and counted gifts go (the result stays on the room doc).
   if (ended.battle) await dropBattleDocs(db, id).catch((e) => console.error("[rooms] battle docs", e));
+  // Stream a game: the votes go (the last game stays on the room doc, for its highlight's caption).
+  if (ended.game) await dropGameDocs(db, id).catch((e) => console.error("[rooms] game docs", e));
   // Relay rooms: the Cloudflare session records and the listeners go (the sessions themselves close when the browsers do).
   for (const sub of ["relay", "people", "live"]) {
     for (let more = true; more;) {
