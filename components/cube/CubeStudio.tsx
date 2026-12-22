@@ -253,7 +253,7 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
           {/* Channel branding on its videos (owner, 21 Dec 2026): its own name and logo, top right of every video, the name faint across the middle. */}
           <fieldset data-channel-branding>
             <legend className="cube-label">Channel name and icon</legend>
-            <p className="mb-2 text-[12px] text-[#a3a3a3]">Your channel starts with your #NotesApp name and picture. Change either here for NotesCube only: they show on your channel and top right of your videos.</p>
+            <p className="mb-2 text-[12px] text-[#a3a3a3]">Your channel starts with your #NotesApp name and picture. Change either here for NotesCube only: they show on your channel, and together top right of your videos, your name beside your icon.</p>
             <label htmlFor="cube-brand-name" className="mb-1 block text-[12px] text-[#a3a3a3]">Channel name, like AceTV</label>
             <input id="cube-brand-name" className="cube-input" maxLength={CUBE_BRAND_NAME_MAX} value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder={channel.name} />
             <div className="mt-3 flex items-center gap-3">
