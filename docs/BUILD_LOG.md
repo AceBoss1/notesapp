@@ -4014,7 +4014,7 @@ and not open profile or original".
 - Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
   refused on its own, a sound-only remix keeps the full mark).
 
-## Stream a game on ClockIt-Na (v0.289.0, 21 Dec 2026)
+## Stream a game on ClockIt-Na (v0.290.0, 22 Dec 2026; built as v0.289.0, renumbered after #522)
 
 Adams approved the ClockIt-Na live mockups (`docs/mockups/clockit-live/mockups.html`, screens 1 to 4 and 14 for this) and asked "what
 about game streaming, lets build it", with "the player video should be made smaller if multiplayers are playing the game" and "stream a

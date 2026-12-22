@@ -1,6 +1,7 @@
 import { ADMIN_PROFILES } from "@/lib/admin";
 import { STORE_ITEMS } from "@/lib/store";
-import { LOGO_OPTIONS, MERCH_DESIGNS, MERCH_ITEMS, colourOf, currentMerch, merchBatchState, merchDeliveryKobo } from "@/lib/merch";
+import { LOGO_OPTIONS, MERCH_CARDS, MERCH_DESIGNS, MERCH_ITEMS, colourOf, currentMerch, merchBatchState, merchDeliveryKobo } from "@/lib/merch";
+import NfcCardMockup from "@/components/merch/NfcCardMockup";
 import { loadLivePricing } from "@/lib/pricing-server";
 import MerchMockup from "@/components/MerchMockup";
 import { formatNaira } from "@/lib/booking-time";
@@ -36,6 +37,7 @@ export default async function MerchStorePage() {
   const shops = (await getShopDirectory()).filter((s) => !founderNames.includes(s.username));
   const designs = MERCH_DESIGNS.filter((d) => m.designs.find((x) => x.id === d.id)?.on);
   const items = MERCH_ITEMS.filter((i) => m.items.find((x) => x.id === i.id)?.on);
+  const cards = MERCH_CARDS.filter((c) => m.cards.find((x) => x.id === c.id)?.on);
   const from = (kobo: number) => `From ${formatNaira(kobo)}`;
   return (
     <>
@@ -65,6 +67,24 @@ export default async function MerchStorePage() {
                   </div>
                   <p className="mt-2 font-ui text-sm font-bold text-ink">{d.name}</p>
                   <p className="text-xs text-slate">{formatNaira(m.designs.find((x) => x.id === d.id)!.priceKobo)}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {cards.length > 0 && (
+        <section id="nfc" className="mt-12 scroll-mt-24" aria-labelledby="nfc-h">
+          <h2 id="nfc-h" className="font-display text-2xl text-ink">NFC contact cards</h2>
+          <p className="mt-1 text-sm text-slate">Made for you: printed with your own contact card, and written with its address, so a tap on a phone opens your digital card.</p>
+          <ul className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {cards.map((c) => (
+              <li key={c.id}>
+                <Link href={`/merchstore/${c.id}`} className="card block overflow-hidden p-3 transition hover:border-crimson">
+                  <NfcCardMockup card={c} />
+                  <p className="mt-2 font-ui text-sm font-bold text-ink">{c.name}</p>
+                  <p className="text-xs text-slate">{formatNaira(m.cards.find((x) => x.id === c.id)!.priceKobo)}{c.pack > 1 ? ` for ${c.pack}` : ""}</p>
                 </Link>
               </li>
             ))}
