@@ -76,10 +76,49 @@ not the site's traffic.
 - **Hobby (free) isn't an option for #NotesApp:** Vercel's Hobby plan is for personal, non-commercial projects only, and the site
   takes payments. The floor on Vercel is Pro (US$20 a month, which includes US$20 of usage). With the builds cut, usage should fall
   inside that, so the bill should go back to about US$20. Leaving Vercel completely is stage 6.
-- **Next, if needed:** build on GitHub Actions and send Vercel the finished build (`vercel deploy --prebuilt`), so Vercel bills no
-  build minutes at all. Needs a Vercel token in GitHub secrets.
+- **Built (v0.293.2): build on GitHub, deploy the finished build.** Vercel → Usage, the cycle to date (owner, 22 Dec 2026): Build CPU
+  Minutes **US$28.53 of US$52.65**, so builds are still most of the bill. GitHub Actions minutes are free on a public repository, so
+  **Deploy to Vercel** (`.github/workflows/deploy-vercel.yml`) builds main on GitHub and sends Vercel only the result, as in Vercel's
+  guide "How can I use GitHub Actions with Vercel": `vercel pull --environment=production` (the production settings and project
+  settings), `vercel build --prod`, `vercel deploy --prebuilt --prod`. Vercel doesn't build a prebuilt deployment, so it bills no build
+  minutes for it.
+  - **When it deploys:** every push to main, unless the push changes only notes, docs, tests, workers or CI. That list is
+    `scripts/site-unchanged.sh`, which Vercel's ignore step also uses, so the two can't drift. A newer push cancels a run still going;
+    the next run then deploys whatever happens (it deploys whenever the run before it didn't finish green), so a change is never left
+    out. Run by hand (Actions → Deploy to Vercel → Run workflow, on main), it always deploys.
+  - **Until the secrets are added** it says so and stops, green, and Vercel keeps building main itself as now. Merging changes nothing.
+  - **The ignore step and prebuilt deployments:** Vercel's guide says the Ignored Build Step "applies to Git builds on Vercel", and
+    `--prebuilt` uploads an output that Vercel doesn't build, so `scripts/vercel-ignore-build.sh` never runs for GitHub's deploys and
+    can't skip them. It still runs for the git-triggered builds Vercel starts on each push, which is what the switch below stops.
+  - **The switch:** with `VERCEL_BUILDS_ON_GITHUB=1` in Vercel (Production), the ignore step skips every git-triggered production
+    build. This doesn't use `vercel.json`'s `"main": false`, which would stop Vercel's deploys before GitHub's are working. A skipped
+    build may still use a few seconds of build time (Vercel runs the ignore step once the build starts); once GitHub's deploys have
+    run well for a while, `"main": false` under `git.deploymentEnabled` in `vercel.json` stops those too.
+  - **Secrets on a public repository:** `vercel pull` brings every production setting (keys included) onto GitHub's runner, into
+    `.vercel/`. Nothing prints them, nothing is uploaded as an artifact, and `.vercel/` is deleted at the end of every run. The job
+    runs only for pushes to this repository's main and by hand on main: never for pull requests or forks (GitHub gives forks and
+    pull requests from forks no secrets anyway). The run's GitHub token is read-only (`contents: read`) and isn't kept on disk, and
+    the Vercel CLI is pinned. Logs are public, so never add a step that prints the environment or `.vercel/`. The Vercel token can
+    deploy to the team, so if it ever leaks, delete it in Vercel → Account Settings → Tokens and make a new one.
 
-## Where it stands (21 Dec 2026)
+  **Owner steps, in order:**
+
+  1. Vercel → **Account Settings** → **Tokens** → **Create**: scope it to the team that owns the #NotesApp project; no expiry (or a
+     long one). Copy it.
+  2. The ids: Vercel → the project → **Settings** → **General** → **Project ID**, and the team's **Settings** → **General** → **Team
+     ID**. (Or run `npx vercel link` in the project folder on your computer and read `projectId` and `orgId` in
+     `.vercel/project.json`.)
+  3. GitHub → the repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, three times:
+     `VERCEL_TOKEN` = the token, `VERCEL_ORG_ID` = the Team ID, `VERCEL_PROJECT_ID` = the Project ID. The job runs in the
+     `production` environment (GitHub → Settings → Environments; GitHub may already list it as Production from Vercel's own
+     deployments), so the three can go there instead if you'd rather.
+  4. GitHub → **Actions** → **Deploy to Vercel** → **Run workflow** (branch main). When it's green, open the site and check it; Vercel
+     → Deployments shows the new production deployment with no build time.
+  5. Then Vercel → the project → **Settings** → **Environment Variables**: `VERCEL_BUILDS_ON_GITHUB` = `1`, **Production** only, so
+     Vercel stops building main itself. Undo: remove it (Vercel then builds the next main commit as before; Deploy to Vercel can stay
+     or be disabled under Actions).
+
+## Where it stands (22 Dec 2026)
 
 | Stage | Code | Live |
 |---|---|---|
@@ -89,6 +128,7 @@ not the site's traffic.
 | 2 Scheduled jobs (worker) | Built | No: **Deploy cron** has never been run; `vercel.json` still has the agents and nana-jobs crons |
 | 2 Turnstile | Built | Off until the keys are set |
 | Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
+| Builds on GitHub, not Vercel (Deploy to Vercel) | Built | No: needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets, then `VERCEL_BUILDS_ON_GITHUB=1` in Vercel ("Vercel's build bill") |
 | 3 to 6 | Not started | |
 
 The repository's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub secrets work (Deploy live rooms ran on 21 Dec), so the
