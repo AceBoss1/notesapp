@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 80">
+<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#c9184a"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3c6"/><stop offset="1" stop-color="#ff758f"/></linearGradient></defs>
+<g transform="translate(14 10) rotate(-14 30 30)"><path d="M30 56 C8 40 0 28 0 17 C0 7 8 0 17 0 C23 0 28 3 30 8 C32 3 37 0 43 0 C52 0 60 7 60 17 C60 28 52 40 30 56 Z" fill="url(#a)" stroke="#fff" stroke-width="3"/><path d="M12 10 C16 6 22 7 24 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/></g>
+<g transform="translate(70 4) rotate(14 18 18)"><path d="M18 34 C5 24 0 17 0 10 C0 4 5 0 10 0 C14 0 17 2 18 5 C19 2 22 0 26 0 C31 0 36 4 36 10 C36 17 31 24 18 34 Z" fill="url(#b)" stroke="#fff" stroke-width="2.5"/></g>
+<g transform="translate(100 34) rotate(20 10 10)"><path d="M10 19 C3 13 0 9 0 5.5 C0 2 3 0 5.5 0 C7.5 0 9.3 1 10 3 C10.7 1 12.5 0 14.5 0 C17 0 20 2 20 5.5 C20 9 17 13 10 19 Z" fill="#ff4d6d" stroke="#fff" stroke-width="2"/></g>
+</svg>

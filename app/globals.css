@@ -212,6 +212,12 @@ html[data-theme="night"] .na-pattern:not(:is([data-site-theme], [data-theme-off]
 
 /* Pack emojis (lib/emoji-packs.ts, components/NotesAppEmoji.tsx): maroon crimson by Day, warm ivory by Night, and the bubble's own colour
    inside a crimson bubble. The Noto Emoji font draws everyday emojis in one colour. */
+/* Seasonal looks (lib/seasonal-looks.ts): each look's pictures show only while the page carries its data-season; .season-base is the
+   everyday picture, hidden while any look is on. */
+.season-xmas, .season-valentine, .season-easter, .season-naija { display: none !important; }
+html[data-season="xmas"] .season-xmas, html[data-season="valentine"] .season-valentine, html[data-season="easter"] .season-easter,
+html[data-season="naija"] .season-naija { display: revert !important; }
+html[data-season] .season-base { display: none !important; }
 .na-emoji { color: #7a0328; }
 .na-emoji-glyph { font-family: "Noto Emoji", sans-serif; font-weight: 500; font-variant-emoji: text; }
 html[data-theme="night"] .na-emoji:not(:is([data-site-theme], [data-theme-off]) *) { color: #fbf6f2; }

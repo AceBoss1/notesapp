@@ -14,12 +14,13 @@ import { useMember } from "@/lib/member-client";
 import { isThreadRoute, usesAppHeader } from "@/lib/chrome";
 import AccountSheet from "./AccountSheet";
 import { MenuIcon, PenIcon } from "./icons";
+import SeasonalHat from "@/components/SeasonalHat";
 
 type L = { href: string; label: string };
 const GRADIENT = { backgroundImage: "linear-gradient(100deg, #4E0119 0%, #7A0328 60%, #A6093D 100%)" };
 const Logo = ({ wordmark = true }: { wordmark?: boolean }) => (
   <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="#NotesApp home">
-    <Image src="/images/brand/notesapp-icon.webp" alt="#NotesApp" width={36} height={36} className="h-9 w-9 rounded-lg" />
+    <span className="relative shrink-0"><Image src="/images/brand/notesapp-icon.webp" alt="#NotesApp" width={36} height={36} className="h-9 w-9 rounded-lg" /><SeasonalHat /></span>
     {wordmark && <span className="font-ui text-xl font-extrabold tracking-tight text-paper">Notes<span className="text-[#FFB3C6]">App</span></span>}
   </Link>
 );
@@ -41,8 +42,9 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
       {/* Phones and small tablets */}
       <div className="border-b border-rule bg-card lg:hidden">
         <div className="flex items-center gap-2.5 px-4 py-3">
-          <Link href="/" className="shrink-0" aria-label="#NotesApp home">
+          <Link href="/" className="relative shrink-0" aria-label="#NotesApp home">
             <Image src="/images/brand/notesapp-icon.webp" alt="#NotesApp" width={40} height={40} className="h-10 w-10 rounded-xl" />
+            <SeasonalHat />
           </Link>
           <SearchBar className="min-w-0 flex-1" placeholder="Search journals, people, #topics"
             inputClassName="w-full rounded-full border border-transparent bg-field px-4 py-2.5 font-body text-[15px] text-ink placeholder:text-slate/80 outline-none focus:border-crimson focus:bg-card" />
