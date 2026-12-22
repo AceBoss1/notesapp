@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.297.0",
+    version: "v0.298.0",
     bump: "minor",
     date: "2026-12-22",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.297.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "For our team: the #NotesApp staff section of your menu now opens the Team hub, Staff library, Message hub, Time, and Nana-HR & hiring, not only the Admin dashboard. The #NotesApp inbox, Reports, Payroll and Team access show to the people who work in them. Tap Add beside any of them to keep it in your shortcuts." },
     ],
   },
   {
