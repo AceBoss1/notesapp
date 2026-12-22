@@ -61,20 +61,21 @@ const png = async (node: React.ReactElement, width: number, height: number) =>
   Buffer.from(await new ImageResponse(node, { width: Math.max(1, width), height: Math.max(1, height), fonts: await loadFonts() }).arrayBuffer());
 
 // The marks for a frame of width × height, as one PNG with a transparent background (a video's watermark profile).
-export async function renderMarks(width: number, height: number, username: string, s: WatermarkSettings = WATERMARK_DEFAULTS): Promise<Buffer> {
+export async function renderMarks(width: number, height: number, username: string, s: WatermarkSettings = WATERMARK_DEFAULTS, cornerOnly = false): Promise<Buffer> {
   const g = markGeometry(width, height, username, s), cb = cornerBox(g);
   return png(
     <div style={{ display: "flex", position: "relative", width: "100%", height: "100%", background: "transparent" }}>
-      <div style={{ display: "flex", position: "absolute", left: 0, top: g.centre.y, width: g.width, height: g.centre.h }}><Centre g={g} /></div>
+      {!cornerOnly && <div style={{ display: "flex", position: "absolute", left: 0, top: g.centre.y, width: g.width, height: g.centre.h }}><Centre g={g} /></div>}
       <div style={{ display: "flex", position: "absolute", left: cb.x, top: cb.y, width: cb.w, height: cb.h }}><Corner g={g} /></div>
     </div>, g.width, g.height);
 }
 
 // The PNG for a creator's Cloudflare Stream watermark profile of one frame shape (lib/media-mark.ts MARK_SHAPES): the whole frame,
 // transparent, with both marks in place. Stream lays it on at scale 1.0 in the centre.
-export const renderVideoMark = (username: string, shape: MarkShape, s: WatermarkSettings = WATERMARK_DEFAULTS) => {
+// cornerOnly: the remix profile (lib/media-mark.ts cornerOnlyRemix), without the centre logo.
+export const renderVideoMark = (username: string, shape: MarkShape, s: WatermarkSettings = WATERMARK_DEFAULTS, cornerOnly = false) => {
   const { w, h } = shapeSize(shape);
-  return renderMarks(w, h, username, s);
+  return renderMarks(w, h, username, s, cornerOnly);
 };
 
 // Lays `over` onto `base` at (x, y), mixing by `over`'s alpha. Pure, in place; parts outside `base` are skipped.

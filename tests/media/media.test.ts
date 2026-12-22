@@ -132,6 +132,13 @@ const adult = { teen: false }, teen = { teen: true }, kept = { keepRepliesFollow
   assert.notEqual(markProfileKey("Tunde", "9x16", WATERMARK_DEFAULTS), markProfileKey("Tunde", "16x9", WATERMARK_DEFAULTS));
   assert.equal(markProfileKey("Tunde", "9x16", WATERMARK_DEFAULTS), markProfileKey("tunde", "9x16", WATERMARK_DEFAULTS), "usernames are matched without case");
   assert.notEqual(markProfileKey("tunde", "9x16", WATERMARK_DEFAULTS), markProfileKey("tunde", "9x16", watermarkSettings({ centreOpacityPct: 20 })), "a new look, a new profile");
+  // Remixes that show the original: the corner mark only, in a profile of their own (Adams, 21 Dec 2026).
+  {
+    const { cornerOnlyRemix, profileSlot } = await import("../../lib/media-mark");
+    assert.deepEqual(["side", "stack", "pip", "stitch", "sound", undefined, "x"].map(cornerOnlyRemix), [true, true, true, true, false, false, false]);
+    assert.notEqual(markProfileKey("tunde", "9x16", WATERMARK_DEFAULTS, true), markProfileKey("tunde", "9x16", WATERMARK_DEFAULTS));
+    assert.deepEqual([profileSlot("9x16"), profileSlot("9x16", true)], ["9x16", "9x16-corner"]);
+  }
   // Downloads: the creator sees preparing/failed; the MP4 link names the file; a signed video's MP4 carries a token.
   assert.deepEqual([downloadView({ state: "rendering", startedAt: "", updatedAt: "" }), downloadView({ state: "ready", startedAt: "", updatedAt: "" }), downloadView(undefined)], ["preparing", "ready", undefined]);
   assert.equal(withFilename("https://c/v1/downloads/default.mp4", "tunde-notesapp-ab12cd.mp4"), "https://c/v1/downloads/default.mp4?filename=tunde-notesapp-ab12cd.mp4");
