@@ -15,6 +15,8 @@ import GuestLive from "./GuestLive";
 import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
 import { FormatPicker } from "./LiveWars";
 import type { LiveFormat } from "@/lib/live-wars";
+import { DEFAULT_GAME, GameSetupFields } from "./LiveGames";
+import type { GameSetup } from "@/lib/live-games";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
 // since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
@@ -52,10 +54,12 @@ export function GoLiveNow() {
   const [toLinkedIn, setToLinkedIn] = useState(false);
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
-  // Going live from ClockIt-Na (?from=clockit): the kind of live first (lib/live-wars.ts): Just me, Fan wars, Tap wars or a Gifting
-  // challenge. Fan wars and a challenge are paid in gifts, so gifts stay on for them.
+  // Going live from ClockIt-Na (?from=clockit): the kind of live first (lib/live-wars.ts): Just me, Fan wars, Tap wars, a Gifting
+  // challenge or Stream a game. Fan wars and a challenge are paid in gifts, so gifts stay on for them. Stream a game asks which game, who
+  // you play and what sits in the corner (lib/live-games.ts; screen 3 of the ClockIt-Na live mockups).
   const [fromClockit, setFromClockit] = useState(false);
   const [format, setFormat] = useState<LiveFormat>("solo");
+  const [game, setGame] = useState<GameSetup>(DEFAULT_GAME);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("to") === "cube") setToCube(true);
@@ -85,7 +89,7 @@ export function GoLiveNow() {
     try {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
+        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(fromClockit && format === "game" ? { game } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
       });
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
@@ -105,6 +109,7 @@ export function GoLiveNow() {
         </div>
       )}
       {fromClockit && !scheduled && <FormatPicker value={format} onChange={setFormat} />}
+      {fromClockit && !scheduled && format === "game" && <div className="mt-3 rounded-xl border border-rule bg-paper p-3"><GameSetupFields value={game} onChange={setGame} /></div>}
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="What's it about? e.g. Sunday chat" aria-label="Title"
         className="mt-4 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
