@@ -505,7 +505,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
           {post.fullLive && <p className="text-xs text-white/85">🔴 Highlight from a live · <a href={post.fullLive.href} className="font-semibold text-white underline underline-offset-2">{FULL_LIVE_LABEL}</a></p>}
           {post.title && <p className="font-ui text-[15px] font-extrabold leading-snug" lang={tr.lang ?? undefined}>{tr.out?.[1] || post.title}</p>}
-          {/* The description (Adams, 21 Dec 2026): three lines, then "more"; the whole of it scrolls in its own space, then "less". */}
+          {/* The description (Adams, 21 Dec 2026): three lines, then "Show more"; the whole of it scrolls in its own space, then "Show less" (wording, Adams 22 Dec). */}
           {post.caption && <Description text={tr.out?.[0] || post.caption} lang={tr.lang ?? undefined} open={moreCaption} onOpen={setMoreCaption} />}
           {post.remixOf && <p className="text-xs text-white/75">🔁 {post.remixOf.kind === "stitch" ? "Stitched from" : post.remixOf.kind === "side" ? "Duet with" : "Remix of"} <Link href={clockitHref({ start: post.remixOf.id })} className="font-semibold text-white underline underline-offset-2">@{post.remixOf.username}</Link>{post.remixOf.kind && post.remixOf.kind !== "sound" && post.remixOf.kind !== "stitch" && post.remixOf.kind !== "side" ? ` · ${REMIX_KIND_LABEL[post.remixOf.kind]}` : ""}</p>}
           {/* Translate with Nana (lib/translate.ts) on the caption; kept for every viewer after the first in that language. */}
@@ -561,8 +561,8 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   );
 }
 
-// Three lines, then "more" (only when there is more); opened, the whole description scrolls inside its own space (never under the top bar
-// or the bar along the bottom), with "less" under it. Touches inside it don't move the feed.
+// Three lines, then "Show more" (only when there is more); opened, the whole description scrolls inside its own space (never under the top bar
+// or the bar along the bottom), with "Show less" under it. Touches inside it don't move the feed.
 function Description({ text, lang, open, onOpen }: { text: string; lang?: string; open: boolean; onOpen: (v: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
@@ -584,7 +584,7 @@ function Description({ text, lang, open, onOpen }: { text: string; lang?: string
         <LinkedText text={text} linkClass="font-semibold text-white underline underline-offset-2" />
       </div>
       {(long || open) && (
-        <button type="button" onClick={() => onOpen(!open)} className="mt-0.5 font-ui text-[13px] font-bold text-white hover:underline">{open ? "less" : "more"}</button>
+        <button type="button" onClick={() => onOpen(!open)} className="mt-0.5 font-ui text-[13px] font-bold text-white hover:underline">{open ? "Show less" : "Show more"}</button>
       )}
     </div>
   );
