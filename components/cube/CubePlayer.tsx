@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
-import { CubeWordmark } from "./ui";
+import { CUBE_WORDMARK_SHADOW, CubeWordmark } from "./ui";
 import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 import { streamPosterUrl } from "@/lib/screen-modes";
@@ -372,7 +372,7 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown, track, langs, onT
 }
 
 // ── Channel branding on every video (owner, 21 Dec 2026), like a TV channel's: the NotesCube logo top left, then an 18+ or For kids
-// badge where one applies; the channel's own logo top right; and the channel's name (its own, like "AceTV", else the account's)
+// badge where one applies; the channel's logo and name top right; and the channel's name (its own, like "AceTV", else the account's)
 // faint and diagonal across the middle. It never takes a tap (pointer-events none) and stays while the controls are up: the top is
 // NotesCube on the left and the channel on the right, everything else sits in the bottom bar (owner, 21 Dec 2026). The channel's icon
 // is its own logo, else the member's or organisation's picture; its name is its own, else the account's. Sized in container units, so it's the same on a
@@ -399,10 +399,11 @@ function BrandLayer({ video, account }: { video: CubeVideoView; account: boolean
         </div>
       ) : (
       <div className="absolute right-[2.2cqw] top-[2cqw] flex items-center gap-[1cqw] opacity-95">
-        {/* the name beside a picture; a channel's own logo usually carries its name already */}
-        {!ch.brandLogo && <span className="max-w-[22cqw] truncate text-[2.3cqw] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.7)]">{name}</span>}
+        {/* the channel's logo and wordmark: its name always beside its icon, its own logo too (owner, 22 Dec 2026: "Show name beside logo") */}
+        {/* with the NotesCube wordmark's own shadow (owner, 22 Dec 2026: "with shadow settings exactly as on NotesCube wordmark") */}
+        <span className="max-w-[22cqw] truncate text-[2.3cqw] font-bold text-white" style={{ filter: CUBE_WORDMARK_SHADOW }} data-brand-name>{name}</span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {icon ? <img src={icon} alt="" className={`max-h-[6.5cqw] max-w-[14cqw] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,.6)] ${ch.brandLogo ? "" : "h-[6.5cqw] w-[6.5cqw] rounded-[1.2cqw] object-cover ring-[0.3cqw] ring-[#d4a64a]/80"}`} />
+        {icon ? <img src={icon} alt="" style={{ filter: CUBE_WORDMARK_SHADOW }} className={`max-h-[6.5cqw] max-w-[14cqw] object-contain ${ch.brandLogo ? "" : "h-[6.5cqw] w-[6.5cqw] rounded-[1.2cqw] object-cover ring-[0.3cqw] ring-[#d4a64a]/80"}`} />
           : <span className="flex h-[6.5cqw] w-[6.5cqw] items-center justify-center rounded-[1.2cqw] bg-[#7A0328] text-[3cqw] font-bold text-white ring-[0.3cqw] ring-[#d4a64a]/80">{(name || "?")[0]}</span>}
       </div>
       )}
