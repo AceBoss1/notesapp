@@ -3990,3 +3990,26 @@ Merging #512 to #519 one after another dropped work in the conflict resolutions 
   #517 v0.287.0, #518 v0.288.0.
 - The BUILD_LOG sections for #513, #514 and #517, the photo paragraph in the ClockIt-Na help article and the HANDOVER rows for #514 and
   #517 are back. The roadmap, home and about now mention photos, Duet and Stitch, live wars and ClockIt-Na profiles.
+
+## Duet fixes: one logo, and a tapped remix opens that remix (v0.288.2, 21 Dec 2026)
+
+Adams sent two screenshots of a Duet: the original's half carried its own centre logo (burnt in by Stream when it was posted) and the
+new video's centre logo was laid over the whole frame as well, so the two piled up. Asked how to fix it, Adams chose **Corner logo only**;
+and "tapping any duet inside the list or tapping notification that someone made a duet from your video should open that particular duet
+and not open profile or original".
+
+- `lib/media-mark.ts`: `CORNER_ONLY_REMIXES` (side, stack, pip, stitch), `cornerOnlyRemix`, `profileSlot`; `markProfileKey` takes
+  `cornerOnly` so the two looks never share a profile. `lib/media-watermark.tsx`: `renderMarks`/`renderVideoMark` leave out the centre
+  logo when asked.
+- `lib/media-mark-server.ts`: `markProfile(..., cornerOnly)` keeps the remix profile in its own slot (`"9x16-corner"`), named
+  `NotesApp @user 9x16-corner` on Stream; retired and deleted with the rest.
+- `lib/media-server.ts`: `startMediaVideo` takes `remixKind` (the studio sends it only for a remix that shows the original) and stores
+  `cornerOnly` on the upload. `createMediaPost` refuses a corner-only upload unless the post is that kind of remix, so the centre logo
+  can't be skipped by calling the API with a remix kind and then posting on its own. The remix notice links to the Remixes feed opening on
+  the new remix (`clockitHref({ remixesOf, start })`).
+- `components/clockit/ClockitFeed.tsx`: the feed read `start` and the feed kind once, when it first opened, so tapping a tile in the remix
+  pile (or a notice) while ClockIt-Na was open kept playing what was on screen. It now follows a change of creator, remix pile or video:
+  it jumps to the video when it's already loaded, or loads the right feed opening on it. The address it writes as you swipe is ignored.
+- Remixes posted before this keep both logos; nothing is re-marked.
+- Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
+  refused on its own, a sound-only remix keeps the full mark).

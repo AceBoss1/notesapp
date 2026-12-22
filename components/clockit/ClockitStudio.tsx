@@ -624,7 +624,8 @@ export default function ClockitStudio() {
       // Its own sound's print (Original sounds), read while the video uploads.
       const printing = mayGiveSound({ songId, audience, allowShares: sw.allowShares }) ? printOfVideo(f) : Promise.resolve({});
       const up = await mediaApi<{ uploadId: string; uploadURL: string }>("/api/media/video", {
-        body: { durationSec: result.durationSec, width: result.width, height: result.height, size: f.size, name: f.name }, signedIn: true,
+        // A remix showing the original gets the corner mark only (its centre logo is already in the original's part).
+        body: { durationSec: result.durationSec, width: result.width, height: result.height, size: f.size, name: f.name, ...(remix && showsOriginal ? { remixKind: kind } : {}) }, signedIn: true,
       });
       await sendToStream(up.uploadURL, f, setProgress);
       const r = await mediaApi<{ post: MediaPostView }>("/api/media/posts", {

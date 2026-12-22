@@ -11,11 +11,21 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.288.3",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+    ],
+  },
+  {
     version: "v0.288.2",
     bump: "patch",
     date: "2026-12-21",
     changes: [
-      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+      { kind: "fixed", text: "A Duet, Top and bottom, Picture in picture or Stitch no longer shows two NotesApp logos across the middle. The part of the original already carries its own, so your new video gets only the small @you mark in the corner. Sound-only remixes keep both marks." },
+      { kind: "fixed", text: "Tapping a remix in a video's remix list now opens that remix, even when ClockIt-Na is already open." },
+      { kind: "fixed", text: "The notice that someone remixed your video now opens their remix in ClockIt-Na, not their profile." },
     ],
   },
   {
