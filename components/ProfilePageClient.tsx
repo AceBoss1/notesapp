@@ -56,6 +56,8 @@ import { MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
 import { COMMUNITY_LIVE } from "@/lib/community";
 import { orgVerified } from "@/lib/org";
 import { CLOCKIT_CREATE_PATH, CLOCKIT_NAME } from "@/lib/clockit";
+import PlatformLinks from "@/components/profile/PlatformLinks";
+import { cleanPlatforms, type PlatformLink } from "@/lib/platform-links";
 
 const SUSPENDED_AVATAR = "/images/brand/suspended-avatar.png";
 
@@ -110,6 +112,22 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
   const [followingCount, setFollowingCount] = useState<number | null>(null);
 
   useEffect(() => onAuthStateChanged(auth, setViewer), []);
+  // Their other #NotesApp profiles (ClockIt-Na, NotesCube, NotesDrama; lib/platform-links.ts), once we know who's looking: the server
+  // decides what this viewer may see. Never for the official channels or a suspended member.
+  const [platforms, setPlatforms] = useState<PlatformLink[]>([]);
+  const realUid = realProfile?.uid;
+  const realSuspended = realProfile?.suspended === true;
+  useEffect(() => {
+    if (synthetic || viewer === undefined || !realUid || realSuspended) { setPlatforms([]); return; }
+    let live = true;
+    (async () => {
+      const headers: Record<string, string> = viewer ? { Authorization: `Bearer ${await viewer.getIdToken()}` } : {};
+      const r = await fetch(`/api/profile/platforms?u=${encodeURIComponent(params.username)}`, { headers });
+      const d = r.ok ? await r.json() : null;
+      if (live) setPlatforms(cleanPlatforms(d?.platforms));
+    })().catch(() => { if (live) setPlatforms([]); });
+    return () => { live = false; };
+  }, [params.username, synthetic, viewer, realUid, realSuspended]);
   useEffect(() => {
     if (!viewer || !realProfile || viewer.uid !== realProfile.uid) { setFollowingCount(null); return; }
     getFollowedUsernames(viewer.uid).then((l) => setFollowingCount(l.length)).catch(() => setFollowingCount(null));
@@ -407,6 +425,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
         {!suspended && <PartnerBadges uid={profileUid} className="mt-2" />}
         {!suspended && <div><ProfileLiveBanner username={profile.username} /></div>}
         {!suspended && <UnverifiedOrgNotice profile={realProfile} compact />}
+        {!suspended && <PlatformLinks links={platforms} tone="notesapp" className="mt-3" label={`${profile.displayName} on #NotesApp`} />}
       </ProfileHeader>
 
     <div className="mx-auto max-w-5xl px-4 pb-16 sm:px-6 lg:px-8">
