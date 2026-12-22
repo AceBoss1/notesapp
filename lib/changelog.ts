@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.297.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+    ],
+  },
+  {
     version: "v0.296.2",
     bump: "patch",
     date: "2026-12-22",

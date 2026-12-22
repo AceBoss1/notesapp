@@ -101,6 +101,12 @@ not the site's traffic.
     stops: either store those keys as **Config** in Vercel (readable by team members; fine for ids and addresses, a judgement call
     for keys such as `FIREBASE_SERVICE_ACCOUNT_KEY` or payment secrets), or leave Vercel building main itself and disable this
     workflow. Don't set `VERCEL_BUILDS_ON_GITHUB` until a run has gone green and the site checked out.
+  - **The Firebase admin key (22 Dec 2026):** the first real run got all 97 settings back with a value, but
+    `FIREBASE_SERVICE_ACCOUNT_KEY` came back as a stand-in, not the key, so every page that reads Firestore while building failed
+    (`isn't valid JSON`). Vercel's own builds still had the real key. The fix keeps the key stored as Secret in Vercel: save the
+    same key once more as the **`production` environment secret** `FIREBASE_SERVICE_ACCOUNT_KEY` on GitHub, and the step **Firebase
+    key for the build** writes it over the stand-in for that run only (never printed; `.vercel/` is deleted at the end). If that
+    GitHub secret is missing or isn't the real key, **Check every setting came back** stops the run before building.
   - **Secrets on a public repository:** `vercel pull` brings every readable production setting onto GitHub's runner, into
     `.vercel/`. Nothing prints them, nothing is uploaded as an artifact, and `.vercel/` is deleted at the end of every run. The job
     runs only for pushes to this repository's main and by hand on main: never for pull requests or forks (GitHub gives forks and
@@ -117,14 +123,17 @@ not the site's traffic.
   **Owner steps, in order:**
 
   1. Vercel → **Account Settings** → **Tokens** → **Create**: scope it to the team that owns the #NotesApp project; expiry 90 days
-     (put a reminder to renew it). Copy it straight into step 3, nowhere else.
+     (put a reminder to renew it). Where Vercel offers it, scope it to just the #NotesApp project instead, which is narrower.
+     Copy it straight into step 3, nowhere else.
   2. The ids: Vercel → the project → **Settings** → **General** → **Project ID**, and the team's **Settings** → **General** → **Team
      ID**. (Or run `npx vercel link` in the project folder on your computer and read `projectId` and `orgId` in
      `.vercel/project.json`.)
   3. GitHub → the repository → **Settings** → **Environments** → **production** (create it if it isn't there; GitHub may list
      Vercel's own as "Production", which is a different name). Set **Deployment branches and tags** to **Selected branches** →
      `main`. Then under **Environment secrets** → **Add secret**, three times: `VERCEL_TOKEN` = the token, `VERCEL_ORG_ID` = the
-     Team ID, `VERCEL_PROJECT_ID` = the Project ID. Not as repository secrets.
+     Team ID, `VERCEL_PROJECT_ID` = the Project ID, and a fourth, `FIREBASE_SERVICE_ACCOUNT_KEY` = the whole service account JSON
+     (the same one saved in Vercel; Firebase Console → Project settings → Service accounts → Generate new private key makes a new
+     one if you don't have the file, and then update Vercel's copy too). Not as repository secrets.
   4. GitHub → **Actions** → **Deploy to Vercel** → **Run workflow** (branch main). If it stops at **Check every setting came back**, see "Settings stored as Secret" above. When it's green, open the site and check it (sign in, a journal, the shop, a payment page); Vercel
      → Deployments shows the new production deployment with no build time.
   5. Then Vercel → the project → **Settings** → **Environment Variables**: `VERCEL_BUILDS_ON_GITHUB` = `1`, **Production** only, so

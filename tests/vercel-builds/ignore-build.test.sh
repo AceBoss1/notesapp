@@ -39,7 +39,7 @@ check "production, lib change: builds" build env VERCEL_ENV=production $ignore
 # The GitHub deploy uses the same test, so the two can't drift.
 wf="$root/.github/workflows/deploy-vercel.yml"
 if grep -q "bash scripts/site-unchanged.sh" "$wf" && grep -q -- "--prebuilt --prod" "$wf" && ! grep -qE "^\s*pull_request" "$wf" \
-  && ! grep -q "upload-artifact" "$wf" && grep -q "environment: production" "$wf" && grep -q "Check every setting came back" "$wf"; then
+  && ! grep -q "upload-artifact" "$wf" && grep -q "environment: production" "$wf" && grep -q "Check every setting came back" "$wf" && grep -q "Firebase key for the build" "$wf" && grep -q "Firebase key not readable" "$wf"; then
   echo "ok   deploy-vercel.yml: shared test, prebuilt deploy, no pull_request trigger, no artifacts, production environment, empty-settings check"
 else
   echo "FAIL deploy-vercel.yml: expected the shared test, --prebuilt --prod, no pull_request trigger and no artifact upload"; fails=$((fails + 1))
