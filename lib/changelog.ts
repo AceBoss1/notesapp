@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.296.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "For our team: an email when #NotesApp stops answering, and another when it's back. It is sent from Cloudflare, so it still goes out when the whole site is down. Off until the address that gets it is added to GitHub." },
+    ],
+  },
+  {
     version: "v0.296.1",
     bump: "patch",
     date: "2026-12-22",

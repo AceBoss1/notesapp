@@ -3,7 +3,8 @@ name: Deploy cron
 # only (Actions → Deploy cron → Run workflow): once deployed it calls the live site's jobs on a schedule, so the owner chooses when.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit) and CLOUDFLARE_ACCOUNT_ID; without them the job says so and
 # stops, green. With the repository secret CRON_SECRET (the same value as CRON_SECRET in Vercel) it also sets the worker's secret of that
-# name; without it the worker is deployed but skips the /api/cron/* jobs until the secret is set (workers/cron/README.md).
+# name; without it the worker is deployed but skips the /api/cron/* jobs until the secret is set (workers/cron/README.md). With the
+# repository secret ALERT_EMAIL_TO (who gets an email when the site stops answering) it switches the outage alert on; without it, it's off.
 on:
   workflow_dispatch:
 
@@ -16,6 +17,7 @@ jobs:
     env:
       HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
       HAS_CRON_SECRET: ${{ secrets.CRON_SECRET != '' }}
+      HAS_ALERT_EMAIL: ${{ secrets.ALERT_EMAIL_TO != '' }}
     steps:
       - name: No Cloudflare keys yet
         if: env.HAS_KEYS != 'true'
@@ -55,3 +57,19 @@ jobs:
       - name: No CRON_SECRET yet
         if: env.HAS_KEYS == 'true' && env.HAS_CRON_SECRET != 'true'
         run: echo "::warning title=Cron worker has no CRON_SECRET::Deployed, but the /api/cron/* jobs are skipped until the worker has CRON_SECRET. Add the repository secret CRON_SECRET (the same value as in Vercel) and run this workflow again (workers/cron/README.md)."
+      - name: Set who gets the outage alert
+        if: env.HAS_KEYS == 'true' && env.HAS_ALERT_EMAIL == 'true'
+        uses: cloudflare/wrangler-action@v3
+        env:
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/cron
+          wranglerVersion: "4.40.0"
+          secrets: |
+            ALERT_EMAIL_TO
+          command: secret list
+      - name: No outage alert yet
+        if: env.HAS_KEYS == 'true' && env.HAS_ALERT_EMAIL != 'true'
+        run: echo "::notice title=The outage alert is off::Add the repository secret ALERT_EMAIL_TO (the address that gets an email when the site stops answering, verified in Cloudflare first) and run this workflow again (workers/cron/README.md)."
