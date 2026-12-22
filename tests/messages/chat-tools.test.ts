@@ -77,6 +77,21 @@ assert.deepEqual(parseCardLink("https://www.notesapp.name.ng/u/Emmanuel?ref=x", 
 assert.equal(parseCardLink("https://www.notesapp.name.ng/academy/teach", roots), null);
 assert.equal(parseCardLink("https://www.notesapp.name.ng/journals/a/comments", roots), null);
 assert.equal(parseCardLink("https://notesapp.name.ng.evil.com/u/emmanuel", roots), null, "look-alike domains don't count");
+// ClockIt-Na, NotesCube and NotesDrama profiles and videos (Adams, 22 Dec 2026), on the main site and on cube. and drama.
+assert.deepEqual(parseCardLink("https://www.naapp.tech/clockit/u/Emmanuel", roots), { kind: "clockitProfile", id: "emmanuel" });
+assert.deepEqual(parseCardLink("https://naapp.tech/clockit?v=AbC123xyz", roots), { kind: "clockit", id: "AbC123xyz" });
+assert.deepEqual(parseCardLink("https://naapp.tech/clockit?remixes=orig00000001&v=rmx000000002", roots), { kind: "clockit", id: "rmx000000002" });
+assert.deepEqual(parseCardLink("https://naapp.tech/u/ada/media?post=AbC123xyz", roots), { kind: "clockit", id: "AbC123xyz" });
+assert.equal(parseCardLink("https://naapp.tech/clockit", roots), null, "the feed itself");
+assert.equal(parseCardLink("https://naapp.tech/clockit?v=../x", roots), null);
+assert.deepEqual(parseCardLink("https://www.notesapp.name.ng/cube/channel/AceTV", roots), { kind: "cubeChannel", id: "acetv" });
+assert.deepEqual(parseCardLink("https://cube.naapp.tech/@AceTV", roots), { kind: "cubeChannel", id: "acetv" });
+assert.deepEqual(parseCardLink("https://cube.naapp.tech/watch/vid_12345", roots), { kind: "cube", id: "vid_12345" });
+assert.deepEqual(parseCardLink("https://naapp.tech/cube/watch/vid_12345", roots), { kind: "cube", id: "vid_12345" });
+assert.deepEqual(parseCardLink("https://naapp.tech/drama/AbCdEfGhIjKlMnOpQrSt", roots), { kind: "drama", id: "AbCdEfGhIjKlMnOpQrSt" });
+assert.deepEqual(parseCardLink("https://drama.naapp.tech/AbCdEfGhIjKlMnOpQrSt?ep=3", roots), { kind: "drama", id: "AbCdEfGhIjKlMnOpQrSt~3" });
+assert.equal(parseCardLink("https://drama.naapp.tech/studio", roots), null, "pages, not things");
+assert.equal(parseCardLink("https://cube.evil.com/watch/vid_12345", roots), null);
 // A Book a call link gets its card with Book a call (owner, 21 Dec 2026).
 assert.deepEqual(parseCardLink("https://www.naapp.tech/book/Emmanuel", [...roots, "naapp.tech"]), { kind: "booking", id: "emmanuel" });
 assert.equal(parseCardLink("https://example.com/journals/x", roots), null);
