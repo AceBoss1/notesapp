@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.290.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "ClockIt-Na analytics: 📊 Analytics on your own ClockIt-Na profile (and Open › on its 7-day card) opens your full analytics. Pick the last 7, 28 or 60 days, each compared with the same length of time before. Only you can see it." },
+      { kind: "added", text: "Overview shows your views, new followers, likes and gifts earned with ▲/▼ against the period before, your views day by day and your top ClockIts with their views, how many watched to the end and remixes." },
+      { kind: "added", text: "ClockIts lists each of your ClockIts with its views, % watched to the end, likes, remixes and gifts. Lives shows your recent lives with who joined, the peak, gifts, the result of a live war and the replay's views. Followers shows your follower count and new followers day by day." },
+      { kind: "added", text: "Earnings shows the gifts you earned and your subscriptions (your share after #NotesApp's commission), with Withdraw, which opens Gifts on your #NotesApp profile." },
+      { kind: "changed", text: "Watch time, shares and where views came from aren't shown yet, because ClockIt-Na doesn't record them; the page says so instead of guessing." },
+    ],
+  },
+  {
     version: "v0.288.2",
     bump: "patch",
     date: "2026-12-21",

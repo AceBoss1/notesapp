@@ -4013,3 +4013,36 @@ and not open profile or original".
 - Remixes posted before this keep both logos; nothing is re-marked.
 - Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
   refused on its own, a sound-only remix keeps the full mark).
+
+## ClockIt-Na analytics (v0.290.0, 22 Dec 2026)
+
+Adams, 22 Dec 2026: "clockit profile for profile owner should have analytics button". Built from the approved mockup 6 in
+`docs/mockups/clockit-profile` ("ClockIt-Na analytics", 7 days ⌄, Overview · ClockIts · Lives · Followers · Earnings).
+
+- **Where:** 📊 Analytics in the owner row of your own ClockIt-Na profile (`components/clockit/ClockitProfile.tsx`, beside Edit profile,
+  Share profile and Go live), and the 7-day card's Open ›, which used to go to the general `/profile/analytics`. Both use
+  `clockitAnalyticsHref` (`lib/clockit.ts`); the page is `/clockit/analytics` (`app/(main)/clockit/analytics/page.tsx`, noindex, the
+  ClockIt-Na icons) with `?tab=` and `?days=`.
+- **Only the owner:** `GET /api/clockit/analytics` needs a signed-in member and only ever returns their own figures
+  (`lib/clockit-analytics-server.ts` `clockitStudio`: 401 signed out, 403 for `?u=` that isn't you). Rate limit 30 per 10 minutes.
+- **Periods:** 7, 28 or 60 days (`cleanPeriod`), each against the same length before (`periodWindows`, the profile card's `weekWindows`).
+- **Overview:** Views, New followers, Likes, Gifts earned with ▲/▼; views a day (`dailyBars`, a bar per 24 hours back from now, Lagos
+  dates); Top ClockIts (views · % watched to the end · remixes, All › to the ClockIts tab).
+- **ClockIts:** each one read (the 35 newest and the 15 most viewed of the rest, `pickForAnalytics`): views now / before / ever, % of the
+  period's viewers who watched to the end (`views.completedAt`), likes (reactions dated in the period that still stand), remixes by
+  others, gifts (gifts collection `mediaId`). Posts never viewed or liked skip their count queries.
+- **Lives:** profile lives started in the period (communityRooms `hostUid`, as NotesCube analytics reads them): joined (people count, as the
+  end-of-live summary), peak, gifts (`liveId`), the last war round's result (`resultLine`), the replay and its views.
+- **Followers:** follower count, new followers now / before and a day by day chart. Unfollows delete the follow, so they can't be counted.
+- **Earnings:** ledger `gift` and `subscription` entries, net to the creator, refunds left out; Subscriptions only when there are any.
+  Withdraw gifts goes to `/u/<you>?tab=gifts` (ReceivedGifts, the gift wallet with Withdraw, the same link the payout email uses), and
+  Rates & payouts to `/profile/publishing`.
+- **Left out, not made up:** watch time (only who watched and who finished is kept, not how long), shares (`sharesCount` is never
+  counted) and where views came from (not kept on a view). They come back as `null` and `shownMetrics` drops them; the page says why.
+- **Query costs:** count() aggregations per ClockIt (up to 5 each, 50 ClockIts at most); the daily chart reads at most 3,000 view dates
+  and says so when capped; follows 3,000, gifts 3,000, remixes 1,000, ledger 5,000, rooms 100.
+- **Index:** `mediaPosts (remixOf.ownerUid ASC, createdAt ASC)` added to `firestore.indexes.json`. The others it uses already exist
+  (`follows (username, followedAt)`, `ledger (publisherUid, createdAt)`, `gifts (toUid, createdAt desc)`).
+- **Deploy:** `firebase deploy --only firestore:indexes`, then the app.
+- **Tests:** `tests/clockit/clockit-profile.test.ts` (periods, the comparison, the daily bars, % watched, metrics left out, which ClockIts
+  are read) and `tests/clockit/profile.emulator.ts` (owner only, 7 and 28 days, each tab's figures, a metric with no data left out).
