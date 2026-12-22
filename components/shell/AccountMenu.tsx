@@ -10,6 +10,7 @@ import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { WALLET_LIVE } from "@/lib/wallet";
 import { MEDIA_LIVE } from "@/lib/media-rules";
 import { useCycleMenu } from "@/lib/cycle-client";
+import type { Access } from "@/lib/admin-access";
 import { adminAccess } from "@/lib/admin-claims";
 import { useCalendarToday } from "@/components/calendar/useCalendarToday";
 import { useGoLive } from "@/components/lives/useGoLive";
@@ -37,12 +38,12 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
   const goLive = useGoLive();
   const cycle = useCycleMenu(user ?? null, profile?.accountKind === "organisation");
   const calToday = useCalendarToday(user ?? null);
-  // #NotesApp staff (the admin claim) get the Admin dashboard in the menu, to open or pin. UI only: /admin checks the claims itself.
-  const [staff, setStaff] = useState(false);
+  // #NotesApp staff (the admin claim) get the staff pages they can open in the menu, to open or pin. UI only: /admin checks the claims itself.
+  const [staff, setStaff] = useState<Access | null>(null);
   useEffect(() => {
     let on = true;
-    if (!user) { setStaff(false); return; }
-    adminAccess(user).then((a) => { if (on) setStaff(!!a); });
+    if (!user) { setStaff(null); return; }
+    adminAccess(user).then((a) => { if (on) setStaff(a); });
     return () => { on = false; };
   }, [user]);
   const [more, setMore] = useState(false);
@@ -125,7 +126,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
               <div className="min-w-0 flex-1">{row(i)}</div>
               {pinned.includes(i.href)
                 ? <span className="shrink-0 rounded-full bg-paper px-3 py-1.5 font-ui text-[12px] font-semibold text-slate">In your shortcuts</span>
-                : <button type="button" onClick={() => setPins(pin(pinned, i.href))} aria-label={`Add ${i.label} to your shortcuts`} className="flex shrink-0 items-center gap-1 rounded-full bg-crimson/10 px-3 py-1.5 font-ui text-[12px] font-semibold text-crimson hover:bg-crimson/20"><MenuGlyph name="plus" className="h-3.5 w-3.5" />Add to shortcuts</button>}
+                : <button type="button" onClick={() => setPins(pin(pinned, i.href))} aria-label={`Add ${i.label} to your shortcuts`} className="flex shrink-0 items-center gap-1 rounded-full bg-crimson/10 px-3 py-1.5 font-ui text-[12px] font-semibold text-crimson hover:bg-crimson/20"><MenuGlyph name="plus" className="h-3.5 w-3.5" />Add</button>}
             </div>
           )) : s.items.map(row)}
           {s.key === "settings" && <div className="px-3 pt-2"><p className="mb-1.5 font-mono text-[11px] uppercase tracking-eyebrow text-slate">Day or night</p><ThemeSwitch compact /></div>}
