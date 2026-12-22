@@ -5,6 +5,9 @@ import { CUBE_PAGE, CubeError, listable, subscribeRefusal, timeCursor, type Cube
 import { bellFrom, between, byPublished, channelFromProfile, ensureChannel, orIndexless, snapVideo, toChannel, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 const channelHrefOf = (username: string) => `/cube/channel/${encodeURIComponent(username)}`;
 import { cards } from "./feed-server";
+import { relationOf } from "../media-server";
+import { platformLinks } from "../platform-links-server";
+import type { PlatformLink } from "../platform-links";
 
 // Channels and subscriptions (owner, 2 Dec 2026). A channel page exists for every member with a username; its cubeChannels doc is made
 // on first use (the studio, an upload, or someone subscribing). cubeSubs/{subscriberUid}_{channelUid} holds { subscriberUid, channelUid,
@@ -21,7 +24,7 @@ async function channelUid(db: Firestore, username: unknown): Promise<string> {
 
 // The channel, as this viewer may see it: never a suspended account's or a child profile's (no username), never across a block, and a
 // young owner's only for themselves and people they follow back (like their Media page).
-async function channelFor(db: Firestore, viewer: CubeViewer | null, username: unknown): Promise<{ channel: CubeChannelStored; young: boolean }> {
+async function channelFor(db: Firestore, viewer: CubeViewer | null, username: unknown): Promise<{ channel: CubeChannelStored; young: boolean; user: Record<string, unknown> }> {
   const uid = await channelUid(db, username);
   const [u, c] = await db.getAll(db.doc(`users/${uid}`), db.doc(`cubeChannels/${uid}`));
   const user = u.data();
@@ -32,14 +35,17 @@ async function channelFor(db: Firestore, viewer: CubeViewer | null, username: un
   const channel: CubeChannelStored = stored ? { ...stored, ...fresh } : { ...fresh, subscribers: 0, videos: 0, createdAt: String(user.createdAt ?? new Date(0).toISOString()) };
   const rel = await between(db, viewer, { uid, username: fresh.username });
   if (rel.blocked || (fresh.young && !(viewer && (viewer.uid === uid || rel.mutual)))) throw new CubeError(404, "Channel not found.");
-  return { channel, young: !!fresh.young };
+  return { channel, young: !!fresh.young, user };
 }
 
 export async function getChannel(
   db: Firestore, viewer: CubeViewer | null, username: unknown, cursor: unknown,
-): Promise<{ channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean } }> {
-  const { channel } = await channelFor(db, viewer, username);
+): Promise<{ channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean }; platforms?: PlatformLink[] }> {
+  const { channel, user } = await channelFor(db, viewer, username);
   const c = timeCursor(cursor);
+  // With the first page: their other #NotesApp profiles (lib/platform-links.ts: #NotesApp, ClockIt-Na and NotesDrama), read alongside it.
+  const platforms = c ? Promise.resolve(undefined) : relationOf(db, viewer, { uid: channel.uid, username: channel.username })
+    .then((rel) => platformLinks(db, { uid: channel.uid, username: channel.username, u: user }, rel, "cube")).catch(() => [] as PlatformLink[]);
   const pageOf = await orIndexless("channel page", async () => {
     let q = db.collection("cubeVideos").where("channelUid", "==", channel.uid).where("visibility", "==", "public").where("status", "==", "ready")
       .orderBy("publishedAt", "desc").orderBy(FieldPath.documentId(), "desc");
@@ -61,9 +67,10 @@ export async function getChannel(
     const s = await db.doc(`cubeSubs/${viewer.uid}_${channel.uid}`).get();
     me = { subscribed: s.exists, bell: s.exists && s.data()?.bell === true };
   }
+  const links = await platforms;
   return {
     channel: toChannel(channel), videos: await cards(db, vids, viewer),
-    ...(pageOf.length >= CUBE_PAGE && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}), ...(me ? { me } : {}),
+    ...(pageOf.length >= CUBE_PAGE && last ? { next: `t:${last.publishedAt}|${last.id}` } : {}), ...(me ? { me } : {}), ...(links ? { platforms: links } : {}),
   };
 }
 

@@ -5,6 +5,7 @@ import { BOOK_PATH, kindWords, minutesWords } from "./book-call";
 import { resolveShareCard } from "./share-targets-server";
 import { getChannel } from "./cube/channels-server";
 import { clockitHref, CLOCKIT_NAME } from "./clockit";
+import { dramaProfilePreview } from "./drama-profile-server";
 
 // What a #NotesApp link's card shows, from our own data. Only things anyone can see: published journals (a members-only one says so but
 // shows nothing of its body), items on sale, published courses and profiles that aren't suspended. Anything else gets no card.
@@ -54,6 +55,14 @@ export async function cardFor(db: Firestore, ref: CardRef): Promise<ChatCard | n
     if (!c) return null;
     const count = `${c.videos.toLocaleString("en-GB")} ${c.videos === 1 ? "video" : "videos"}`;
     return { kind: "cubeChannel", href: `/cube/channel/${c.username}`, title: c.name, subtitle: `@${c.handle} · ${count} on NotesCube`, image: c.avatar ?? "", cta: "View channel" };
+  }
+  if (ref.kind === "dramaProfile") {
+    // As the profile's own link preview shows it (lib/drama-profile-server.ts): no card for suspended or child accounts, and a teen's
+    // card carries no bio or picture.
+    const p = await dramaProfilePreview(db, ref.id).catch(() => null);
+    if (!p) return null;
+    const name = p.title.replace(/ \(@[^)]*\) on NotesDrama$/, "");
+    return { kind: "dramaProfile", href: `/drama/u/${p.username}`, title: name, subtitle: `@${p.username} on NotesDrama · ${p.description.slice(0, 80)}`, image: p.image ?? "", cta: "View profile" };
   }
   const uid = (await db.doc(`usernames/${ref.id}`).get()).data()?.uid;
   const u = uid ? (await db.doc(`users/${uid}`).get()).data() : undefined;
