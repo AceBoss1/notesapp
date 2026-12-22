@@ -267,6 +267,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     if (p === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/drama/manifest.webmanifest", req.url));
     if (p === "/discover" || p === "/library" || p === "/me") return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url)); // the tab bar's pages
     if (p === "/studio" || p === "/studio/analytics" || /^\/studio\/[\w-]{1,64}(\/analytics)?$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));
+    // A creator's profile (Adams, 22 Dec 2026): /u/<username> and /@<username>; your own analytics at /analytics.
+    const who = /^\/(?:u\/|@)([A-Za-z0-9._-]{1,40})$/.exec(p);
+    if (who) return NextResponse.rewrite(new URL(`/drama/u/${who[1].toLowerCase()}${q}`, req.url));
+    if (p === "/analytics") return NextResponse.rewrite(new URL(`/drama/analytics${q}`, req.url));
     if (/^\/[A-Za-z0-9]{20}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url)); // a series id
     // A seeded drama's season, like /beggars-would-ride-s1 (lib/drama-seeds-server.ts seedSeasonId): its id is "<key>-s<n>", not 20 letters.
     if (/^\/[a-z0-9]+(?:-[a-z0-9]+)*-s\d{1,2}$/.test(p)) return NextResponse.rewrite(new URL(`/drama${p}${q}`, req.url));

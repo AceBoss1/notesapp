@@ -11,6 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.292.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "NotesDrama creator profiles: tap a writer's picture or name on any series to open their profile inside NotesDrama. You see their picture, name, bio, following, followers, series, views and reactions, with Follow, Message and Gift, Subscribe when they take subscribers, and #NotesApp profile › for their full profile. Links to their ClockIt-Na profile and NotesCube channel show too." },
+      { kind: "added", text: "Their series sit in tabs: Series (covers and episode counts, with each drama's seasons together) and Episodes (every episode, newest series first). ⋯ has Share (link and QR code), Report and Block." },
+      { kind: "added", text: "Every NotesDrama profile has its fans leaderboard, the top 20 of the same Top fans board as #NotesApp, plus this week's top gifters, the gifts they've been sent (people who gave anonymously show as \"A fan\", and no money is shown), and their followers and following with search and Follow back. Private lists stay private." },
+      { kind: "added", text: "Your own NotesDrama profile has Edit profile, Share profile, 📊 Analytics and ＋ New series, your last 7 days (views, plays, new followers and what you earned from unlocks), My fans, Gifts, and Drafts and My list, which only you see." },
+      { kind: "added", text: "NotesDrama analytics: 📊 Analytics opens your own analytics, over 7, 28 or 60 days against the same time before. Overview, Series, Episodes, Audience (new followers, new viewers, reactions and comments) and Earnings (from unlocks, and gifts after commission). Only you can see them, and figures NotesDrama doesn't record, like watch time, are left out and said so." },
+      { kind: "changed", text: "The roadmap, the home page and About mention NotesDrama writer profiles and analytics." },
+      { kind: "added", text: "A shared NotesDrama profile link shows the creator's own name, picture and bio in the preview. On the NotesDrama site, profiles are at /u/username and /@username." },
+    ],
+  },
+  {
     version: "v0.291.0",
     bump: "minor",
     date: "2026-12-22",

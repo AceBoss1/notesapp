@@ -46,8 +46,9 @@ export function useFanBoard(username: string, user: User | null | undefined): { 
 
 // Follow on ClockIt-Na's dark pages: the same follow record as everywhere (lib/follows.ts; firestore.rules check it), so counts, lists and
 // the Following feed all agree. Signed out, it goes to sign-in and comes back.
-export function DarkFollow({ user, username, following, followsYou = false, onChange, wide = false }: {
-  user: User | null | undefined; username: string; following: boolean; followsYou?: boolean; onChange?: (on: boolean) => void; wide?: boolean;
+// tone "drama": NotesDrama's gold, for its creator profile (components/drama/DramaProfile.tsx).
+export function DarkFollow({ user, username, following, followsYou = false, onChange, wide = false, tone = "clockit" }: {
+  user: User | null | undefined; username: string; following: boolean; followsYou?: boolean; onChange?: (on: boolean) => void; wide?: boolean; tone?: "clockit" | "drama";
 }) {
   const [on, setOn] = useState(following);
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export function DarkFollow({ user, username, following, followsYou = false, onCh
   useEffect(() => setOn(following), [following]);
   const mandatory = MANDATORY_USERNAMES.includes(username);
   const label = followLabel({ you: false, youFollow: on || mandatory, followsYou });
-  const cls = `${wide ? "flex-[1.3] py-2 text-[13px]" : "px-3 py-1.5 text-xs"} rounded-lg font-ui font-bold ${on || mandatory ? "bg-[#2a2225] text-white" : "bg-[#e5122f] text-white hover:bg-[#c90f28]"} disabled:opacity-60`;
+  const cls = `${wide ? "flex-[1.3] py-2 text-[13px]" : "px-3 py-1.5 text-xs"} rounded-lg font-ui font-bold ${on || mandatory ? (tone === "drama" ? "bg-white/10 text-white" : "bg-[#2a2225] text-white") : tone === "drama" ? "bg-[#d8b45a] text-black hover:bg-[#e8cf8a]" : "bg-[#e5122f] text-white hover:bg-[#c90f28]"} disabled:opacity-60`;
   if (user === undefined) return <span className={`${cls} text-center opacity-60`}>Follow</span>;
   if (!user) return <button type="button" onClick={() => { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`; }} className={cls}>Follow</button>;
   if (mandatory) return <span className={`${cls} cursor-default text-center`} title="Auto-followed for every member on the free tier.">Following</span>;

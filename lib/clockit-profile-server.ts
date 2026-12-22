@@ -223,11 +223,6 @@ export async function clockitGifts(db: Firestore, viewer: Person | null, usernam
 
   // The latest gifters: "A fan" for anonymous gifts and for members kept off lists whom the viewer doesn't follow.
   const rows = recentSnap.docs.map((d) => d.data());
-  const senders = Array.from(new Set(rows.map((r) => String(r.fromUid ?? "")).filter(Boolean)));
-  const users = senders.length ? await db.getAll(...senders.map((s) => db.doc(`users/${s}`))) : [];
-  const byUid = new Map(users.map((s) => [s.id, s.data()]));
-  const follows = viewer?.username && senders.length ? await db.getAll(...senders.map((s) => db.doc(`follows/${viewer.uid}_${String(byUid.get(s)?.username ?? "-")}`))) : [];
-  const followed = new Set(follows.filter((f) => f.exists).map((f) => f.id.slice(viewer!.uid.length + 1)));
   const captions = new Map<string, string>();
   const mediaIds = Array.from(new Set(rows.map((r) => String(r.mediaId ?? "")).filter(Boolean)));
   if (mediaIds.length) {
@@ -236,7 +231,20 @@ export async function clockitGifts(db: Firestore, viewer: Person | null, usernam
       if (p && p.ownerUid === uid && mediaVisible({ owner: u, audience: p.audience, status: p.status, rel })) captions.set(s.id, String(p.title || p.caption || "").slice(0, 80));
     });
   }
-  const recent: GiftSender[] = rows.map((r) => {
+  const recent = await giftSenders(db, viewer, rows, captions);
+  return { owner: { uid, username: found.username, displayName: String(u.displayName || found.username) }, kinds, total: giftTotal(kinds), topClockits, recent };
+}
+
+// Gifts (rows of gifts/{ref}) as a public list shows who sent them: "A fan" for anonymous gifts, and for members kept off lists (teen
+// mode) whom the viewer doesn't follow. No money. captions: the visible ClockIts' captions by id. Shared with NotesDrama's profile
+// (lib/drama-profile-server.ts).
+export async function giftSenders(db: Firestore, viewer: Person | null, rows: DocumentData[], captions: Map<string, string> = new Map()): Promise<GiftSender[]> {
+  const senders = Array.from(new Set(rows.map((r) => String(r.fromUid ?? "")).filter(Boolean)));
+  const users = senders.length ? await db.getAll(...senders.map((s) => db.doc(`users/${s}`))) : [];
+  const byUid = new Map(users.map((s) => [s.id, s.data()]));
+  const follows = viewer?.username && senders.length ? await db.getAll(...senders.map((s) => db.doc(`follows/${viewer.uid}_${String(byUid.get(s)?.username ?? "-")}`))) : [];
+  const followed = new Set(follows.filter((f) => f.exists).map((f) => f.id.slice(viewer!.uid.length + 1)));
+  return rows.map((r) => {
     const su = byUid.get(String(r.fromUid ?? ""));
     const shown = !!su && su.suspended !== true && gifterShown({ anonymous: r.anonymous === true, keptOff: keptOffLists(su), viewerFollows: followed.has(String(su.username ?? "")), self: viewer?.uid === r.fromUid });
     const where: GiftSender["where"] = r.context === "media" ? "clockit" : r.context === "live" || r.liveId ? "live" : r.context === "profile" ? "profile" : "other";
@@ -248,7 +256,6 @@ export async function clockitGifts(db: Firestore, viewer: Person | null, usernam
       at: String(r.createdAt ?? ""), where, ...(caption !== undefined ? { mediaId: String(r.mediaId), caption } : {}),
     };
   });
-  return { owner: { uid, username: found.username, displayName: String(u.displayName || found.username) }, kinds, total: giftTotal(kinds), topClockits, recent };
 }
 
 // ── Followers, following and friends, each row with Follow / Follow back ──

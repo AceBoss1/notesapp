@@ -233,6 +233,28 @@ Views, "watched to the end" and likes are from signed-in members, never your own
 - Ludo, Whot, Achi, Ace of Spades and Ncho are coming soon.
 - **Highlights:** a recorded game stream's highlight says what you played and how it went, like "Streamed chess · won in 32 moves".
 `),
+    A("notesdrama", "NotesDrama: short drama series, writer profiles and analytics", "Publishing and earning", `
+**NotesDrama** ([/drama](/drama)) is short drama series made for your phone: swipe through stories episode by episode, and make your own in the **Create** studio, writing it yourself or developing it with Nana.
+
+**Writer profiles:** tap a writer's picture or name on any series (the **by** line, or **Written by** in the credits) and then their name or **Open NotesDrama profile** to open their NotesDrama profile. It shows their picture, name, bio, how many they follow, their followers, their series, how many times their series were opened (**Views**) and the reactions on them. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **Subscribe** shows when they take subscribers, and **#NotesApp profile ›** opens their full profile. Links to their **ClockIt-Na** profile and, once it has a video, their **NotesCube channel** sit beside it. **⋯** at the top has Share (copy the link or show a QR code), Report and Block. On the NotesDrama site a profile is also at **/u/username** or **/@username**, and a shared profile link shows the writer's own name, picture and bio.
+
+**Series and episodes:** the **Series** tab shows their published series with covers and episode counts; a drama in several seasons is one cover, with **S1**, **S2** and so on under it to open each season. The **Episodes** tab lists every episode, the newest series first, with which are free. Drafts never show to anyone but their writer.
+
+**Fans and gifts on a profile:** **Top fans** (and **Leaderboard ›**) opens the fans leaderboard: the top 20 of the same Top fans board as on #NotesApp, with your own place and how points are earned; **Top gifters** is who sent them the most gifts this week. **Gifts sent to** them shows which gifts they've been sent and how many of each, and who sent them lately. People who gave anonymously show as "A fan", and no money is shown.
+
+**Following and followers:** tap either count to see the lists, with **Friends** (people who follow each other), a search, and **Follow** or **Follow back** on each row. Private lists stay private, as on #NotesApp. A member in teen mode shows their series only to people they both follow; anyone else sees just their name and **Follow**.
+
+**Your own profile:** **Me → My NotesDrama profile**, or your own name on a series, opens it, with **Edit profile**, **Share profile**, **📊 Analytics** and **＋ New series** (the studio). **Analytics · last 7 days** shows how often your series were opened, episode plays, new followers and what you earned from unlocks, against the week before; **Open ›** goes to your full analytics. **My fans** and **Gifts** open your own lists, and the **Drafts** and **My list** tabs only you see.
+
+**Your analytics:** **📊 Analytics** (or **Me → Analytics**) opens your NotesDrama analytics. Pick **7**, **28** or **60 days**; every figure is compared with the same number of days just before, with ▲ or ▼. Only you can see them.
+- **Overview:** series opened, episode plays, new viewers, episodes finished, new followers, reactions, comments, My list saves, unlocks, what you earned from unlocks and gifts earned, with a chart of plays a day and your top series.
+- **Series:** each series' figures for the period, the most played first; tap one for its own page (where viewers drop off, its parts and unlocks, and its ad share).
+- **Episodes:** every episode's plays, viewers, reach (the share of episode 1's viewers who started it), how many finished it, unlocks, reactions and comments. These are totals since the episode came out: episodes aren't counted day by day.
+- **Audience:** your followers, new followers a day, new viewers, and the reactions and comments made in the period.
+- **Earnings:** what you earned from paid unlocks, gifts earned after #NotesApp's commission (from everywhere on #NotesApp), paid unlocks and unlock ads watched, with your **Wallet**. Your share of unlock ads comes in your monthly ad share statement.
+
+**What isn't shown:** watch time and where viewers came from, because NotesDrama doesn't record them. Viewers are signed-in members, each counted once; plays include guests; your own views don't count.
+`),
     A("referrals", "Referrals and affiliates", "Publishing and earning", `
 **Your link:** go to **Account → Referrals** ([/profile/referrals](/profile/referrals)) and copy your link (it looks like \`/r/yourname\`). Verify your email first: links only earn for verified members.
 
