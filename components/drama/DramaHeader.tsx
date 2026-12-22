@@ -5,6 +5,7 @@ import { useAuthUser } from "@/components/jobs/useAuthUser";
 import { useDramaHref } from "./links";
 import { dramaPath } from "./DramaNav";
 import { nairaShort, useBalance } from "./dramaData";
+import SeasonalHat from "@/components/SeasonalHat";
 
 // NotesDrama's own header (no #NotesApp site chrome): the icon on phones, the icon and wordmark on computers, Create and sign-in.
 // Hidden in the player, which is full screen, on Discover, which fills the screen too, and on a creator's profile and the analytics,
@@ -22,7 +23,7 @@ export default function DramaHeader() {
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <Link href={href("/drama")} className="flex items-center gap-2" aria-label="NotesDrama home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/drama/icon-64.png" alt="" width={36} height={36} className="h-9 w-9" />
+          <span className="relative shrink-0"><img src="/drama/icon-64.png" alt="" width={36} height={36} className="h-9 w-9" /><SeasonalHat /></span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/drama/wordmark.png" alt="NotesDrama" className="hidden h-7 w-auto sm:block" />
           <span className="text-lg font-bold sm:hidden">Notes<span className="text-[#e2463f]">Drama</span></span>

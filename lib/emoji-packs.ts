@@ -4,7 +4,7 @@
 // - Flags: in their own colours (Noto Color Emoji), since a flag in one colour isn't that flag;
 // - the rest: everyday emojis drawn in one colour with Google's Noto Emoji font (open licence, OFL), loaded in app/layout.tsx.
 // - Our brands: each NotesApp brand's own mark as a small picture (lib/brands.ts), in its own colours.
-// Our brands, Afro culture, Faces and Flags are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
+// Our brands, Afro culture, Faces, Flags and the seasonal packs (Christmas, Valentine, Easter, Independence & anniversary) are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
 import { AFRICA_DRAWINGS } from "./africa-drawings";
 import type { AccountTier } from "./users";
 import { COUNTRIES, flagCode, flagOf } from "./countries";
@@ -43,6 +43,57 @@ export const EMOJI_PACKS: EmojiPack[] = [
       ["neutral", "😐", "Neutral"], ["smirk", "😏", "Smirk"], ["eye-roll", "🙄", "Eye roll"], ["relieved", "😌", "Relieved"], ["sleepy", "😴", "Sleeping"],
       ["cool", "😎", "Cool"], ["nerd", "🤓", "Nerd"], ["party", "🥳", "Party"], ["pleading", "🥺", "Pleading"], ["cry", "😢", "Crying"],
       ["sob", "😭", "Sobbing"], ["scream", "😱", "Scream"], ["angry", "😠", "Angry"], ["mind-blown", "🤯", "Mind blown"], ["yawn", "🥱", "Yawn"],
+    ]),
+  },
+  {
+    // Christmas and the new year (Adams, 22 Dec 2026: "have a seasonal emoji set ... free for everyone").
+    id: "christmas", name: "Christmas", free: true,
+    emojis: glyphs([
+      ["christmas-tree", "🎄", "Christmas tree"], ["father-christmas", "🎅", "Father Christmas"], ["mother-christmas", "🤶", "Mother Christmas"],
+      ["snowman", "⛄", "Snowman"], ["snowflake", "❄️", "Snowflake"], ["present", "🎁", "Present"], ["xmas-bell", "🔔", "Bell"], ["xmas-star", "⭐", "Star"],
+      ["xmas-candle", "🕯️", "Candle"], ["reindeer", "🦌", "Reindeer"], ["sleigh", "🛷", "Sleigh"], ["stocking", "🧦", "Stocking"], ["cookie", "🍪", "Cookie"],
+      ["milk", "🥛", "Milk"], ["chicken", "🍗", "Chicken"], ["rice", "🍚", "Rice"], ["xmas-fireworks", "🎆", "Fireworks"], ["sparkler", "🎇", "Sparkler"],
+      ["xmas-cheers", "🥂", "Cheers"], ["xmas-champagne", "🍾", "Champagne"], ["party-popper", "🎉", "Party popper"], ["xmas-confetti", "🎊", "Confetti"],
+      ["xmas-sparkles", "✨", "Sparkles"], ["thank-god", "🙏", "Thank God"], ["church", "⛪", "Church"], ["angel", "👼", "Angel"], ["glowing-star", "🌟", "Glowing star"],
+      ["carols", "🎶", "Carols"], ["new-year", "🗓️", "New year"], ["midnight", "🕛", "Midnight"],
+    ]),
+  },
+  {
+    // Valentine (Adams, 22 Dec 2026: Valentine and Easter versions, free for everyone like Christmas).
+    id: "valentine", name: "Valentine", free: true,
+    emojis: glyphs([
+      ["cupid", "💘", "Cupid's arrow"], ["heart-gift", "💝", "Heart gift"], ["sparkling-heart", "💖", "Sparkling heart"], ["two-hearts", "💕", "Two hearts"],
+      ["love-letter", "💌", "Love letter"], ["rose", "🌹", "Rose"], ["bouquet", "💐", "Bouquet"], ["chocolate", "🍫", "Chocolate"], ["teddy-bear", "🧸", "Teddy bear"],
+      ["val-ring", "💍", "Ring"], ["kiss-mark", "💋", "Kiss"], ["val-heart-eyes", "😍", "Heart eyes"], ["in-love", "🥰", "In love"], ["blow-kiss", "😘", "Blowing a kiss"],
+      ["couple", "💑", "Couple"], ["couple-kiss", "💏", "Kiss (couple)"], ["heart-hands", "🫶", "Heart hands"], ["val-cheers", "🥂", "Cheers"], ["val-present", "🎁", "Present"],
+      ["val-candle", "🕯️", "Candle"], ["wine", "🍷", "Wine"], ["love-song", "🎶", "Love song"], ["val-dance", "💃", "Dancing"], ["val-picture", "📸", "Picture"],
+      ["val-cake", "🍰", "Cake"], ["growing-heart", "💗", "Growing heart"], ["revolving-hearts", "💞", "Hearts"], ["butterflies", "🦋", "Butterflies"],
+      ["val-blossom", "🌸", "Blossom"], ["val-sparkles", "✨", "Sparkles"],
+    ]),
+  },
+  {
+    // Easter.
+    id: "easter", name: "Easter", free: true,
+    emojis: glyphs([
+      ["hatching-chick", "🐣", "Hatching chick"], ["chick", "🐥", "Chick"], ["bunny", "🐰", "Bunny"], ["egg", "🥚", "Egg"], ["basket", "🧺", "Basket"],
+      ["cross", "✝️", "Cross"], ["easter-church", "⛪", "Church"], ["prayer", "🙏", "Prayer"], ["dove", "🕊️", "Dove"], ["tulip", "🌷", "Tulip"],
+      ["easter-blossom", "🌸", "Blossom"], ["flower", "🌼", "Flower"], ["palm-branch", "🌿", "Palm branch"], ["bread", "🍞", "Bread"], ["easter-wine", "🍷", "Wine"],
+      ["easter-candle", "🕯️", "Candle"], ["easter-bell", "🔔", "Bell"], ["easter-sunrise", "🌅", "Sunrise"], ["sun", "☀️", "Sun"], ["hymns", "🎶", "Hymns"],
+      ["lamb", "🐑", "Lamb"], ["easter-chicken", "🍗", "Chicken"], ["easter-rice", "🍚", "Rice"], ["easter-present", "🎁", "Present"], ["easter-love", "🫶", "Love"],
+      ["easter-sparkles", "✨", "Sparkles"], ["rainbow", "🌈", "Rainbow"], ["butterfly", "🦋", "Butterfly"], ["easter-celebrate", "🎉", "Celebrate"], ["home", "🏡", "Home"],
+    ]),
+  },
+  {
+    // Independence Day and #NotesApp's launch anniversary, both on 1 October.
+    id: "naija", name: "Independence & anniversary", free: true,
+    emojis: glyphs([
+      ["anniversary-cake", "🎂", "Anniversary cake"], ["naija-party", "🎉", "Party popper"], ["naija-confetti", "🎊", "Confetti"], ["naija-balloon", "🎈", "Balloon"],
+      ["party-face", "🥳", "Party face"], ["naija-present", "🎁", "Present"], ["naija-candle", "🕯️", "Candle"], ["eagle", "🦅", "Eagle"], ["horse", "🐎", "Horse"],
+      ["green-heart", "💚", "Green heart"], ["white-heart", "🤍", "White heart"], ["naija-trophy", "🏆", "Trophy"], ["naija-fireworks", "🎆", "Fireworks"],
+      ["naija-cheers", "🥂", "Cheers"], ["naija-hands-up", "🙌", "Hands up"], ["raised-fist", "✊", "Power"], ["peace-dove", "🕊️", "Peace"], ["africa-globe", "🌍", "Africa"],
+      ["naija-calendar", "🗓️", "Calendar"], ["launch", "🚀", "Launch"], ["naija-star", "⭐", "Star"], ["naija-music", "🎶", "Music"], ["naija-dance", "💃", "Dancing"],
+      ["drum", "🥁", "Drum"], ["jollof", "🍛", "Jollof"], ["naija-champagne", "🍾", "Champagne"], ["landmark", "🏛️", "Landmark"], ["megaphone", "📣", "Megaphone"],
+      ["naija-medal", "🎖️", "Medal"], ["seedling", "🌱", "Growth"],
     ]),
   },
   {
