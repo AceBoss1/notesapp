@@ -11,7 +11,7 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.294.0",
+    version: "v0.295.0",
     bump: "minor",
     date: "2026-12-22",
     changes: [
@@ -23,13 +23,21 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    version: "v0.293.0",
+    version: "v0.294.0",
     bump: "minor",
     date: "2026-12-22",
     changes: [
       { kind: "added", text: "Christmas caps: until 5 January, the logos of #NotesApp, Notes Arcade, NotesDrama, NotesCube and ClockIt-Na wear a red Santa cap, at the top of each platform and on the browser tab. They go back to normal on 6 January by themselves." },
       { kind: "added", text: "Christmas stickers: every platform's icon in a Santa cap, in a new Christmas pack at the top of the chat sticker picker. The Christmas icons are also on each brand's logo page and in the logo pack." },
       { kind: "added", text: "A Christmas emoji pack, free for everyone: 30 emojis, from the tree, Father Christmas and presents to chicken and rice, fireworks, church and carols. Until 5 January the \"Our brands\" emojis wear the cap too." },
+    ],
+  },
+  {
+    version: "v0.293.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "fixed", text: "New releases are announced in #announcements on our Discord again. When several were missed, one message lists them all." },
     ],
   },
   {
