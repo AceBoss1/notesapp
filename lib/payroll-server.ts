@@ -192,7 +192,7 @@ export async function markLinePaid(db: Firestore, c: Caller, period: string, sta
     return l!;
   });
   try {
-    const e = await createEntry(db, c, { kind: "payroll", category: "salary", amountKobo: line.amountKobo, occurredOn: lagosDate(now), party: line.name, description: `Salary ${period}${line.adjustNote ? ` (${line.adjustNote})` : ""}`, period }, now);
+    const e = await createEntry(db, c, { kind: "payroll", category: "salary", amountKobo: line.amountKobo, occurredOn: lagosDate(now), party: line.name, description: `Salary ${period}${line.adjustNote ? ` (${line.adjustNote})` : ""}`, period, confirmLarge: [line.amountKobo] }, now); // agreed when the pay was set
     await mutateLine(db, period, staffId, () => ({ paidEntryId: e.id }));
     await log(db, c, "paid", `${period} ${line.name} ${naira(line.amountKobo)}`, now);
     return { entryId: e.id };

@@ -67,7 +67,7 @@ export async function startRun(db: Firestore, orgUid: string, actor: string, per
       const s = bySetup.get(p.uid)!;
       const prev = old?.lines.find((l) => l.memberUid === p.uid);
       const base: PayLine = { ...payslip(s), memberUid: p.uid, name: p.name, status: "pending" };
-      return prev?.deductionKobo ? withDeduction(base, s, prev.deductionKobo / 100, prev.deductionNote) : base;
+      return prev?.deductionKobo ? withDeduction(base, s, prev.deductionKobo / 100, prev.deductionNote, [prev.deductionKobo]) : base;
     });
     if (!lines.length) throw new HubError("Set up pay for at least one person first.");
     const at = now.toISOString();
@@ -85,7 +85,7 @@ async function draft(db: Firestore, orgUid: string, period: string) {
   return { ref, run };
 }
 
-export async function setDeduction(db: Firestore, orgUid: string, actor: string, period: string, memberUid: string, amount: unknown, note: unknown, now = new Date()) {
+export async function setDeduction(db: Firestore, orgUid: string, actor: string, period: string, memberUid: string, amount: unknown, note: unknown, now = new Date(), confirmLarge?: unknown) {
   await mustRole(db, orgUid, actor, true);
   const { ref, run } = await draft(db, orgUid, period);
   if (run.status !== "draft") throw new HubError("An approved month can't be changed.", 409);
@@ -94,7 +94,7 @@ export async function setDeduction(db: Firestore, orgUid: string, actor: string,
   const setup = (await db.doc(`${SETUPS}/${orgUid}_${memberUid}`).get()).data() as PaySetup | undefined;
   if (!setup) throw new HubError("Their pay isn't set up any more. Start the month again.", 409);
   const lines = [...run.lines];
-  lines[i] = withDeduction(lines[i], setup, amount, note);
+  lines[i] = withDeduction(lines[i], setup, amount, note, confirmLarge);
   await ref.update({ lines, updatedAt: now.toISOString() });
   return lines[i];
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "@/components/IntentLink";
 import { categoryLabel, longDate, naira, shortDate, whatOf, type Cash, type CapState, type Entry, type Pnl } from "@/lib/books";
 import { Badge, Icon, entryBadge, timeOf, pill, type Api } from "./shared";
+import { moneySize } from "@/lib/large-amount";
 import { SavedSale } from "./RecordSale";
 import { OutboxPanel } from "./outbox";
 
@@ -48,7 +49,7 @@ export default function Home({ data, api, onSale, onExpense, onNana, onChanged, 
           <p className="font-mono text-[11px] uppercase tracking-eyebrow text-paper/80">Profit today so far</p>
           {data.change !== null && <span className="rounded-full bg-paper/15 px-3 py-1 text-xs font-semibold text-paper">{data.change >= 0 ? "▲" : "▼"} {Math.abs(data.change)}% on last {new Date(`${data.today}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}</span>}
         </div>
-        <p className="mt-3 font-ui text-5xl font-extrabold tracking-tight text-paper">{naira(p.netKobo)}</p>
+        <p className={`mt-3 whitespace-nowrap font-ui font-extrabold tracking-tight text-paper ${moneySize(naira(p.netKobo), true)}`}>{naira(p.netKobo)}</p>
         <p className="mt-3 text-[15px] text-paper/85">{naira(p.salesKobo - p.refundsKobo)} sales − {naira(p.costKobo)} cost of what you sold − {naira(p.expensesKobo + p.commissionKobo)} expenses</p>
       </section>
 
@@ -100,7 +101,7 @@ export default function Home({ data, api, onSale, onExpense, onNana, onChanged, 
   );
 }
 function TileBox({ label, value, sub }: { label: string; value: string; sub: React.ReactNode }) {
-  return <div className="card h-full p-4"><p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson">{label}</p><p className="mt-1.5 font-ui text-2xl font-bold text-ink">{value}</p><p className="mt-1 text-[13px] leading-snug text-slate">{sub}</p></div>;
+  return <div className="card h-full p-4"><p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson">{label}</p><p className={`mt-1.5 whitespace-nowrap font-ui font-bold text-ink ${moneySize(value)}`}>{value}</p><p className="mt-1 text-[13px] leading-snug text-slate">{sub}</p></div>;
 }
 
 // A list of entries; tap one for its details: the receipt (for a sale), receipt photos (for an expense), and void.

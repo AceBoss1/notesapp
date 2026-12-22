@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { naira } from "@/lib/finance";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_STAFF_KOBO, moneySize } from "@/lib/large-amount";
 import { TEMPLATES, daysLeft, monthlyAfter, monthlyAfterKobo, remainingCents, usd, usedCents, worthKobo, type Grant, type GrantInput } from "@/lib/grants";
 
 type Data = { grants: Grant[]; today: string; canWrite: boolean };
@@ -63,6 +65,12 @@ export default function GrantsPage() {
     try { await call(body); setNote(ok); await load(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   };
 
+  // Its worth in naira is what the ledger records, so a large one is asked about first (lib/large-amount.ts).
+  const toLedger = async (g: Grant) => {
+    const confirmLarge = await askLargeAmount([{ label: `${g.title} · ${usd(g.valueCents)} at ₦${g.fxNgn}/$ · in-kind, not cash`, kobo: worthKobo(g) ?? 0 }], LARGE_STAFF_KOBO).catch(() => null);
+    if (confirmLarge) await run({ action: "ledger", id: g.id, confirmLarge }, "Added to the ledger as an in-kind grant.");
+  };
+
   // Naira is what lands on the accounts and in Traction, so it leads; dollars are the provider's own figure. A grant with no rate entered
   // counts in dollars only (and the card says so). Pending ones are not counted until approved.
   const totals = useMemo(() => {
@@ -103,7 +111,7 @@ export default function GrantsPage() {
               ["Still to use", naira(totals.leftKobo), `${usd(totals.left)} · credit left, plus plans' full value`],
               ["Costs after free", `${naira(totals.afterKobo)}/mo`, `${usd(totals.after)}/mo if every plan turns paid`],
             ].map(([l, v, n]) => (
-              <div key={l} className="card p-4"><p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">{l}</p><p className="mt-1 font-display text-2xl text-ink">{v}</p><p className="mt-1 text-xs text-slate">{n}</p></div>
+              <div key={l} className="card p-4"><p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">{l}</p><p className={`mt-1 whitespace-nowrap font-display ${moneySize(v)} text-ink`}>{v}</p><p className="mt-1 text-xs text-slate">{n}</p></div>
             ))}
           </div>
 
@@ -171,7 +179,7 @@ export default function GrantsPage() {
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button type="button" className={ghost} onClick={() => { setEditing(g.id); setForm(toForm(g)); }}>Edit</button>
                       {g.kind === "credit" && <button type="button" className={ghost} onClick={() => setUseFor(useFor === g.id ? null : g.id)}>Record usage</button>}
-                      {g.status === "pending" ? null : g.ledgerEntryId ? <Link className={ghost} href="/admin/team/finance">In the ledger</Link> : <button type="button" className={ghost} disabled={busy || g.fxNgn <= 0} title={g.fxNgn <= 0 ? "Add the naira per dollar rate first (Edit)" : ""} onClick={() => run({ action: "ledger", id: g.id }, "Added to the ledger as an in-kind grant.")}>Add to ledger</button>}
+                      {g.status === "pending" ? null : g.ledgerEntryId ? <Link className={ghost} href="/admin/team/finance">In the ledger</Link> : <button type="button" className={ghost} disabled={busy || g.fxNgn <= 0} title={g.fxNgn <= 0 ? "Add the naira per dollar rate first (Edit)" : ""} onClick={() => toLedger(g)}>Add to ledger</button>}
                       {g.status === "pending" && <button type="button" className={btn} onClick={() => { setEditing(g.id); setForm({ ...toForm(g), pending: false }); }}>Approved: enter details</button>}
                       {g.status === "pending" ? <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "status", id: g.id, status: "cancelled" }, "Marked as not approved.")}>Not approved</button> : g.status === "active" ? <>
                         <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "status", id: g.id, status: "cancelled" }, "Marked cancelled. No more reminders.")}>Mark cancelled</button>
