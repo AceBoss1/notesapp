@@ -6,6 +6,7 @@ import type { RoomDoc } from "./rooms";
 import { MEDIA_SOUND, type MediaPostDoc } from "./media-rules";
 import { HIGHLIGHT_TRIES, HIGHLIGHT_WAIT_DAYS, highlightCaption, highlightWindow } from "./live-highlights";
 import { highlightCaptionFor, warForHighlight, type LiveBattle } from "./live-wars";
+import { gameCaption } from "./live-games";
 
 // Highlights of lives on ClockIt-Na (Adams, 19 Dec 2026: "when it ends, if recording and replay is enabled it would be saved on Cube and
 // every other place gets maybe a highlight and a view full live on Cube link at the end of the highlight playing"). docs/CUBE_LIVE.md.
@@ -22,6 +23,8 @@ import { highlightCaptionFor, warForHighlight, type LiveBattle } from "./live-wa
 // ClockIt-Na live wars (v0.286.0, lib/live-wars.ts): a Fan wars or Tap wars live posts a highlight for both creators, each linking to the
 // same full live, with the round's result as the caption ("Fan wars with @amaka · @emmanuel won 7,980 to 5,020"). With several rounds,
 // the last one counted is the one named. Taking the NotesCube video down takes both highlights down (dropHighlight for each id).
+// Stream a game (v0.289.0, lib/live-games.ts): a game stream's highlight is captioned with the game and how it went ("Streamed chess ·
+// won in 32 moves"; lib/live-games.ts gameCaption), from the last game of the live.
 
 export type HighlightDeps = { clip(o: { sourceUid: string; start: number; end: number; creator: string; name: string }): Promise<string>; remove(uid: string): Promise<void> };
 export const realHighlightDeps = (): HighlightDeps => ({
@@ -81,7 +84,7 @@ export async function makeLiveHighlight(db: Firestore, cubeVideoId: string, deps
   }
   const at = now.toISOString();
   const doc: MediaPostDoc = {
-    ownerUid: v.channelUid, ownerUsername: String(host.username), kind: "video", caption: war ? highlightCaptionFor(war, v.channelUid) : highlightCaption(v.title), sound: MEDIA_SOUND,
+    ownerUid: v.channelUid, ownerUsername: String(host.username), kind: "video", caption: war ? highlightCaptionFor(war, v.channelUid) : gameCaption(room.game) ?? highlightCaption(v.title), sound: MEDIA_SOUND,
     // uploadId: no Media upload slot was used (refreshVideo finds none, so nothing is given back if it fails). marked: cut from the marked copy.
     video: { streamUid, durationSec: win.end - win.start, bytes: 0, uploadId: `highlight-${cubeVideoId}`, marked: true },
     status: "processing", audience: "everyone", allowComments: true, allowShares: true, allowGifts: true, allowDownloads: false, pinned: false,

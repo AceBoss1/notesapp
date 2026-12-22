@@ -104,6 +104,7 @@ export type MerchOrder = {
   // Merch in 3D (v0.186.0): what was chosen. Older orders have none of these.
   product?: string; // "item:tshirt" or "design:black-drip"
   colour?: string; colourName?: string; place?: MerchPlace; backName?: string; designId?: string; pattern?: MerchPatternId; patternName?: string;
+  cardFor?: MerchCardFor; // an NFC contact card: whose card to print and the address to write on its chip
   parcelId?: string; // set at checkout (older orders get one on their first status change)
   uid: string;
   email: string;
@@ -157,6 +158,22 @@ export const MERCH_DESIGNS: MerchDesign[] = [
 ];
 export const getMerchDesign = (id: unknown) => MERCH_DESIGNS.find((d) => d.id === id);
 
+// #NotesApp NFC contact cards (owner, 21 Dec 2026: NFC cards and stickers for the digital card at /cc/<username>). Made for one member:
+// the order carries the buyer's username and their card's address (MerchCardFor), taken from their profile at checkout, never typed,
+// so fulfilment prints their card (/cc/<username>/print) and writes the chip with that address. No colour, logo or size to choose.
+// Prices are Admin's (Admin → Merch → Settings → NFC contact cards); these are only the built-in defaults.
+// Drawn by components/merch/NfcCardMockup.tsx (no photo yet).
+export type MerchCard = { id: "nfc-card" | "nfc-stickers"; name: string; pack: number; blurb: string };
+export const MERCH_CARDS: MerchCard[] = [
+  { id: "nfc-card", name: "NFC contact card", pack: 1,
+    blurb: "A PVC card printed with your contact card: your photo, name and role on the front, the QR code to your card on the back. Its NFC chip is written with your card's address, so a tap on a phone opens it." },
+  { id: "nfc-stickers", name: "NFC sticker pack", pack: 5,
+    blurb: "Five round NFC stickers, each written with your card's address. Put one on your phone case, laptop, desk or shop counter: a tap on a phone opens your card." },
+];
+export const getMerchCard = (id: unknown) => MERCH_CARDS.find((c) => c.id === id);
+// Whose card an NFC order is made for: the buyer's username and the address their chip is written with (lib/nfc-card.ts nfcCardUrl).
+export type MerchCardFor = { username: string; url: string };
+
 // The owner's two #NotesApp pattern backgrounds (19 Nov 2026; their Moda canvas "notesapp Merch Pattern Backgrounds"). Mugs, cups, the
 // Stanley cup, the laptop bag and the mouse pad take one all over, with the logo on top; a shirt takes one on its back, with no logo
 // there and the name on top if one is chosen. The tall picture is for shirt backs, the wide one for everything else.
@@ -169,7 +186,8 @@ export type MerchPatternId = MerchPattern["id"];
 export const patternOf = (id: unknown): MerchPattern | null => MERCH_PATTERNS.find((p) => p.id === id) ?? null;
 const PATTERN_ALL_OVER: MerchShape[] = ["mug", "coffeecup", "stanley", "laptopbag", "mousepad"];
 // Where a pattern goes on a product: all over, on the back (shirts), or nowhere (the cap).
-export function patternWhere(p: { kind: "item"; item: MerchItem } | { kind: "design" }): "all" | "back" | null {
+export function patternWhere(p: { kind: "item"; item: MerchItem } | { kind: "design" } | { kind: "card" }): "all" | "back" | null {
+  if (p.kind === "card") return null; // printed with the member's own card design
   if (p.kind === "design" || p.item.shape === "tshirt") return "back";
   return PATTERN_ALL_OVER.includes(p.item.shape) ? "all" : null;
 }
@@ -189,6 +207,7 @@ export type MerchSettings = {
   deliveryKobo: number;
   items: { id: string; priceKobo: number; on: boolean; colours: MerchColourId[] }[];
   designs: { id: string; priceKobo: number; on: boolean }[];
+  cards: { id: string; priceKobo: number; on: boolean }[]; // NFC contact cards (added 21 Dec 2026; older saved settings get the defaults)
   extras: { backKobo: number; xxlKobo: number; wrapKobo: number; nameKobo: number; patternKobo: number };
 };
 const DEFAULT_COLOURS: Record<string, MerchColourId[]> = {
@@ -197,6 +216,9 @@ const DEFAULT_COLOURS: Record<string, MerchColourId[]> = {
 };
 const ITEM_STATE: MerchSettings["items"] = MERCH_ITEMS.map((i) => ({ id: i.id, priceKobo: i.priceKobo, on: true, colours: [...(DEFAULT_COLOURS[i.id] ?? ["black"])] }));
 const DESIGN_STATE: MerchSettings["designs"] = MERCH_DESIGNS.map((d) => ({ id: d.id, priceKobo: 10_000_00, on: true }));
+// NFC contact cards: placeholders until the owner sets real prices in Admin (the chip and the PVC print cost more than a sticker).
+const CARD_DEFAULT_KOBO: Record<string, number> = { "nfc-card": 7_500_00, "nfc-stickers": 6_000_00 };
+const CARD_STATE: MerchSettings["cards"] = MERCH_CARDS.map((c) => ({ id: c.id, priceKobo: CARD_DEFAULT_KOBO[c.id] ?? 5_000_00, on: true }));
 // Extras: the back print, XXL and the mug wrap are placeholders until the owner sets them. The name on the back is the owner's ₦1,500
 // (19 Nov 2026, down from ₦4,000); a pattern background costs nothing extra until the owner sets a price.
 const EXTRAS: MerchSettings["extras"] = { backKobo: 2_500_00, xxlKobo: 1_000_00, wrapKobo: 1_000_00, nameKobo: 1_500_00, patternKobo: 0 };
@@ -205,16 +227,18 @@ export function currentMerch(): MerchSettings {
   return {
     batch: { id: MERCH_BATCH.id, label: MERCH_BATCH.label, opensOn: MERCH_BATCH.opensOn, closesOn: MERCH_BATCH.closesOn, note: MERCH_BATCH.deliveryNote },
     deliveryKobo: MERCH_FEES.deliveryKobo,
-    items: ITEM_STATE.map((i) => ({ ...i, colours: [...i.colours] })), designs: DESIGN_STATE.map((d) => ({ ...d })), extras: { ...EXTRAS },
+    items: ITEM_STATE.map((i) => ({ ...i, colours: [...i.colours] })), designs: DESIGN_STATE.map((d) => ({ ...d })), cards: CARD_STATE.map((c) => ({ ...c })), extras: { ...EXTRAS },
   };
 }
 export const DEFAULT_MERCH: MerchSettings = currentMerch();
+const DEFAULT_CARDS = DEFAULT_MERCH.cards.map((c) => ({ ...c }));
 // Writes saved settings into the live values everything reads (the store, checkout, the receipt, campus rewards).
 export function applyMerch(c: MerchSettings): void {
   Object.assign(MERCH_BATCH, { id: c.batch.id, label: c.batch.label, opensOn: c.batch.opensOn, closesOn: c.batch.closesOn, deliveryNote: c.batch.note });
   MERCH_FEES.deliveryKobo = c.deliveryKobo;
   for (const x of c.items) { const s = ITEM_STATE.find((i) => i.id === x.id); const m = MERCH_ITEMS.find((i) => i.id === x.id); if (s) Object.assign(s, { priceKobo: x.priceKobo, on: x.on, colours: [...x.colours] }); if (m) m.priceKobo = x.priceKobo; }
   for (const x of c.designs) { const s = DESIGN_STATE.find((d) => d.id === x.id); if (s) Object.assign(s, x); }
+  for (const x of c.cards ?? []) { const s = CARD_STATE.find((d) => d.id === x.id); if (s) Object.assign(s, x); }
   Object.assign(EXTRAS, c.extras);
 }
 
@@ -250,15 +274,22 @@ export function cleanMerch(input: unknown, d: MerchSettings = DEFAULT_MERCH): Me
     if (!Object.keys(x).length) return { ...def };
     return { id: def.id, priceKobo: koboOf(x.priceKobo, `${getMerchDesign(def.id)!.name} price`, 100 * 100), on: x.on !== false };
   });
+  // Settings saved before NFC cards existed have no `cards`: they keep the defaults.
+  const cards = (d.cards ?? DEFAULT_CARDS).map((def) => {
+    const x = rec((Array.isArray(i.cards) ? i.cards : []).find((y) => rec(y).id === def.id));
+    if (!Object.keys(x).length) return { ...def };
+    return { id: def.id, priceKobo: koboOf(x.priceKobo, `${getMerchCard(def.id)!.name} price`, 100 * 100), on: x.on !== false };
+  });
   return {
     batch: { id, label, opensOn, closesOn, note: String(b.note ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || d.batch.note },
     deliveryKobo: koboOf(i.deliveryKobo, "Delivery"),
-    items, designs,
+    items, designs, cards,
     extras: { backKobo: koboOf(e.backKobo, "Front and back"), xxlKobo: koboOf(e.xxlKobo, "XXL"), wrapKobo: koboOf(e.wrapKobo, "Wrapped all round"), nameKobo: koboOf(e.nameKobo, "Name on the back"), patternKobo: koboOf(e.patternKobo ?? d.extras.patternKobo, "Pattern background") },
   };
 }
 export const itemSettings = (id: string) => ITEM_STATE.find((i) => i.id === id);
 export const designSettings = (id: string) => DESIGN_STATE.find((d) => d.id === id);
+export const cardSettings = (id: string) => CARD_STATE.find((c) => c.id === id);
 export const merchExtras = () => ({ ...EXTRAS });
 
 // ── A choice, and its price ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -268,9 +299,11 @@ export type MerchChoice = { product: string; colour?: string; logoId?: string; p
 export type PriceLine = { label: string; kobo: number };
 export type MerchQuote = { lines: PriceLine[]; eachKobo: number; quantity: number; subtotalKobo: number; deliveryKobo: number };
 export type Resolved = ({ kind: "item"; item: MerchItem; colour: (typeof MERCH_COLOURS)[number]; logo: LogoOption; place: MerchPlace }
-  | { kind: "design"; design: MerchDesign }) & { pattern: MerchPattern | null };
-export const isShirt = (r: Resolved) => r.kind === "design" || r.item.shape === "tshirt";
-export const productName = (r: Resolved) => (r.kind === "design" ? `Custom shirt: ${r.design.name}` : r.item.name);
+  | { kind: "design"; design: MerchDesign } | { kind: "card"; card: MerchCard }) & { pattern: MerchPattern | null };
+export const isShirt = (r: Resolved) => r.kind === "design" || (r.kind === "item" && r.item.shape === "tshirt");
+export const productName = (r: Resolved) => (r.kind === "design" ? `Custom shirt: ${r.design.name}` : r.kind === "card" ? r.card.name : r.item.name);
+// The product id a discount code can be limited to, and what an order records as its item.
+export const merchItemId = (r: Resolved) => (r.kind === "item" ? r.item.id : r.kind === "card" ? `card-${r.card.id}` : `design-${r.design.id}`);
 
 // A printable name: capitals, numbers, spaces and . ' - only, up to 12 characters.
 export function cleanBackName(v: unknown): string {
@@ -303,6 +336,10 @@ export function quoteMerch(c: MerchChoice): { r: Resolved; quote: MerchQuote; si
     const place = c.place ?? "front";
     if (!placesFor(item.shape).includes(place)) throw new MerchError(`${item.name} can't be printed there.`);
     r = { kind: "item", item, colour, logo, place, pattern: null }; base = s.priceKobo;
+  } else if (kind === "card") {
+    const card = getMerchCard(id), s = cardSettings(id ?? "");
+    if (!card || !s?.on) throw new MerchError("That card isn't on offer.");
+    r = { kind: "card", card, pattern: null }; base = s.priceKobo;
   } else throw new MerchError("Choose an item.");
   if (c.pattern) {
     const pat = patternOf(c.pattern), where = patternWhere(r);
@@ -328,25 +365,32 @@ export function quoteMerch(c: MerchChoice): { r: Resolved; quote: MerchQuote; si
 }
 
 // "Black · Core mark · Front and back" / "Maroon Splash · XL · Name: ADA".
-export function choiceText(o: { colourName?: string; logoLabel?: string; place?: string; size?: string; backName?: string; patternName?: string }): string {
+export function choiceText(o: { colourName?: string; logoLabel?: string; place?: string; size?: string; backName?: string; patternName?: string; cardFor?: MerchCardFor }): string {
+  if (o.cardFor) return `For @${o.cardFor.username} · ${o.cardFor.url.replace(/^https?:\/\//, "")}`;
   return [o.patternName, o.colourName, o.logoLabel && `${o.logoLabel}`, o.place && o.place !== "front" ? PLACE_NAME[o.place as MerchPlace] ?? o.place : "", o.size, o.backName && `Name: ${o.backName}`].filter(Boolean).join(" · ");
 }
 // The print sheet's grouping: one row per identical piece.
-export const printKey = (o: Pick<MerchOrder, "itemName" | "logoLabel" | "size"> & { colourName?: string; place?: string; backName?: string; patternName?: string }) =>
-  [o.itemName, o.colourName ?? "", o.patternName ?? "", o.logoLabel, o.place ?? "front", o.size ?? "", o.backName ?? ""].join("|");
+// An NFC card is one row per member: each is printed and written for them.
+export const printKey = (o: Pick<MerchOrder, "itemName" | "logoLabel" | "size"> & { colourName?: string; place?: string; backName?: string; patternName?: string; cardFor?: MerchCardFor }) =>
+  [o.itemName, o.colourName ?? "", o.patternName ?? "", o.logoLabel, o.place ?? "front", o.size ?? "", o.backName ?? "", o.cardFor?.username ?? ""].join("|");
 
 // What a paid order records (payments/{ref}.merch, then merchOrders/{ref}): checkout builds it from the quote, so the receipt, the
 // admin list and the print sheet carry exactly what the buyer chose and the price lines they saw.
-export function merchOrderInfo(q: ReturnType<typeof quoteMerch>, address: DeliveryAddress) {
+// An NFC card is made for one member: `cardFor` (their username and card address, from their profile at checkout) is required for it,
+// and refused for anything else.
+export function merchOrderInfo(q: ReturnType<typeof quoteMerch>, address: DeliveryAddress, cardFor?: MerchCardFor) {
   const { r, quote } = q;
+  if (r.kind === "card" && !cardFor) throw new MerchError("An NFC card is made with your username: choose one on your profile first.");
+  if (r.kind !== "card" && cardFor) throw new MerchError("Only NFC cards carry a username.");
   return {
-    itemId: r.kind === "item" ? r.item.id : `design-${r.design.id}`, itemName: productName(r),
-    logoId: r.kind === "item" ? r.logo.id : "design", logoLabel: r.kind === "item" ? r.logo.label : r.design.name,
+    itemId: merchItemId(r), itemName: productName(r),
+    logoId: r.kind === "item" ? r.logo.id : r.kind === "card" ? "card" : "design", logoLabel: r.kind === "item" ? r.logo.label : r.kind === "card" ? "Your contact card" : r.design.name,
     ...(q.size ? { size: q.size } : {}), quantity: quote.quantity, unitKobo: quote.eachKobo, deliveryKobo: quote.deliveryKobo,
     batchId: MERCH_BATCH.id, address,
-    product: r.kind === "item" ? `item:${r.item.id}` : `design:${r.design.id}`,
+    product: r.kind === "item" ? `item:${r.item.id}` : r.kind === "card" ? `card:${r.card.id}` : `design:${r.design.id}`,
     // A pattern all over an item replaces its colour, so no colour is recorded then.
-    ...(r.kind === "item" ? { ...(r.pattern && patternWhere(r) === "all" ? {} : { colour: r.colour.id, colourName: r.colour.name }), place: r.place } : { designId: r.design.id }),
+    ...(r.kind === "item" ? { ...(r.pattern && patternWhere(r) === "all" ? {} : { colour: r.colour.id, colourName: r.colour.name }), place: r.place } : r.kind === "design" ? { designId: r.design.id } : {}),
+    ...(r.kind === "card" && cardFor ? { cardFor: { username: cardFor.username, url: cardFor.url } } : {}),
     ...(q.name ? { backName: q.name } : {}),
     ...(r.pattern ? { pattern: r.pattern.id, patternName: r.pattern.name } : {}),
     lines: quote.lines,

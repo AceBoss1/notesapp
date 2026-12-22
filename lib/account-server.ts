@@ -3,6 +3,7 @@ import { deleteReview } from "./reviews-server";
 import { removeDomain } from "./domains";
 import { eraseAuthLinks } from "./social-auth-server";
 import { growthDocsFor } from "./growth-server";
+import { eraseCardContacts } from "./card-contacts-server";
 
 // Server-only. A member's data rights under the Nigeria Data Protection Act: get a copy of what we
 // hold about them (export) and have their account erased (deletion). Money records are different:
@@ -63,6 +64,8 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     badgeApplication: (await db.doc(`badgeRequests/${uid}`).get()).data() ?? null,
     publisherSettings: (await db.doc(`publisherSettings/${uid}`).get()).data() ?? null,
     bookingLink: (await db.doc(`bookingLinks/${uid}`).get()).data() ?? null, // your Book a call link (lib/book-call.ts)
+    peopleMet: (await db.collection(`cardContacts/${uid}/met`).get()).docs.map((d) => d.data()), // exchanged on a digital card (lib/card-contacts.ts)
+    contactCardCounts: await docs(db, "cardStats", "uid", uid), // your card's daily opens, saves and exchanges
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
     messagesSent: await sentMessages(db, uid), // direct messages and group messages you wrote
@@ -339,6 +342,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
   await deleteAll(db, toDelete.map((d) => d.ref));
   counts.relationships = toDelete.length;
   await deleteAll(db, ["badgeRequests", "suspensions", "tierSubscriptions", "badgeSubscriptions", "goldSubscriptions", "payoutAccounts", "publisherSettings", "presence"].map((c) => db.doc(`${c}/${uid}`)));
+  counts.relationships += await eraseCardContacts(db, uid); // People I've met (both sides) and the card's counts (lib/card-contacts-server.ts)
   await deleteAll(db, growthDocsFor(db, uid)); // growth measurement: the channel that brought them, first values and returns
 
   // --- money and order records: kept for tax and disputes, with the personal details removed ---

@@ -23,6 +23,13 @@ export const metadata: Metadata = {
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
+    title: "Digital contact cards",
+    tag: "Live · Networking",
+    body: "Live now: a complimentary card in #NotesApp's look with your photo, role and organisation, the links you added, a QR code and Book a call when your link is on. Share it in any chat; scanning it opens your digital card at naapp.tech/cc/your-name, with Save contact for phones and Exchange contacts, which adds you both to People I've met.",
+    detail: "Write your card to an NFC tag from Chrome on Android, or order a #NotesApp NFC card or sticker pack from the Merch Store; print it as a business card or an A4 sheet of ten; add it to Apple or Google Wallet (switched on once our Wallet keys are set). People I've met shows how often your card was opened from its QR code, an NFC tap or a link. Organisations on Business and Enterprise give their staff matching cards from the Team hub.",
+    link: { href: "/messages", label: "Share your card →" },
+  },
+  {
     title: "NotesCube: long videos, audio and lives",
     tag: "Live · Video",
     body: "Live now: #NotesApp's own video platform for creators across Africa. Upload videos, films and episodes, or audio such as podcasts, sermons and mixes, up to 4 hours, and watch with captions made from what's said, a short summary and chapters under each video, smarter search with Up next, Watch later, playlists, history you can pause, Incognito and a You page. Schedule a live or a premiere with a cover and a link, so people can like, comment, share and tap Remind me before it starts, and public live replays are posted to your channel. Anyone can watch free videos without an account.",

@@ -17,7 +17,7 @@ export type IconKey =
   | "invites" | "cycle" | "interests" | "family" | "profile" | "account" | "payouts" | "org" | "plans" | "badge" | "boost" | "stats"
   | "ads" | "nana" | "help" | "contact" | "terms" | "privacy" | "arcade" | "life" | "academy" | "ventures" | "market" | "explore"
   | "trending" | "exam" | "community" | "link" | "jobs" | "studio" | "sounds" | "media" | "books" | "inventory" | "hotel" | "site"
-  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin" | "drama" | "clockit";
+  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin" | "drama" | "clockit" | "people";
 
 export type MenuItem = { href: string; label: string; icon: IconKey; badge?: number; note?: string };
 export type MenuSection = { key: "staff" | "settings" | "business" | "upgrades" | "help" | "apps"; label: string; icon: "admin" | "settings" | "business" | "upgrades" | "help" | "apps"; items: MenuItem[] };
@@ -94,6 +94,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
           { href: "/affiliates", label: "Promote and earn", icon: "affiliate" },
           { href: "/events", label: "Events", icon: "events" },
           { href: "/profile/book-a-call", label: "Book a call link", icon: "calendar" }, // lib/book-call.ts
+          { href: "/profile/contacts", label: "People I've met", icon: "people" }, // lib/card-contacts.ts: exchanged on a digital card
           { href: "/profile/tasks", label: "My tasks", icon: "tasks" },
           { href: "/profile/applications", label: "My job search", icon: "jobsearch" },
           ...(c.isOrg ? [{ href: "/profile/jobs", label: "Jobs you post", icon: "jobs" as const }] : []),

@@ -2,7 +2,7 @@
 // Run: npm run test:merch → "ALL OK".
 import assert from "node:assert/strict";
 import {
-  DEFAULT_MERCH, MERCH_BATCH, MERCH_DESIGNS, MERCH_ITEMS, MerchError, applyMerch, choiceText, cleanBackName, cleanMerch, currentMerch,
+  DEFAULT_MERCH, MERCH_BATCH, MERCH_CARDS, MERCH_DESIGNS, MERCH_ITEMS, MerchError, merchItemId, applyMerch, choiceText, cleanBackName, cleanMerch, currentMerch,
   merchBatchOpen, merchBatchState, merchDeliveryKobo, placesFor, printKey, quoteMerch,
 } from "../../lib/merch";
 import { DEFAULT_PRICING, PricingError, applyPricing, cleanPricing, currentPricing, describeChanges } from "../../lib/pricing";
@@ -145,5 +145,43 @@ applyMerch(DEFAULT_MERCH);
 // A config saved before patterns existed keeps a free pattern.
 const { patternKobo: _p, ...oldExtras } = DEFAULT_MERCH.extras;
 assert.equal(cleanMerch({ ...DEFAULT_MERCH, extras: oldExtras }).extras.patternKobo, 0);
+
+// ── NFC contact cards (21 Dec 2026): made for the buyer, priced in Admin, no colour/logo/size/name ──
+applyMerch(DEFAULT_MERCH);
+assert.deepEqual(MERCH_CARDS.map((c) => [c.id, c.pack]), [["nfc-card", 1], ["nfc-stickers", 5]]);
+assert.deepEqual(DEFAULT_MERCH.cards.map((c) => c.on), [true, true]);
+const nfc = quoteMerch({ product: "card:nfc-card", colour: "navy", logoId: "christmas", place: "both", size: "XL", name: "ADA", pattern: "", quantity: 3 });
+assert.equal(nfc.r.kind, "card");
+assert.deepEqual(nfc.quote.lines, [{ label: "NFC contact card", kobo: DEFAULT_MERCH.cards[0].priceKobo }], "nothing but the card: colour, logo, place, size and name are ignored");
+assert.equal(nfc.quote.subtotalKobo, 3 * DEFAULT_MERCH.cards[0].priceKobo);
+assert.equal(nfc.size, undefined); assert.equal(nfc.name, "");
+assert.equal(merchItemId(nfc.r), "card-nfc-card");
+throwsMerch(() => quoteMerch({ product: "card:nfc-card", pattern: "maroon", quantity: 1 }), /background isn't offered/);
+throwsMerch(() => quoteMerch({ product: "card:hologram", quantity: 1 }), /card isn't on offer/);
+const addr = { fullName: "A", phone: "08031234567", street: "1 Road", city: "Enugu", state: "Enugu" };
+// The order carries whose card it is; a card without one, or anything else with one, is refused.
+const cardFor = { username: "ada", url: "https://www.naapp.tech/cc/ada?s=nfc" };
+const ci = merchOrderInfo(nfc, addr, cardFor);
+assert.deepEqual([ci.itemId, ci.itemName, ci.product, ci.logoLabel, "colour" in ci, "designId" in ci], ["card-nfc-card", "NFC contact card", "card:nfc-card", "Your contact card", false, false]);
+assert.deepEqual("cardFor" in ci && ci.cardFor, cardFor);
+throwsMerch(() => merchOrderInfo(nfc, addr), /username/);
+throwsMerch(() => merchOrderInfo(quoteMerch({ product: "item:mug", quantity: 1 }), addr, cardFor), /Only NFC cards/);
+assert.equal(choiceText({ cardFor, logoLabel: "Your contact card" }), "For @ada · www.naapp.tech/cc/ada?s=nfc");
+// One print-sheet row per member.
+const rowKey = (u: string) => printKey({ itemName: "NFC contact card", logoLabel: "Your contact card", cardFor: { username: u, url: "" } });
+assert.notEqual(rowKey("ada"), rowKey("tolu"));
+// Admin's settings: a price and off/on; old saved settings (no cards) keep the defaults; too low a price is refused.
+const withCards = cleanMerch({ ...DEFAULT_MERCH, cards: [{ id: "nfc-stickers", priceKobo: 4_000_00, on: false }, { id: "nope", priceKobo: 1 }] });
+assert.deepEqual(withCards.cards, [DEFAULT_MERCH.cards[0], { id: "nfc-stickers", priceKobo: 4_000_00, on: false }]);
+const { cards: _c, ...noCards } = DEFAULT_MERCH;
+assert.deepEqual(cleanMerch(noCards).cards, DEFAULT_MERCH.cards);
+throwsMerch(() => cleanMerch({ ...DEFAULT_MERCH, cards: [{ id: "nfc-card", priceKobo: 50 }] }), /NFC contact card price/);
+applyMerch(withCards);
+throwsMerch(() => quoteMerch({ product: "card:nfc-stickers", quantity: 1 }), /isn't on offer/);
+applyMerch({ ...withCards, cards: [{ id: "nfc-stickers", priceKobo: 4_000_00, on: true }] });
+assert.equal(quoteMerch({ product: "card:nfc-stickers", quantity: 2 }).quote.subtotalKobo, 8_000_00, "Admin's price, not the default");
+applyMerch(noCards as typeof DEFAULT_MERCH); // saved settings without cards leave the live prices as they were
+assert.equal(quoteMerch({ product: "card:nfc-stickers", quantity: 1 }).quote.eachKobo, 4_000_00);
+applyMerch(DEFAULT_MERCH);
 
 console.log("ALL OK");

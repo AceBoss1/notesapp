@@ -968,6 +968,10 @@ service cloud.firestore {
     // Payroll on the Team hub (lib/org-payroll-server.ts): pay and payslips are read and written by the server only.
     match /orgPaySetups/{id} { allow read, write: if false; }
     match /orgPayRuns/{id} { allow read, write: if false; }
+    // Staff cards (lib/staff-cards-server.ts): the organisation's card design and which organisation's card each member turned on.
+    // Server-only, so nobody can put an organisation's logo on their card from the browser or change another organisation's design.
+    match /orgCardDesigns/{orgUid} { allow read, write: if false; }
+    match /staffCards/{memberUid} { allow read, write: if false; }
     // Staff on a seller's books (lib/books-staff-server.ts): cashiers and managers, and the invitations to them. Server-only, so nobody can
     // give themselves a role from the browser; every Books API action checks the role on the server (lib/books.ts can).
     match /bookStaff/{id} { allow read, write: if false; }
@@ -1288,6 +1292,9 @@ service cloud.firestore {
       // ClockIt-Na live wars (lib/live-wars-server.ts): each round's fans, tap counters and counted gifts. Server-only: the bar, the timer
       // and the top fans everyone sees are on the room doc, which only the server writes.
       match /wars/{rest=**} { allow read, write: if false; }
+      // Stream a game (lib/live-games-server.ts): who voted on each move and the vote counters. Server-only: the top votes, the moves
+      // and the result everyone sees are on the room doc, which only the server writes.
+      match /games/{rest=**} { allow read, write: if false; }
       match /links/{linkId} {
         allow read: if isSignedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
         allow create: if inRoom() && request.resource.data.from == request.auth.uid
@@ -1557,6 +1564,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /ownerViews/{id} { allow read, write: if false; }
+    // The digital card (lib/card-contacts-server.ts): People I've met lists and a card's daily open/save/exchange counts. Server only;
+    // members read theirs through /api/cc/contacts.
+    match /cardContacts/{uid}/met/{other} { allow read, write: if false; }
+    match /cardStats/{id} { allow read, write: if false; }
     // A member's site content, colour set and kit (lib/site-kits.ts): a public website, so anyone reads it; only the server writes it.
     match /sites/{uid} { allow read: if true; allow write: if false; } // each member's daily visits (lib/visits-server.ts), read through /api/analytics
 

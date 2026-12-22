@@ -6,7 +6,9 @@ import { MERCH_COLOURS, choiceText, getMerchDesign, printKey, type MerchOrder, t
 // Admin → Merch: what to print for the batch (docs/MERCH_3D.md). Paid, unprinted orders of the batch grouped the way the printer works:
 // one row per identical piece (item, colour, logo, print place, size, name), with a picture, a download for the printer and
 // "Mark all printed".
-export type PrintRow = { key: string; item: string; picture: string; swatch?: string; text: string; size: string; name: string; count: number; refs: string[] };
+// An NFC contact card's row is one member's: `card` is their username and the address to write on its chip, and `print` where their
+// printable card is (/cc/<username>/print, open to staff with the merch roles).
+export type PrintRow = { key: string; item: string; picture: string; swatch?: string; text: string; size: string; name: string; count: number; refs: string[]; card?: { username: string; url: string } };
 
 export function printRows(orders: MerchOrder[], batchId: string): PrintRow[] {
   const m = new Map<string, PrintRow>();
@@ -16,7 +18,8 @@ export function printRows(orders: MerchOrder[], batchId: string): PrintRow[] {
     const design = o.designId ? getMerchDesign(o.designId) : undefined;
     const row = m.get(k) ?? {
       key: k, item: o.itemName, picture: design?.image ?? "", swatch: MERCH_COLOURS.find((c) => c.id === o.colour)?.hex,
-      text: choiceText({ patternName: o.patternName, colourName: o.colourName, logoLabel: o.designId ? undefined : o.logoLabel, place: o.place }), size: o.size ?? "", name: o.backName ?? "", count: 0, refs: [],
+      text: o.cardFor ? "" : choiceText({ patternName: o.patternName, colourName: o.colourName, logoLabel: o.designId ? undefined : o.logoLabel, place: o.place }), size: o.size ?? "", name: o.backName ?? "", count: 0, refs: [],
+      ...(o.cardFor ? { card: { username: o.cardFor.username, url: o.cardFor.url } } : {}),
     };
     row.count += o.quantity; row.refs.push(o.reference);
     m.set(k, row);
@@ -26,7 +29,7 @@ export function printRows(orders: MerchOrder[], batchId: string): PrintRow[] {
 
 const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 export function printCsv(rows: PrintRow[]): string {
-  return [["Item", "Colour, logo and place", "Size", "Name on the back", "How many", "Orders"], ...rows.map((r) => [r.item, r.text, r.size, r.name, r.count, r.refs.join(" ")])]
+  return [["Item", "Colour, logo and place", "Size", "Name on the back", "How many", "Orders", "NFC card for", "Write on the chip"], ...rows.map((r) => [r.item, r.text, r.size, r.name, r.count, r.refs.join(" "), r.card ? `@${r.card.username}` : "", r.card?.url ?? ""])]
     .map((r) => r.map(csvCell).join(",")).join("\n");
 }
 
@@ -58,7 +61,7 @@ export default function PrintSheet({ orders, merch, busy, onMarkAll }: { orders:
                       <b>{r.item}</b>
                     </span>
                   </td>
-                  <td>{r.text || "—"}</td><td>{r.size || "—"}</td><td className="font-mono">{r.name || "—"}</td><td className="text-right font-mono font-bold">×{r.count}</td>
+                  <td>{r.card ? <span className="text-xs">For <a href={`/cc/${r.card.username}/print`} target="_blank" rel="noopener noreferrer" className="font-semibold text-crimson underline">@{r.card.username}</a> · chip: <span className="break-all font-mono">{r.card.url}</span></span> : r.text || "—"}</td><td>{r.size || "—"}</td><td className="font-mono">{r.name || "—"}</td><td className="text-right font-mono font-bold">×{r.count}</td>
                 </tr>
               ))}
             </tbody>
@@ -67,7 +70,7 @@ export default function PrintSheet({ orders, merch, busy, onMarkAll }: { orders:
             <button type="button" onClick={download} className="btn-primary !px-4 !py-2 text-xs">Download for the printer</button>
             <button type="button" disabled={busy} onClick={() => { if (confirm(`Mark all ${refs.length} orders printed? Each buyer's tracking page will say Printed.`)) onMarkAll(refs); }} className="rounded-full border border-crimson px-4 py-2 text-xs font-semibold text-crimson disabled:opacity-40">{busy ? "Marking…" : "Mark all printed"}</button>
           </div>
-          <p className="mt-2 text-xs text-slate">The download lists each piece once with how many to print and the order references. Custom shirts print from the design file; names go on the back in capitals.</p>
+          <p className="mt-2 text-xs text-slate">The download lists each piece once with how many to print and the order references. Custom shirts print from the design file; names go on the back in capitals. NFC cards: open the member's name for their print-ready card (PDF), and write the chip address with NFC Tools.</p>
         </>
       )}
     </div>
