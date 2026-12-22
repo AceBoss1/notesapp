@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/IntentLink";
 import type { User } from "firebase/auth";
 import { ContactCardFace } from "@/components/messages/ContactCardMessage";
@@ -10,31 +10,35 @@ import type { ContactCard } from "@/lib/contact-card";
 // The Team hub's Staff cards tab (lib/staff-cards-server.ts, /api/org/cards): the owner and admins set the organisation's card design
 // once (logo on or off, an accent from the fixed palette, a tagline), with a live preview; everyone on the team sees their own staff
 // card and turns it on as their contact card. Business and Enterprise.
+// #NotesApp's own staff use the same tab (app/(main)/admin/team/cards) with `api` pointing at the staff hub, their own words, and `tools`:
+// everything a member can do with their card, under it.
 type View = {
   role: string; manage: boolean; allowed: boolean; saved: boolean; design: CardDesign; brand: CardBrand;
   preview: ContactCard | null; previewTitle: string; mine: { on: boolean } | null;
   people: { uid: string; name: string; title: string; on: boolean }[];
 };
 
-export default function StaffCardsTab({ user, org }: { user: User | null; org: string }) {
+type Props = { user: User | null; org: string; api?: { load: string; save: string }; intro?: ReactNode; tools?: (card: ContactCard, on: boolean) => ReactNode };
+export default function StaffCardsTab({ user, org, api, intro, tools }: Props) {
+  const loadUrl = api?.load ?? `/api/org/cards?org=${encodeURIComponent(org)}`, saveUrl = api?.save ?? "/api/org/cards";
   const [view, setView] = useState<View | null>(null);
   const [design, setDesign] = useState<CardDesign | null>(null);
   const [error, setError] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
-    const r = await fetch(`/api/org/cards?org=${encodeURIComponent(org)}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+    const r = await fetch(loadUrl, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setError(j.error || "Couldn't load staff cards."); return; }
     setError(""); setView(j); setDesign(j.design);
-  }, [user, org]);
+  }, [user, loadUrl]);
   useEffect(() => { load(); }, [load]);
 
   async function post(body: Record<string, unknown>, ok: string) {
     if (!user) return;
     setBusy(true); setError(""); setMsg("");
     try {
-      const r = await fetch("/api/org/cards", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ ...body, org }) });
+      const r = await fetch(saveUrl, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ ...body, org }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setError(j.error || "Couldn't save that."); return; }
       await load(); setMsg(ok);
@@ -48,8 +52,8 @@ export default function StaffCardsTab({ user, org }: { user: User | null; org: s
   return (
     <div className="mt-6 space-y-6" data-staff-cards="">
       <p className="text-sm text-slate">
-        Matching contact cards for your team: your logo and colour, the job title you gave each person under People &amp; duties, and their own photo and
-        links. Each person turns theirs on, and it&apos;s then the card they share in chats and at naapp.tech/cc/their-name.
+        {intro ?? <>Matching contact cards for your team: your logo and colour, the job title you gave each person under People &amp; duties, and their own photo and
+        links. Each person turns theirs on, and it&apos;s then the card they share in chats and at naapp.tech/cc/their-name.</>}
       </p>
       {!view.allowed && (
         <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-ink">
@@ -81,13 +85,13 @@ export default function StaffCardsTab({ user, org }: { user: User | null; org: s
               </label>
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input type="checkbox" checked={design.showLogo} onChange={(e) => setDesign({ ...design, showLogo: e.target.checked })} />
-                Show our logo (the organisation&apos;s profile picture)
+                {api ? "Show the #NotesApp logo" : "Show our logo (the organisation's profile picture)"}
               </label>
               {design.showLogo && !view.brand.logo && <p className="text-xs text-slate">Add a profile picture to your organisation&apos;s account to show a logo.</p>}
               <button disabled={busy || !view.allowed} className="btn-primary !px-4 !py-2 text-xs">{view.saved ? "Save design" : "Save and offer staff cards"}</button>
             </form>
           ) : (
-            <p className="text-sm text-slate">{view.saved ? "Your organisation's card design." : "Your organisation hasn't set its card design yet; this is how it starts."}</p>
+            !api && <p className="text-sm text-slate">{view.saved ? "Your organisation's card design." : "Your organisation hasn't set its card design yet; this is how it starts."}</p>
           )}
 
           {view.mine && (
@@ -101,6 +105,8 @@ export default function StaffCardsTab({ user, org }: { user: User | null; org: s
                 className={view.mine.on ? "btn-ghost !px-4 !py-2 text-xs" : "btn-primary !px-4 !py-2 text-xs"}>{view.mine.on ? "Turn off" : "Turn on"}</button>
             </div>
           )}
+
+          {tools && view.mine && view.preview && tools(view.preview, view.mine.on)}
 
           {view.manage && view.people.length > 0 && (
             <div className="card p-4">

@@ -2,11 +2,15 @@ import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { FinanceError, naira } from "./finance";
 import { createEntry, type Caller } from "./finance-server";
 import { accountCryptoConfigured, decryptAccountNumber, encryptAccountNumber } from "./account-crypto";
-import { adjustLine, buildLines, cleanStaff, runTotals, type PayLine, type PayRun, type PayStaff, type StaffInput } from "./payroll";
+import { adjustLine, buildLines, cleanStaff, runRemittances, runTotals, type PayLine, type PayRun, type PayStaff, type StaffInput } from "./payroll";
 import { lagosDate } from "./team";
 import { isMonth } from "./finance";
 import { approvedMinutesByUid } from "./time-server";
 import { listTeamPeople } from "./team-server";
+import { REMIT_LABEL, monthName, type Remittance } from "./org-payroll";
+import { COMPLIANCE } from "./org-hub-server";
+import type { HubCompliance } from "./org-hub";
+import { STAFF_ORG } from "./staff-hub";
 
 // Server side of Payroll. Collections (all server-only in firestore.rules): payrollStaff, payrollRuns (id = YYYY-MM), payrollSecrets (the
 // encrypted full account numbers, one per person). Finance and super admins only.
@@ -17,8 +21,9 @@ const gate = (c: Caller) => need(c.finance, "Payroll is for the finance team.");
 const toStaff = (id: string, d: FirebaseFirestore.DocumentData): PayStaff => ({
   id, name: d.name, role: d.role ?? "", uid: d.uid || undefined, basis: d.basis === "hourly" ? "hourly" : "monthly", monthlyKobo: d.monthlyKobo ?? 0, hourlyKobo: d.hourlyKobo ?? 0, payDay: d.payDay ?? 28, bankName: d.bankName ?? "", accountName: d.accountName ?? "",
   accountLast4: d.accountLast4 ?? "", hasAccount: !!d.hasAccount, startedOn: d.startedOn, active: d.active !== false, note: d.note ?? "", createdAt: d.createdAt ?? "",
+  ...(d.tax ? { tax: d.tax } : {}),
 });
-const toRun = (id: string, d: FirebaseFirestore.DocumentData): PayRun => ({ id, period: id, lines: d.lines ?? [], createdAt: d.createdAt ?? "", createdByEmail: d.createdByEmail ?? "" });
+const toRun = (id: string, d: FirebaseFirestore.DocumentData): PayRun => ({ id, period: id, lines: d.lines ?? [], createdAt: d.createdAt ?? "", createdByEmail: d.createdByEmail ?? "", ...(d.remittances ? { remittances: d.remittances } : {}) });
 
 async function log(db: Firestore, c: Caller, action: string, detail: string, now: Date) {
   await db.collection("financeLog").add({ at: now.toISOString(), byUid: c.uid, byEmail: c.email, action: `payroll:${action}`, entryId: "", detail: detail.slice(0, 400) });
@@ -35,10 +40,10 @@ export async function payrollView(db: Firestore, c: Caller): Promise<{ people: {
 export async function addStaff(db: Firestore, c: Caller, input: StaffInput, now = new Date()): Promise<PayStaff> {
   gate(c);
   const clean = cleanStaff(input);
-  const { accountNumber, ...rest } = clean;
+  const { accountNumber, tax, ...rest } = clean;
   if (accountNumber) need(accountCryptoConfigured(), "Bank account numbers can't be stored until ACCOUNT_DATA_KEY is set (see docs/ENVIRONMENT.md).", 400);
   const ref = db.collection(STAFF).doc();
-  const doc = { ...rest, active: true, hasAccount: !!accountNumber, accountLast4: accountNumber ? accountNumber.slice(-4) : "", createdAt: now.toISOString(), createdByEmail: c.email };
+  const doc = { ...rest, ...(tax ? { tax } : {}), active: true, hasAccount: !!accountNumber, accountLast4: accountNumber ? accountNumber.slice(-4) : "", createdAt: now.toISOString(), createdByEmail: c.email };
   await ref.set(doc);
   if (accountNumber) await db.collection(SECRETS).doc(ref.id).set({ enc: encryptAccountNumber(accountNumber), at: now.toISOString() });
   await log(db, c, "add", `${doc.name}`, now);
@@ -59,8 +64,9 @@ export async function updateStaff(db: Firestore, c: Caller, id: unknown, input: 
     await db.collection(SECRETS).doc(ref.id).set({ enc: encryptAccountNumber(accountNumber), at: now.toISOString() });
   }
   if (rest.uid === "") patch.uid = FieldValue.delete();
+  if (input.tax !== undefined && !rest.tax) patch.tax = FieldValue.delete();
   await ref.update(patch);
-  await log(db, c, "update", `${s.data()!.name}${patch.monthlyKobo ? ` pay ${naira(Number(patch.monthlyKobo))}` : ""}${patch.hourlyKobo ? ` rate ${naira(Number(patch.hourlyKobo))}/h` : ""}${input.active !== undefined ? (patch.active ? " reactivated" : " deactivated") : ""}`, now);
+  await log(db, c, "update", `${s.data()!.name}${patch.monthlyKobo ? ` pay ${naira(Number(patch.monthlyKobo))}` : ""}${patch.hourlyKobo ? ` rate ${naira(Number(patch.hourlyKobo))}/h` : ""}${input.active !== undefined ? (patch.active ? " reactivated" : " deactivated") : ""}${input.tax !== undefined ? (rest.tax ? " PAYE on" : " PAYE off") : ""}`, now);
 }
 
 // The full account number, shown on request to finance and logged each time (the transfer is made by hand).
@@ -91,6 +97,52 @@ export async function startRun(db: Firestore, c: Caller, period: unknown, now = 
   });
   await log(db, c, "run", `${p}: ${lines.length} people, ${naira(lines.reduce((s, l) => s + l.amountKobo, 0))}`, now);
   return toRun(p, doc);
+}
+
+// The earliest pay day among the people in a run with something taken off, so no due date is later than the real one.
+async function payDayOf(db: Firestore, r: PayRun): Promise<string> {
+  const ids = new Set(r.lines.filter((l) => l.slip).map((l) => l.staffId));
+  const days = (await db.collection(STAFF).get()).docs.filter((d) => ids.has(d.id)).map((d) => toStaff(d.id, d.data()).payDay);
+  return `${r.period}-${String(days.length ? Math.min(...days) : 28).padStart(2, "0")}`;
+}
+// PAYE, pension and NHF for a month onto the staff hub's Compliance list, each with its amount and due date, looked after by whoever did
+// this. Again after a change to the run: the amounts on the list follow; one already marked done there stays done.
+export async function postRemittances(db: Firestore, c: Caller, period: string, now = new Date()): Promise<Remittance[]> {
+  gate(c);
+  const ref = db.collection(RUNS).doc(String(period));
+  const s = await ref.get();
+  need(s.exists, "That run wasn't found.", 404);
+  const run = toRun(s.id, s.data()!);
+  const due = runRemittances(run.period, await payDayOf(db, run), run.lines);
+  need(due.length > 0, "Nothing was taken off anyone's pay in this run.", 400);
+  const batch = db.batch(), out: Remittance[] = [];
+  const write = async (r: Remittance, id?: string) => {
+    const title = `${REMIT_LABEL[r.kind]} for ${monthName(run.period)}: ${naira(r.amountKobo)}`;
+    if (id) {
+      const item = db.collection(COMPLIANCE).doc(id);
+      if ((await item.get()).exists) batch.update(item, { title, dueOn: r.dueOn });
+      out.push({ ...r, complianceId: id });
+      return;
+    }
+    const item = db.collection(COMPLIANCE).doc();
+    batch.set(item, { orgUid: STAFF_ORG, title, dueOn: r.dueOn, repeat: "none", ownerUid: c.uid, note: "Added by payroll. Record the payment in the money ledger, then mark it done.", createdAt: now.toISOString() } satisfies Omit<HubCompliance, "id">);
+    out.push({ ...r, complianceId: item.id });
+  };
+  for (const r of due) await write(r, run.remittances?.find((x) => x.kind === r.kind)?.complianceId);
+  // A kind that has come to nothing since (someone was taken out of the run) comes off the list.
+  for (const old of run.remittances ?? []) if (old.complianceId && !due.some((r) => r.kind === old.kind)) batch.delete(db.collection(COMPLIANCE).doc(old.complianceId));
+  batch.update(ref, { remittances: out });
+  await batch.commit();
+  await log(db, c, "remittances", `${run.period}: ${out.map((r) => `${r.kind} ${naira(r.amountKobo)}`).join(", ")}`, now);
+  return out;
+}
+
+// Someone's own payslips: the months marked paid to them, newest first. For any staff member, their own staff login only.
+export async function myPayslips(db: Firestore, uid: string): Promise<{ period: string; line: PayLine }[]> {
+  const mine = new Set((await db.collection(STAFF).where("uid", "==", uid).get()).docs.map((d) => d.id));
+  if (!mine.size) return [];
+  const runs = (await db.collection(RUNS).get()).docs.map((d) => toRun(d.id, d.data())).sort((a, b) => b.period.localeCompare(a.period));
+  return runs.flatMap((r) => r.lines.filter((l) => mine.has(l.staffId) && l.status === "paid").map((line) => ({ period: r.period, line }))).slice(0, 24);
 }
 
 async function mutateLine(db: Firestore, period: string, staffId: string, fn: (l: PayLine) => Promise<Partial<PayLine>> | Partial<PayLine>) {

@@ -2,6 +2,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import QRCode from "qrcode";
 import { cardPdf, jpegSize, type CardLayout, type Photo } from "./card-pdf";
+import { accentOf } from "./card-brand";
 import { cardUrl } from "./nfc-card";
 import { shortAddress, type ContactCard } from "./contact-card";
 
@@ -13,7 +14,7 @@ import { shortAddress, type ContactCard } from "./contact-card";
 async function toJpeg(b: Buffer): Promise<Buffer | null> {
   try {
     const req = eval("require") as NodeRequire; // kept out of the bundle: it loads its own .wasm files from node_modules
-    type Img = { width: number; height: number };
+    type Img = { width: number; height: number; data?: Uint8Array | Uint8ClampedArray };
     const impl = req("next/dist/server/lib/squoosh/impl") as {
       decodeBuffer: (b: Buffer) => Promise<Img>;
       resize: (o: { image: Img; width: number }) => Promise<Img>;
@@ -21,6 +22,12 @@ async function toJpeg(b: Buffer): Promise<Buffer | null> {
     };
     let img = await impl.decodeBuffer(b);
     if (img.width > 600) img = await impl.resize({ image: img, width: 600 });
+    // A JPEG has no see-through parts: a logo's come out white, not black. (`data` is a copy each time it's read, hence the new image.)
+    const px = img.data;
+    if (px && px.length === img.width * img.height * 4) {
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] < 255) { for (let c = 0; c < 3; c++) px[i + c] = Math.round((px[i + c] * px[i + 3] + 255 * (255 - px[i + 3])) / 255); px[i + 3] = 255; }
+      img = { width: img.width, height: img.height, data: px };
+    }
     return Buffer.from(await impl.encodeJpeg(img, { quality: 88 }));
   } catch (e) {
     console.error("[card-pdf] photo not converted", e instanceof Error ? e.message : e);
@@ -52,8 +59,10 @@ export async function photoFor(src: string): Promise<Photo | null> {
 export async function printableCard(card: ContactCard, base: string, layout: CardLayout): Promise<Uint8Array> {
   const url = cardUrl(base, card.username, "print");
   const qr = QRCode.create(url, { errorCorrectionLevel: "M" }).modules;
-  const photo = await photoFor(card.avatar);
-  const face = { name: card.name, title: card.title, org: card.org, username: card.username, initial: card.name.replace(/^@/, "").slice(0, 1).toUpperCase() };
+  const [photo, logo] = await Promise.all([photoFor(card.avatar), photoFor(card.brand?.logo ?? "")]);
+  const a = accentOf(card.brand?.accent);
+  const brand = card.brand && { label: card.brand.tagline || "Staff card", org: card.brand.orgName, deep: a.deep, mid: a.mid, bright: a.bright, trim: a.trim, light: a.light };
+  const face = { name: card.name, title: card.title, org: card.org, username: card.username, initial: card.name.replace(/^@/, "").slice(0, 1).toUpperCase(), ...(brand ? { brand } : {}) };
   // The short address on the back has no ?s=print: it's for people to type.
-  return cardPdf(face, { size: qr.size, get: (r, c) => qr.get(r, c) }, shortAddress(`${base}/cc/${card.username}`), photo, layout);
+  return cardPdf(face, { size: qr.size, get: (r, c) => qr.get(r, c) }, shortAddress(`${base}/cc/${card.username}`), photo, layout, logo);
 }

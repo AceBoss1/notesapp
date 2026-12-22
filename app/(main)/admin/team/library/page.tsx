@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
+import { StaffHubHead } from "@/components/admin/StaffHub";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { putFile, useAdminCall } from "@/lib/useAdminCall";
 import { DEPARTMENTS } from "@/lib/admin-access";
@@ -42,6 +43,19 @@ export default function LibraryPage() {
 
   const load = useCallback(() => call().then(setData).catch((e) => setError(e.message)), [call]);
   useEffect(() => { if (user) load(); }, [user, load]);
+  // ?doc=<id> (the library's files on other staff pages, components/admin/LibraryPanel.tsx): a text document opens to read, one that is
+  // only files is brought into view with its files.
+  const wanted = useRef<string | null>(null);
+  useEffect(() => { wanted.current = new URLSearchParams(window.location.search).get("doc"); }, []);
+  useEffect(() => {
+    const id = wanted.current, d = id && data?.docs.find((x) => x.id === id);
+    if (!data || !id) return;
+    wanted.current = null;
+    if (!d) setError("That document isn't here any more, or it isn't open to you.");
+    else if (d.hasBody) void read(id);
+    else document.getElementById(`doc-${id}`)?.scrollIntoView({ block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list first arrives
+  }, [data]);
   const run = async (body: Record<string, unknown>, ok: string) => {
     setBusy(true); setError(""); setNote("");
     try { const r = await call(body); setNote(ok); await load(); return r; } catch (e) { setError((e as Error).message); return null; } finally { setBusy(false); }
@@ -69,8 +83,8 @@ export default function LibraryPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
-      <Link href="/admin/team" className="font-ui text-xs font-semibold text-crimson">← Team hub</Link>
-      <h1 className="mt-2 font-display text-4xl text-ink">Staff library</h1>
+      <StaffHubHead />
+      <h2 className="mt-6 font-display text-2xl text-ink">SOPs &amp; policies</h2>
       <p className="mt-2 max-w-3xl text-sm text-slate">SOPs, the employee handbook, policies, templates and other staff material. Some documents ask you to confirm you have read them. For material meant for one person, use the <Link href="/admin/team/messages" className="text-crimson underline">message hub</Link> and put them in To.</p>
       {error && <p className="mt-4 whitespace-pre-line text-sm text-red-700" role="alert">{error}</p>}
       {note && <p className="mt-4 text-sm text-green-700" role="status">{note}</p>}
@@ -134,7 +148,7 @@ export default function LibraryPage() {
 
           <ul className="mt-6 space-y-4">
             {shown.map((d) => (
-              <li key={d.id} className="card p-5">
+              <li key={d.id} id={`doc-${d.id}`} className="card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-display text-xl text-ink">{d.title} <span className="font-ui text-xs font-normal text-slate">v{d.version}</span></p>

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { StaffOpsError } from "@/lib/staff-ops";
-import { acknowledge, ackStatus, attachDocFile, createDoc, docFileLink, listDocs, readDoc, removeDocFile, startDocFile, updateDoc, type Me } from "@/lib/staff-ops-server";
+import { acknowledge, ackStatus, attachDocFile, createDoc, docFileLink, docsForPage, listDocs, readDoc, removeDocFile, startDocFile, updateDoc, type Me } from "@/lib/staff-ops-server";
 import { headObject, presignDownload, presignUpload, privateFilesConfigured } from "@/lib/private-files";
+import { libraryPlace } from "@/lib/staff-hub";
 import { rateLimit } from "@/lib/rate-limit";
 import { getUserEmail } from "@/lib/firebase-admin";
 import { seedStaffLibrary } from "@/lib/staff-library-seed";
@@ -34,6 +35,11 @@ export async function GET(req: NextRequest) {
     const q = req.nextUrl.searchParams;
     // The handbook, SOP manuals and briefs are seeded (or refreshed) on first use after a release that changed them.
     await seedStaffLibrary(db).catch((e) => console.error("[library] seed failed", e instanceof Error ? e.message : e));
+    // GET ?page=/admin/reports → the few files that belong on that page, for components/admin/LibraryPanel.tsx.
+    if (q.get("page")) {
+      const place = libraryPlace(q.get("page")!);
+      return NextResponse.json({ docs: place ? await docsForPage(db, me, place) : [] }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (q.get("read")) {
       const d = await readDoc(db, me, q.get("read")!);
       const out = await remark().use(remarkGfm).use(html).process(d.body);

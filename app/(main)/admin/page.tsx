@@ -7,6 +7,7 @@ import { collection, getCountFromServer, collectionGroup } from "firebase/firest
 import { auth, db } from "@/lib/firebase";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { allowedSections, pathAllowed, hasAnyDept, hasDept, roleLabel, deptSummary } from "@/lib/admin-access";
+import LibraryPanel from "@/components/admin/LibraryPanel";
 import StageTriggers from "@/components/admin/StageTriggers";
 import { getAllNotes, NoteWithComputed } from "@/lib/firestore-notes";
 import { topicLabel, topicsOf } from "@/lib/topics";
@@ -244,6 +245,7 @@ export default function AdminDashboard() {
         <p className="eyebrow">#NotesApp Admin</p>
         <h1 className="font-display text-4xl mt-2">Dashboard</h1>
         <p className="mt-3 text-sm text-slate">{roleLabel(access)} · {deptSummary(access)}</p>
+        <LibraryPanel here className="mt-6" />
         {mine.length === 0 ? (
           <p className="mt-8 text-slate">You have no departments yet. Ask a super admin to add you to one.</p>
         ) : (
@@ -370,6 +372,7 @@ export default function AdminDashboard() {
           </button>
         </div>
       </div>
+      <LibraryPanel here className="mt-6" />
 
       {anyError.length > 0 && (
         <div className="mt-6 border border-red-300 bg-red-50 p-4">
