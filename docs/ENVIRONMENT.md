@@ -237,6 +237,19 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NEXT_PUBLIC_LIFE_LIVE` | no | Notes Life: on unless set to false. |
 | `NEXT_PUBLIC_ACADEMY_LIVE` | no | Notes Academy free courses (/academy, teaching, course pages, the Courses tabs, member sites and the digest): on unless set to false, which brings back the opening-soon page. |
 
+## Wallet passes
+
+| Setting | Secret | What it does |
+|---|---|---|
+| `APPLE_WALLET_PASS_TYPE_ID` | **yes** | Add to Apple Wallet on a contact card (lib/wallet-server.ts): the Pass Type ID, e.g. pass.tech.naapp.card (Apple Developer → Certificates, Identifiers & Profiles → Identifiers → Pass Type IDs). The button shows only when this, APPLE_WALLET_TEAM_ID, APPLE_WALLET_CERT, APPLE_WALLET_KEY and APPLE_WALLET_WWDR_CERT are all set. |
+| `APPLE_WALLET_TEAM_ID` | **yes** | The Apple Developer Team ID (10 characters; Apple Developer → Membership details) that owns the Pass Type ID. |
+| `APPLE_WALLET_CERT` | **yes** | The Pass Type ID certificate as PEM (or base64 of the PEM). Make it under the Pass Type ID → Create Certificate, open the .cer in Keychain, export it with its key as a .p12, then: openssl pkcs12 -in pass.p12 -clcerts -nokeys -legacy -out cert.pem. |
+| `APPLE_WALLET_KEY` | **yes** | The certificate's private key as PEM (or base64 of the PEM): openssl pkcs12 -in pass.p12 -nocerts -nodes -legacy -out key.pem. |
+| `APPLE_WALLET_KEY_PASSPHRASE` | **yes** | Only when APPLE_WALLET_KEY is an encrypted PEM: its passphrase. |
+| `APPLE_WALLET_WWDR_CERT` | no | Apple's WWDR intermediate certificate (G4) as PEM (or base64 of the PEM), public, from apple.com/certificateauthority (AppleWWDRCAG4.cer; openssl x509 -inform der -in AppleWWDRCAG4.cer -out wwdr.pem). |
+| `GOOGLE_WALLET_ISSUER_ID` | **yes** | Add to Google Wallet on a contact card (lib/wallet-server.ts): the Issuer ID from the Google Pay & Wallet Console (pay.google.com/business/console → Google Wallet API). The button shows only when this and GOOGLE_WALLET_SERVICE_ACCOUNT_KEY are set. |
+| `GOOGLE_WALLET_SERVICE_ACCOUNT_KEY` | **yes** | A Google Cloud service account's JSON key as one line (Google Cloud → IAM → Service accounts → Keys), with the Google Wallet API enabled on its project and the account added as a user in the Wallet Console. Signs the Save to Google Wallet links. |
+
 ## Other
 
 | Setting | Secret | What it does |
