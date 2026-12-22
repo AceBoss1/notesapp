@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/host";
 // New releases in the changelog are posted to the #announcements channel of the #NotesApp Discord, through a channel webhook
 // (DISCORD_CHANGELOG_WEBHOOK_URL). The cron job checks every run; each version is posted once (announcements/discord_<version> records
 // it, created before posting so two runs can't both post). The very first run posts only the newest release, not the whole history.
-// The job runs first in the reminders cron (v0.292.2): at the end of ~58 jobs it was cut off by the run's 5-minute limit.
+// The job runs first in the reminders cron (v0.293.1): at the end of ~58 jobs it was cut off by the run's 5-minute limit.
 export const MAX_PER_RUN = 3;
 // More than this many releases waiting (the posts stopped for a while): one catch-up message lists them all instead of a post each,
 // so the channel isn't flooded. Set to Infinity to post every missed release on its own, MAX_PER_RUN a run.
