@@ -19,8 +19,8 @@ export function HeaderSnow({ wide = false }: { wide?: boolean }) {
 }
 
 // Santa's sky: a short band under the header that scrolls away with the page, in each platform's own colours. Not where the page fills the
-// window, is for writing, or opens on a video.
-const NO_SKY = /^\/(messages|write|admin|cube\/watch|watch)(\/|$)/;
+// window (ClockIt-Na has SantaOverVideo), is for writing, or opens on a video.
+const NO_SKY = /^\/(messages|write|admin|clockit|cube\/watch|watch)(\/|$)/;
 export function SantaSky({ look = "notesapp" }: { look?: "notesapp" | "arcade" | "drama" | "cube" }) {
   if (NO_SKY.test(usePathname() || "/")) return null;
   return (

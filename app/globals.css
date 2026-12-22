@@ -282,6 +282,7 @@ html[data-season="xmas"] .xmas-bar :focus-visible { outline-color: #fbf6f2; }
 .xmas-drama { --sky-top: #0b0505; --sky-low: #6b1216; --sky-hill: #0b0505; --sky-bar: 64px; }
 .xmas-cube { --sky-top: #0b0b0b; --sky-low: #7a0328; --sky-hill: #0b0b0b; --sky-bar: 59px; }
 .xmas-arcade { --sky-top: #14231b; --sky-low: #2f6046; --sky-hill: #f7f7f2; --sky-bar: 64px; }
+.xmas-sky.xmas-arcade { margin-bottom: 14px; } /* its first card starts right under the bar */
 /* Santa crosses, then the sky is his snow's for a few seconds. The box is as wide as the band, so it starts and ends just out of sight. */
 .xmas-flight { position: absolute; inset: 0; animation: xmas-fly 16s linear infinite; }
 .xmas-bob { position: absolute; left: 0; top: 3px; animation: xmas-bob 2.6s ease-in-out infinite alternate; }
