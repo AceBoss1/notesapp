@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.290.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+      { kind: "changed", text: "For our team: Vercel no longer builds previews of every branch, or the live site for commits that only change notes, docs, tests or workers (builds were most of the Vercel bill)." },
+      { kind: "fixed", text: "Pictures shared to LinkedIn, WhatsApp and other apps always arrive as the original JPEG or PNG; only pictures shown on our own pages are made smaller." },
+    ],
+  },  {
     version: "v0.290.1",
     bump: "patch",
     date: "2026-12-22",

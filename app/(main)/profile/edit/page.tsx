@@ -9,6 +9,7 @@ import { canHaveSite } from "@/lib/site-themes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import Link from "@/components/IntentLink";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -175,7 +176,7 @@ export default function ProfileEditPage() {
           <div className="mt-2 flex flex-wrap items-center gap-4">
             {avatar && (
               <Image
-                src={avatar}
+                src={avatar} loader={mediaLoader}
                 alt="Avatar"
                 width={64}
                 height={64}

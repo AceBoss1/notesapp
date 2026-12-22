@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { auth } from "@/lib/firebase";
 import { DEVICES, FAMILIES, deviceById, isDeviceId, type Device } from "@/lib/devices";
 import PhoneArt from "./PhoneArt";
@@ -98,7 +99,7 @@ export default function ReserveForm({ initial = "e-pro" }: { initial?: Device["i
       <div className="hidden items-center justify-center md:flex">
         {device.family === "phone"
           ? <PhoneArt swatch={shown?.swatch ?? "#1A1716"} label={shown?.label ?? "Black"} />
-          : device.picture && <Image src={device.picture} alt={device.name} width={180} height={120} className="h-auto w-full rounded-xl object-contain" />}
+          : device.picture && <Image src={device.picture} loader={mediaLoader} alt={device.name} width={180} height={120} className="h-auto w-full rounded-xl object-contain" />}
       </div>
     </form>
   );
