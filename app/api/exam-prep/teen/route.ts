@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
     if (!b.parentEmail && (b.birthMonth || b.birthYear)) return ok(await setTeenBirth(db(), u.uid, b.birthMonth, b.birthYear));
     const send = (to: string, link: string) => sendEmail({
+      priority: true, // a parent's confirmation link
       to, subject: `Please confirm your child's ${PREP_NAME} account`,
       text: `Hello,\n\nA student who gave your email as their parent or guardian has started using ${PREP_NAME}, a Nigerian exam-practice service by NotesApp, in teen mode. In teen mode they don't appear in people search, only people they follow can message them or reply to what they post, only people they follow back see their moments, and they show only a nickname on the weekly practice board.\n\nIf you know about this and are happy with it, please confirm:\n${link}\n\nIf you don't know this student, you can ignore this email.\n\n${PREP_NAME} · Built for your next breakthrough.`,
       action: { label: "Confirm", url: link },

@@ -5,7 +5,7 @@ import { sweepTasks } from "@/lib/tasks-server";
 import { remindExpiringCoupons } from "@/lib/discounts-server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, getUserEmail } from "@/lib/firebase-admin";
-import { sendEmail } from "@/lib/email";
+import { sendEmail, sendHeldEmails } from "@/lib/email";
 import { formatSlot } from "@/lib/booking-time";
 import { expireTiers, sendTrialNudges } from "@/lib/tier-billing";
 import { releaseDueOrders, releaseExpiredReservations } from "@/lib/orders-server";
@@ -27,7 +27,7 @@ import { momentDeps } from "@/lib/moments-api";
 import { sendMorningSummaries, sendWorkReminders } from "@/lib/team-server";
 import { sendGrantReminders } from "@/lib/grants-server";
 import { sendDueReminders } from "@/lib/dues-server";
-import { sendWeeklyDigests } from "@/lib/digest-server";
+import { sendMonthlyDigests } from "@/lib/digest-server";
 import { continueAnnouncements } from "@/lib/announcements-server";
 import { announceReleases } from "@/lib/discord";
 import { setting } from "@/lib/config";
@@ -176,8 +176,9 @@ async function run() {
   await job("birthday18", () => birthdayBells(db));
   // My Cycle: the optional check-in reminder (from 7 PM Lagos) and "may be late" note, as bells that never say what they're about.
   await job("cycleBells", () => cycleBells(db));
-  // Sundays from 5 PM Lagos, in batches across runs, once WEEKLY_DIGEST=on (lib/digest-server.ts).
-  await job("weeklyDigest", () => sendWeeklyDigests(db));
+  // The first week of each month from 5 PM Lagos on the 1st, in batches across runs, within the month's email limit, once it's switched
+  // on (lib/digest-server.ts).
+  await job("monthlyDigest", () => sendMonthlyDigests(db));
   // Admin → Announcements: one more batch of an announcement left half-sent (the admin closed the page), until it's done.
   await job("announcements", () => continueAnnouncements(db));
   // Events: reminders 24 hours and 1 hour before each start to everyone going or interested (lib/events-server.ts).
@@ -222,6 +223,8 @@ async function run() {
   await job("nanaJobs", () => nanaJobsDue(db, nanaJobsDeps(), { max: 3, budgetMs: 60_000 }));
   await job("discordChangelog", () => announceReleases(db).then((v) => v.length)); // new releases to the Discord #announcements channel
   await job("reconcilePaylonyPayouts", () => reconcilePaylonyPayouts().then((r) => r.paid + r.failed));
+  // Single emails held past a day's Resend limit (lib/email.ts): oldest first, within today's limit, last so the jobs above go first.
+  await job("heldEmails", () => sendHeldEmails());
   // Heartbeat read by /status ("Scheduled jobs"); server-only collection, no client rules.
   await db.collection("cronRuns").doc("reminders").set({ at: new Date().toISOString(), ok: failed.length === 0, failed }).catch((e) => console.error("cron heartbeat failed", e));
   return NextResponse.json({ checked: snap.size, sent, expiredPlans: expired, releasedOrders: released, unreservedCheckouts: unreserved, payoutsStarted: paidOut });

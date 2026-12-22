@@ -11,6 +11,7 @@ import { FanChips, useFanBadges, type FanBadge } from "@/components/fans/FanBadg
 import { giftsLabel, mayGiftComment } from "@/lib/cube/gifts";
 import { CubeIcon } from "./icons";
 import { CubeGiftButton } from "./CubeGift";
+import OwnLinkCard from "@/components/OwnLinkCard";
 
 // Comments under a NotesCube video (owner, 2 Dec 2026). Newest first (or Top, by likes, among those loaded); the creator's own comments
 // carry a "Creator" mark; replies go one level deep, oldest first under the comment they answer, like YouTube. Signed-in members can add
@@ -197,6 +198,7 @@ function CommentItem({ c, ctx, onReply, small = false }: { c: CubeComment; ctx: 
           <span className="text-[#8f8f8f]">{timeAgo(c.createdAt)}</span>
         </p>
         <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[#e5e5e5]">{c.text}</p>
+        <OwnLinkCard text={c.text} />
         <div className="mt-1 flex items-center gap-3 text-[12px] text-[#a3a3a3]">
           <CommentLike c={c} ctx={ctx} />
           {onReply && <button type="button" onClick={onReply} className="cube-focus rounded-full px-2 py-1 font-semibold text-white hover:bg-white/10">Reply</button>}

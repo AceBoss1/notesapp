@@ -8,7 +8,8 @@ import { mediaDeps, mediaFail, mediaViewer } from "@/lib/media-api";
 export const dynamic = "force-dynamic";
 
 // 👌 ClockIt-Na (lib/clockit.ts, docs/CLOCKIT.md).
-// GET ?feed=foryou|following|trending&cursor=&v=<post to open on>&days=1|7|30, or ?u=<username> for one creator's videos
+// GET ?feed=foryou|following|trending&cursor=&v=<post to open on>&days=1|7|30, ?u=<username> for one creator's videos, or
+// ?remixes=<post>&sort=top|new for every remix of one video
 // → { items: [{ post, owner, why, following }], next, feed, owner? }. Signed out: For you, Trending and creators' public videos.
 export async function GET(req: NextRequest) {
   try {
@@ -17,9 +18,10 @@ export async function GET(req: NextRequest) {
     if (limited) return limited;
     const p = req.nextUrl.searchParams;
     const username = p.get("u");
+    const remixesOf = p.get("remixes");
     const feedParam = p.get("feed");
-    const feed = username ? "creator" : isClockitFeed(feedParam) && feedParam !== "creator" ? feedParam : "foryou";
-    return NextResponse.json(await clockitFeed(getAdminDb(), viewer, { feed, cursor: p.get("cursor"), start: p.get("v"), username, days: cleanDays(p.get("days")) }, mediaDeps()));
+    const feed = username ? "creator" : remixesOf ? "remixes" : isClockitFeed(feedParam) && feedParam !== "creator" && feedParam !== "remixes" ? feedParam : "foryou";
+    return NextResponse.json(await clockitFeed(getAdminDb(), viewer, { feed, cursor: p.get("cursor"), start: p.get("v"), username, days: cleanDays(p.get("days")), remixesOf, sort: p.get("sort") === "new" ? "new" : "top" }, mediaDeps()));
   } catch (err) {
     return mediaFail(err, "Couldn't load ClockIt-Na");
   }

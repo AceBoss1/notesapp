@@ -5,6 +5,8 @@ import type { RecordingDoc } from "./live-recording";
 import type { RoomDoc } from "./rooms";
 import { MEDIA_SOUND, type MediaPostDoc } from "./media-rules";
 import { HIGHLIGHT_TRIES, HIGHLIGHT_WAIT_DAYS, highlightCaption, highlightWindow } from "./live-highlights";
+import { highlightCaptionFor, warForHighlight, type LiveBattle } from "./live-wars";
+import { gameCaption } from "./live-games";
 
 // Highlights of lives on ClockIt-Na (Adams, 19 Dec 2026: "when it ends, if recording and replay is enabled it would be saved on Cube and
 // every other place gets maybe a highlight and a view full live on Cube link at the end of the highlight playing"). docs/CUBE_LIVE.md.
@@ -18,6 +20,11 @@ import { HIGHLIGHT_TRIES, HIGHLIGHT_WAIT_DAYS, highlightCaption, highlightWindow
 // steps (lib/media-server.ts refreshVideo: Stream ready, the AI content checks) before anyone sees it. It doesn't use the host's weekly
 // Media videos. Made once (highlightPostId, claimed in a transaction); a failed clip is tried again on later runs, HIGHLIGHT_TRIES times.
 // A NotesCube video still private after HIGHLIGHT_WAIT_DAYS, removed or failed is let go. Run by the cron (job "liveHighlights").
+// ClockIt-Na live wars (v0.286.0, lib/live-wars.ts): a Fan wars or Tap wars live posts a highlight for both creators, each linking to the
+// same full live, with the round's result as the caption ("Fan wars with @amaka · @emmanuel won 7,980 to 5,020"). With several rounds,
+// the last one counted is the one named. Taking the NotesCube video down takes both highlights down (dropHighlight for each id).
+// Stream a game (v0.289.0, lib/live-games.ts): a game stream's highlight is captioned with the game and how it went ("Streamed chess ·
+// won in 32 moves"; lib/live-games.ts gameCaption), from the last game of the live.
 
 export type HighlightDeps = { clip(o: { sourceUid: string; start: number; end: number; creator: string; name: string }): Promise<string>; remove(uid: string): Promise<void> };
 export const realHighlightDeps = (): HighlightDeps => ({
@@ -63,6 +70,7 @@ export async function makeLiveHighlight(db: Firestore, cubeVideoId: string, deps
     return true;
   });
   if (!claimed) return "dropped";
+  const war = warForHighlight(room.battle) && room.battle.sides.some((x) => x.uid === v.channelUid) ? room.battle : null;
   const win = highlightWindow({ marks: room.highlightMarks, recordingStartedAt: rec?.startedAt ?? room.createdAt, durationSec: v.durationSec || rec?.seconds || 0 });
   let streamUid: string;
   try {
@@ -76,7 +84,7 @@ export async function makeLiveHighlight(db: Firestore, cubeVideoId: string, deps
   }
   const at = now.toISOString();
   const doc: MediaPostDoc = {
-    ownerUid: v.channelUid, ownerUsername: String(host.username), kind: "video", caption: highlightCaption(v.title), sound: MEDIA_SOUND,
+    ownerUid: v.channelUid, ownerUsername: String(host.username), kind: "video", caption: war ? highlightCaptionFor(war, v.channelUid) : gameCaption(room.game) ?? highlightCaption(v.title), sound: MEDIA_SOUND,
     // uploadId: no Media upload slot was used (refreshVideo finds none, so nothing is given back if it fails). marked: cut from the marked copy.
     video: { streamUid, durationSec: win.end - win.start, bytes: 0, uploadId: `highlight-${cubeVideoId}`, marked: true },
     status: "processing", audience: "everyone", allowComments: true, allowShares: true, allowGifts: true, allowDownloads: false, pinned: false,
@@ -85,7 +93,37 @@ export async function makeLiveHighlight(db: Firestore, cubeVideoId: string, deps
     fullLive: { cubeVideoId, roomId: v.fromLive.roomId },
   };
   await pref.set(doc);
+  // A Fan wars or Tap wars live (lib/live-wars.ts): the other creator gets the highlight too, on their own ClockIt-Na, with the result
+  // seen from their side and the same full live. Their own clip (so either can be taken down alone), made once; if it fails, the host's
+  // highlight stands and theirs isn't tried again.
+  if (war) await guestHighlight(db, war, v, cubeVideoId, win, deps, at).catch((e) => console.error("[highlights] guest", cubeVideoId, e));
   return "made";
+}
+
+async function guestHighlight(db: Firestore, war: LiveBattle, v: CubeVideoStored, cubeVideoId: string, win: { start: number; end: number }, deps: HighlightDeps, at: string): Promise<void> {
+  const guestUid = war.sides.find((s) => s.uid !== v.channelUid)?.uid;
+  if (!guestUid) return;
+  const g = (await db.doc(`users/${guestUid}`).get()).data() ?? {};
+  if (g.suspended === true || g.teen === true || g.kid === true || g.keepHidden === true || !g.username) return;
+  const vref = db.doc(`cubeVideos/${cubeVideoId}`);
+  const gref = db.collection("mediaPosts").doc();
+  const claimed = await db.runTransaction(async (t) => {
+    const cur = (await t.get(vref)).data() as CubeVideoStored | undefined;
+    if (!cur || cur.highlightGuestPostId) return false;
+    t.update(vref, { highlightGuestPostId: gref.id });
+    return true;
+  });
+  if (!claimed) return;
+  const streamUid = await deps.clip({ sourceUid: v.streamUid!, start: win.start, end: win.end, creator: guestUid, name: `Highlight: ${v.title}`.slice(0, 120) });
+  const doc: MediaPostDoc = {
+    ownerUid: guestUid, ownerUsername: String(g.username), kind: "video", caption: highlightCaptionFor(war, guestUid), sound: MEDIA_SOUND,
+    video: { streamUid, durationSec: win.end - win.start, bytes: 0, uploadId: `highlight-${cubeVideoId}-guest`, marked: true },
+    status: "processing", audience: "everyone", allowComments: true, allowShares: true, allowGifts: true, allowDownloads: false, pinned: false,
+    createdAt: at, updatedAt: at, bytes: 0, marked: true,
+    viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0,
+    fullLive: { cubeVideoId, roomId: v.fromLive!.roomId },
+  };
+  await gref.set(doc);
 }
 
 // The full live went from NotesCube: its highlight goes too (hidden, its clip deleted), since its link would lead nowhere.

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { realDeps, type NanaDeps } from "../nana-server";
 import { captionVtt, listCaptions, streamConfigured, uploadCaptions, type StreamCaption } from "../stream";
-import { isTranslateLang, TRANSLATE_LANGS, vttCues, vttOf, type Cue, type TranslateLang } from "../translate";
+import { isTranslateLang, vttCues, vttOf, type Cue, type TranslateLang } from "../translate";
 import { translateSegments } from "../translate-server";
 import { CUBE_CAPTION_LANG } from "./ai";
 import { CubeError, type CubeViewer } from "./rules";
@@ -104,18 +104,4 @@ export async function cubeCaptionsPart(db: Firestore, viewer: CubeViewer | null,
   await db.doc(`cubeTranslations/${id}_${to}`).set({ source: src.source, track, cut: src.cut, at: deps.nana.now().toISOString() }).catch(() => {});
   const cut = src.cut ? { cut: true } : {};
   return track ? { captions: "track", ...cut } : { captions: "lines", lines, ...cut };
-}
-
-// The caption languages a video's player has (Adams, 20 Dec 2026: "CC seems to have been totally removed"): Stream's own CC button
-// sits in its control bar, which hides while the video plays and on some phones doesn't show, so the player also has a CC button of
-// ours (components/cube/CubePlayer.tsx) that lists these and opens the player on the one picked. English first, then the eight
-// Translate with Nana languages in their order, then any other track; only tracks Stream has ready.
-export async function cubeCaptionTracks(db: Firestore, viewer: CubeViewer | null, id: string, deps: Pick<CubeTranslateDeps, "stream"> = realCubeTranslateDeps()): Promise<{ tracks: string[] }> {
-  const { v } = await visibleVideo(db, viewer, id);
-  if (v.kind || !v.streamUid || !deps.stream.ready) return { tracks: [] };
-  let rows: StreamCaption[];
-  try { rows = await deps.stream.list(v.streamUid); } catch { return { tracks: [] }; }
-  const langs = [...new Set(rows.filter((r) => r.status === "ready" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(r.language)).map((r) => r.language))];
-  const rank = (l: string) => { const i = (TRANSLATE_LANGS as string[]).indexOf(l); return l === CUBE_CAPTION_LANG ? -1 : i < 0 ? 99 : i; };
-  return { tracks: langs.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) };
 }

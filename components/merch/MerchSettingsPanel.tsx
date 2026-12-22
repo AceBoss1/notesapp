@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
-import { MERCH_COLOURS, MERCH_DESIGNS, MERCH_ITEMS, type MerchSettings } from "@/lib/merch";
+import { MERCH_CARDS, MERCH_COLOURS, MERCH_DESIGNS, MERCH_ITEMS, type MerchSettings } from "@/lib/merch";
 
 // Admin → Merch → Settings (docs/MERCH_3D.md): the batch, delivery, each item's price, colours and on/off, the custom shirts and the
 // extras. Merch is a section of the pricing settings, so this saves through /api/admin/pricing (owner and super admins), takes effect
@@ -74,6 +74,22 @@ export default function MerchSettingsPanel({ user, onSaved }: { user: User; onSa
               <img src={d.image} alt="" className="h-10 w-10 object-contain" />
               <b className="flex-1">{d.name}</b>
               <label className="text-xs text-slate">₦ <input className={`${field} w-24`} inputMode="numeric" value={naira(x.priceKobo)} onChange={(e) => put({ priceKobo: kobo(e.target.value) })} aria-label={`${d.name} price`} /></label>
+              <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={x.on} onChange={(e) => put({ on: e.target.checked })} /> On sale</label>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3 className="mt-6 text-sm font-bold">NFC contact cards</h3>
+      <p className="mt-1 text-xs text-slate">Made for each buyer: the order carries their username and card address; print their card from the print sheet and write that address on the chip.</p>
+      <ul className="mt-2 space-y-2">
+        {MERCH_CARDS.map((c) => {
+          const x = (m.cards ?? []).find((y) => y.id === c.id) ?? { id: c.id, priceKobo: 0, on: false };
+          const put = (n: Partial<typeof x>) => set({ cards: (m.cards ?? []).some((y) => y.id === c.id) ? m.cards.map((y) => (y.id === c.id ? { ...y, ...n } : y)) : [...(m.cards ?? []), { ...x, ...n }] });
+          return (
+            <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-rule p-2 text-sm">
+              <b className="flex-1">{c.name}{c.pack > 1 ? ` (pack of ${c.pack})` : ""}</b>
+              <label className="text-xs text-slate">₦ <input className={`${field} w-24`} inputMode="numeric" value={naira(x.priceKobo)} onChange={(e) => put({ priceKobo: kobo(e.target.value) })} aria-label={`${c.name} price`} /></label>
               <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={x.on} onChange={(e) => put({ on: e.target.checked })} /> On sale</label>
             </li>
           );

@@ -55,7 +55,7 @@ const deps: MediaDeps = {
     token: async (uid, secs) => `tok-${uid}-${secs}`,
     watermark: async (o) => { profiles.push(o); return { uid: `wm${++wm}` }; },
     dropWatermark: async (uid) => { dropped.push(uid); },
-    markPng: (u, shape, st) => import("../../lib/media-watermark").then((m) => m.renderVideoMark(u, shape, st)),
+    markPng: (u, shape, st, corner) => import("../../lib/media-watermark").then((m) => m.renderVideoMark(u, shape, st, corner)),
   },
 };
 const marked = (k: string) => k.replace(/\.webp$/, "-na.webp");
@@ -125,6 +125,21 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   await db.doc(`mediaUploads/${vAgain.uploadId}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) });
   await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1920, height: 1080 }, deps).then(async (x) => { await db.doc(`mediaUploads/${x.uploadId}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) }); });
   assert.deepEqual([created[2].watermarkUid, profiles[1].name], ["wm2", "NotesApp @tunde 16x9"], "a landscape video: a 16:9 profile");
+  // A remix that shows the original (Duet, Stitch...) gets the corner mark only, from a profile of its own, and posts only as such a remix;
+  // a sound-only remix shows nothing of the original, so it keeps both marks (Adams, 21 Dec 2026).
+  const giveBack = async (id: string) => { await db.doc(`mediaUploads/${id}`).delete(); await db.doc("mediaUsage/u_tunde").update({ videos: 1, bytes: FieldValue.increment(-1000) }); };
+  const cr = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "side" }, deps);
+  assert.deepEqual([created[3].watermarkUid, profiles[2].name], ["wm3", "NotesApp @tunde 9x16-corner"], "a corner-only profile");
+  assert.ok(!profiles[2].png.equals(profiles[0].png), "drawn without the centre logo");
+  assert.equal((await db.doc(`mediaUploads/${cr.uploadId}`).get()).data()!.cornerOnly, true);
+  await rejects(createMediaPost(db, T, "pro", { kind: "video", videoUploadId: cr.uploadId }, deps), /made for a remix/, "never posted on its own");
+  assert.equal((await db.doc(`mediaUploads/${cr.uploadId}`).get()).data()!.used, false, "the refusal leaves the upload as it was");
+  await giveBack(cr.uploadId);
+  const cr2 = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "stitch" }, deps);
+  assert.equal(created[4].watermarkUid, "wm3", "the corner-only profile is used again"); await giveBack(cr2.uploadId);
+  const vs = await startMediaVideo(db, T, "pro", { durationSec: 5, size: 1000, width: 1080, height: 1920, remixKind: "sound" }, deps);
+  assert.equal(created[5].watermarkUid, "wm1", "a sound-only remix: the full mark"); assert.equal((await db.doc(`mediaUploads/${vs.uploadId}`).get()).data()!.cornerOnly, undefined);
+  await giveBack(vs.uploadId);
   assert.equal((await mediaQuota(db, "u_tunde", "pro")).videos.used, 1);
   const vp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: v1.uploadId, caption: "Ajo tracker", audience: "everyone" }, deps);
   assert.equal(vp.status, "processing");
@@ -168,8 +183,26 @@ const put = (key: string, b: Buffer = WEBP_STUB) => { objects.set(key, b); retur
   assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions.words.length, 2, "kept on the post");
   const vcOff = await updateMediaPost(db, T, vcp.id, { captions: null }, deps);
   assert.equal(vcOff.captions, undefined); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.captions, undefined, "taken off");
+  // A NotesApp sound added after posting, then taken off (ClockIt-Na's Edit, 21 Dec 2026).
+  const withSong = await updateMediaPost(db, T, vcp.id, { songId: "leave-am" }, deps);
+  assert.equal(withSong.songId, "leave-am"); assert.match(withSong.sound, /Leave Am/);
+  await rejects(updateMediaPost(db, T, vcp.id, { songId: "not-a-song" }, deps), /isn't in NotesApp Sounds/);
+  const noSong = await updateMediaPost(db, T, vcp.id, { songId: "" }, deps);
+  assert.equal(noSong.songId, undefined); assert.equal(noSong.sound, "Original sound"); assert.equal((await db.doc(`mediaPosts/${vcp.id}`).get()).data()!.songId, undefined, "taken off");
   stream.set(await uidOf(vcp.id), { readyToStream: false, state: "error" });
   await refreshVideo(db, vcp.id, deps); // gives its slot back
+  // A photo ClockIt (lib/photo-reel.ts): where each photo starts, and whether the song is in the video (only with a song).
+  const vr = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr.uploadId, songId: "leave-am", reel: { cuts: [0, 2.5, 5, 7.5], songIn: true } }, deps);
+  assert.deepEqual(vrp.reel, { cuts: [0, 2.5, 5, 7.5], songIn: true });
+  await rejects(updateMediaPost(db, T, vrp.id, { songId: "" }, deps), /song in the video/, "its song can't be changed");
+  const vr2 = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp2 = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr2.uploadId, reel: { cuts: [0, 4, 8], songIn: true } }, deps);
+  assert.equal(vrp2.reel?.songIn, false, "no song: nothing in the video");
+  const vr3 = await startMediaVideo(db, T, "pro", { durationSec: 8, size: 1000 }, deps);
+  const vrp3 = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vr3.uploadId, reel: { cuts: [0, 40] } }, deps);
+  assert.equal(vrp3.reel, undefined, "a bad reel is dropped");
+  for (const id of [vrp.id, vrp2.id, vrp3.id]) { stream.set(await uidOf(id), { readyToStream: false, state: "error" }); await refreshVideo(db, id, deps); } // their slots back
   const vn = await startMediaVideo(db, T, "pro", { durationSec: 30, size: 1000 }, deps);
   const vnp = await createMediaPost(db, T, "pro", { kind: "video", videoUploadId: vn.uploadId, captions: { words: "nope" } }, deps);
   assert.equal(vnp.captions, undefined, "no real words: no subtitles");

@@ -55,8 +55,9 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `R2_BUCKET_NAME` | no | Public media bucket (default notesapp-media): images, avatars, post videos. |
 | `R2_PRIVATE_BUCKET` | no | Private bucket for paid downloads, message files and live recordings (a name). |
 | `NEXT_PUBLIC_R2_PUBLIC_URL` | no | Public URL of the media bucket (https://media.notesapp.name.ng). |
+| `NEXT_PUBLIC_MEDIA_IMAGES` | no | on: pictures from the media bucket shown with next/image (avatars, featured images, post pictures) are made smaller by Cloudflare (the media-images worker) instead of Vercel's image optimisation, which Vercel bills for. Turn it on only after the Deploy media images workflow has run and a picture address with ?w=256 answers with the cf-resized header (workers/media-images/README.md); then redeploy. Off or unset: Vercel optimises them as before. docs/CLOUDFLARE_MOVE.md, stage 1. |
 | `CLOUDFLARE_STREAM_TOKEN` | **yes** | Cloudflare API token with Stream: Edit, for video lessons of view-only items and courses. Without it only PDF lessons work. |
-| `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream when it isn't R2_ACCOUNT_ID. |
+| `CLOUDFLARE_ACCOUNT_ID` | no | Cloudflare account for Stream (and Workers AI and Email Sending) when it isn't R2_ACCOUNT_ID. |
 | `CLOUDFLARE_ANALYTICS_TOKEN` | **yes** | Cloudflare API token with Account Analytics: Read, for the admin dashboard's video-watched number (Stream minutes viewed in 30 days, by country). Without it the dashboard tries CLOUDFLARE_STREAM_TOKEN, and shows how to connect if that can't read analytics. |
 | `CLOUDFLARE_AI_TOKEN` | **yes** | Cloudflare API token with Workers AI: Read, for moment captions and automatic subtitles in Notes Live Studio (speech to text), and NotesCube's AI summaries, chapters and smarter search. Without it none of these is offered; trimming pauses and NotesCube's captions (Stream) still work. |
 | `CUBE_AI_TEXT_MODEL` | no | Only to change the Workers AI model that writes NotesCube summaries and chapters from a video's captions (default @cf/meta/llama-3.3-70b-instruct-fp8-fast). Uses CLOUDFLARE_AI_TOKEN. |
@@ -116,11 +117,14 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 |---|---|---|
 | `RESEND_API_KEY` | **yes** | Resend key; without it emails are skipped (bells still arrive). |
 | `EMAIL_FROM` | no | Sender, as #NotesApp <address>. |
+| `CLOUDFLARE_EMAIL_API_TOKEN` | **yes** | Cloudflare API token with Email Sending: Edit (Cloudflare Email Service, beta). With it, bulk email (the monthly digest, announcements, the monthly referrals and books reports, a new event to followers, invitation batches, the Monday week ahead) goes through Cloudflare within CLOUDFLARE_EMAIL_MONTHLY_LIMIT, and priority single emails (receipts, booking confirmations, sign-in and verification links) go through Cloudflare once RESEND_DAILY_LIMIT is used up (lib/email-route.ts). Uses the account in CLOUDFLARE_ACCOUNT_ID, else R2_ACCOUNT_ID; the domain in EMAIL_FROM must be onboarded in Cloudflare Email Sending. Unset: everything goes through Resend within RESEND_DAILY_LIMIT, bulk included. docs/CLOUDFLARE_MOVE.md, "Email on Cloudflare". |
+| `RESEND_DAILY_LIMIT` | no | How many emails a day go through Resend (default 100, Resend's free plan), counted per Lagos day in serverConfig/emailDaily. Single emails past it are held and sent on a later day within that day's limit (kept 3 days at most; the bell arrives at once), except priority ones, which go through Cloudflare when it's set up. Without Cloudflare, bulk email counts toward it too. 0 sends nothing through Resend. |
+| `CLOUDFLARE_EMAIL_MONTHLY_LIMIT` | no | How many emails a month may go through Cloudflare (default 3,000, what Workers Paid includes; past it Cloudflare charges), counted per Lagos calendar month in serverConfig/emailMonthly. Once reached, bulk email stops for the rest of the month (the monthly digest carries on from where it stopped next month). 0 sends nothing through Cloudflare. |
 | `SUPPORT_EMAIL` | no | Where support and error alerts go (default the contact address). |
 | `REPORTS_EMAIL` | no | Where reports of members and content are emailed. |
 | `OWNER_EMAIL` | no | The owner account (the first admin profile if unset). |
-| `WEEKLY_DIGEST` | no | on turns the Sunday weekly digest on (lib/digest-server.ts). Preview first with POST /api/admin/digest. |
-| `DIGEST_PER_RUN` | no | Digests sent per cron run (default 40). Resend's free plan is 100 emails a day for everything. |
+| `WEEKLY_DIGEST` | no | on turns the monthly digest on (the first week of each month; the name is from when it was weekly; lib/digest-server.ts), as Admin → Monthly digest's switch does. Preview first with POST /api/admin/digest. |
+| `DIGEST_PER_RUN` | no | Monthly digests sent per cron run (default 40), never more than the email room left: with CLOUDFLARE_EMAIL_API_TOKEN set, this month's CLOUDFLARE_EMAIL_MONTHLY_LIMIT; without it, today's RESEND_DAILY_LIMIT, which every other email shares, so keep the digest off until Cloudflare is set up. |
 | `EMAIL_LINK_SECRET` | **yes** | Signs one-click unsubscribe links (falls back to CRON_SECRET; without either the digest doesn't send). |
 
 ## Scheduled jobs
@@ -233,6 +237,19 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `NEXT_PUBLIC_WALLET_LIVE` | no | The NotesApp Credit wallet: on unless set to false. |
 | `NEXT_PUBLIC_LIFE_LIVE` | no | Notes Life: on unless set to false. |
 | `NEXT_PUBLIC_ACADEMY_LIVE` | no | Notes Academy free courses (/academy, teaching, course pages, the Courses tabs, member sites and the digest): on unless set to false, which brings back the opening-soon page. |
+
+## Wallet passes
+
+| Setting | Secret | What it does |
+|---|---|---|
+| `APPLE_WALLET_PASS_TYPE_ID` | **yes** | Add to Apple Wallet on a contact card (lib/wallet-server.ts): the Pass Type ID, e.g. pass.tech.naapp.card (Apple Developer → Certificates, Identifiers & Profiles → Identifiers → Pass Type IDs). The button shows only when this, APPLE_WALLET_TEAM_ID, APPLE_WALLET_CERT, APPLE_WALLET_KEY and APPLE_WALLET_WWDR_CERT are all set. |
+| `APPLE_WALLET_TEAM_ID` | **yes** | The Apple Developer Team ID (10 characters; Apple Developer → Membership details) that owns the Pass Type ID. |
+| `APPLE_WALLET_CERT` | **yes** | The Pass Type ID certificate as PEM (or base64 of the PEM). Make it under the Pass Type ID → Create Certificate, open the .cer in Keychain, export it with its key as a .p12, then: openssl pkcs12 -in pass.p12 -clcerts -nokeys -legacy -out cert.pem. |
+| `APPLE_WALLET_KEY` | **yes** | The certificate's private key as PEM (or base64 of the PEM): openssl pkcs12 -in pass.p12 -nocerts -nodes -legacy -out key.pem. |
+| `APPLE_WALLET_KEY_PASSPHRASE` | **yes** | Only when APPLE_WALLET_KEY is an encrypted PEM: its passphrase. |
+| `APPLE_WALLET_WWDR_CERT` | no | Apple's WWDR intermediate certificate (G4) as PEM (or base64 of the PEM), public, from apple.com/certificateauthority (AppleWWDRCAG4.cer; openssl x509 -inform der -in AppleWWDRCAG4.cer -out wwdr.pem). |
+| `GOOGLE_WALLET_ISSUER_ID` | **yes** | Add to Google Wallet on a contact card (lib/wallet-server.ts): the Issuer ID from the Google Pay & Wallet Console (pay.google.com/business/console → Google Wallet API). The button shows only when this and GOOGLE_WALLET_SERVICE_ACCOUNT_KEY are set. |
+| `GOOGLE_WALLET_SERVICE_ACCOUNT_KEY` | **yes** | A Google Cloud service account's JSON key as one line (Google Cloud → IAM → Service accounts → Keys), with the Google Wallet API enabled on its project and the account added as a user in the Wallet Console. Signs the Save to Google Wallet links. |
 
 ## Other
 

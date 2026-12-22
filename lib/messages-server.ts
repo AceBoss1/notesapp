@@ -20,6 +20,8 @@ import { SITE_URL } from "@/lib/host";
 import { OFFICIAL_PERSON, OFFICIAL_UID, isOfficialUid } from "./official-account";
 import type { ScheduledCallCard } from "./scheduled-calls";
 import { expiryFor } from "./disappearing";
+import { CONTACT_CARD_LABEL, contactCardPreview } from "./contact-card";
+import { findContactCard } from "./contact-card-server";
 
 export type Notify = (note: { uid: string; type: "message" | "moment"; linkHref: string; message: string }) => Promise<void>;
 
@@ -54,7 +56,17 @@ const siteUrl = () => SITE_URL;
 const EMAIL_EVERY_MS = 3_600_000; // at most one message email an hour per member (all conversations together)
 
 // scheduledCall: a scheduled call's card (lib/scheduled-calls-server.ts only, never from a browser's message body).
-export type SendInput = { text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; replyToId?: string; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
+// contactCard: whose contact card to send ({ uid } or { username }; lib/contact-card.ts), a message of its own like a sticker.
+export type SendInput = { text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; contactCard?: unknown; replyToId?: string; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
+
+// The contact card a message will carry, checked: anyone's whose card can be shown (as with sharing a profile link), on its own.
+export async function contactCardToSend(db: Firestore, input: SendInput, hasOther: boolean): Promise<{ uid: string; name: string } | null> {
+  if (input.contactCard === undefined || input.contactCard === null) return null;
+  const card = await findContactCard(db, input.contactCard);
+  if (!card) throw new MessageError(404, "That contact card can't be shared. Check the username.");
+  if (hasOther) throw new MessageError(400, "A contact card is sent on its own, without words or files.");
+  return card;
+}
 // How the server checks an uploaded file really arrived (a HEAD on the private bucket); injected so it can be tested.
 export type FileDeps = { head: (key: string) => Promise<{ size: number } | null> };
 
@@ -128,7 +140,7 @@ export async function sweepMessageUploads(db: Firestore, remove: (key: string) =
 export async function quoteOf(db: Firestore, cid: string, messageId: string): Promise<{ id: string; from: string; text: string }> {
   const orig = (await db.doc(`conversations/${cid}/messages/${messageId}`).get()).data();
   if (!orig) throw new MessageError(400, "The message you're replying to wasn't found.");
-  const what = orig.text ? stripFormat(String(orig.text)) : orig.attachments?.length ? attachmentLabel(orig.attachments) : orig.sticker ? "🖼 Sticker" : "";
+  const what = orig.text ? stripFormat(String(orig.text)) : orig.attachments?.length ? attachmentLabel(orig.attachments) : orig.sticker ? "🖼 Sticker" : orig.contactCard ? CONTACT_CARD_LABEL : "";
   return { id: messageId, from: String(orig.from), text: what.slice(0, 140) };
 }
 
@@ -137,12 +149,14 @@ export async function sendMessage(db: Firestore, fromUid: string, toUid: string,
   const ids = Array.isArray(input.attachmentIds) ? input.attachmentIds.map(String) : [];
   const sticker = input.sticker ? String(input.sticker) : "";
   if (sticker && !stickerById(sticker)) throw new MessageError(400, "That sticker isn't available.");
-  if (!text && !ids.length && !sticker) throw new MessageError(400, "Write a message first.");
+  const card = await contactCardToSend(db, input, !!(text || ids.length || sticker));
+  if (!text && !ids.length && !sticker && !card) throw new MessageError(400, "Write a message first.");
   if (text.length > MESSAGE_MAX) throw new MessageError(413, `Messages can be up to ${MESSAGE_MAX} characters.`);
   if (!toUid || toUid === fromUid) throw new MessageError(400, "Pick someone else to message.");
   // #NotesApp's official account (@na-notesapp) takes replies only: see officialReplyCheck.
   const official = isOfficialUid(toUid);
   if (official) await officialReplyCheck(db, fromUid, ids);
+  if (official && card) throw new MessageError(400, "Only written replies reach the #NotesApp team here.");
 
   const [from, to, blocked, iBlocked] = await Promise.all([
     db.doc(`users/${fromUid}`).get(),
@@ -168,7 +182,7 @@ export async function sendMessage(db: Firestore, fromUid: string, toUid: string,
   }
 
   const attachments = ids.length ? await claimAttachments(db, fromUid, ids, files) : [];
-  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded, scheduledCall: input.scheduledCall }, now, notify, alerts);
+  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, ...(card ? { contactCard: card } : {}), replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded, scheduledCall: input.scheduledCall }, now, notify, alerts);
 }
 
 // How many messages a member can send @na-notesapp before the team has read them: a reply, a correction and a few more, not a flood
@@ -212,14 +226,14 @@ export async function sendSystemMessage(db: Firestore, fromUid: string, toUid: s
   return deliverDirect(db, fromUid, toUid, fromData, to.data(), { text, attachments: [], ids: [], sticker: "" }, now, notify, alerts);
 }
 
-type Delivery = { text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; replyToId?: string; moment?: MomentRef; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
+type Delivery = { text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; contactCard?: { uid: string; name: string }; replyToId?: string; moment?: MomentRef; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
 
 // Writes one direct message once its checks have passed (sendMessage's for members, sendSystemMessage's for #NotesApp's own account),
 // then the bell, push and email for a new burst.
 async function deliverDirect(db: Firestore, fromUid: string, toUid: string, fromData: FirebaseFirestore.DocumentData | undefined, toData: FirebaseFirestore.DocumentData | undefined, d: Delivery, now: Date, notify: Notify, alerts?: Alerts): Promise<{ conversationId: string; messageId: string }> {
   const { text, attachments, ids, sticker } = d;
   const input = { moment: d.moment, forwarded: d.forwarded, replyToId: d.replyToId };
-  const preview = (text || (attachments.length ? attachmentLabel(attachments) : "🖼 Sticker")).slice(0, 120);
+  const preview = (text || (attachments.length ? attachmentLabel(attachments) : d.contactCard ? contactCardPreview(d.contactCard.name) : "🖼 Sticker")).slice(0, 120);
   const cid = conversationId(fromUid, toUid);
   // A reply quotes one earlier message of this conversation: who wrote it and the start of what it said.
   const replyTo = input.replyToId ? await quoteOf(db, cid, String(input.replyToId)) : undefined;
@@ -237,7 +251,7 @@ async function deliverDirect(db: Firestore, fromUid: string, toUid: string, from
     }
     // Disappearing messages (lib/disappearing.ts): written with the time it goes, when the chat has a timer on.
     const expireAt = expiryFor(conv.data(), now);
-    t.set(msgRef, { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
+    t.set(msgRef, { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(d.contactCard ? { contactCard: d.contactCard.uid } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
     t.update(convRef, {
       lastMessage: { from: fromUid, text: preview, at: createdAt, ...(input.moment ? { moment: true } : {}) },
       lastMessageAt: createdAt,
@@ -311,7 +325,7 @@ export async function getThread(db: Firestore, uid: string, cid: string, now = n
     const m = d.data();
     const ref = m.momentRef as MomentRef | undefined;
     return {
-      id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+      id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.contactCard ? { contactCard: String(m.contactCard) } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}),
       ...(m.removed ? { removed: m.removed } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}),
       ...(m.attachments ? { attachments: (m.attachments as MessageAttachment[]).map(({ key: _k, ...info }) => info) } : {}),
       // Only whether it has expired — never the moment's content.

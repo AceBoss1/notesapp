@@ -11,11 +11,295 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.293.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.292.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "NotesDrama creator profiles: tap a writer's picture or name on any series to open their profile inside NotesDrama. You see their picture, name, bio, following, followers, series, views and reactions, with Follow, Message and Gift, Subscribe when they take subscribers, and #NotesApp profile › for their full profile. Links to their ClockIt-Na profile and NotesCube channel show too." },
+      { kind: "added", text: "Their series sit in tabs: Series (covers and episode counts, with each drama's seasons together) and Episodes (every episode, newest series first). ⋯ has Share (link and QR code), Report and Block." },
+      { kind: "added", text: "Every NotesDrama profile has its fans leaderboard, the top 20 of the same Top fans board as #NotesApp, plus this week's top gifters, the gifts they've been sent (people who gave anonymously show as \"A fan\", and no money is shown), and their followers and following with search and Follow back. Private lists stay private." },
+      { kind: "added", text: "Your own NotesDrama profile has Edit profile, Share profile, 📊 Analytics and ＋ New series, your last 7 days (views, plays, new followers and what you earned from unlocks), My fans, Gifts, and Drafts and My list, which only you see." },
+      { kind: "added", text: "NotesDrama analytics: 📊 Analytics opens your own analytics, over 7, 28 or 60 days against the same time before. Overview, Series, Episodes, Audience (new followers, new viewers, reactions and comments) and Earnings (from unlocks, and gifts after commission). Only you can see them, and figures NotesDrama doesn't record, like watch time, are left out and said so." },
+      { kind: "changed", text: "The roadmap, the home page and About mention NotesDrama writer profiles and analytics." },
+      { kind: "added", text: "A shared NotesDrama profile link shows the creator's own name, picture and bio in the preview. On the NotesDrama site, profiles are at /u/username and /@username." },
+    ],
+  },
+  {
+    version: "v0.291.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "ClockIt-Na analytics: 📊 Analytics on your own ClockIt-Na profile (and Open › on its 7-day card) opens your full analytics. Pick the last 7, 28 or 60 days, each compared with the same length of time before. Only you can see it." },
+      { kind: "added", text: "Overview shows your views, new followers, likes and gifts earned with ▲/▼ against the period before, your views day by day and your top ClockIts with their views, how many watched to the end and remixes." },
+      { kind: "added", text: "ClockIts lists each of your ClockIts with its views, % watched to the end, likes, remixes and gifts. Lives shows your recent lives with who joined, the peak, gifts, the result of a live war and the replay's views. Followers shows your follower count and new followers day by day." },
+      { kind: "added", text: "Earnings shows the gifts you earned and your subscriptions (your share after #NotesApp's commission), with Withdraw, which opens Gifts on your #NotesApp profile." },
+      { kind: "changed", text: "Watch time, shares and where views came from aren't shown yet, because ClockIt-Na doesn't record them; the page says so instead of guessing." },
+    ],
+  },
+  {
+    version: "v0.290.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: members' pictures shown on journals, comments, profiles and the note editor can be made smaller by Cloudflare instead of Vercel (NEXT_PUBLIC_MEDIA_IMAGES; off until the media images worker is live)." },
+      { kind: "changed", text: "For our team: Vercel no longer builds previews of every branch, or the live site for commits that only change notes, docs, tests or workers (builds were most of the Vercel bill)." },
+      { kind: "fixed", text: "Pictures shared to LinkedIn, WhatsApp and other apps always arrive as the original JPEG or PNG; only pictures shown on our own pages are made smaller." },
+    ],
+  },
+  {
+    version: "v0.290.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Links to ClockIt-Na profiles and ClockIts, NotesCube channels and videos, and NotesDrama series and episodes now show a card with a button when you share them on #NotesApp, like profiles and journals already did." },
+      { kind: "added", text: "These cards now show in more places: comments on NotesDrama, NotesCube and pictures, community posts and their comments, and Notes Life chats." },
+    ],
+  },
+  {
+    version: "v0.290.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "Stream a game: going live from ClockIt-Na can now be you playing an Arcade game. Pick the game, who you play and what sits in the corner (your camera, your avatar or nothing). Your voice is the commentary, and viewers chat and send gifts as on any live." },
+      { kind: "added", text: "Chess and Draughts stream as the board itself, so everyone watching sees every move sharply on any phone, with your camera as a small tile. Play Nana, the Arcade's computer player, or a person." },
+      { kind: "added", text: "Let viewers vote: on each of your moves your viewers tap the move they'd play. You see the top votes with a timer and can play the winner, or go your own way." },
+      { kind: "added", text: "Invite a player: ask someone on your stage to play you live. Every move is checked, both your cameras shrink to small tiles so the board gets the room, and everyone else watches." },
+      { kind: "added", text: "Naija Run and Puff-Puff Rush stream as your screen, with you in the corner. Ludo, Whot, Achi, Ace of Spades and Ncho are coming soon." },
+      { kind: "added", text: "A recorded game stream's highlight on ClockIt-Na says what you played and how it went, like \"Streamed chess · won in 32 moves\"." },
+    ],
+  },
+  {
+    version: "v0.289.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Digital contact card: Exchange contacts. Signed in, open someone's card and tap Exchange contacts: your own contact card arrives in their Messages, and you go on each other's People I've met." },
+      { kind: "added", text: "People I've met, in your menu under Business and jobs: everyone you've exchanged contacts with, each as their card, with when and how you met (on the card, by its QR code or by an NFC tap), a note of your own and Delete." },
+      { kind: "added", text: "Your card's counts for the last 30 days, on People I've met: how often it was opened from its QR code, an NFC tap or a link, saved to a phone's contacts, and exchanged. Each visitor counts once a day, and your own visits don't count." },
+      { kind: "added", text: "Book a call on the contact card: when your Book a call link is on, your card in chats and your digital card show a Book a call button that leads to it." },
+      { kind: "added", text: "Add to Apple Wallet and Add to Google Wallet on your digital contact card: a pass with your photo, name, role and organisation, and a QR code that opens your card at naapp.tech/cc/your-name. Shown on your own card once each Wallet is switched on." },
+      { kind: "added", text: "Staff cards for organisations on Business and Enterprise: set your card design once on the Team hub (your logo, a colour from a set that keeps names easy to read, and a tagline), and everyone on your team can turn on a matching contact card with your logo and the job title you gave them, around their own photo and links." },
+      { kind: "added", text: "A staff card is the card its owner shares in chats and at their digital card's address. Their own card comes back if they turn it off or leave the team." },
+      { kind: "added", text: "Write your contact card to an NFC tag: on your digital card, Write to an NFC tag puts your card's address on a blank NFC sticker, key fob or card from Chrome on Android. Anyone who taps it with their phone opens your card, no app needed. On an iPhone or a computer it shows the address to copy into the NFC Tools app instead." },
+      { kind: "added", text: "Print your contact card: a business card PDF (85 × 55 mm, front and back) for a print shop, or an A4 sheet of 10 with crop marks for home printing. The front has your photo, name and role; the back a QR code to your digital card and its address." },
+      { kind: "added", text: "NFC contact cards and NFC sticker packs in the Merch Store: printed with your own contact card and written with your card's address, so a tap on a phone opens it. Each is made for you: your username comes from your profile at checkout." },
+      { kind: "changed", text: "The roadmap, the home page and About describe the digital contact card with everything it now does." },
+    ],
+  },
+  {
+    version: "v0.288.2",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "A Duet, Top and bottom, Picture in picture or Stitch no longer shows two NotesApp logos across the middle. The part of the original already carries its own, so your new video gets only the small @you mark in the corner. Sound-only remixes keep both marks." },
+      { kind: "fixed", text: "Tapping a remix in a video's remix list now opens that remix, even when ClockIt-Na is already open." },
+      { kind: "fixed", text: "The notice that someone remixed your video now opens their remix in ClockIt-Na, not their profile." },
+    ],
+  },
+  {
+    version: "v0.288.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "Photo ClockIts show which photo you're on again (the bars along the top)." },
+      { kind: "fixed", text: "What's new lists every release from today again, in the order they came out (v0.283.0 to v0.288.0)." },
+    ],
+  },
+  {
+    version: "v0.288.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na profiles: tap a creator's picture or name on any ClockIt to open their profile inside ClockIt-Na. You see their picture (with LIVE when they're live; tap it to join), bio, following, followers, likes and ClockIts, with Follow, Message and Gift, and #NotesApp profile › for their full profile. Subscribe shows when they take subscribers." },
+      { kind: "added", text: "Their ClockIts sit in tabs: Videos (pinned ones first), Pinned, Lives (replays and highlights), Remixes of their ClockIts and Sounds (their Original sounds). ⋯ has Share, Report and Block." },
+      { kind: "added", text: "Every ClockIt-Na profile has its fans leaderboard, the top 20 of the same Top fans board as #NotesApp, with your own place and how points are earned, plus this week's top gifters." },
+      { kind: "added", text: "See which gifts a creator has been sent and how many of each, the ClockIts that drew the most, and who sent them lately. People who gave anonymously show as \"A fan\", and no money is shown." },
+      { kind: "added", text: "Tap following or followers to see the lists, with Friends (you follow each other), a search, and Follow or Follow back on every row. Private lists stay private." },
+      { kind: "changed", text: "Profile on ClockIt-Na's bar now opens your own ClockIt-Na profile: Edit profile, Share profile (link and QR code), Go live, your last 7 days (views, new followers and gifts earned, against the week before), My fans, Gifts, and Saved." },
+    ],
+  },
+  {
+    version: "v0.287.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Going live from ClockIt-Na now asks what kind of live: Just me, Fan wars, Tap wars or a Gifting challenge. Stream a game and Play a friend live are coming soon." },
+      { kind: "added", text: "Fan wars: invite another creator on stage, agree a forfeit and start a 3 or 5 minute round. Gifts to each of you fill your side of the bar, with the timer and each side's top three fans on screen. When time's up the winner is crowned, and the host can call a rematch or the next round." },
+      { kind: "added", text: "Tap wars: free for viewers. Tap your creator's half of the screen and every tap is a point, with a +1 as you tap and your own count for them. The host can also let gifts add points." },
+      { kind: "added", text: "Gifting challenge: set a goal, like 50 Jollof Plates or a naira total, a time limit of 5, 10 or 15 minutes, and what you'll do when it's reached. The bar fills as gifts come in, with your top gifter and a celebration when you hit it." },
+      { kind: "added", text: "A recorded Fan wars or Tap wars live posts its highlight on ClockIt-Na for both creators, each linking to the same full live, with the result in the caption." },
+    ],
+  },
+  {
+    version: "v0.286.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Photo ClockIts: post one photo or up to 10 with a NotesApp sound. Pick a transition (Fade, Slide, Zoom, Flip or To the beat) and how long each photo shows; each one zooms in slowly. It's made into a video with the song in it." },
+      { kind: "added", text: "A photo ClockIt shows a bar per photo at the top while it plays." },
+    ],
+  },
+  {
+    version: "v0.285.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "A Book a call link shared in a chat or a comment shows a card with the photo, the call and Book a call, instead of a bare link." },
+      { kind: "changed", text: "Comments on journals and Media show the card of a #NotesApp link (a profile, journal, item, course, replay or Book a call link), as chats do, for visitors too." },
+    ],
+  },
+  {
+    version: "v0.285.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Messages: Share a contact card, from the paperclip in any chat. It looks like a printed complimentary card in #NotesApp's crimson and gold: the photo, the name, the latest role and where, Contact me on with an icon for #NotesApp and each link on the profile (Facebook, LinkedIn, X, Instagram, TikTok, WhatsApp, website), and a QR code to the profile. Your own card comes first; you can also send anyone's from your chats or by @username." },
+      { kind: "added", text: "A contact card always shows what's on the profile now, so a new job or a new link shows on cards already sent. Tap the card for the profile, or an icon for that link." },
+      { kind: "added", text: "Your digital contact card at naapp.tech/cc/your-name: the card's QR code opens it, with every link you added written out in full, Save contact to add you to a phone in one tap, and your #NotesApp profile. The card's footer shows that address." },
+      { kind: "changed", text: "The home page, About and Booking now list the digital contact card beside the Book a call link." },
+      { kind: "changed", text: "Messages: the paperclip opens a short menu: Photos, videos & files, Share a profile and Share a contact card. Share a profile sends a link that shows as the profile card with View profile, as before, and Share on a person's contact info is now called Share profile." },
+    ],
+  },
+  {
+    version: "v0.284.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Stitch on ClockIt-Na: pick up to 5 seconds of someone's video and yours plays straight after it, in one video. Choose where their part starts and how long it is, and preview it before you record or upload." },
+      { kind: "added", text: "Swap on every remix: you on the left or on top, you in the corner with theirs filling the screen, or yours first and their part after in a Stitch." },
+      { kind: "changed", text: "Side by side is now called Duet. A posted duet says Duet with @them and a Stitch says Stitched from @them, each linking to the original." },
+    ],
+  },
+  {
+    version: "v0.283.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Every ClockIt-Na video shows when it was posted beside the creator's name: 3h ago or 2d ago in its first week, then the day (21 Dec)." },
+      { kind: "added", text: "ClockIt-Na's Share has Download video: the video saves with the creator's @username and the NotesApp mark on it, when the creator allows downloads. On your own video it turns downloads on." },
+    ],
+  },
+  {
+    version: "v0.282.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "When someone mentions you in a moment, the bell now opens that moment, not their moments from the start." },
+      { kind: "fixed", text: "Your Book a call link's share card gets a fresh address, so LinkedIn fetches it again with your photo instead of the initials it kept from before." },
+    ],
+  },
+  {
+    version: "v0.282.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Add a song from NotesApp Sounds to a ClockIt-Na video after posting, change it or take it off, from More → Edit title and description. Your video's own sound stays as it is." },
+      { kind: "added", text: "Picking an Original sound, or tapping Use this sound on one, now says it's credited to the creator who posted it first, and that the credit can move to its real owner, or the sound come down, if they claim it." },
+    ],
+  },
+  {
+    version: "v0.281.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "ClockIt-Na's bar along the bottom has the ClockIt-Na logo in place of Analytics: tap it for For you from the first video. Analytics is still in the studio and on your profile." },
+    ],
+  },
+  {
+    version: "v0.281.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na remixes: choose how yours sits with the original. Side by side (theirs on the left, you on the right), Top and bottom (theirs on top), Picture in picture (you full screen, theirs in a corner you can move) or Sound only (your own video over their sound)." },
+      { kind: "added", text: "The original plays while you record, with its sound in your video, and recording stops when it ends. Uploading a clip instead of recording works for every kind too." },
+      { kind: "changed", text: "Every remix, whatever its kind, links back to the original, adds to its remix count and shows its kind in the pile of remixes." },
+    ],
+  },
+  {
+    version: "v0.280.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "NotesCube videos no longer stop after about 3 seconds: the player kept reloading itself as the video played." },
+      { kind: "changed", text: "NotesCube: the top right of a video shows the channel's icon while it plays, and the #NotesApp account behind it (its picture and @username) when you tap to bring up the controls." },
+    ],
+  },
+  {
+    version: "v0.280.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na videos can have a short title, shown in bold above the description. The description shows its first three lines with more to read the rest, which scrolls when it's long, and less to fold it again." },
+      { kind: "added", text: "Edit the title, description and who can see it on your own ClockIt-Na videos after posting, from More → Edit title and description." },
+      { kind: "added", text: "Hide (the eye at the top) clears everything off the screen so you can watch the video alone; tap Show to bring it all back. Clear screen in More does the same." },
+      { kind: "added", text: "The remix count on a video opens every public remix of it, most watched or newest first, each saying how it was made. Tap one to watch them all one after another, or Remix it too to make your own." },
+      { kind: "changed", text: "ClockIt-Na opens full screen with its own bar along the bottom: Home (back to #NotesApp's home), Analytics, + to make a ClockIt, Inbox (your NotesApp messages) and Profile. For you at the top takes you back to the start of the videos." },
+      { kind: "fixed", text: "In the ClockIt-Na studio, the Post your ClockIt bar no longer sits over the video behind it." },
+    ],
+  },
+  {
+    version: "v0.279.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own logo: the 👌 hand holding a clock, with a red swoosh. It's on the ClockIt-Na tab, the ClockIt-Na card in Explore, the studio, Saved, Original sounds and the browser tab while you watch." },
+      { kind: "added", text: "ClockIt-Na's logo page on Brand now has the icon, the app icon, the landscape logo on white and on black, the stacked logo with \"clock it. make it. done.\", its colours and the brand sheet, and they are all in the logo pack." },
+      { kind: "added", text: "The ClockIt-Na emoji in the Our brands pack is now its logo, and its logos are stickers in Messages." },
+    ],
+  },
+  {
+    version: "v0.278.2",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "NotesCube's player has its own look: while a video plays you see only the picture and its subtitles. Tap for a NotesCube play button between back and on 10 seconds, and one bar at the bottom with the title, the gold timeline, the time, CC, sound, share, speed and full screen; the top keeps NotesCube on the left and the channel on the right. They hide again on their own while it plays; double-tap the left or right side to skip 10 seconds." },
+      { kind: "added", text: "NotesCube's settings button holds the speed, a volume slider and the subtitle languages a video has (English and each one made with Translate with Nana). Stream's controls, in the same menu, brings back Stream's own player for that video, for picking the quality, picture-in-picture and casting; NotesCube controls at the top switches back." },
+      { kind: "added", text: "Channel branding on NotesCube: your channel starts with your #NotesApp name and picture, and you can give it a name of its own, like AceTV, and its own icon (a square transparent PNG looks best) in Studio's channel settings. They show on your channel, under your videos and top right of every video, the NotesCube logo top left with an 18+ or For kids badge where one applies, and your channel's name runs faint across the middle." },
+      { kind: "changed", text: "NotesCube: the Subscribe button has a bell, the NotesCube name has a small shadow, the video summary says Made by Nana AI, Translate with Nana sits on one line with likes and Gift and the channel on the next with Subscribe, Share and Save, and More from #NotesApp now has ClockIt-Na and the #1MillionNairaNotesAppChallenge." },
+    ],
+  },
+  {
+    version: "v0.278.1",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "The #1MillionNairaNotesAppChallenge page has a new look: a dark hero with the banner and the headline figures, the four steps as cards, the prize shown as a bar and three cards, numbered ground rules, and a closing panel with Nana that shows the places left and the winners once the challenge opens. Every bar and amount on it now follows the challenge's current settings." },
+    ],
+  },
+  {
+    version: "v0.278.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "changed", text: "The roadmap is up to date: NotesCube, ClockIt-Na, NotesDrama, lives for every member, Translate with Nana in eight languages, the Book a call link and the newest in Messages, each with what comes next." },
+      { kind: "changed", text: "The home page and About show NotesCube, ClockIt-Na, NotesDrama, Translate with Nana, the Book a call link, lives for every member and the newest in Messages." },
+      { kind: "changed", text: "The roadmap's Just shipped list comes straight from this changelog, so the newest releases show there the day they come out, and the page says when the rest was last reviewed." },
+    ],
+  },
+  {
     version: "v0.277.0",
     bump: "minor",
     date: "2026-12-20",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "ClockIt-Na: Original sounds. When you post a video for everyone with its own sound, the sound goes to NotesApp Sounds as \"Original sound · @you\", so other creators can use just the audio. If the same audio is already an Original sound, your video is linked to it and the creator who posted it first keeps the credit." },
+      { kind: "added", text: "Use this sound from any ClockIt-Na video's More menu, and Make a ClockIt with it on every sound's page. Remixing a video with an Original sound uses that sound." },
+      { kind: "added", text: "Every Original sound has a claim link: if you own the audio, or act for whoever does, you can ask for the credit or for it to be taken down. Our team looks at each claim and answers by email." },
+    ],
+  },
+  {
+    version: "v0.276.2",
+    bump: "patch",
+    date: "2026-12-20",
+    changes: [
+      { kind: "changed", text: "NotesCube: the extra CC button in the top corner of the player is gone, so that corner is free for the channel's own mark. Captions are on the CC button in the player's controls at the bottom, which lists English and every language Nana has translated the video into." },
     ],
   },
   {

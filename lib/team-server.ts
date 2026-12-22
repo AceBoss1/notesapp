@@ -1,7 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { getUserEmail } from "./firebase-admin";
 import { listStaff } from "./admin-access-server";
-import { notifyBell, sendEmail } from "./email";
+import { notifyBell } from "./email";
 import { reportCounts } from "./reports-server";
 import { storedTraction } from "./traction-server";
 import type { Traction } from "./traction";
@@ -231,35 +230,33 @@ export async function deleteComment(db: Firestore, adminUid: string, itemId: str
   await db.doc(`${ITEMS}/${itemId}`).update({ commentCount: FieldValue.increment(-1) }).catch(() => {});
 }
 
-// ---- Each person's choice for the morning summary (both on until switched off) --------------------------------------------------------------
-export type TeamPrefs = { morningEmail: boolean; morningBell: boolean };
+// ---- Each person's choice for the morning summary (on until switched off) --------------------------------------------------------------
+// The owner, 18 Dec 2026: "100 daily should accommodate our daily use if newsletters and daily and weekly team hub are not sent so we stop
+// teamhub mails and leave them on bells." The morning summary is a bell only now. Someone who had chosen email without the bell gets the
+// bell instead (teamMorningEmail is still read for that); switching the bell off turns both off.
+export type TeamPrefs = { morningBell: boolean };
 export async function getTeamPrefs(db: Firestore, uid: string): Promise<TeamPrefs> {
   const p = (await db.doc(`userPrefs/${uid}`).get()).data();
-  return { morningEmail: p?.teamMorningEmail !== false, morningBell: p?.teamMorningBell !== false };
+  return { morningBell: !(p?.teamMorningBell === false && p?.teamMorningEmail === false) };
 }
 export async function setTeamPrefs(db: Firestore, uid: string, body: Record<string, unknown>) {
-  const patch: Record<string, boolean> = {};
-  if (typeof body.morningEmail === "boolean") patch.teamMorningEmail = body.morningEmail;
-  if (typeof body.morningBell === "boolean") patch.teamMorningBell = body.morningBell;
-  if (Object.keys(patch).length) await db.doc(`userPrefs/${uid}`).set({ uid, ...patch }, { merge: true });
+  if (typeof body.morningBell !== "boolean") return;
+  await db.doc(`userPrefs/${uid}`).set({ uid, teamMorningBell: body.morningBell, ...(body.morningBell ? {} : { teamMorningEmail: false }) }, { merge: true });
 }
 
 // ---- The morning summary ----------------------------------------------------------------------------------------------------------------------
+// Bells only (no team hub emails since 18 Dec 2026, to keep within the free email plan; see getTeamPrefs).
 export type DigestDeps = {
-  email: (to: string, mail: { subject: string; text: string; label: string; url: string }) => Promise<void>;
   bell: (uid: string, message: string) => Promise<void>;
-  emailOf: (uid: string) => Promise<string | null>;
   people: () => Promise<Person[]>;
 };
 const defaultDigestDeps = (db: Firestore): DigestDeps => ({
-  email: async (to, m) => { await sendEmail({ to, subject: m.subject, text: m.text, action: { label: m.label, url: m.url } }); },
   bell: async (uid, message) => notifyBell({ uid, type: "team", linkHref: "/admin/team", message }),
-  emailOf: getUserEmail,
   people: () => listTeamPeople(db),
 });
 
-// Cron: deadline reminders for work items. Each owner gets one bell (and, for due tomorrow, today or overdue, one email) listing the items that
-// reached a threshold this run: 3 days and 1 day before, on the day, then once when overdue. Unassigned items are left to the morning summary.
+// Cron: deadline reminders for work items. Each owner gets one bell listing the items that reached a threshold this run: 3 days and 1 day
+// before, on the day, then once when overdue (no email since 18 Dec 2026). Unassigned items are left to the morning summary.
 export async function sendWorkReminders(db: Firestore, now = new Date(), deps: DigestDeps = defaultDigestDeps(db)): Promise<number> {
   const today = lagosDate(now);
   const snap = await db.collection(ITEMS).where("due", ">=", addDays(today, -60)).get();
@@ -280,16 +277,12 @@ export async function sendWorkReminders(db: Firestore, now = new Date(), deps: D
   for (const [uid, o] of Array.from(byOwner.entries())) {
     const head = o.lines.length === 1 ? "A deadline on your work:" : `${o.lines.length} deadlines on your work:`;
     await deps.bell(uid, `${head} ${o.lines.map((l) => l.slice(2)).join("; ")}`.slice(0, 280)).catch(() => {});
-    if (o.urgent) {
-      const to = await deps.emailOf(uid).catch(() => null);
-      if (to) await deps.email(to, { subject: o.lines.length === 1 ? `Deadline: ${o.lines[0].slice(2)}` : `${o.lines.length} work deadlines`, text: `${head}\n\n${o.lines.join("\n")}\n\nOpen the team hub to update them.`, label: "Open the team hub", url: `${siteUrl()}/admin/team` }).catch(() => {});
-    }
     sent++;
   }
   return sent;
 }
 
-// From 07:00 Lagos time, once a day: every team member gets one summary (email and/or bell, as they chose) of their day, the decisions and blockers
+// From 07:00 Lagos time, once a day: every team member gets one summary (a bell, unless they switched it off) of their day, the decisions and blockers
 // waiting on the team, the review queues, milestones and today's meetings. Nothing is sent to someone with nothing to read. Returns how many went.
 export async function sendMorningSummaries(db: Firestore, now = new Date(), deps: DigestDeps = defaultDigestDeps(db)): Promise<number> {
   const today = lagosDate(now);
@@ -302,14 +295,10 @@ export async function sendMorningSummaries(db: Firestore, now = new Date(), deps
   let sent = 0;
   for (const p of people) {
     const prefs = await getTeamPrefs(db, p.uid);
-    if (!prefs.morningEmail && !prefs.morningBell) continue;
+    if (!prefs.morningBell) continue;
     const d = buildMorningSummary({ name: p.name, uid: p.uid, today, items, signals, milestones: progress, meetingsToday: meetingsOf(p.uid), nameOf: (u) => nameIn(people, u), link: `${siteUrl()}/admin/team` });
     if (d.empty) continue;
-    if (prefs.morningBell) await deps.bell(p.uid, d.bell).catch(() => {});
-    if (prefs.morningEmail) {
-      const to = await deps.emailOf(p.uid).catch(() => null);
-      if (to) await deps.email(to, { subject: d.subject, text: d.text, label: "Open the team hub", url: `${siteUrl()}/admin/team` }).catch(() => {});
-    }
+    await deps.bell(p.uid, d.bell).catch(() => {});
     sent++;
   }
   await mark.update({ sentAt: new Date().toISOString(), sent });

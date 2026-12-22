@@ -40,6 +40,9 @@ import GiftButton from "@/components/GiftButton";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
 import ReportDialog from "@/components/moments/ReportDialog";
 import LivePlayer, { FollowPlus, type PlayerLine, type PlayerMore, type PlayerPerson } from "@/components/lives/LivePlayer";
+import { BattleBar, BattleSetup, BattleStage, showsBattleStage, type BattleGiftTo } from "@/components/lives/LiveWars";
+import { FORMAT_LABEL, isBattleKind } from "@/lib/live-wars";
+import { GameCapture, GameSheet, GameStage, showsGameStage } from "@/components/lives/LiveGames";
 
 // Audio rooms (lib/rooms.ts): the live rooms on a community's Home, and the room itself. A room runs in the mode it opened with:
 // - "p2p": on stage, phones connect to each other; each listener connects to the host, whose phone mixes the stage (Web Audio) into the
@@ -182,7 +185,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const songs = useSongs(); // house songs and approved artist songs
   const songsRef = useRef(songs); songsRef.current = songs;
   const songRef = useRef<{ play: (id: string) => boolean; stop: () => void; volume: (v: number) => void }>({ play: () => false, stop: () => {}, volume: () => {} });
-  const liveRef = useRef<{ startVideo: (screen?: boolean) => Promise<void>; stopVideo: (tell?: boolean) => Promise<void>; resync: () => void }>({ startVideo: async () => {}, stopVideo: async () => {}, resync: () => {} });
+  const liveRef = useRef<{ startVideo: (screen?: boolean | MediaStream) => Promise<void>; stopVideo: (tell?: boolean) => Promise<void>; resync: () => void }>({ startVideo: async () => {}, stopVideo: async () => {}, resync: () => {} });
   const tookLive = useCallback((h: HostLive | undefined) => { if (!h) return; setHostLive(h); if (h.prompt) setPrompt(h.prompt); }, []);
   useEffect(() => { const a = readAudioOnly(); audioOnlyRef.current = a; setAudioOnly(a); }, []);
 
@@ -425,10 +428,13 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
       await takeOffer(res);
     }).catch(() => {});
     // My camera: a second track on the same connection, capped by the settings; off again without reconnecting.
-    const startVideo = (screen = false) => serial(async () => {
+    const startVideo = (src: boolean | MediaStream = false) => serial(async () => {
       if (camTx || over || !relayMode) return;
       // screen: the same video track carries a window or the whole screen instead of the camera (the studio shows it whole).
-      const stream = screen ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: vcfg.fps || 15 }, audio: false })
+      // A stream: one made on this page instead, as Stream a game's canvas games are (components/lives/LiveGames.tsx GameCapture: the
+      // game and the host's camera drawn together, since phones can't share their screen).
+      const screen = src === true;
+      const stream = typeof src === "object" ? src : screen ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: vcfg.fps || 15 }, audio: false })
         : await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }) });
       const pc = relayPc();
       const tx = pc.addTransceiver(stream.getVideoTracks()[0], { direction: "sendonly", streams: [stream], sendEncodings: [videoEncoding({ videoKbps: vcfg.kbps, videoFps: vcfg.fps })] });
@@ -704,6 +710,19 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   // Who sees it: the host (also while the studio is off, as a preview with Go live with studio), and while it's on, editors ("studio")
   // and moderators who put comments on air ("onair"). Everyone else keeps the room as it was; the server still checks every step.
   const [classic, setClassic] = useState(false); // Notes Live feed: "Full room view" (before any early return: hooks keep their order)
+  // ClockIt-Na live wars (components/lives/LiveWars.tsx): the host's Start a round sheet, and the side a viewer chose to gift.
+  const [battleSetup, setBattleSetup] = useState(false);
+  const [battleGift, setBattleGift] = useState<Parameters<BattleGiftTo>[0] | null>(null);
+  // Stream a game (components/lives/LiveGames.tsx): the host's game sheet. A canvas game the host plays goes out as their video
+  // (GameCapture), in place of their camera; stopping it brings nothing back on by itself (they turn the camera on as usual).
+  const [gameSheet, setGameSheet] = useState(false);
+  const gameStream = async (st: MediaStream) => {
+    if (myCam) await liveRef.current.stopVideo();
+    await liveRef.current.startVideo(st);
+  };
+  const stopGame = () => { void liveRef.current.stopVideo().catch(() => {}); void act({ action: "game", op: "stop" }); };
+  const capture = role === "host" && room?.game?.how === "video" && room.status === "live"
+    ? <GameCapture room={room} me={me} canVideo={!!mayVideo} onStream={gameStream} onStop={stopGame} /> : null;
   const desk = useDesk((body) => act(body, "studio"), flash);
   const deskOn = !!room && studioOn(room);
   const mayDesk = role === "host" || may("studio") || may("onair");
@@ -820,7 +839,18 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           stage={<ProgramFrame studio={studio} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
             person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
             sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "")} hideSubs={!cc} />}
-          belowStage={subsBar || undefined}
+          belowStage={subsBar || (room.profile && role === "host") || room.battle || showsGameStage(room) ? <>
+            {subsBar}
+            {/* Stream a game: the board under the programme (the studio's programme keeps the cameras). */}
+            {showsGameStage(room) && <div className="mt-2 rounded-2xl bg-[#101a15] p-3"><GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} onSetup={role === "host" ? () => setGameSheet(true) : undefined} /></div>}
+            {room.profile && role === "host" && !room.game && <button type="button" onClick={() => setGameSheet(true)} className="ml-2 mt-2 rounded-full bg-white/10 px-3 py-1.5 font-ui text-xs font-semibold hover:bg-white/20" data-stream-game>🎮 Stream a game</button>}
+            {/* ClockIt-Na live wars (components/lives/LiveWars.tsx): the bar under the programme, and the host's Start a round. */}
+            {room.battle && <div className="mt-2"><BattleBar id={id} room={room} me={me} dark={false} onNextRound={() => setBattleSetup(true)} /></div>}
+            {room.profile && role === "host" && !room.battle && <button type="button" onClick={() => setBattleSetup(true)} className="mt-2 rounded-full bg-white/10 px-3 py-1.5 font-ui text-xs font-semibold hover:bg-white/20" data-live-wars>⚔️ Live wars</button>}
+            {battleSetup && <BattleSetup id={id} room={room} onClose={() => setBattleSetup(false)} />}
+            {gameSheet && <GameSheet id={id} room={room} onClose={() => setGameSheet(false)} />}
+            {capture}
+          </> : undefined}
           layoutBar={<LayoutBar layout={studio.layout} disabled={!canEdit || locked} busy={desk.busy === "layout"} onPick={canEdit ? (l) => void desk.set("layout", { layout: l }) : undefined} screen={studio.screen ? nameOf(studio.screen) : ""} />}
           backstage={<Backstage people={people} empty={free} onInvite={() => void invite()} inviteHint="An empty seat" />}
           controls={controls}
@@ -908,7 +938,11 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   // Notes Live's feed: a viewer watches in the full-screen player. Anyone with a job in the room (on stage, a moderator, invited up)
   // gets the room as it has always been, and so does a viewer who taps "Full room view".
   const feedView = skin === "feed" && !classic && (!room || (role === "listener" && !perms.length && !live.you?.mod && !myInvite));
-  const programme = room && studioOn(room) ? (
+  const programme = room && !studioOn(room) && showsGameStage(room) ? (
+    <GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
+  ) : room && !studioOn(room) && showsBattleStage(room) ? (
+    <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} className="absolute inset-0" />
+  ) : room && studioOn(room) ? (
     <div className="w-full">
       <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
         person={(u) => ({ name: room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest"), avatar: room.joined[u]?.avatar ?? "" })}
@@ -967,12 +1001,31 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
             {subsBar}
           </div>
         )}
-        {room && !studioOn(room) && (relayRoom || room.poster) && (
+        {/* ClockIt-Na live wars: the bar (or a challenge's goal), then the two creators side by side while a war runs. */}
+        {room?.battle && <div className="mx-auto mb-3 w-full max-w-3xl"><BattleBar id={id} room={room} me={me} onGift={setBattleGift} onNextRound={() => setBattleSetup(true)} /></div>}
+        {room && !studioOn(room) && showsBattleStage(room) && <div className="mx-auto mb-6 aspect-[2/1] w-full max-w-3xl overflow-hidden rounded-2xl"><BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} /></div>}
+        {role === "host" && room?.profile && !room.battle && isBattleKind(room.format) && (
+          <div className="mx-auto mb-4 flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl bg-white/[0.07] p-3 text-sm" role="status">
+            <p className="min-w-0 flex-1">{room.format === "goal" ? "🎯 Gifting challenge: set your goal and time, then start." : `⚔️ ${FORMAT_LABEL[room.format]}: invite another creator on stage, then start a round once their camera is on.`}</p>
+            <button type="button" onClick={() => setBattleSetup(true)} className="rounded-full bg-white px-3 py-1.5 font-ui text-xs font-bold text-ink">Start a round</button>
+          </div>
+        )}
+        {/* Stream a game: the board, with the players' camera tiles (the host's camera is in its tile, so the plain screen isn't shown). */}
+        {room && showsGameStage(room) && <div className="mx-auto mb-5 w-full max-w-xl rounded-2xl bg-[#101a15] p-3 sm:p-4"><GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} onSetup={role === "host" ? () => setGameSheet(true) : undefined} /></div>}
+        {role === "host" && room?.profile && !room.game && room.format === "game" && (
+          <div className="mx-auto mb-4 flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl bg-white/[0.07] p-3 text-sm" role="status">
+            <p className="min-w-0 flex-1">🎮 Stream a game: choose the game, who you play and what sits in the corner.</p>
+            <button type="button" onClick={() => setGameSheet(true)} className="rounded-full bg-white px-3 py-1.5 font-ui text-xs font-bold text-ink">Choose a game</button>
+          </div>
+        )}
+        {room && !studioOn(room) && !showsBattleStage(room) && !showsGameStage(room) && (relayRoom || room.poster) && (
           <LiveScreen videos={videos} myCam={myCam} poster={room.poster ?? ""} audioOnly={audioOnly} videoUp={videoUp} nameOf={(u) => (u === me ? "You" : room.joined[u]?.name ?? "")} />
         )}
         {room && (role === "host" || may("poster") || may("video") || may("studio") || may("onair")) && (
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
             {(role === "host" || ((may("studio") || may("onair")) && studioOn(room))) && <button type="button" onClick={() => setShellPref(true)} className={`rounded-full px-3 py-1.5 font-ui font-semibold ${studioOn(room) ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"}`}>🎬 {PRODUCT}{studioOn(room) ? " · on" : ""}</button>}
+            {role === "host" && room.profile && <button type="button" onClick={() => setBattleSetup(true)} className="rounded-full bg-white/10 px-3 py-1.5 font-ui font-semibold hover:bg-white/20" data-live-wars>⚔️ Live wars</button>}
+            {role === "host" && room.profile && <button type="button" onClick={() => setGameSheet(true)} className={`rounded-full px-3 py-1.5 font-ui font-semibold ${room.game ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"}`} data-stream-game>🎮 {room.game ? `${room.game.title} · on` : "Stream a game"}</button>}
             {role === "host" && <button type="button" onClick={() => void openMods()} className="rounded-full bg-white/10 px-3 py-1.5 font-ui font-semibold hover:bg-white/20">🛡 Moderators{room.mods && Object.keys(room.mods).length ? ` · ${Object.keys(room.mods).length}` : ""}</button>}
             {role === "host" && room.mods && Object.keys(room.mods).length > 0 && <button type="button" onClick={() => act<{ log: ModLogEntry[] }>({ action: "modlog" }).then((r) => setLog(r?.log ?? []))} className="rounded-full bg-white/10 px-3 py-1.5 font-ui font-semibold hover:bg-white/20">📋 Moderators&apos; log</button>}
             {role === "host" && <button type="button" onClick={() => setMusicOpen((v) => !v)} aria-expanded={musicOpen} className={`rounded-full px-3 py-1.5 font-ui font-semibold ${songOn ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"}`}>🎵 Music{songOn ? " · on" : ""}</button>}
@@ -1091,6 +1144,10 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           <RoomChatPanel id={id} me={me} room={room} relay={relayRoom} live={live} perms={[...perms, ...(live.you?.mod ? COMMUNITY_MOD_PERMS : [])]} act={act} open={chatOpen} onClose={() => setChatOpen(false)} onNew={() => { if (!chatOpen) setUnread((n) => n + 1); }} remove={(mid) => act({ action: "unchat", messageId: mid })} />
         </aside>
       )}
+      {battleSetup && room && createPortal(<BattleSetup id={id} room={room} onClose={() => setBattleSetup(false)} />, document.body)}
+      {gameSheet && room && createPortal(<GameSheet id={id} room={room} onClose={() => setGameSheet(false)} />, document.body)}
+      {capture}
+      {battleGift && createPortal(<GiftButton sheetOnly onClose={() => setBattleGift(null)} publisherUid={battleGift.uid} username={battleGift.username || undefined} toName={battleGift.name} toKind={battleGift.kind} context="live" liveId={id} />, document.body)}
     </div>
   );
 }
@@ -1155,6 +1212,8 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       status={note || (room ? "" : "Joining…")}
       notice={room && isRecorded(room) ? <p className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}</p> : null}>
       {room && <LiveEntrance entrance={room.entrance} />}
+      {/* ClockIt-Na live wars: the bar under the header; a viewer picks a side by gifting it (components/lives/LiveWars.tsx). */}
+      {room?.battle && <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_4rem)] z-10"><BattleBar id={id} room={room} me={me} onGift={giftsOn ? (s) => setGift({ uid: s.uid, name: s.name, username: s.username || undefined, kind: s.kind }) : undefined} /></div>}
       {room && <GiftShowWatcher uid={room.hostUid} toName={host.name} />}
       {gift && createPortal(<GiftButton sheetOnly onClose={() => setGift(null)} publisherUid={gift.uid} username={gift.username} toName={gift.name} toKind={gift.kind} context="live" liveId={id} />, document.body)}
       {reporting && room && createPortal(<ReportDialog kind="person" targetId={room.hostUid} extra={{ where: "a live", href: livePath, text: room.title }} onClose={() => setReporting(false)} />, document.body)}

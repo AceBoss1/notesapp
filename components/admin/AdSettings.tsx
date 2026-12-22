@@ -14,7 +14,7 @@ const NUMBERS: { k: keyof typeof AD_CONFIG_LIMITS; label: string; group: "Boosts
   { k: "boostRotateSec", label: "Time each set of boosts stays (seconds)", group: "Boosts" },
   { k: "feedPromoted", label: "Promoted posts in the journal feed", group: "Boosts" },
   { k: "adRotateSec", label: "Time each advert stays (seconds)", group: "Adverts" },
-  { k: "digestSlots", label: "Sponsored slots in the weekly digest", group: "Adverts" },
+  { k: "digestSlots", label: "Sponsored slots in the monthly digest", group: "Adverts" },
 ];
 
 export default function AdSettings({ user }: { user: User }) {

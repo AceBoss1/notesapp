@@ -53,6 +53,8 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
     ...(typeof d.seasonOf === "string" && /^[\w-]{1,64}$/.test(d.seasonOf) && isSeasonNo(d.season) ? { seasonOf: d.seasonOf, season: d.season } : {}),
   };
 }
+// The same reading for the creator profile and its analytics (lib/drama-profile-server.ts, lib/drama-analytics-server.ts).
+export const readSeries = (id: string, d: Record<string, unknown> | undefined) => read(id, d);
 async function mine(db: Firestore, uid: string, id: string, toDelete = false): Promise<DramaSeries> {
   if (!/^[\w-]{1,64}$/.test(id)) throw new DramaError(404, "That series wasn't found.");
   const s = read(id, (await db.collection(COL).doc(id).get()).data());

@@ -8,17 +8,18 @@ import type { ChatCard } from "@/lib/chat-cards";
 // The card under a message with a #NotesApp link: a journal (Read), a store item (Buy), a course (Enrol) or a profile. Falls back to nothing
 // when the link isn't public (a draft, an item not on sale); the message itself still has the link.
 const seen = new Map<string, ChatCard | null>();
-const ICON: Record<ChatCard["kind"], string> = { journal: "📰", item: "🛍", course: "🎓", profile: "👤", replay: "▶" };
-const LABEL: Record<ChatCard["kind"], string> = { journal: "Journal", item: "Notes Market", course: "Notes Academy", profile: "Profile", replay: "Replay" };
+const ICON: Record<ChatCard["kind"], string> = { journal: "📰", item: "🛍", course: "🎓", profile: "👤", replay: "▶", booking: "📅", clockitProfile: "👌", clockit: "👌", cubeChannel: "📺", cube: "▶", drama: "🎬" };
+const LABEL: Record<ChatCard["kind"], string> = { journal: "Journal", item: "Notes Market", course: "Notes Academy", profile: "Profile", replay: "Replay", booking: "Book a call", clockitProfile: "ClockIt-Na profile", clockit: "ClockIt-Na", cubeChannel: "NotesCube channel", cube: "NotesCube", drama: "NotesDrama" };
 
-export default function NotesAppCard({ url, user, mine = false }: { url: string; user: User | null; mine?: boolean }) {
+export default function NotesAppCard({ url, user, mine = false }: { url: string; user: User | null | undefined; mine?: boolean }) {
   const [c, setC] = useState<ChatCard | null | undefined>(seen.get(url));
   useEffect(() => {
-    if (seen.has(url) || !user) return;
+    if (seen.has(url) || user === undefined) return;
     let alive = true;
     (async () => {
       try {
-        const r = await fetch(`/api/messages/card?url=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+        // Signed out (a comment read by a visitor), the card is still asked for: it only ever shows what's public.
+        const r = await fetch(`/api/messages/card?url=${encodeURIComponent(url)}`, user ? { headers: { Authorization: `Bearer ${await user.getIdToken()}` } } : {});
         const j = r.ok ? ((await r.json()) as { card: ChatCard | null }) : { card: null };
         seen.set(url, j.card); if (alive) setC(j.card);
       } catch { if (alive) setC(null); }
@@ -26,7 +27,7 @@ export default function NotesAppCard({ url, user, mine = false }: { url: string;
     return () => { alive = false; };
   }, [url, user]);
   if (!c) return null;
-  const round = c.kind === "profile";
+  const round = c.kind === "profile" || c.kind === "booking" || c.kind === "clockitProfile" || c.kind === "cubeChannel";
   return (
     <Link href={c.href} className={`mt-2 flex items-center gap-3 overflow-hidden rounded-xl border p-2.5 text-left no-underline ${mine ? "border-white/30 bg-white/10 text-white" : "border-rule bg-card text-ink"}`}>
       {c.image

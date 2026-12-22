@@ -71,7 +71,7 @@ export function communityFeatures(rooms: RoomFigures = DEFAULT_ROOM_FIGURES): Co
     sections: [
       { h: "Public or members only", items: [
         "Public Space: anyone can read it, even without joining, and its posts can appear on your profile and in Explore. Good for youth events, outreach news and anything you'd put on a notice board.",
-        "Members-only Space: only your members see it. Its posts never appear in Explore, search, link previews, the Weekly Digest or Nana's answers. Good for prayer requests, welfare and anything personal.",
+        "Members-only Space: only your members see it. Its posts never appear in Explore, search, link previews, the Monthly Digest or Nana's answers. Good for prayer requests, welfare and anything personal.",
         "The Space shows which it is under its name, so members know who can read what they write.",
       ] },
       { h: "Who posts", items: [

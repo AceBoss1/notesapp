@@ -7,8 +7,8 @@ import TopicPicker from "@/components/TopicPicker";
 import { MAX_INTERESTS, MIN_INTERESTS } from "@/lib/topics";
 import { saveInterests, useInterests } from "@/lib/interests-client";
 
-// Choose your interests: the topics the journal feed and the weekly digest put first (users/{uid}.interests, lib/topics.ts).
-// The weekly digest's "Choose your interests" link lands here.
+// Choose your interests: the topics the journal feed and the monthly digest put first (users/{uid}.interests, lib/topics.ts).
+// The monthly digest's "Choose your interests" link lands here.
 export default function InterestsPage() {
   const { interests, signedIn } = useInterests();
   const [value, setValue] = useState<string[]>([]);
@@ -26,7 +26,7 @@ export default function InterestsPage() {
   return (
     <>
       <PageHero compact max="max-w-3xl" eyebrow="Your feed" title={<>Choose your interests</>}>
-        <p>Pick the topics you want to read about. Journals on them come first in your feed and in the weekly digest. Choose at least {MIN_INTERESTS}; you can change them any time.</p>
+        <p>Pick the topics you want to read about. Journals on them come first in your feed and in the monthly digest. Choose at least {MIN_INTERESTS}; you can change them any time.</p>
       </PageHero>
       <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         {!signedIn ? (

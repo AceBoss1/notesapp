@@ -8,7 +8,10 @@ import { auth } from "@/lib/firebase";
 import { mediaApi } from "@/lib/media-client";
 import { compact } from "@/lib/media-rules";
 import ShareIcon from "@/components/share/ShareIcon";
+import { dramaProfileHref } from "@/lib/drama-profile";
+import { useDramaHref } from "./links";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
+import OwnLinkCard from "@/components/OwnLinkCard";
 import {
   DRAMA_COMMENT_MAX, DRAMA_REACTIONS, barPosition, totalOf, type DramaComment, type DramaCommentThread, type DramaReaction, type DramaReactionSummary, type DramaTarget,
 } from "@/lib/drama-reactions";
@@ -163,6 +166,7 @@ export default function DramaReactionBar({ rx, seriesId, ep, title, className = 
 function CommentsSheet({ seriesId, ep, title, refusal, owner, onCount, onClose }: {
   seriesId: string; ep: number; title: string; refusal: string | null; owner: boolean; onCount: (n: number) => void; onClose: () => void;
 }) {
+  const href = useDramaHref();
   const [t, setT] = useState<DramaCommentThread | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<DramaComment | null>(null);
@@ -208,8 +212,9 @@ function CommentsSheet({ seriesId, ep, title, refusal, owner, onCount, onClose }
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {c.avatar ? <img src={c.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : <span className="h-8 w-8 shrink-0 rounded-full bg-white/15" />}
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-white/50"><Link href={`/u/${c.username}`} className="font-bold text-white">{c.name}</Link>{c.byOwner && <span className="ml-1 rounded bg-[#d8b45a]/20 px-1 text-[10px] font-bold text-[#e8cf8a]">Writer</span>} · {ago(c.createdAt)}</p>
+        <p className="text-xs text-white/50"><Link href={href(dramaProfileHref(c.username))} className="font-bold text-white">{c.name}</Link>{c.byOwner && <span className="ml-1 rounded bg-[#d8b45a]/20 px-1 text-[10px] font-bold text-[#e8cf8a]">Writer</span>} · {ago(c.createdAt)}</p>
         <p className="whitespace-pre-line break-words text-sm text-white/90"><LinkedText text={c.text} linkClass="font-semibold text-[#e8cf8a]" /></p>
+        <OwnLinkCard text={c.text} />
         <p className="mt-0.5 flex gap-3 text-xs font-semibold text-white/50">
           {!why && <button type="button" onClick={() => { setReplyTo(c); setText(c.username ? `@${c.username} ` : ""); }} className="hover:text-white">Reply</button>}
           {(isOwner || c.uid === auth.currentUser?.uid) && <button type="button" onClick={() => void remove(c)} className="hover:text-red-300">Remove</button>}

@@ -3733,3 +3733,425 @@ languages, then any other; asked only when the menu is first opened; 60 per 10 m
 `defaultTextTrack` (or none for Off) from where the video was, playing if it was. A new translation opens the player on its language
 again. Test: `cube.emulator.ts` (order, ready only, Stream down or not set up gives none, a video the viewer can't see is 404).
 
+
+## NotesCube: no CC button in the player's top corner (v0.276.2, 20 Dec 2026)
+
+Adams, after v0.275.1: "The CC top right is taking position for the channel logo+word mark (the cc down is enough)". His screenshot shows
+Stream's own CC button in the player's controls at the bottom, and its menu lists every caption track, translated ones included. So the
+top-corner `CaptionsButton`, `GET /api/cube/videos/[id]/captions` and `cubeCaptionTracks` are gone again, and the watch page goes back to
+"(CC to change)". That corner stays free for the channel's logo and wordmark.
+
+
+## The challenge page redesign (v0.278.1, 21 Dec 2026)
+
+Adams: "redo challenge page", from his Moda canvas "Challenge page redesign" (a 1440 desktop page and a 390 mobile page). `/challenge`
+(`app/(main)/challenge/page.tsx`) is now a server component in the canvas's sections: a dark gradient hero (eyebrow, the two-line title,
+the banner, and three figures: the monthly total, the prize each and the status), "How it works" as four numbered cards with the last filled
+crimson, "What each ₦… is made of" as a proportional bar plus the cash card and the credit and followers cards, the ground rules numbered
+1 to 7 beside their heading, and a dark closing band with Nana. Every bar and amount comes from `challengeSettings` (Admin → Growth →
+Challenge; the prize is credit + cash + the followers' pool, the monthly total that times the paid places, the cash after VAT from `vatPct`),
+falling back to `DEFAULT_CHALLENGE` without a database; the page revalidates every 5 minutes, and its metadata description no longer
+carries figures. `components/challenge/ChallengeStatus.tsx` now exports `ChallengeHeroStatus` (the hero's third figure: "Not live yet" or
+"Open now" with the places left) and `ChallengeClosing` (the closing band: the canvas's "Want to be first to know?" while closed; "Enter
+the challenge" with places left, Enrol, Create an account and the winners once open). On phones the bar shows only the amounts. On desktop
+only, the challenge artwork from `/brand` (`/images/brand/challenge-graphic.webp`) sits under "The ground rules" heading (Adams: "below
+the ground rules on desktop alone, can we have that challenge image on /brand page").
+
+## ClockIt-Na like TikTok: titles, Hide, editing, the remix pile and its own bar (v0.280.0, 21 Dec 2026)
+
+Adams sent four TikTok screenshots: "it should have title which is short... the long Descriptions on ClockIt-Na should on default show
+first 3 lines with a show more/less link... the full description should be scrollable... a hide all icon and text button. Creators should
+be able to edit title or descriptions... Remix should also allow placing the original video by side or top/bottom position or using only
+sound... links back to original and shows a remix counter on the original as well as clicking counter should show a pile of remix... that's
+how ClockIt-Na should be on opening it". The mockups (`docs/mockups/clockit-tiktok/`) were approved with "they can have inbox which is
+shared with whole of notesapp, replace friends with any other important tab... maybe analytics, retain everything else we had already".
+
+- **Title:** `mediaPosts.title`, one line, up to 80 (`MEDIA_TITLE_MAX`, `cleanTitle`), checked with the caption by the same content gate
+  and removed with it on a takedown. The studio has a Title box above the (now) Description; a remix's title starts as "Remix of @x".
+- **Description:** `Description` in `ClockitFeed` clamps to three lines with more; opened, it scrolls inside 38% of the screen with less,
+  and the video darkens behind it. Taps on it don't pause the video.
+- **Hide:** the eye at the top (and Clear screen in More) hides the rail, the words, the top bar and the bottom bar; Show brings them back.
+- **Edit:** `EditClockit` (More → Edit title and description, own videos) PATCHes title, caption and audience.
+- **Remix pile:** the 🔁 count opens `RemixPile`: public remixes (`remixOf.id ==`, audience everyone, not teen or suspended creators),
+  Most watched (`trendingScore`) or Newest, up to `REMIX_PILE_MAX`; a tile opens the Remixes feed (`/clockit?remixes=<id>&v=<tile>`).
+  With no remixes yet, the count goes straight to the studio. Each remix stores `remixOf.kind`; only `sound` is recorded today. The
+  side-by-side, top-and-bottom and picture-in-picture recorder is the next PR: it needs the original's HLS drawn onto the studio canvas
+  (hls.js) with its audio mixed in.
+- **Bar:** `ClockitBar` takes the phone's bottom tabs' place inside ClockIt-Na: Home (#NotesApp's home, `/journals`, with the #NotesApp
+  mark: Adams, "there has to be a way to get back to either notesapp home or profile"; For you at the top is the feed's start), Analytics (`/profile/analytics?tab=adshare&kind=clockit`),
+  +, Inbox (`/messages`, the shared NotesApp inbox with its unread count) and Profile. The top + moved into it; back, the tabs, sound, full
+  screen and Go live stay.
+- **Studio:** the Post your ClockIt bar is solid, so it no longer overlaps the preview.
+
+Tests: `clockit.test.ts` (`sortRemixes`, the remixes link), `tests/clockit/remixes.emulator.ts` (`test:clockit-server`: the pile and
+feed leave out followers-only, teen and suspended remixes; title edit, clear and owner-only).
+## ClockIt-Na's logo, brand page, emoji and stickers (v0.279.0, 21 Dec 2026)
+
+Adams sent ClockIt-Na's brand sheet and logos ("Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na and on brand guide and add to
+emoji sets and and sticker sets"): the 👌 hand holding a clock with a red swoosh, as an icon (on white, black and crimson), a landscape
+logo on white and on black, a stacked logo with "clock it. make it. done.", the colours (black, white, crimson #C8102E, peach #F7C9A8 for
+the skin only) and the clear space (the clock's height). From his files: `public/images/brand/clockit-icon.png` (the icon cut out of its
+black field onto a clear background, 512, with `clockit-icon-192.png`), `clockit-app-icon-512.png` (on black), `clockit-favicon-48.png`,
+`clockit-apple-touch-180.png`, `clockit-lockup.webp`, `clockit-lockup-dark.webp`, `clockit-logo-stacked.webp`, `clockit-brand-sheet.webp`,
+and the 96 px emoji `public/images/emoji/brands/clockit-na.png`. `lib/brands.ts` gives ClockIt-Na those marks, colours, notes and the
+emoji picture in place of the 👌 glyph, so `/brand/clockit-na`, the Our brands emoji pack and the brand stickers (`lib/stickers.ts`, every
+mark but the app icon and the brand sheet) follow; `scripts/brand-pack.mjs` re-ran, so the logo pack has a clockit-na/ folder.
+In the app, `components/clockit/ClockitMark.tsx` (`CLOCKIT_ICON` in `lib/clockit.ts`) replaces the 👌 on the phone tab bar, the Explore
+apps card, the ClockIt-Na shelf, the studio's notices, Saved, a profile's "Watch in ClockIt-Na" and Original sounds; /clockit and
+/clockit/create use its favicon and home-screen icon. `CLOCKIT_EMOJI` stays for plain text (titles, tab labels, share text).
+
+
+## ClockIt-Na: side by side, top and bottom, picture in picture and sound only remixes (v0.281.0, 21 Dec 2026)
+
+Adams: "Remix should also allow placing the original video by side or top/bottom position or using only sound... people should be able
+to choose the kind of remix they want... but which ever also links back to original and shows a remix counter". Built to mockups 5 and 6
+(`docs/mockups/clockit-tiktok/`), after v0.280.0 stored the kind and added the pile, then "merge these and build the remix layouts next".
+
+- **Choosing:** a remix with a video opens the studio on `RemixChooser` (Side by side, Top and bottom, Picture in picture, Sound only,
+  `REMIX_CHOICES` and `REMIX_KIND_NOTE`); the chip at the top reopens it until the first clip. Picture in picture has **Move**
+  (`nextCorner`), starting top left, clear of the tools.
+- **The original:** `remixSource` now gives `hls` (`streamHlsOf`, Stream's playlist). `lib/remix-original.ts` plays it in a
+  `crossOrigin="anonymous"` element of its own (made once, so its sound can be taken once) through hls.js 1.7.4, imported only here, or
+  Safari's own HLS. Stream answers playlists and segments with `Access-Control-Allow-Origin: *`, so the canvas stays readable; the first
+  frame is checked (`canvasReadable`) and a tainted canvas or a load that fails switches to Sound only with a note.
+- **Drawing:** `drawFrame` takes the layout: `remixRects` puts theirs left or on top or in a 9:16 corner box a third wide, and
+  `drawPicture` fills each box with the middle of its picture (`coverCrop`). The look applies to yours only; words go over everything.
+- **Sound:** one studio `AudioContext` (`routeSound`): mic + original while recording, upload + original while rendering an upload; the
+  original is also heard, so you can move to it. A layout leaves off the NotesApp or Original sound it came with (the original's sound is
+  already in the video, and posting matches the Original sound again from the audio, so its creator keeps the credit); Sound only puts it
+  back.
+- **Length:** a layout stops at the original's end (`remixLimit`), and an upload longer than the original is refused with why.
+- **Posting:** `remixKind` is the chosen kind (Sound only when the original isn't showing).
+
+Checked in Chromium with a fake camera and Stream's public demo video: each layout draws, Move cycles the corners, and a 4.6 s side by
+side recording is a 720×1280 MP4 with the original on the left, the camera on the right and sound. Tests: `clockit.test.ts`
+(`remixRects`, `remixLimit`, `coverCrop`, `nextCorner`).
+
+
+## ClockIt-Na's bar: the logo in place of Analytics (v0.281.1, 21 Dec 2026)
+
+Adams, with a screenshot of the For you feed: "analytics should change to clockit-na logo and should open this rather". The second tab of
+`ClockitBar` is now the ClockIt-Na mark (`ClockitMark`), lit while For you is showing; tapping it goes to For you (from any tab, a
+creator's videos or a remix pile) or back to its first video. Analytics is still the button in the studio's top bar and under the profile.
+The bar is now Home (#NotesApp) · ClockIt-Na · + · Inbox · Profile.
+
+
+## ClockIt-Na: a NotesApp sound after posting, and the Original sound notice where sounds are picked (v0.282.0, 21 Dec 2026)
+
+Adams: "every clockit-na should have option of adding notesapp sound if creator wants and add the notice to \"Use this sound\" and the
+sound picker, as one change" (and "dont build back-fill": videos posted before Original sounds keep no Original sound).
+
+- **Before posting** the studio already had the picker (while recording and on the post screen). **After posting**, More → Edit title
+  and description now has it too: `updateMediaPost` takes `songId`, checks it with `findSong` (refuses an unknown one, and the video's own
+  Original sound, which would play twice), sets `sound` and moves the use counts (`countUse` -1 / +1, artist songs only). "" takes the
+  song off. The video file isn't touched, so its Original sound stays.
+- **The notice:** `ORIGINAL_USE_NOTICE` in `lib/original-sounds.ts`. `SongPicker` (studio, Media studio, Moments, Edit) shows it under the
+  list when the chosen sound is an Original sound, with "Is this your audio?" to its claim page; a chosen sound outside the list (opened
+  from Use this sound) is shown, chosen, at the top. ClockIt-Na's More → Use this sound carries a one-line version (`isOriginalSoundId`).
+- Tests: `tests/media/media.emulator.ts` adds, refuses an unknown song and takes it off.
+
+## ClockIt-Na: the date on every video, and Download video in Share (v0.283.0, 21 Dec 2026)
+
+Adams: "each clockit-na should have date we missed that". `clockitWhen` (lib/clockit.ts): just now, 5m, 3h, 2d ago for the first week, then "21 Dec" (with the year when it isn't this year), Lagos time; shown after the name with the full date on hover. "Share to journals also moments": Share to Moments was already in the menu (`ShareToNotesApp`, behind `NEXT_PUBLIC_MOMENTS_LIVE`); checked with the flag on.
+
+
+Adams: "share should have a download button that allows viewers to download clockit-na videos" and "if possible fix download". ClockIt-Na
+had no way to download at all (Media's viewer had Save). `ShareMenu` (components/share/ShareToNotesApp.tsx) now takes an optional `top`
+row; ClockIt-Na's Share puts **Download video** there. It uses the Media download as it is (`downloadMediaVideo` →
+`/api/media/posts/<id>/download?video=1`): the marked MP4 with a see-through @username and the NotesApp mark, only when the creator allows
+downloads (off by default; teen accounts can't), counted in downloadCount. With downloads off it is greyed with why; on your own video it
+reads "Turn on downloads" and switches them on (the MP4 takes a few minutes). Checked with screenshots: on, off and the download called.
+
+
+
+## ClockIt-Na: Duet, Stitch and Swap on every remix (v0.284.0, 21 Dec 2026)
+
+Adams approved the live mockups ("approved all your mocks-build"): screens 11 to 13 are Duet and Stitch in the remix chooser, picking their
+part, and a posted Stitch. Then: "all remix should have possibility of swapping creator position with other position".
+
+- **Duet:** `side` keeps its id (posts already carry it) and is labelled "Duet (side by side)"; a posted one says "Duet with @them".
+- **Stitch:** a new remix kind (`stitch`, server-validated through `isRemixKind`). In the studio a panel picks where their part starts and
+  how long it is (1 to 5 s, `stitchPart` keeps it inside the original) with Preview. Recording starts by playing their part full frame
+  (with its sound, mixed with the mic) and carries straight on into the camera; the record button can't pause in the middle of it. An
+  upload is rendered with their part first. It keeps the plan's limit (their part counts towards it). The posted video says "Stitched
+  from @them". A layout's dropped NotesApp sound rule applies (their sound is in the video).
+- **Swap:** the ⇄ tool on the right for every kind with the original showing, before the first clip. `remixRects(kind, W, H, corner,
+  swap)` swaps the two boxes; in picture in picture theirs then fills the frame and yours is the corner box (drawn on top with the
+  shadow and white edge). A swapped Stitch records yours, then on Next plays their part onto the end; yours stops early enough to fit.
+- Checked in Chromium with a fake camera and Stream's demo video: Stitch 7.2 s (theirs first), swapped Stitch 13.1 s (yours, then their
+  5 s), Duet and picture in picture swapped. Tests: `clockit.test.ts` (`remixRects` swap, `stitchPart`, `remixLimit` stitch).
+
+## ClockIt-Na: photo ClockIts with a sound and transitions (v0.286.0, 21 Dec 2026)
+
+Adams: "creators can post one image patched with sound or multiple image patched with sound and transitions"; mockups 15 and 16 approved
+("approved all your mocks-build").
+
+- **Timing (`lib/photo-reel.ts`):** `reelCuts` (one photo shows 8 s; several show 1.5, 2.5 or 4 s each, shrunk to fit the plan's longest
+  video; up to 10). "To the beat": `findOnsets` finds the song's beats from its hook (energy jumps in 50 ms windows), `beatCuts` moves each
+  cut to the nearest beat within half a photo, keeping a second per photo. `reelFrame` gives the photo showing, its slow zoom (8%) and the
+  next one coming in over the last half second.
+- **Studio:** a third source, **Photos** (not in a remix). Pick, reorder (tap to move earlier), remove, add; the preview loops on the
+  studio canvas with the look and words, and the song plays. **Next** records it in real time from the canvas, with the song decoded
+  (`decodeAudioData`) and played from its hook into the recording, so the video has the song in it. If the song can't be fetched, the
+  video is silent and the song is played beside it like any other post.
+- **Posts:** `reel: { cuts, songIn }` (`cleanReel`; songIn only with a song). The feed and the Media viewer don't play the song again
+  when it's in the video; a photo ClockIt with its song in it can't change song (Edit hides the picker, the server refuses). The feed
+  shows a bar per photo (`slideAt`).
+- Checked in Chromium: three photos with Leave Am, Slide, rendered to a 7.4 s video with sound (rms 0.14). Tests: `photo-reel.test.ts`
+  and `media.emulator.ts`.
+
+## ClockIt-Na: live wars, Fan wars, Tap wars and the Gifting challenge (v0.287.0, 21 Dec 2026)
+
+Adams, on the ClockIt-Na live mockups: "approved all your mocks-build". Built on the rooms, stage invites, gifts and highlights that
+were there; nothing new to join or pay through.
+
+- **The choice:** `GoLiveNow` (components/lives/ProfileLive.tsx) shows `FormatPicker` when opened with `?from=clockit`: Just me, Fan wars,
+  Tap wars, Gifting challenge, and Stream a game / Play a friend live as disabled "Coming soon" rows (`FORMAT_ROWS`). `go_live` takes
+  `format`; `startProfileLive` → `startProfileRoom` → `openRoom` stores `RoomDoc.format` (Fan wars and a challenge refuse gifts off).
+- **The round:** `RoomDoc.battle` (`LiveBattle` in lib/live-wars.ts): `kind` fans | taps | goal, `round`, `status` on | done, `sides`
+  (uid, name, username, `score`, top three `fans` { uid, name, n }), `minutes`, `startedAt`, `endsAt`, `forfeit`, `gifts` (Tap wars:
+  gifts add points), `goal` { giftId?, giftName?, target, promise?, reachedAt? }, `winner` (a side's uid, "" for a draw), `countedAt`.
+  Server-written only. `{ action: "battle", id, op: "start" | "finish" | "clear" }` on /api/community/rooms (`battleStep`): only the host
+  starts or clears, in a profile live; a war needs the guest on stage (`stageOf`; the host picks if several). With the studio on, the
+  layout goes to Auto with no focus (side by side); without it the screens draw `BattleStage`, the two side by side. The host may end a
+  round early; anyone may `finish` once `endsAt` passes (every screen asks when its timer hits 0, the host at once, others after 2–6 s).
+  `endRoom` finishes a round still on, and deletes `communityRooms/{id}/wars` once the live has ended. Start, goal reached and result are
+  chat lines (new room event kind `battle`, weighted like a burst for the highlight's busiest stretch).
+- **Points:** Fan wars ₦1 a point; Tap wars a tap a point and, with gifts on, ₦10 a point (`TAP_GIFT_NAIRA`); a challenge counts the
+  chosen gift's quantity, or naira for a total (`giftPoints`). Top fans are kept as each gift or batch arrives (scores only grow, so
+  `withFan` is exact). Anonymous gifters show as "Someone" under a hashed key.
+- **Gifts reach a side** from `notifyGift` in lib/payments.ts (runs once after a fresh settled payment) → `countBattleGift`: the gift's
+  `liveId` room, its `publisherUid` must be a side and the round on. One transaction reads the room, the payment's marker
+  `wars/r{n}/gifts/{reference}` (so a payment is never counted twice) and the fan's `wars/r{n}/people/{uid}`, then updates `battle`.
+  The receiver is chosen by the viewer: the bar's 🎁 Gift @x buttons open the usual gift sheet for that creator with the live's id.
+- **Taps:** phones batch taps and send `{ action: "taps", id, side, n }` about once a second (`useTaps`). `sendTaps` refuses the two
+  creators and people not in the live, and keeps each viewer to `TAP_RATE` (12) a second with a `TAP_BURST` (24) bucket on their own
+  people doc (`takeTaps`; extras dropped, a batch at most 60). Counted taps go to one of `TAP_SHARDS` (10) counters, never the room doc;
+  `refreshTaps` sums the counters and reads each side's top three (`orderBy("s0"|"s1")`) onto the room at most every 2 s (claimed with
+  `battle.countedAt`; totals never go down), and once more when the round ends. The route also rate-limits `room-taps`.
+- **Highlights:** `makeLiveHighlight` (lib/live-highlights-server.ts): when the room's last round is a finished Fan wars or Tap wars
+  (`warForHighlight`), the host's post takes the result as its caption (`highlightCaptionFor`, "Fan wars with @amaka · @emmanuel won
+  7,980 to 5,020") and `guestHighlight` cuts a second clip of the same window for the other creator (checked like the host: not suspended,
+  teen, child or hidden, has a username), posted as theirs with the same `fullLive`; its id is `cubeVideos.highlightGuestPostId`, and
+  removing the NotesCube video drops both. If the guest's clip fails the host's stands and the guest's isn't retried. With several rounds
+  in one live only the last finished one is named.
+- **Rules:** `communityRooms/{id}/wars/**` server-only in firestore.rules. No composite index (single-field orderBy on a subcollection).
+- **Not done:** the guest's camera being on is shown in the setup sheet (🎥) but not required by the server (an audio-only room can still
+  run a round). Stream a game and Play a friend live are placeholders only. Rounds aren't kept as a history (the room holds the latest).
+- Tests: `tests/live-wars/live-wars.test.ts` (`test:live-wars`: setup, points, fans, winner, tap bucket, lines) and
+  `tests/live-wars/live-wars.emulator.ts` (`test:live-wars-server`: format on the room, start rules, paid gifts → sides, once per
+  payment, anonymous fans, early finish host-only, tap caps and batched totals, taps-and-gifts, challenge reached, end of live), both in CI.
+
+## ClockIt-Na profiles: creators' pages inside ClockIt-Na (v0.288.0, 21 Dec 2026)
+
+Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
+if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
+gifts, and messaging, opening your own profile add analytics, if i missed any important thing add it." Mockups in
+`docs/mockups/clockit-profile/` (mockups.html and the webp). On approval: "approved, build, but borrow top 20 fan leaderboard from profile".
+
+- **The page:** `/clockit/u/<username>` (`app/(main)/clockit/u/[username]/page.tsx`, `components/clockit/ClockitProfile.tsx`), dark and
+  full screen like the feed, with ClockIt-Na's bar. Picture (LIVE from `/api/lives?profile=`, opening the live with `?via=clockit`), name,
+  @username, bio; following, followers, likes and ClockIts; Follow (`lib/follows.ts`, the same record as everywhere), Message
+  (`/messages/new?to=`), Gift (`GiftButton` as a sheet); #NotesApp profile › and `SubscribeButton`; the top three fans; tabs Videos,
+  Pinned, Lives, Remixes and Sounds; ⋯ with Share (`ShareMenu`, link and QR), Report (`ReportDialog`) and Block (`/api/messages/block`).
+  On a computer, two columns: details, top fans and gifts on the left, the grid six across on the right, and the lists open in the
+  right-hand panel. `?view=` and `?tab=` follow what's open.
+- **Your own:** Edit profile, Share profile, Go live (`useGoLive`), a 7-day Analytics card (`clockitAnalytics`: first views by signed-in
+  members on your newest 50 ClockIts from `mediaPosts/{id}/views`, new followers from `follows.followedAt`, your share of gifts from the
+  ledger; each against the 7 days before, `change` from `lib/analytics.ts`), My fans, Gifts, Saved (`/api/clockit/saved`), and ☰ with
+  Privacy and settings and the Media studio.
+- **Server:** `lib/clockit-profile-server.ts`, every check borrowed: Media's `mediaPageVisible` / `mediaVisible` for the creator's
+  ClockIts (so a teen's profile shows only its details to anyone they don't follow back, and followers-only videos only to followers),
+  the Remixes feed's checks for remixes of theirs, `listFollows` for the lists, `receivedGifts` for gifts (kinds and counts only).
+- **Fans leaderboard:** the #NotesApp Top fans board as it is (`/api/fans/board`, `fanBoard`), its places 1–20 (`topOfBoard`), your
+  place, and how points are earned in words (Admin's rates aren't printed). Top gifters is `/api/gifts/boards?creator=` with counts only.
+  The full board (to #99, with the live entrance pick) stays on `/u/<username>/fans`.
+- **Gifts:** kinds and counts (`giftKinds`), the most gifted ClockIts from `gifts/{ref}.mediaId` (`mostGifted`, up to 500 read), and the
+  latest 15 gifters; anonymous gifts, and members kept off lists whom the viewer doesn't follow, show as "A fan". `mediaPosts.giftsCount`
+  isn't kept up by payments, so it isn't used. No money and no gift messages are sent.
+- **Friends:** of the first 200 accounts someone follows (`FRIENDS_SCAN`), those who follow them back. Each row in every list carries
+  whether you follow them and they follow you (Follow / Follow back / Following / Friends).
+- **Wired:** `ClockitFeed`'s picture and name, and `ClockitBar`'s Profile (lit on your own).
+- **Left out:** Liked (reactions live under each video; a list needs a collection-group index on `reactions.uid`), Suggested creators, the
+  fans board's "This live" tab, mockup 6's full ClockIt-Na analytics page (Open › goes to `/profile/analytics`), the ⌄ suggestions next to
+  Gift, and Duet / Stitch / download privacy switches, which don't exist yet.
+- **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)`, then the app.
+- Tests: `tests/clockit/clockit-profile.test.ts` (in `test:clockit`) and `tests/clockit/profile.emulator.ts` (in `test:clockit-server`).
+
+## Main builds again; the changelog, help and handover put back after the 21 Dec merges (v0.288.1, 21 Dec 2026)
+
+Merging #512 to #519 one after another dropped work in the conflict resolutions (the code itself all landed):
+
+- `components/clockit/ClockitFeed.tsx` lost `import { slideAt } from "@/lib/photo-reel"`, so the type check failed on main from #518
+  (Vercel kept the earlier deploy).
+- `lib/changelog.ts` lost the entries for the date and Download, Duet/Stitch/Swap, contact cards, the Book a call card, photo ClockIts
+  and live wars (live wars' text sat under a v0.283.0 heading). Put back from each PR's own branch and renumbered in merge order, as the
+  rule says (#516 and #513 both claimed v0.284.0): #512 v0.283.0, #513 v0.284.0, #516 v0.285.0, #519 v0.285.1, #514 v0.286.0,
+  #517 v0.287.0, #518 v0.288.0.
+- The BUILD_LOG sections for #513, #514 and #517, the photo paragraph in the ClockIt-Na help article and the HANDOVER rows for #514 and
+  #517 are back. The roadmap, home and about now mention photos, Duet and Stitch, live wars and ClockIt-Na profiles.
+
+## Duet fixes: one logo, and a tapped remix opens that remix (v0.288.2, 21 Dec 2026)
+
+Adams sent two screenshots of a Duet: the original's half carried its own centre logo (burnt in by Stream when it was posted) and the
+new video's centre logo was laid over the whole frame as well, so the two piled up. Asked how to fix it, Adams chose **Corner logo only**;
+and "tapping any duet inside the list or tapping notification that someone made a duet from your video should open that particular duet
+and not open profile or original".
+
+- `lib/media-mark.ts`: `CORNER_ONLY_REMIXES` (side, stack, pip, stitch), `cornerOnlyRemix`, `profileSlot`; `markProfileKey` takes
+  `cornerOnly` so the two looks never share a profile. `lib/media-watermark.tsx`: `renderMarks`/`renderVideoMark` leave out the centre
+  logo when asked.
+- `lib/media-mark-server.ts`: `markProfile(..., cornerOnly)` keeps the remix profile in its own slot (`"9x16-corner"`), named
+  `NotesApp @user 9x16-corner` on Stream; retired and deleted with the rest.
+- `lib/media-server.ts`: `startMediaVideo` takes `remixKind` (the studio sends it only for a remix that shows the original) and stores
+  `cornerOnly` on the upload. `createMediaPost` refuses a corner-only upload unless the post is that kind of remix, so the centre logo
+  can't be skipped by calling the API with a remix kind and then posting on its own. The remix notice links to the Remixes feed opening on
+  the new remix (`clockitHref({ remixesOf, start })`).
+- `components/clockit/ClockitFeed.tsx`: the feed read `start` and the feed kind once, when it first opened, so tapping a tile in the remix
+  pile (or a notice) while ClockIt-Na was open kept playing what was on screen. It now follows a change of creator, remix pile or video:
+  it jumps to the video when it's already loaded, or loads the right feed opening on it. The address it writes as you swipe is ignored.
+- Remixes posted before this keep both logos; nothing is re-marked.
+- Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
+  refused on its own, a sound-only remix keeps the full mark).
+
+## Stream a game on ClockIt-Na (v0.290.0, 22 Dec 2026; built as v0.289.0, renumbered after #522)
+
+Adams approved the ClockIt-Na live mockups (`docs/mockups/clockit-live/mockups.html`, screens 1 to 4 and 14 for this) and asked "what
+about game streaming, lets build it", with "the player video should be made smaller if multiplayers are playing the game" and "stream a
+game can also have invite player to play with you if it is a multi player game". Screen 5 (Play a friend live) and 10 (commentate a
+replay) are not in this.
+
+- **Going live:** `FORMAT_ROWS` (lib/live-wars.ts) enables Stream a game; `LIVE_FORMATS` gains "game". `GoLiveNow` shows
+  `GameSetupFields` (components/lives/LiveGames.tsx, screen 3): the game (Chess, Draughts with its rules, Naija Run, Puff-Puff Rush; Ludo,
+  Whot, Achi, Ace of Spades and Ncho as Coming soon), who you play (Me vs Nana, Let viewers vote, Invite a player; board games only) and
+  the corner (camera, avatar, nothing). `startProfileLive` checks it (`cleanGameSetup`) and `startGame` puts `RoomDoc.game` on the room.
+  In the live the host's **🎮 Stream a game** / **🎮 Game** opens `GameSheet` (change, new game, stop, invite).
+- **Why two ways:** phones have no `getDisplayMedia`, so a screen can't be shared from one. Board games send their moves; canvas games
+  send their picture.
+- **Board games (Chess, Draughts):** `RoomDoc.game.moves` is the move list in the notation the Arcade's tournaments use (UCI; draughts
+  numbering with every landing square). `lib/live-games-play.ts` replays it with lib/arcade/chess.ts and draughts.ts (`legalOf`,
+  `playKey`, `seatToMove`, `outcomeOf`, `nanaMove`), so repetition and the draw rules hold and a move is checked by matching its spelling.
+  The host is seat 0 and moves first. `playMove` (in a transaction) checks the mover is the player whose turn it is, the ply (so a late tap
+  can't land twice) and legality, then writes the move, `last` and, when the rules say so, `result`. Nana's reply is worked out on our
+  server (`nanaReply`, medium, capped by the engines' own limits), asked for by the host's screen after `NANA_WAIT_MS`, or by someone on
+  stage after `NANA_ANYONE_MS`. Every screen draws `GameStage` from the room doc it already listens to: the board
+  (`components/lives/GameBoards.tsx`, the Arcade's look), the players' tiles (78×104, or 52×68 when two people play), whose turn, the
+  last move. The room's WebSocket channel wasn't used: its protocol is fixed in the deployed worker, and a move a few seconds apart is
+  what the room doc already carries for live wars.
+- **Let viewers vote (screen 4):** while it's the host's move a vote is open for `VOTE_SECONDS` (`RoomDoc.game.vote`). A viewer taps a
+  move on the board; `castVote` checks the turn, the time, that they're in the live and not a player, and legality, then writes
+  `games/g{round}/turns/p{ply}/people/{uid}` (one each; a second is refused) and bumps one of `VOTE_SHARDS` counters. The top three and the
+  total come onto the room at most every `VOTE_REFRESH_MS` (`refreshVotes`, claimed, as Tap wars' taps). The host sees the counts, the
+  timer, the votes marked on the board and **Play … (top vote)**; `last.voted` records whether they followed it. Route rate limits:
+  `room-game-vote`, `room-game-nana`, `room-game`.
+- **Invite a player (screen 14):** chess and draughts. The host invites someone already on stage (`op: "invite"`, checked against
+  `stageOf`); they answer in the live (`op: "answer"`), then play Black / dark, their board flipped. Viewers watch read-only. Resign and
+  New game (which asks the same player again if they're still on stage).
+- **Canvas games (Naija Run, Puff-Puff Rush):** `GameCapture` opens the Arcade game inside the live (`ArcadeEmbed` in
+  components/games/ArcadeShell.tsx renders only its console, so no link leads out of the live; the games are unchanged), draws its
+  `<canvas>` and the host's camera (mirrored, top left, as screen 2) or avatar onto one canvas each frame, and sends `captureStream(24)` as
+  the host's video: `startVideo` in AudioRoom now takes a ready stream as well as camera or screen. Viewers just see the host's video.
+  **Chat and stage** tucks the game away while it keeps going. Needs video on in the live; the game's own sounds stay on the phone (only
+  the mic goes out).
+- **Wired:** AudioRoom's classic view (the board above the room, the plain screen hidden), Notes Live's feed player (`programme`) and the
+  studio (`belowStage`). Chat lines (`ev: "game"`) when a game starts and ends.
+- **Highlights:** `makeLiveHighlight` captions a game stream with `gameCaption` ("Streamed chess · won in 32 moves", "Streamed chess with
+  @amaka · lost to @amaka in 40 moves", "Streamed Naija Run"), from the last game. Moves counted are the host's own.
+- **Server-only:** `communityRooms/{id}/games/**` in firestore.rules; deleted with the live (`dropGameDocs` in `endRoom`); the last game
+  stays on the room doc.
+- **Left out:** the mockup's "game sounds quieter while I talk" (the canvas games' sounds aren't in the stream at all), a draggable
+  corner, invites by Inbox or link and "Fill with Nana" for 4-seat games (only 2-player chess and draughts can invite, from the stage),
+  and Ludo, Whot, Achi, Spades and Ncho (each needs a move format, and the card games hidden hands). A draughts capture that can end on
+  the same square by two routes takes the first.
+- Tests: `tests/live-games/live-games.test.ts` (`test:live-games`: setup, the games, replaying, chess mate and promotion, draughts, Nana,
+  vote count, captions) and `tests/live-games/live-games.emulator.ts` (`test:live-games-server`), both in CI.
+
+## Link cards for ClockIt-Na, NotesCube and NotesDrama (v0.290.1, 22 Dec 2026)
+
+Adams: "sharing any profile link from notesapp anywhere on notesapp atleast should have a preview be it .../clockit/u/emmanuel or drama
+profile, or cube profile same way the contents on each should show a unique link and meta description".
+
+- In-app cards (`lib/chat-cards.ts`, `lib/chat-cards-server.ts`, `components/messages/NotesAppCard.tsx`): five new kinds. ClockIt-Na
+  profiles, ClockIts (`/clockit?v=` and the Media page's `?post=`), NotesCube channels and videos and NotesDrama series and episodes, on
+  the main domains and at cube.<domain> and drama.<domain> short paths. ClockIts, videos and series reuse Share to Moments'
+  `resolveShareCard`, so only what a guest may see gets a card (no followers-only ClockIt, private or 18+ video, or draft series). Channels
+  come from `getChannel` as a guest. A ClockIt card opens ClockIt-Na on the video.
+- Where cards show: chats and comments already had them; now also comments on NotesDrama, NotesCube and pictures, community posts and
+  their comments, and Notes Life chat (which showed only the plain web preview, empty for our own pages).
+- Outside #NotesApp the pages already give their own title, description and picture (ClockIt-Na profiles, `/clockit?v=`, NotesCube
+  channels and videos, NotesDrama series and episodes). `/u/<name>/media?post=` keeps the profile's preview: the page is cached as a
+  static page, and ClockIt-Na's own share links use `/clockit?v=`.
+- Tests: `test:chat` (the addresses), `test:messages` (the cards: guest-only, drafts and followers-only have none).
+
+## ClockIt-Na analytics (v0.291.0, 22 Dec 2026; built as v0.290.0, renumbered after #524 and #525)
+
+Adams, 22 Dec 2026: "clockit profile for profile owner should have analytics button". Built from the approved mockup 6 in
+`docs/mockups/clockit-profile` ("ClockIt-Na analytics", 7 days ⌄, Overview · ClockIts · Lives · Followers · Earnings).
+
+- **Where:** 📊 Analytics in the owner row of your own ClockIt-Na profile (`components/clockit/ClockitProfile.tsx`, beside Edit profile,
+  Share profile and Go live), and the 7-day card's Open ›, which used to go to the general `/profile/analytics`. Both use
+  `clockitAnalyticsHref` (`lib/clockit.ts`); the page is `/clockit/analytics` (`app/(main)/clockit/analytics/page.tsx`, noindex, the
+  ClockIt-Na icons) with `?tab=` and `?days=`.
+- **Only the owner:** `GET /api/clockit/analytics` needs a signed-in member and only ever returns their own figures
+  (`lib/clockit-analytics-server.ts` `clockitStudio`: 401 signed out, 403 for `?u=` that isn't you). Rate limit 30 per 10 minutes.
+- **Periods:** 7, 28 or 60 days (`cleanPeriod`), each against the same length before (`periodWindows`, the profile card's `weekWindows`).
+- **Overview:** Views, New followers, Likes, Gifts earned with ▲/▼; views a day (`dailyBars`, a bar per 24 hours back from now, Lagos
+  dates); Top ClockIts (views · % watched to the end · remixes, All › to the ClockIts tab).
+- **ClockIts:** each one read (the 35 newest and the 15 most viewed of the rest, `pickForAnalytics`): views now / before / ever, % of the
+  period's viewers who watched to the end (`views.completedAt`), likes (reactions dated in the period that still stand), remixes by
+  others, gifts (gifts collection `mediaId`). Posts never viewed or liked skip their count queries.
+- **Lives:** profile lives started in the period (communityRooms `hostUid`, as NotesCube analytics reads them): joined (people count, as the
+  end-of-live summary), peak, gifts (`liveId`), the last war round's result (`resultLine`), the replay and its views.
+- **Followers:** follower count, new followers now / before and a day by day chart. Unfollows delete the follow, so they can't be counted.
+- **Earnings:** ledger `gift` and `subscription` entries, net to the creator, refunds left out; Subscriptions only when there are any.
+  Withdraw gifts goes to `/u/<you>?tab=gifts` (ReceivedGifts, the gift wallet with Withdraw, the same link the payout email uses), and
+  Rates & payouts to `/profile/publishing`.
+- **Left out, not made up:** watch time (only who watched and who finished is kept, not how long), shares (`sharesCount` is never
+  counted) and where views came from (not kept on a view). They come back as `null` and `shownMetrics` drops them; the page says why.
+- **Query costs:** count() aggregations per ClockIt (up to 5 each, 50 ClockIts at most); the daily chart reads at most 3,000 view dates
+  and says so when capped; follows 3,000, gifts 3,000, remixes 1,000, ledger 5,000, rooms 100.
+- **Index:** `mediaPosts (remixOf.ownerUid ASC, createdAt ASC)` added to `firestore.indexes.json`. The others it uses already exist
+  (`follows (username, followedAt)`, `ledger (publisherUid, createdAt)`, `gifts (toUid, createdAt desc)`).
+- **Deploy:** `firebase deploy --only firestore:indexes`, then the app.
+- **Tests:** `tests/clockit/clockit-profile.test.ts` (periods, the comparison, the daily bars, % watched, metrics left out, which ClockIts
+  are read) and `tests/clockit/profile.emulator.ts` (owner only, 7 and 28 days, each tab's figures, a metric with no data left out).
+
+## NotesDrama creator profiles and analytics (v0.292.0, 22 Dec 2026)
+
+Adams: "build Drama creator profile page with analytics, the Drama creator profile page should have same functions needed like others
+already created". The others are the ClockIt-Na profile (v0.288.0, approved from `docs/mockups/clockit-profile`), so this is the same
+set of functions in NotesDrama's dark, gold look, with the pieces reused rather than written again.
+
+- **The page** `/drama/u/[username]` (`components/drama/DramaProfile.tsx`; drama.<domain> serves it at `/u/<name>` and `/@<name>`,
+  middleware.ts). Picture, name, @handle, bio; following, followers, series, views (`dramaSeries.views`, the times a series was opened)
+  and reactions (summed from `dramaReactions` pages, capped at 400). Follow (`DarkFollow tone="drama"`), Message, Gift (`GiftButton`
+  sheet, context profile), Subscribe (`SubscribeButton`), #NotesApp profile ›, ClockIt-Na › and NotesCube channel › (once
+  `cubeChannels/{uid}.videos > 0`). ⋯: Share (`ShareMenu`, link and QR), Report (`ReportDialog`), Block (`/api/messages/block`).
+- **Tabs:** Series (published only; later seasons grouped under Season 1 with S1/S2 chips, `groupShows`), Episodes (every episode,
+  newest show and season first, free ones marked; episodes keep no dates of their own), and on your own Drafts and My list.
+- **Lists** (`components/drama/DramaProfileLists.tsx`): the Top fans board's top 20 (`/api/fans/board`) with your place, Top gifters
+  (`/api/gifts/boards`), gifts sent (`/api/drama/profile/gifts`: `receivedGifts` kinds, the latest 15 gifters through `giftSenders`,
+  split out of `clockitGifts`; "A fan" for anonymous; no money or messages), followers / following / friends
+  (`/api/drama/profile/people` → `clockitPeople` → `listFollows`) with search and Follow back. Private lists stay private.
+- **Who sees what** (`lib/drama-profile-server.ts`): no profile for a suspended member or a child profile; `relationOf` +
+  `mediaPageVisible` as on ClockIt-Na (teen mode: mutual followers only; blocks hide it); drafts never leave the server for anyone but
+  their creator. The link preview (`dramaProfilePreview`) is the creator's name, @username, bio and picture, plain for a teen.
+- **Your own:** Edit profile, Share profile, 📊 Analytics, ＋ New series, the 7-day card (opens, plays, new followers, earned from
+  unlocks, each against the week before; `dramaWeek`) with Open › to the analytics, My fans and Gifts.
+- **Analytics** `/drama/analytics` (`components/drama/DramaCreatorAnalytics.tsx`, `lib/drama-analytics-server.ts`,
+  `GET /api/drama/analytics`): owner only (401 signed out, 403 when `u` is someone else or the account is suspended). 7/28/60 days by
+  Lagos day against the same span before. Overview (11 figures and plays a day), Series (per series for the period, linking to the
+  existing `/drama/studio/<id>/analytics` deep page), Episodes (all-time `dramaStats.eps`: plays, viewers, reach, finished, unlocks,
+  reactions, comments), Audience (followers with count(), new followers and new viewers a day, reactions and comments by `createdAt` on
+  the 24 most reacted pages), Earnings (unlock earnings, gifts net after commission from the ledger, paid unlocks, unlock ads).
+  Left out because NotesDrama doesn't record them: watch time, traffic sources, and per-episode figures by day; the page says so.
+  Me's Analytics now opens this page; the studio's overview stays where it was.
+- **Links in:** the author card's picture and name and an "Open NotesDrama profile" button, a commenter's name, and Me → My NotesDrama
+  profile. On drama.<domain>, #NotesApp links (`/u/…`, `/clockit/…`, `/cube/…`, `/profile/…`) go to the main site of the same family
+  (`useOffDramaHref`, `lib/host.ts mainSiteUrl`) because `/u/<name>` there is now the NotesDrama profile.
+- **Costs:** count() for followers and following; up to 100 series, 400 reaction pages, one `dramaStats` read per series (50 for
+  analytics), 96 count() queries at most for reactions and comments, 3000 follows and 3000 ledger rows at most. No new index
+  (`follows (username, followedAt)`, `ledger (publisherUid, createdAt)` and `gifts (toUid, createdAt desc)` exist).
+- Tests: `tests/drama/profile.test.ts` (in `test:drama`) and `tests/drama/profile.emulator.ts` (in `test:drama-server`): drafts hidden,
+  seasons grouped, suspended and child accounts with no profile, teen mutual-only, gifts without money, the preview, owner-only
+  analytics and the period maths.

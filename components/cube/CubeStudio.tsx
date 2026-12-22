@@ -8,6 +8,7 @@ import { uploadToR2 } from "@/lib/upload";
 import { cubeApi } from "@/lib/cube/client";
 import { compactCount, cubeHref, formatDate, formatDuration, formatStart } from "@/lib/cube/format";
 import type { CubeBannerStyle, CubeChannel, CubeUploadLimits, CubeVideoDoc, CubeVideoStatus, CubeVisibility } from "@/lib/cube/types";
+import { CUBE_BRAND_NAME_MAX } from "@/lib/cube/types";
 import { CubeIcon } from "./icons";
 import { ChannelBanner, CubeEmpty, CubeError, CubeSignIn, bannerClass } from "./ui";
 
@@ -213,7 +214,9 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
   const [links, setLinks] = useState<{ label: string; url: string }[]>(channel.links?.length ? channel.links : [{ label: "", url: "" }]);
   const [banner, setBanner] = useState(channel.banner || "");
   const [bannerStyle, setBannerStyle] = useState<CubeBannerStyle>(channel.bannerStyle || "wire");
-  const [busy, setBusy] = useState<"" | "save" | "banner">("");
+  const [brandName, setBrandName] = useState(channel.brandName || "");
+  const [brandLogo, setBrandLogo] = useState(channel.brandLogo || "");
+  const [busy, setBusy] = useState<"" | "save" | "banner" | "logo">("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   async function save(e: React.FormEvent) {
@@ -223,7 +226,7 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
     if (bad) { setMsg({ kind: "err", text: `"${bad.url}" isn't a full https:// link.` }); return; }
     setBusy("save"); setMsg(null);
     try {
-      const r = await cubeApi<{ channel: CubeChannel }>("/api/cube/studio/channel", { body: { about: about.slice(0, 1000), banner, bannerStyle, links: clean }, signedIn: true });
+      const r = await cubeApi<{ channel: CubeChannel }>("/api/cube/studio/channel", { body: { about: about.slice(0, 1000), banner, bannerStyle, links: clean, brandName: brandName.trim(), brandLogo }, signedIn: true });
       if (r?.channel) onSaved(r.channel);
       setMsg({ kind: "ok", text: "Channel saved." });
     } catch (err) {
@@ -231,6 +234,10 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
     } finally {
       setBusy("");
     }
+  }
+  async function pickLogo(f: File) {
+    setBusy("logo"); setMsg(null);
+    try { setBrandLogo(await uploadToR2(f, "media")); } catch (err) { setMsg({ kind: "err", text: (err as Error).message }); } finally { setBusy(""); }
   }
   async function pickBanner(f: File) {
     setBusy("banner"); setMsg(null);
@@ -243,6 +250,29 @@ function ChannelSettings({ channel, onSaved }: { channel: CubeChannel; onSaved: 
       <p className="mb-4 text-[13px] text-[#8f8f8f]">Your channel&apos;s name, picture and @{channel.handle} come from your #NotesApp profile.</p>
       <form onSubmit={save} className="cube-card grid gap-5 p-4 sm:p-5 lg:grid-cols-2">
         <div className="space-y-4">
+          {/* Channel branding on its videos (owner, 21 Dec 2026): its own name and logo, top right of every video, the name faint across the middle. */}
+          <fieldset data-channel-branding>
+            <legend className="cube-label">Channel name and icon</legend>
+            <p className="mb-2 text-[12px] text-[#a3a3a3]">Your channel starts with your #NotesApp name and picture. Change either here for NotesCube only: they show on your channel and top right of your videos.</p>
+            <label htmlFor="cube-brand-name" className="mb-1 block text-[12px] text-[#a3a3a3]">Channel name, like AceTV</label>
+            <input id="cube-brand-name" className="cube-input" maxLength={CUBE_BRAND_NAME_MAX} value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder={channel.name} />
+            <div className="mt-3 flex items-center gap-3">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(#2a2a2a_0%_25%,#1c1c1c_0%_50%)] bg-[length:12px_12px] ring-1 ring-white/10">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {brandLogo ? <img src={brandLogo} alt="Your channel icon" className="max-h-full max-w-full object-contain" />
+                  : channel.avatar ? <img src={channel.avatar} alt="Your #NotesApp picture, used until you upload an icon" className="h-full w-full object-cover" />
+                  : <span className="text-lg font-bold text-white">{(brandName || channel.name || "?")[0]}</span>}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <label className="cube-btn cube-btn-ghost cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-[#d4a64a]">
+                  {busy === "logo" ? "Uploading…" : brandLogo ? "Change icon" : "Upload a channel icon"}
+                  <input type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg" className="sr-only" disabled={busy === "logo"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickLogo(f); }} />
+                </label>
+                {brandLogo && <button type="button" className="cube-btn text-[#d6d6d6] hover:bg-white/10" onClick={() => setBrandLogo("")}>Use my #NotesApp picture</button>}
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] text-[#7d7d7d]">{brandLogo ? "Your own icon." : "Now: your #NotesApp picture."} A square PNG with a transparent background looks best.</p>
+          </fieldset>
           <div>
             <label htmlFor="cube-about" className="cube-label">About</label>
             <textarea id="cube-about" className="cube-input min-h-[120px] resize-y" maxLength={1000} value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Tell viewers what your channel is about" />

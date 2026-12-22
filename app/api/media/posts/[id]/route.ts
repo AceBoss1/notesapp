@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 }
 
-// PATCH { caption?, audience?, allowComments?, allowShares?, allowGifts?, allowDownloads?, pinned? } → { post } (the owner only)
+// PATCH { title?, caption?, audience?, allowComments?, allowShares?, allowGifts?, allowDownloads?, pinned? } → { post } (the owner only)
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const me = await mediaCaller(req, true);

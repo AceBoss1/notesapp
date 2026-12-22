@@ -1,0 +1,147 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EFE6E0;color:#1A1210;font:13px/1.4 Inter,system-ui,sans-serif;padding:28px 24px;width:1720px}
+h1{font:600 30px Newsreader,serif;text-align:center}
+.lede{max-width:1000px;margin:8px auto 0;text-align:center;color:#5C534E;font-size:14px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:30px 26px;justify-content:center;margin-top:26px}
+.item{width:300px}
+.capn{font-size:12.5px;line-height:1.45;color:#5C534E;margin-top:10px}.capn b{color:#1A1210}.capn>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.ph{width:300px;height:650px;border-radius:34px;border:8px solid #111;position:relative;overflow:hidden;background:#000;color:#fff;box-shadow:0 18px 40px -18px rgba(60,0,20,.5)}
+.vid{position:absolute;inset:0;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0,transparent 22%,transparent 50%,rgba(0,0,0,.75) 88%)}
+.top{position:absolute;left:0;right:0;top:12px;display:flex;align-items:center;justify-content:center;gap:12px;font:700 13px Inter;padding:0 12px}
+.top span{opacity:.6}.top .on{opacity:1;position:relative}.top .on:after{content:"";position:absolute;left:20%;right:20%;bottom:-6px;height:3px;border-radius:2px;background:#fff}
+.top .live{position:absolute;left:12px;opacity:1;font-size:11px;display:flex;align-items:center;gap:4px}
+.top .live i{width:7px;height:7px;border-radius:50%;background:#e5122f;display:inline-block}
+.top .srch{position:absolute;right:12px;opacity:1;font-size:16px}
+.rail{position:absolute;right:8px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:12px;font:600 10px Inter;text-align:center}
+.rail .av{width:40px;height:40px;border-radius:50%;border:2px solid #fff;background-size:cover;position:relative;margin-bottom:6px}
+.rail .av b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:#A6093D;font-size:12px;line-height:15px}
+.rail .ic{font-size:22px;line-height:1;display:block}
+.rail .rmx{background:rgba(166,9,61,.9);border-radius:12px;padding:5px 6px}
+.meta{position:absolute;left:10px;right:58px;bottom:66px;font-size:11.5px;line-height:1.38}
+.meta .u{font-weight:700;font-size:13px}.meta .t{font-weight:800;font-size:13.5px;margin-top:3px}
+.meta .d{color:#eee;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta .more{font-weight:700;color:#fff}
+.meta .snd{margin-top:5px;font-size:11px;opacity:.9}
+.meta .rm{margin-top:5px;font-size:10.5px;background:rgba(255,255,255,.15);display:inline-block;padding:2px 7px;border-radius:9px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:56px;background:#000;display:flex;justify-content:space-around;align-items:center;font:600 9.5px Inter;color:#bbb;border-top:1px solid #222}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:2px}.tabs .on{color:#fff}
+.tabs .plus{width:42px;height:28px;border-radius:9px;background:linear-gradient(90deg,#e5122f,#A6093D);display:grid;place-items:center;font-size:20px;color:#fff;font-weight:700}
+.tabs img{width:22px;height:22px}
+.hide{position:absolute;right:8px;top:44px;font:700 10px Inter;background:rgba(0,0,0,.45);border-radius:14px;padding:5px 8px;display:flex;gap:4px;align-items:center}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#151012;border-radius:18px 18px 0 0;padding:14px 14px 18px;color:#f4ecee}
+.sheet h3{font:700 14px Inter;margin-bottom:10px}
+.field{background:#221a1d;border:1px solid #3a2c31;border-radius:12px;padding:9px 10px;font-size:12px;margin-bottom:8px}
+.field small{display:block;color:#9c8d92;font-size:10px;margin-bottom:3px}
+.btn{display:inline-block;background:#A6093D;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 16px}
+.btn2{display:inline-block;border:1px solid #4a3a40;color:#fff;font:700 12px Inter;border-radius:20px;padding:8px 14px}
+.opt{display:flex;gap:9px;align-items:center;border:1px solid #3a2c31;border-radius:12px;padding:8px;margin-bottom:7px;font-size:11.5px}
+.opt.on{border-color:#e8859f;background:#2a0f19}
+.opt .pic{width:44px;height:56px;border-radius:6px;background:#2b2226;flex-shrink:0;position:relative;overflow:hidden}
+.opt .pic i{position:absolute;background:#7a1022}.opt .pic u{position:absolute;background:#555}
+.opt b{display:block;font-size:12.5px}
+.opt span{color:#9c8d92;font-size:10.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.grid3 div{aspect-ratio:9/16;border-radius:6px;background-size:cover;background-position:center;position:relative}
+.grid3 div span{position:absolute;left:4px;bottom:3px;font:700 9px Inter}
+.grid3 div em{position:absolute;right:3px;top:3px;font:700 8px Inter;font-style:normal;background:rgba(0,0,0,.55);padding:1px 4px;border-radius:4px}
+.scroll{max-height:220px;overflow:hidden;position:relative}
+.bar{position:absolute;right:-6px;top:10px;width:3px;height:70px;border-radius:2px;background:rgba(255,255,255,.5)}
+</style></head><body>
+<h1>ClockIt-Na: titles, readable descriptions, remix layouts and the TikTok-style opening</h1>
+<p class="lede">Mockups for Adams, 21 Dec 2026. Each video gets a short title over a description that shows three lines with <b>more</b> / <b>less</b>. Long ones scroll. <b>Hide</b> clears the screen. Creators can edit both. A remix can be side by side, top and bottom, or sound only, always links back, and the original shows its remix count, which opens the pile of remixes.</p>
+<div class="grid">
+
+<!-- 1 opening -->
+<div class="item"><div class="ph">
+  <div class="vid" style="background-image:url(b.jpg)"></div><div class="shade"></div>
+  <div class="top"><span class="live" style="font-size:16px">‹</span><span>Trending</span><span>Following</span><span class="on">For you</span><span class="srch" style="font-size:13px">🔊 ⛶</span></div><div style="position:absolute;left:10px;top:44px;text-align:center;font:700 9px Inter"><div style="width:34px;height:34px;border-radius:50%;border:2px dashed #fff8;display:grid;place-items:center"><i style="width:16px;height:16px;border-radius:50%;background:#e5122f;display:block"></i></div>Go live</div>
+  <div class="hide">◌ Hide</div>
+  <div class="rail">
+    <div class="av" style="background-image:url(a.jpg)"><b>+</b></div>
+    <div><span class="ic">♥</span>678</div><div><span class="ic">💬</span>35</div><div><span class="ic">🔖</span>46</div><div><span class="ic">↗</span>9</div>
+    <div class="rmx"><span class="ic">🔁</span>12</div>
+  </div>
+  <div class="meta"><div class="u">@emmanuel</div><div class="t">Final season of #Zatima</div>
+    <div class="d">For me, in this situation: the biggest mistake a woman can do is to look at herself from other's perspective!! It's up to her, if her weight is a threat… <span class="more">more</span></div>
+    <div class="snd">♫ Original sound · @emmanuel</div></div>
+  <div class="tabs"><div class="on"><img src="../../../public/images/brand/clockit-icon-192.png" alt="">Home</div><div>📊<br>Analytics</div><div class="plus">+</div><div style="position:relative">💬<br>Inbox<b style="position:absolute;top:-4px;right:-6px;background:#e5122f;color:#fff;border-radius:8px;font-size:8px;padding:0 4px">2</b></div><div>👤<br>Profile</div></div>
+</div><p class="capn"><b>1 · Opening ClockIt-Na</b>Opens straight into the video, like TikTok. Everything we had stays: back, Trending · Following · For you, sound and full screen across the top, and Go live under them. The creator's picture has a + to follow, and the counts run down the side. New: ClockIt-Na's own bar along the bottom. <b>Home</b> (this feed), <b>Analytics</b> (your ClockIt-Na analytics), <b>+</b> to make a ClockIt, <b>Inbox</b> (the same Messages inbox as the rest of #NotesApp, with its unread count) and <b>Profile</b>.</p></div>
+
+<!-- 2 expanded -->
+<div class="item"><div class="ph">
+  <div class="vid" style="background-image:url(b.jpg)"></div><div class="shade" style="background:rgba(0,0,0,.55)"></div>
+  <div class="top"><span class="live" style="font-size:16px">‹</span><span>Trending</span><span>Following</span><span class="on">For you</span><span class="srch" style="font-size:13px">🔊 ⛶</span></div><div style="position:absolute;left:10px;top:44px;text-align:center;font:700 9px Inter"><div style="width:34px;height:34px;border-radius:50%;border:2px dashed #fff8;display:grid;place-items:center"><i style="width:16px;height:16px;border-radius:50%;background:#e5122f;display:block"></i></div>Go live</div>
+  <div class="hide">◌ Hide</div>
+  <div class="rail" style="opacity:.55">
+    <div class="av" style="background-image:url(a.jpg)"><b>+</b></div><div><span class="ic">♥</span>678</div><div><span class="ic">💬</span>35</div><div><span class="ic">🔖</span>46</div><div><span class="ic">↗</span>9</div><div class="rmx"><span class="ic">🔁</span>12</div>
+  </div>
+  <div class="meta" style="bottom:66px"><div class="u">@emmanuel</div><div class="t">Dwayne Johnson and Jack Black on set</div>
+    <div class="scroll"><div class="bar"></div><div style="color:#eee;margin-top:3px">"The Final Countdown" by Europe, written by Joey Tempest (published by EMI Music Publishing / Sony Music Publishing). Thank you to @kawaipianosfr for providing us with a piano for the day. Live sound: @jbmirascou @aurelienbrgois from @dunes_audio and @nassimmounabbih from @dinosaures_sarl. Recording: @amourroma @bastiendollinger. Mix engineer: @_joeldollie_. Video editing: @mathis_rgt_ @foulimage…</div></div>
+    <div class="more" style="margin-top:4px">less</div>
+    <div class="snd">♫ Original sound · @emmanuel</div></div>
+  <div class="tabs"><div class="on"><img src="../../../public/images/brand/clockit-icon-192.png" alt="">Home</div><div>📊<br>Analytics</div><div class="plus">+</div><div style="position:relative">💬<br>Inbox<b style="position:absolute;top:-4px;right:-6px;background:#e5122f;color:#fff;border-radius:8px;font-size:8px;padding:0 4px">2</b></div><div>👤<br>Profile</div></div>
+</div><p class="capn"><b>2 · The full description</b>Tapping <b>more</b> opens the whole description over a darker video. It scrolls inside its own space, so it never runs under the top tabs or the tab bar. <b>less</b> folds it back to three lines. @names and #tags stay links.</p></div>
+
+<!-- 3 hidden -->
+<div class="item"><div class="ph">
+  <div class="vid" style="background-image:url(b.jpg)"></div>
+  <div class="hide" style="top:14px">◉ Show</div>
+</div><p class="capn"><b>3 · Hide all</b>The <b>Hide</b> button (eye icon and word, top right) clears everything: tabs, title, description, the side buttons and the tab bar. Only the video and a small <b>Show</b> button remain. It stays hidden as you swipe until you tap Show. It is also in the ⋯ menu as <b>Clear screen</b>.</p></div>
+
+<!-- 4 edit -->
+<div class="item"><div class="ph">
+  <div class="vid" style="background-image:url(a.jpg);filter:brightness(.45)"></div>
+  <div class="sheet"><h3>Edit your ClockIt</h3>
+    <div class="field"><small>Title · 34 of 80</small>Final season of #Zatima on Paramount+</div>
+    <div class="field" style="height:150px"><small>Description · 412 of 2,200</small>For me, in this situation: the biggest mistake a woman can do is to look at herself from other's perspective!! It's up to her, if her weight is a threat on her health or maybe it doesn't allow her to do some activities…</div>
+    <div class="field"><small>Who can see it</small>Everyone ▾</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><span class="btn2">Cancel</span><span class="btn">Save</span></div>
+  </div>
+</div><p class="capn"><b>4 · Creators edit title and description</b>On your own video, ⋯ More → <b>Edit</b> opens this sheet. Change the title (up to 80 characters) and the description, then Save; it updates everywhere at once. The same content checks run as when you post. The title is also a new field when you post in the studio.</p></div>
+
+<!-- 5 remix chooser -->
+<div class="item"><div class="ph" style="background:#0d0a0b">
+  <div style="padding:14px 12px 0;font:700 14px Inter">‹ Remix @emmanuel</div>
+  <div style="padding:10px 12px">
+    <div class="opt on"><div class="pic"><i style="left:0;top:0;bottom:0;width:50%"></i><u style="right:0;top:0;bottom:0;width:48%"></u></div><div><b>Side by side</b><span>Theirs on the left, you on the right, playing together</span></div></div>
+    <div class="opt"><div class="pic"><i style="left:0;right:0;top:0;height:50%"></i><u style="left:0;right:0;bottom:0;height:48%"></u></div><div><b>Top and bottom</b><span>Theirs on top, you underneath</span></div></div>
+    <div class="opt"><div class="pic"><u style="inset:0"></u><i style="right:4px;top:4px;width:16px;height:22px;border-radius:3px"></i></div><div><b>Picture in picture</b><span>You full screen, theirs in a corner you can move</span></div></div>
+    <div class="opt"><div class="pic" style="display:grid;place-items:center;font-size:20px">♫</div><div><b>Sound only</b><span>Your own video over their sound</span></div></div>
+    <div class="opt" style="margin-top:4px;border-style:dashed"><div style="font-size:11px;color:#c9b9be">Every kind links back to @emmanuel's video and adds to its remix count.</div></div>
+    <div style="text-align:center;margin-top:8px"><span class="btn">Start recording</span></div>
+  </div>
+</div><p class="capn"><b>5 · Choosing the kind of remix</b><b>Remix</b> on a video now asks how. Side by side and Top and bottom play the original next to your camera while you record, with both sounds. Picture in picture puts theirs in a corner. Sound only is what Remix does today. Uploading a clip instead of recording works for every layout.</p></div>
+
+<!-- 6 recording side by side -->
+<div class="item"><div class="ph">
+  <div style="position:absolute;left:0;top:0;bottom:0;width:50%;background:url(b.jpg) center/cover"></div>
+  <div style="position:absolute;right:0;top:0;bottom:0;width:50%;background:url(c.jpg) center/cover"></div>
+  <div style="position:absolute;left:50%;top:0;bottom:0;width:2px;background:#000"></div>
+  <div class="top" style="justify-content:space-between"><span style="opacity:1">✕</span><span style="opacity:1;font-size:11px;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:10px">Side by side ▾</span><span style="opacity:1">🔄</span></div>
+  <div style="position:absolute;left:8px;bottom:110px;font:600 10px Inter;background:rgba(0,0,0,.5);padding:3px 7px;border-radius:9px">@emmanuel</div>
+  <div style="position:absolute;right:8px;bottom:110px;font:600 10px Inter;background:rgba(0,0,0,.5);padding:3px 7px;border-radius:9px">You</div>
+  <div style="position:absolute;left:0;right:0;bottom:28px;display:flex;justify-content:center"><div style="width:62px;height:62px;border-radius:50%;border:5px solid #fff;background:#e5122f"></div></div>
+</div><p class="capn"><b>6 · Recording a side-by-side remix</b>The original plays on one side while your camera records on the other. The layout can be switched before you start (▾), and the posted video is the two together as one video, with the NotesApp mark and @emmanuel credited.</p></div>
+
+<!-- 7 remix pile -->
+<div class="item"><div class="ph">
+  <div class="vid" style="background-image:url(b.jpg);filter:brightness(.45)"></div>
+  <div class="sheet" style="top:150px"><h3>🔁 12 remixes of @emmanuel's video</h3>
+    <div style="display:flex;gap:6px;margin-bottom:10px;font:700 10.5px Inter"><span style="background:#fff;color:#000;border-radius:12px;padding:4px 9px">Most watched</span><span style="border:1px solid #4a3a40;border-radius:12px;padding:4px 9px">Newest</span></div>
+    <div class="grid3">
+      <div style="background-image:url(c.jpg)"><em>Side by side</em><span>@ada</span></div>
+      <div style="background-image:url(a.jpg)"><em>Sound</em><span>@tobi</span></div>
+      <div style="background-image:url(b.jpg)"><em>Top/bottom</em><span>@kemi</span></div>
+      <div style="background-image:url(a.jpg)"><em>PiP</em><span>@musa</span></div>
+      <div style="background-image:url(c.jpg)"><em>Side by side</em><span>@zee</span></div>
+      <div style="background-image:url(b.jpg)"><em>Sound</em><span>@uche</span></div>
+    </div>
+    <div style="text-align:center;margin-top:10px"><span class="btn">🔁 Remix it too</span></div>
+  </div>
+</div><p class="capn"><b>7 · The remix count and the pile</b>The original shows 🔁 with its remix count on the side. Tapping it opens every remix made from it, most watched or newest, each marked with its kind. Tapping one plays them full screen, one after another. A remix itself shows <b>Remix of @emmanuel</b> under its description, linking back to the original.</p></div>
+
+</div></body></html>

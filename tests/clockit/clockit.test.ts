@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {
   CLOCKIT_PATH, FOLLOW_BOOST, HIDDEN_MAX, LOOKS, RECORDER_TYPES, TEXT_MAX, cleanDays, cleanText, clipsTotal, clockitHref, cursorOf, decay, engagement,
-  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, roomLeft, spreadCreators, startWith,
+  extensionOf, followBadge, forYouScore, isClockitFeed, isPostId, markOwn, OWN_WHY, lookFilter, offsetOf, rankForYou, rankTrending, recordLimit, sortRemixes, REMIX_PILE_MAX, remixRects, remixLimit, coverCrop, nextCorner, stitchPart, STITCH_MAX_SECONDS, clockitWhen, roomLeft, spreadCreators, startWith,
   textY, withHidden, withSaved, SAVED_MAX, type RankInput,
 } from "../../lib/clockit";
 import { MEDIA_COMMENT_MAX, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal, threadOrder, type MediaComment } from "../../lib/media-comments";
@@ -158,5 +158,65 @@ assert.equal(followBadge({ mine: false, following: true, justFollowed: true }), 
 assert.equal(followBadge({ mine: false, following: true, justFollowed: false }), null, "already followed: no badge");
 assert.equal(followBadge({ mine: true, following: false, justFollowed: false }), null, "never on your own videos");
 assert.equal(followBadge({ mine: true, following: false, justFollowed: true }), null);
+
+// ── Remixes: the pile behind a video's 🔁 count, and the feed that plays them ──
+const rmx = (id: string, viewCount: number, createdAt: string): RankInput => ({ id, ownerUid: "u", createdAt, viewCount, completeCount: 0, reactionsCount: 0, sharesCount: 0, remixCount: 0, commentsCount: 0, giftsCount: 0 });
+const pile = [rmx("a", 5, "2026-12-20T10:00:00Z"), rmx("b", 50, "2026-12-19T10:00:00Z"), rmx("c", 5, "2026-12-21T10:00:00Z")];
+assert.deepEqual(sortRemixes(pile, "top").map((r) => r.id), ["b", "c", "a"], "most watched first, newer on a tie");
+assert.deepEqual(sortRemixes(pile, "new").map((r) => r.id), ["c", "a", "b"], "newest first");
+assert.deepEqual(pile.map((r) => r.id), ["a", "b", "c"], "the list it was given is left alone");
+assert.ok(REMIX_PILE_MAX >= 30 && REMIX_PILE_MAX <= 100);
+assert.equal(isClockitFeed("remixes"), true);
+assert.equal(clockitHref({ remixesOf: "orig00000001", start: "rmx000000002" }), `${CLOCKIT_PATH}?remixes=orig00000001&v=rmx000000002`);
+
+// ── Remix layouts: where theirs and yours go on the 720×1280 frame ──
+{
+  const W = 720, H = 1280;
+  assert.deepEqual(remixRects("side", W, H), { original: { x: 0, y: 0, w: 360, h: 1280 }, you: { x: 360, y: 0, w: 360, h: 1280 } }, "theirs left, you right");
+  assert.deepEqual(remixRects("stack", W, H), { original: { x: 0, y: 0, w: 720, h: 640 }, you: { x: 0, y: 640, w: 720, h: 640 } }, "theirs on top");
+  assert.deepEqual(remixRects("sound", W, H), { you: { x: 0, y: 0, w: 720, h: 1280 }, original: null }, "sound only: just you");
+  const tr = remixRects("pip", W, H, "top-right"), bl = remixRects("pip", W, H, "bottom-left");
+  assert.deepEqual(tr.you, { x: 0, y: 0, w: 720, h: 1280 }, "picture in picture: you fill the frame");
+  assert.equal(tr.original!.w, 240); assert.equal(tr.original!.h, 427, "theirs is a 9:16 box a third wide");
+  assert.ok(tr.original!.x + tr.original!.w < W && tr.original!.x > W / 2, "top right");
+  assert.ok(bl.original!.x < W / 2 && bl.original!.y + bl.original!.h <= H * 0.8 && bl.original!.y > tr.original!.y + tr.original!.h - 200, "bottom left, clear of the record button");
+  assert.equal(nextCorner("top-right"), "top-left"); assert.equal(nextCorner("bottom-right"), "top-right");
+  // A layout stops at the original's end; sound only keeps the plan's limit.
+  assert.equal(remixLimit(60, "side", 23.7), 23); assert.equal(remixLimit(60, "sound", 23.7), 60);
+  assert.equal(remixLimit(15, "pip", 40), 15); assert.equal(remixLimit(60, "stack", undefined), 60); assert.equal(remixLimit(60, "side", 0.4), 1);
+  // The middle of a picture, cut to the box's shape.
+  assert.deepEqual(coverCrop(720, 1280, 360, 1280), { x: 180, y: 0, w: 360, h: 1280 }, "a tall video in a half: its middle strip");
+  assert.deepEqual(coverCrop(1280, 720, 720, 640), { x: 235, y: 0, w: 810, h: 720 }, "a wide camera in the bottom half");
+}
+
+{
+  // Swap: you take their place
+  const side = remixRects("side", 720, 1280, "top-right", true);
+  assert.deepEqual(side.you, { x: 0, y: 0, w: 360, h: 1280 }, "swapped duet: you on the left");
+  assert.deepEqual(side.original, { x: 360, y: 0, w: 360, h: 1280 });
+  const pip = remixRects("pip", 720, 1280, "top-left", true);
+  assert.equal(pip.original!.w, 720, "swapped pip: theirs fills the frame"); assert.equal(pip.you.w, 240, "and you sit in the corner");
+  assert.deepEqual(remixRects("sound", 720, 1280, "top-left", true), remixRects("sound", 720, 1280), "nothing to swap with sound only");
+  // Stitch: up to 5 seconds of theirs, inside the original
+  assert.equal(STITCH_MAX_SECONDS, 5);
+  assert.deepEqual(stitchPart(8, 5, 24), { from: 8, to: 13 });
+  assert.deepEqual(stitchPart(22, 5, 24), { from: 19, to: 24 }, "near the end: moved back so it fits");
+  assert.deepEqual(stitchPart(0, 9, 24), { from: 0, to: 5 }, "never over 5 seconds");
+  assert.deepEqual(stitchPart(0, 5, 3), { from: 0, to: 3 }, "a 3-second original: all of it");
+  assert.deepEqual(stitchPart(-2, 0.2, 24), { from: 0, to: 1 }, "at least a second, from the start");
+  assert.equal(remixLimit(60, "stitch", 10), 60, "a Stitch keeps the plan's limit");
+}
+
+{
+  // The date beside the creator's name
+  const now = new Date("2026-12-21T12:00:00Z");
+  assert.equal(clockitWhen("2026-12-21T11:59:30Z", now), "just now");
+  assert.equal(clockitWhen("2026-12-21T11:15:00Z", now), "45m ago");
+  assert.equal(clockitWhen("2026-12-21T09:00:00Z", now), "3h ago");
+  assert.equal(clockitWhen("2026-12-19T12:00:00Z", now), "2d ago");
+  assert.equal(clockitWhen("2026-11-03T12:00:00Z", now), "3 Nov", "this year: no year");
+  assert.equal(clockitWhen("2025-12-21T12:00:00Z", now), "21 Dec 2025");
+  assert.equal(clockitWhen(undefined, now), "");
+}
 
 console.log("ALL OK");

@@ -7,15 +7,16 @@ import { dramaPath } from "./DramaNav";
 import { nairaShort, useBalance } from "./dramaData";
 
 // NotesDrama's own header (no #NotesApp site chrome): the icon on phones, the icon and wordmark on computers, Create and sign-in.
-// Hidden in the player, which is full screen, and on Discover, which fills the screen too. Signed in, the member's NotesApp Credit
-// (Bonus Credits counted) shows beside Create and opens their wallet, where it's topped up (the sample's coin balance, in NotesApp's own
-// money: Adams, 17 Dec 2026).
+// Hidden in the player, which is full screen, on Discover, which fills the screen too, and on a creator's profile and the analytics,
+// which have their own bar. Signed in, the member's NotesApp Credit (Bonus Credits counted) shows beside Create and opens their wallet,
+// where it's topped up (the sample's coin balance, in NotesApp's own money: Adams, 17 Dec 2026).
 export default function DramaHeader() {
   const user = useAuthUser();
   const href = useDramaHref();
   const p = dramaPath(usePathname() || "/");
   const kobo = useBalance(user);
-  if (p === "/discover" || /^\/(?!studio(\/|$)|library$|me$)[^/]+$/.test(p)) return null;
+  // The profile (/u/<username>) and analytics have their own top bar, like the player.
+  if (p === "/discover" || p.startsWith("/u/") || /^\/(?!studio(\/|$)|library$|me$)[^/]+$/.test(p)) return null;
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0505]/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">

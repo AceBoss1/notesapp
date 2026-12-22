@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { Masked } from "@/components/admin/Masked";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { badgesOf } from "@/lib/name-badges";
@@ -491,7 +492,7 @@ export default function AdminUsersPage() {
                   )}
                   <Link href={`/u/${u.username}`} className="flex items-center gap-3 group">
                     <Image
-                      src={suspended ? "/images/brand/suspended-avatar.png" : u.avatar}
+                      src={suspended ? "/images/brand/suspended-avatar.png" : u.avatar} loader={mediaLoader}
                       alt={u.displayName}
                       width={40}
                       height={40}

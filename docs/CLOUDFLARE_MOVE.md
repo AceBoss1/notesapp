@@ -48,6 +48,67 @@ optimisation, data transfer, ISR writes) is the one to take off first.
 `workers/media-images/README.md`: enable Images → Transformations on `notesapp.name.ng`, give the GitHub Actions Cloudflare token
 **Workers Routes: Edit** on that zone, then run Actions → **Deploy media images**.
 
+**Then take next/image off Vercel's bill** (owner, 21 Dec 2026: "my vercel bill is becoming outrageous"). Pages that show members'
+pictures with next/image (avatars, featured images, comment pictures) used Vercel's image optimisation, which Vercel bills per picture.
+With `NEXT_PUBLIC_MEDIA_IMAGES` on, a media-bucket picture there goes to the media-images worker instead (`mediaLoader` for client
+components, `mediaImage()` for server components, both in `lib/media-image.ts`; the rule is `mediaLoaderFrom` in
+`lib/media-sizes.ts`). Our own `/images` files and other sites' pictures still go through Vercel as before (few, and cached).
+
+1. Check the worker first: open any picture address from the site with `?w=256` on the end; the response has a `cf-resized` header.
+2. Vercel → Settings → Environment Variables (Production): `NEXT_PUBLIC_MEDIA_IMAGES` = `on`, then **Redeploy**.
+3. Check: on a journal page, the featured picture's address is `media.notesapp.name.ng/…?w=…`, not `/_next/image?…`. Vercel → Usage →
+   Image Optimization should flatten over the next days.
+
+Undo: remove the variable and redeploy (or Vercel → Deployments → the previous one → **Instant Rollback**).
+
+## Vercel's build bill (22 Dec 2026)
+
+Vercel → Usage for December (to the 22nd): **US$38.06**, of which **Build CPU Minutes US$28.78** (137 hours), functions US$4.15,
+ISR US$2.96, observability US$1.25, image optimisation US$0.34. GitHub's record shows **219 Vercel builds** this month: 103
+production and 116 previews of fix/feat branches (`vercel.json` only switched off `claude/*` and `push/*`). So the bill is the builds,
+not the site's traffic.
+
+- **Done in code:** `vercel.json` → `ignoreCommand` runs `scripts/vercel-ignore-build.sh`: no preview builds (CI already builds and
+  smoke-tests every pull request; `VERCEL_BUILD_PREVIEWS=1` in Vercel turns them back on), and no production build for a main commit
+  that only changes notes, docs, tests, workers or CI.
+- **Owner, Vercel → Settings → Build and Deployment → Build Machine:** choose **Standard** if it says Enhanced or Turbo (those bill
+  far more CPU minutes for the same build). Also check **On-Demand Concurrent Builds** is off.
+- **Hobby (free) isn't an option for #NotesApp:** Vercel's Hobby plan is for personal, non-commercial projects only, and the site
+  takes payments. The floor on Vercel is Pro (US$20 a month, which includes US$20 of usage). With the builds cut, usage should fall
+  inside that, so the bill should go back to about US$20. Leaving Vercel completely is stage 6.
+- **Next, if needed:** build on GitHub Actions and send Vercel the finished build (`vercel deploy --prebuilt`), so Vercel bills no
+  build minutes at all. Needs a Vercel token in GitHub secrets.
+
+## Where it stands (21 Dec 2026)
+
+| Stage | Code | Live |
+|---|---|---|
+| 0 Function region | Not needed | Owner to check |
+| 1 Pictures (worker) | Built | No: **Deploy media images** has never been run |
+| 1 next/image through Cloudflare | Built (`NEXT_PUBLIC_MEDIA_IMAGES`) | Off until stage 1 is live |
+| 2 Scheduled jobs (worker) | Built | No: **Deploy cron** has never been run; `vercel.json` still has the agents and nana-jobs crons |
+| 2 Turnstile | Built | Off until the keys are set |
+| Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
+| 3 to 6 | Not started | |
+
+The repository's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub secrets work (Deploy live rooms ran on 21 Dec), so the
+deploys only wait on the dashboard steps below. Order of the move (owner, 21 Dec 2026): "we are moving first things covered by the
+$100,000 cloudflare grant". Stages 1 to 6 all run on Workers, Images and R2, which the credits cover; Email Service, Realtime and
+Workers AI are not covered and stay as they are.
+
+## Deploys and rolling back on Cloudflare
+
+- **How we deploy:** GitHub Actions (`.github/workflows/deploy-*.yml`) runs `wrangler deploy` for each worker, by hand from the
+  Actions tab, so the owner chooses when. Cloudflare's own **Workers Builds** (connect the repository; deploys on every push, preview
+  addresses for branches) is the other option and is what stage 6 should use for the app itself.
+- **Every deploy is a version.** To go back: Cloudflare → Workers & Pages → the worker → **Deployments** → pick an earlier one →
+  **Rollback**, or `npx wrangler@4.40.0 rollback` in the worker's folder. It takes seconds and doesn't rebuild. It brings back the
+  code and settings, not data (Firestore, KV, D1 and Durable Object storage stay as they are).
+- **Gradual rollouts:** `wrangler versions upload` then `wrangler versions deploy` sends a share of traffic (say 10%) to the new
+  version first.
+- **Until stage 6, Vercel stays the safety net:** each stage has its own undo (above), and at stage 6 the domains can be pointed back
+  at Vercel.
+
 ## Stage 2 owner steps
 
 Both parts are off until these are done; merging the code changes nothing for members.
@@ -70,9 +131,66 @@ it, so an outage never locks anyone out. More: `lib/turnstile.ts`, `docs/ENVIRON
 **Scheduled jobs.** `workers/cron/README.md` has the details.
 
 1. GitHub → the repository → Settings → Secrets and variables → Actions → **New repository secret**: `CRON_SECRET`, the same value as
-   `CRON_SECRET` in Vercel.
+   `CRON_SECRET` in Vercel. Vercel doesn't show a Sensitive value again: if nobody has it, make a new one (a password manager, or
+   `openssl rand -hex 32`), put it in Vercel (CRON_SECRET → Edit, then Redeploy) and in GitHub, then pause the cron-job.org jobs
+   straight away (they still send the old one and would be refused).
 2. GitHub → Actions → **Deploy cron** → Run workflow. Within 15 minutes, Cloudflare → Workers & Pages → **notesapp-cron** → Logs shows
    lines like `[cron] reminders: 200 in … ms`.
 3. After a day of good runs: pause the cron-job.org jobs (reminders, agents, the status check: switch **Enabled** off) and remove the
    `"crons"` list from `vercel.json` (Claude can do that in a follow-up pull request). Running both for that day is harmless: the
    worker runs 7 minutes after the old times, and each job only does what's still due (`workers/cron/README.md`, "Running alongside").
+
+## Email on Cloudflare
+
+The owner, 18 Dec 2026, to keep email free: "100 daily should accommodate our daily use if newsletters and daily and weekly team hub
+are not sent so we stop teamhub mails and leave them on bells. Newsletters becomes monthly and Cloudflare will be used for it."
+`lib/email-route.ts` decides which service sends each email:
+
+- **Single** emails (bookings, receipts, sign-in links, alerts and the rest) go through **Resend** only, up to `RESEND_DAILY_LIMIT` a
+  day (default 100, Resend's free plan; counted per Lagos day in `serverConfig/emailDaily`). Past it a single email is **held**: the
+  bell still arrives at once, and the email waits in `emailHeld` (server only) for the reminders cron to send it on a later run, oldest
+  first, inside that day's 100. A held email older than 3 days is dropped. Single mail never moves to Cloudflare by itself, so it can't
+  eat the newsletter's month.
+- **Priority** single emails (payment receipts and order, booking and ticket confirmations, payouts on their way, booking changes,
+  sign-in, password-reset and verification links, a parent's confirmation link, the account-deleted notice) aren't held: past the
+  day's 100 they go through Cloudflare within the month's limit, and past that too through Resend anyway (Resend's own cap refuses them
+  if the day is really full, so this costs nothing).
+- **Bulk** (the Monthly Digest, announcements, the monthly referrals and Business books reports, a new event to the host's followers,
+  event and meeting invitation batches, the Monday week ahead) goes through **Cloudflare Email Service**, a little spaced out, up to
+  `CLOUDFLARE_EMAIL_MONTHLY_LIMIT` a month (default 3,000; counted per Lagos calendar month in `serverConfig/emailMonthly`). Once the
+  month's limit is reached, bulk email stops for the rest of the month. The Monthly Digest remembers where it stopped
+  (`digestRuns/{YYYY-MM}`): next month's run starts after the last member it reached, goes round to the start and ends there.
+- Fallbacks only where they keep to the limits: Resend full → a priority email tries Cloudflare once (within the month), any other single
+  email is held; Cloudflare refused or unreachable → a single email tries Resend once; bulk never moves to Resend.
+- Until `CLOUDFLARE_EMAIL_API_TOKEN` is set, everything goes through Resend, bulk included, inside the same daily limit, so the free
+  plan can't be overrun either. Keep the Monthly Digest off until Cloudflare is set up: without it, the digest shares the 100 a day.
+- The Team hub's morning summary and work deadline reminders are bells only now (no email). The log says which service sent each email,
+  or that it was held or capped (Vercel → Logs, `[email]`).
+
+Unsubscribe headers (one-click List-Unsubscribe) go through Cloudflare too: they're on its list of allowed headers.
+
+**Costs: none extra.** The account is already on **Workers Paid** (US$5 a month, paid for the Workers we run anyway), which includes
+3,000 Email Service emails a month; past that Cloudflare charges US$0.35 per 1,000, which `CLOUDFLARE_EMAIL_MONTHLY_LIMIT` (3,000) stops
+us reaching. Resend stays on its free plan (100 a day, 3,000 a month): `RESEND_DAILY_LIMIT` (100) keeps us inside the day; in a 31-day
+month 100 a day could in theory pass 3,000, and then Resend refuses the rest, which are held like any single email. Email Service is in
+beta and isn't on the startup credits' list. New accounts start with a small daily sending limit; past it Cloudflare answers "too many".
+
+**Owner steps** (merging the code changes nothing until step 4, except that single emails past 100 a day are now held instead of
+failing at Resend, and the Team hub's emails become bells):
+
+1. Cloudflare dashboard → the account: check it's on the **Workers Paid** plan (it is; nothing to buy).
+2. **Compute** → **Email Service** → **Email Sending** → **Onboard Domain**, for the domain in `EMAIL_FROM` (the part after the @).
+   Add the DNS records it shows (automatic when the domain's DNS is on Cloudflare) and wait until it says the domain is ready.
+3. **Create an API token** (Manage account → Account API Tokens, or My Profile → API Tokens) → Custom token, permission **Account →
+   Email Sending → Edit**, for this account only. Copy it.
+4. Vercel → the project → Settings → Environment Variables (Production): `CLOUDFLARE_EMAIL_API_TOKEN` = the token (mark it
+   Sensitive). The account id is the one already in `CLOUDFLARE_ACCOUNT_ID` (or `R2_ACCOUNT_ID`). Leave `RESEND_DAILY_LIMIT` (100) and
+   `CLOUDFLARE_EMAIL_MONTHLY_LIMIT` (3,000) unset to keep the defaults. Then **Redeploy**.
+5. Check: `/status` shows **Email on Cloudflare** as working, with how many of this month's 3,000 have gone, and **Email** with how many
+   of today's 100 have gone through Resend and how many are held. Admin → Monthly digest shows the emails left this month; **Send me a
+   test** there (it counts as one); Vercel → Logs shows `sent via cloudflare (bulk)`.
+6. Admin → Monthly digest → **Turn on**: it sends from 5 PM Lagos time on the 1st, for the first week of the month.
+7. Optional, before a big announcement: ask for a higher daily limit under **Manage account** → **Settings** → **Limits** (the monthly
+   limit here still applies).
+
+To go back to Resend only, remove `CLOUDFLARE_EMAIL_API_TOKEN` and redeploy (bulk then shares Resend's 100 a day).

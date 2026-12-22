@@ -2,7 +2,7 @@ import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { gateContent } from "../content-checks-server";
 import { CUBE_AUDIO_MAX_BYTES, CUBE_AUDIO_TYPES, CUBE_COVER_MAX_BYTES, CUBE_COVER_TYPES, CUBE_MAX_SECONDS, isBannerStyle, type CubeChannel, type CubeUploadLimits, type CubeVideoDoc } from "./types";
 import {
-  CUBE_BELL_FANOUT_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
+  CUBE_BELL_FANOUT_MAX, CubeError, ageRestrictRefusal, cleanAbout, cleanBrandName, cleanCategory, cleanContentType, cleanDescription, cleanDuration,
   cleanLinks, cleanPicture, cleanSize, cleanStartsAt, cleanTags, cleanTitle, cleanVisibility, comingUp, cubeStudioHref, cubeWatchHref, isPublished, premiereWaiting,
   scheduledVisibility, sniffAudio, uploadRefusal, type CubeViewer,
 } from "./rules";
@@ -361,15 +361,15 @@ export async function removeVideo(db: Firestore, me: CubeViewer, id: string, dep
   await db.doc(`cubeVideos/${id}`).update({ status: "removed", highlightDue: false, updatedAt: now.toISOString() });
   if (isPublished(v)) await recountVideos(db, me.uid);
   // A live's highlight on ClockIt-Na links here, so it goes too (lib/live-highlights-server.ts).
-  if (v.highlightPostId) {
+  if (v.highlightPostId || v.highlightGuestPostId) {
     const { dropHighlight } = await import("../live-highlights-server");
-    await dropHighlight(db, v.highlightPostId, (uid) => deps.stream.remove(uid)).catch(() => {});
+    for (const pid of [v.highlightPostId, v.highlightGuestPostId]) if (pid) await dropHighlight(db, pid, (uid) => deps.stream.remove(uid)).catch(() => {});
   }
   return { removed: true };
 }
 
 // ── The channel's own details ──────────────────────────────────────────────────────────────────────────────────────────────────
-export async function saveChannel(db: Firestore, me: CubeViewer, input: { about?: unknown; banner?: unknown; bannerStyle?: unknown; links?: unknown }, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel }> {
+export async function saveChannel(db: Firestore, me: CubeViewer, input: { about?: unknown; banner?: unknown; bannerStyle?: unknown; links?: unknown; brandName?: unknown; brandLogo?: unknown }, deps: CubeDeps, now = new Date()): Promise<{ channel: CubeChannel }> {
   if (me.suspended || me.kid) throw new CubeError(403, "Your account can't change its channel right now.");
   const ch = await ensureChannel(db, me.uid, now);
   const patch: Record<string, unknown> = {};
@@ -380,6 +380,11 @@ export async function saveChannel(db: Firestore, me: CubeViewer, input: { about?
     patch.bannerStyle = input.bannerStyle;
   }
   if (input.links !== undefined) patch.links = cleanLinks(input.links);
+  if (input.brandName !== undefined) patch.brandName = cleanBrandName(input.brandName);
+  if (input.brandLogo !== undefined) patch.brandLogo = cleanPicture(input.brandLogo, deps.mediaBase, "logo");
+  if (typeof patch.brandName === "string" && patch.brandName && patch.brandName !== ch.brandName) {
+    await gateContent(db, { uid: me.uid, kind: "profile", label: "NotesCube channel name", text: patch.brandName, path: `cubeChannels/${me.uid}`, where: { href: cubeStudioHref }, takedown: { update: { brandName: "" } } });
+  }
   if (typeof patch.about === "string" && patch.about && patch.about !== ch.about) {
     await gateContent(db, { uid: me.uid, kind: "profile", label: "NotesCube channel About", text: patch.about, path: `cubeChannels/${me.uid}`, where: { href: cubeStudioHref }, takedown: { update: { about: "" } } });
   }

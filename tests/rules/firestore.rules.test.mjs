@@ -1396,7 +1396,8 @@ test("audio rooms on the relay: Cloudflare sessions, the room settings and the r
   await assertFails(deleteDoc(doc(h, "communityRooms/r2/relay/host")));
   await assertFails(updateDoc(doc(s, "communityRooms/r2"), { [`published.spk`]: "t" })); // only the server marks someone as sending
   await assertFails(updateDoc(doc(h, "communityRooms/r2"), { mode: "p2p" }));
-  for (const path of ["serverConfig/rooms", "serverConfig/roomsRelay", "serverConfig/staffPass"]) {
+  // emailDaily: today's Resend count; emailMonthly: this month's Cloudflare count; emailHeld: single emails kept for a later day (lib/email.ts)
+  for (const path of ["serverConfig/rooms", "serverConfig/roomsRelay", "serverConfig/staffPass", "serverConfig/emailDaily", "serverConfig/emailMonthly", "emailHeld/h1"]) {
     await assertFails(getDoc(doc(boss, path)));
     await assertFails(setDoc(doc(boss, path), { overrides: {} }));
   }
@@ -2267,6 +2268,29 @@ test("team hub for organisations: duties, policies, attendance, reviews and comp
   await assertFails(getDocs(query(collection(as("alice"), "orgHubReviews"), where("orgUid", "==", "acme"))));
 });
 
+test("staff cards: the organisation's card design and each member's staff card are server-only", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, "users/acme"), { username: "acme", accountKind: "organisation", accountTier: "business" });
+    await setDoc(doc(f, "orgMembers/acme_alice"), { orgUid: "acme", memberUid: "alice", role: "admin" });
+    await setDoc(doc(f, "orgMembers/acme_bob"), { orgUid: "acme", memberUid: "bob", role: "staff" });
+    await setDoc(doc(f, "orgCardDesigns/acme"), { orgUid: "acme", accent: "navy", tagline: "Deliveries", showLogo: true });
+    await setDoc(doc(f, "staffCards/bob"), { orgUid: "acme", memberUid: "bob" });
+  });
+  for (const db of [as("acme"), as("alice"), as("bob"), as("eve"), anon()]) {
+    for (const p of ["orgCardDesigns/acme", "staffCards/bob"]) {
+      await assertFails(getDoc(doc(db, p)));
+      await assertFails(setDoc(doc(db, p), { orgUid: "acme" }));
+      await assertFails(deleteDoc(doc(db, p)));
+    }
+  }
+  // Nobody can give themselves a staff card of an organisation, or recolour one, from the browser; not even the organisation or its admin.
+  await assertFails(setDoc(doc(as("eve"), "staffCards/eve"), { orgUid: "acme", memberUid: "eve" }));
+  await assertFails(updateDoc(doc(as("alice"), "orgCardDesigns/acme"), { accent: "#ff00ff" }));
+  await assertFails(setDoc(doc(as("acme"), "orgCardDesigns/acme"), { accent: "plum" }));
+  await assertFails(getDocs(query(collection(as("alice"), "staffCards"), where("orgUid", "==", "acme"))));
+});
+
 test("payroll on the team hub: pay setups and monthly runs are server-only, even for the organisation and the person paid", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const f = ctx.firestore();
@@ -2357,4 +2381,23 @@ test("sign-up with AI content checks on: the new profile needs a pass for its na
   await assertFails(setDoc(doc(as("nc"), "users/nc"), base));
   await assertFails(setDoc(doc(as("nc"), "users/nc"), { ...base, displayName: "Someone else", checkPass: "np" }));
   await assertSucceeds(setDoc(doc(as("nc"), "users/nc"), { ...base, checkPass: "np" }));
+});
+
+test("the digital card's People I've met and its counts are server-only, even for the member they belong to", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "cardContacts/alice/met/bob"), { uid: "bob", at: "2026-12-21T10:00:00Z", where: "qr" });
+    await setDoc(doc(d, "cardStats/alice_20261221"), { uid: "alice", day: "20261221", open: { qr: 3 }, save: 1, exchange: 1 });
+  });
+  for (const who of ["alice", "bob"]) {
+    await assertFails(getDoc(doc(as(who), "cardContacts/alice/met/bob")));
+    await assertFails(getDocs(collection(as(who), "cardContacts/alice/met")));
+    await assertFails(getDoc(doc(as(who), "cardStats/alice_20261221")));
+  }
+  await assertFails(setDoc(doc(as("alice"), "cardContacts/alice/met/carol"), { uid: "carol", at: "x", where: "card" }));
+  await assertFails(setDoc(doc(as("bob"), "cardContacts/alice/met/bob"), { uid: "bob", at: "x", where: "nfc", note: "mine" }));
+  await assertFails(deleteDoc(doc(as("alice"), "cardContacts/alice/met/bob")));
+  await assertFails(updateDoc(doc(as("alice"), "cardStats/alice_20261221"), { save: 999 }));
+  await assertFails(setDoc(doc(as("alice"), "cardStats/alice_20261222"), { uid: "alice", open: { nfc: 999 } }));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "cardStats/alice_20261221")));
 });

@@ -24,6 +24,8 @@ export type CubeVideoStored = CubeVideoDoc & {
   // A video live that went out to ClockIt-Na (lib/live-highlights-server.ts): its highlight is still to be made (once the video is public),
   // the ClockIt-Na post made from it, and how many times making it failed.
   highlightDue?: boolean; highlightPostId?: string; highlightTries?: number;
+  // A live war's other creator's highlight (lib/live-wars.ts): the ClockIt-Na post made for them from the same live.
+  highlightGuestPostId?: string;
   // Audio uploads: where the file and its cover are in R2 (removed with the upload).
   audioKey?: string; coverKey?: string; coverSize?: number;
   // The member's longest-upload limit when the upload started (lib/cube/limits-server.ts): refreshVideo holds Stream's length to it.
@@ -36,7 +38,7 @@ export type CubeVideoStored = CubeVideoDoc & {
 };
 export type { CubeAiState } from "./ai";
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "publishWhenReady", "highlightDue", "highlightPostId", "highlightTries", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale", "hourBelled", "soonBelled"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "publishWhenReady", "highlightDue", "highlightPostId", "highlightGuestPostId", "highlightTries", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale", "hourBelled", "soonBelled"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 
@@ -104,13 +106,15 @@ export const videoTerms = (v: Pick<CubeVideoDoc, "title" | "tags">, ch: { name: 
   searchTerms({ title: v.title, tags: v.tags, channelName: ch.name, channelUsername: ch.username });
 
 export type ChannelBits = CubeVideoView["channel"];
-export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers">): ChannelBits => ({
+export const channelBits = (c: Pick<CubeChannel, "uid" | "username" | "name" | "handle" | "avatar" | "verified" | "subscribers" | "brandName" | "brandLogo">): ChannelBits => ({
   uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.verified ? { verified: true } : {}), subscribers: c.subscribers ?? 0,
+  ...(c.brandName ? { brandName: c.brandName } : {}), ...(c.brandLogo ? { brandLogo: c.brandLogo } : {}),
 });
 export function toChannel(c: CubeChannelStored): CubeChannel {
   return {
     uid: c.uid, username: c.username, name: c.name, handle: c.handle, avatar: c.avatar, ...(c.banner ? { banner: c.banner } : {}), ...(c.bannerStyle && c.bannerStyle !== "wire" ? { bannerStyle: c.bannerStyle } : {}), ...(c.about ? { about: c.about } : {}),
     ...(c.links?.length ? { links: c.links } : {}), subscribers: c.subscribers ?? 0, videos: c.videos ?? 0, ...(c.verified ? { verified: true } : {}), createdAt: c.createdAt,
+    ...(c.brandName ? { brandName: c.brandName } : {}), ...(c.brandLogo ? { brandLogo: c.brandLogo } : {}),
   };
 }
 

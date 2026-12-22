@@ -42,12 +42,15 @@ jobs:
       - run: npm run test:courses
       - run: npm run test:social
       - run: npm run test:team
+      # Contact cards: staff card colours and Wallet passes (pass.json, the Google payload, the zip and a signature checked by openssl)
+      - run: npm run test:cards
       - run: npm run test:chat
       - run: npm run test:book-call
       - run: npm run test:uploads
       - run: npm run test:media
       - run: npm run test:clockit
       - run: npm run test:feed
+      - run: npm run test:roadmap
       - run: npm run test:sounds
       - run: npm run test:ventures
       - run: npm run test:partners
@@ -131,13 +134,21 @@ jobs:
       # Cloudflare stage 2: the cron worker's schedule (workers/cron) and the Turnstile check on the server (lib/turnstile-server.ts)
       - run: npm run test:cron-worker
       - run: npm run test:turnstile
+      # Email: Resend for the first RESEND_DAILY_LIMIT single emails a day (the rest held, priority ones to Cloudflare), Cloudflare for
+      # bulk within CLOUDFLARE_EMAIL_MONTHLY_LIMIT (lib/email-route.ts)
+      - run: npm run test:email-route
+      # The monthly digest's schedule, its place across runs and months, and its ClockIt-Na, NotesCube and NotesDrama sections
+      - run: npm run test:digest-month
       - run: npm run test:giving
       - run: npm run test:gifts
+      - run: npm run test:live-wars
+      - run: npm run test:live-games
       - run: npm run test:live-tickets
       - run: npm run test:ppm
       - run: npm run test:courses-server
       - run: npm run test:quizzes-server
       - run: npm run test:team-server
+      - run: npm run test:cards-server
       # Careers and Nana-HR: the drafting templates (offer, the contract agreements, grant, announcement), then hiring on the emulators
       - run: npm run test:hr
       # Admin → #Nana-HR inbox: applicants' replies on our own roles, read and answered by the hiring team
@@ -155,6 +166,7 @@ jobs:
       - run: npm run test:media-server
       - run: npm run test:picture-reactions-server
       - run: npm run test:media-comments
+      - run: npm run test:clockit-server
       - run: npm run test:marks-server
       - run: npm run test:moments-server
       - run: npm run test:prep-schools-server
@@ -199,6 +211,8 @@ jobs:
       - run: npm run test:gifts-server
       - run: npm run test:live-tickets-server
       - run: npm run test:profile-lives-server
+      - run: npm run test:live-wars-server
+      - run: npm run test:live-games-server
       - run: npm run test:ppm-server
       # Google and LinkedIn sign-in: the OpenID checks with a stand-in LinkedIn, then the Firestore and Auth emulators
       - run: npm run test:social-signin

@@ -9,6 +9,7 @@ import type { SongPost } from "@/lib/media-server";
 import type { MomentGroup, MomentView } from "@/lib/moments-server";
 import type { SoundPageHead } from "@/lib/sounds-server";
 import { SOUND_SOURCES, SOUND_SOURCE_LABEL } from "@/lib/songs";
+import { claimPath } from "@/lib/original-sounds";
 import MediaTile, { Pattern } from "@/components/media/MediaTile";
 import MediaViewer from "@/components/media/MediaViewer";
 import MomentViewer from "@/components/moments/MomentViewer";
@@ -59,7 +60,7 @@ export default function SoundPage({ id }: { id: string }) {
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <p className="font-ui text-xs font-bold uppercase tracking-[0.18em] text-crimson">NotesApp Sounds</p>
+          <p className="font-ui text-xs font-bold uppercase tracking-[0.18em] text-crimson">{song.original ? "Original sound · 👌 ClockIt-Na" : "NotesApp Sounds"}</p>
           <h1 className="mt-1 font-display text-3xl leading-tight text-ink sm:text-4xl">{song.title}</h1>
           {artist ? (
             <Link href={`/u/${artist.username}`} className="mt-2 inline-flex items-center gap-2 text-sm text-ink hover:text-crimson">
@@ -67,11 +68,18 @@ export default function SoundPage({ id }: { id: string }) {
               <b>{song.artist}</b><span className="text-slate">@{artist.username}</span><NameBadgeIcons username={artist.username} size={14} />
             </Link>
           ) : <p className="mt-2 text-sm font-bold text-ink">{song.artist}</p>}
+          {song.original && (
+            <p className="mt-2 text-sm text-slate">
+              {data.claimedFrom ? <>First posted by @{data.claimedFrom}; credited to its owner after a claim.</> : <>First posted on ClockIt-Na{song.firstAt ? ` on ${new Date(song.firstAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}{artist ? ` by @${artist.username}` : ""}.</>}
+              {song.fromPost && <> <Link href={`/clockit?v=${encodeURIComponent(song.fromPost)}`} className="font-semibold text-crimson">See the video →</Link></>}
+            </p>
+          )}
           <p className="mt-2 text-sm text-slate">{clock(song.durationSec)} · {compact(plays.total)} play{plays.total === 1 ? "" : "s"} · {compact(data.posts)} post{data.posts === 1 ? "" : "s"} · {compact(data.moments)} moment{data.moments === 1 ? "" : "s"}</p>
           <div className="mt-3 h-1.5 max-w-md overflow-hidden rounded-full bg-rule" aria-hidden="true"><span className="block h-full bg-crimson" style={{ width: `${Math.min(100, (at / Math.max(1, song.durationSec)) * 100)}%` }} /></div>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={toggle} className="rounded-full bg-crimson px-5 py-2.5 font-ui text-sm font-bold text-white">{playing ? "❚❚ Pause" : "▶ Play"}</button>
             <Link href={`/profile/media?song=${encodeURIComponent(song.id)}`} className="rounded-full border border-rule px-5 py-2.5 font-ui text-sm font-bold text-ink hover:border-crimson hover:text-crimson">♫ Use this sound</Link>
+            <Link href={`/clockit/create?song=${encodeURIComponent(song.id)}`} className="rounded-full border border-rule px-5 py-2.5 font-ui text-sm font-bold text-ink hover:border-crimson hover:text-crimson">👌 Make a ClockIt with it</Link>
           </div>
           <audio ref={audio} src={song.src} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} />
         </div>
@@ -115,7 +123,10 @@ export default function SoundPage({ id }: { id: string }) {
         ) : <p className="mt-2 text-sm text-slate">Nobody has posted with it yet. <Link href={`/profile/media?song=${encodeURIComponent(song.id)}`} className="font-semibold text-crimson">Be the first →</Link></p>}
       </section>
 
-      <p className="mt-10 rounded-2xl bg-field p-4 text-sm text-ink">🎤 <b>Are you an artist?</b> Get verified to add your songs to NotesApp Sounds. Creators use them on their posts, moments and lives, and you earn a royalty from #NotesApp&apos;s ad revenue for every play. <Link href="/profile/sounds" className="font-semibold text-crimson">Apply as an artist →</Link></p>
+      {song.original && (
+        <p className="mt-10 rounded-2xl border border-rule bg-card p-4 text-sm text-ink">©️ <b>Is this your audio?</b> This Original sound is credited to the creator who posted it first on ClockIt-Na. If you own it (or act for whoever does), you can ask for the credit or for it to be taken down. <Link href={claimPath(song.id)} className="font-semibold text-crimson">Claim it or ask for removal →</Link></p>
+      )}
+      <p className={`${song.original ? "mt-3" : "mt-10"} rounded-2xl bg-field p-4 text-sm text-ink`}>🎤 <b>Are you an artist?</b> Get verified to add your songs to NotesApp Sounds. Creators use them on their posts, moments and lives, and you earn a royalty from #NotesApp&apos;s ad revenue for every play. <Link href="/profile/sounds" className="font-semibold text-crimson">Apply as an artist →</Link></p>
 
       {open && <MediaViewer item={{ type: "post", post: open.post }} username={open.owner.username} ownerUid={open.owner.uid} ownerName={open.owner.displayName} onClose={() => { setOpen(null); void load(); }} />}
       {moments && <MomentViewer moments={moments} onClose={() => setMoments(null)} onChanged={() => void load()} />}

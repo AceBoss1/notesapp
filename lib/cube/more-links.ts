@@ -33,6 +33,9 @@ export const CUBE_MORE_EXPLORE: { category: string; label: string; icon: CubeIco
 export const CUBE_MORE_NOTESAPP: CubeMoreLink[] = [
   { href: "/arcade", label: "Notes Arcade", icon: "arcade" },
   { href: "/drama", label: "NotesDrama", icon: "play" },
+  // Owner, 21 Dec 2026: "ClockIt-Na and the million naira challenge added to 'More from #NotesApp' for now".
+  { href: "/clockit", label: "ClockIt-Na", icon: "clock" },
+  { href: "/challenge", label: "#1MillionNairaNotesAppChallenge", icon: "sparkle" },
   { href: "/lives", label: "Notes Live", icon: "live" },
   { href: "/sounds", label: "Sounds", icon: "music" },
   { href: "/academy", label: "Academy", icon: "library" },

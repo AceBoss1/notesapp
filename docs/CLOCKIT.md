@@ -76,12 +76,68 @@ highlight here that ends with "Watch the full live on NotesCube". How it works: 
   viewer's caption settings (`lib/caption-prefs.ts`: Show captions, size, colours, font, place). More has Subtitles on/off, Subtitle
   size and style, and, on your own video, Remove subtitles from this video. The Media viewer doesn't draw them yet.
 
+## Original sounds (`lib/original-sounds*.ts`, `lib/sound-print*.ts`; Adams, 19 Dec 2026)
+
+"Can audios posted first by a creator on ClockIt-Na be tagged original and added to NotesApp sounds as the first uploaded own with link
+for claim/removal by whoever actually owns it in future. That way other creators can reuse just the audio."
+
+- **Who gives a sound:** a video for Everyone with its own sound (no NotesApp Sound), shares and remixes allowed, by a creator who isn't a
+  child or in teen mode (`originalEligible`), at least 3 seconds long. The studios say so under the shares switch. Pictures don't.
+- **The print:** before posting, both studios read the video's sound on the device (`printOfVideo`: `decodeAudioData`, mono, the first two
+  minutes) and send a print (24 bits every 32 ms from 25 bands, `lib/sound-print.ts`) and 90 lookup keys with the post (`soundPrint`,
+  `soundKeys`, or `silent`). Stored on the post as `osPrint`/`osKeys`/`osSilent` until settled. A browser that can't decode sends none:
+  the video still gives its sound, without the copy check.
+- **When the video is ready** (`refreshVideo` → `startOriginalSound`): the print is looked up in `soundPrints` (array-contains-any on
+  `keys`, then a full comparison, `comparePrints`; same audio = at most 30% of bits differ). A match links the post to that sound
+  (`originalSound: { state: "matched", soundId }`, its sound line says the first creator). Otherwise Stream is asked for the audio as an
+  M4A (`POST /stream/{uid}/downloads/audio`) → `extracting`, `osPending`.
+- **The media cron** (`sweepProcessingVideos` → `stepOriginalSound`): once Stream's M4A is ready it is copied to our bucket
+  (`sounds/<uid>/original-<username>-<hex>.m4a`, the poster as its cover), `sounds/{id}` is made (status approved, `origin: "original"`,
+  `fromPost`, `firstAt`, title "Original sound", artist "@username") with its print in `soundPrints/{id}`, Stream's copy is deleted and the
+  post becomes `ready`. Given up after a day (`none` with the reason).
+- **Using it:** it is a song like any other (`findSong`, plays under a video, `/sounds/<id>`). The pickers list the 100 most used
+  (`ORIGINALS_IN_LIST`); any other plays through `/api/sounds/<id>?head=1`. ClockIt-Na's More menu has Use this sound, the sound page has
+  Make a ClockIt with it, and a remix of the video uses it. Views of the video count plays of it. Its creator can take it down in Your sounds.
+- **No royalty:** plays of an Original sound are counted (`songPlays.noRoyalty`) but left out of the royalty pool, unless the team moved
+  the credit after a claim and ticked that its plays earn one (`royalty`).
+- **Claims:** every Original sound's page links to `/sounds/<id>/claim` (anyone, signed in or not; 5 an hour; 3 open per email):
+  name, email, owner or acting for the owner, credit or take down, links, a note and a box that it's true (`soundClaims`). The team gets an
+  email (SUPPORT_EMAIL) and decides on Admin → Sounds: move the credit (only to a claimant signed in to NotesApp; name, title and royalty
+  set then), take it down (`claimRemoved`: the same audio can't come back as someone else's Original sound), or don't uphold it. The
+  claimant gets the answer by email; the first creator gets a bell when the credit moves or the sound comes down.
+- **Deploy:** `firebase deploy --only firestore` (rules for `soundPrints` and `soundClaims`, field overrides that don't index the prints),
+  then the app. Stream must allow audio downloads (the same token as MP4 downloads).
+
 ## Ways in
 
 Explore (a ClockIt-Na tab, and the card under Apps on #NotesApp), Trending (a ClockIt-Na tab that follows the period), and every
 Media tab with ready videos (Watch in ClockIt-Na → `?u=<username>`; the owner also gets Make a ClockIt), and a 👌 ClockIt-Na tab in the
 phone's bottom bar, between Explore and Market (Adams, 11 Dec 2026: "Bottom bar"; with seven tabs the labels drop to 10px). This
 replaces the 3 Nov 2026 decision in `docs/MEDIA.md` not to change the tab bar. Not in the left menu on a computer.
+
+## Profiles (`/clockit/u/<username>`, `lib/clockit-profile*.ts`; Adams, 21 Dec 2026, v0.287.0)
+
+Adams: "opening profile on clockit-na should actually open clockit-na profile which would then have a link to open the notesapp profile,
+if you open a creator profile you will still see the creators details plus clockit-na contents plus, followings, fans leaderboard,
+gifts, and messaging, opening your own profile add analytics". Mockups: `docs/mockups/clockit-profile/`. On approval: "borrow top 20 fan
+leaderboard from profile".
+
+- **Ways in:** the picture and name on a video (`ClockitFeed`) and Profile on ClockIt-Na's bar (`ClockitBar`, your own). The page links on
+  to `/u/<username>` (#NotesApp profile ›).
+- **Data:** `GET /api/clockit/profile?u=` (`clockitProfile`): details, counts (followers; following only when their lists are public;
+  likes and ClockIts over what this viewer may see), the creator's ClockIts (Media's `mediaPageVisible` / `mediaVisible`, pinned first),
+  Lives (listed replays, `replaysFor`, and highlights), remixes of their ClockIts by others (the Remixes feed's checks), their Original
+  sounds, gift kinds and counts (`receivedGifts`, money left out) and, on your own, your 7 days (`clockitAnalytics`: first views by
+  signed-in members on your newest 50 ClockIts, new followers, and your share of gifts from the ledger, each against the 7 days before).
+- **Lists:** fans are the Top fans board (`/api/fans/board`, `fanBoard`), its top 20 plus your place, with Top gifters this week
+  (`/api/gifts/boards`, counts only). Gifts (`/api/clockit/profile/gifts`, `clockitGifts`): kinds and counts, the most gifted ClockIts
+  (from `gifts/{ref}` sent on them, up to 500 read) and the latest 15 gifters ("A fan" when anonymous, or a member kept off lists whom
+  the viewer doesn't follow); no money and no gift messages. Followers / Following / Friends (`/api/clockit/profile/people`,
+  `clockitPeople`): `listFollows` with Follow / Follow back on each row; Friends looks at the first 200 accounts they follow.
+- **Not here yet:** Liked (reactions are kept per video, so a list needs a collection-group index), Suggested creators, the "This live"
+  fans tab, the full ClockIt-Na analytics page of mockup 6 (Open › goes to /profile/analytics), and the Duet / Stitch / download privacy
+  switches (☰ links to Privacy and settings and the Media studio).
+- **Deploy:** `firebase deploy --only firestore:indexes` for `gifts (toUid, createdAt desc)` (the latest gifters), then the app.
 
 ## Comments (`lib/media-comments.ts`, `lib/media-comments-server.ts`, `/api/media/posts/[id]/comments`)
 

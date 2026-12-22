@@ -6,16 +6,34 @@
 
 export const CLOCKIT_NAME = "ClockIt-Na";
 export const CLOCKIT_EMOJI = "👌";
+// The picture mark (Adams, 21 Dec 2026: "Brand guide for ClockIt-Na by NotesApp... fix on ClockIt-Na"): the 👌 hand holding a clock.
+// CLOCKIT_EMOJI stays for plain text (titles, tab labels, share text) where a picture can't go.
+export const CLOCKIT_ICON = "/images/brand/clockit-icon-192.png";
 export const CLOCKIT_TITLE = `${CLOCKIT_EMOJI} ${CLOCKIT_NAME}`;
 export const CLOCKIT_PATH = "/clockit";
 export const CLOCKIT_CREATE_PATH = "/clockit/create";
+// Your ClockIt-Na analytics (Adams, 22 Dec 2026: "clockit profile for profile owner should have analytics button"; lib/clockit-analytics.ts).
+// Only you see it. ?tab= a tab other than Overview, ?days= a period other than 7 days.
+export const CLOCKIT_ANALYTICS_PATH = "/clockit/analytics";
+export function clockitAnalyticsHref(o: { tab?: string; days?: number } = {}): string {
+  const q = new URLSearchParams();
+  if (o.tab && o.tab !== "overview") q.set("tab", o.tab);
+  if (o.days && o.days !== 7) q.set("days", String(o.days));
+  const s = q.toString();
+  return s ? `${CLOCKIT_ANALYTICS_PATH}?${s}` : CLOCKIT_ANALYTICS_PATH;
+}
 
 // The feeds. For you: everyone's public videos, ranked. Following: the people you follow, newest first. Trending: the period's most
 // watched. A creator's: one member's videos, newest first (opened from their profile).
-export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator"] as const;
+// Remixes: every remix of one video (?remixes=<post>), opened from the pile behind its 🔁 count (Adams, 21 Dec 2026).
+export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator", "remixes"] as const;
 export type ClockitFeed = (typeof CLOCKIT_FEEDS)[number];
 export const isClockitFeed = (v: unknown): v is ClockitFeed => CLOCKIT_FEEDS.includes(v as ClockitFeed);
-export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos" };
+export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos", remixes: "Remixes" };
+// The pile of remixes behind a video's 🔁 count: most watched first, or newest.
+export const REMIX_SORTS = ["top", "new"] as const;
+export type RemixSort = (typeof REMIX_SORTS)[number];
+export const REMIX_PILE_MAX = 60; // remixes shown in the pile (the feed of them goes on past it)
 export const TRENDING_DAYS = [1, 7, 30] as const;
 export const cleanDays = (v: unknown) => (TRENDING_DAYS as readonly number[]).includes(Number(v)) ? Number(v) : 7;
 
@@ -24,9 +42,10 @@ export const POOL_SIZE = 400; // the newest ready videos the For you and Trendin
 export const HIDDEN_MAX = 500; // "Not interested" posts remembered per member (the oldest drop off)
 
 // A feed's address. start: a video to open on (it plays first); u: the creator, for their own feed.
-export function clockitHref(o: { feed?: ClockitFeed; start?: string; username?: string; days?: number } = {}): string {
+export function clockitHref(o: { feed?: ClockitFeed; start?: string; username?: string; days?: number; remixesOf?: string } = {}): string {
   const q = new URLSearchParams();
   if (o.username) q.set("u", o.username);
+  else if (o.remixesOf) q.set("remixes", o.remixesOf);
   else if (o.feed && o.feed !== "foryou") q.set("feed", o.feed);
   if (o.feed === "trending" && o.days && o.days !== 7) q.set("days", String(o.days));
   if (o.start) q.set("v", o.start);
@@ -106,6 +125,12 @@ export function rankTrending<T extends RankInput>(items: T[], now: Date, days: n
   return items.filter((p) => new Date(p.createdAt).getTime() >= from)
     .map((p) => ({ ...p, score: trendingScore(p), why: label }))
     .sort((a, b) => b.score - a.score || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+}
+
+// The pile of one video's remixes: most watched (the Trending score, any age) or newest first.
+export function sortRemixes<T extends RankInput>(items: T[], sort: RemixSort): T[] {
+  const byNew = (a: T, b: T) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+  return [...items].sort(sort === "new" ? byNew : (a, b) => trendingScore(b) - trendingScore(a) || byNew(a, b));
 }
 
 // The viewer's own videos in For you and Trending say so, in place of why they were picked.
@@ -195,4 +220,70 @@ export const extensionOf = (mime: string) => (mime.startsWith("video/mp4") ? "mp
 // docs/MOMENTS_TIDY.md): written from the video's sound in the studio, read through and fixed by the creator, kept on the post and drawn
 // by the feed with the word being said marked. A ClockIt can run to 10 minutes, so it keeps more words than a 90-second moment.
 export const CLOCKIT_CAPTION_WORDS = 1600; // 10 minutes of fast speech
+
+// ── Remix layouts (Adams, 21 Dec 2026: "Remix should also allow placing the original video by side or top/bottom position or using
+// only sound... people should be able to choose the kind of remix they want") ──
+// Where the original and your own picture go on the 9:16 frame. Side by side: theirs left, yours right. Top and bottom: theirs on top.
+// Picture in picture: yours fills the frame and theirs sits in a corner (a 9:16 box a third of the frame wide, with a margin).
+// Sound only: just yours; their sound plays under it.
+export type Rect = { x: number; y: number; w: number; h: number };
+export const PIP_CORNERS = ["top-right", "top-left", "bottom-left", "bottom-right"] as const;
+export type PipCorner = (typeof PIP_CORNERS)[number];
+// swap (Adams, 21 Dec 2026: "all remix should have possibility of swapping creator position with other position"): you take theirs and
+// they take yours (you on the left or on top; in picture in picture, theirs fills the frame and you go in the corner).
+export function remixRects(kind: "sound" | "side" | "stack" | "pip" | "stitch", W: number, H: number, corner: PipCorner = "top-right", swap = false): { you: Rect; original: Rect | null } {
+  const r = placeRects(kind, W, H, corner);
+  return swap && r.original ? { you: r.original, original: r.you } : r;
+}
+function placeRects(kind: "sound" | "side" | "stack" | "pip" | "stitch", W: number, H: number, corner: PipCorner): { you: Rect; original: Rect | null } {
+  const full = { x: 0, y: 0, w: W, h: H };
+  if (kind === "side") return { original: { x: 0, y: 0, w: W / 2, h: H }, you: { x: W / 2, y: 0, w: W / 2, h: H } };
+  if (kind === "stack") return { original: { x: 0, y: 0, w: W, h: H / 2 }, you: { x: 0, y: H / 2, w: W, h: H / 2 } };
+  if (kind === "pip") {
+    const w = Math.round(W / 3), h = Math.round((w * 16) / 9), m = Math.round(W * 0.04);
+    // Clear of the studio's top bar and the record button.
+    const top = Math.round(H * 0.12), bottom = H - h - Math.round(H * 0.2);
+    const x = corner.endsWith("left") ? m : W - w - m, y = corner.startsWith("top") ? top : bottom;
+    return { you: full, original: { x, y, w, h } };
+  }
+  return { you: full, original: null };
+}
+export const nextCorner = (c: PipCorner): PipCorner => PIP_CORNERS[(PIP_CORNERS.indexOf(c) + 1) % PIP_CORNERS.length];
+// A layout remix can't run past the original: the recording stops when it ends (its length rounded down, never under a second).
+// Sound only keeps the plan's limit, as before.
+export function remixLimit(limit: number, kind: "sound" | "side" | "stack" | "pip" | "stitch", originalSec: number | undefined): number {
+  if (kind === "sound" || kind === "stitch" || !originalSec || originalSec <= 0) return limit;
+  return Math.max(1, Math.min(limit, Math.floor(originalSec)));
+}
+// Stitch (approved mockups 11 and 12, 21 Dec 2026): the part of theirs that plays first, up to STITCH_MAX_SECONDS, inside the original.
+// Its length counts towards the plan's longest video; the rest is yours. Stitch keeps the plan's limit (yours can run past their end).
+export const STITCH_MAX_SECONDS = 5;
+export function stitchPart(from: number, len: number, originalSec: number | undefined): { from: number; to: number } {
+  const end = originalSec && originalSec > 0 ? originalSec : from + STITCH_MAX_SECONDS;
+  const l = Math.max(1, Math.min(STITCH_MAX_SECONDS, Number.isFinite(len) ? len : STITCH_MAX_SECONDS, end));
+  const f = Math.max(0, Math.min(Number.isFinite(from) ? from : 0, end - l));
+  return { from: Math.round(f * 10) / 10, to: Math.round((f + l) * 10) / 10 };
+}
+// The part of a picture (sw × sh) that fills a box (bw × bh) without stretching: the middle, cut to the box's shape.
+export function coverCrop(sw: number, sh: number, bw: number, bh: number): Rect {
+  const scale = Math.max(bw / sw, bh / sh);
+  const w = bw / scale, h = bh / scale;
+  return { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
+}
+
+// When a ClockIt was posted, beside the creator's name (Adams, 21 Dec 2026: "each clockit-na should have date"): "just now", "5m ago",
+// "3h ago" and "2d ago" for the past week, then the day ("21 Dec"), with the year once it isn't this year ("21 Dec 2025"). Lagos time.
+export function clockitWhen(iso: string | undefined, now: Date = new Date()): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return "";
+  const s = Math.floor((now.getTime() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  const lagos = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric" }).formatToParts(d);
+  const part = (ps: Intl.DateTimeFormatPart[], k: string) => ps.find((x) => x.type === k)?.value ?? "";
+  const p = lagos(new Date(t)), n = lagos(now);
+  return part(p, "year") === part(n, "year") ? `${part(p, "day")} ${part(p, "month")}` : `${part(p, "day")} ${part(p, "month")} ${part(p, "year")}`;
+}
 

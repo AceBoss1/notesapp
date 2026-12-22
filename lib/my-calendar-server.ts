@@ -401,7 +401,7 @@ export async function weekAheadEmails(db: Firestore, now = new Date(), opts: { m
     const to = await email(d.id).catch(() => null);
     if (!to) continue;
     const { entries } = await gatherCalendar(db, d.id, { from: monday, to: addDays(monday, 6) }, { now });
-    await send({ to, subject: `Your week ahead on #NotesApp`, text: weekAheadText(entries, monday, SITE_URL), action: { label: "Open My Calendar", url: `${SITE_URL}/calendar` } }).catch(() => false);
+    await send({ to, subject: `Your week ahead on #NotesApp`, text: weekAheadText(entries, monday, SITE_URL), action: { label: "Open My Calendar", url: `${SITE_URL}/calendar` }, bulk: true }).catch(() => false);
     n++;
   }
   return n;

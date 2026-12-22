@@ -47,6 +47,7 @@ import { afterPaidSeat, readForMeeting, writeMeetingSeat } from "./meetings-serv
 import { notifyLiveTicket, readForLiveTicket, refundLiveTicketToCredit, writeLiveTicket } from "./live-tickets-server";
 import { alertIfJump, recordPlanEarning, startReferralSubscription, writeProductEarning, type PaymentAffiliate } from "./referrals-server";
 import { handleOf, postRoomEvent } from "./room-events-server";
+import { countBattleGift } from "./live-wars-server";
 import { afterHotelPay, confirmPaylonyHotel, readHotelPay, writeHotelPay, type HotelPayInfo } from "./hotel-pay-server";
 import { logBadge, logBadgeIn } from "./badge-log-server";
 
@@ -88,6 +89,7 @@ export type PaymentRecord = {
     batchId: string;
     // Merch in 3D (lib/merch.ts quoteMerch): what was chosen, and the price lines the buyer saw.
     product?: string; colour?: string; colourName?: string; place?: import("./merch").MerchPlace; backName?: string; designId?: string;
+    cardFor?: import("./merch").MerchCardFor; // an NFC contact card: whose card, and the address its chip is written with
     lines?: { label: string; kobo: number }[];
     address: { fullName: string; phone: string; street: string; city: string; state: string };
   };
@@ -956,6 +958,7 @@ async function notifyPaid(p: PaymentRecord) {
     const site = SITE_URL;
     const href = `/academy/${p.course.courseSlug}`;
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: `You're in: ${p.course.courseTitle}`,
       bell: { uid: p.uid, type: "course", linkHref: href, message: `You bought “${p.course.courseTitle}”. Start whenever you like.` },
@@ -968,6 +971,7 @@ async function notifyPaid(p: PaymentRecord) {
   if (p.kind === "digital" && p.digital) {
     const site = SITE_URL;
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp purchase is ready",
       bell: { uid: p.uid, type: "order", linkHref: "/orders", message: `Your purchase is ready: ${p.digital.itemTitle}` },
@@ -978,6 +982,7 @@ async function notifyPaid(p: PaymentRecord) {
     const net = p.amountKobo - Math.round(p.amountKobo * p.commissionRate);
     if (sellerEmail) {
       await sendEmail({
+        priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
         to: sellerEmail,
         subject: "You sold a download",
         bell: { uid: p.publisherUid, type: "order", linkHref: "/orders", message: `Sold: ${p.digital.itemTitle}` },
@@ -993,6 +998,7 @@ async function notifyPaid(p: PaymentRecord) {
   }
   if (p.kind === "badge") {
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp verified badge is active",
       bell: { uid: p.uid, type: "badge", linkHref: "/badges" },
@@ -1004,6 +1010,7 @@ async function notifyPaid(p: PaymentRecord) {
   }
   if (p.kind === "ad" && p.ad) {
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp ad campaign is in review",
       bell: { uid: p.uid, type: "ad", linkHref: "/advertise/campaigns" },
@@ -1020,6 +1027,7 @@ async function notifyPaid(p: PaymentRecord) {
     await bookOnlineOrder(getAdminDb(), p.reference).catch((e) => console.error("books online order failed", p.reference, e));
     if (p.cartRef) return; // part of a basket: one message for the whole basket (below)
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp order is confirmed",
       bell: { uid: p.uid, type: "order", linkHref: "/orders" },
@@ -1028,6 +1036,7 @@ async function notifyPaid(p: PaymentRecord) {
     const sellerEmail = await getUserEmail(p.publisherUid);
     if (sellerEmail) {
       await sendEmail({
+        priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
         to: sellerEmail,
         subject: "New order on your #NotesApp store",
         bell: { uid: p.publisherUid, type: "order", linkHref: "/orders", message: `New order: ${st.quantity} × ${st.itemTitle}${st.variantLabel ? ` (${st.variantLabel})` : ""}` },
@@ -1041,6 +1050,7 @@ async function notifyPaid(p: PaymentRecord) {
       const carrierEmail = await getUserEmail(st.carrier.uid);
       if (carrierEmail) {
         await sendEmail({
+          priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
           to: carrierEmail,
           subject: `New delivery from @${p.publisherUsername}`,
           bell: { uid: st.carrier.uid, type: "order", linkHref: "/shipments", message: `New delivery: ${st.quantity} × ${st.itemTitle} from @${p.publisherUsername} to ${st.address.city}, ${st.address.state}` },
@@ -1062,6 +1072,7 @@ async function notifyPaid(p: PaymentRecord) {
     const soldOut = orders.filter((o) => o.status === "paid_slot_conflict").map((o) => o.store!.itemTitle);
     const delivery = first.deliveryKobo, carrier = first.carrier;
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp order is confirmed",
       bell: { uid: p.uid, type: "order", linkHref: "/orders" },
@@ -1070,6 +1081,7 @@ async function notifyPaid(p: PaymentRecord) {
     const sellerEmail = await getUserEmail(p.publisherUid);
     if (sellerEmail) {
       await sendEmail({
+        priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
         to: sellerEmail,
         subject: "New order on your #NotesApp store",
         bell: { uid: p.publisherUid, type: "order", linkHref: "/orders", message: `New order: ${orders.length} items in one basket` },
@@ -1080,6 +1092,7 @@ async function notifyPaid(p: PaymentRecord) {
       const carrierEmail = await getUserEmail(carrier.uid);
       if (carrierEmail) {
         await sendEmail({
+          priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
           to: carrierEmail,
           subject: `New delivery from @${p.publisherUsername}`,
           bell: { uid: carrier.uid, type: "order", linkHref: "/shipments", message: `New delivery: ${orders.length} items from @${p.publisherUsername} to ${a.city}, ${a.state}` },
@@ -1094,16 +1107,18 @@ async function notifyPaid(p: PaymentRecord) {
     const site = SITE_URL;
     const parcelId = ((await getAdminDb().doc(`merchOrders/${p.reference}`).get()).data() as { parcelId?: string } | undefined)?.parcelId;
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp merch pre-order is confirmed",
       bell: { uid: p.uid, type: "merch", linkHref: parcelId ? `/track/${parcelId}` : "/orders" },
-      text: `Thanks! ${m.quantity} × ${m.itemName}${m.product ? ` (${choiceText({ colourName: m.colourName, logoLabel: m.designId ? undefined : m.logoLabel, place: m.place, size: m.size, backName: m.backName })})` : `${m.size ? ` (${m.size})` : ""} with the ${m.logoLabel} logo`} — ${formatNaira(p.amountKobo)} including delivery.\nDelivering to ${m.address.fullName}, ${m.address.street}, ${m.address.city}, ${m.address.state}.\nWe print after the batch closes and deliver within about 3 weeks of closing. You can ask for a refund before the batch is printed.${parcelId ? `\nTrack it any time with parcel ID ${parcelId}.` : ""}\nReference: ${p.reference}\n\n#NotesApp`,
+      text: `Thanks! ${m.quantity} × ${m.itemName}${m.product ? ` (${choiceText({ colourName: m.colourName, logoLabel: m.designId ? undefined : m.logoLabel, place: m.place, size: m.size, backName: m.backName, cardFor: m.cardFor })})` : `${m.size ? ` (${m.size})` : ""} with the ${m.logoLabel} logo`} — ${formatNaira(p.amountKobo)} including delivery.\nDelivering to ${m.address.fullName}, ${m.address.street}, ${m.address.city}, ${m.address.state}.\nWe print after the batch closes and deliver within about 3 weeks of closing. You can ask for a refund before the batch is printed.${parcelId ? `\nTrack it any time with parcel ID ${parcelId}.` : ""}\nReference: ${p.reference}\n\n#NotesApp`,
       ...(parcelId ? { action: { label: "Track your order", url: `${site}/track/${parcelId}` } } : {}),
     });
     return;
   }
   if (p.kind === "gold_deposit") {
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "We received your #NotesApp identity-check deposit",
       bell: { uid: p.uid, type: "badge", linkHref: "/badges" },
@@ -1113,6 +1128,7 @@ async function notifyPaid(p: PaymentRecord) {
   }
   if (p.kind === "gold") {
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: "Your #NotesApp gold badge is active",
       bell: { uid: p.uid, type: "badge", linkHref: "/badges" },
@@ -1123,6 +1139,7 @@ async function notifyPaid(p: PaymentRecord) {
   if (p.kind === "tier" && p.tier) {
     const name = p.tier.tier === "pro" ? "Pro" : "Business";
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: p.email,
       subject: `Welcome to #NotesApp ${name}`,
       bell: { uid: p.uid, type: "plan", linkHref: "/pricing" },
@@ -1134,6 +1151,7 @@ async function notifyPaid(p: PaymentRecord) {
   const pubEmail = await getUserEmail(p.publisherUid);
   const when = `${p.booking.date} at ${formatSlot(p.booking.slot)} (WAT, ${p.booking.minutes} min)`;
   await sendEmail({
+    priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
     to: p.email,
     subject: `Session confirmed — ${when}`,
     bell: { uid: p.uid, type: "booking", linkHref: "/bookings" },
@@ -1141,6 +1159,7 @@ async function notifyPaid(p: PaymentRecord) {
   });
   if (pubEmail) {
     await sendEmail({
+      priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
       to: pubEmail,
       subject: `New booking — ${when}`,
       bell: { uid: p.publisherUid, type: "booking", linkHref: "/bookings" },
@@ -1176,6 +1195,9 @@ async function notifyGift(p: PaymentRecord) {
     const giftName = p.gift.animName ? (qtyN > 1 ? `${qtyN} × ${p.gift.animName}` : `a ${p.gift.animName}`) : `a gift of ${formatNaira(p.amountKobo)}`;
     const from = p.gift.anonymous ? "Someone" : await handleOf(db, p.uid).catch(() => p.gift!.senderName || "Someone");
     await postRoomEvent(db, p.gift.liveId, "gift", `${from} gifted @${p.gift.username} ${giftName} 🎁`).catch((e) => console.error("[gifts] live event", e));
+    // ClockIt-Na live wars (lib/live-wars-server.ts): a gift to one side of a round running now adds to that side (once per payment).
+    await countBattleGift(db, { liveId: p.gift.liveId, reference: p.reference, fromUid: p.uid, toUid: p.publisherUid, kobo: p.amountKobo, animId: p.gift.animId, quantity: p.gift.quantity, anonymous: p.gift.anonymous, senderName: p.gift.senderName })
+      .catch((e) => console.error("[gifts] live battle", e));
   }
   // A grand gift: everyone on the app sees it announced, with a link to the live (lib/gifts-server.ts). Never blocks the rest.
   if (p.gift.animId) {
@@ -1218,6 +1240,7 @@ async function notifyTickets(p: PaymentRecord) {
   const shown = codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
   const when = new Date(tk.startsAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "full", timeStyle: "short" });
   await sendEmail({
+    priority: true, // a receipt or confirmation of a payment: never held for tomorrow (lib/email-route.ts)
     to: p.email,
     subject: `Your tickets: ${tk.eventTitle}`,
     bell: { uid: p.uid, type: "event", linkHref: "/tickets", message: `Your ${tk.quantity} × ${tk.typeName} ${tk.quantity === 1 ? "ticket" : "tickets"} for ${tk.eventTitle} ${tk.quantity === 1 ? "is" : "are"} ready.` },

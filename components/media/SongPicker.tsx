@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { MEDIA_SOUND } from "@/lib/media-rules";
 import { soundPath, songLabel } from "@/lib/songs";
+import { ORIGINAL_USE_NOTICE, claimPath } from "@/lib/original-sounds";
 import { useSong, useSongs } from "@/lib/sounds-client";
 
 // The sound on a Media post or a moment: Original sound, or a NotesApp Sounds song (lib/songs.ts: house songs and approved artist songs).
@@ -28,8 +29,11 @@ export default function SongPicker({ value, onChange, dark }: { value: string; o
     void a.play().then(() => { setPlaying(id); timer.current = setTimeout(stop, 15_000); }).catch(() => setPlaying(""));
   };
 
+  const picked = useSong(value || undefined); // the chosen one, even an Original sound outside the list (Use this sound)
   const needle = q.trim().toLowerCase();
-  const shown = needle ? songs.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(needle)) : songs;
+  const found = needle ? songs.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(needle)) : songs;
+  // A chosen sound outside the list (an Original sound opened from "Use this sound") still shows, chosen, at the top.
+  const shown = picked && !needle && !songs.some((s) => s.id === picked.id) ? [picked, ...found] : found;
   const sub = dark ? "text-white/60" : "text-slate";
   const row = (on: boolean) => `flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left text-sm ${on ? "border-crimson bg-crimson/5" : dark ? "border-white/15" : "border-rule"} ${dark ? "text-white" : "text-ink"}`;
   return (
@@ -48,7 +52,7 @@ export default function SongPicker({ value, onChange, dark }: { value: string; o
             <button type="button" role="radio" aria-checked={value === s.id} onClick={() => onChange(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.cover ? <img src={s.cover} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-field">♫</span>}
-              <span className="min-w-0 flex-1"><b className="block truncate font-ui">{s.title}</b><span className={`block truncate text-xs ${sub}`}>{s.artist} · NotesApp Sounds</span></span>
+              <span className="min-w-0 flex-1"><b className="block truncate font-ui">{s.title}</b><span className={`block truncate text-xs ${sub}`}>{s.artist} · {s.original ? "Original sound from ClockIt-Na" : "NotesApp Sounds"}</span></span>
             </button>
             <button type="button" onClick={() => preview(s.id)} aria-label={playing === s.id ? `Stop ${s.title}` : `Listen to ${s.title}`}
               className={`shrink-0 rounded-full px-3 py-1.5 font-ui text-xs font-bold ${playing === s.id ? "bg-crimson text-white" : dark ? "bg-white/15" : "bg-field"}`}>{playing === s.id ? "■ Stop" : "▶ Listen"}</button>
@@ -56,6 +60,12 @@ export default function SongPicker({ value, onChange, dark }: { value: string; o
         ))}
         {!shown.length && <p className={`px-1 text-xs ${sub}`}>No song matches “{q}”.</p>}
       </div>
+      {picked?.original && (
+        <p className={`rounded-2xl px-3 py-2 text-xs ${dark ? "bg-white/10 text-white/75" : "bg-field text-slate"}`} data-original-notice>
+          ©️ <b className={dark ? "text-white" : "text-ink"}>{picked.artist}&apos;s Original sound</b>, from ClockIt-Na. {ORIGINAL_USE_NOTICE}{" "}
+          <Link href={claimPath(picked.id)} className={`font-semibold underline ${dark ? "text-white" : "text-crimson"}`}>Is this your audio?</Link>
+        </p>
+      )}
     </div>
   );
 }

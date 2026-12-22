@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import NanaAssist from "./NanaAssist";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { mediaLoader } from "@/lib/media-image";
 import { Note, slugify, createNote, updateNote, slugTaken, getNoteById, logPublishedFor } from "@/lib/firestore-notes";
 import { reportValue } from "@/lib/growth-client";
 import { deleteField } from "firebase/firestore";
@@ -287,7 +288,7 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
       <TopicSuggestions kind="journal" title={title} topics={topics} subtopics={subtopics} maxTopics={MAX_NOTE_TOPICS} onChange={(n) => { setTopics(n.topics); setSubtopics(n.subtopics); }} />
       <div className="block">
         <span className="eyebrow">Topics (pick up to {MAX_NOTE_TOPICS})</span>
-        <p className="mt-1 text-xs text-slate">Readers who chose these topics see this journal first, in their feed and their weekly digest.</p>
+        <p className="mt-1 text-xs text-slate">Readers who chose these topics see this journal first, in their feed and their monthly digest.</p>
         <div className="mt-2 rounded border border-rule bg-card p-4">
           <TopicPicker value={topics} onChange={(t) => { setTopics(t); setSubtopics((s) => s.filter((x) => t.includes(x.parent))); }} max={MAX_NOTE_TOPICS} compact />
           <SubtopicChips subtopics={subtopics} onRemove={(x) => setSubtopics((s) => s.filter((y) => y !== x))} />
@@ -348,7 +349,7 @@ export default function NoteForm({ noteId: props_noteId, initial, self, org }: P
         )}
         {featuredImage && (
           <Image
-            src={featuredImage}
+            src={featuredImage} loader={mediaLoader}
             alt="Featured"
             width={240}
             height={140}
