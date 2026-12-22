@@ -9,6 +9,7 @@ import type { CubeBannerStyle, CubeChannel, CubeVideoView } from "@/lib/cube/typ
 import { cubeHref, formatDuration, formatSubscribers, viewsAndAge } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
 import { LiveAvatar } from "./CubeLive";
+import SeasonalHat from "@/components/SeasonalHat";
 
 // The pieces every NotesCube page shares (owner, 2 Dec 2026): the wordmark, video cards (grid and row), the channel line, and the
 // loading, empty, error and sign-in states, so each page reads the same and none is left blank while the API answers or fails.
@@ -25,9 +26,13 @@ export function CubeWordmark({ size = 28, className = "" }: { size?: number; cla
   // white "Notes" and gold "Cube", so the top bar matches the logo exactly.
   const w = Math.round((size * 882) / 160);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`}
+    // The seasonal accessory (lib/seasonal-looks.ts) sits on the icon, the lockup's first square.
+    <span className={`relative block ${className}`} style={{ width: w, height: size }}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className="block"
       style={{ width: w, height: size, filter: CUBE_WORDMARK_SHADOW }} />
+    <span className="absolute left-0 top-0" style={{ width: size, height: size }}><SeasonalHat /></span>
+    </span>
   );
 }
 

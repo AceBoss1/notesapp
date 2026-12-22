@@ -2,6 +2,7 @@
 // packs"). /brand lists them, each has its own logo page at /brand/<slug> (app/(main)/brand/[slug]/page.tsx), each is an emoji in the
 // "Our brands" pack (lib/emoji-packs.ts) and its logos are chat stickers (lib/stickers.ts), and scripts/brand-pack.mjs puts their marks in the logo pack. To add a brand: add it here
 // with its files under public/, a 96 px emoji picture in public/images/emoji/brands/, then run the logo pack script.
+import { LOOKS, SEASONAL_BRANDS, stickerFile } from "./seasonal-looks";
 
 export type BrandMark = {
   file: string; // served path under public/
@@ -168,3 +169,9 @@ export const BRANDS: Brand[] = [
 ];
 
 export const brandBySlug = (slug: string) => BRANDS.find((b) => b.slug === slug);
+
+// Seasonal icons (lib/seasonal-looks.ts): each platform's icon in every look's accessory, on its logo page and in the logo pack.
+for (const b of BRANDS) {
+  if (!(SEASONAL_BRANDS as readonly string[]).includes(b.slug)) continue;
+  for (const l of LOOKS) b.marks.push({ file: stickerFile(l.id, b.slug), label: `${l.label} icon`, use: `${l.name} (${l.when}): the icon dressed for it.`, width: 512, height: 512, sticker: false, pack: `${b.slug}/seasonal/${b.slug}-${l.id}.webp` });
+}

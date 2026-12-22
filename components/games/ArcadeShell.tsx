@@ -6,6 +6,7 @@ import { arcadeReady, subscribeArcadeAccount, type ArcadeAccount } from "@/lib/a
 import { ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade/catalogue";
 import ArcadeAdSpot from "./ArcadeAdSpot";
 import ArcadeBoard from "./ArcadeBoard";
+import SeasonalHat from "@/components/SeasonalHat";
 
 // The frame every Notes Arcade game sits in: the NOTES ARCADE top bar, the side panel (what the game is and how to play),
 // the game's own console on the right, and the footer. Same look as Snake (components/games/SnakeGame.tsx).
@@ -61,7 +62,7 @@ export function ArcadeTopbar() {
   return (
     <div className="arc-topbar">
       <a className="arc-brand" href="/arcade" aria-label="Notes Arcade, all games">
-        <Image className="arc-brand-icon" src="/images/brand/arcade-icon-192.png" alt="" width={32} height={32} />
+        <span style={{ position: "relative", flexShrink: 0 }}><Image className="arc-brand-icon" src="/images/brand/arcade-icon-192.png" alt="" width={32} height={32} /><SeasonalHat /></span>
         <span>NOTES <span className="arc-brand-accent">ARCADE</span></span>
       </a>
       <div className="arc-topbar-right">
