@@ -29,6 +29,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.288.2",
+    bump: "patch",
+    date: "2026-12-21",
+    changes: [
+      { kind: "fixed", text: "A Duet, Top and bottom, Picture in picture or Stitch no longer shows two NotesApp logos across the middle. The part of the original already carries its own, so your new video gets only the small @you mark in the corner. Sound-only remixes keep both marks." },
+      { kind: "fixed", text: "Tapping a remix in a video's remix list now opens that remix, even when ClockIt-Na is already open." },
+      { kind: "fixed", text: "The notice that someone remixed your video now opens their remix in ClockIt-Na, not their profile." },
+    ],
+  },
+  {
     version: "v0.288.1",
     bump: "patch",
     date: "2026-12-21",

@@ -66,6 +66,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   const [prefs, setPrefs] = useState({ sound: false, autoNext: true });
   const [paused, setPaused] = useState(false);
   const loadingMore = useRef(false);
+  const [reopen, setReopen] = useState(0); // bumped to load the same feed again, opening on another video
   const opening = useRef(start ?? null); // the video to open on: used by the first load only, not when the tab changes
   useEffect(() => setPrefs(devicePrefs()), []);
   // The feed waits for the advert list (one small cached request), so slides never shift under the viewer when it arrives.
@@ -91,6 +92,31 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   const markSaved = (id: string, on: boolean) => setSavedIds((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; });
   const setPref = (p: Partial<typeof prefs>) => setPrefs((cur) => { const n = { ...cur, ...p }; saveDevicePrefs(n); return n; });
 
+  // Opened again on another video while ClockIt-Na is already on screen (a tile in a remix pile, a notification that someone remixed
+  // your video): go to that video, in its own feed, rather than staying where we were (Adams, 21 Dec 2026: "tapping any duet inside the
+  // list ... should open that particular duet"). The address this page writes as you swipe names the video already on screen, so that
+  // never counts as a new one. It runs before the load below, so that load opens on the video asked for.
+  const seen = useRef({ username, remixesOf, start });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { username, remixesOf, start };
+    if (was.username === username && was.remixesOf === remixesOf && was.start === start) return;
+    const sl = slides[index];
+    const onScreen = sl?.kind === "video" ? items[sl.i]?.post.id : undefined;
+    const sameFeed = was.username === username && was.remixesOf === remixesOf;
+    if (sameFeed && (!start || start === onScreen)) return;
+    if (sameFeed && start) {
+      const i = items.findIndex((x) => x.post.id === start);
+      const at = i < 0 ? -1 : slides.findIndex((s) => s.kind === "video" && s.i === i);
+      if (at >= 0) { setIndex(at); return; }
+    }
+    opening.current = start ?? null;
+    const want: Feed = username ? "creator" : remixesOf ? "remixes" : initialFeed;
+    if (want !== feed) setFeed(want);
+    else if (sameFeed) setReopen((n) => n + 1); // another creator or another pile reloads by itself
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, remixesOf, start]);
+
   // A fresh feed whenever the tab, the period or the sign-in changes (Following needs it; For you leaves out your own videos).
   useEffect(() => {
     if (user === undefined) return;
@@ -102,7 +128,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
       .then((p) => { if (!live) return; opening.current = null; setItems(p.items); setNext(p.next); setOwner(p.owner ?? null); setState("ready"); })
       .catch((e) => { if (!live) return; setError(e instanceof Error ? e.message : "Couldn't load ClockIt-Na."); setState("error"); });
     return () => { live = false; };
-  }, [feed, days, user, username, remixesOf]);
+  }, [feed, days, user, username, remixesOf, reopen]);
 
   const more = useCallback(() => {
     if (!next || loadingMore.current) return;

@@ -28,9 +28,9 @@ import { listPinnedMoments, type MomentDeps, type MomentView } from "./moments-s
 import { replaysFor } from "./media-replays";
 import { firstViewToday } from "./view-once-server";
 import { captionText, cleanCaptions, type Captions } from "./moments-tidy";
-import { CLOCKIT_CAPTION_WORDS } from "./clockit";
+import { CLOCKIT_CAPTION_WORDS, clockitHref } from "./clockit";
 import {
-  DOWNLOAD_GIVE_UP_MS, NOT_MARKED_YET, VIDEO_DL_NOT_SET_UP, VIDEO_DL_PREPARING, downloadView, shapeOf, videoDownloadName, withFilename,
+  DOWNLOAD_GIVE_UP_MS, NOT_MARKED_YET, VIDEO_DL_NOT_SET_UP, VIDEO_DL_PREPARING, cornerOnlyRemix, downloadView, shapeOf, videoDownloadName, withFilename,
   type VideoDownload, type WatermarkSettings,
 } from "./media-mark";
 import { getWatermarkSettings, markProfile, type MarkProfileDeps } from "./media-mark-server";
@@ -214,7 +214,9 @@ async function pinnedCount(db: Firestore, uid: string, except?: string): Promise
 // if the video is rejected (too long, or never arrives).
 // The video arrives with the creator's mark burned in by Stream (a watermark profile for the video's frame shape, from the width and
 // height the browser read), so Stream never keeps a clean copy.
-export async function startMediaVideo(db: Firestore, owner: Person, tier: AccountTier, input: { durationSec: unknown; size: unknown; name?: unknown; width?: unknown; height?: unknown }, deps: MediaDeps, now = new Date()): Promise<{ uploadId: string; uploadURL: string; maxSeconds: number }> {
+// remixKind: a remix that shows the original (Duet, top and bottom, picture in picture, Stitch) gets the corner-only mark (lib/media-mark.ts
+// cornerOnlyRemix); the post must then be that kind of remix (createMediaPost checks).
+export async function startMediaVideo(db: Firestore, owner: Person, tier: AccountTier, input: { durationSec: unknown; size: unknown; name?: unknown; width?: unknown; height?: unknown; remixKind?: unknown }, deps: MediaDeps, now = new Date()): Promise<{ uploadId: string; uploadURL: string; maxSeconds: number }> {
   if (!owner.username) throw new MediaError(400, "Finish setting up your profile first.");
   if (!deps.stream.configured) throw new MediaError(503, "Media videos aren't switched on yet. Pictures work now.");
   const durationSec = Number(input.durationSec), size = Number(input.size);
@@ -226,11 +228,12 @@ export async function startMediaVideo(db: Firestore, owner: Person, tier: Accoun
   await reserve(db, owner.uid, q, "video", size);
   try {
     const shape = shapeOf(input.width, input.height, "9x16"); // unknown: most Media videos are filmed on a phone
-    const profileUid = await markProfile(db, owner, shape, deps.stream, now);
+    const cornerOnly = cornerOnlyRemix(input.remixKind);
+    const profileUid = await markProfile(db, owner, shape, deps.stream, now, cornerOnly);
     const up = await deps.stream.create(owner.uid, q.maxVideoSeconds, String(input.name ?? "media video").slice(0, 120), profileUid);
     const uploadId = randomBytes(8).toString("hex");
     await db.doc(`mediaUploads/${uploadId}`).set({
-      uid: owner.uid, streamUid: up.uid, durationSec: Math.round(durationSec), size, week: q.week, used: false, marked: true, shape, profileUid,
+      uid: owner.uid, streamUid: up.uid, durationSec: Math.round(durationSec), size, week: q.week, used: false, marked: true, shape, profileUid, ...(cornerOnly ? { cornerOnly: true } : {}),
       createdAt: now.toISOString(), expireAt: new Date(now.getTime() + 2 * 86_400_000), // an upload never posted cleans itself up
     });
     return { uploadId, uploadURL: up.uploadURL, maxSeconds: q.maxVideoSeconds };
@@ -329,6 +332,8 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     const up = (await t.get(upRef)).data();
     if (!up || up.uid !== owner.uid) throw new MediaError(404, "That upload wasn't found.");
     if (up.used === true) throw new MediaError(409, "That video is already posted.");
+    // A corner-only upload (no centre logo) posts only as a remix that shows the original, so the centre logo is never skipped otherwise.
+    if (up.cornerOnly === true && !(remix && cornerOnlyRemix(input.remixKind))) throw new MediaError(400, "That video was made for a remix. Record or upload it again to post it on its own.");
     t.update(upRef, { used: true, postId: ref.id, expireAt: FieldValue.delete() });
     const marked = up.marked === true;
     const caps = said ? videoCaptions(said, Number(up.durationSec)) : null;
@@ -874,5 +879,7 @@ export async function remixSource(db: Firestore, id: unknown): Promise<RemixSour
 async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string) {
   await db.doc(`mediaPosts/${src.id}`).update({ remixCount: FieldValue.increment(1) }).catch(() => {});
   const { notifyBell } = await import("./email");
-  await notifyBell({ uid: src.ownerUid, type: "mention", linkHref: `/u/${by.username}/media?post=${newId}`, message: `@${by.username} remixed your post. See their remix.` }).catch(() => {});
+  // Opens that remix itself, in the Remixes feed of your video (Adams, 21 Dec 2026: "tapping notification that someone made a duet from your
+  // video should open that particular duet and not open profile or original").
+  await notifyBell({ uid: src.ownerUid, type: "mention", linkHref: clockitHref({ remixesOf: src.id, start: newId }), message: `@${by.username} remixed your post. See their remix.` }).catch(() => {});
 }
