@@ -6,6 +6,7 @@ import { useDramaHref } from "./links";
 import { dramaPath } from "./DramaNav";
 import { nairaShort, useBalance } from "./dramaData";
 import SeasonalHat from "@/components/SeasonalHat";
+import { HeaderSnow, SantaSky } from "@/components/ChristmasHeader";
 
 // NotesDrama's own header (no #NotesApp site chrome): the icon on phones, the icon and wordmark on computers, Create and sign-in.
 // Hidden in the player, which is full screen, on Discover, which fills the screen too, and on a creator's profile and the analytics,
@@ -19,8 +20,10 @@ export default function DramaHeader() {
   // The profile (/u/<username>) and analytics have their own top bar, like the player.
   if (p === "/discover" || p.startsWith("/u/") || /^\/(?!studio(\/|$)|library$|me$)[^/]+$/.test(p)) return null;
   return (
+    <>
     <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0505]/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
+      <HeaderSnow />
+      <div className="relative mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <Link href={href("/drama")} className="flex items-center gap-2" aria-label="NotesDrama home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <span className="relative shrink-0"><img src="/drama/icon-64.png" alt="" width={36} height={36} className="h-9 w-9" /><SeasonalHat /></span>
@@ -34,5 +37,7 @@ export default function DramaHeader() {
         {user === null && <Link href={`/login?next=${encodeURIComponent(href("/drama/studio"))}`} className="text-sm text-white/80">Sign in</Link>}
       </div>
     </header>
+    <SantaSky look="drama" />
+    </>
   );
 }

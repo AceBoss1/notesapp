@@ -7,6 +7,7 @@ import { ARCADE_GAMES, type ArcadeGame } from "@/lib/arcade/catalogue";
 import ArcadeAdSpot from "./ArcadeAdSpot";
 import ArcadeBoard from "./ArcadeBoard";
 import SeasonalHat from "@/components/SeasonalHat";
+import { HeaderSnow, SantaSky } from "@/components/ChristmasHeader";
 
 // The frame every Notes Arcade game sits in: the NOTES ARCADE top bar, the side panel (what the game is and how to play),
 // the game's own console on the right, and the footer. Same look as Snake (components/games/SnakeGame.tsx).
@@ -60,7 +61,9 @@ export default function ArcadeShell({ game, children }: { game: ArcadeGame; inde
 
 export function ArcadeTopbar() {
   return (
+    <>
     <div className="arc-topbar">
+      <HeaderSnow wide />
       <a className="arc-brand" href="/arcade" aria-label="Notes Arcade, all games">
         <span style={{ position: "relative", flexShrink: 0 }}><Image className="arc-brand-icon" src="/images/brand/arcade-icon-192.png" alt="" width={32} height={32} /><SeasonalHat /></span>
         <span>NOTES <span className="arc-brand-accent">ARCADE</span></span>
@@ -73,6 +76,8 @@ export function ArcadeTopbar() {
         <div className="arc-live"><i /> ARCADE MODE</div>
       </div>
     </div>
+    <SantaSky look="arcade" />
+    </>
   );
 }
 
@@ -92,7 +97,7 @@ export function ArcadeStyles() {
   return (
     <style jsx global>{`
       .arc-page { --arc-ink:#17251f; --arc-muted:#748078; --arc-paper:#f7f7f2; --arc-green:#bdf36b; --arc-deep:#83b83c; --arc-board:#1b2a23; --arc-rule:#e4e7df; min-height:100vh; padding:0 clamp(20px,5.6vw,88px); background:var(--arc-paper); color:var(--arc-ink); font-family:Inter,Arial,sans-serif; }
-      .arc-topbar { height:82px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--arc-rule); }
+      .arc-topbar { position:relative; height:82px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--arc-rule); }
       .arc-brand { display:flex; align-items:center; gap:10px; color:var(--arc-ink); text-decoration:none; font-size:12px; font-weight:800; letter-spacing:.09em; }
       .arc-brand-icon { display:block; width:32px; height:32px; object-fit:contain; }.arc-brand-accent { color:#9cd849; }
       .arc-topbar-right { display:flex; align-items:center; gap:18px; }.arc-home { color:#637068; font:600 10px ui-monospace,monospace; letter-spacing:.08em; text-decoration:none; }.arc-home:hover { color:var(--arc-ink); }
