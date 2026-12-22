@@ -4013,3 +4013,20 @@ and not open profile or original".
 - Remixes posted before this keep both logos; nothing is re-marked.
 - Tests: `test:media` (the remix kinds, keys and slots), `test:media-server` (a corner-only profile made once and used again, the post
   refused on its own, a sound-only remix keeps the full mark).
+
+## Link cards for ClockIt-Na, NotesCube and NotesDrama (v0.289.1, 22 Dec 2026)
+
+Adams: "sharing any profile link from notesapp anywhere on notesapp atleast should have a preview be it .../clockit/u/emmanuel or drama
+profile, or cube profile same way the contents on each should show a unique link and meta description".
+
+- In-app cards (`lib/chat-cards.ts`, `lib/chat-cards-server.ts`, `components/messages/NotesAppCard.tsx`): five new kinds. ClockIt-Na
+  profiles, ClockIts (`/clockit?v=` and the Media page's `?post=`), NotesCube channels and videos and NotesDrama series and episodes, on
+  the main domains and at cube.<domain> and drama.<domain> short paths. ClockIts, videos and series reuse Share to Moments'
+  `resolveShareCard`, so only what a guest may see gets a card (no followers-only ClockIt, private or 18+ video, or draft series). Channels
+  come from `getChannel` as a guest. A ClockIt card opens ClockIt-Na on the video.
+- Where cards show: chats and comments already had them; now also comments on NotesDrama, NotesCube and pictures, community posts and
+  their comments, and Notes Life chat (which showed only the plain web preview, empty for our own pages).
+- Outside #NotesApp the pages already give their own title, description and picture (ClockIt-Na profiles, `/clockit?v=`, NotesCube
+  channels and videos, NotesDrama series and episodes). `/u/<name>/media?post=` keeps the profile's preview: the page is cached as a
+  static page, and ClockIt-Na's own share links use `/clockit?v=`.
+- Tests: `test:chat` (the addresses), `test:messages` (the cards: guest-only, drafts and followers-only have none).
