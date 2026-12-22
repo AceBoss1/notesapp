@@ -16,6 +16,23 @@ crons = ["7,22,37,52 * * * *", "27 3 * * *", "*/5 * * * *"]
 # The site the jobs run on. Any of our domains works (each serves the same deployment); this is the one docs/DEPLOY.md gives for
 # cron-job.org. CRON_SECRET is a secret, not a var: never put it here.
 SITE_URL = "https://www.notesapp.name.ng"
+# The outage alert's sender (src/alert.ts): an address on a domain set up in Cloudflare Email Service; it needs no mailbox. Who gets the
+# alert is ALERT_EMAIL_TO, a secret and not a var, because this repository is public. Without it the alert is off.
+ALERT_EMAIL_FROM = "alerts@notesapp.name.ng"
+
+# Sends the outage alert (Cloudflare Email Service). To an address verified in the account it is free and outside every quota.
+[[send_email]]
+name = "ALERT_EMAIL"
+
+# Remembers how the last checks went, so one outage is one email (src/alert.ts). Durable Objects come with Workers Scripts: Edit, so the
+# deploy token needs nothing new. Never edit a migration that has been deployed; add a new [[migrations]] block with the next tag.
+[[durable_objects.bindings]]
+name = "OUTAGE_WATCH"
+class_name = "OutageWatch"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OutageWatch"]
 
 [observability]
 enabled = true

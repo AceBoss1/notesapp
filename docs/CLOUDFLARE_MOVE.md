@@ -140,6 +140,7 @@ not the site's traffic.
 | 1 next/image through Cloudflare | Built (`NEXT_PUBLIC_MEDIA_IMAGES`) | Off until stage 1 is live |
 | 2 Scheduled jobs (worker) | Built | No: **Deploy cron** has never been run; `vercel.json` still has the agents and nana-jobs crons |
 | 2 Turnstile | Built | Off until the keys are set |
+| Outage alert (in the cron worker) | Built (v0.296.2) | Off until `ALERT_EMAIL_TO` is set: `workers/cron/README.md`, "The outage alert" |
 | Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
 | Builds on GitHub, not Vercel (Deploy to Vercel) | Built | No: needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets, then `VERCEL_BUILDS_ON_GITHUB=1` in Vercel ("Vercel's build bill") |
 | 3 to 6 | Not started | |

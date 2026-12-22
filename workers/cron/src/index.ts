@@ -1,9 +1,12 @@
 // The cron worker: #NotesApp's scheduled jobs on Cloudflare Cron Triggers (README.md; docs/CLOUDFLARE_MOVE.md stage 2). Each trigger
 // (wrangler.toml [triggers]) calls the site's job addresses that src/jobs.ts lists for it, all at once, each on its own: one failing or
-// timing out never stops the others. It logs each job's status code and time, never the secret.
-import { jobUrl, jobsFor, type CronJob } from "./jobs";
+// timing out never stops the others. It logs each job's status code and time, never the secret. How the status check went also goes to the
+// outage alert (src/alert.ts), which emails the owner when the site stops answering.
+import { DATABASE_DOWN, reportCheck, saysDatabaseDown, type AlertEnv } from "./alert";
+import { JOBS, jobUrl, jobsFor, type CronJob } from "./jobs";
+export { OutageWatch } from "./alert";
 
-export interface Env {
+export interface Env extends AlertEnv {
   /** The site's address, e.g. https://www.notesapp.name.ng (a plain var in wrangler.toml). */
   SITE_URL: string;
   /** The same value as CRON_SECRET in Vercel (a Worker secret: the Deploy cron workflow, or npx wrangler secret put CRON_SECRET). */
@@ -13,7 +16,7 @@ export interface Env {
 type Controller = { cron: string; scheduledTime?: number };
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 type Log = Pick<Console, "log" | "warn" | "error">;
-export type JobResult = { job: string; ok: boolean; status?: number; ms: number; note?: string };
+export type JobResult = { job: string; ok: boolean; status?: number; ms: number; note?: string; databaseDown?: boolean };
 
 export async function runJobs(cron: string, env: Env, deps: { fetch?: typeof fetch; log?: Log; now?: () => number } = {}): Promise<JobResult[]> {
   const doFetch = deps.fetch ?? fetch;
@@ -34,8 +37,9 @@ export async function runJobs(cron: string, env: Env, deps: { fetch?: typeof fet
     if (job.auth) headers.authorization = `Bearer ${secret}`;
     try {
       const res = await doFetch(url, { method: "GET", headers, signal: AbortSignal.timeout(job.timeoutMs) });
-      await res.body?.cancel().catch(() => {});
-      return { job: job.name, ok: res.ok, status: res.status, ms: now() - started };
+      const databaseDown = res.ok && job.name === JOBS.status.name && saysDatabaseDown(await res.json().catch(() => null));
+      if (!res.bodyUsed) await res.body?.cancel().catch(() => {});
+      return { job: job.name, ok: res.ok, status: res.status, ms: now() - started, ...(databaseDown ? { databaseDown, note: DATABASE_DOWN } : {}) };
     } catch (e) {
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       return { job: job.name, ok: false, ms: now() - started, note: timedOut ? `no answer within ${job.timeoutMs / 1000} s` : "couldn't reach the site" };
@@ -53,10 +57,13 @@ export async function runJobs(cron: string, env: Env, deps: { fetch?: typeof fet
 
 export default {
   async scheduled(controller: Controller, env: Env, ctx: Ctx): Promise<void> {
-    const run = runJobs(controller.cron, env).then((results) => {
+    const run = runJobs(controller.cron, env).then(async (results) => {
+      const check = results.find((r) => r.job === JOBS.status.name);
+      const alerted = check ? await reportCheck(env, { ok: check.ok && !check.databaseDown, at: controller.scheduledTime ?? Date.now(), status: check.databaseDown ? undefined : check.status, note: check.note }) : true;
       // Throwing after every job has finished marks this run as failed in Cloudflare's list of past cron events for the worker, so a
       // job that keeps failing is easy to spot.
       const failed = results.filter((r) => !r.ok).map((r) => r.job);
+      if (!alerted) failed.push("outage alert");
       if (failed.length) throw new Error(`[cron] failed: ${failed.join(", ")}`);
     });
     ctx.waitUntil(run);
