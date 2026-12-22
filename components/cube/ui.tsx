@@ -14,6 +14,11 @@ import { LiveAvatar } from "./CubeLive";
 // loading, empty, error and sign-in states, so each page reads the same and none is left blank while the API answers or fails.
 // Colours come from CubeShell's .cube-root tokens (near-black, maroon, gold).
 
+// A small shadow behind the lettering (owner, 21 Dec 2026: "a small shadow behind the NotesCube word beside the top-left logo"); the PNG is
+// transparent, so drop-shadow follows the letters rather than drawing a box. A channel's name and logo top right of a video use the same
+// one (owner, 22 Dec 2026: "with shadow settings exactly as on NotesCube wordmark").
+export const CUBE_WORDMARK_SHADOW = "drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.25))";
+
 // The NotesCube mark and wordmark: the maroon app icon, then "Notes" in white and "Cube" in gold, as on the logo.
 export function CubeWordmark({ size = 28, className = "" }: { size?: number; className?: string }) {
   // The lockup from the brand set (public/images/brand/notescube-wordmark.png, 882×160): the icon and the logo's own lettering,
@@ -22,9 +27,7 @@ export function CubeWordmark({ size = 28, className = "" }: { size?: number; cla
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`}
-      // A small shadow behind the lettering (owner, 21 Dec 2026: "a small shadow behind the NotesCube word beside the top-left logo"); the PNG is
-      // transparent, so drop-shadow follows the letters rather than drawing a box.
-      style={{ width: w, height: size, filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.25))" }} />
+      style={{ width: w, height: size, filter: CUBE_WORDMARK_SHADOW }} />
   );
 }
 

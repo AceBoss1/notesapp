@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.293.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "NotesCube: a channel's name now shows beside its own uploaded logo, top right of its videos, as it already did beside a #NotesApp picture. The name and the logo there have the same small shadow as the NotesCube wordmark top left." },
+    ],
+  },
+  {
     version: "v0.292.1",
     bump: "patch",
     date: "2026-12-22",
