@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.289.0",
+    bump: "minor",
+    date: "2026-12-21",
+    changes: [
+      { kind: "added", text: "Stream a game: going live from ClockIt-Na can now be you playing an Arcade game. Pick the game, who you play and what sits in the corner (your camera, your avatar or nothing). Your voice is the commentary, and viewers chat and send gifts as on any live." },
+      { kind: "added", text: "Chess and Draughts stream as the board itself, so everyone watching sees every move sharply on any phone, with your camera as a small tile. Play Nana, the Arcade's computer player, or a person." },
+      { kind: "added", text: "Let viewers vote: on each of your moves your viewers tap the move they'd play. You see the top votes with a timer and can play the winner, or go your own way." },
+      { kind: "added", text: "Invite a player: ask someone on your stage to play you live. Every move is checked, both your cameras shrink to small tiles so the board gets the room, and everyone else watches." },
+      { kind: "added", text: "Naija Run and Puff-Puff Rush stream as your screen, with you in the corner. Ludo, Whot, Achi, Ace of Spades and Ncho are coming soon." },
+      { kind: "added", text: "A recorded game stream's highlight on ClockIt-Na says what you played and how it went, like \"Streamed chess · won in 32 moves\"." },
+    ],
+  },
+  {
     version: "v0.287.0",
     bump: "minor",
     date: "2026-12-21",
