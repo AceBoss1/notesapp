@@ -65,6 +65,7 @@ export function googleWalletPayload(card: ContactCard, o: GoogleWalletOptions) {
   const text = (value: string) => ({ defaultValue: { language: lang, value } });
   const classId = `${o.issuerId}.${GOOGLE_CLASS_SUFFIX}`;
   const logo = card.avatar ? walletPhotoUrl(o.origin, card.username)
+    : card.brand?.logo.startsWith("/") ? `${o.origin}${card.brand.logo}` // #NotesApp's own mark (staff cards), already a PNG on the site
     : card.brand?.logo ? walletPhotoUrl(o.origin, card.brand.orgUsername) : `${o.origin}/images/brand/notesapp-icon.png`;
   const object = {
     id: `${o.issuerId}.cc_${safe(card.uid)}${o.version ? `_${safe(o.version)}` : ""}`,

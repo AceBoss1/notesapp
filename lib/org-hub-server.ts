@@ -6,6 +6,7 @@ import {
   cleanCompliance, nextDue, dueState, daysUntil,
   type HubRole, type HubProfile, type HubDoc, type Attendance, type HubReview, type HubCompliance,
 } from "./org-hub";
+import { STAFF_ORG } from "./staff-hub";
 
 // Server side of the Team hub for organisations (lib/org-hub.ts has the rules). Every read and write goes through here, from /api/org/hub
 // and the reminders cron; the collections are closed to clients in firestore.rules.
@@ -14,7 +15,7 @@ export const PROFILES = "orgHubProfiles", DOCS = "orgHubDocs", ATTENDANCE = "org
 export type HubPerson = { uid: string; name: string; username: string; role: HubRole };
 type Bell = typeof notifyBell;
 export type HubDeps = { bell?: Bell };
-const link = (orgUid: string, tab: string) => `/organisation/hub?org=${orgUid}&tab=${tab}`;
+const link = (orgUid: string, tab: string) => (orgUid === STAFF_ORG ? `/admin/team/${tab}` : `/organisation/hub?org=${orgUid}&tab=${tab}`);
 
 // The caller's role: owner when the organisation account itself signs in, else their team role.
 export async function hubRole(db: Firestore, orgUid: string, uid: string): Promise<HubRole | null> {
@@ -264,7 +265,7 @@ export async function deleteCompliance(db: Firestore, orgUid: string, actor: str
   await ref.delete();
 }
 
-// Cron: one bell to the owner (and the person looking after it) when an item is 7 days away, and one when it's overdue.
+// Cron, for organisations and #NotesApp's own staff (STAFF_ORG, which has no owner account): one bell to the owner (and the person looking after it) when an item is 7 days away, and one when it's overdue.
 export async function complianceReminders(db: Firestore, now = new Date(), deps: HubDeps = {}) {
   const today = lagosDay(now);
   const horizon = new Date(Date.parse(`${today}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
@@ -278,7 +279,7 @@ export async function complianceReminders(db: Firestore, now = new Date(), deps:
     if (state === "later" || c.remindedFor === key) continue;
     const n = daysUntil(c.dueOn, today);
     const message = state === "overdue" ? `"${c.title}" was due on ${c.dueOn}. Mark it done once it's filed.` : `"${c.title}" is due ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`} (${c.dueOn}).`;
-    const to = [...new Set([c.orgUid, c.ownerUid].filter(Boolean))];
+    const to = [...new Set([c.orgUid === STAFF_ORG ? "" : c.orgUid, c.ownerUid].filter(Boolean))];
     await Promise.all(to.map((uid) => bell({ uid, type: "team", linkHref: link(c.orgUid, "compliance"), message })));
     await doc.ref.update({ remindedFor: key });
     sent++;

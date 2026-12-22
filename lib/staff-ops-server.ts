@@ -8,6 +8,7 @@ import {
   FILE_MAX_BYTES, MAX_FILES, StaffOpsError, canEditDocs, canOpenAttachments, canSeeDoc, canSeeMessage, checkFile, cleanDoc, cleanMessage, extOf, FILE_TYPES,
   type DocInput, type HubInput, type HubMessage, type StaffDoc, type StaffFile,
 } from "./staff-ops";
+import { pickLibrary, type LibraryPlace } from "./staff-hub";
 import { SITE_URL } from "@/lib/host";
 
 // Server side of the staff library (staffDocs) and the message hub (hubMessages). Both are server-only collections; only signed-in staff reach
@@ -41,6 +42,17 @@ export async function listDocs(db: Firestore, me: Me, includeArchived = false): 
     .map(({ body, ...d }) => ({ ...d, hasBody: typeof body === "string" && body.length > 0, acked: !!d.ackedBy[me.uid], ackCount: Object.keys(d.ackedBy).length, ackedBy: {}, openCount: Object.keys(d.openedBy ?? {}).length, openedBy: {} }));
   const names = await nameMap(db);
   return { docs, canEdit: canEditDocs(me.access), people: Object.entries(names).map(([uid, name]) => ({ uid, name })), names };
+}
+
+// The files that belong on one staff page (lib/staff-hub.ts LIBRARY_PLACES), from what this person may open.
+export type PageDoc = { id: string; title: string; category: string; version: number; scope: string; depts: string[]; toConfirm: boolean; hasBody: boolean; files: number };
+export async function docsForPage(db: Firestore, me: Me, place: LibraryPlace): Promise<PageDoc[]> {
+  need(!!me.access, "The staff library is for staff.");
+  const docs = (await db.collection(DOCS).get()).docs.map((d) => toDoc(d.id, d.data())).filter((d) => canSeeDoc(d, me)).map((d) => ({ ...d, acked: !!d.ackedBy[me.uid] }));
+  return pickLibrary(docs, place, me.access?.depts ?? []).map((d) => ({
+    id: d.id, title: d.title, category: d.category, version: d.version, scope: d.scope, depts: d.depts?.length ? d.depts : d.dept ? [d.dept] : [],
+    toConfirm: d.requiresAck && !d.acked, hasBody: !!d.body, files: d.files.length,
+  }));
 }
 
 // One text document to read in the library (the handbook, an SOP, a brief). Reading it counts as opening it (the 👁 list).
