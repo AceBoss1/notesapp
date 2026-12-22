@@ -54,7 +54,7 @@ export default function ProfitLoss({ api, monthOk, shop, start }: { api: Api; mo
           <div className="space-y-4">
             <section className="card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson">Net profit</p><p className={`mt-1 font-ui text-4xl font-extrabold ${p.netKobo < 0 ? "text-red-700" : "text-ink"}`}>{naira(p.netKobo)}</p></div>
+                <div><p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson">Net profit</p><p className={`mt-1 font-ui font-extrabold ${naira(p.netKobo).length > 13 ? "text-2xl sm:text-4xl" : "text-4xl"} ${p.netKobo < 0 ? "text-red-700" : "text-ink"}`}>{naira(p.netKobo)}</p></div>
                 {v.change !== null && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${v.change >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{v.change >= 0 ? "▲" : "▼"} {Math.abs(v.change)}% on {prevLabel}</span>}
               </div>
               {v.bars.length > 0 && (

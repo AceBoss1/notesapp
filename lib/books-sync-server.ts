@@ -1,6 +1,6 @@
 import { notifyBell } from "./email";
 import { BooksError, catalog, recordExpense, recordPayment, recordPurchase, recordSale, type Ctx } from "./books-server";
-import { can, cleanName, lagosDay, type Party } from "./books";
+import { can, cleanName, lagosDay, largeRefusal, type Party } from "./books";
 import { OUTBOX_ACTIONS, SYNC_BATCH, isClientId, recordedAt, type OutboxAction, type SyncResult } from "./books-outbox";
 
 // Offline entries arriving (docs/BUSINESS-BOOKS.md, step 8; the phone's side is lib/books-outbox.ts). POST /api/books { action: "sync",
@@ -34,6 +34,8 @@ export async function syncOutbox(c: Ctx, raw: unknown): Promise<SyncResult[]> {
     const at = { ...c, now: when, today: lagosDay(when) };
     const body: Record<string, unknown> = { ...((x.body ?? {}) as Record<string, unknown>), clientId };
     const notes: string[] = [];
+    const large = largeRefusal(action, body);
+    if (large) { out.push({ clientId, status: "failed", notes, error: large }); continue; }
     try {
       // The customer: one chosen offline may have been removed since, and one typed in may already be there.
       if ((action === "sale" || action === "payment") && typeof body.partyId === "string" && body.partyId) {

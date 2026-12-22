@@ -5,8 +5,10 @@ import Link from "@/components/IntentLink";
 import DuesPanel from "@/components/DuesPanel";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_STAFF_KOBO, moneySize } from "@/lib/large-amount";
 import {
-  BACKDATE_DAYS, CATEGORIES, CSV_HEADER, KIND_LABEL, MAX_RECEIPTS, RECEIPT_EXTENSIONS, RECEIPT_MAX_BYTES, categoryLabel, cleanEntry, csvCell, csvToInputs, isBackdated, naira,
+  BACKDATE_DAYS, CATEGORIES, CSV_HEADER, KIND_LABEL, MAX_RECEIPTS, RECEIPT_EXTENSIONS, RECEIPT_MAX_BYTES, categoryLabel, cleanEntry, csvCell, csvToInputs, isBackdated, naira, toKobo,
   type CategoryRow, type EntryKind, type FinanceEntry, type FinanceInput, type Month,
 } from "@/lib/finance";
 
@@ -32,7 +34,7 @@ function Card({ label, value, note, tone }: { label: string; value: string; note
   return (
     <div className="card p-4">
       <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">{label}</p>
-      <p className={`mt-1 font-display text-2xl ${tone === "bad" ? "text-crimson" : tone === "good" ? "text-emerald-800" : "text-ink"}`}>{value}</p>
+      <p className={`mt-1 whitespace-nowrap font-display ${moneySize(value)} ${tone === "bad" ? "text-crimson" : tone === "good" ? "text-emerald-800" : "text-ink"}`}>{value}</p>
       {note && <p className="mt-1 text-xs text-slate">{note}</p>}
     </div>
   );
@@ -132,9 +134,12 @@ export default function MoneyLedgerPage() {
     }
     return failed;
   }
+  // A large amount is asked about once, then saved with that answer (lib/large-amount.ts).
   const save = () => run(async () => {
-    if (editing) { await call({ action: "edit", id: editing, entry: form }); setEditing(null); setForm(blank(today)); return "Entry updated."; }
-    const j = await call({ action: "create", entry: form });
+    const label = `${KIND_LABEL[form.kind as EntryKind]}${form.party ? ` · ${form.party}` : ""}${form.occurredOn ? ` · ${dayLabel(String(form.occurredOn))}` : ""}`;
+    const entry = { ...form, confirmLarge: await askLargeAmount([{ label, kobo: toKobo(form.amount) ?? 0 }], LARGE_STAFF_KOBO) };
+    if (editing) { await call({ action: "edit", id: editing, entry }); setEditing(null); setForm(blank(today)); return "Entry updated."; }
+    const j = await call({ action: "create", entry });
     const failed = files.length ? await uploadReceipts(j.entry.id, files) : [];
     setForm(blank(today)); setFiles([]); if (fileRef.current) fileRef.current.value = "";
     return failed.length ? `Saved, but these files didn't upload: ${failed.join(", ")}. Add them again from the entry.` : "Saved.";
@@ -156,10 +161,13 @@ export default function MoneyLedgerPage() {
     if (!csv.trim() || !today) return null;
     const rows = csvToInputs(csv);
     const ok: FinanceInput[] = [], bad: string[] = [];
-    rows.forEach((r, i) => { try { cleanEntry(r, today); ok.push(r); } catch (e) { bad.push(`Row ${i + 1}: ${e instanceof Error ? e.message : "not valid"}`); } });
+    rows.forEach((r, i) => { try { cleanEntry({ ...r, confirmLarge: [toKobo(r.amount) ?? 0] }, today); ok.push(r); } catch (e) { bad.push(`Row ${i + 1}: ${e instanceof Error ? e.message : "not valid"}`); } });
     return { total: rows.length, ok, bad };
   }, [csv, today]);
-  const importNow = () => run(async () => { const r = await call({ action: "import", rows: parsed!.ok }); setCsv(""); return `${r.added} added${r.skipped ? `, ${r.skipped} already there` : ""}.`; });
+  const importNow = () => run(async () => {
+    const confirmLarge = await askLargeAmount(parsed!.ok.map((r) => ({ label: `${r.party} · ${dayLabel(String(r.occurredOn))}`, kobo: toKobo(r.amount) ?? 0 })), LARGE_STAFF_KOBO);
+    const r = await call({ action: "import", rows: parsed!.ok.map((x) => ({ ...x, confirmLarge })) }); setCsv(""); return `${r.added} added${r.skipped ? `, ${r.skipped} already there` : ""}.`;
+  });
   const template = () => {
     const sample = [CSV_HEADER, "expense,2026-01-10,12500.50,Hosting and software,Vercel,January plan,", "income,2026-01-12,500000,Grant or funding,Seed Co,First tranche,", "payroll,2026-01-31,250000,Salary,Ada Obi,January,2026-01"].join("\n");
     download("ledger-import-template.csv", sample);
@@ -202,7 +210,7 @@ export default function MoneyLedgerPage() {
           </div>
 
           <div className="mt-8 grid gap-8 lg:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-xl text-ink">Month by month</h2>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[420px] border-collapse text-sm">
@@ -221,7 +229,7 @@ export default function MoneyLedgerPage() {
                 </table>
               </div>
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display text-xl text-ink">By category</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {shown.rows.map((r) => {

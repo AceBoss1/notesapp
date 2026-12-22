@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       case "setup": return NextResponse.json(await savePaySetup(db, org, u, member(), b));
       case "setupDelete": await deletePaySetup(db, org, u, member()); return NextResponse.json({ ok: true });
       case "start": return NextResponse.json({ run: await startRun(db, org, u, period(b.period), b.payOn) });
-      case "deduction": return NextResponse.json({ line: await setDeduction(db, org, u, period(b.period), member(), b.amount, b.note) });
+      case "deduction": return NextResponse.json({ line: await setDeduction(db, org, u, period(b.period), member(), b.amount, b.note, undefined, b.confirmLarge) });
       case "delete": await deleteRun(db, org, u, period(b.period)); return NextResponse.json({ ok: true });
       case "approve": return NextResponse.json({ run: await approveRun(db, org, u, period(b.period)) });
       case "paid": return NextResponse.json({ line: await markLinePaid(db, org, u, period(b.period), member()) });

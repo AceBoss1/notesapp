@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_ORG_KOBO } from "@/lib/large-amount";
 import { PAYROLL_RULES, REMIT_LABEL, monthName, naira, payslip, type PayLine, type PayRun, type PaySetup, type Payslip } from "@/lib/org-payroll";
 
 // Payroll on the Team hub (lib/org-payroll.ts): pay setup per person, a monthly run with PAYE, pension and NHF worked out, payslips,
@@ -15,6 +17,9 @@ type Data = {
 };
 const field = "mt-1 w-full border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
 const naira0 = (k: number) => (k ? String(k / 100) : "");
+const typed = (v: string) => Math.round(Number(v.replace(/[₦,\s]/g, "") || 0) * 100);
+// The large amounts among these that the manager agrees to, or null when they go back to change one (lib/large-amount.ts).
+const agree = (list: [string, string][]) => askLargeAmount(list.map(([label, v]) => ({ label, kobo: typed(v) })), LARGE_ORG_KOBO).catch(() => null);
 const pct = (r: number) => `${+(r * 100).toFixed(1)}%`;
 const R = PAYROLL_RULES;
 const thisMonth = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 7);
@@ -107,7 +112,7 @@ function Manage({ data, busy, act }: { data: Data; busy: boolean; act: Act }) {
   const setupOf = (uid: string) => data.setups.find((s) => s.memberUid === uid);
   const preview = (() => {
     try {
-      const k = (v: string) => Math.round(Number(v.replace(/[₦,\s]/g, "") || 0) * 100);
+      const k = typed;
       return payslip({ basicKobo: k(f.basic), housingKobo: k(f.housing), transportKobo: k(f.transport), otherKobo: k(f.other), pension: f.pension, nhf: f.nhf, annualRentKobo: k(f.annualRent) });
     } catch { return null; }
   })();
@@ -130,7 +135,11 @@ function Manage({ data, busy, act }: { data: Data; busy: boolean; act: Act }) {
                   }}>{s ? "Edit" : "Set up pay"}</button>
                 </div>
                 {edit === p.uid && (
-                  <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: "setup", memberUid: p.uid, ...f }, `Pay saved for ${p.name}.`)) setEdit(null); }}>
+                  <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={async (e) => {
+                    e.preventDefault();
+                    const confirmLarge = await agree([[`${p.name} · basic, a month`, f.basic], [`${p.name} · housing, a month`, f.housing], [`${p.name} · transport, a month`, f.transport], [`${p.name} · other allowances, a month`, f.other], [`${p.name} · rent, a year`, f.annualRent]]);
+                    if (confirmLarge && await act({ action: "setup", memberUid: p.uid, ...f, confirmLarge }, `Pay saved for ${p.name}.`)) setEdit(null);
+                  }}>
                     <label className="text-xs text-slate">Basic (₦ a month)<input className={field} inputMode="decimal" value={f.basic} onChange={(e) => setF({ ...f, basic: e.target.value })} required /></label>
                     <label className="text-xs text-slate">Housing (₦ a month)<input className={field} inputMode="decimal" value={f.housing} onChange={(e) => setF({ ...f, housing: e.target.value })} /></label>
                     <label className="text-xs text-slate">Transport (₦ a month)<input className={field} inputMode="decimal" value={f.transport} onChange={(e) => setF({ ...f, transport: e.target.value })} /></label>
@@ -201,7 +210,7 @@ function Run({ r, busy, act }: { r: PayRun & { totals: Totals }; busy: boolean; 
                 </div>
                 <p className="text-xs text-slate">Gross {naira(l.grossKobo)} · PAYE {naira(l.payeKobo)} · pension {naira(l.pensionEmployeeKobo)} + {naira(l.pensionEmployerKobo)} from you{l.nhfKobo ? ` · NHF ${naira(l.nhfKobo)}` : ""}{l.deductionKobo ? ` · ${l.deductionNote} ${naira(l.deductionKobo)}` : ""}</p>
                 {ded?.uid === l.memberUid && (
-                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: "deduction", period: r.period, memberUid: l.memberUid, amount: ded.amount, note: ded.note }, "Deduction saved.")) setDed(null); }}>
+                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => { e.preventDefault(); const confirmLarge = await agree([[`${l.name} · deduction`, ded.amount]]); if (confirmLarge && await act({ action: "deduction", period: r.period, memberUid: l.memberUid, amount: ded.amount, note: ded.note, confirmLarge }, "Deduction saved.")) setDed(null); }}>
                     <label className="text-xs text-slate">Amount (₦)<input className={field} inputMode="decimal" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} /></label>
                     <label className="text-xs text-slate">What for<input className={field} value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder="Salary advance" /></label>
                     <button disabled={busy} className="btn-primary !px-3 !py-2 text-xs">Save</button>

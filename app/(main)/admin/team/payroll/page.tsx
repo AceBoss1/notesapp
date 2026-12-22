@@ -5,7 +5,9 @@ import Link from "@/components/IntentLink";
 import { StaffHubHead } from "@/components/admin/StaffHub";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { useAdminCall } from "@/lib/useAdminCall";
-import { naira } from "@/lib/finance";
+import { naira, toKobo } from "@/lib/finance";
+import { askLargeAmount } from "@/components/AskLargeAmount";
+import { LARGE_HOURLY_KOBO, LARGE_STAFF_KOBO } from "@/lib/large-amount";
 import { payLine, type PayLine, type PayRun, type PayStaff } from "@/lib/payroll";
 import { REMIT_LABEL } from "@/lib/org-payroll";
 
@@ -134,7 +136,11 @@ export default function PayrollPage() {
             {form && (
               <form className="mt-4 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-2" onSubmit={async (e) => {
                 e.preventDefault();
-                const { id, ...staff } = form;
+                const { id, ...rest } = form;
+                const hourly = form.basis === "hourly";
+                const confirmLarge = await askLargeAmount([{ label: `${form.name} · ${hourly ? "an hour" : "a month"}`, kobo: toKobo(hourly ? form.hourly : form.monthly) ?? 0 }], hourly ? LARGE_HOURLY_KOBO : LARGE_STAFF_KOBO).catch(() => null);
+                if (!confirmLarge) return;
+                const staff = { ...rest, confirmLarge };
                 const ok = await run(id ? { action: "updateStaff", id, staff } : { action: "addStaff", staff }, id ? "Saved." : "Added.");
                 if (ok) setForm(null);
               }}>

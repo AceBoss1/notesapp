@@ -1,3 +1,4 @@
+import { LARGE_ORG_KOBO, largeProblem } from "./large-amount";
 import { HubError, isDay, nextDue } from "./org-hub";
 
 // Payroll and remittances for organisations, on the Team hub (lib/org-hub.ts). Pure rules only; lib/org-payroll-server.ts stores them.
@@ -77,29 +78,29 @@ export const REMIT_LABEL: Record<RemitKind, string> = {
   nhf: "NHF to the Federal Mortgage Bank",
 };
 
-const MAX_MONTHLY_KOBO = 1_000_000_000_00; // ₦1bn a month: anything bigger is a typing slip
-
-export function toKobo(v: unknown, what: string): number {
+// confirmed: the large amounts the person agreed to on "Is this amount right?" (lib/large-amount.ts).
+export function toKobo(v: unknown, what: string, confirmed?: unknown): number {
   const raw = String(v ?? "").trim().replace(/[₦,\s]/g, "");
   if (raw === "") return 0;
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) throw new HubError(`Enter ${what} in naira, for example 150000.`);
   const k = Math.round(Number(raw) * 100);
-  if (k > MAX_MONTHLY_KOBO) throw new HubError(`${what[0].toUpperCase()}${what.slice(1)} looks too large. Check for an extra zero.`);
+  const large = largeProblem(k, LARGE_ORG_KOBO, confirmed);
+  if (large) throw new HubError(large);
   return k;
 }
 
-export type SetupInput = { basic?: unknown; housing?: unknown; transport?: unknown; other?: unknown; pension?: unknown; nhf?: unknown; annualRent?: unknown };
+export type SetupInput = { basic?: unknown; housing?: unknown; transport?: unknown; other?: unknown; pension?: unknown; nhf?: unknown; annualRent?: unknown; confirmLarge?: unknown };
 export function cleanSetup(input: SetupInput): Omit<PaySetup, "orgUid" | "memberUid" | "updatedAt"> {
-  const basicKobo = toKobo(input.basic, "the basic pay");
+  const basicKobo = toKobo(input.basic, "the basic pay", input.confirmLarge);
   if (!basicKobo) throw new HubError("Enter their monthly basic pay.");
   const out = {
     basicKobo,
-    housingKobo: toKobo(input.housing, "the housing allowance"),
-    transportKobo: toKobo(input.transport, "the transport allowance"),
-    otherKobo: toKobo(input.other, "the other allowances"),
+    housingKobo: toKobo(input.housing, "the housing allowance", input.confirmLarge),
+    transportKobo: toKobo(input.transport, "the transport allowance", input.confirmLarge),
+    otherKobo: toKobo(input.other, "the other allowances", input.confirmLarge),
     pension: input.pension !== false,
     nhf: input.nhf === true,
-    annualRentKobo: toKobo(input.annualRent, "the yearly rent"),
+    annualRentKobo: toKobo(input.annualRent, "the yearly rent", input.confirmLarge),
   };
   return out;
 }
@@ -133,9 +134,9 @@ export function payslip(s: Pick<PaySetup, "basicKobo" | "housingKobo" | "transpo
 }
 
 // A one-off deduction after tax on a draft line, up to what's left after statutory deductions.
-export function withDeduction(line: PayLine, setup: Parameters<typeof payslip>[0], amount: unknown, note: unknown): PayLine {
+export function withDeduction(line: PayLine, setup: Parameters<typeof payslip>[0], amount: unknown, note: unknown, confirmLarge?: unknown): PayLine {
   if (line.status === "paid") throw new HubError("That line is already paid.", 409);
-  const deductionKobo = toKobo(amount, "the deduction");
+  const deductionKobo = toKobo(amount, "the deduction", confirmLarge);
   const deductionNote = String(note ?? "").trim().slice(0, 120);
   if (deductionKobo && !deductionNote) throw new HubError("Say what the deduction is for, for example: salary advance.");
   const next = payslip(setup, deductionKobo, deductionKobo ? deductionNote : "");
