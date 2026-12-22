@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.296.1",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "For our team: the live site can now be built on GitHub and sent to Vercel ready-made, so Vercel no longer bills build minutes (builds were most of the Vercel bill). Off until the Vercel keys are added to GitHub; nothing changes for members." },
+    ],
+  },
+  {
     version: "v0.296.0",
     bump: "minor",
     date: "2026-12-22",

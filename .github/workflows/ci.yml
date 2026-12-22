@@ -134,6 +134,9 @@ jobs:
       # Cloudflare stage 2: the cron worker's schedule (workers/cron) and the Turnstile check on the server (lib/turnstile-server.ts)
       - run: npm run test:cron-worker
       - run: npm run test:turnstile
+      # Vercel builds: the ignore step (previews, VERCEL_BUILDS_ON_GITHUB, docs-only commits) and the "does this change the site" test
+      # shared with Deploy to Vercel (scripts/vercel-ignore-build.sh, scripts/site-unchanged.sh, .github/workflows/deploy-vercel.yml)
+      - run: npm run test:vercel-builds
       # Email: Resend for the first RESEND_DAILY_LIMIT single emails a day (the rest held, priority ones to Cloudflare), Cloudflare for
       # bulk within CLOUDFLARE_EMAIL_MONTHLY_LIMIT (lib/email-route.ts)
       - run: npm run test:email-route
