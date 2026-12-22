@@ -16,6 +16,11 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-22",
     changes: [
       { kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+    version: "v0.297.0",
+    bump: "minor",
+    date: "2026-12-22",
+    changes: [
+      { kind: "added", text: "For our team: the #NotesApp staff section of your menu now opens the Team hub, Staff library, Message hub, Time, and Nana-HR & hiring, not only the Admin dashboard. The #NotesApp inbox, Reports, Payroll and Team access show to the people who work in them. Tap Add beside any of them to keep it in your shortcuts." },
     ],
   },
   {

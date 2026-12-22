@@ -9,15 +9,18 @@
 //   5. Sign out
 // #NotesApp staff (admin claim, lib/admin-access.ts) also get "#NotesApp staff" first among the sections, with the Admin dashboard, so they
 // can open it or pin it to their shortcuts (owner, 11 Dec 2026: "make it possible for logged in staff to be able to add admin dashboard to
-// shortcuts in the menu"). The browser only hides it from everyone else; /admin and its API check the claims themselves.
+// shortcuts in the menu"), then the staff pages they use most (owner, 22 Dec 2026: "add important shortcuts in the attached area"): only
+// those their role and departments open. The browser only hides them from everyone else; /admin and its API check the claims themselves.
 // Icons are keys into components/shell/menuIcons.tsx: one line-icon set, no emoji.
+
+import { ADMIN_SECTIONS, canOpen, type Access } from "./admin-access";
 
 export type IconKey =
   | "journal" | "messages" | "calendar" | "store" | "wallet" | "saved" | "bookings" | "orders" | "live" | "tickets" | "giving" | "shipments"
   | "invites" | "cycle" | "interests" | "family" | "profile" | "account" | "payouts" | "org" | "plans" | "badge" | "boost" | "stats"
   | "ads" | "nana" | "help" | "contact" | "terms" | "privacy" | "arcade" | "life" | "academy" | "ventures" | "market" | "explore"
   | "trending" | "exam" | "community" | "link" | "jobs" | "studio" | "sounds" | "media" | "books" | "inventory" | "hotel" | "site"
-  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin" | "drama" | "clockit" | "people";
+  | "discount" | "coupon" | "referral" | "jobsearch" | "events" | "affiliate" | "tasks" | "admin" | "drama" | "clockit" | "people" | "time";
 
 export type MenuItem = { href: string; label: string; icon: IconKey; badge?: number; note?: string };
 export type MenuSection = { key: "staff" | "settings" | "business" | "upgrades" | "help" | "apps"; label: string; icon: "admin" | "settings" | "business" | "upgrades" | "help" | "apps"; items: MenuItem[] };
@@ -32,7 +35,7 @@ export type MenuCtx = {
   messages: boolean;
   unreadDms: number;
   media?: boolean; // Media on profiles is on (lib/media-rules.ts MEDIA_LIVE)
-  staff?: boolean; // a #NotesApp staff member (the admin claim); shows the Admin dashboard
+  staff?: Access | null; // a #NotesApp staff member's role and departments (the admin claims); shows the staff pages they can open
 };
 export type AccountMenu = { tiles: MenuItem[]; more: MenuItem[]; sections: MenuSection[] };
 
@@ -69,7 +72,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
     tiles: places.slice(0, TILE_COUNT),
     more: places.slice(TILE_COUNT),
     sections: [
-      ...(c.staff ? [staff()] : []),
+      ...(c.staff ? [staff(c.staff)] : []),
       {
         key: "settings", label: "Settings and privacy", icon: "settings", items: [
           { href: "/profile/edit", label: "Edit profile", icon: "profile" },
@@ -115,12 +118,27 @@ export function accountMenu(c: MenuCtx): AccountMenu {
   };
 }
 
-// #NotesApp staff only: the Admin dashboard, which any staff member may open (lib/admin-access.ts, "/admin" need "all").
+// #NotesApp staff only: the Admin dashboard, then the staff pages used most, in this order. Everyone on staff has the first six; the rest
+// show to the departments that work in them. Who can open each is ADMIN_SECTIONS' own answer (lib/admin-access.ts), so the menu and /admin
+// can't disagree.
 export const ADMIN_DASHBOARD = "/admin";
-const staff = (): MenuSection => ({
-  key: "staff", label: "#NotesApp staff", icon: "admin", items: [
-    { href: ADMIN_DASHBOARD, label: "Admin dashboard", icon: "admin" },
-  ],
+export const STAFF_PAGES: { href: string; icon: IconKey; label?: string }[] = [
+  { href: ADMIN_DASHBOARD, icon: "admin", label: "Admin dashboard" },
+  { href: "/admin/team", icon: "tasks" },
+  { href: "/admin/team/library", icon: "books" },
+  { href: "/admin/team/messages", icon: "messages" },
+  { href: "/admin/team/time", icon: "time" },
+  { href: "/admin/team/hr", icon: "jobs" },
+  { href: "/admin/official-inbox", icon: "account" },
+  { href: "/admin/reports", icon: "privacy" },
+  { href: "/admin/team/payroll", icon: "payouts" },
+  { href: "/admin/access", icon: "people" },
+];
+const staff = (a: Access): MenuSection => ({
+  key: "staff", label: "#NotesApp staff", icon: "admin", items: STAFF_PAGES.flatMap((p) => {
+    const s = ADMIN_SECTIONS.find((x) => x.href === p.href);
+    return s && canOpen(a, s.need) ? [{ href: p.href, label: p.label ?? s.label, icon: p.icon }] : [];
+  }),
 });
 
 const help = (): MenuSection => ({
@@ -169,7 +187,7 @@ export function pushRecent(list: string[], href: string): string[] {
 export const pin = (pinned: string[], href: string): string[] => (pinned.includes(href) ? pinned : [...pinned, href].slice(-PINNED_MAX));
 export const unpin = (pinned: string[], href: string): string[] => pinned.filter((h) => h !== href);
 export const forget = (recent: string[], href: string): string[] => recent.filter((h) => h !== href);
-// Every place in the menu once, for the "Add a shortcut" list: staff see the Admin dashboard first, then the tiles, See more and the sections.
+// Every place in the menu once, for the "Add a shortcut" list: staff see their staff pages first, then the tiles, See more and the sections.
 export function allPlaces(menu: AccountMenu): MenuItem[] {
   const seen = new Set<string>();
   const staffItems = menu.sections.filter((s) => s.key === "staff").flatMap((s) => s.items);
