@@ -2,7 +2,7 @@
 // Run: npm run test:cards → "ALL OK".
 import assert from "node:assert/strict";
 import QRCode from "qrcode";
-import { A4_MM, CARD_MM, MM, PHOTO_MM, QR_MM, backSlots, cardPdf, coverBox, cropMarks, fitSize, jpegSize, pdfString, sheetSlots, textWidth, winAnsi, wrap } from "../../lib/card-pdf";
+import { A4_MM, CARD_MM, MM, LOGO_MM, PHOTO_MM, QR_MM, backSlots, cardPdf, containBox, coverBox, cropMarks, fitSize, jpegSize, pdfString, sheetSlots, textWidth, winAnsi, wrap } from "../../lib/card-pdf";
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
 
@@ -96,5 +96,18 @@ assert.equal((sheet.match(/\(Ada Obi\) Tj/g) ?? []).length, 10);
 assert.equal((sheet.match(/\(naapp.tech\/cc\/ada\) Tj/g) ?? []).length, 10);
 // No role: the username instead.
 assert.ok(check(cardPdf({ ...face, title: "", org: "" }, qm, "x", null, "card"), 2, CARD_MM.w * MM, CARD_MM.h * MM).includes("(@ada) Tj"));
+
+// ── A staff card: its own colours, tagline (or "Staff card"), organisation and logo; everyone else's card is unchanged ──
+const brand = { label: "Notes that earn", org: "NotesApp Technologies Ltd", deep: "#001122", mid: "#003355", bright: "#0066AA", trim: "#E2B659", light: "#F4D88C" };
+const staffCard = check(cardPdf({ ...face, brand }, qm, "naapp.tech/cc/ada", { jpeg, width: 76, height: 92 }, "card", { jpeg, width: 76, height: 92 }), 2, CARD_MM.w * MM, CARD_MM.h * MM);
+assert.ok(staffCard.includes("(NOTES THAT EARN) Tj") && !staffCard.includes("(CONTACT CARD) Tj"));
+assert.ok(staffCard.includes("/Im1 6 0 R") && staffCard.includes("/Im2 7 0 R") && staffCard.includes("/Im2 Do"));
+assert.ok(staffCard.includes("0 0.067 0.133 rg"), "the accent's own dark corner"); assert.ok(!one.includes("0 0.067 0.133 rg"));
+assert.ok(staffCard.includes("(NotesApp Technologies) Tj") && staffCard.includes("(Ltd) Tj"), "the organisation's name on the back, on lines that fit");
+assert.ok(one.includes("(CONTACT CARD) Tj") && one.includes("(#NotesApp) Tj") && !one.includes("/Im2"));
+assert.ok(check(cardPdf({ ...face, brand }, qm, "x", null, "sheet"), 2, A4_MM.w * MM, A4_MM.h * MM).split("(NOTES THAT EARN) Tj").length === 11);
+assert.ok(!Buffer.from(cardPdf(face, qm, "x", null, "card", { jpeg, width: 76, height: 92 })).toString("latin1").includes("/Im2 Do"), "no logo without a brand");
+assert.ok(LOGO_MM.x + LOGO_MM.size < CARD_MM.w && LOGO_MM.y + LOGO_MM.size < CARD_MM.h - 1.2);
+const lb = containBox(200, 100, 7); close(lb.w, 7); close(lb.h, 3.5); close(lb.y, 1.75);
 
 console.log("ALL OK");
