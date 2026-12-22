@@ -49,7 +49,9 @@ assert.equal(low.netKobo, N(70_000));
 // Input checks
 throws(() => cleanSetup({ basic: "" }), /basic pay/);
 throws(() => cleanSetup({ basic: "abc" }), /in naira/);
-throws(() => cleanSetup({ basic: "2000000000" }), /too large/);
+throws(() => cleanSetup({ basic: "2000000000" }), /₦2,000,000,000 is a large amount/);
+assert.equal(cleanSetup({ basic: "2000000000", confirmLarge: [2_000_000_000_00] }).basicKobo, 2_000_000_000_00, "agreed to, it saves");
+throws(() => cleanSetup({ basic: "2000000000", housing: "3000000000", confirmLarge: [2_000_000_000_00] }), /₦3,000,000,000/); // each large figure needs its own yes
 assert.equal(cleanSetup({ basic: 1000, pension: false, nhf: true }).pension, false);
 assert.equal(toKobo("1,500.50", "x"), 150_050);
 

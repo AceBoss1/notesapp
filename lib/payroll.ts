@@ -1,4 +1,5 @@
-import { FinanceError, MAX_AMOUNT_KOBO, isMonth, toKobo } from "./finance";
+import { FinanceError, isMonth, toKobo } from "./finance";
+import { LARGE_HOURLY_KOBO, LARGE_STAFF_KOBO, largeProblem } from "./large-amount";
 import { PAYROLL_RULES, annualTax, payslip, remittancesFor, rentRelief, type Remittance } from "./org-payroll";
 
 // Payroll under Accounts: who is paid, how much, on which day, and a monthly run that is marked paid one person at a time. Marking a line
@@ -33,7 +34,7 @@ export type PayLine = { staffId: string; name: string; role: string; minutes?: n
 export type PaySlip = { payeKobo: number; pensionEmployeeKobo: number; pensionEmployerKobo: number; nhfKobo: number };
 export type PayRun = { remittances?: Remittance[]; id: string; period: string; lines: PayLine[]; createdAt: string; createdByEmail: string };
 
-export type StaffInput = { name?: unknown; role?: unknown; uid?: unknown; basis?: unknown; monthly?: unknown; hourly?: unknown; payDay?: unknown; bankName?: unknown; accountName?: unknown; accountNumber?: unknown; startedOn?: unknown; note?: unknown; tax?: unknown };
+export type StaffInput = { confirmLarge?: unknown; name?: unknown; role?: unknown; uid?: unknown; basis?: unknown; monthly?: unknown; hourly?: unknown; payDay?: unknown; bankName?: unknown; accountName?: unknown; accountNumber?: unknown; startedOn?: unknown; note?: unknown; tax?: unknown };
 
 export function cleanStaff(input: StaffInput, partial = false): Partial<Omit<PayStaff, "id" | "hasAccount" | "active" | "createdAt" | "accountLast4">> & { accountNumber?: string } {
   const out: ReturnType<typeof cleanStaff> = {};
@@ -47,13 +48,15 @@ export function cleanStaff(input: StaffInput, partial = false): Partial<Omit<Pay
   if ((!partial && out.basis === "monthly") || (partial && has("monthly") && String(input.monthly ?? "").trim())) {
     const k = toKobo(input.monthly);
     if (!k) throw new FinanceError("Enter the monthly pay in naira, for example 50000.");
-    if (k > MAX_AMOUNT_KOBO) throw new FinanceError("That amount looks too large. Check for an extra zero.");
+    const large = largeProblem(k, LARGE_STAFF_KOBO, input.confirmLarge);
+    if (large) throw new FinanceError(large);
     out.monthlyKobo = k;
   }
   if ((!partial && out.basis === "hourly") || (partial && has("hourly") && String(input.hourly ?? "").trim())) {
     const k = toKobo(input.hourly);
     if (!k) throw new FinanceError("Enter the hourly rate in naira, for example 2000.");
-    if (k > 10_000_000) throw new FinanceError("That hourly rate looks too large. Check for an extra zero.");
+    const large = largeProblem(k, LARGE_HOURLY_KOBO, input.confirmLarge);
+    if (large) throw new FinanceError(large);
     out.hourlyKobo = k;
   }
   if (!partial || has("payDay")) {

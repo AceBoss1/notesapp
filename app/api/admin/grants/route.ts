@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       case "save": return NextResponse.json({ grant: await saveGrant(db, c, b.id, b.grant ?? {}) });
       case "usage": await addUsage(db, c, b.id, b.usage ?? {}); return NextResponse.json({ ok: true });
       case "status": await setStatus(db, c, b.id, b.status); return NextResponse.json({ ok: true });
-      case "ledger": return NextResponse.json(await recordInLedger(db, c, b.id));
+      case "ledger": return NextResponse.json(await recordInLedger(db, c, b.id, undefined, b.confirmLarge));
       default: throw new FinanceError("Unknown action.");
     }
   } catch (err) {

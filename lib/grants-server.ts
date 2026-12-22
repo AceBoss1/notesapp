@@ -69,7 +69,7 @@ export async function setStatus(db: Firestore, c: Caller, id: unknown, status: u
 }
 
 // Puts the grant's worth on the grant side of the money ledger as an in-kind entry (not cash). Needs the exchange rate; once only.
-export async function recordInLedger(db: Firestore, c: Caller, id: unknown, now = new Date()): Promise<{ entryId: string }> {
+export async function recordInLedger(db: Firestore, c: Caller, id: unknown, now = new Date(), confirmLarge?: unknown): Promise<{ entryId: string }> {
   need(c.finance, "Only the finance team can record entries.");
   const ref = db.collection(COL).doc(String(id));
   const s = await ref.get();
@@ -80,7 +80,7 @@ export async function recordInLedger(db: Firestore, c: Caller, id: unknown, now 
   need(g.fxNgn > 0, "Add the naira per US dollar rate to this grant first.", 400);
   const e = await createEntry(db, c, {
     kind: "income", category: "grant", inKind: true, amountKobo: kobo(g.valueCents, g.fxNgn), occurredOn: g.startsOn, party: g.provider,
-    description: `${g.title}: ${usd(g.valueCents)} in-kind at ₦${g.fxNgn}/$ (free credit or plan, not cash)`,
+    description: `${g.title}: ${usd(g.valueCents)} in-kind at ₦${g.fxNgn}/$ (free credit or plan, not cash)`, confirmLarge,
   }, now);
   await ref.update({ ledgerEntryId: e.id, updatedAt: now.toISOString() });
   return { entryId: e.id };

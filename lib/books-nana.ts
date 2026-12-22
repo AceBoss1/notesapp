@@ -6,6 +6,7 @@
 // DRAFTS (a sale, an expense, a payment received or a purchase). Nothing is saved until the seller checks each draft and taps Save; the
 // page then sends it to /api/books like a typed entry, so every rule (stock, caps, customers) applies as usual.
 import { DEFAULT_CATEGORIES, MAX_KOBO, MAX_LINES, MAX_QTY, cleanText, firstName, isDay, naira, type Method } from "./books";
+import { LARGE_ORG_KOBO } from "./large-amount";
 
 export const NANA_TEXT_MAX = 600; // what the seller can send in one go
 export const NANA_MAX_DRAFTS = 5;
@@ -34,17 +35,18 @@ export function parseNaira(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 && raw * 100 <= MAX_KOBO ? Math.round(raw * 100) : null;
   let s = String(raw ?? "").trim().toLowerCase().replace(/^(₦|ngn|n)\s*/, "").replace(/naira$/, "").trim();
   if (!s) return null;
-  const m = /^(\d+(?:,\d{3})*(?:\.\d+)?|\d*\.\d+|[a-z]+)\s*(k|m|thousand|million|grand)?$/.exec(s.replace(/\s+/g, " ").replace(/(\d)\s+(k|m)$/, "$1$2"));
+  const m = /^(\d+(?:,\d{3})*(?:\.\d+)?|\d*\.\d+|[a-z]+)\s*(k|m|bn|thousand|million|billion|grand)?$/.exec(s.replace(/\s+/g, " ").replace(/(\d)\s+(k|m|bn)$/, "$1$2"));
   if (!m) return null;
   s = m[1];
   const base = /^[a-z]+$/.test(s) ? WORD_NUM[s] : Number(s.replace(/,/g, ""));
   if (base === undefined || !Number.isFinite(base) || base <= 0) return null;
-  const mult = m[2] === "k" || m[2] === "thousand" || m[2] === "grand" ? 1_000 : m[2] === "m" || m[2] === "million" ? 1_000_000 : 1;
+  const mult = m[2] === "k" || m[2] === "thousand" || m[2] === "grand" ? 1_000 : m[2] === "m" || m[2] === "million" ? 1_000_000 : m[2] === "bn" || m[2] === "billion" ? 1_000_000_000 : 1;
   const kobo = Math.round(base * mult * 100);
-  return kobo > 0 && kobo <= MAX_KOBO ? kobo : null;
+  // A bare run of digits past ₦1 billion is a phone or account number; written as "1,200,000,000" or "1.2 billion" it is money.
+  return kobo > 0 && kobo <= (m[2] || s.includes(",") ? MAX_KOBO : LARGE_ORG_KOBO) ? kobo : null;
 }
 // The first amount in some text, and where it was. "₦45,000", "45k", "45 thousand", "N3500".
-const AMOUNT_RE = /(?:₦|\bngn\s?|\bn(?=\d))?\s?(\d+(?:,\d{3})*(?:\.\d+)?)\s?(k|m|thousand|million|grand)?\b/gi;
+const AMOUNT_RE = /(?:₦|\bngn\s?|\bn(?=\d))?\s?(\d+(?:,\d{3})*(?:\.\d+)?)\s?(k|m|bn|thousand|million|billion|grand)?\b/gi;
 export function amountsIn(text: string): { kobo: number; index: number; end: number }[] {
   const out: { kobo: number; index: number; end: number }[] = [];
   for (const m of text.matchAll(AMOUNT_RE)) {

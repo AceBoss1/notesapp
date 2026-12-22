@@ -72,7 +72,7 @@ export async function cancelDue(db: Firestore, c: Caller, id: unknown, now = new
 }
 
 // Paying it: records a real expense in the money ledger (dated today, so the usual ledger rules apply) and closes the item.
-export async function markPaid(db: Firestore, c: Caller, id: unknown, amount: unknown, now = new Date()): Promise<{ entryId: string }> {
+export async function markPaid(db: Firestore, c: Caller, id: unknown, amount: unknown, now = new Date(), confirmLarge?: unknown): Promise<{ entryId: string }> {
   need(c.finance, "Only the finance team can record payments.");
   const ref = db.collection(COL).doc(String(id));
   const s = await ref.get();
@@ -80,7 +80,7 @@ export async function markPaid(db: Firestore, c: Caller, id: unknown, amount: un
   const d = toDue(s.id, s.data()!);
   const e = await createEntry(db, c, {
     kind: "expense", category: d.category, ...(amount !== undefined && String(amount).trim() ? { amount } : { amountKobo: d.amountKobo }),
-    occurredOn: lagosDate(now), party: d.party || "—", description: d.title,
+    occurredOn: lagosDate(now), party: d.party || "—", description: d.title, confirmLarge,
   }, now);
   await ref.update({ status: "paid", paidEntryId: e.id, updatedAt: now.toISOString() });
   return { entryId: e.id };

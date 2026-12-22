@@ -535,6 +535,10 @@ Bad row,,Foodstuff,7000,9500,-2,bag`;
   const p1 = await recordPurchase(k4, { clientId: "dup-buy-0001", method: "cash", lines: [{ title: "Nylon bags", qty: 5, unitKobo: 10_000 }] });
   assert.equal((await recordPurchase(k4, { clientId: "dup-buy-0001", method: "cash", lines: [{ title: "Nylon bags", qty: 5, unitKobo: 10_000 }] })).id, p1.id);
   // A cashier's sync can't carry an expense.
+  // A large entry kept offline carries the yes given on the phone; without it, it comes back as not saved (lib/large-amount.ts).
+  const proNow = await context(db, "prox", "prox"), bigExpense = { amountKobo: 1_250_000_000_00, method: "transfer", category: "stock" };
+  const rl = await syncOutbox(proNow, [{ clientId: "large-exp-0001", action: "expense", body: bigExpense }, { clientId: "large-exp-0002", action: "expense", body: { ...bigExpense, confirmLarge: [1_250_000_000_00] } }]);
+  assert.deepEqual(rl.map((x) => x.status), ["failed", "saved"]); assert.match(rl[0].error ?? "", /₦1,250,000,000 is a large amount/);
   const rc = await syncOutbox(await context(db, "cash1", "org"), [{ clientId: "cash-exp-0001", action: "expense", body: { amountKobo: 100, method: "cash", category: "other" } }]);
   assert.equal(rc[0].status, "failed"); assert.match(rc[0].error ?? "", /role/);
 
