@@ -4,7 +4,7 @@
 // - Flags: in their own colours (Noto Color Emoji), since a flag in one colour isn't that flag;
 // - the rest: everyday emojis drawn in one colour with Google's Noto Emoji font (open licence, OFL), loaded in app/layout.tsx.
 // - Our brands: each NotesApp brand's own mark as a small picture (lib/brands.ts), in its own colours.
-// Our brands, Afro culture, Faces and Flags are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
+// Our brands, Afro culture, Faces, Flags and Christmas are free; the other packs come with Pro, Business and Enterprise (checked when a message is sent).
 import { AFRICA_DRAWINGS } from "./africa-drawings";
 import type { AccountTier } from "./users";
 import { COUNTRIES, flagCode, flagOf } from "./countries";
@@ -43,6 +43,19 @@ export const EMOJI_PACKS: EmojiPack[] = [
       ["neutral", "😐", "Neutral"], ["smirk", "😏", "Smirk"], ["eye-roll", "🙄", "Eye roll"], ["relieved", "😌", "Relieved"], ["sleepy", "😴", "Sleeping"],
       ["cool", "😎", "Cool"], ["nerd", "🤓", "Nerd"], ["party", "🥳", "Party"], ["pleading", "🥺", "Pleading"], ["cry", "😢", "Crying"],
       ["sob", "😭", "Sobbing"], ["scream", "😱", "Scream"], ["angry", "😠", "Angry"], ["mind-blown", "🤯", "Mind blown"], ["yawn", "🥱", "Yawn"],
+    ]),
+  },
+  {
+    // Christmas and the new year (Adams, 22 Dec 2026: "have a seasonal emoji set ... free for everyone").
+    id: "christmas", name: "Christmas", free: true,
+    emojis: glyphs([
+      ["christmas-tree", "🎄", "Christmas tree"], ["father-christmas", "🎅", "Father Christmas"], ["mother-christmas", "🤶", "Mother Christmas"],
+      ["snowman", "⛄", "Snowman"], ["snowflake", "❄️", "Snowflake"], ["present", "🎁", "Present"], ["xmas-bell", "🔔", "Bell"], ["xmas-star", "⭐", "Star"],
+      ["xmas-candle", "🕯️", "Candle"], ["reindeer", "🦌", "Reindeer"], ["sleigh", "🛷", "Sleigh"], ["stocking", "🧦", "Stocking"], ["cookie", "🍪", "Cookie"],
+      ["milk", "🥛", "Milk"], ["chicken", "🍗", "Chicken"], ["rice", "🍚", "Rice"], ["xmas-fireworks", "🎆", "Fireworks"], ["sparkler", "🎇", "Sparkler"],
+      ["xmas-cheers", "🥂", "Cheers"], ["xmas-champagne", "🍾", "Champagne"], ["party-popper", "🎉", "Party popper"], ["xmas-confetti", "🎊", "Confetti"],
+      ["xmas-sparkles", "✨", "Sparkles"], ["thank-god", "🙏", "Thank God"], ["church", "⛪", "Church"], ["angel", "👼", "Angel"], ["glowing-star", "🌟", "Glowing star"],
+      ["carols", "🎶", "Carols"], ["new-year", "🗓️", "New year"], ["midnight", "🕛", "Midnight"],
     ]),
   },
   {

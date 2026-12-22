@@ -10,6 +10,14 @@ export type Sticker = { id: string; label: string; src: string; wide?: boolean }
 // each carrying the "na" mark. Add a pack at the top; older packs stay sendable (messages store only the id).
 export const MOMENT_PACKS: { name: string; stickers: Sticker[] }[] = [
   {
+    // Christmas (Adams, 22 Dec 2026): every platform's icon in a Santa cap (scripts/xmas-caps.mjs), also on each brand's logo page.
+    name: "Christmas",
+    stickers: [
+      ["notesapp", "#NotesApp Christmas"], ["notes-arcade", "Notes Arcade Christmas"], ["notesdrama", "NotesDrama Christmas"],
+      ["notescube", "NotesCube Christmas"], ["clockit-na", "ClockIt-Na Christmas"],
+    ].map(([slug, label]) => ({ id: `xmas-${slug}`, label, src: `/images/seasonal/xmas/${slug}.webp` })),
+  },
+  {
     // Nigeria's Flamingos win the U-17 Women's World Cup, beating Japan 2-1 (7 November 2026).
     name: "Flamingos: world champions",
     stickers: [

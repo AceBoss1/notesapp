@@ -9,6 +9,7 @@ import type { CubeBannerStyle, CubeChannel, CubeVideoView } from "@/lib/cube/typ
 import { cubeHref, formatDuration, formatSubscribers, viewsAndAge } from "@/lib/cube/format";
 import { CubeIcon, type CubeIconName } from "./icons";
 import { LiveAvatar } from "./CubeLive";
+import SantaCap from "@/components/SantaCap";
 
 // The pieces every NotesCube page shares (owner, 2 Dec 2026): the wordmark, video cards (grid and row), the channel line, and the
 // loading, empty, error and sign-in states, so each page reads the same and none is left blank while the API answers or fails.
@@ -20,11 +21,15 @@ export function CubeWordmark({ size = 28, className = "" }: { size?: number; cla
   // white "Notes" and gold "Cube", so the top bar matches the logo exactly.
   const w = Math.round((size * 882) / 160);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className={`block ${className}`}
+    // The Santa cap over Christmas sits on the icon, the lockup's first square (lib/seasonal-caps.ts).
+    <span className={`relative block ${className}`} style={{ width: w, height: size }}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/images/brand/notescube-wordmark.png" alt="NotesCube" width={w} height={size} className="block"
       // A small shadow behind the lettering (owner, 21 Dec 2026: "a small shadow behind the NotesCube word beside the top-left logo"); the PNG is
       // transparent, so drop-shadow follows the letters rather than drawing a box.
       style={{ width: w, height: size, filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.25))" }} />
+    <span className="absolute left-0 top-0" style={{ width: size, height: size }}><SantaCap /></span>
+    </span>
   );
 }
 
