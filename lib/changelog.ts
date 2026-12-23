@@ -19,6 +19,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.300.3",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "added", text: "A help article for when you can't sign in. Nana answers from it too. We never email a code to sign in: it's always a link." },
+      { kind: "changed", text: "After you ask for a password reset, the page says to look for a link, not a code, and what to do if it doesn't come." },
+      { kind: "fixed", text: "For our team: password reset and confirmation links sent from Admin → Users go out straight away, even after the day's 100 emails. Before, they could wait until the next day, after the link had expired." },
+    ],
+  },
+  {
     version: "v0.300.2",
     bump: "patch",
     date: "2026-12-23",
