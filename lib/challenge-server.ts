@@ -27,6 +27,8 @@ import { blocklist } from "./throwaway-emails-server";
 import { blockedBy } from "./throwaway-emails";
 import { dojahWidgetUrl } from "./gold";
 import { ttlCache } from "./ttl-cache";
+import { checkOnly, getCheckSettings } from "./content-checks-server";
+import { activeStrikes, type Standing } from "./content-checks";
 import type { RoomDoc } from "./rooms";
 import type { ListenTime } from "./live-rooms-server";
 import {
@@ -69,7 +71,7 @@ export type WinStatus = "open" | "review" | "waitlisted" | "cancelled";
 export type WinDoc = {
   id: string; hostUid: string; hostUsername: string; title: string; month: string; startedAt: string; qualifiedAt: string; endedAt?: string;
   counted: number; flagged: number; held: number; excluded: number; review: LiveReview; status: WinStatus; slot: number | null;
-  final: boolean; picksAt?: string; announced: boolean; note?: string;
+  final: boolean; picksAt?: string; announced: boolean; note?: string; holdReasons?: string[];
 };
 export type PrizeDoc = {
   id: string; winId: string; uid: string; username: string; kind: PrizeKind; kobo: number; status: PrizeStatus;
@@ -379,6 +381,7 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
     const review = liveReview(tally, s);
     await winRef.update({ counted: tally.counted, flagged: tally.flagged, held: tally.held, excluded: tally.excluded, review, final, ...(final && r.endedAt ? { endedAt: r.endedAt } : {}) });
     if (review !== "ok") await sendToReview(db, roomId, review, now);
+    if (final) await holdWin(db, roomId, await winHoldReasons(db, roomId, r).catch(() => ["the checks on the live couldn't run"]));
     // Every viewer's verdict is kept for the review queue (admins only), and the influencer's pick list from it.
     for (let i = 0; i < rows.length; i += 400) {
       const b = db.batch();
@@ -421,7 +424,9 @@ async function recordWin(db: Firestore, roomId: string, r: RoomDoc, hostUsername
     await notifyBell({ uid: r.hostUid, type: "challenge", linkHref: "/profile/challenge", message: `Your live reached ${s.liveBar.toLocaleString("en-NG")} counted viewers, but this month's ${s.monthlySlots} paid places are taken. Your win is still yours to try for next month.` }).catch(() => {});
     return true;
   }
-  if (made.review === "ok") await openPrizes(db, made, now);
+  const hold = await winHoldReasons(db, roomId, r).catch(() => ["the checks on the live couldn't run"]);
+  if (hold.length) await holdWin(db, roomId, hold);
+  else if (made.review === "ok") await openPrizes(db, made, now);
   await notifyBell({ uid: r.hostUid, type: "challenge", linkHref: "/profile/challenge", message: `Your live reached ${s.liveBar.toLocaleString("en-NG")} counted viewers: the ₦1,000,000 giveaway is open. Check your identity and pick your followers in your challenge dashboard.` }).catch(() => {});
   return true;
 }
@@ -444,6 +449,58 @@ async function openPrizes(db: Firestore, w: WinDoc, now: Date) {
   for (const p of [mk("credit", s.creditKobo), mk("cash", s.cashKobo, { holdUntil })]) b.create(db.doc(`challengePrizes/${p.id}`), p);
   await b.commit().catch((e) => { if (!/already exists/i.test(String(e?.message))) throw e; });
   await settleUid(db, w.hostUid, now);
+}
+
+// ── Holding back (security playbook, 22 Dec 2026: prize-eligible content fails closed; good standing is checked again at payout) ──
+// A winning live is checked as it wins and again at the final count: its title and poster through the content check, which here acts on
+// nothing (no strike, nothing taken down) and only decides whether a person looks first; an end by Trust & safety; the host stopped from
+// going live; open reports on the host. Anything found, or a check that couldn't run, sends the win to review: its prizes wait.
+export async function winHoldReasons(db: Firestore, roomId: string, r: Pick<RoomDoc, "hostUid" | "title" | "poster">): Promise<string[]> {
+  const out: string[] = [];
+  const poster = typeof r.poster === "string" && /^https:\/\//.test(r.poster) ? [r.poster] : [];
+  const check = await checkOnly(db, { uid: r.hostUid, text: String(r.title ?? ""), pictures: poster }).catch(() => "down" as const);
+  if (check === "hold") out.push("the live's title or poster needs a person to look at it");
+  else if (check !== "pass") out.push("the content check couldn't run on the live's title and poster");
+  const [ended, blocked, reports] = await Promise.all([
+    db.collection("liveSafetyLog").where("roomId", "==", roomId).where("op", "==", "end").limit(1).get(),
+    db.doc(`liveBlocks/${r.hostUid}`).get(),
+    db.collection("contentReports").where("targetUid", "==", r.hostUid).where("status", "==", "open").limit(20).get(),
+  ]);
+  if (!ended.empty) out.push("Trust & safety ended this live");
+  if (blocked.exists) out.push("the host is stopped from going live");
+  if (!reports.empty) out.push(`${reports.size} open report${reports.size === 1 ? "" : "s"} on the host`);
+  return out;
+}
+async function holdWin(db: Firestore, winId: string, reasons: string[]) {
+  if (!reasons.length) return;
+  const ref = db.doc(`challengeWins/${winId}`);
+  const w = (await ref.get()).data() as WinDoc | undefined;
+  // A win a person has already cleared (it carries their note) stays cleared.
+  if (w?.status === "open" && !w.note) await ref.update({ status: "review", holdReasons: reasons });
+}
+// Good standing, checked again whenever a prize is granted or its cash approved: not suspended, posting not paused or closed, no content
+// strike still counting, no open report, not stopped from going live, and (for an influencer) not paused or disqualified in the challenge.
+export async function standingReasons(db: Firestore, uid: string, now = new Date()): Promise<string[]> {
+  const [u, st, entry, blocked, reports, cs] = await Promise.all([
+    db.doc(`users/${uid}`).get(), db.doc(`contentStanding/${uid}`).get(), entryRef(db, uid).get(), db.doc(`liveBlocks/${uid}`).get(),
+    db.collection("contentReports").where("targetUid", "==", uid).where("status", "==", "open").limit(20).get(), getCheckSettings(db),
+  ]);
+  const out: string[] = [];
+  if (u.data()?.suspended === true) out.push("the account is suspended");
+  const s = st.data() as Standing | undefined;
+  if (s?.banned) out.push("posting is closed on the account");
+  else if (s?.postingSuspendedUntil && Date.parse(s.postingSuspendedUntil) > now.getTime()) out.push("posting is paused on the account");
+  const strikes = s?.strikes ? activeStrikes(s.strikes, now, cs.windowDays).length : 0;
+  if (strikes) out.push(`${strikes} content strike${strikes === 1 ? "" : "s"} still counting`);
+  if (!reports.empty) out.push(`${reports.size} open report${reports.size === 1 ? "" : "s"}`);
+  if (blocked.exists) out.push("stopped from going live");
+  const e = entry.data() as EntryDoc | undefined;
+  if (e?.status === "paused" || e?.status === "disqualified") out.push(`${e.status} in the challenge`);
+  return out;
+}
+async function needGoodStanding(db: Firestore, uid: string, now: Date) {
+  const r = await standingReasons(db, uid, now);
+  if (r.length) throw new ChallengeError(409, `Not in good standing, so it waits: ${r.join("; ")}.`);
 }
 
 // ── Identity (Dojah NIN and face match) ──
@@ -521,6 +578,7 @@ export async function grantPrize(db: Firestore, by: string, id: unknown, now = n
   const win = (await db.doc(`challengeWins/${p0.winId}`).get()).data() as WinDoc | undefined;
   if (win?.status !== "open") throw new ChallengeError(409, "This win is in review or cancelled.");
   if (!(await identityPassed(db, p0.uid))) throw new ChallengeError(409, "Their identity check hasn't passed yet.");
+  await needGoodStanding(db, p0.uid, now);
   await db.runTransaction(async (t: Transaction) => {
     const [pd, wd, ud] = await Promise.all([t.get(ref), t.get(walletDoc(db, p0.uid)), t.get(db.doc(`users/${p0.uid}`))]);
     const p = pd.data() as PrizeDoc;
@@ -557,6 +615,7 @@ export async function approveCash(db: Firestore, by: string, id: unknown, now = 
   const win = (await db.doc(`challengeWins/${p0.winId}`).get()).data() as WinDoc | undefined;
   if (win?.status !== "open") throw new ChallengeError(409, "This win is in review or cancelled.");
   if (!(await identityPassed(db, p0.uid))) throw new ChallengeError(409, "Their identity check hasn't passed yet.");
+  await needGoodStanding(db, p0.uid, now);
   const stage = prizeStage(p0, true, now);
   if (!cashSendable({ status: stage, holdUntil: p0.holdUntil }, now)) throw new ChallengeError(409, p0.holdUntil && now.getTime() < Date.parse(p0.holdUntil) ? `The hold runs until ${p0.holdUntil.slice(0, 10)}.` : `This prize is ${PRIZE_STATUS_TEXT[p0.status].toLowerCase()}.`);
   const ledgerId = `challenge_${p0.id}`;
@@ -637,6 +696,7 @@ export type Dashboard = {
   prizes: { id: string; kind: PrizeKind; kobo: number; status: PrizeStatus; statusText: string; expiresAt: string; daysLeft: number; from?: string }[];
   identity: "passed" | "started" | "not_started";
   notCounted: number;
+  inGoodStanding: boolean;
 };
 export async function dashboard(db: Firestore, uid: string, now = new Date()): Promise<Dashboard> {
   const s = await challengeSettings(db);
@@ -662,6 +722,7 @@ export async function dashboard(db: Firestore, uid: string, now = new Date()): P
       ...(p.kind === "follower" ? { from: String((fromWins.get(`challengeWins/${p.winId}`) as WinDoc | undefined)?.hostUsername ?? "") } : {}),
     })),
     identity: passed ? "passed" : ch.exists ? "started" : "not_started",
+    inGoodStanding: !prizes.docs.some((d) => ["ready", "waiting_identity"].includes(String(d.data().status))) || !(await standingReasons(db, uid, now).catch(() => [])).length,
     notCounted: e ? e.followersHeld : 0,
   };
 }
@@ -672,6 +733,7 @@ export type AdminView = {
   entries: (EntryDoc & { statusText: string })[];
   wins: (WinDoc & { prizes: PrizeDoc[] })[];
   log: { op: string; byUid: string; at: string; [k: string]: unknown }[];
+  standing: Record<string, string[]>; // for each member with a prize still to grant: why it waits, if it does
 };
 export async function adminView(db: Firestore, now = new Date()): Promise<AdminView> {
   const s = await challengeSettings(db);
@@ -682,7 +744,10 @@ export async function adminView(db: Firestore, now = new Date()): Promise<AdminV
   ]);
   const byWin = new Map<string, PrizeDoc[]>();
   for (const d of prizes.docs) { const p = d.data() as PrizeDoc; byWin.set(p.winId, [...(byWin.get(p.winId) ?? []), p]); }
+  const waiting = [...new Set(prizes.docs.map((d) => d.data() as PrizeDoc).filter((p) => p.status === "ready" || p.status === "waiting_identity").map((p) => p.uid))].slice(0, 200);
+  const standing = Object.fromEntries(await Promise.all(waiting.map(async (uid) => [uid, await standingReasons(db, uid, now).catch(() => ["couldn't check"])] as const)));
   return {
+    standing,
     settings: s, month: { month, taken: Number(m.data()?.taken ?? 0), slots: s.monthlySlots },
     entries: entries.docs.map((d) => d.data() as EntryDoc).map((e) => ({ ...e, statusText: ENTRY_TEXT[e.status] })).sort((a, b) => b.followers - a.followers),
     wins: wins.docs.map((d) => d.data() as WinDoc).sort((a, b) => b.qualifiedAt.localeCompare(a.qualifiedAt)).map((w) => ({ ...w, prizes: byWin.get(w.id) ?? [] })),

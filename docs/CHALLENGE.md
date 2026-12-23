@@ -77,3 +77,35 @@ shares or comments within 10 seconds (likes and shares are kept once per person)
 4. Update the roadmap's "coming soon" line and announce it.
 
 Tests: `npm run test:challenge` (the rules), `npm run test:challenge-server` (end to end on the emulator).
+
+## Playbook check (22 Dec 2026)
+
+Adams shared the "₦1,000,000 Challenge" launch playbook (22 Dec 2026, written without knowing the challenge's shape). Against what's built:
+
+- **Payment and payout blockers (NA-SEC-01, 04, 05, 07, 08):** covered for the challenge. Prizes never touch a payment webhook or a
+  client-supplied reference: credits and badges are written by our own server in one transaction with a fixed wallet line id (granted
+  once), and the cash is a held `challenge` ledger entry with `needsApproval`, which the payout run never sends (`kind` "challenge" is not
+  in its due list; `AUTO_PAYOUTS` is opt-in with a per-run cap since v0.262.2). Enrol and picks are rate-limited through the shared store.
+- **Moderation (fail closed), built in v0.299.2:** lives never pass through the content checker, so the challenge didn't depend on it
+  failing open. Now a winning live is checked as it wins and again at the final count (`winHoldReasons`): its title and poster through
+  the checker in a mode that acts on nothing (`checkOnly`), an end by Trust & safety, the host stopped from going live, open reports on the
+  host. Anything found, a check that couldn't run, or checks switched off sends the win to review; its prizes wait for a person.
+- **Good standing at payout, built in v0.299.2:** every grant and cash approval checks again (`standingReasons`): not suspended, posting
+  not paused or closed, no content strike still counting, no open report, not stopped from going live, not paused or disqualified in the
+  challenge. The prize waits (within its claim window); the admin page shows why, the member sees that it waits.
+- **Verification hold:** built (identity check, 7-day cash hold, Finance approves and releases).
+- **Daily caps:** not needed as written: the bars count people once (a follower once, a viewer once per live), not actions.
+- **Still open (owner's decisions):** a dispute window and address on `/challenge`; whether staff, contractors and their households are
+  excluded; what happens if the challenge is cancelled; the accountant's answer on prize tax beyond 7.5% VAT; and collecting device and
+  network signals (below).
+
+### Proposal: spotting linked accounts (not built: collecting new data is the owner's decision)
+
+1. **Device:** the browser already keeps a random device id (`lib/device.ts`, used for view-only purchases). Send it, hashed with a server
+   secret, on sign-up and sign-in into `accountDevices/{uid}` (server-only), at most 10 per account, each dropped 90 days after it was last
+   seen. Use: "same device as more than 3 accounts" (+3 points) and "same device as the influencer" (linked, not counted), as decided.
+2. **Sign-up network:** at sign-up keep the network range (the IPv4 /24 or IPv6 /48), hashed with a secret that changes every day, with
+   the sign-up time, for 30 days. Use: "more than 5 accounts from one range within 24 hours" (+2 points). No full address is kept.
+3. **Privacy:** both are personal data under the NDPA 2023. The privacy notice needs a paragraph (fraud prevention, legitimate interest,
+   what is kept and for how long), no member ever sees another member's devices or networks, and the dashboard still shows numbers only.
+   Neither changes what anyone sees until the challenge uses it.

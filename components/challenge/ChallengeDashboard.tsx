@@ -135,6 +135,7 @@ export default function ChallengeDashboard({ user }: { user: User }) {
               </>}
             </div>
           )}
+          {!d.inGoodStanding && <p className="mt-4 text-sm text-crimson">Your prizes wait while your account isn&apos;t in good standing (for example a suspension, paused posting or an open report). They&apos;re paid once that&apos;s cleared, within the claim window.</p>}
           <p className="mt-4 text-xs text-slate">Bonus Credits and NotesApp Credit go to your wallet. The cash is paid to the bank account in your payout settings, after the identity check and a {s.cashHoldDays}-day hold.</p>
         </section>
       )}
