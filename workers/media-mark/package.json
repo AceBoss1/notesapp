@@ -1,0 +1,14 @@
+{
+  "name": "notesapp-media-mark",
+  "version": "0.300.0",
+  "private": true,
+  "description": "Lays the NotesApp mark onto uploaded pictures with Cloudflare Images. Not part of the Next.js build.",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}
