@@ -68,8 +68,8 @@ The Plan is governed by Delaware law.
 
 \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
 
-**Akujuobi Ifeyinwa Maureen**
+**[Name of the Secretary]**
 
-Board Secretary
+Secretary
 
 NotesApp Inc.
