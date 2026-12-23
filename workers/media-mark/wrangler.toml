@@ -1,0 +1,15 @@
+# The media-mark worker: lays the NotesApp mark onto an uploaded picture with Cloudflare Images and sends the marked picture back
+# (docs/CLOUDFLARE_MOVE.md stage 3; the site's side is lib/media-mark-cloudflare.ts). It keeps nothing and reads no bucket.
+# Deploy: GitHub Actions → "Deploy media mark" → Run workflow (by hand only), or from this folder: npx wrangler deploy
+# It answers on its workers.dev address, which goes into MEDIA_MARK_URL in Vercel. Only requests with the MEDIA_MARK_SECRET are served.
+# Undo: remove MEDIA_MARK_URL in Vercel (pictures are marked in Vercel again, as before), or delete the worker.
+name = "notesapp-media-mark"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[images]
+binding = "IMAGES"
+
+[observability]
+enabled = true

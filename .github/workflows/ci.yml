@@ -134,6 +134,8 @@ jobs:
       - run: npm run test:recording
       - run: npm run test:live-rooms
       - run: npm run test:media-images
+      # Cloudflare stage 3: the NotesApp mark laid onto uploads by the media-mark worker (lib/media-mark-cloudflare.ts, workers/media-mark)
+      - run: npm run test:media-mark
       # Cloudflare stage 2: the cron worker's schedule (workers/cron) and the Turnstile check on the server (lib/turnstile-server.ts)
       - run: npm run test:cron-worker
       - run: npm run test:turnstile

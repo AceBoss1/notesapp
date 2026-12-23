@@ -152,12 +152,27 @@ not the site's traffic.
 | Outage alert (in the cron worker) | Built (v0.296.2) | Off until `ALERT_EMAIL_TO` is set: `workers/cron/README.md`, "The outage alert" |
 | Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
 | Builds on GitHub, not Vercel (Deploy to Vercel) | Built | No: needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets, then `VERCEL_BUILDS_ON_GITHUB=1` in Vercel ("Vercel's build bill") |
-| 3 to 6 | Not started | |
+| 3 The NotesApp mark on uploads (worker) | Built (v0.300.0, `workers/media-mark`) | No: **Deploy media mark** has never been run; off until `MEDIA_MARK_URL` and `MEDIA_MARK_SECRET` are set in Vercel (`workers/media-mark/README.md`) |
+| 4 to 6 | Not started | |
 
 The repository's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub secrets work (Deploy live rooms ran on 21 Dec), so the
 deploys only wait on the dashboard steps below. Order of the move (owner, 21 Dec 2026): "we are moving first things covered by the
 $100,000 cloudflare grant". Stages 1 to 6 all run on Workers, Images and R2, which the credits cover; Email Service, Realtime and
 Workers AI are not covered and stay as they are.
+
+## Stage 3: the NotesApp mark on uploads (22 Dec 2026)
+
+Built as `workers/media-mark` (v0.300.0). The site still draws the two marks for each picture, as small PNGs in the same places
+(`markOverlays` in `lib/media-watermark.tsx`), so they look exactly as before; the worker lays them on with Cloudflare Images and
+encodes the picture, which was the heavy part of the Vercel function. `lib/media-mark-cloudflare.ts` sends each picture there when
+`MEDIA_MARK_URL` and `MEDIA_MARK_SECRET` are set, and marks it the old way when they aren't, when the picture is AVIF or unreadable,
+or when the worker fails or sends back the wrong size or format. So the switch can't break uploads, and it is undone by removing
+`MEDIA_MARK_URL`. Two differences: a phone photo with an EXIF orientation now comes out upright (the old way didn't turn it), with the
+marks placed for that; and Cloudflare keeps a copyright tag where the old way dropped all metadata. Resizing on upload isn't part of it:
+pictures are kept at their uploaded size and made smaller when shown (stage 1). Owner steps: `workers/media-mark/README.md`.
+
+What it saves: a few dollars of Vercel function time a month (functions were US$4.15 of December's bill to the 22nd). What it's for:
+uploads finish sooner, and the app can't move to Workers (stage 6) while marking needs Node's codecs.
 
 ## Deploys and rolling back on Cloudflare
 

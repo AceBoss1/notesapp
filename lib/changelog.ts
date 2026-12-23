@@ -11,11 +11,37 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.299.3",
+    version: "v0.300.2",
     bump: "patch",
     date: "2026-12-23",
     changes: [
-{ kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+      { kind: "fixed", text: "For our team: building the live site on GitHub now gets the real Firebase key, so the build no longer fails while Vercel's own build works. Needs the key saved once more on GitHub; nothing changes for members." },
+    ],
+  },
+  {
+    version: "v0.300.1",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "fixed", text: "Printed contact cards now have your photo. Uploaded photos were left out of the print file, which showed your initial instead. Print your card again to get it." },
+      { kind: "fixed", text: "Printed staff cards now have your organisation's logo, and the card's colour blends smoothly instead of in stripes." },
+    ],
+  },
+  {
+    version: "v0.300.0",
+    bump: "minor",
+    date: "2026-12-23",
+    changes: [
+{ kind: "added", text: "For our team: the NotesApp mark can be put on posted pictures by Cloudflare instead of in a Vercel function, so uploads finish sooner and cost Vercel less. Off until the media-mark worker is deployed and its address is added to Vercel; any picture it can't take is marked as before." },
+    ],
+  },
+  {
+    version: "v0.299.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "#1MillionNairaNotesAppChallenge: a winning live is looked at by a person when our automatic checks find something or can't run, and its prizes wait until then." },
+      { kind: "changed", text: "#1MillionNairaNotesAppChallenge: before any prize is granted or paid, we check again that the account is in good standing. A prize waits until that's cleared, within its claim window." },
     ],
   },
   {
