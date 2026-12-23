@@ -19,6 +19,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.299.2",
+    bump: "patch",
+    date: "2026-12-22",
+    changes: [
+      { kind: "changed", text: "#1MillionNairaNotesAppChallenge: a winning live is looked at by a person when our automatic checks find something or can't run, and its prizes wait until then." },
+      { kind: "changed", text: "#1MillionNairaNotesAppChallenge: before any prize is granted or paid, we check again that the account is in good standing. A prize waits until that's cleared, within its claim window." },
+    ],
+  },
+  {
     version: "v0.299.1",
     bump: "patch",
     date: "2026-12-22",
