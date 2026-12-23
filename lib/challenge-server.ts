@@ -31,6 +31,7 @@ import { checkOnly, getCheckSettings } from "./content-checks-server";
 import { activeStrikes, type Standing } from "./content-checks";
 import type { RoomDoc } from "./rooms";
 import type { ListenTime } from "./live-rooms-server";
+import { DEVICE_KEEP_DAYS, NETWORK_BURST_OVER, SHARED_DEVICE_OVER, freshUids } from "./account-signals";
 import {
   DEFAULT_CHALLENGE, ENTRY_TEXT, PRIZE_STATUS_TEXT, PRIZE_TEXT, SIGNAL_TEXT, accountSignals, addMonths, cashAfterVat, cashSendable, challengeSettingsWith, checkPicks,
   cleanChallengeSettings, daysMs, excluded, identicalWatch, lagosMonth, linkBursts, liveReview, naira, newFollowerKind, prizeStage, rankPicks,
@@ -122,7 +123,7 @@ async function accountsOf(db: Firestore, uids: string[], deps: ChallengeDeps): P
     const a = auth.get(uid);
     out.set(uid, {
       uid, createdAt: u?.createdAt, emailVerified: a?.emailVerified ?? false, emailDomain: a?.emailDomain,
-      name: String(u?.displayName ?? u?.name ?? ""), avatar: String(u?.photoURL ?? u?.avatar ?? ""), teen: u?.teen === true, kid: u?.kid === true, suspended: u?.suspended === true,
+      name: String(u?.displayName ?? u?.name ?? ""), avatar: String(u?.photoURL ?? u?.avatar ?? ""), teen: u?.teen === true, kid: u?.kid === true, suspended: u?.suspended === true, staff: isStaffRole(u?.role),
       activity: !!(u?.username && (u?.bio || u?.postCount || u?.journalCount)),
     });
   }
@@ -132,8 +133,8 @@ const throwawayCheck = async (db: Firestore) => {
   const list = (await blocklist(db).catch(() => ({ domains: [] as string[] }))).domains;
   return (domain: string) => !!blockedBy(`x@${domain}`, list);
 };
-// Linked to the influencer: the same payout bank account (bank, last four digits and name). A shared device, phone, recovery email or
-// card would count too, but the platform doesn't keep those per account yet (docs/CHALLENGE.md, "Not checked yet").
+// Linked to the influencer: the same payout bank account (bank, last four digits and name), or a shared device (deviceSignals below).
+// A shared phone, recovery email or card would count too, but the platform doesn't keep those per account (docs/CHALLENGE.md).
 async function linkedTo(db: Firestore, hostUid: string, uids: string[]): Promise<Set<string>> {
   const host = (await db.doc(`payoutAccounts/${hostUid}`).get()).data();
   if (!host?.accountLast4) return new Set();
@@ -142,6 +143,35 @@ async function linkedTo(db: Firestore, hostUid: string, uids: string[]): Promise
   const accounts = await getMany(db, uids.map((u) => `payoutAccounts/${u}`));
   return new Set(uids.filter((u) => key(accounts.get(`payoutAccounts/${u}`)) === hostKey));
 }
+// The scrambled devices and sign-up networks (lib/account-signals-server.ts): linked to the influencer by a shared device (not counted),
+// "same device as more than 3 accounts" and "more than 5 accounts from one network range" the same day. Accounts with no record (made
+// or last seen before these were kept) simply have none of these signals.
+async function deviceSignals(db: Firestore, hostUid: string, uids: string[], now: Date): Promise<{ linked: Set<string>; shared: Set<string>; burst: Set<string> }> {
+  const out = { linked: new Set<string>(), shared: new Set<string>(), burst: new Set<string>() };
+  if (!uids.length) return out;
+  const devs = await getMany(db, [hostUid, ...uids].map((u) => `accountDevices/${u}`));
+  const hashesOf = (u: string) => Object.keys(keepDevicesFresh(devs.get(`accountDevices/${u}`)?.devices, now));
+  const host = new Set(hashesOf(hostUid));
+  const all = new Set<string>();
+  for (const u of uids) for (const h of hashesOf(u)) { all.add(h); if (host.has(h)) out.linked.add(u); }
+  const owners = await getMany(db, [...all].map((h) => `deviceAccounts/${h}`));
+  const crowded = new Set([...all].filter((h) => freshUids(owners.get(`deviceAccounts/${h}`)?.uids, now).length > SHARED_DEVICE_OVER));
+  for (const u of uids) if (hashesOf(u).some((h) => crowded.has(h))) out.shared.add(u);
+  const nets = await getMany(db, uids.map((u) => `signupNetworks/${u}`));
+  const byHash = new Map<string, string[]>();
+  for (const u of uids) { const h = nets.get(`signupNetworks/${u}`)?.h; if (typeof h === "string") byHash.set(h, [...(byHash.get(h) ?? []), u]); }
+  const hashes = [...byHash.keys()];
+  for (let i = 0; i < hashes.length; i += 20) {
+    const counts = await Promise.all(hashes.slice(i, i + 20).map((h) => db.collection("signupNetworks").where("h", "==", h).count().get().then((c) => c.data().count)));
+    counts.forEach((n, j) => { if (n > NETWORK_BURST_OVER) byHash.get(hashes[i + j])!.forEach((u) => out.burst.add(u)); });
+  }
+  return out;
+}
+const keepDevicesFresh = (devices: Record<string, string> | undefined, now: Date) =>
+  Object.fromEntries(Object.entries(devices ?? {}).filter(([, at]) => now.getTime() - Date.parse(at) <= DEVICE_KEEP_DAYS * 86_400_000));
+// NotesApp staff can't win (Adams, 23 Dec 2026). Team access sets the profile's role (lib/admin-access-server.ts). Contractors and
+// households aren't marked on accounts: the rules say so, and a person checks before any prize is paid.
+const isStaffRole = (role: unknown) => role === "admin" || role === "staff";
 async function linkSignups(db: Firestore, hostUid: string): Promise<Set<string>> {
   const s = await db.collection("referrals").where("referredBy", "==", hostUid).select("referredAt").limit(50_000).get();
   return linkBursts(s.docs.map((d) => ({ uid: d.id, at: Date.parse(String(d.data().referredAt ?? "")) })));
@@ -156,6 +186,7 @@ export async function enrol(db: Firestore, me: { uid: string; emailVerified: boo
   if (!u?.username) throw new ChallengeError(409, "Choose a username first: your followers find you by it.");
   if (u.suspended === true) throw new ChallengeError(403, "Your account can't enrol right now.");
   if (u.teen === true || u.kid === true || me.uid.startsWith("kid_")) throw new ChallengeError(403, "The challenge is for adults (18 and over).");
+  if (isStaffRole(u.role)) throw new ChallengeError(403, "NotesApp staff and contractors can't take part in the challenge.");
   const ref = entryRef(db, me.uid);
   const entry = await db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data() as EntryDoc | undefined;
@@ -214,7 +245,8 @@ export async function recountEntry(db: Firestore, uid: string, now = new Date(),
     const [accts, refs, follows, isThrowaway, bursts] = await Promise.all([
       accountsOf(db, ids, deps), getMany(db, ids.map((f) => `referrals/${f}`)), getMany(db, ids.map((f) => `follows/${f}_${e.username}`)), throwawayCheck(db), linkSignups(db, uid),
     ]);
-    const linked = await linkedTo(db, uid, ids);
+    const [bank, dev] = await Promise.all([linkedTo(db, uid, ids), deviceSignals(db, uid, ids, now)]);
+    const linked = new Set([...bank, ...dev.linked]);
     const b = db.batch();
     for (const d of pend.docs) {
       const fuid = d.id;
@@ -231,6 +263,8 @@ export async function recountEntry(db: Firestore, uid: string, now = new Date(),
       if (!a.emailVerified && young) continue;
       const signals = accountSignals(a, isThrowaway);
       if (bursts.has(fuid)) signals.push("linkBurst");
+      if (dev.shared.has(fuid)) signals.push("sharedDevice");
+      if (dev.burst.has(fuid)) signals.push("networkBurst");
       const v = verdictFor(score(signals), s);
       b.update(d.ref, { status: v === "counts" ? "counted" : v, signals, via: kind, at: now.toISOString() });
       if (v === "held") dHeld++; else { dCounted++; if (v === "flagged") dFlagged++; }
@@ -344,13 +378,14 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
   const ids = longEnough.map(([u]) => u);
   const started = new Date(r.createdAt);
   const hostUsername = String(r.profile?.hostUsername || r.hostUsername || "");
-  const [accts, linked, isThrowaway, bursts, chatKept, chatLive, marks, follows] = await Promise.all([
-    accountsOf(db, ids, deps), linkedTo(db, r.hostUid, ids), throwawayCheck(db), linkSignups(db, r.hostUid),
+  const [accts, bank, dev, isThrowaway, bursts, chatKept, chatLive, marks, follows] = await Promise.all([
+    accountsOf(db, ids, deps), linkedTo(db, r.hostUid, ids), deviceSignals(db, r.hostUid, ids, now), throwawayCheck(db), linkSignups(db, r.hostUid),
     ref.collection("challenge").doc("chat").get().then((d) => d.data()),
     final ? Promise.resolve(null) : ref.collection("chat").select("from", "text").limit(20_000).get(),
     final ? ref.collection("marks").get() : Promise.resolve(null),
     final && hostUsername ? getMany(db, ids.map((u) => `follows/${u}_${hostUsername}`)) : Promise.resolve(new Map()),
   ]);
+  const linked = new Set([...bank, ...dev.linked]);
   const repeated = new Set<string>(chatKept?.repeated ?? (chatLive ? [...repeatedComments(chatLive.docs.map((d) => ({ from: String(d.data().from ?? ""), text: String(d.data().text ?? "") })))] : []));
   const same = identicalWatch(new Map(longEnough.map(([u, w]) => [u, w.ms])));
   const from = r.endedAt ? Date.parse(r.endedAt) - s.pickWindowMinutes * 60_000 : 0;
@@ -366,6 +401,8 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
     if (ex) { tally.excluded++; rows.push({ ...base, verdict: "excluded", excluded: ex, points: 0, signals: [] }); continue; }
     const signals = accountSignals(a, isThrowaway);
     if (bursts.has(uid)) signals.push("linkBurst");
+    if (dev.shared.has(uid)) signals.push("sharedDevice");
+    if (dev.burst.has(uid)) signals.push("networkBurst");
     if (same.has(uid)) signals.push("identicalWatch");
     if (repeated.has(uid)) signals.push("repeatedComment");
     const points = score(signals);
@@ -487,6 +524,7 @@ export async function standingReasons(db: Firestore, uid: string, now = new Date
   ]);
   const out: string[] = [];
   if (u.data()?.suspended === true) out.push("the account is suspended");
+  if (isStaffRole(u.data()?.role)) out.push("the account belongs to NotesApp staff, who can't win");
   const s = st.data() as Standing | undefined;
   if (s?.banned) out.push("posting is closed on the account");
   else if (s?.postingSuspendedUntil && Date.parse(s.postingSuspendedUntil) > now.getTime()) out.push("posting is paused on the account");

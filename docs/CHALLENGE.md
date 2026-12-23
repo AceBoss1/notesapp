@@ -95,11 +95,22 @@ Adams shared the "₦1,000,000 Challenge" launch playbook (22 Dec 2026, written 
   challenge. The prize waits (within its claim window); the admin page shows why, the member sees that it waits.
 - **Verification hold:** built (identity check, 7-day cash hold, Finance approves and releases).
 - **Daily caps:** not needed as written: the bars count people once (a follower once, a viewer once per live), not actions.
-- **Still open (owner's decisions):** a dispute window and address on `/challenge`; whether staff, contractors and their households are
-  excluded; what happens if the challenge is cancelled; the accountant's answer on prize tax beyond 7.5% VAT; and collecting device and
-  network signals (below).
+- **Decided 23 Dec 2026 (Adams: "Add all four"), built in v0.301.0:** a 14-day dispute window to the address on the Contact page;
+  staff, contractors and their households can't win (accounts with the `admin` or `staff` role can't enrol, aren't counted as viewers or
+  followers, and fail the good-standing check; contractors and households aren't marked on accounts, so a person checks before paying);
+  confirmed wins are still granted and paid if the challenge is paused or ended; and the device and network signals below.
+- **Still open:** the accountant's answer on prize tax beyond 7.5% VAT.
 
-### Proposal: spotting linked accounts (not built: collecting new data is the owner's decision)
+### Spotting linked accounts (built in v0.301.0, `lib/account-signals.ts`, `lib/account-signals-server.ts`)
+
+Once a day per browser, the growth "seen" report (`components/GrowthBeat.tsx` → `/api/growth`) sends the browser's device id; the server
+keeps it only as an HMAC (key derived from `ACCOUNT_DATA_KEY`, else `EMAIL_LINK_SECRET`, else `CRON_SECRET`; with none set nothing is
+kept). For an account made in the last 24 hours it also keeps the sign-up network range, scrambled with the day in the key. The challenge
+reads them in `deviceSignals` (lib/challenge-server.ts). Accounts deleted take their records with them (`eraseSeen`).
+**Deploy:** `firebase deploy --only firestore` (rules for `accountDevices`, `deviceAccounts`, `signupNetworks`; TTL on the last two's
+`expireAt`), then the app. The Privacy Policy paragraph is in place; `LEGAL_VERSION` is unchanged (the owner bumps it when they publish).
+
+The proposal as approved:
 
 1. **Device:** the browser already keeps a random device id (`lib/device.ts`, used for view-only purchases). Send it, hashed with a server
    secret, on sign-up and sign-in into `accountDevices/{uid}` (server-only), at most 10 per account, each dropped 90 days after it was last

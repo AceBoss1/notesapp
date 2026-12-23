@@ -114,8 +114,8 @@ export const addMonths = (fromIso: string | undefined, now: Date, months: number
 };
 
 // ── Fraud scoring (docs/BUILD_LOG.md, "Counting and fraud checks") ──
-// The points as decided. Signals the platform doesn't collect yet (a device id per account, the sign-up network) are simply absent,
-// so they add nothing; docs/CHALLENGE.md lists them.
+// The points as decided. The device and sign-up network signals come from lib/account-signals-server.ts (kept from 23 Dec 2026);
+// an account with no such record (made or last seen before then) simply has neither signal.
 export const POINTS = {
   throwawayEmail: 5,
   unverifiedEmail: 5,
@@ -130,7 +130,7 @@ export const POINTS = {
 export type Signal = keyof typeof POINTS;
 export const SIGNAL_TEXT: Record<Signal, string> = {
   throwawayEmail: "throwaway email domain", unverifiedEmail: "email not verified", sharedDevice: "same device as more than 3 accounts",
-  networkBurst: "one network range, many sign-ups in 24 hours", linkBurst: "part of a burst of sign-ups from the influencer's link",
+  networkBurst: "one network range, more than 5 sign-ups the same day", linkBurst: "part of a burst of sign-ups from the influencer's link",
   emptyProfile: "no name or photo and no other activity", identicalWatch: "watch time identical to many other accounts",
   rapidActions: "many actions within seconds", repeatedComment: "the same comment 3 or more times",
 };
@@ -153,15 +153,17 @@ export type Account = {
   teen?: boolean;
   kid?: boolean;
   suspended?: boolean;
+  staff?: boolean; // NotesApp staff (users/{uid}.role admin or staff): can't win (Adams, 23 Dec 2026, the challenge rules)
   activity?: boolean; // anything beyond following and watching (a journal, a post, a purchase, a comment elsewhere)
 };
-// Not counted at all (no score): not a real adult member, the host, linked to the host, or too new.
-export type Excluded = "host" | "linked" | "young" | "teen" | "suspended" | "new_account";
+// Not counted at all (no score): not a real adult member, the host, NotesApp staff, linked to the host, or too new.
+export type Excluded = "host" | "linked" | "young" | "teen" | "suspended" | "staff" | "new_account";
 export function excluded(a: Account, ctx: { hostUid: string; linked: boolean; at: Date; minAgeDays: number }): Excluded | null {
   if (a.uid === ctx.hostUid) return "host";
   if (a.kid || a.uid.startsWith("kid_")) return "young";
   if (a.teen) return "teen";
   if (a.suspended) return "suspended";
+  if (a.staff) return "staff";
   if (ctx.linked) return "linked";
   const made = a.createdAt ? Date.parse(a.createdAt) : NaN;
   if (!Number.isFinite(made) || ctx.at.getTime() - made < daysMs(ctx.minAgeDays)) return "new_account";
