@@ -72,6 +72,8 @@ export default async function ChallengePage() {
     `Before the ${naira(s.cashKobo)} cash payout we confirm your identity (NIN and a face match, through Dojah) and handle any tax that applies.`,
     `The influencer also gets ${badge} of the identity-checked gold ✔ badge, free. Every prize has a ${n(s.claimDays)}-day claim window, and an unclaimed prize expires.`,
     "Bonus Credits can't be transferred or cashed out.",
+    "Before any prize is granted or paid, we check again that the account is in good standing: not suspended, posting not paused or closed, no content strike still counting and no open report. A prize waits until that's cleared, within its claim window.",
+    "A winning live is looked at by a person when our automatic checks find something or can't run, and its prizes wait until then. We may hold any prize while we look into suspected fraud.",
   ];
 
   return (
