@@ -1,6 +1,6 @@
 **NotesApp Inc. 2026 Equity Incentive Plan: summary**
 
-**This is a summary, not the plan. The plan is not in force yet.** No options can be granted until the Board and the stockholders approve it. The signed plan and each person's option agreement decide every question.
+**This is a summary, not the plan.** The Board and the stockholders of NotesApp Inc. approved the plan on 23 December 2026. No options have been granted yet: each grant needs its own Board approval and a signed option agreement. The signed plan and that agreement decide every question.
 
 ## What it is
 
