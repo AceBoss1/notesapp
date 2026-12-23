@@ -1,33 +1,46 @@
-import type { Firestore } from "firebase-admin/firestore";
-import { ADMIN_PROFILES } from "./admin";
-import { FOUNDERS, isFounder, personFor, type Founders, type PersonKey } from "./vision";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { COFOUNDERS, FOUNDERS, cleanCapTable, personFor, type CapTable, type PersonKey } from "./vision";
 import { setting } from "@/lib/config";
 
-// What the Vision model hands each person. The starting split is served only to the founders, never shipped in the
-// page's code: the three founders get the founders' split (the "bridge" case from the capital-structure registry). Nobody else gets anything.
-//   Founders' split: Emmanuel 67% (the remainder), Chimdinma 10% (US$500), Akujuobi 8% (US$3,000), up to 15% for angels at 5% per US$10,000 with the
-//   unsold part held as the FEBO reserve.
-const FOUNDER_BASE: Founders = { trackB: true, bridge: 10_000, cPct: 10, aPct: 8, cCash: 500, aCash: 3_000 };
+// What the Vision model hands each person: the founders get the cap table the owner entered from Carta; nobody else gets anything. The figures live only in
+// visionCapTable/current (server only: no Firestore rule opens it), so this public repository never holds them.
+const DOC = "visionCapTable/current";
+type Emails = Partial<Record<PersonKey, string>>;
 
 export type Caller = { uid: string; email: string; owner: boolean };
 export type VisionPayload = {
   viewer: PersonKey; real: PersonKey; canSwitch: boolean; people: PersonKey[];
-  founders: Founders;
+  cap: CapTable | null; emails?: Emails; // emails: the owner only
 };
 
-// The signed-in person: the VISION_PEOPLE email list first, then the owner (Emmanuel), then the name on their account.
-export async function whoIs(db: Firestore, c: Caller): Promise<PersonKey | null> {
-  const doc = await db.doc(`users/${c.uid}`).get();
-  const name = String(doc.data()?.displayName || ADMIN_PROFILES[c.email.toLowerCase()]?.displayName || "");
-  return personFor({ name, email: c.email, owner: c.owner, username: String(doc.data()?.username || "") }, setting("VISION_PEOPLE"));
+async function stored(db: Firestore): Promise<{ cap: CapTable | null; emails: Emails }> {
+  const d = (await db.doc(DOC).get()).data();
+  return { cap: (d?.cap as CapTable) ?? null, emails: (d?.emails as Emails) ?? {} };
 }
 
 // `as` lets the owner look at the model as another person to check what they see; anyone else's `as` is ignored.
 export async function visionFor(db: Firestore, c: Caller, as?: string | null): Promise<VisionPayload | null> {
-  const real = await whoIs(db, c);
-  if (!isFounder(real) || !real) return null;
+  const { cap, emails } = await stored(db);
+  const real = personFor(c, setting("VISION_PEOPLE"), emails);
+  if (!real) return null;
   const viewer: PersonKey = c.owner && as && (FOUNDERS as string[]).includes(as) ? (as as PersonKey) : real;
-  return {
-    viewer, real, canSwitch: c.owner, people: c.owner ? FOUNDERS : [], founders: FOUNDER_BASE,
-  };
+  return { viewer, real, canSwitch: c.owner, people: c.owner ? FOUNDERS : [], cap, ...(c.owner ? { emails } : {}) };
+}
+
+export class VisionError extends Error { constructor(message: string, public status = 400) { super(message); } }
+
+// The owner saves the cap table and the co-founders' sign-in emails.
+export async function saveCapTable(db: Firestore, c: Caller, raw: { cap?: unknown; emails?: Record<string, unknown> }) {
+  if (!c.owner) throw new VisionError("Only the owner can change the cap table.", 403);
+  let cap: CapTable;
+  try { cap = cleanCapTable(raw.cap); } catch (e) { throw new VisionError((e as Error).message); }
+  const emails: Emails = {};
+  for (const p of COFOUNDERS) {
+    const e = String(raw.emails?.[p] ?? "").trim().toLowerCase();
+    if (!e) continue;
+    if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new VisionError("That sign-in email doesn't look right.");
+    emails[p] = e;
+  }
+  if (emails.emmanuela && emails.emmanuela === emails.pearl) throw new VisionError("Each co-founder needs their own sign-in email.");
+  await db.doc(DOC).set({ cap, emails, updatedBy: c.uid, updatedAt: FieldValue.serverTimestamp() });
 }

@@ -2,71 +2,63 @@
 // worth on paper, how much of the vote each holds, and how long cash lasts. Pure functions, shared by the page (live sliders) and the checks.
 // Planning only: not a forecast and not an offer of securities. Paper value = stake x the last post-money; it ignores liquidation preferences and tax.
 
-export type PersonKey = "emmanuel" | "chimdinma" | "akujuobi";
-export const PERSON_LABEL: Record<PersonKey, string> = { emmanuel: "Emmanuel Adams", chimdinma: "Chimdinma Onwuegbu", akujuobi: "Ifeyinwa Akujuobi" };
-// The short name shown on chips and slider labels. Ifeyinwa is the name she uses on #NotesApp (@ify); the legal documents keep her registered name.
-export const PERSON_SHORT: Record<PersonKey, string> = { emmanuel: "Emmanuel", chimdinma: "Chimdinma", akujuobi: "Ifeyinwa" };
-// Sign-in by username: @ify is Ifeyinwa Akujuobi (the "akujuobi" key is the internal id of the second co-founder).
-export const USERNAME_TO_PERSON: Record<string, PersonKey> = { ify: "akujuobi", chimdinma: "chimdinma" };
-export const FOUNDERS: PersonKey[] = ["emmanuel", "chimdinma", "akujuobi"];
-export const isFounder = (p: PersonKey | null | undefined) => !!p && FOUNDERS.includes(p);
+export type PersonKey = "emmanuel" | "emmanuela" | "pearl";
+export const PERSON_LABEL: Record<PersonKey, string> = { emmanuel: "Emmanuel Adams", emmanuela: "Emmanuela Emmanuel", pearl: "Ezurukam Ijeoma Pearl" };
+export const PERSON_SHORT: Record<PersonKey, string> = { emmanuel: "Emmanuel", emmanuela: "Emmanuela", pearl: "Pearl" };
+export const FOUNDERS: PersonKey[] = ["emmanuel", "emmanuela", "pearl"];
+export const COFOUNDERS = ["emmanuela", "pearl"] as const;
 
-// Who is signed in, as a team member. An explicit email list (VISION_PEOPLE="chimdinma=a@x.com,akujuobi=b@y.com") wins; otherwise the
-// owner is Emmanuel, then the username (@ify is Ifeyinwa Akujuobi), then the name on the account. null = not a founder listed here (they don't get the model).
-export function personFor(input: { name?: string; email?: string; owner?: boolean; username?: string }, map?: string): PersonKey | null {
-  const email = (input.email || "").trim().toLowerCase();
-  for (const part of (map || "").split(",")) {
-    const [k, e] = part.split("=").map((s) => s.trim().toLowerCase());
-    if (k && e && e === email && k in PERSON_LABEL) return k as PersonKey;
-  }
+// The company's real cap table, as Carta shows it. The owner types it in on the page and it is kept in the database (lib/vision-server.ts), never in this
+// repository. `plan` is the staff option plan's reserve, counted as fully diluted.
+export type CapTable = { asOf: string; shares: Record<PersonKey, number>; authorized: number; plan: number };
+export const issuedShares = (c: CapTable) => FOUNDERS.reduce((n, p) => n + c.shares[p], 0);
+export const fullyDiluted = (c: CapTable) => issuedShares(c) + c.plan;
+export const planPct = (c: CapTable) => (fullyDiluted(c) > 0 ? (c.plan / fullyDiluted(c)) * 100 : 0);
+
+// Who may see the model: the owner is Emmanuel; a co-founder is known only by their sign-in email, from the list the owner keeps on the page or VISION_PEOPLE
+// ("emmanuela=a@x.com,pearl=b@y.com"). Never by the name or username on an account, which people can change themselves. null = no access.
+export function personFor(input: { email?: string; owner?: boolean }, map?: string, emails?: Partial<Record<PersonKey, string>>): PersonKey | null {
   if (input.owner) return "emmanuel";
-  const u = (input.username || "").trim().toLowerCase().replace(/^@/, "");
-  if (u && USERNAME_TO_PERSON[u]) return USERNAME_TO_PERSON[u];
-  const n = (input.name || "").toLowerCase();
-  if (/chimdinma|onwuegbu/.test(n)) return "chimdinma";
-  if (/akujuobi|ifeyinwa/.test(n)) return "akujuobi";
-  if (/\bemmanuel\b/.test(n) && /adams/.test(n)) return "emmanuel";
+  const email = (input.email || "").trim().toLowerCase();
+  if (!email) return null;
+  for (const p of COFOUNDERS) if (emails?.[p] && emails[p]!.trim().toLowerCase() === email) return p;
+  for (const part of (map || "").split(",")) {
+    const [k, e] = part.split("=").map((x) => x.trim().toLowerCase());
+    if (e === email && (COFOUNDERS as readonly string[]).includes(k)) return k as PersonKey;
+  }
   return null;
 }
 
+// What the owner typed, checked: whole share counts, at least one share issued, and no more issued than the charter authorizes.
+const count = (v: unknown, what: string) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[,\s]/g, "") || NaN);
+  if (!Number.isInteger(n) || n < 0 || n > 1e12) throw new Error(`${what} must be a whole number of shares.`);
+  return n;
+};
+export function cleanCapTable(raw: unknown): CapTable {
+  const r = (raw ?? {}) as { asOf?: unknown; shares?: Record<string, unknown>; authorized?: unknown; plan?: unknown };
+  const asOf = String(r.asOf ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) throw new Error("Add the date of the Carta cap table.");
+  const shares = Object.fromEntries(FOUNDERS.map((p) => [p, count(r.shares?.[p], `${PERSON_SHORT[p]}'s shares`)])) as Record<PersonKey, number>;
+  const c = { asOf, shares, authorized: count(r.authorized, "Shares authorized"), plan: count(r.plan, "The staff option plan") };
+  if (issuedShares(c) <= 0) throw new Error("Add at least one founder's shares.");
+  if (issuedShares(c) > c.authorized) throw new Error("More shares are issued than authorized. Check the figures against Carta.");
+  return c;
+}
+
 export type Round = { name: string; on: boolean; raise: number; post: number; target: number; users: number }; // US$ ; target = pool size wanted after the round, % (0 = no top-up) ; users = verified registered users needed before the round opens (0 = no gate)
-export type Founders = { trackB: boolean; bridge: number; cPct: number; aPct: number; cCash: number; aCash: number };
 export type Company = { pool: number; poolAt: "formation" | "preA" | "none"; rounds: Round[]; dual: "never" | "last" | "all"; V: number; classB: [boolean, boolean, boolean] };
 export type Business = { users: number; conv: number; churn: number; burn: number; burnVar: number; burnExp: number; expansion: number; growth: number; cash: number; fx: number }; // burn = monthly cost at 100,000 users; burnVar = % of it that grows with users; burnExp = how fast that part grows (0 fixed, 1 in step with users); expansion = one-time spend to open new countries or continents, N; growth = new registered users each month, % of today's users
 
-// 0 Emmanuel 1 Chimdinma 2 Akujuobi 3 angels 4 FEBO reserve 5 option pool 6.. one investor per round
-export const HOLDERS = ["Emmanuel Adams", "Chimdinma Onwuegbu", "Ifeyinwa Akujuobi", "Angels (bridge)", "FEBO reserve", "Option pool"];
+// 0 Emmanuel 1 Emmanuela 2 Pearl 3 staff option plan 4.. one investor per round
+export const POOL = 3;
+export const FIRST_ROUND = 4;
+export const HOLDERS = [...FOUNDERS.map((p) => PERSON_LABEL[p]), "Staff option plan"];
 export const ROUND_NAMES = ["Pre-Seed", "Seed", "Series A", "Series B", "Series C", "Exit / IPO"];
-const N = 12;
+const N = 10;
 
 export type Snap = { name: string; v: number[]; vote: number[]; post: number };
 export type Result = { snaps: Snap[]; last: Snap; finalValue: number; raises: number[]; warnings: { poolLate: boolean } };
-
-// Founders' starting split. The bridge sells 5% per US$10,000 of a 15% block to angels; what is not sold is the FEBO reserve (no votes while unallocated).
-export function startingSplit(f: Founders) {
-  const angel = f.trackB ? Math.min(15, (f.bridge / 10000) * 5) : 0;
-  const febo = f.trackB ? 15 - angel : 0;
-  const e = 100 - f.cPct - f.aPct - (f.trackB ? 15 : 0);
-  return { e, c: f.cPct, a: f.aPct, angel, febo };
-}
-
-// The founders' sliders cannot all be pushed up at once: Emmanuel keeps at least EMMANUEL_MIN% of the founders' stock (after the angel block, if any), each
-// co-founder holds between COFOUNDER_MIN% and COFOUNDER_MAX%. When one slider goes up and there is no room, the other co-founder comes down first; if that
-// still is not enough (the other is already at the minimum), the slider you are moving stops where the limit is.
-export const EMMANUEL_MIN = 50;
-export const COFOUNDER_MIN = 2;
-export const COFOUNDER_MAX = 25;
-export function balanceFounders(f: Founders, moved: "c" | "a" | "bridge" = "c"): Founders {
-  const block = f.trackB ? 15 : 0;
-  const room = 100 - block - EMMANUEL_MIN; // what the two co-founders can hold between them
-  let c = Math.min(COFOUNDER_MAX, Math.max(COFOUNDER_MIN, f.cPct));
-  let a = Math.min(COFOUNDER_MAX, Math.max(COFOUNDER_MIN, f.aPct));
-  if (c + a > room) {
-    if (moved === "a") { c = Math.max(COFOUNDER_MIN, room - a); a = Math.min(a, room - c); }
-    else { a = Math.max(COFOUNDER_MIN, room - c); c = Math.min(c, room - a); }
-  }
-  return { ...f, cPct: c, aPct: a };
-}
 
 // Per round: the share sold (raise / post-money) and the pool top-up needed to leave the pool at its target after the round (taken from existing holders, as
 // investors usually require). Depends only on the pool and the rounds, never on the founders' split.
@@ -84,14 +76,14 @@ export function roundMath(c: Company): { p: number; t: number; poolAfter: number
   });
 }
 
-export function runModel(f: Founders, c: Company): Result {
-  const s = startingSplit(f);
+export function runModel(cap: CapTable, c: Company): Result {
   const cur = new Array<number>(N).fill(0);
-  [s.e, s.c, s.a, s.angel, s.febo].forEach((x, i) => (cur[i] = x / 100));
-  const snaps: { name: string; v: number[]; post: number }[] = [{ name: "Start", v: cur.slice(), post: 0 }];
+  const issued = issuedShares(cap) || 1;
+  FOUNDERS.forEach((p, i) => (cur[i] = cap.shares[p] / issued));
+  const snaps: { name: string; v: number[]; post: number }[] = [{ name: "Today", v: cur.slice(), post: 0 }];
   const pool = c.pool / 100;
   let poolDone = false;
-  const carve = () => { for (let k = 0; k < N; k++) cur[k] *= 1 - pool; cur[5] += pool; poolDone = true; snaps.push({ name: "Pool", v: cur.slice(), post: 0 }); };
+  const carve = () => { for (let k = 0; k < N; k++) cur[k] *= 1 - pool; cur[POOL] += pool; poolDone = true; snaps.push({ name: "+ Staff plan", v: cur.slice(), post: 0 }); };
   if (c.poolAt === "formation" && pool > 0) carve();
   const raises = new Array<number>(N).fill(0);
   let finalValue = 0;
@@ -102,16 +94,16 @@ export function runModel(f: Founders, c: Company): Result {
     const { p, t } = rm[i];
     const keep = Math.max(0, 1 - p - t);
     for (let k = 0; k < N; k++) cur[k] *= keep;
-    cur[5] += t;
-    cur[6 + i] = p;
-    raises[6 + i] = r.raise;
+    cur[POOL] += t;
+    cur[FIRST_ROUND + i] = p;
+    raises[FIRST_ROUND + i] = r.raise;
     snaps.push({ name: r.name, v: cur.slice(), post: r.post });
     finalValue = r.post;
   });
   const out: Snap[] = snaps.map((sn, idx) => {
     const dual = c.dual === "all" || (c.dual === "last" && idx === snaps.length - 1);
-    // Unissued pool and unsold FEBO shares carry no votes; investors vote as converted.
-    const w = sn.v.map((x, k) => (k === 4 || k === 5 ? 0 : x * (k < 3 && c.classB[k] && dual ? c.V : 1)));
+    // The unissued staff plan carries no votes; investors vote as converted.
+    const w = sn.v.map((x, k) => (k === POOL ? 0 : x * (k < 3 && c.classB[k] && dual ? c.V : 1)));
     const tot = w.reduce((a, b) => a + b, 0) || 1;
     return { ...sn, vote: w.map((x) => x / tot) };
   });
@@ -185,7 +177,7 @@ const R = (name: string, on: boolean, raise: number, post: number, users = 0, ta
 const noRound = (name: string, users = 0) => R(name, false, 0, 0, users);
 export const SCENARIOS: Scenario[] = [
   {
-    key: "worst", label: "Worst case", note: "Growth stalls at 25,000 users: bridge and a small Pre-Seed, then a modest sale. No gate beyond Pre-Seed opens.",
+    key: "worst", label: "Worst case", note: "Growth stalls at 25,000 users: a small Pre-Seed, then a modest sale. No gate beyond Pre-Seed opens.",
     company: { pool: 15, poolAt: "formation", dual: "never", V: 10, rounds: [R("Pre-Seed", true, 100_000, 1_000_000), R("Seed", true, 1_000_000, 6_000_000, GATES.seed), R("Series A", true, 8_000_000, 40_000_000, GATES.seriesA), noRound("Series B", GATES.seriesB), noRound("Series C", GATES.seriesC), R("Exit (small sale)", true, 0, 3_000_000)] },
     business: { users: 25_000, conv: 0.25, churn: 12, burn: 1_142_600, burnVar: 70, burnExp: 0.75, expansion: 0, growth: 0, cash: 665_000, fx: 1333 },
   },

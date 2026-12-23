@@ -4,17 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import {
-  AFRICA_MOBILE_USERS, COFOUNDER_MAX, COFOUNDER_MIN, EMMANUEL_MIN, GATES, GATE_NOTE, HOLDERS, PERSON_LABEL, PERSON_SHORT, ROUND_NAMES, SCENARIOS, applyGates, fmtNgn, fmtPct, fmtUsd, balanceFounders, fmtUsers, posFromUsers, roundMath, roundStats, runModel, runway, startingSplit, usersFromPos,
-  type Business, type Company, type Founders, type PersonKey, type Round,
+  AFRICA_MOBILE_USERS, COFOUNDERS, FIRST_ROUND, FOUNDERS, GATES, GATE_NOTE, HOLDERS, POOL, PERSON_LABEL, PERSON_SHORT, ROUND_NAMES, SCENARIOS, applyGates, fmtNgn, fmtPct, fmtUsd, fmtUsers, fullyDiluted, issuedShares, planPct, posFromUsers, roundMath, roundStats, runModel, runway, usersFromPos,
+  type Business, type CapTable, type Company, type PersonKey, type Round,
 } from "@/lib/vision";
 
-type Payload = { viewer: PersonKey; real: PersonKey; canSwitch: boolean; people: PersonKey[]; founders: Founders };
+type Payload = { viewer: PersonKey; real: PersonKey; canSwitch: boolean; people: PersonKey[]; cap: CapTable | null; emails?: Partial<Record<PersonKey, string>> };
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 const field = "mt-1 block w-full rounded-lg border border-rule bg-card px-2 py-1.5 text-sm";
 const chip = (on: boolean) => `rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${on ? "border-crimson bg-crimson text-paper" : "border-rule hover:border-crimson"}`;
-const fresh = (k: "worst" | "base" | "vision") => { const s = SCENARIOS.find((x) => x.key === k)!; return { company: { ...s.company, rounds: s.company.rounds.map((r) => ({ ...r })), classB: [true, false, false] as [boolean, boolean, boolean] }, business: { ...s.business } }; };
+// A scenario to start from. The staff plan takes its size from the saved cap table once there is one.
+const fresh = (k: "worst" | "base" | "vision", cap?: CapTable | null) => { const s = SCENARIOS.find((x) => x.key === k)!; return { company: { ...s.company, ...(cap ? { pool: Math.round(planPct(cap) * 10) / 10 } : {}), rounds: s.company.rounds.map((r) => ({ ...r })), classB: [true, false, false] as [boolean, boolean, boolean] }, business: { ...s.business } }; };
 // The holder rows that belong to each person, so the page can focus on "you".
-const ROW: Partial<Record<PersonKey, number>> = { emmanuel: 0, chimdinma: 1, akujuobi: 2 };
+const ROW: Record<PersonKey, number> = { emmanuel: 0, emmanuela: 1, pearl: 2 };
 
 function Slider({ label, value, min, max, step, show, onChange, disabled }: { label: string; value: number; min: number; max: number; step: number; show: string; onChange: (n: number) => void; disabled?: boolean }) {
   return (
@@ -28,6 +29,61 @@ const Tile = ({ label, value, note, ngn }: { label: string; value: string; note?
   <div className="card p-3"><p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">{label}</p><p className="mt-1 font-display text-2xl text-ink">{value}</p>{ngn && <p className="font-mono text-xs text-slate">{ngn}</p>}{note && <p className="mt-1 text-xs text-slate">{note}</p>}</div>
 );
 
+// The owner's form for the real cap table: the share counts Carta shows, and the email each co-founder signs in with (which is what lets them in).
+function CapTableForm({ cap, emails, save }: { cap: CapTable | null; emails: Partial<Record<PersonKey, string>>; save: (b: { cap: unknown; emails: unknown }) => Promise<void> }) {
+  const n = (x?: number) => (x === undefined ? "" : x.toLocaleString("en-US"));
+  const [f, setFields] = useState<Record<string, string>>({
+    asOf: cap?.asOf ?? "", authorized: n(cap?.authorized), plan: n(cap?.plan),
+    ...Object.fromEntries(FOUNDERS.map((p) => [p, n(cap?.shares[p])])), ...Object.fromEntries(COFOUNDERS.map((p) => [`${p}Email`, emails[p] ?? ""])),
+  });
+  const [state, setState] = useState<{ busy?: boolean; error?: string; ok?: boolean }>({});
+  const input = (k: string, label: string, type = "text") => (
+    <label className="block text-xs text-slate">{label}<input className={field} type={type} inputMode={type === "text" ? "numeric" : undefined} autoComplete="off" value={f[k]} onChange={(e) => { setFields({ ...f, [k]: e.target.value }); setState({}); }} /></label>
+  );
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setState({ busy: true });
+    try {
+      await save({ cap: { asOf: f.asOf, authorized: f.authorized, plan: f.plan, shares: Object.fromEntries(FOUNDERS.map((p) => [p, f[p]])) }, emails: Object.fromEntries(COFOUNDERS.map((p) => [p, f[`${p}Email`]])) });
+      setState({ ok: true });
+    } catch (err) { setState({ error: (err as Error).message }); }
+  };
+  return (
+    <details className="card mt-6 p-4" open={!cap}>
+      <summary className="cursor-pointer font-ui text-sm font-semibold text-ink">Cap table from Carta <span className="font-normal text-slate">· only you can see and change this form</span></summary>
+      <form onSubmit={submit} className="mt-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FOUNDERS.map((p) => <div key={p}>{input(p, `${PERSON_SHORT[p]}, shares`)}</div>)}
+          {input("authorized", "Shares authorized")}
+          {input("plan", "Staff option plan, shares reserved")}
+          {input("asOf", "Carta date", "date")}
+          {COFOUNDERS.map((p) => <div key={p}>{input(`${p}Email`, `${PERSON_SHORT[p]}'s sign-in email`, "email")}</div>)}
+        </div>
+        <p className="mt-3 text-xs text-slate">Saved privately, never in the code. A co-founder sees this page only when they have staff access and sign in with the email above. Leave it empty to keep them out.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn-primary !px-5 !py-2" disabled={state.busy}>{state.busy ? "Saving…" : "Save cap table"}</button>
+          {state.ok && <span className="text-sm text-green-700" role="status">Saved.</span>}
+          {state.error && <span className="text-sm text-red-700" role="alert">{state.error}</span>}
+        </div>
+      </form>
+    </details>
+  );
+}
+
+// Who owns the company, fully diluted, as one bar.
+const BAR = ["bg-crimson", "bg-crimson/50", "bg-amber-500", "bg-ink/20"];
+function CapBar({ cap }: { cap: CapTable }) {
+  const total = fullyDiluted(cap);
+  const parts = [...FOUNDERS.map((p) => ({ name: PERSON_SHORT[p], n: cap.shares[p] })), { name: "Staff plan", n: cap.plan }];
+  return (
+    <div className="card mt-6 p-4">
+      <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Who owns the company, fully diluted</p>
+      <div className="mt-3 flex h-6 overflow-hidden rounded-lg" aria-hidden>{parts.map((x, i) => <span key={x.name} className={BAR[i]} style={{ width: `${(x.n / total) * 100}%` }} />)}</div>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">{parts.map((x, i) => <li key={x.name} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${BAR[i]}`} aria-hidden />{x.name} <span className="font-mono">{fmtPct(x.n / total)}</span></li>)}</ul>
+      <p className="mt-2 text-xs text-slate">From Carta, {new Date(`${cap.asOf}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}: {issuedShares(cap).toLocaleString("en-US")} shares issued{cap.plan > 0 ? `, plus ${cap.plan.toLocaleString("en-US")} for the staff option plan` : ""}.</p>
+    </div>
+  );
+}
+
 // The founders' and C-suite's slider model of the company's future. It opens focused on whoever is signed in: a founder sees their own stake, value, vote
 // and cash multiple with their row highlighted. The owner can view as anyone.
 export default function VisionPage() {
@@ -39,17 +95,24 @@ export default function VisionPage() {
   const [gates, setGates] = useState(true); // rounds stay locked until the users slider reaches their gate
   const [hold, setHold] = useState<"stake" | "valuation">("stake"); // what stays put when the raise changes
   const [{ company, business }, setM] = useState(() => fresh("base"));
-  const [fnd, setFnd] = useState<Founders | null>(null);
+  const cap = data?.cap ?? null;
 
   const load = useCallback(async () => {
     setError("");
     const r = await fetch(`/api/admin/vision${as ? `?as=${as}` : ""}`, { headers: { Authorization: `Bearer ${await user!.getIdToken()}` } });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Something went wrong");
-    setData(j); setFnd(j.founders ?? null);
+    setData(j);
+    if (j.cap) setM((m) => ({ ...m, company: { ...m.company, pool: Math.round(planPct(j.cap) * 10) / 10 } }));
   }, [user, as]);
   useEffect(() => { if (user) load().catch((e) => setError(e.message)); }, [user, load]);
 
+  const saveCap = async (body: { cap: unknown; emails: unknown }) => {
+    const r = await fetch("/api/admin/vision", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user!.getIdToken()}` }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Something went wrong");
+    await load();
+  };
   const setCo = (p: Partial<Company>) => { setPreset("custom"); setM((m) => ({ ...m, company: { ...m.company, ...p } })); };
   const setBiz = (p: Partial<Business>) => { setPreset("custom"); setM((m) => ({ ...m, business: { ...m.business, ...p } })); };
   const setRound = (i: number, p: Partial<Round>) => setCo({ rounds: company.rounds.map((r, k) => (k === i ? { ...r, ...p } : r)) });
@@ -57,11 +120,10 @@ export default function VisionPage() {
   // changing the share sold recalculates the post-money; changing the post-money recalculates the share sold.
   const editRaise = (i: number, raise: number) => { const r = company.rounds[i]; setRound(i, hold === "stake" && r.raise > 0 && r.post > 0 ? { raise, post: Math.round((raise * r.post) / r.raise) } : { raise }); };
   const editStake = (i: number, pct: number) => { const r = company.rounds[i]; if (pct > 0 && r.raise > 0) setRound(i, { post: Math.round((r.raise * 100) / pct) }); };
-  const setF = (p: Partial<Founders>, moved: "c" | "a" | "bridge" = "c") => { setPreset("custom"); setFnd((f) => (f ? balanceFounders({ ...f, ...p }, moved) : f)); };
 
   const me = data?.viewer;
   const gated = useMemo(() => applyGates(company, business.users, gates), [company, business.users, gates]);
-  const model = useMemo(() => (fnd ? runModel(fnd, gated.company) : null), [fnd, gated]);
+  const model = useMemo(() => (cap ? runModel(cap, gated.company) : null), [cap, gated]);
   const rw = useMemo(() => runway(business), [business]);
   const rmath = useMemo(() => roundMath(gated.company), [gated]);
 
@@ -75,18 +137,18 @@ export default function VisionPage() {
   const mine = me ? ROW[me] : undefined;
   const lastStage = model?.last;
   const finalValue = model?.finalValue ?? 0;
-  const cashIn = me === "chimdinma" ? fnd?.cCash : me === "akujuobi" ? fnd?.aCash : undefined;
   const notes: { tone: string; text: string }[] = [];
   if (model && lastStage && me) {
-    const resv = lastStage.v[4] + lastStage.v[5];
+    const resv = lastStage.v[POOL];
     const eVote = lastStage.vote[0];
     if (eVote < 0.5) notes.push({ tone: "text-red-700", text: `Emmanuel holds ${fmtPct(eVote)} of the votes at the last stage. Under Delaware's default rules most decisions pass by a majority of the votes, so he could be outvoted. Class B stock or a voting agreement would change that.` });
     else notes.push({ tone: "text-green-700", text: `Emmanuel holds ${fmtPct(eVote)} of the votes at the last stage${company.dual !== "never" && company.classB[0] ? " with Class B stock. Delaware counsel must confirm the charter and any listing rules allow it" : ""}.` });
     if (me !== "emmanuel" && mine !== undefined) notes.push({ tone: "text-ink", text: `Your own vote is ${fmtPct(lastStage.vote[mine])} at the last stage: ${fmtPct(lastStage.v[mine])} of the shares${company.dual !== "never" && company.classB[mine] ? ` with ${company.V} votes each` : " with one vote each"}.` });
-    if (resv > 0.2) notes.push({ tone: "text-amber-700", text: `Unissued reserves are ${fmtPct(resv)} of the company at the last stage. Investors usually accept 10 to 15% and push back above 20%.` });
-    if (company.poolAt === "preA") notes.push({ tone: "text-amber-700", text: "The pool is set to appear just before Series A, but the Plan assumes it exists at formation. Choose “At formation” to match the documents." });
-    if (!model.last.v.slice(6).some((x) => x > 0)) notes.push({ tone: "text-amber-700", text: "No outside round is switched on, so ownership only changes through the pool." });
+    if (resv > 0.2) notes.push({ tone: "text-amber-700", text: `The staff plan is ${fmtPct(resv)} of the company at the last stage. Investors usually accept 10 to 15% and push back above 20%.` });
+    if (company.poolAt === "preA") notes.push({ tone: "text-amber-700", text: "The staff plan is set to appear just before Series A. Choose “Now” to match our documents." });
+    if (!model.last.v.slice(FIRST_ROUND).some((x) => x > 0)) notes.push({ tone: "text-amber-700", text: "No outside round is switched on, so ownership only changes through the pool." });
   }
+  if (cap && fullyDiluted(cap) >= cap.authorized) notes.push({ tone: "text-amber-700", text: `With the staff plan, ${fullyDiluted(cap).toLocaleString("en-US")} of ${cap.authorized.toLocaleString("en-US")} authorized shares are used. Angels or a funding round need more shares authorized first: ask counsel.` });
   const nextGate = company.rounds.find((r, i) => gated.locked[i]);
   if (nextGate) notes.push({ tone: "text-amber-700", text: `${nextGate.name} is locked: it needs ${fmtUsers(nextGate.users)} verified users and the business case has ${fmtUsers(business.users)}. Move the users slider or press a gate button to unlock it.` });
   company.rounds.forEach((r, i) => { const st = roundStats(r, business.conv, fx); if (r.on && !gated.locked[i] && st && st.multiple > 60 && Number.isFinite(st.multiple)) notes.push({ tone: "text-amber-700", text: `${r.name} at ${fmtUsd(r.post)} on ${fmtUsers(r.users)} users is ${Math.round(st.multiple)}× the net revenue those users bring at ${business.conv}% conversion (${fmtUsd(st.perUser)} a user). Investors will ask what justifies it.` }); });
@@ -120,43 +182,34 @@ export default function VisionPage() {
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="font-ui text-xs font-semibold text-slate">Scenario</span>
-            {SCENARIOS.map((s) => <button key={s.key} type="button" className={chip(preset === s.key)} onClick={() => { setPreset(s.key); setM(fresh(s.key)); }}>{s.label}</button>)}
+            {SCENARIOS.map((s) => <button key={s.key} type="button" className={chip(preset === s.key)} onClick={() => { setPreset(s.key); setM(fresh(s.key, cap)); }}>{s.label}</button>)}
             <span className="text-xs text-slate">{SCENARIOS.find((s) => s.key === preset)?.note ?? "Custom settings"}</span>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {model && lastStage && me && (<>
-              {me === "emmanuel" ? <>
-                <Tile label="You own" value={fmtPct(lastStage.v[0])} note={`of the company at the last stage (starts at ${fmtPct(model.snaps[0].v[0])})`} />
-                <Tile label="Your paper value" value={fmtUsd(lastStage.v[0] * model.finalValue)} ngn={ngn(lastStage.v[0] * model.finalValue)} note="stake × last post-money" />
-                <Tile label="Your voting power" value={fmtPct(lastStage.vote[0])} note="reserves carry no votes" />
-                <Tile label="The three founders own" value={fmtPct(lastStage.v[0] + lastStage.v[1] + lastStage.v[2])} note={`votes ${fmtPct(lastStage.vote[0] + lastStage.vote[1] + lastStage.vote[2])}`} />
-              </> : <>
-                <Tile label="You own" value={fmtPct(lastStage.v[mine!])} note={`at the last stage (starts at ${fmtPct(model.snaps[0].v[mine!])})`} />
-                <Tile label="Your paper value" value={fmtUsd(lastStage.v[mine!] * model.finalValue)} ngn={ngn(lastStage.v[mine!] * model.finalValue)} note={cashIn ? `on US$${cashIn.toLocaleString("en-US")} paid in plus work: ${(lastStage.v[mine!] * model.finalValue / cashIn).toLocaleString("en-US", { maximumFractionDigits: 0 })}x` : "stake × last post-money"} />
-                <Tile label="Your voting power" value={fmtPct(lastStage.vote[mine!])} note={company.dual !== "never" && company.classB[mine!] ? `${company.V} votes a share` : "one vote a share"} />
-                <Tile label="Emmanuel's voting power" value={fmtPct(lastStage.vote[0])} note="the CEO's seat" />
-              </>}
+            {model && cap && lastStage && me && mine !== undefined && (<>
+              <Tile label="You own today" value={fmtPct(model.snaps[0].v[mine])} note={`${cap.shares[me].toLocaleString("en-US")} of ${issuedShares(cap).toLocaleString("en-US")} shares`} />
+              <Tile label="At the last stage" value={fmtPct(lastStage.v[mine])} note={`after ${lastStage.name}`} />
+              <Tile label="Your paper value" value={fmtUsd(lastStage.v[mine] * model.finalValue)} ngn={ngn(lastStage.v[mine] * model.finalValue)} note="stake × last post-money" />
+              <Tile label="Your voting power" value={fmtPct(lastStage.vote[mine])} note={me === "emmanuel" ? "the staff plan carries no votes" : `Emmanuel's is ${fmtPct(lastStage.vote[0])}`} />
             </>)}
           </div>
+
+          {!cap && !data.canSwitch && <p className="card mt-2 p-4 text-sm text-slate">The cap table hasn&apos;t been added yet. The CEO adds it from Carta.</p>}
+          {data.canSwitch && data.viewer === data.real && <CapTableForm key={cap?.asOf ?? "new"} cap={cap} emails={data.emails ?? {}} save={saveCap} />}
+          {cap && <CapBar cap={cap} />}
 
           <div className="mt-8 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
             <div className="card space-y-4 p-4">
               <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Company</p>
-              <Slider label="Option pool, % fully diluted" value={company.pool} min={0} max={25} step={1} show={`${company.pool}%`} onChange={(n) => setCo({ pool: n })} />
-              <label className="block text-xs text-slate">Pool created<select className={field} value={company.poolAt} onChange={(e) => setCo({ poolAt: e.target.value as Company["poolAt"] })}><option value="formation">At formation (our documents)</option><option value="preA">Just before Series A</option><option value="none">No pool</option></select></label>
-              {fnd && <>
-                <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Founders and bridge</p>
-                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={fnd.trackB} onChange={(e) => setF({ trackB: e.target.checked })} /> Bridge: angels and FEBO reserve</label>
-                <Slider label="Angel bridge raised" value={fnd.bridge} min={0} max={30000} step={1000} show={`${fmtUsd(fnd.bridge)} · ${ngn(fnd.bridge)}`} onChange={(n) => setF({ bridge: n })} disabled={!fnd.trackB} />
-                <Slider label="Chimdinma, % of founders' stock" value={fnd.cPct} min={COFOUNDER_MIN} max={COFOUNDER_MAX} step={0.5} show={`${fnd.cPct}%`} onChange={(n) => setF({ cPct: n }, "c")} />
-                <Slider label="Ifeyinwa, % of founders' stock" value={fnd.aPct} min={COFOUNDER_MIN} max={COFOUNDER_MAX} step={0.5} show={`${fnd.aPct}%`} onChange={(n) => setF({ aPct: n }, "a")} />
-                <p className="text-xs text-slate">Emmanuel holds the remainder: <span className="font-mono text-ink">{startingSplit(fnd).e.toFixed(1)}%</span>. He keeps at least {EMMANUEL_MIN}%; if one co-founder goes up with no room left, the other comes down.</p>
+              <Slider label="Staff option plan, % fully diluted" value={company.pool} min={0} max={25} step={0.5} show={`${company.pool}%`} onChange={(n) => setCo({ pool: n })} />
+              <label className="block text-xs text-slate">Staff plan created<select className={field} value={company.poolAt} onChange={(e) => setCo({ poolAt: e.target.value as Company["poolAt"] })}><option value="formation">Now (our documents)</option><option value="preA">Just before Series A</option><option value="none">No plan</option></select></label>
+              {cap && <>
                 <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Voting</p>
                 <label className="block text-xs text-slate">Dual-class stock in effect<select className={field} value={company.dual} onChange={(e) => setCo({ dual: e.target.value as Company["dual"] })}><option value="never">Never</option><option value="last">Only at the last stage</option><option value="all">All stages</option></select></label>
                 <Slider label="Class B votes per share" value={company.V} min={2} max={20} step={1} show={`${company.V}x`} onChange={(n) => setCo({ V: n })} />
                 <div className="flex flex-wrap gap-3 text-xs">
-                  {(["Emmanuel", "Chimdinma", "Ifeyinwa"] as const).map((n, i) => <label key={n} className="flex items-center gap-1.5"><input type="checkbox" checked={company.classB[i]} onChange={(e) => { const b = [...company.classB] as Company["classB"]; b[i] = e.target.checked; setCo({ classB: b }); }} /> {n} holds Class B</label>)}
+                  {FOUNDERS.map((p) => PERSON_SHORT[p]).map((n, i) => <label key={n} className="flex items-center gap-1.5"><input type="checkbox" checked={company.classB[i]} onChange={(e) => { const b = [...company.classB] as Company["classB"]; b[i] = e.target.checked; setCo({ classB: b }); }} /> {n} holds Class B</label>)}
                 </div>
               </>}
               <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Business case</p>

@@ -16,7 +16,6 @@ export const CHANGELOG: Release[] = [
     date: "2026-12-23",
     changes: [
       { kind: "changed", text: "For our team: the Employee Handbook now has both Staff login links, how to add staff pages to your menu shortcuts, and new rules: a separate work profile for your staff account, and no unknown apps on a device with staff access. Please read it and confirm it again." },
-      { kind: "changed", text: "For our team: the Vision model is for the founders only. The staff option view is gone." },
     ],
   },
   {

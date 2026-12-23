@@ -170,6 +170,7 @@
     "test:scheduled-posts-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/scheduled-posts/scheduled.emulator.ts\"",
     "test:org-hub": "npx -y tsx tests/org-hub/hub.test.ts",
     "test:org-hub-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/org-hub/hub.emulator.ts\"",
+    "test:vision": "npx -y tsx tests/vision/vision.test.ts",
     "test:staff-hub": "npx -y tsx tests/staff-hub/staff-hub.test.ts",
     "test:staff-hub-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/staff-hub/staff-hub.emulator.ts\"",
     "test:org-payroll": "npx -y tsx tests/org-payroll/payroll.test.ts",
