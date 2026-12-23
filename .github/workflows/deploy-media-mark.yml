@@ -1,0 +1,57 @@
+name: Deploy media mark
+# The media-mark worker (workers/media-mark: the NotesApp mark laid onto uploaded pictures by Cloudflare Images; docs/CLOUDFLARE_MOVE.md
+# stage 3). Runs by hand only (Actions → Deploy media mark → Run workflow). Deploying changes nothing on the site: pictures are marked on
+# Cloudflare only once MEDIA_MARK_URL and MEDIA_MARK_SECRET are set in Vercel (workers/media-mark/README.md).
+# Needs the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit) and CLOUDFLARE_ACCOUNT_ID, and MEDIA_MARK_SECRET (the same
+# value as in Vercel), which this gives the worker. Without the Cloudflare secrets the job says so and stops, green.
+on:
+  workflow_dispatch:
+
+concurrency: { group: deploy-media-mark, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      HAS_MARK_SECRET: ${{ secrets.MEDIA_MARK_SECRET != '' }}
+    steps:
+      - name: No Cloudflare keys yet
+        if: env.HAS_KEYS != 'true'
+        run: echo "::notice title=Media mark not deployed::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets, then run this workflow again. Nothing was deployed."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEYS == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEYS == 'true'
+        with: { node-version: 22 }
+      - name: Type-check the worker
+        if: env.HAS_KEYS == 'true'
+        run: npx -y -p typescript@5.9.3 tsc -p workers/media-mark
+      - name: Deploy
+        if: env.HAS_KEYS == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/media-mark
+          wranglerVersion: "4.40.0"
+          command: deploy
+      # After the deploy, so the worker exists when its secret is set. wrangler-action uploads the names listed under secrets (taking
+      # their values from env) before running its command, which here only lists the worker's secret names (never their values).
+      - name: Set the worker's MEDIA_MARK_SECRET
+        if: env.HAS_KEYS == 'true' && env.HAS_MARK_SECRET == 'true'
+        uses: cloudflare/wrangler-action@v3
+        env:
+          MEDIA_MARK_SECRET: ${{ secrets.MEDIA_MARK_SECRET }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/media-mark
+          wranglerVersion: "4.40.0"
+          secrets: |
+            MEDIA_MARK_SECRET
+          command: secret list
+      - name: No MEDIA_MARK_SECRET yet
+        if: env.HAS_KEYS == 'true' && env.HAS_MARK_SECRET != 'true'
+        run: echo "::warning title=Media mark has no secret::Deployed, but the worker turns every request away until it has MEDIA_MARK_SECRET. Add the repository secret MEDIA_MARK_SECRET (the same value as in Vercel) and run this workflow again (workers/media-mark/README.md)."

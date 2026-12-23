@@ -11,11 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.300.0",
+    version: "v0.301.0",
     bump: "minor",
     date: "2026-12-23",
     changes: [
       { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.300.0",
+    bump: "minor",
+    date: "2026-12-23",
+    changes: [
+{ kind: "added", text: "For our team: the NotesApp mark can be put on posted pictures by Cloudflare instead of in a Vercel function, so uploads finish sooner and cost Vercel less. Off until the media-mark worker is deployed and its address is added to Vercel; any picture it can't take is marked as before." },
     ],
   },
   {

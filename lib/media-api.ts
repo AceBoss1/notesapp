@@ -8,7 +8,8 @@ import {
   copyWithWatermark, createPublicDirectUpload, createWatermarkProfile, deleteAudioDownload, deleteDownloads, enableAudioDownload, getAudioDownload, deleteVideo, deleteWatermarkProfile, downloadToken, enableDownloads, getDownloads,
   getVideo, StreamError, streamConfigured,
 } from "./stream";
-import { markPicture, renderVideoMark } from "./media-watermark";
+import { markOverlays, markPicture, renderVideoMark } from "./media-watermark";
+import { markPictureBest, type CloudflareMark } from "./media-mark-cloudflare";
 import { MediaError, type MediaDeps } from "./media-server";
 import { MEDIA_LIVE } from "./media-rules";
 import { effectiveTier, type AccountTier } from "./users";
@@ -34,6 +35,11 @@ async function fetchFile(url: string, maxBytes: number): Promise<{ bytes: Buffer
     return bytes.length && bytes.length <= maxBytes ? { bytes, type: r.headers.get("content-type") ?? "" } : null;
   } catch { return null; }
 }
+// Marking pictures on Cloudflare (workers/media-mark) once MEDIA_MARK_URL and MEDIA_MARK_SECRET are set; lib/media-mark-cloudflare.ts.
+function cloudflareMark(): CloudflareMark | null {
+  const url = setting("MEDIA_MARK_URL"), secret = setting("MEDIA_MARK_SECRET");
+  return url && secret && /^https:\/\//.test(url) ? { url, secret, overlays: markOverlays } : null;
+}
 export function mediaDeps(): MediaDeps {
   return {
     publicUrl: r2PublicUrl,
@@ -49,7 +55,7 @@ export function mediaDeps(): MediaDeps {
     write: async (key, bytes, type, cacheControl = "public, max-age=31536000, immutable") => { await getR2Client().send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: bytes, ContentType: type, CacheControl: cacheControl })); },
     // Unlike the account-deletion helper, a failed delete is reported: the marking steps keep the clean key until it is really gone.
     remove: async (key) => { await getR2Client().send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key })); },
-    markPicture: (bytes, username, s, o) => markPicture(bytes, username, s, o),
+    markPicture: (bytes, username, s, o) => markPictureBest(bytes, username, s, o, { cloudflare: cloudflareMark(), local: markPicture }),
     mediaBase: setting("NEXT_PUBLIC_R2_PUBLIC_URL") ?? "",
     fetchFile,
     stream: {

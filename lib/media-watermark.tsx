@@ -70,6 +70,15 @@ export async function renderMarks(width: number, height: number, username: strin
     </div>, g.width, g.height);
 }
 
+// The two marks for a picture of width × height, each a small transparent PNG with where its top-left corner goes: what Cloudflare draws
+// onto the picture when it does the marking (lib/media-mark-cloudflare.ts). The same boxes and places as markPicture below.
+export type MarkOverlay = { png: Buffer; left: number; top: number };
+export async function markOverlays(width: number, height: number, username: string, s: WatermarkSettings = WATERMARK_DEFAULTS): Promise<{ centre: MarkOverlay; corner: MarkOverlay }> {
+  const g = markGeometry(width, height, username, s), cb = cornerBox(g);
+  const [centre, corner] = await Promise.all([png(<Centre g={g} />, g.width, g.centre.h), png(<Corner g={g} />, cb.w, cb.h)]);
+  return { centre: { png: centre, left: 0, top: g.centre.y }, corner: { png: corner, left: cb.x, top: cb.y } };
+}
+
 // The PNG for a creator's Cloudflare Stream watermark profile of one frame shape (lib/media-mark.ts MARK_SHAPES): the whole frame,
 // transparent, with both marks in place. Stream lays it on at scale 1.0 in the centre.
 // cornerOnly: the remix profile (lib/media-mark.ts cornerOnlyRemix), without the centre logo.
