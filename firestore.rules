@@ -1089,6 +1089,11 @@ service cloud.firestore {
     match /userPrefs/{id} { allow read, write: if false; }
     match /chatHidden/{uid}/chats/{cid} { allow read: if isSignedIn() && request.auth.uid == uid; allow write: if false; } // deleted for me (lib/message-edits.ts)
     match /chatPins/{uid} { allow read: if isSignedIn() && request.auth.uid == uid; allow write: if false; } // pinned chats (lib/message-edits.ts)
+    // Spotting linked and fake accounts in prize contests (lib/account-signals-server.ts): scrambled device ids per account, the accounts
+    // seen on each device, and the scrambled sign-up network range. Server-only; nobody ever sees another member's devices or networks.
+    match /accountDevices/{uid} { allow read, write: if false; }
+    match /deviceAccounts/{id} { allow read, write: if false; } // TTL on expireAt (90 days after a device was last seen)
+    match /signupNetworks/{uid} { allow read, write: if false; } // TTL on expireAt (30 days)
     match /pushSubscriptions/{id} { allow read, write: if false; }
     match /fcmTokens/{id} { allow read, write: if false; } // device tokens for Firebase Cloud Messaging (lib/fcm-server.ts)
     match /contentReports/{id} { allow read, write: if false; }

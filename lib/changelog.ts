@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.302.0",
+    bump: "minor",
+    date: "2026-12-24",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
     version: "v0.301.0",
     bump: "minor",
     date: "2026-12-23",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "#1MillionNairaNotesAppChallenge rules: a 14-day window to dispute a count, a decision or a prize; NotesApp staff, contractors and their households can't win; and confirmed wins are still granted and paid if the challenge is paused or ended." },
+      { kind: "added", text: "To spot fake and linked accounts in the challenge, we now keep a scrambled code for each browser you sign in from (90 days) and a scrambled record of the network area you signed up from (30 days, never your full address). The Privacy Policy says how." },
     ],
   },
   {

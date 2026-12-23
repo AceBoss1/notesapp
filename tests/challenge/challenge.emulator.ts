@@ -165,6 +165,45 @@ const db = getFirestore();
   assert.equal((await db.doc("challengePrizes/live1_f_v2").get()).data()!.status, "cancelled");
   assert.equal((await db.doc("challengeMonths/" + w.month).get()).data()!.taken, 1, "live1's place is freed; live3 keeps its own");
 
+  // Linked accounts (lib/account-signals-server.ts): a device shared with the host means not counted; a device on more than 3 accounts
+  // and more than 5 sign-ups from one network range the same day add points. Only scrambled values are stored.
+  const S = await import("../../lib/account-signals-server");
+  const key = S.signalsKey("test-secret")!;
+  const T4 = new Date(L.getTime() + 10 * 60_000);
+  const dev = (n: string) => `0b9e7f2c-5b9e-4c8e-9a51-${n.padStart(12, "0")}`;
+  await S.recordSeen(db, "host4", { deviceId: dev("1") }, T4, key);
+  await S.recordSeen(db, "v1", { deviceId: dev("1") }, T4, key); // the host's phone
+  for (const u of ["v2", "x1", "x2", "x3", "x4"]) await S.recordSeen(db, u, { deviceId: dev("2") }, T4, key);
+  const devDoc = (await db.doc("accountDevices/v2").get()).data()!;
+  assert.equal(JSON.stringify(devDoc).includes(dev("2")), false, "the device id itself is never stored");
+  for (const u of ["v3", "n1", "n2", "n3", "n4", "n5"]) await db.doc(`signupNetworks/${u}`).set({ h: S.hashNetwork(key, "2027-01-14", "4:102.89.34"), at: T4.toISOString(), expireAt: T4 });
+  await db.doc("users/host4").set({ username: "host4", createdAt: old });
+  await db.doc("users/staff1").set({ username: "staff1", displayName: "staff1", createdAt: old, role: "staff" });
+  await assert.rejects(C.enrol(db, { uid: "staff1", emailVerified: true }, end, deps), /staff/);
+  await db.doc("challengeEntries/host4").set({ uid: "host4", username: "host4", enrolledAt: T0.toISOString(), status: "unlocked", views: 99, followers: 9, followersFlagged: 0, followersHeld: 0, followersPending: 0 });
+  const room4 = { ...room, hostUid: "host4", title: "Live four", profile: { ...room.profile, hostUsername: "host4" } };
+  await db.doc("communityRooms/live4").set(room4);
+  for (const v of ["v1", "v2", "v3", "v4", "staff1"]) await db.doc(`communityRooms/live4/watchTime/${v}`).set({ ms: 10 * 60_000 });
+  await C.maybeCheckLive(db, "live4", room4 as never, T4, deps);
+  const rows4 = Object.fromEntries((await db.collection("challengeWins/live4/viewers").get()).docs.map((d) => [d.id, d.data()]));
+  assert.equal(rows4.v1.excluded, "linked", "shares a device with the host");
+  assert.equal(rows4.staff1.excluded, "staff");
+  assert.ok(rows4.v2.signals.includes("sharedDevice")); assert.equal(rows4.v2.verdict, "flagged");
+  assert.ok(rows4.v3.signals.includes("networkBurst"));
+  assert.deepEqual(rows4.v4.signals, []);
+  // The sign-up network is kept only for an account made in the last day, once, and everything goes with the account.
+  await db.doc("users/newbie").set({ username: "newbie", createdAt: new Date(T4.getTime() - 3_600_000).toISOString() });
+  assert.deepEqual(await S.recordSeen(db, "newbie", { deviceId: dev("3"), ip: "102.89.34.7" }, T4, key), { device: true, network: true });
+  const net = (await db.doc("signupNetworks/newbie").get()).data()!;
+  assert.equal(net.h, S.hashNetwork(key, T4.toISOString().slice(0, 10), "4:102.89.34")); assert.equal(JSON.stringify(net).includes("102.89"), false);
+  assert.deepEqual(await S.recordSeen(db, "v4", { deviceId: "nope", ip: "102.89.34.7" }, T4, key), { device: false, network: false }, "an old account: no network kept");
+  assert.deepEqual(await S.recordSeen(db, "fresh2", { ip: "102.89.34.8" }, T4, key, async () => new Date(T4.getTime() - 60_000).toISOString()), { device: false, network: true }, "no profile yet: the sign-in record says it's new");
+  assert.equal((await S.recordSeen(db, "newbie", { ip: "102.89.34.7" }, T4, null)).device, false, "no secret: nothing kept");
+  assert.equal(await S.eraseSeen(db, "v2"), 1);
+  assert.equal((await db.doc("accountDevices/v2").get()).exists, false);
+  const shared = (await db.doc(`deviceAccounts/${S.hashDevice(key, dev("2"))}`).get()).data()!;
+  assert.equal("v2" in shared.uids, false); assert.equal(Object.keys(shared.uids).length, 4);
+
   // Closed again: lives aren't counted.
   await C.saveChallengeSettings(db, "admin1", { open: false }, end);
   assert.equal(await C.challengeLiveFor(db, { hostUid: "host2" }), false);

@@ -1107,6 +1107,18 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "deviceAccounts",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "signupNetworks",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "prepLiteDaily",
       "fieldPath": "expireAt",
       "ttl": true,
