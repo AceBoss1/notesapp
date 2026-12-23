@@ -458,7 +458,7 @@ These are not suggestions. Anything that breaks one of them is pulled, whoever m
 
 ## Team and ways of working
 
-**Everything runs in the team hub.** Reports, changes to this brief, announcements and task assignment all happen in the team hub at /admin. Sign in through **Staff login** in the site footer. You can also install the **NotesApp Teamhub** app from your browser, before or after you sign in, so it sits on your phone or computer like any other app. If it isn't in the team hub, it isn't assigned.
+**Everything runs in the team hub.** Reports, changes to this brief, announcements and task assignment all happen in the team hub at /admin. Sign in at [Staff login](https://www.notesapp.name.ng/admin/login) from your work profile (see the Employee Handbook, The team hub and Security). If it isn't in the team hub, it isn't assigned.
 
 | Role | Owns | Works most with |
 | --- | --- | --- |
@@ -482,7 +482,7 @@ Until a role is hired, the CMO holds it and names who covers it.
 
 ### Your first week
 
-- [ ] Sign in to the team hub through Staff login in the site footer, and install the NotesApp Teamhub app from your browser
+- [ ] Set up a separate work profile, sign in to the team hub at [Staff login](https://www.notesapp.name.ng/admin/login), and add your staff pages to your menu shortcuts
 - [ ] Read this brief, the brand guide (/brand), /pricing, /challenge, /roadmap and the last month of /changelog
 - [ ] Make a NotesApp account; publish a journal, set up your site, book a session with a teammate, buy something small, finish a mock in Naija Exam Prep and work a shift in Notes Life
 - [ ] Join a live as a listener on mobile data, with Audio only on
