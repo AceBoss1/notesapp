@@ -398,6 +398,21 @@ You can make a #NotesApp account with Google or LinkedIn and sign in with it aft
 **Unlinking:** under Sign-in methods, tap **Unlink**. You always keep at least one way to sign in, so the last one can't be removed: add a password (use [Reset password](/forgot-password) to set one), a [passkey](/help/passkeys) or the other account first.
 
 **Good to know:** LinkedIn sign-in only reads your name, picture and confirmed email; it never posts. Posting your journals to LinkedIn is a separate switch (Publish to LinkedIn). An account made with Google or LinkedIn has no password until you set one with Reset password. Deleting your account removes its Google and LinkedIn links too.`),
+    A("cant-sign-in", "Can't sign in, locked out, or waiting for a code", "Getting started", `
+**We never email a code to sign in.** You sign in with your password, Google, LinkedIn or a [passkey](/help/passkeys). When we do email you about signing in, it's a **link** to tap: one to choose a new password, or one to confirm your email. If a page asks for a code from your email, it isn't a #NotesApp page: check the address at the top, and don't type anything there. Google or LinkedIn may ask for their own code when you continue with them; it comes from them, and only they can send it again.
+
+**Forgot your password, or it isn't accepted:** open [Reset password](/forgot-password), type the email you signed up with and tap **Send reset link**. Open the link within an hour and choose a new password.
+
+**The link hasn't come:**
+- Look in spam or junk for an email from **NotesApp**.
+- Check that you typed the email you signed up with. For your safety, the page says the same thing whether or not that email has an account.
+- Signed up with Google or LinkedIn? Tap **Continue with Google** or **Continue with LinkedIn** on [Sign in](/login) instead.
+
+**"Too many attempts":** wait a few minutes, or reset your password.
+
+**Your passkey isn't offered:** it only works on the address it was made on. Sign in another way, then add a new one.
+
+Still stuck? [Contact us](/contact) with the email on your account and a picture of the page you see. Never send anyone your password.`),
     A("passkeys", "Signing in with a passkey", "Getting started", `
 A passkey lets you sign in with your fingerprint, face, phone screen lock or a security key instead of typing your password. It can't be guessed or phished, and it never leaves your device.
 

@@ -30,7 +30,7 @@ async function staff(req: NextRequest): Promise<Staff> {
   return { uid: a.uid, name, access: a.access };
 }
 const notify = (n: { uid: string; message: string; linkHref: string }) => notifyBell({ uid: n.uid, type: "announcement", linkHref: n.linkHref, message: n.message });
-const mail = (m: { to: string; subject: string; text: string; action: { label: string; url: string } }) => sendEmail(m);
+const mail = (m: { to: string; subject: string; text: string; action: { label: string; url: string } }) => sendEmail({ ...m, priority: true }); // reset and confirmation links expire: never held for tomorrow (lib/email-route.ts)
 
 export async function GET(req: NextRequest) {
   try {
