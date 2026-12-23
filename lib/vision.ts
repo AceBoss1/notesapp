@@ -2,17 +2,17 @@
 // worth on paper, how much of the vote each holds, and how long cash lasts. Pure functions, shared by the page (live sliders) and the checks.
 // Planning only: not a forecast and not an offer of securities. Paper value = stake x the last post-money; it ignores liquidation preferences and tax.
 
-export type PersonKey = "emmanuel" | "chimdinma" | "akujuobi" | "nora";
-export const PERSON_LABEL: Record<PersonKey, string> = { emmanuel: "Emmanuel Adams", chimdinma: "Chimdinma Onwuegbu", akujuobi: "Ifeyinwa Akujuobi", nora: "Nora Bawa" };
+export type PersonKey = "emmanuel" | "chimdinma" | "akujuobi";
+export const PERSON_LABEL: Record<PersonKey, string> = { emmanuel: "Emmanuel Adams", chimdinma: "Chimdinma Onwuegbu", akujuobi: "Ifeyinwa Akujuobi" };
 // The short name shown on chips and slider labels. Ifeyinwa is the name she uses on #NotesApp (@ify); the legal documents keep her registered name.
-export const PERSON_SHORT: Record<PersonKey, string> = { emmanuel: "Emmanuel", chimdinma: "Chimdinma", akujuobi: "Ifeyinwa", nora: "Nora" };
+export const PERSON_SHORT: Record<PersonKey, string> = { emmanuel: "Emmanuel", chimdinma: "Chimdinma", akujuobi: "Ifeyinwa" };
 // Sign-in by username: @ify is Ifeyinwa Akujuobi (the "akujuobi" key is the internal id of the second co-founder).
 export const USERNAME_TO_PERSON: Record<string, PersonKey> = { ify: "akujuobi", chimdinma: "chimdinma" };
 export const FOUNDERS: PersonKey[] = ["emmanuel", "chimdinma", "akujuobi"];
 export const isFounder = (p: PersonKey | null | undefined) => !!p && FOUNDERS.includes(p);
 
-// Who is signed in, as a team member. An explicit email list (VISION_PEOPLE="chimdinma=a@x.com,akujuobi=b@y.com,nora=c@z.com") wins; otherwise the
-// owner is Emmanuel, then the username (@ify is Ifeyinwa Akujuobi), then the name on the account. null = not one of the four (they don't get the model).
+// Who is signed in, as a team member. An explicit email list (VISION_PEOPLE="chimdinma=a@x.com,akujuobi=b@y.com") wins; otherwise the
+// owner is Emmanuel, then the username (@ify is Ifeyinwa Akujuobi), then the name on the account. null = not a founder listed here (they don't get the model).
 export function personFor(input: { name?: string; email?: string; owner?: boolean; username?: string }, map?: string): PersonKey | null {
   const email = (input.email || "").trim().toLowerCase();
   for (const part of (map || "").split(",")) {
@@ -25,7 +25,6 @@ export function personFor(input: { name?: string; email?: string; owner?: boolea
   const n = (input.name || "").toLowerCase();
   if (/chimdinma|onwuegbu/.test(n)) return "chimdinma";
   if (/akujuobi|ifeyinwa/.test(n)) return "akujuobi";
-  if (/\bnora\b|bawa/.test(n)) return "nora";
   if (/\bemmanuel\b/.test(n) && /adams/.test(n)) return "emmanuel";
   return null;
 }
@@ -117,20 +116,6 @@ export function runModel(f: Founders, c: Company): Result {
     return { ...sn, vote: w.map((x) => x / tot) };
   });
   return { snaps: out, last: out[out.length - 1], finalValue, raises, warnings: { poolLate: c.poolAt === "preA" } };
-}
-
-// An employee option granted from the pool at formation (Nora Bawa: 1.50% of fully diluted) is diluted only by the rounds, never by the founders' split.
-// Returns her share of the company after each stage, in the same stage order as the founders' table.
-export function optionPath(pctAtGrant: number, c: Company): { name: string; pct: number; post: number }[] {
-  const out = [{ name: "Grant", pct: pctAtGrant / 100, post: 0 }];
-  let cur = pctAtGrant / 100;
-  const rm = roundMath(c);
-  c.rounds.forEach((r, i) => {
-    if (!r.on) return;
-    cur *= Math.max(0, 1 - rm[i].p - rm[i].t);
-    out.push({ name: r.name, pct: cur, post: r.post });
-  });
-  return out;
 }
 
 // Planning case from the CAC model: N 79.586 of net recurring revenue per registered user for each 1% of paying conversion, after gateway fees and the

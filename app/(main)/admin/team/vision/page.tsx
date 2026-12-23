@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import {
-  AFRICA_MOBILE_USERS, COFOUNDER_MAX, COFOUNDER_MIN, EMMANUEL_MIN, GATES, GATE_NOTE, HOLDERS, PERSON_LABEL, PERSON_SHORT, ROUND_NAMES, SCENARIOS, applyGates, fmtNgn, fmtPct, fmtUsd, balanceFounders, fmtUsers, optionPath, posFromUsers, roundMath, roundStats, runModel, runway, startingSplit, usersFromPos,
+  AFRICA_MOBILE_USERS, COFOUNDER_MAX, COFOUNDER_MIN, EMMANUEL_MIN, GATES, GATE_NOTE, HOLDERS, PERSON_LABEL, PERSON_SHORT, ROUND_NAMES, SCENARIOS, applyGates, fmtNgn, fmtPct, fmtUsd, balanceFounders, fmtUsers, posFromUsers, roundMath, roundStats, runModel, runway, startingSplit, usersFromPos,
   type Business, type Company, type Founders, type PersonKey, type Round,
 } from "@/lib/vision";
 
-type Payload = { viewer: PersonKey; real: PersonKey; canSwitch: boolean; people: PersonKey[]; founders?: Founders; option?: { pct: number; shares: number; fullyDiluted: number } };
+type Payload = { viewer: PersonKey; real: PersonKey; canSwitch: boolean; people: PersonKey[]; founders: Founders };
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 const field = "mt-1 block w-full rounded-lg border border-rule bg-card px-2 py-1.5 text-sm";
 const chip = (on: boolean) => `rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${on ? "border-crimson bg-crimson text-paper" : "border-rule hover:border-crimson"}`;
@@ -29,7 +29,7 @@ const Tile = ({ label, value, note, ngn }: { label: string; value: string; note?
 );
 
 // The founders' and C-suite's slider model of the company's future. It opens focused on whoever is signed in: a founder sees their own stake, value, vote
-// and cash multiple with their row highlighted; Nora Bawa sees her own option and the company's rounds, not the founders' split. The owner can view as anyone.
+// and cash multiple with their row highlighted. The owner can view as anyone.
 export default function VisionPage() {
   const { user, loading } = useAdminAuth();
   const [as, setAs] = useState<PersonKey | null>(null);
@@ -62,7 +62,6 @@ export default function VisionPage() {
   const me = data?.viewer;
   const gated = useMemo(() => applyGates(company, business.users, gates), [company, business.users, gates]);
   const model = useMemo(() => (fnd ? runModel(fnd, gated.company) : null), [fnd, gated]);
-  const opt = useMemo(() => (data?.option ? optionPath(data.option.pct, gated.company) : null), [data, gated]);
   const rw = useMemo(() => runway(business), [business]);
   const rmath = useMemo(() => roundMath(gated.company), [gated]);
 
@@ -75,7 +74,7 @@ export default function VisionPage() {
   const money = (usd: number) => <><div>{fmtUsd(usd)}</div><div className="text-[10px] font-normal text-slate">{ngn(usd)}</div></>;
   const mine = me ? ROW[me] : undefined;
   const lastStage = model?.last;
-  const finalValue = model?.finalValue ?? opt?.[opt.length - 1]?.post ?? 0;
+  const finalValue = model?.finalValue ?? 0;
   const cashIn = me === "chimdinma" ? fnd?.cCash : me === "akujuobi" ? fnd?.aCash : undefined;
   const notes: { tone: string; text: string }[] = [];
   if (model && lastStage && me) {
@@ -85,7 +84,7 @@ export default function VisionPage() {
     else notes.push({ tone: "text-green-700", text: `Emmanuel holds ${fmtPct(eVote)} of the votes at the last stage${company.dual !== "never" && company.classB[0] ? " with Class B stock. Delaware counsel must confirm the charter and any listing rules allow it" : ""}.` });
     if (me !== "emmanuel" && mine !== undefined) notes.push({ tone: "text-ink", text: `Your own vote is ${fmtPct(lastStage.vote[mine])} at the last stage: ${fmtPct(lastStage.v[mine])} of the shares${company.dual !== "never" && company.classB[mine] ? ` with ${company.V} votes each` : " with one vote each"}.` });
     if (resv > 0.2) notes.push({ tone: "text-amber-700", text: `Unissued reserves are ${fmtPct(resv)} of the company at the last stage. Investors usually accept 10 to 15% and push back above 20%.` });
-    if (company.poolAt === "preA") notes.push({ tone: "text-amber-700", text: "The pool is set to appear just before Series A, but Nora's grant and the Plan assume it exists at formation. Choose “At formation” to match the documents." });
+    if (company.poolAt === "preA") notes.push({ tone: "text-amber-700", text: "The pool is set to appear just before Series A, but the Plan assumes it exists at formation. Choose “At formation” to match the documents." });
     if (!model.last.v.slice(6).some((x) => x > 0)) notes.push({ tone: "text-amber-700", text: "No outside round is switched on, so ownership only changes through the pool." });
   }
   const nextGate = company.rounds.find((r, i) => gated.locked[i]);
@@ -139,19 +138,13 @@ export default function VisionPage() {
                 <Tile label="Emmanuel's voting power" value={fmtPct(lastStage.vote[0])} note="the CEO's seat" />
               </>}
             </>)}
-            {opt && data.option && (<>
-              <Tile label="Your option" value={fmtPct(opt[opt.length - 1].pct)} note={`of the company at the last stage (starts at ${data.option.pct.toFixed(2)}%)`} />
-              <Tile label="Your option, paper value" value={fmtUsd(opt[opt.length - 1].pct * finalValue)} ngn={ngn(opt[opt.length - 1].pct * finalValue)} note="before the exercise price and tax" />
-              <Tile label="Shares at grant" value={data.option.shares.toLocaleString("en-US")} note={`of ${data.option.fullyDiluted.toLocaleString("en-US")} fully diluted`} />
-              <Tile label="How it vests" value="90-day cliff" note="then monthly over 36 months, plus milestone tranches" />
-            </>)}
           </div>
 
           <div className="mt-8 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
             <div className="card space-y-4 p-4">
               <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Company</p>
-              <Slider label="Option pool, % fully diluted" value={company.pool} min={0} max={25} step={1} show={`${company.pool}%`} onChange={(n) => setCo({ pool: n })} disabled={!!opt} />
-              <label className="block text-xs text-slate">Pool created<select className={field} value={company.poolAt} disabled={!!opt} onChange={(e) => setCo({ poolAt: e.target.value as Company["poolAt"] })}><option value="formation">At formation (our documents)</option><option value="preA">Just before Series A</option><option value="none">No pool</option></select></label>
+              <Slider label="Option pool, % fully diluted" value={company.pool} min={0} max={25} step={1} show={`${company.pool}%`} onChange={(n) => setCo({ pool: n })} />
+              <label className="block text-xs text-slate">Pool created<select className={field} value={company.poolAt} onChange={(e) => setCo({ poolAt: e.target.value as Company["poolAt"] })}><option value="formation">At formation (our documents)</option><option value="preA">Just before Series A</option><option value="none">No pool</option></select></label>
               {fnd && <>
                 <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Founders and bridge</p>
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={fnd.trackB} onChange={(e) => setF({ trackB: e.target.checked })} /> Bridge: angels and FEBO reserve</label>
@@ -235,20 +228,6 @@ export default function VisionPage() {
                     </tbody>
                   </table>
                   <p className="mt-2 text-xs text-slate">Paper value is stake × the last post-money. It ignores liquidation preferences, tax and shares not yet granted, so it is not what anyone would receive.</p>
-                </div>
-              )}
-
-              {opt && (
-                <div className="card overflow-x-auto p-4">
-                  <p className="font-mono text-[10px] uppercase tracking-eyebrow text-slate">Your option, stage by stage</p>
-                  <table className="mt-2 w-full text-xs">
-                    <thead><tr className="text-right text-slate"><th className="py-1 text-left">&nbsp;</th>{opt.map((s, i) => <th key={i} className="px-2">{s.name}</th>)}</tr></thead>
-                    <tbody className="font-mono">
-                      <tr className="text-right"><td className="py-1.5 text-left font-ui">Your share of the company</td>{opt.map((s, i) => <td key={i} className="px-2">{fmtPct(s.pct)}</td>)}</tr>
-                      <tr className="text-right"><td className="py-1.5 text-left font-ui">Paper value, before exercise price</td>{opt.map((s, i) => <td key={i} className="px-2">{s.post ? money(s.pct * s.post) : "-"}</td>)}</tr>
-                    </tbody>
-                  </table>
-                  <p className="mt-2 text-xs text-slate">Each round shrinks every holder&apos;s share by the share it sells and any pool top-up; the number of shares in your grant does not change. Only vested options can be exercised, and the exercise price is set from an independent valuation.</p>
                 </div>
               )}
 
