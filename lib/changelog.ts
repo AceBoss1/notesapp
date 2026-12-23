@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.300.4",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "added", text: "For our team: on Admin → Payments, a subscription that NotesApp shows as active but Paystack has nothing behind it can now be ended with one button. Paystack is checked again first, and what was paid for still runs to the end of its period." },
+    ],
+  },
+  {
     version: "v0.300.1",
     bump: "patch",
     date: "2026-12-23",

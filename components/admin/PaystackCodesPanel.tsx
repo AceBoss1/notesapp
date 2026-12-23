@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { User } from "firebase/auth";
-import type { BackfillReport } from "@/lib/paystack-backfill";
+import type { BackfillReport, UnmatchedRecord } from "@/lib/paystack-backfill";
 
 // Admin → Payments: puts Paystack's own codes on subscriptions made before we kept them (lib/paystack-backfill.ts, security audit
 // NA-SEC-02). Preview first, which changes nothing; then Apply writes exactly what the preview listed, if it is still true.
@@ -10,6 +10,24 @@ export default function PaystackCodesPanel({ user }: { user: User }) {
   const [report, setReport] = useState<BackfillReport | null>(null);
   const [busy, setBusy] = useState<"" | "preview" | "apply">("");
   const [error, setError] = useState("");
+  const [ended, setEnded] = useState<Record<string, string>>({}); // path → what happened
+  const [ending, setEnding] = useState("");
+
+  async function endOne(u: UnmatchedRecord) {
+    const until = u.periodEnd ? ` What was paid for runs until ${u.periodEnd.slice(0, 10)}, then it lapses.` : "";
+    if (!confirm(`End ${u.kind.toLowerCase()} ${u.label}? Paystack has no subscription behind it, so nothing will renew it.${until}`)) return;
+    setEnding(u.path); setError("");
+    try {
+      const r = await fetch("/api/admin/paystack-codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ end: u.path }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Failed");
+      setEnded((e) => ({ ...e, [u.path]: j.periodEnd ? `Ended. Access runs until ${String(j.periodEnd).slice(0, 10)}.` : "Ended." }));
+    } catch (e) { setError((e as Error).message); } finally { setEnding(""); }
+  }
 
   async function call(apply: boolean) {
     if (apply && !confirm(`Save Paystack's codes on ${report?.matched.length ?? 0} subscription records? Records that already have one are left as they are.`)) return;
@@ -54,7 +72,15 @@ export default function PaystackCodesPanel({ user }: { user: User }) {
           )}
           {report.none.length > 0 && (
             <details><summary className="cursor-pointer text-amber-800">{report.none.length} with no Paystack subscription found: look at these by hand</summary>
-              <ul className="mt-2 space-y-1 font-mono text-xs">{report.none.map((p) => <li key={p}>{p}</li>)}</ul>
+              <p className="mt-2 text-xs text-slate">NotesApp shows these as active, but Paystack has no subscription for that plan and email, so nothing will renew them. End marks one cancelled: what was paid for runs to its period&apos;s end, then it lapses.</p>
+              <ul className="mt-2 space-y-2 text-xs">{(report.noneDetail ?? report.none.map((path) => ({ path, kind: "", label: "", periodEnd: null }))).map((u) => (
+                <li key={u.path} className="flex flex-wrap items-center justify-between gap-2">
+                  <span><span className="font-medium">{u.kind} {u.label}</span>{u.periodEnd ? ` · paid until ${u.periodEnd.slice(0, 10)}` : ""} <span className="font-mono text-slate">{u.path}</span></span>
+                  {ended[u.path]
+                    ? <span className="text-emerald-700">{ended[u.path]}</span>
+                    : <button className="rounded-full border border-rule px-3 py-1 hover:border-crimson hover:text-crimson disabled:opacity-40" disabled={!!busy || !!ending} onClick={() => endOne(u)}>{ending === u.path ? "Ending…" : "End"}</button>}
+                </li>
+              ))}</ul>
             </details>
           )}
           {report.ambiguous.length > 0 && (
