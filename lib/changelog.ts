@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.300.1",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "fixed", text: "Printed contact cards now have your photo. Uploaded photos were left out of the print file, which showed your initial instead. Print your card again to get it." },
+      { kind: "fixed", text: "Printed staff cards now have your organisation's logo, and the card's colour blends smoothly instead of in stripes." },
+    ],
+  },
+  {
     version: "v0.300.0",
     bump: "minor",
     date: "2026-12-23",

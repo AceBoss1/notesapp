@@ -35,31 +35,40 @@ async function toJpeg(b: Buffer): Promise<Buffer | null> {
   }
 }
 
-export async function photoFor(src: string): Promise<Photo | null> {
+// `base` is our own site's address: a picture on the site that isn't among this function's files (next.config.js) is fetched from there.
+export async function photoFor(src: string, base = ""): Promise<Photo | null> {
   if (!src) return null;
   try {
-    let b: Buffer;
-    if (src.startsWith("/") && !src.startsWith("//")) {
+    const ours = src.startsWith("/") && !src.startsWith("//");
+    let b: Buffer | null = null;
+    if (ours) {
       const rel = path.normalize(src.split("?")[0]).replace(/^(\.\.[/\\])+/, "");
-      b = await readFile(path.join(process.cwd(), "public", rel));
-    } else {
-      if (!src.startsWith("https://")) return null;
-      const r = await fetch(src, { signal: AbortSignal.timeout(6000) });
-      if (!r.ok) return null;
+      b = await readFile(path.join(process.cwd(), "public", rel)).catch(() => null);
+    }
+    if (!b) {
+      const url = ours ? base && new URL(src, base).href : src;
+      if (!url || !url.startsWith("https://")) return missing(src, "no address to read it from");
+      const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!r.ok) return missing(src, `HTTP ${r.status}`);
       b = Buffer.from(await r.arrayBuffer());
-      if (b.length > 8_000_000) return null;
+      if (b.length > 8_000_000) return missing(src, "over 8 MB");
     }
     // An RGB JPEG goes in as it is; anything else (WebP, PNG, a greyscale or CMYK JPEG) is converted first.
     let size = jpegSize(b);
     if (!size) { const j = await toJpeg(b); if (!j) return null; b = j; size = jpegSize(b); }
     return size ? { jpeg: new Uint8Array(b), ...size } : null;
-  } catch { return null; }
+  } catch (e) { return missing(src, e instanceof Error ? e.message : String(e)); }
+}
+// A card without its picture still prints (their initial, or no logo), but the log says so: nobody else would know why.
+function missing(src: string, why: string): null {
+  console.error("[card-pdf] picture left out", src.slice(0, 200), why);
+  return null;
 }
 
 export async function printableCard(card: ContactCard, base: string, layout: CardLayout): Promise<Uint8Array> {
   const url = cardUrl(base, card.username, "print");
   const qr = QRCode.create(url, { errorCorrectionLevel: "M" }).modules;
-  const [photo, logo] = await Promise.all([photoFor(card.avatar), photoFor(card.brand?.logo ?? "")]);
+  const [photo, logo] = await Promise.all([photoFor(card.avatar, base), photoFor(card.brand?.logo ?? "", base)]);
   const a = accentOf(card.brand?.accent);
   const brand = card.brand && { label: card.brand.tagline || "Staff card", org: card.brand.orgName, deep: a.deep, mid: a.mid, bright: a.bright, trim: a.trim, light: a.light };
   const face = { name: card.name, title: card.title, org: card.org, username: card.username, initial: card.name.replace(/^@/, "").slice(0, 1).toUpperCase(), ...(brand ? { brand } : {}) };
