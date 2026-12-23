@@ -8,7 +8,7 @@ Parent and intellectual property holding company of the NotesApp group
 
 **NotesApp Inc. 2026 Equity Incentive Plan**
 
-*Draft v1. Adopted by the Board and approved by stockholders under the five-director consent (draft 1.1/3.1).*
+*Draft v2. Takes effect once the Board adopts it and the stockholders approve it.*
 
 **1. Purpose**
 
@@ -20,11 +20,9 @@ The Board runs the Plan. It may delegate to a committee, and to officers for gra
 
 **3. Shares reserved**
 
-- **Plan reserve:** 15% of the Company's fully diluted capital on the Effective Date (1,500,000 shares) of Common Stock.
+- **Plan reserve:** 1,500,000 shares of Common Stock, which is 15% of the Company's fully diluted capital on the Effective Date.
 
-- **FEBO reserve:** the unsold part of the angel block (5% per US\$10,000, up to 15%). It carries no votes and is not counted for voting while unallocated, and may be granted from only by the Board or within a §157(c) delegation.
-
-- Shares from options that end, lapse or are cancelled return to the reserve they came from.
+- Shares from options that end, lapse or are cancelled return to the plan reserve.
 
 **4. Who may receive awards**
 
