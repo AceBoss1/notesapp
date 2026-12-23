@@ -1,75 +1,36 @@
-**NotesApp Inc.**
+**NotesApp Inc. 2026 Equity Incentive Plan: summary**
 
-A Delaware corporation, United States
+**This is a summary, not the plan. The plan is not in force yet.** No options can be granted until the Board and the stockholders approve it. The signed plan and each person's option agreement decide every question.
 
-Parent and intellectual property holding company of the NotesApp group
+## What it is
 
-> DRAFT FOR COUNSEL REVIEW. NOT SIGNED. Square brackets are open points. Not legal advice: to be reviewed by Delaware and Nigerian counsel before anyone signs.
+NotesApp Inc. is the Delaware parent company of the NotesApp group. The plan lets it offer staff, directors and individual consultants a share in the Company's success, mainly through stock options. An option is a right to buy shares at a fixed price. It is not shares or cash today.
 
-**NotesApp Inc. 2026 Equity Incentive Plan**
+## Main terms
 
-*Draft v2. Takes effect once the Board adopts it and the stockholders approve it.*
+| Subject | What the plan says |
+| --- | --- |
+| Shares set aside | 1,500,000 shares of Common Stock, 15% of the fully diluted total when the plan is adopted |
+| Who runs it | The Board. No officer may grant an award to themselves |
+| Who may receive awards | Employees, directors and individual consultants of NotesApp Inc. and companies it owns more than half of |
+| Price | At least the fair market value of a share on the grant date, set by the Board |
+| How long an option lasts | Up to ten years |
+| Unused shares | Shares from options that end return to the plan |
+| Transfer | Options can't be sold. They can pass on death |
+| Taxes | Each person pays their own. The Board may add rules for Nigeria and other countries |
+| How long the plan lasts | Ten years |
+| Law | Delaware |
 
-**1. Purpose**
+## Terms set in each option agreement
 
-The Plan lets NotesApp Inc. (the “Company”) and its subsidiaries attract and keep employees, directors and individual service providers by offering them a share in the Company's success.
+The plan leaves these to the agreement each person signs. Our standard terms are:
 
-**2. Administration**
+- **Vesting:** part over time and part on milestones, only while you remain in service.
+- **Milestones:** 1, 10, 50 and 200 million Verified Registered Users, and a revenue milestone. A milestone not met within five years of the grant lapses.
+- **Leaving:** unvested options end that day. You have 14 days to exercise vested ones.
+- **Dismissal for cause:** all options end that day.
+- **Death or disability:** 18 months after death, or 12 months after disability, to exercise vested options.
+- **Sale or listing:** unvested options end. Vested ones may be exercised in the 14 days before closing.
+- **Voting:** you sign any voting agreement the Company then has in place when you buy shares.
 
-The Board runs the Plan. It may delegate to a committee, and to officers for grants within the limits in the Board consent, as DGCL §157(c) allows. The Board's decisions are final. No officer may grant to himself or herself or to a related person. No grant is made at the “sole discretion” of any single officer.
-
-**3. Shares reserved**
-
-- **Plan reserve:** 1,500,000 shares of Common Stock, which is 15% of the Company's fully diluted capital on the Effective Date.
-
-- Shares from options that end, lapse or are cancelled return to the plan reserve.
-
-**4. Who may receive awards**
-
-Employees, directors and individual consultants who provide services to the Company or a subsidiary. Awards are not made to people who provide no services; the Plan does not pay “network distributions”.
-
-**5. Options**
-
-- **Exercise price** not less than fair market value on the grant date, set by the Board with an independent valuation or other method it records.
-
-- **Term** up to ten years. **Vesting** as in each grant, subject to continued service. A grant may include time and milestone vesting. Milestones are the user gates in the grant (Seed 1,000,000; Series A 10,000,000; Series B 50,000,000, cross-country; Series C 200,000,000, cross-continent), counted as Verified Registered Users and verified independently of the participant by the CFO and CPO, plus a Cumulative Platform Revenue milestone (net of refunds and gateway fees, excluding pass-through). Series C is cross-continent (Africa, South America and Asia).
-
-- **Sunset:** a milestone not met by the date in the grant (the fifth anniversary of the grant date) lapses.
-
-- **Payment** in cash or another way the Board approves. The Board sets any withholding.
-
-**6. When service ends**
-
-- Unvested awards end on the date service ends for any reason, including removal by a Board written resolution, and return to the reserve.
-
-- Only options vested on that date remain. They may be exercised only in the 14 days after service ends. Awards not exercised then end.
-
-- Before a Series A financing, vested options may be exercised during the 14 days before closing, after at least 14 days' notice by email and a Team Hub bell notice.
-
-**7. Sale or listing**
-
-On a sale of the Company or a listing, unvested awards end and return to the pool. Vested options may be exercised in the 14 days before closing. No one may claim unvested awards.
-
-**8. Voting after exercise**
-
-Shares from exercise are subject to the Company's Voting Agreement, signed on exercise. The Plan creates no irrevocable proxy. \[Counsel: §212(e).\]
-
-**9. Adjustments, amendment, term**
-
-The Board adjusts shares and prices for splits, mergers and similar events. The Board may amend or end the Plan, but not so as to cut an existing award without the holder's consent. The Plan ends ten years after adoption.
-
-**10. Taxes and non-US participants**
-
-Participants bear their own taxes. The Board may adopt sub-plans for participants in other countries, including Nigeria, to meet local law. \[Nigerian counsel: tax, exchange control and securities.\]
-
-**11. Law**
-
-The Plan is governed by Delaware law.
-
-\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
-
-**[Name of the Secretary]**
-
-Secretary
-
-NotesApp Inc.
+These terms are still being reviewed by Delaware and Nigerian counsel. Questions go to the CEO. Take independent tax advice before you exercise an option.
