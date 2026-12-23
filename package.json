@@ -29,7 +29,7 @@
     "test:nana": "npx -y tsx tests/nana/gems.test.ts && npx -y tsx tests/nana/prompt.test.ts && npx -y tsx tests/help/help-videos.test.ts",
     "test:certificates": "npx -y tsx tests/certificates/certificates.test.ts",
     "test:team": "npx -y tsx tests/team/team.test.ts",
-    "test:cards": "npx -y tsx tests/cards/card-brand.test.ts && npx -y tsx tests/cards/wallet.test.ts && npx -y tsx tests/cards/nfc-card.test.ts && npx -y tsx tests/cards/card-pdf.test.ts",
+    "test:cards": "npx -y tsx tests/cards/card-brand.test.ts && npx -y tsx tests/cards/wallet.test.ts && npx -y tsx tests/cards/nfc-card.test.ts && npx -y tsx tests/cards/card-pdf.test.ts && npx -y tsx tests/cards/card-files.test.ts",
     "test:cards-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/cards/staff-cards.emulator.ts\"",
     "test:book-call": "npx -y tsx tests/book-call/book-call.test.ts",
     "test:chat": "npx -y tsx tests/messages/chat-tools.test.ts && npx -y tsx tests/messages/scheduled-calls.test.ts && npx -y tsx tests/messages/chat-panel.test.ts && npx -y tsx tests/messages/disappearing.test.ts && npx -y tsx tests/messages/contact-card.test.ts && npx -y tsx tests/messages/card-contacts.test.ts && npm run test:share",

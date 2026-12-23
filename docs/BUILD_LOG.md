@@ -4238,3 +4238,18 @@ he approved the same day.
   the month with due dates, and again updates the same items. The remittances themselves aren't written to the money ledger: record each
   payment there when it's made. My payslips shows a person their own months, once marked paid.
 - Tests: `npm run test:staff-hub`, `npm run test:staff-hub-server`, and the staff card part of `tests/cards/card-pdf.test.ts`.
+
+## Photos and logos on printed cards (v0.300.1, 23 Dec 2026)
+
+Adams printed a staff card from the live site and the file had no photo and no logo.
+
+- **Cause:** `lib/card-pdf-server.ts` turns pictures into JPEGs with Next's own codecs (`next/dist/server/lib/squoosh`), loaded with
+  `eval("require")`, which the build can't see. Vercel packs only what the build sees or `outputFileTracingIncludes` lists, and
+  `/api/cards/print` wasn't listed. Every upload is WebP, so every member's printed card had lost its photo, and every PNG or WebP logo was
+  lost too. It worked in tests and on a developer's machine because the whole `node_modules` was there.
+- **Fix:** `next.config.js` lists the codecs and our mark for `/api/cards/print` and `/api/cards/wallet/apple`, and the codecs for
+  `/api/cards/wallet/photo` (Google Wallet's photo), which had the same gap.
+- **Checked** by building the card addresses, copying out only the files the build packs, and running the built address from there: before
+  the change it gave Adams' file exactly (initial, no logo); after it, both pictures, for staff, organisation and plain cards.
+- Also: a picture on our own site that isn't packed is fetched from the site; a picture left out is logged with the reason
+  (`[card-pdf] picture left out`); a photo that is a GIF still shows the initial, because the codecs can't read GIFs.
