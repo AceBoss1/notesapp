@@ -1,12 +1,12 @@
 # #NotesApp Employee Handbook
 
-Nov 3, 2026 · Emmanuel Adams, Founder, CEO & CTO #NotesApp Inc.
+Dec 23, 2026 · Emmanuel Adams, Founder, CEO & CTO #NotesApp Inc.
 
 ## Welcome
 
 Welcome to #NotesApp. This handbook is how we work: what we expect of you, what you can expect of us, and where to go when you need something. It applies to everyone who works for NOTESAPP TECHNOLOGIES LTD (RC 9825642), the operating company of the NotesApp group, whatever their role or department. Contract staff follow the parts on conduct, data, security and confidentiality; the parts on employment (hours, pay, leave, notice) apply to employees. Your written contract or offer letter sits beside this handbook; where the two differ, your contract wins.
 
-- **Where it lives:** in the team hub library at /admin (Staff login in the site footer, or the NotesApp Teamhub app installed from your browser). Read it in your first week and tick **I have read this**.
+- **Where it lives:** in the team hub library at /admin (sign in at [Staff login](https://www.notesapp.name.ng/admin/login); see The team hub below). Read it in your first week and tick **I have read this**.
 - **The SOP manual for your department** sits in the same library. The handbook says how we work as a company; your SOP says how your department does its job, step by step.
 - **How it changes:** only the founder or someone the founder names changes this handbook. Every change is announced in the team hub, and you are asked to read and tick it again.
 - **Questions:** ask Nana-HR in the team hub first; she answers from this handbook and the SOPs and says which section she used. Anything she can't answer goes to your team lead, then to the C-suite, then to the founder.
@@ -56,7 +56,14 @@ Every staff member belongs to one or more departments, and each department has a
 
 ### The team hub
 
-The team hub at /admin is where the company runs. Sign in through **Staff login** in the site footer, or install the **NotesApp Teamhub** app from your browser (before or after you sign in) so it opens like any other app on your phone or computer.
+The team hub at /admin is where the company runs. Two addresses are official and open the same team hub:
+
+- [www.notesapp.name.ng/admin/login](https://www.notesapp.name.ng/admin/login)
+- [www.naapp.tech/admin/login](https://www.naapp.tech/admin/login)
+
+Each address needs its own sign-in, passkey and menu shortcuts. Pick one for daily work, bookmark it in your work profile (see Security) and keep the other as a backup. The address bar shows which one you're on; say which when you report a problem. The NotesApp app doesn't show Staff login, so start from one of these links. Any other address asking for your staff login isn't ours: don't sign in, and report it.
+
+**After you sign in, add your staff shortcuts:** open your account menu, then **#NotesApp staff**, and tap **Add** beside **Admin dashboard** and each staff page you use (Team hub, Staff library, Message hub, Time, Nana-HR & hiring). They stay at the top of your menu in that browser. If you don't see that section, sign in again from the Staff login link, then tell your team lead.
 
 | In the team hub | What you do there |
 | --- | --- |
@@ -91,7 +98,7 @@ If it isn't in the team hub, it isn't assigned, approved or announced.
 - **A written offer letter or contract before your first day,** stating your role, who you report to, your hours, your pay or fees, your pay day, your notice period, and the confidentiality and intellectual property terms. Your employer is NOTESAPP TECHNOLOGIES LTD; if you also receive stock options, they come separately from our parent company, NotesApp Inc. (see Pay).
 - **How you're engaged** is one of three ways, written in your letter: an employee on salary; an employee on salary with stock options; or a contractor whose reward is stock options only. Contractors are not employees: their consulting agreement sets their work and terms.
 - **Probation (employees):** your first 3 months. Your team lead checks in with you every month, and at the end you are confirmed, given up to 3 more months with clear goals, or let go with the notice in your contract.
-- **Your first week:** your staff login and departments, this handbook and your SOP read and ticked, your first tasks on the work board, and a call with your team lead.
+- **Your first week:** a separate work profile on your device (see Security), your staff login and departments, this handbook and your SOP read and ticked, your first tasks on the work board, and a call with your team lead.
 
 ### Equal opportunity
 
@@ -176,7 +183,7 @@ We are a remote team. You can work from anywhere in Nigeria, and from time to ti
 
 - **Your setup:** a phone or computer you can keep secure, and an internet connection good enough for calls. Plan around power cuts and data: a power bank or backup, and a second network if your area is unreliable.
 - **Test like a member:** check your work on a mid-range Android phone on mobile data, because that's how most members use NotesApp.
-- **Be reachable in your hours:** keep the team hub open (or the NotesApp Teamhub app installed) while your timer is running, and answer messages from your team within your working day.
+- **Be reachable in your hours:** keep the team hub open while your timer is running, and answer messages from your team within your working day.
 - **Meetings:** on NotesApp calls or audio rooms, with your camera on when you can. Join on time; if you can't make it, say so before it starts.
 - **Where you work:** a place where nobody can see or hear member data or confidential calls. Never work on member data in a public place or on a shared screen.
 - **Moving or travelling:** tell your team lead if you'll work from a different state for more than a week. Working from outside Nigeria needs the founder's written approval first, because of data and tax rules.
@@ -225,8 +232,11 @@ Members trust us with their money, their words and their children. Breaking that
 ### Security
 
 - Protect your staff login with a passkey or security key where the team hub offers it, and never share your login. Each person has their own.
-- Lock your device when you step away, keep it updated, and don't install software you don't trust on the device you work on.
-- Be suspicious of any message asking for a access to your device, code, a password, a payment or a change of bank details, even one that seems to come from the founder. Check in the team hub first.
+- **Use a separate work profile.** Before you sign in to your staff account on any device, set up a new user on it, or at least a new browser profile, for NotesApp work only. Never use it for personal browsing, downloads or other work, and don't sync it with a personal account.
+- **Don't install or test unknown apps, software or browser extensions** on a device with staff access. A browser profile separates logins, but it doesn't stop a harmful program on the same device. If your work needs an app tested, ask in the team hub first and use a device that has never held staff access.
+- Never sign in to your staff account on a shared, borrowed or public computer.
+- Lock your device when you step away, and keep it and your browser updated.
+- Be suspicious of any message asking for access to your device, a code, a password, a payment or a change of bank details, even one that seems to come from the founder. Check in the team hub first.
 - **Report anything wrong at once,** in the team hub to your team lead and Legal & compliance: a lost device, a message sent to the wrong person, data seen by someone who shouldn't have seen it. We have 72 hours to tell the data regulator about a serious breach, so minutes matter. **Reporting quickly is never punished.**
 
 ### Young members

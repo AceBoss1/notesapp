@@ -106,6 +106,7 @@ jobs:
       # Large amounts are asked about once and saved, never refused (22 Dec 2026)
       - run: npm run test:money
       - run: npm run test:staff-hub
+      - run: npm run test:vision
       - run: npm run test:seat-packs
       - run: npm run test:calendar
       - run: npm run test:my-calendar
