@@ -2,7 +2,8 @@
 //  - a delivery is claimed once (lib/webhook-events.ts): done → not again; in flight → busy; failed → released for the retry;
 //  - the same renewal charge delivered twice at the same moment adds one period and one ledger entry (creator and platform plans);
 //  - a cancellation names one record by Paystack's codes, even when two records share the plan and the email;
-//  - an older record with no codes is still found by the email (the event's, or in lower case); subscription.create gives it its codes.
+//  - an older record with no codes is still found by the email (the event's, or in lower case); subscription.create gives it its codes;
+//  - Admin → Payments: a record Paystack has no subscription for is listed, and End cancels it only while that is still true.
 // Run: npm run test:paystack-subs-server → "PAYSTACK SUBS OK".
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
@@ -10,6 +11,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { fulfillRenewal, markSubscriptionCancelled } from "../../lib/payments";
 import { attachSubscriptionCodes, fulfillTierRenewal, markTierCancelled } from "../../lib/tier-billing";
 import { claimWebhookEvent } from "../../lib/webhook-events";
+import { EndRefused, backfillPaystackCodes, endUnmatched } from "../../lib/paystack-backfill";
 
 process.env.PAYSTACK_SECRET_KEY = "sk_test_x";
 initializeApp({ projectId: "demo-notesapp" });
@@ -84,6 +86,32 @@ const iso = (ms: number) => new Date(ms).toISOString();
   assert.equal(await markSubscriptionCancelled({ planCode: "PLN_chef", email: "new-bo@x.ng", customerCode: "CUS_bo", subscriptionCode: "SUB_bo" }), 1);
   assert.equal((await db.doc("subscriptions/u_bo_chef").get()).data()!.status, "cancelled");
   assert.equal((await db.doc("subscriptions/u_ada_chef").get()).data()!.status, "active", "Ada's subscription to the same creator is untouched");
+
+  // ---- Admin → Payments: records with no Paystack subscription behind them ----
+  let paystackSubs: unknown[] = [];
+  const listing = (async () => new Response(JSON.stringify({ status: true, data: paystackSubs }), { status: 200 })) as unknown as typeof fetch;
+  await db.doc("tierSubscriptions/u_lost").set({ uid: "u_lost", email: "lost@x.ng", tier: "pro", interval: "monthly", planCode: "PLN_pro", status: "active", currentPeriodEnd: iso(end) });
+  await db.doc("tierSubscriptions/u_back").set({ uid: "u_back", email: "back@x.ng", tier: "pro", interval: "monthly", planCode: "PLN_pro", status: "active", currentPeriodEnd: iso(end) });
+  const prev = await backfillPaystackCodes(db, "sk_test_x", { write: false, fetch: listing });
+  const lost = prev.noneDetail.find((u) => u.path === "tierSubscriptions/u_lost");
+  assert.ok(lost, "listed with no Paystack subscription");
+  assert.equal(lost!.label, "pro, monthly");
+  assert.equal(lost!.periodEnd, iso(end));
+  assert.ok(!JSON.stringify(prev.noneDetail).includes("lost@x.ng"), "no emails in the list");
+  const done = await endUnmatched(db, "sk_test_x", "tierSubscriptions/u_lost", { by: "admin_1", fetch: listing });
+  assert.equal(done.periodEnd, iso(end));
+  const after = (await db.doc("tierSubscriptions/u_lost").get()).data()!;
+  assert.equal(after.status, "cancelled");
+  assert.equal(after.cancelledBy, "admin_1");
+  assert.equal(after.cancelReason, "no_paystack_subscription");
+  assert.equal(after.currentPeriodEnd, iso(end), "what was paid for still runs to its end");
+  // Refused: already ended; a member who has resubscribed since the preview; anything that isn't a subscription record.
+  await assert.rejects(endUnmatched(db, "sk_test_x", "tierSubscriptions/u_lost", { by: "admin_1", fetch: listing }), EndRefused);
+  paystackSubs = [{ subscription_code: "SUB_back", status: "active", plan: { plan_code: "PLN_pro" }, customer: { email: "Back@x.ng", customer_code: "CUS_back" } }];
+  await assert.rejects(endUnmatched(db, "sk_test_x", "tierSubscriptions/u_back", { by: "admin_1", fetch: listing }), /Paystack has a subscription/);
+  assert.equal((await db.doc("tierSubscriptions/u_back").get()).data()!.status, "active");
+  await assert.rejects(endUnmatched(db, "sk_test_x", "users/u_back", { by: "admin_1", fetch: listing }), EndRefused);
+  await assert.rejects(endUnmatched(db, "sk_test_x", "tierSubscriptions/../users/x", { by: "admin_1", fetch: listing }), EndRefused);
 
   console.log("PAYSTACK SUBS OK");
   process.exit(0);

@@ -11,6 +11,8 @@ import type { Firestore } from "firebase-admin/firestore";
 
 export type PaystackSub = { subscriptionCode: string; customerCode?: string; status?: string };
 export type BackfillMatch = { path: string; kind: string; subscriptionCode: string };
+// A record with no Paystack subscription behind it, as the Admin card lists it (no emails).
+export type UnmatchedRecord = { path: string; kind: string; label: string; periodEnd: string | null };
 export type BackfillReport = {
   write: boolean;
   paystackRead: number;
@@ -18,6 +20,7 @@ export type BackfillReport = {
   written: number;
   skipped: number;
   none: string[];      // record paths with no Paystack subscription found
+  noneDetail: UnmatchedRecord[];
   ambiguous: string[]; // record paths with more than one
 };
 
@@ -27,6 +30,9 @@ const COLLECTIONS: [string, string, string][] = [
   ["badgeSubscriptions", "email", "Badge"],
   ["goldSubscriptions", "email", "Gold"],
 ];
+const KIND = new Map(COLLECTIONS.map(([col, emailField, kind]) => [col, { emailField, kind }]));
+const labelOf = (col: string, r: Record<string, any>) =>
+  col === "subscriptions" ? `to @${String(r.username ?? "?")}` : `${String(r.tier ?? col)}${r.track ? ` (${String(r.track)})` : ""}, ${String(r.interval ?? "")}`.replace(/, $/, "");
 const LIVE = new Set(["active", "non-renewing", "attention"]);
 const keyOf = (planCode: unknown, email: unknown) => `${String(planCode ?? "")}|${String(email ?? "").toLowerCase()}`;
 
@@ -64,7 +70,7 @@ export function pickFor(r: Record<string, any>, emailField: string, byPlanEmail:
 
 export async function backfillPaystackCodes(db: Firestore, secretKey: string, opts: { write: boolean; fetch?: typeof fetch; now?: () => Date }): Promise<BackfillReport> {
   const { byPlanEmail, total } = await readPaystackSubscriptions(secretKey, opts.fetch);
-  const report: BackfillReport = { write: opts.write, paystackRead: total, matched: [], written: 0, skipped: 0, none: [], ambiguous: [] };
+  const report: BackfillReport = { write: opts.write, paystackRead: total, matched: [], written: 0, skipped: 0, none: [], noneDetail: [], ambiguous: [] };
   for (const [col, emailField, kind] of COLLECTIONS) {
     const snap = await db.collection(col).where("status", "==", "active").get();
     for (const d of snap.docs) {
@@ -73,7 +79,11 @@ export async function backfillPaystackCodes(db: Firestore, secretKey: string, op
       if (!r.planCode || r.global) { report.skipped++; continue; } // paid from the wallet or in another currency: no Paystack plan behind it
       const p = pickFor(r, emailField, byPlanEmail);
       const path = `${col}/${d.id}`;
-      if (p === "none") { report.none.push(path); continue; }
+      if (p === "none") {
+        report.none.push(path);
+        report.noneDetail.push({ path, kind, label: labelOf(col, r), periodEnd: r.currentPeriodEnd ? String(r.currentPeriodEnd) : null });
+        continue;
+      }
       if (p === "ambiguous") { report.ambiguous.push(path); continue; }
       report.matched.push({ path, kind, subscriptionCode: p.subscriptionCode });
       if (opts.write) {
@@ -88,4 +98,29 @@ export async function backfillPaystackCodes(db: Firestore, secretKey: string, op
     }
   }
   return report;
+}
+
+// Admin → Payments, the End button on a record the backfill found no Paystack subscription for: marks it cancelled, as Paystack's
+// own cancellation would (lib/payments.ts markSubscriptionCancelled, lib/tier-billing.ts markTierCancelled). What was paid for runs to
+// its period's end and then lapses as usual. Paystack is read again first, and the record is ended only if it is still active, still has
+// no Paystack code and Paystack still has nothing for it, so a member who has just resubscribed is never cut off.
+export class EndRefused extends Error {}
+export async function endUnmatched(db: Firestore, secretKey: string, path: string, opts: { by: string; fetch?: typeof fetch; now?: () => Date }): Promise<{ path: string; periodEnd: string | null }> {
+  const m = /^(subscriptions|tierSubscriptions|badgeSubscriptions|goldSubscriptions)\/([A-Za-z0-9_.@-]{1,300})$/.exec(String(path ?? ""));
+  if (!m || m[2].includes("..")) throw new EndRefused("That isn't a subscription record.");
+  const { emailField } = KIND.get(m[1])!;
+  const { byPlanEmail } = await readPaystackSubscriptions(secretKey, opts.fetch);
+  const ref = db.doc(path);
+  return db.runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    const r = snap.data();
+    if (!snap.exists || !r) throw new EndRefused("That record no longer exists.");
+    if (r.status !== "active") throw new EndRefused(`It is already ${String(r.status ?? "not active")}.`);
+    if (r.subscriptionCode) throw new EndRefused("It has a Paystack code now, so Paystack is keeping it.");
+    if (!r.planCode || r.global) throw new EndRefused("It isn't paid through Paystack.");
+    if (pickFor(r, emailField, byPlanEmail) !== "none") throw new EndRefused("Paystack has a subscription for it now. Run the preview again.");
+    const at = (opts.now?.() ?? new Date()).toISOString();
+    t.update(ref, { status: "cancelled", cancelledAt: at, cancelledBy: opts.by, cancelReason: "no_paystack_subscription" });
+    return { path, periodEnd: r.currentPeriodEnd ? String(r.currentPeriodEnd) : null };
+  });
 }
