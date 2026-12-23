@@ -33,4 +33,4 @@ The plan leaves these to the agreement each person signs. Our standard terms are
 - **Sale or listing:** unvested options end. Vested ones may be exercised in the 14 days before closing.
 - **Voting:** you sign any voting agreement the Company then has in place when you buy shares.
 
-These terms are still being reviewed by Delaware and Nigerian counsel. Questions go to the CEO. Take independent tax advice before you exercise an option.
+Delaware and Nigerian counsel still have to review these terms. Questions go to the CEO. Take independent tax advice before you exercise an option.
