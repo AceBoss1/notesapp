@@ -74,6 +74,10 @@ export default async function ChallengePage() {
     "Bonus Credits can't be transferred or cashed out.",
     "Before any prize is granted or paid, we check again that the account is in good standing: not suspended, posting not paused or closed, no content strike still counting and no open report. A prize waits until that's cleared, within its claim window.",
     "A winning live is looked at by a person when our automatic checks find something or can't run, and its prizes wait until then. We may hold any prize while we look into suspected fraud.",
+    "To spot fake and linked accounts, we keep a scrambled code for each browser you sign in from and a scrambled note of the network you signed up from.",
+    "NotesApp staff, contractors and the people who live with them can't win a prize or be picked as a follower winner.",
+    "If you think a count, a decision or a prize is wrong, email us at the address on our Contact page within 14 days of it, with your username and what you think is wrong. We'll look at it again and reply within 14 days.",
+    "We may pause or end the challenge. If we do, we'll say so on this page first, and any win already confirmed is still granted and paid under these rules.",
   ];
 
   return (

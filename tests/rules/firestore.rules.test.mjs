@@ -1063,8 +1063,8 @@ test("moments are API-only; conversations are readable only by their two members
   await assertFails(getDocs(collection(as("alice"), "conversations")));
   await assertSucceeds(getDocs(query(collection(as("pub"), "conversations/alice_pub/messages"), orderBy("createdAt", "desc"), limit(100))));
   await assertFails(getDocs(query(collection(as("boss"), "conversations/alice_pub/messages"), orderBy("createdAt", "desc"), limit(100))));
-  // Preferences and push subscriptions: server-only.
-  for (const path of ["userPrefs/alice", "pushSubscriptions/p1", "fcmTokens/t1"]) {
+  // Preferences, push subscriptions and the scrambled device and sign-up network records: server-only.
+  for (const path of ["userPrefs/alice", "pushSubscriptions/p1", "fcmTokens/t1", "accountDevices/alice", "deviceAccounts/h1", "signupNetworks/alice"]) {
     await assertFails(getDoc(doc(as("alice"), path)));
     await assertFails(setDoc(doc(as("alice"), path), { uid: "alice", emailMessages: false }));
   }

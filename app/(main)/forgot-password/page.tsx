@@ -43,8 +43,11 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <div className="mt-8 text-sm text-slate">
           <p>
-            If an account exists for <span className="text-ink">{email}</span>, a reset link is on its way. Check your
-            spam folder too — the link expires after an hour.
+            If an account exists for <span className="text-ink">{email}</span>, a reset link is on its way from
+            NotesApp. It&apos;s a link to tap, not a code. Check your spam folder too: the link expires after an hour.
+          </p>
+          <p className="mt-3">
+            Nothing after a few minutes? <Link href="/help/cant-sign-in" className="font-semibold text-crimson-bright">Get help signing in</Link>
           </p>
           <Link href="/login" className="mt-6 inline-block font-semibold text-crimson-bright">
             Back to sign in

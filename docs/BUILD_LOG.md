@@ -4253,3 +4253,16 @@ Adams printed a staff card from the live site and the file had no photo and no l
   the change it gave Adams' file exactly (initial, no logo); after it, both pictures, for staff, organisation and plain cards.
 - Also: a picture on our own site that isn't packed is fetched from the site; a picture left out is logged with the reason
   (`[card-pdf] picture left out`); a photo that is a GIF still shows the initial, because the codecs can't read GIFs.
+
+## Help for people who can't sign in (v0.300.3, 23 Dec 2026)
+
+Someone locked out told Nana's chat that the sign-in code they were waiting for never came.
+
+- **Cause, as far as the code shows:** no such code exists. Sign-in is a password, Google, LinkedIn or a passkey, and our emails carry
+  links. They may have meant the reset link, a code from Google or LinkedIn, or another site; that isn't known.
+- **Help:** a built-in article, `/help/cant-sign-in`, says so and what to do when the link doesn't come. Nana answers from it.
+- **Reset screens** (`/forgot-password` and the app's welcome screen) say it's a link to tap, not a code, and link to the article.
+- **Admin → Users:** Send password reset link and Resend confirmation email are now `priority` (`lib/email-route.ts`). Past the day's 100
+  emails they were held for a later day, after a reset link's hour had run out.
+- Not changed: Firebase still sends the main site's reset and confirmation links from its own address, which can land in spam.
+- Test: `tests/help/sign-in-help.test.ts`, part of `npm run test:nana`.

@@ -4,6 +4,7 @@ import { removeDomain } from "./domains";
 import { eraseAuthLinks } from "./social-auth-server";
 import { growthDocsFor } from "./growth-server";
 import { eraseCardContacts } from "./card-contacts-server";
+import { eraseSeen } from "./account-signals-server";
 
 // Server-only. A member's data rights under the Nigeria Data Protection Act: get a copy of what we
 // hold about them (export) and have their account erased (deletion). Money records are different:
@@ -344,6 +345,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
   await deleteAll(db, ["badgeRequests", "suspensions", "tierSubscriptions", "badgeSubscriptions", "goldSubscriptions", "payoutAccounts", "publisherSettings", "presence"].map((c) => db.doc(`${c}/${uid}`)));
   counts.relationships += await eraseCardContacts(db, uid); // People I've met (both sides) and the card's counts (lib/card-contacts-server.ts)
   await deleteAll(db, growthDocsFor(db, uid)); // growth measurement: the channel that brought them, first values and returns
+  await eraseSeen(db, uid); // the scrambled devices and sign-up network (lib/account-signals-server.ts)
 
   // --- money and order records: kept for tax and disputes, with the personal details removed ---
   await updateAll(db, await own("payments", "uid", uid), { email: GONE });

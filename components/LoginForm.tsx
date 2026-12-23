@@ -103,7 +103,7 @@ export default function LoginForm({ embedded = false, onSwitch, young = false }:
         <p className="eyebrow">Account</p>
         <h2 className="mt-1 font-display text-2xl text-ink">Reset your password</h2>
         {sent ? (
-          <p className="mt-4 text-sm text-slate">If an account exists for <span className="text-ink">{email}</span>, a reset link is on its way. Check your spam folder too; the link expires after an hour.</p>
+          <p className="mt-4 text-sm text-slate">If an account exists for <span className="text-ink">{email}</span>, a reset link is on its way from NotesApp. It&apos;s a link to tap, not a code. Check your spam folder too; the link expires after an hour. Nothing after a few minutes? <a href="/help/cant-sign-in" className="font-semibold text-crimson-bright">Get help signing in</a></p>
         ) : (
           <form onSubmit={handleReset} className="mt-4 grid gap-4">
             <label className="block">

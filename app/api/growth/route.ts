@@ -5,6 +5,7 @@ import { ourRoot } from "@/lib/host";
 import { REFERRAL_COOKIE } from "@/lib/referrals";
 import { FIRST_TOUCH_COOKIE, INSTALL_COOKIE, PING_COOKIE, decodeTouch } from "@/lib/growth";
 import { inviteStats, markFirstValue, markSeen, recordInstall, recordSignupSource, recordVisit } from "@/lib/growth-server";
+import { recordSeen } from "@/lib/account-signals-server";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 // GET                                   → your own invite link's numbers (Your invite link): opened this month, joined, installed, active
 // POST { action: "visit" }              → a new visitor or a creator's link opened, from the flag the middleware set (then cleared)
 // POST { action: "install", device }    → the app was installed (appinstalled, or the installed app's first open on this device)
-// POST { action: "seen", r?, fresh? }   → once a day: a signed-in member was here, and what brought them (?r=)
+// POST { action: "seen", r?, fresh?, device? } → once a day per browser: a signed-in member was here, and what brought them (?r=);
+//                                         device (lib/device.ts) is kept only scrambled, to spot linked accounts (lib/account-signals-server.ts)
 // POST { action: "value", kind, noteId? } → first value the browser sees first: a journal published, or one read to the end
 const bearer = (req: NextRequest) => req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 const who = (req: NextRequest) => verifySignedInRequest(bearer(req)).catch(() => null);
@@ -64,6 +66,8 @@ export async function POST(req: NextRequest) {
         const r = await recordSignupSource(db, u.uid, req.cookies.get(FIRST_TOUCH_COOKIE)?.value, { installed: req.cookies.get(INSTALL_COOKIE)?.value === "1" });
         if (r.recorded) seen = { marked: true };
       }
+      // The browser's device id and, for an account made in the last day, its network range: scrambled, for spotting linked accounts.
+      await recordSeen(db, u.uid, { deviceId: body.device, ip: clientIp(req) }).catch((e) => console.error("[growth] account signals", e));
       return NextResponse.json({ ok: true, ...seen }, noStore);
     }
     if (body.action === "value") {

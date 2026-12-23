@@ -19,6 +19,33 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.301.0",
+    bump: "minor",
+    date: "2026-12-23",
+    changes: [
+      { kind: "added", text: "#1MillionNairaNotesAppChallenge rules: a 14-day window to dispute a count, a decision or a prize; NotesApp staff, contractors and their households can't win; and confirmed wins are still granted and paid if the challenge is paused or ended." },
+      { kind: "added", text: "To spot fake and linked accounts in the challenge, we now keep a scrambled code for each browser you sign in from (90 days) and a scrambled record of the network area you signed up from (30 days, never your full address). The Privacy Policy says how." },
+    ],
+  },
+  {
+    version: "v0.300.4",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "added", text: "For our team: on Admin → Payments, a subscription that NotesApp shows as active but Paystack has nothing behind it can now be ended with one button. Paystack is checked again first, and what was paid for still runs to the end of its period." },
+    ],
+  },
+  {
+    version: "v0.300.3",
+    bump: "patch",
+    date: "2026-12-23",
+    changes: [
+      { kind: "added", text: "A help article for when you can't sign in. Nana answers from it too. We never email a code to sign in: it's always a link." },
+      { kind: "changed", text: "After you ask for a password reset, the page says to look for a link, not a code, and what to do if it doesn't come." },
+      { kind: "fixed", text: "For our team: password reset and confirmation links sent from Admin → Users go out straight away, even after the day's 100 emails. Before, they could wait until the next day, after the link had expired." },
+    ],
+  },
+  {
     version: "v0.300.2",
     bump: "patch",
     date: "2026-12-23",
