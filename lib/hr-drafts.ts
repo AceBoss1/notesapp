@@ -1,7 +1,7 @@
 import { COMPANY_INFO } from "./site";
 import { isArrangement, isContractArrangement, type Arrangement } from "./careers";
 
-// Nana-HR's onboarding drafts (owner, 3 Nov 2026: "using the documents I sent for Nora Bawa, Nana-HR could be drafting such for new
+// Nana-HR's onboarding drafts (owner, 3 Nov 2026: "using the documents I sent for [an executive hire], Nana-HR could be drafting such for new
 // hires"). Three templates taken from those documents with every personal detail removed: the offer of employment (NOTESAPP
 // TECHNOLOGIES LTD), the executive option grant (NotesApp Inc., under the 2026 Equity Incentive Plan) and the internal announcement.
 // Contract roles (lib/careers.ts isContractArrangement) get an agreement instead of the offer of employment (owner, 15 Nov 2026: "draft
@@ -49,7 +49,7 @@ export const ROLE_PRESETS: Record<string, RolePreset> = {
     ],
   },
   // Owner, 8 Nov 2026: the Chief of Staff and Senior Executive Assistant is one person; Executive Assistants work under them. Shaped on
-  // the executive offer the owner sent (Nora Bawa's), with every personal detail left out.
+  // the executive offer the owner sent, with every personal detail left out.
   "executive-assistant": {
     title: "Executive Assistant",
     reportsTo: "the Chief of Staff and Senior Executive Assistant",

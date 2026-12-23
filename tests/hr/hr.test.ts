@@ -49,7 +49,7 @@ assert.match(ag, /Nigeria Data Protection Act 2023/);
 assert.match(ag, /0\.02% of the parent's fully diluted capital \(2,000 shares\)/);
 assert.match(ag, /Weeks 2 to 6: introduce NotesApp/);
 assert.doesNotMatch(ag, /\d+%\s+of each|for \d+ months/, "no referral rates written in: they're the programme's to set");
-assert.doesNotMatch(ag, /Nora|Bawa|150,000|₦/);
+assert.doesNotMatch(ag, /150,000|₦/);
 // Blanks stay as open points the reviewer can't miss.
 const agBlank = ambassadorAgreement(cleanTerms({ arrangement: "affiliate_options" }));
 for (const o of ["[name]", "[date]", "[start date]", "[%]", "[number]", "[campus]", "[the services, from the role's listing]"]) assert.ok(agBlank.includes(o), o);
@@ -112,7 +112,7 @@ assert.match(optionGrant(t), /20,000 shares, being 0\.20%/);
 const ann = announcement(t);
 assert.doesNotMatch(ann.split("> Edit note")[0], /₦|shares|salary/i, "no pay or equity in the announcement");
 // Nothing from the documents the templates came from leaks into a draft for someone else.
-for (const d of draftsFor(t)) assert.doesNotMatch(d.markdown, /Nora|Bawa|150,000 shares|₦50,000/);
+for (const d of draftsFor(t)) assert.doesNotMatch(d.markdown, /150,000 shares|₦50,000/);
 
 // The Executive Assistant (8 Nov 2026): reports to the Chief of Staff and Senior Executive Assistant, salary and options; its preset fills the
 // offer's first 90 days and the announcement, and never presets pay, dates or equity, or anything personal from the source letter.
@@ -126,7 +126,7 @@ assert.match(eaOffer, /You will join as Executive Assistant\. You report to the 
 assert.match(eaOffer, /Weeks 1 to 2: read the handbook/);
 assert.match(eaOffer, /₦\[amount\]/, "pay stays an open point");
 assert.match(eaOffer, /\[name\]/);
-assert.doesNotMatch(eaOffer, /Nora|Bawa|150,000|₦50,000/);
+assert.doesNotMatch(eaOffer, /150,000|₦50,000/);
 assert.match(announcement(eaTerms), /Turns meeting decisions into team hub tasks/);
 assert.deepEqual(presetTerms("no-such-role"), {});
 // The Chief of Staff and Senior Executive Assistant: one role, reporting to the CEO, with its own preset.
@@ -135,7 +135,7 @@ assert.deepEqual([cos.title, cos.reportsTo, cos.arrangement], ["Chief of Staff a
 const cosOffer = offerLetter(cleanTerms({ ...presetTerms("chief-of-staff"), arrangement: "salary_options", hoursPerWeek: "20" }));
 assert.match(cosOffer, /You will join as Chief of Staff and Senior Executive Assistant\. You report to the Chief Executive Officer/);
 assert.match(cosOffer, /₦\[amount\]/);
-assert.doesNotMatch(cosOffer, /Nora|Bawa|150,000|₦50,000/);
+assert.doesNotMatch(cosOffer, /150,000|₦50,000/);
 
 // The staff library: a document can open to several departments (v0.264.1).
 const two = cleanDoc({ title: "Memo", category: "brief", scope: "dept", depts: ["engineering", "executive", "engineering", "nonsense"] });
