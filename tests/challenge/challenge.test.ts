@@ -4,6 +4,7 @@ import {
   DEFAULT_CHALLENGE as D, accountSignals, cashAfterVat, addMonths, cashSendable, challengeSettingsWith, checkPicks, cleanChallengeSettings, excluded, identicalWatch,
   lagosMonth, linkBursts, liveReview, newFollowerKind, prizeStage, rankPicks, repeatedComments, score, unlocked, verdictFor,
 } from "../../lib/challenge";
+import { freshUids, isFreshSignup, keepDevices, networkRange, validDeviceId } from "../../lib/account-signals";
 
 // The defaults are the decided rules, and the challenge starts closed with every grant waiting for a person.
 assert.equal(D.open, false); assert.equal(D.autoGrant, false);
@@ -96,5 +97,28 @@ assert.equal(cashSendable({ status: "waiting_identity", holdUntil: "2027-01-01T0
 assert.equal(D.vatPct, 7.5);
 assert.deepEqual(cashAfterVat(D.cashKobo, D.vatPct), { netKobo: 462_500_00, vatKobo: 37_500_00 });
 assert.deepEqual(cashAfterVat(333_33, 7.5), { netKobo: 308_33, vatKobo: 25_00 });
+
+// Staff can't win (Adams, 23 Dec 2026): not counted at all.
+assert.equal(excluded({ uid: "s", emailVerified: true, createdAt: "2026-01-01T00:00:00Z", staff: true }, { hostUid: "h", linked: false, at: new Date("2027-01-01T00:00:00Z"), minAgeDays: 7 }), "staff");
+
+// Linked accounts (lib/account-signals.ts): only network ranges and scrambled device ids, kept for a limited time.
+assert.equal(networkRange("102.89.34.200"), "4:102.89.34");
+assert.equal(networkRange("::ffff:102.89.34.200"), "4:102.89.34");
+assert.equal(networkRange("2c0f:f5c0:4a1:22::9"), "6:2c0f:f5c0:4a1");
+assert.equal(networkRange("2c0f:0f5c:0001::"), "6:2c0f:f5c:1");
+for (const bad of ["unknown", "", "10.1.2.3", "192.168.0.4", "172.20.1.1", "127.0.0.1", "300.1.1.1", "::1", "fe80::1", "fd00::1", "a::b::c", "1:2:3"]) assert.equal(networkRange(bad), null, bad);
+assert.equal(validDeviceId("0b9e7f2c-5b9e-4c8e-9a51-2f6a1a9c3d11"), true);
+assert.equal(validDeviceId("short"), false); assert.equal(validDeviceId("x".repeat(80)), false); assert.equal(validDeviceId("bad id with spaces!!"), false);
+{
+  const now = new Date("2027-01-01T00:00:00Z");
+  const old = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`d${i}`, new Date(now.getTime() - (i + 1) * 86_400_000).toISOString()]));
+  old.ancient = new Date(now.getTime() - 91 * 86_400_000).toISOString();
+  const kept = keepDevices(old, "new", now);
+  assert.equal(Object.keys(kept).length, 10); assert.equal(Object.keys(kept)[0], "new"); assert.ok(!("ancient" in kept)); assert.ok(!("d11" in kept));
+  assert.deepEqual(freshUids({ a: now.toISOString(), b: old.ancient }, now), ["a"]);
+  assert.equal(isFreshSignup(new Date(now.getTime() - 23 * 3_600_000).toISOString(), now), true);
+  assert.equal(isFreshSignup(new Date(now.getTime() - 25 * 3_600_000).toISOString(), now), false);
+  assert.equal(isFreshSignup(undefined, now), false);
+}
 
 console.log("CHALLENGE OK");
