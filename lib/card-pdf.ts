@@ -148,12 +148,8 @@ export function frontOps(face: CardFace, ox: number, oy: number, photo: Img | nu
   const X = (mm: number) => (ox + mm) * MM, Y = (mm: number) => (oy + mm) * MM, S = (mm: number) => mm * MM;
   const C = palette(face.brand);
   const ops: string[] = ["q", corner ? rounded(X(0), Y(0), S(CARD_MM.w), S(CARD_MM.h), S(corner)) : `${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(CARD_MM.h))} re`, "W n"];
-  // The background: deep crimson to crimson, left to right, in 24 bands.
-  const bands = 24;
-  for (let i = 0; i < bands; i++) {
-    const t = i / (bands - 1);
-    ops.push(`${fill(t < 0.62 ? mix(C.deep, C.crimson, t / 0.62) : mix(C.crimson, C.bright, (t - 0.62) / 0.38))} ${n(X((CARD_MM.w * i) / bands))} ${n(Y(0))} ${n(S(CARD_MM.w / bands + 0.2))} ${n(S(CARD_MM.h))} re f`);
-  }
+  // The background: deep crimson to crimson, left to right (BLEND, one smooth shade painted over the card's box, clipped to its shape).
+  ops.push(`q ${n(S(CARD_MM.w))} 0 0 ${n(S(CARD_MM.h))} ${n(X(0))} ${n(Y(0))} cm /Sh1 sh Q`);
   ops.push(`${fill(C.gold)} ${n(X(0))} ${n(Y(CARD_MM.h - 1.2))} ${n(S(CARD_MM.w))} ${n(S(1.2))} re f`); // the gold edge along the top
   // The photo (or their initial), framed in gold.
   const p = PHOTO_MM;
@@ -216,18 +212,23 @@ const cropOps = (marks: [number, number, number, number][]) =>
 
 // ── The file ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type PdfPage = { w: number; h: number; ops: string }; // points
-export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | null = null): Uint8Array {
+// The front's background as a PDF shade across a unit square: the darkest colour to the middle one at 62%, then to the brightest.
+const blend = (b?: FaceBrand) => {
+  const C = palette(b), rgb = (c: Rgb) => `[${c.map(n).join(" ")}]`, part = (x: Rgb, y: Rgb) => `<< /FunctionType 2 /Domain [0 1] /C0 ${rgb(x)} /C1 ${rgb(y)} /N 1 >>`;
+  return `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 1 0] /Extend [true true] /Function << /FunctionType 3 /Domain [0 1] /Bounds [0.62] /Encode [0 1 0 1] /Functions [${part(C.deep, C.crimson)} ${part(C.crimson, C.bright)}] >> >>`;
+};
+export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | null = null, brand?: FaceBrand): Uint8Array {
   const enc = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
   let len = 0;
   const push = (b: Uint8Array) => { chunks.push(b); len += b.length; };
   const str = (s: string) => push(enc.encode(s));
-  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo and 7 logo (or unused), then a page and its content for each page.
-  const nObj = 7 + pages.length * 2;
+  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo and 7 logo (or unused), 8 the background's shade, then a page and its content for each page.
+  const nObj = 8 + pages.length * 2;
   const obj = (id: number, body: () => void) => { offsets[id] = len; str(`${id} 0 obj\n`); body(); str("\nendobj\n"); };
   push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // %PDF-1.4 and a binary marker
-  const pageIds = pages.map((_, i) => 8 + i * 2);
+  const pageIds = pages.map((_, i) => 9 + i * 2);
   obj(1, () => str("<< /Type /Catalog /Pages 2 0 R >>"));
   obj(2, () => str(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`));
   obj(3, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
@@ -238,8 +239,9 @@ export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | nu
     str(`<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n`);
     push(im.jpeg); str("\nendstream");
   }));
+  obj(8, () => str(blend(brand)));
   const images = [photo && "/Im1 6 0 R", logo && "/Im2 7 0 R"].filter(Boolean).join(" ");
-  const res = `<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${images ? ` /XObject << ${images} >>` : ""} >>`;
+  const res = `<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /Shading << /Sh1 8 0 R >>${images ? ` /XObject << ${images} >>` : ""} >>`;
   pages.forEach((p, i) => {
     const id = pageIds[i];
     obj(id, () => str(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(p.w)} ${n(p.h)}] /Resources ${res} /Contents ${id + 1} 0 R >>`));
@@ -263,14 +265,14 @@ export function cardPdf(face: CardFace, qr: QrMatrix, address: string, photo: Ph
   const img = photo ? { name: "Im1", width: photo.width, height: photo.height } : null;
   if (layout === "card") {
     const w = CARD_MM.w * MM, h = CARD_MM.h * MM;
-    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img, 3, mark) }, { w, h, ops: backOps(qr, address, 0, 0, 3, b) }], photo, mark && logo);
+    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img, 3, mark) }, { w, h, ops: backOps(qr, address, 0, 0, 3, b) }], photo, mark && logo, b);
   }
   const w = A4_MM.w * MM, h = A4_MM.h * MM;
   const fronts = sheetSlots(), backs = backSlots();
   return pdfBytes([
     { w, h, ops: [...fronts.map((s) => frontOps(face, s.x, s.y, img, 0, mark)), cropOps(cropMarks(fronts))].join("\n") },
     { w, h, ops: [...backs.map((s) => backOps(qr, address, s.x, s.y, 0, b)), cropOps(cropMarks(backs))].join("\n") },
-  ], photo, mark && logo);
+  ], photo, mark && logo, b);
 }
 
 // A JPEG's width and height, from its frame header (SOF0–SOF15, not DHT/JPG/DAC); null if it isn't a JPEG we can embed.

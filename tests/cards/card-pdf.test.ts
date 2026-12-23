@@ -102,7 +102,8 @@ const brand = { label: "Notes that earn", org: "NotesApp Technologies Ltd", deep
 const staffCard = check(cardPdf({ ...face, brand }, qm, "naapp.tech/cc/ada", { jpeg, width: 76, height: 92 }, "card", { jpeg, width: 76, height: 92 }), 2, CARD_MM.w * MM, CARD_MM.h * MM);
 assert.ok(staffCard.includes("(NOTES THAT EARN) Tj") && !staffCard.includes("(CONTACT CARD) Tj"));
 assert.ok(staffCard.includes("/Im1 6 0 R") && staffCard.includes("/Im2 7 0 R") && staffCard.includes("/Im2 Do"));
-assert.ok(staffCard.includes("0 0.067 0.133 rg"), "the accent's own dark corner"); assert.ok(!one.includes("0 0.067 0.133 rg"));
+assert.ok(staffCard.includes("/C0 [0 0.067 0.133]"), "the accent's own dark corner"); assert.ok(!one.includes("/C0 [0 0.067 0.133]"));
+assert.equal((one.match(/\/Sh1 sh/g) ?? []).length, 1); assert.equal((sheet.match(/\/Sh1 sh/g) ?? []).length, 10, "one smooth background per front, no stripes");
 assert.ok(staffCard.includes("(NotesApp Technologies) Tj") && staffCard.includes("(Ltd) Tj"), "the organisation's name on the back, on lines that fit");
 assert.ok(one.includes("(CONTACT CARD) Tj") && one.includes("(#NotesApp) Tj") && !one.includes("/Im2"));
 assert.ok(check(cardPdf({ ...face, brand }, qm, "x", null, "sheet"), 2, A4_MM.w * MM, A4_MM.h * MM).split("(NOTES THAT EARN) Tj").length === 11);
