@@ -99,6 +99,25 @@ jobs:
         if: env.HAS_KEYS == 'true'
         env: { VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}" }
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      # The Firebase admin key is stored as a Secret in Vercel, and `vercel pull` hands back a stand-in for it, not the key, so pages
+      # that read Firestore while building fail (22 Dec 2026, run 51167882711). The same key, saved as the production environment
+      # secret FIREBASE_SERVICE_ACCOUNT_KEY on GitHub, is written over the stand-in for the build only. It is never printed, and
+      # .vercel is deleted at the end. Without that GitHub secret nothing changes here, and the next step stops the run.
+      - name: Firebase key for the build
+        if: env.HAS_KEYS == 'true'
+        env: { FIREBASE_KEY: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}" }
+        run: |
+          if [ -z "$FIREBASE_KEY" ]; then echo "No FIREBASE_SERVICE_ACCOUNT_KEY secret in the production environment: using what Vercel handed back."; exit 0; fi
+          node -e '
+            const fs = require("fs"), f = ".vercel/.env.production.local";
+            let key;
+            try { key = JSON.stringify(JSON.parse(process.env.FIREBASE_KEY)); } catch { console.error("::error title=Firebase key::The FIREBASE_SERVICE_ACCOUNT_KEY secret on GitHub is not valid JSON. Paste the whole service account file again."); process.exit(1); }
+            if (key.includes("\x27")) { console.error("::error title=Firebase key::The key contains a single quote, which this step cannot write safely."); process.exit(1); }
+            const lines = fs.readFileSync(f, "utf8").split(/\r?\n/).filter((l) => !/^\s*FIREBASE_SERVICE_ACCOUNT_KEY\s*=/.test(l));
+            lines.push("FIREBASE_SERVICE_ACCOUNT_KEY=\x27" + key + "\x27");
+            fs.writeFileSync(f, lines.join("\n") + "\n");
+          '
+          echo "Firebase key for the build: taken from the production environment secret."
       # Vercel never hands back a variable stored as a Secret (its docs: Secret values are write-only after saving), so `vercel pull`
       # can bring one back empty. A build with an empty Firebase key or NEXT_PUBLIC_ value would ship a broken site, so any empty
       # value stops the run here, before building or deploying, and names the keys (never the values). Vercel keeps serving the last
@@ -119,6 +138,16 @@ jobs:
             }
             process.stdout.write(out.join(" "));
           ' "$f")
+          fb=$(node -e '
+            const l = require("fs").readFileSync(process.argv[1], "utf8").split(/\r?\n/).find((x) => /^\s*FIREBASE_SERVICE_ACCOUNT_KEY\s*=/.test(x));
+            if (!l) { process.stdout.write("missing"); process.exit(0); }
+            const v = l.replace(/^[^=]*=\s*/, "").trim().replace(/^"(.*)"$/s, "$1").replace(/^\x27(.*)\x27$/s, "$1");
+            try { const j = JSON.parse(v); process.stdout.write(j && j.private_key && j.client_email ? "ok" : "bad"); } catch { process.stdout.write("bad"); }
+          ' "$f")
+          if [ "$fb" != "ok" ]; then
+            echo "::error title=Firebase key not readable::Vercel didn't hand back the real FIREBASE_SERVICE_ACCOUNT_KEY (it is stored as Secret there). Add it as the production environment secret FIREBASE_SERVICE_ACCOUNT_KEY on GitHub (docs/CLOUDFLARE_MOVE.md, \"Vercel's build bill\"). Not building or deploying, so nothing breaks."
+            exit 1
+          fi
           if [ -n "$empty" ]; then
             echo "::error title=Settings came back empty::These production settings came back empty from Vercel, probably because they are stored as Secret: $empty. Not deploying, so nothing breaks. docs/CLOUDFLARE_MOVE.md, \"Vercel's build bill\", says what to do."
             exit 1
