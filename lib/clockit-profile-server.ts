@@ -8,6 +8,7 @@ import { replaysFor } from "./media-replays";
 import { receivedGifts } from "./gift-earnings-server";
 import { platformLinks } from "./platform-links-server";
 import type { PlatformLink } from "./platform-links";
+import { viewTotals } from "./view-totals-server";
 import {
   A_FAN, FRIENDS_SCAN, friendsOf, giftKinds, giftTotal, gifterShown, mostGifted, orderVideos, sumLikes, weekWindows,
   type GiftKind, type GiftedClockit,
@@ -46,7 +47,7 @@ export type ClockitProfile = {
   visible: boolean; // false: a teen's profile for someone they don't follow back, or a block: only the details and Follow
   lists: boolean; // their followers and following lists are public (or they're yours)
   rel: { youFollow: boolean; followsYou: boolean };
-  counts: { followers: number; following: number | null; likes: number; clockits: number };
+  counts: { followers: number; following: number | null; likes: number; clockits: number; views: number | null }; // views: on all their ClockIts (lib/view-totals.ts); null when not visible
   videos: ProfileTile[]; // pinned first, then the newest
   lives: LiveTile[];
   remixes: ProfileTile[];
@@ -93,7 +94,7 @@ export async function clockitProfile(db: Firestore, viewer: Person | null, usern
     owner: { ...owner, displayName: String(u.displayName ?? owner.username), avatar: String(u.avatar ?? ""), bio: String(u.bio ?? "").slice(0, 400), isOrg: u.accountKind === "organisation" },
     self, signedIn: rel.signedIn, visible, lists: self || vis.showLists,
     rel: { youFollow: !self && rel.viewerFollows, followsYou: !self && rel.followsViewer },
-    counts: { followers, following, likes: 0, clockits: 0 },
+    counts: { followers, following, likes: 0, clockits: 0, views: null },
     videos: [], lives: [], remixes: [], sounds: [], gifts: null, platforms: [],
   };
   if (!visible) {
@@ -102,13 +103,14 @@ export async function clockitProfile(db: Firestore, viewer: Person | null, usern
   }
 
   const viewerUid = viewer?.uid ?? null;
-  const [mine, replays, remixSnap, soundSnap, gifts, platforms] = await Promise.all([
+  const [mine, replays, remixSnap, soundSnap, gifts, platforms, seen] = await Promise.all([
     db.collection("mediaPosts").where("ownerUid", "==", uid).get(),
     replaysFor(db, uid).catch(() => []),
     db.collection("mediaPosts").where("remixOf.ownerUid", "==", uid).limit(200).get(),
     db.collection("sounds").where("ownerUid", "==", uid).get(),
     /^[a-z0-9_-]{2,30}$/.test(owner.username) ? receivedGifts(db, viewer, owner.username, now).catch(() => null) : Promise.resolve(null),
     platformLinks(db, { uid, username: owner.username, u }, rel, "clockit"),
+    viewTotals(db, uid, now),
   ]);
   base.platforms = platforms;
 
@@ -119,6 +121,7 @@ export async function clockitProfile(db: Firestore, viewer: Person | null, usern
   base.videos = videos;
   base.counts.likes = sumLikes(videos);
   base.counts.clockits = videos.length;
+  base.counts.views = seen ? seen.parts.clockit : null;
 
   // Lives: their listed replays (as on their Media) and the highlights of their lives that came to ClockIt-Na.
   base.lives = [

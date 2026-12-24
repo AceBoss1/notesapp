@@ -6,7 +6,7 @@ import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
 import { ComingUpRow } from "./CubeUpcoming";
 import { cubeApi } from "@/lib/cube/client";
-import { cubeHref, formatDate, formatSubscribers } from "@/lib/cube/format";
+import { cubeHref, formatDate, formatSubscribers, formatViews } from "@/lib/cube/format";
 import { LiveTag, useChannelLive } from "./CubeLive";
 import type { CubeChannel, CubeVideoView } from "@/lib/cube/types";
 import { CUBE_CHANNEL_TABS, channelTabHref, type CubeChannelTab } from "@/lib/cube/gifts";
@@ -25,7 +25,7 @@ import { CardSkeletonGrid, ChannelBanner, ChannelTick, CubeEmpty, CubeError, Vid
 // a Gift button (the site's gift sheet, to the channel's #NotesApp account, components/cube/CubeGift.tsx), a row of their other
 // #NotesApp profiles (#NotesApp, ClockIt-Na, NotesDrama; components/profile/PlatformLinks.tsx, on the main site of the visitor's
 // family), and a Fans tab (Top fans and the weekly Top gifters, components/cube/CubeFans.tsx).
-type ChannelResponse = { channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean }; platforms?: PlatformLink[] };
+type ChannelResponse = { channel: CubeChannel; videos: CubeVideoView[]; next?: string; me?: { subscribed: boolean; bell: boolean }; platforms?: PlatformLink[]; views?: number };
 
 export default function CubeChannelView({ username, tab }: { username: string; tab: CubeChannelTab }) {
   const { user } = useMember();
@@ -100,7 +100,7 @@ export default function CubeChannelView({ username, tab }: { username: string; t
         <ChannelLiveAvatar c={{ ...c, avatar: c.brandLogo || c.avatar }} />
         <div className="min-w-0 flex-1">
           <h1 className="text-[26px] font-bold leading-tight text-white sm:text-[34px]">{c.brandName || c.name}<ChannelTick verified={c.verified} size={20} /></h1>
-          <p className="mt-1 text-[14px] text-[#a3a3a3]"><span className="font-semibold text-[#d6d6d6]">@{c.handle}</span> · {formatSubscribers(c.subscribers)} · {c.videos} {c.videos === 1 ? "video" : "videos"}</p>
+          <p className="mt-1 text-[14px] text-[#a3a3a3]"><span className="font-semibold text-[#d6d6d6]">@{c.handle}</span> · {formatSubscribers(c.subscribers)} · {c.videos} {c.videos === 1 ? "video" : "videos"}{data.views ? <> · <span className="whitespace-nowrap" data-channel-views>{formatViews(data.views)}</span></> : null}</p>
           {c.about ? <p className="mt-1 line-clamp-1 max-w-2xl text-[14px] text-[#a3a3a3]">{c.about}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {mine ? (
@@ -160,7 +160,8 @@ export default function CubeChannelView({ username, tab }: { username: string; t
             <h2 className="text-[18px] font-semibold text-white">Stats</h2>
             <p className="border-b border-[#272727] pb-3">Joined {formatDate(c.createdAt)}</p>
             <p className="border-b border-[#272727] pb-3">{formatSubscribers(c.subscribers)}</p>
-            <p>{c.videos} public {c.videos === 1 ? "video" : "videos"}</p>
+            <p className={data.views ? "border-b border-[#272727] pb-3" : ""}>{c.videos} public {c.videos === 1 ? "video" : "videos"}</p>
+            {data.views ? <p>{formatViews(data.views)}</p> : null}
           </div>
         </section>
       ) : (

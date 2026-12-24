@@ -215,7 +215,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Online status and followers lists",
     tag: "Social",
-    body: "Live now: see who is online, and when someone was last online, on Messages and on profiles, between people who follow each other. Every profile shows who follows them and who they follow.",
+    body: "Live now: see who is online, and when someone was last online, on Messages and on profiles, between people who follow each other. Every profile shows who follows them, who they follow and their total views, with each platform's own count: ClockIt-Na, NotesCube, NotesDrama, pictures, and journals, shop and courses.",
     detail:
       "It works both ways: if you turn your online visibility off, you stop appearing to others and you can't see anyone else's either. The same goes for the lists: people can open a followers or following list only if they have made their own public, and anyone who hides theirs can't see others'. Both are switches in your privacy settings (Profile, Account) and in your message settings, and both start on. Online status updates about every three minutes.",
   },

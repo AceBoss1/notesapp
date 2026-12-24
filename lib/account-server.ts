@@ -305,6 +305,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("storeFavorites", "uid", uid)), // what you saved
     ...(await own("storeFavorites", "ownerUid", uid)), // saves of your own items
     ...(await own("storeStats", "ownerUid", uid)), // views and save counts of your items
+    ...(await db.doc(`viewTotals/${uid}`).get().then((d) => (d.exists ? [d] : []))), // your total views (lib/view-totals-server.ts)
     ...(await own("orgMembers", "memberUid", uid)),
     ...(await own("orgInvites", "inviteeUid", uid)),
     ...(await own("apiKeys", "uid", uid)),

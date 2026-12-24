@@ -1569,6 +1569,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /ownerViews/{id} { allow read, write: if false; }
+    match /viewTotals/{uid} { allow read, write: if false; } // each member's total views (lib/view-totals-server.ts), read through the profiles' own calls
     // The digital card (lib/card-contacts-server.ts): People I've met lists and a card's daily open/save/exchange counts. Server only;
     // members read theirs through /api/cc/contacts.
     match /cardContacts/{uid}/met/{other} { allow read, write: if false; }

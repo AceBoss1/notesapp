@@ -14,7 +14,7 @@ super admin presses **Open the challenge** in Admin → Growth → **#1MillionNa
   10 paid winners a Lagos calendar month, 30-day claim window, 7-day cash hold, ₦250,000 credit + ₦500,000 cash + ₦250,000 followers' pool
   (₦5,000 to ₦25,000 each), one free badge month, bot score 3 flagged / 5 held out, review above 25%, pause above 50%. Super admins edit them.
 - **Enrolling** (`/profile/challenge`, `POST /api/challenge {action:"enrol"}`): adults only, verified email, a username, not suspended.
-- **Views** (`allTimeViews`): the daily owner rollup (`ownerViews`: journals, profile, store items, courses), Media posts, NotesCube videos and
+- **Views** (`allTimeViews`, counted and stored by `lib/view-totals-server.ts`, the same total members see on their profile): the daily owner rollup (`ownerViews`: journals, profile, store items, courses), Media posts, NotesCube videos and
   NotesDrama series, all-time.
 - **New followers** (`recountEntry`): follows of the influencer since enrolling, each decided once in `challengeEntries/{uid}/followers`:
   the account was created after enrolling and came through the influencer's `/r/` link or followed within 24 hours of signing up; it is
@@ -48,6 +48,18 @@ super admin presses **Open the challenge** in Admin → Growth → **#1MillionNa
 
 Collections are all server-only (no client rule): `challengeEntries` (+`followers`), `challengeMonths`, `challengeWins` (+`viewers`),
 `challengePrizes`, `challengeIdentity`, `challengeLog`, and in rooms `watchTime/` and `challenge/`. No new Firestore indexes.
+
+## Total views (v0.302.0)
+
+Adams, 24 Dec 2026: "there should be total view counters on each platform and overall view counts on all platform shown at notesapp main
+profile". `lib/view-totals.ts` (what each part is) and `lib/view-totals-server.ts` (the counting). `viewTotals/{uid}` (server only) keeps
+`{ parts, total, at, reads }`: the profile's `/api/profile/platforms` call, the ClockIt-Na profile, the NotesCube channel and the NotesDrama
+profile read that one document, and the challenge's recount writes it, so all of them and the dashboard show one number. A visit counts
+again when it's over 15 minutes old (5 Firestore sums, one read per 1,000 documents each), or over 3 hours when the count read more than
+100 documents because the indexes aren't deployed. The first visit fills it; there's no backfill. Hidden with everything else someone
+can't see (`mediaPageVisible`), and never shown at 0. People watching a live aren't views and aren't in it.
+**Deploy:** `firebase deploy --only firestore` (five indexes, and a deny-all rule for `viewTotals`). It works before the deploy.
+Tests: `npm run test:challenge` and `npm run test:challenge-server` run `tests/view-totals/`.
 
 ## Not checked yet (the platform doesn't collect them)
 
