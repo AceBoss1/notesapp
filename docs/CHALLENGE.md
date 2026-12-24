@@ -49,7 +49,7 @@ super admin presses **Open the challenge** in Admin → Growth → **#1MillionNa
 Collections are all server-only (no client rule): `challengeEntries` (+`followers`), `challengeMonths`, `challengeWins` (+`viewers`),
 `challengePrizes`, `challengeIdentity`, `challengeLog`, and in rooms `watchTime/` and `challenge/`. No new Firestore indexes.
 
-## Total views (v0.303.0)
+## Total views (v0.302.0)
 
 Adams, 24 Dec 2026: "there should be total view counters on each platform and overall view counts on all platform shown at notesapp main
 profile". `lib/view-totals.ts` (what each part is) and `lib/view-totals-server.ts` (the counting). `viewTotals/{uid}` (server only) keeps
