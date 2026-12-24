@@ -30,6 +30,6 @@ assert.equal(isFresh({ at: ago(-60_000), reads: 5 }, now), false, "a time ahead 
 
 // Each sum has its index, or every count would fall back to reading the documents.
 const idx = (JSON.parse(readFileSync("firestore.indexes.json", "utf8")) as { indexes: { collectionGroup: string; fields: { fieldPath: string }[] }[] }).indexes.map((i) => `${i.collectionGroup}:${i.fields.map((f) => f.fieldPath).join(",")}`);
-for (const want of ["ownerViews:uid,count", "mediaPosts:ownerUid,viewCount", "mediaPosts:ownerUid,kind,viewCount", "cubeVideos:channelUid,views", "dramaSeries:ownerUid,views"]) assert.ok(idx.includes(want), want);
+for (const want of ["ownerViews:uid,count", "mediaPosts:ownerUid,viewCount", "mediaPosts:ownerUid,kind,viewCount", "cubeVideos:channelUid,views", "dramaSeries:ownerUid,status,views"]) assert.ok(idx.includes(want), want);
 
 console.log("VIEW TOTALS OK");

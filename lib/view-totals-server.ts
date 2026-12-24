@@ -10,7 +10,7 @@ import { isFresh, totalsOf, type ViewTotals } from "./view-totals";
 //
 // Counting uses Firestore's sum(), billed as one read per 1,000 documents matched. Those need the composite indexes in
 // firestore.indexes.json (viewCount, views and count with the owner); until they're deployed the documents are read instead, and the
-// result is kept for longer when there were many.
+// result is kept for longer when there were many. NotesDrama counts published series only, so a draft's views never reach a profile.
 type Sums = { parts: Parameters<typeof totalsOf>[0]; reads: number };
 
 const viaSums = async (db: Firestore, uid: string): Promise<Sums> => {
@@ -21,7 +21,7 @@ const viaSums = async (db: Firestore, uid: string): Promise<Sums> => {
     sum(posts, "viewCount"),
     sum(posts.where("kind", "==", "video"), "viewCount"),
     sum(db.collection("cubeVideos").where("channelUid", "==", uid), "views"),
-    sum(db.collection("dramaSeries").where("ownerUid", "==", uid), "views"),
+    sum(db.collection("dramaSeries").where("ownerUid", "==", uid).where("status", "==", "published"), "views"),
   ]);
   return { parts: { notesapp, clockit, media: allMedia - clockit, cube, drama }, reads: 5 };
 };
@@ -30,7 +30,7 @@ const viaDocs = async (db: Firestore, uid: string): Promise<Sums> => {
     db.collection("ownerViews").where("uid", "==", uid).select("count").get(),
     db.collection("mediaPosts").where("ownerUid", "==", uid).select("viewCount", "kind").get(),
     db.collection("cubeVideos").where("channelUid", "==", uid).select("views").get(),
-    db.collection("dramaSeries").where("ownerUid", "==", uid).select("views").get(),
+    db.collection("dramaSeries").where("ownerUid", "==", uid).where("status", "==", "published").select("views").get(),
   ]);
   const add = (docs: FirebaseFirestore.QueryDocumentSnapshot[], field: string) => docs.reduce((n, d) => n + (Number(d.data()[field]) || 0), 0);
   const video = (d: FirebaseFirestore.QueryDocumentSnapshot) => d.data().kind === "video";

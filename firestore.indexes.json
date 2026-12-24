@@ -1173,6 +1173,10 @@
           "order": "ASCENDING"
         },
         {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "views",
           "order": "ASCENDING"
         }

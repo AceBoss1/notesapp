@@ -9,7 +9,7 @@ import type { PlatformKey } from "./platform-links";
 // - clockit:  views on their ClockIts (Media videos, mediaPosts.viewCount);
 // - media:    views on the rest of their Media posts (pictures);
 // - cube:     views on their NotesCube videos (cubeVideos.views);
-// - drama:    the times their NotesDrama series were opened (dramaSeries.views);
+// - drama:    the times their published NotesDrama series were opened (dramaSeries.views; drafts never count);
 // - notesapp: visits to their journals, profile, shop items, courses, public events and replays (the daily ownerViews rollup, which
 //   started on 21 Oct 2026, so older journal visits aren't in it).
 // People watching a live aren't views and aren't in it.
