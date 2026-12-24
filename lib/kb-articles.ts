@@ -192,7 +192,7 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **The bar along the bottom:** **Home** takes you back to #NotesApp's home (the Feed), the **ClockIt-Na** logo (and **For you** at the top) goes back to the start of the videos, **+** makes a ClockIt, **Inbox** is your NotesApp messages (the same inbox as everywhere else) and **Profile** opens your own ClockIt-Na profile.
 
-**Profiles:** tap a creator's picture or name on any video to open their ClockIt-Na profile. It shows their picture (with **LIVE** when they're live; tap it to join), name, bio, and how many they follow, their followers, the likes on their ClockIts and their ClockIts. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **#NotesApp profile ›** opens their full profile (journals, store and the rest), with **NotesCube channel ›** and **NotesDrama ›** beside it once they've posted a video or published a series there, and **Subscribe** shows when they take subscribers. Their videos are in tabs: **Videos** (pinned ones first), **Pinned**, **Lives** (replays and highlights), **Remixes** of their ClockIts and **Sounds** (their Original sounds). Tap a video to watch their ClockIts from there. **⋯** at the top has Share, Report and Block. A private account (a member in teen mode whom you don't both follow) shows only its details and Follow.
+**Profiles:** tap a creator's picture or name on any video to open their ClockIt-Na profile. It shows their picture (with **LIVE** when they're live; tap it to join), name, bio, and how many they follow, their followers, the likes and [views](/help/total-views) on all their ClockIts, and their ClockIts. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **#NotesApp profile ›** opens their full profile (journals, store and the rest), with **NotesCube channel ›** and **NotesDrama ›** beside it once they've posted a video or published a series there, and **Subscribe** shows when they take subscribers. Their videos are in tabs: **Videos** (pinned ones first), **Pinned**, **Lives** (replays and highlights), **Remixes** of their ClockIts and **Sounds** (their Original sounds). Tap a video to watch their ClockIts from there. **⋯** at the top has Share, Report and Block. A private account (a member in teen mode whom you don't both follow) shows only its details and Follow.
 
 **Fans and gifts on a profile:** **Top fans** (and **Leaderboard ›**) opens the fans leaderboard: the top 20 of the same Top fans board as on #NotesApp, with your own place at the bottom and how points are earned (gifts, subscribing, shares, comments and reactions); **The full board** goes to #99 and your live entrance. **Top gifters** is who sent them the most gifts this week. **Gifts sent to** them (**All ›**) shows each kind of gift and how many, the ClockIts that drew the most, and the latest gifters; anyone who gave anonymously shows as "A fan", and no money is shown there.
 
@@ -1065,6 +1065,26 @@ Calls are free. Planned: paid calls inside Notes Life (₦5 a minute voice, ₦1
 
 **Talk to other players:** tips, bug reports, ideas and news of each update are on our [Discord](${SITE.discord}) (also linked from the game's Settings and the [Notes Life page](/life)).`)]
       : []),
+    A("total-views", "Total views on your profile", "Publishing and earning", `
+Every #NotesApp profile shows its **total views** under the name: one number for everything that person or organisation publishes. Tap it to see the whole number and each platform's own count.
+
+**What's in it:**
+- **ClockIt-Na:** views on their videos. Each member counts once per video.
+- **NotesCube:** views on their channel's videos, once a day per visitor.
+- **NotesDrama:** how many times their series were opened.
+- **Media:** views on their picture posts.
+- **#NotesApp:** visits to their journals, profile, shop items, courses, public events and replays, counted since 21 October 2026.
+
+**Where else it shows:** a ClockIt-Na profile, a NotesCube channel and a NotesDrama profile each show their own platform's count.
+
+**What isn't in it:** people watching a live, and views on moments. Your own views don't count on ClockIt-Na, NotesCube, NotesDrama, Media, shop items or courses.
+
+**How fresh it is:** the numbers are counted again every so often, not at every visit, so a new view can take from 15 minutes to a few hours to show.
+
+**The challenge:** it's the same total that [the #1MillionNairaNotesAppChallenge](/help/million-naira-challenge) counts, and your own profile says so.
+
+**Who sees it:** anyone who can see what you post. Someone in teen mode shows theirs only to people they both follow. A new account shows nothing until its first view.
+`),
     A("followers-and-online-status", "Followers, following and online status", "Publishing and earning", `
 **Followers and following:** under the follower count on every profile are **Followers** and **Following**. Open either to see the people and organisations, 30 at a time. You must be signed in. You can see someone's lists only if they have made their lists visible **and** you have yours visible too; your own lists are always visible to you. Follower counts stay public.
 
@@ -2238,7 +2258,7 @@ Anya Display and Anya Nana charge in their cases while they're stored.
     A("million-naira-challenge", "The #1MillionNairaNotesAppChallenge", "Company", `
 A challenge for influencers: reach 100,000 views and 10,000 new followers, then bring 2,000 registered members into one live, each watching for at least 5 minutes, to open a ₦1,000,000 giveaway (₦250,000 in Bonus Credits for followers you choose, ₦250,000 in NotesApp Credit for you, and ₦500,000 cash). The first ten influencers to qualify each month are paid, each influencer can win once, and fake accounts and bots are disqualified. The banner and [the challenge page](/challenge) say whether it is open yet.
 
-**Entering:** once it's open, tap **Enrol** on [your challenge dashboard](/profile/challenge). Your views count all-time. Followers count when they are new to #NotesApp: they join after you enrol, through your invite link or by following you within a day of signing up, and their account is at least 7 days old with a verified email.
+**Entering:** once it's open, tap **Enrol** on [your challenge dashboard](/profile/challenge). Your views count all-time: they are the [total views](/help/total-views) on your profile. Followers count when they are new to #NotesApp: they join after you enrol, through your invite link or by following you within a day of signing up, and their account is at least 7 days old with a verified email.
 
 **Lives:** once you pass both bars, every live you start counts, wherever you start it: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. A viewer counts after 5 minutes. Everyone in the live sees the count.
 

@@ -59,6 +59,7 @@ import { orgVerified } from "@/lib/org";
 import { CLOCKIT_CREATE_PATH, CLOCKIT_NAME } from "@/lib/clockit";
 import PlatformLinks from "@/components/profile/PlatformLinks";
 import { cleanPlatforms, type PlatformLink } from "@/lib/platform-links";
+import { cleanTotals, type ViewTotals } from "@/lib/view-totals";
 
 const SUSPENDED_AVATAR = "/images/brand/suspended-avatar.png";
 
@@ -116,17 +117,22 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
   // Their other #NotesApp profiles (ClockIt-Na, NotesCube, NotesDrama; lib/platform-links.ts), once we know who's looking: the server
   // decides what this viewer may see. Never for the official channels or a suspended member.
   const [platforms, setPlatforms] = useState<PlatformLink[]>([]);
+  // Their total views on every platform (lib/view-totals.ts), in the same answer; bar is the challenge's, on your own profile only.
+  const [views, setViews] = useState<{ totals: ViewTotals; bar: number } | null>(null);
   const realUid = realProfile?.uid;
   const realSuspended = realProfile?.suspended === true;
   useEffect(() => {
-    if (synthetic || viewer === undefined || !realUid || realSuspended) { setPlatforms([]); return; }
+    if (synthetic || viewer === undefined || !realUid || realSuspended) { setPlatforms([]); setViews(null); return; }
     let live = true;
     (async () => {
       const headers: Record<string, string> = viewer ? { Authorization: `Bearer ${await viewer.getIdToken()}` } : {};
       const r = await fetch(`/api/profile/platforms?u=${encodeURIComponent(params.username)}`, { headers });
       const d = r.ok ? await r.json() : null;
-      if (live) setPlatforms(cleanPlatforms(d?.platforms));
-    })().catch(() => { if (live) setPlatforms([]); });
+      if (!live) return;
+      const totals = cleanTotals(d?.views);
+      setPlatforms(cleanPlatforms(d?.platforms));
+      setViews(totals ? { totals, bar: Number(d?.viewsBar) || 0 } : null);
+    })().catch(() => { if (live) { setPlatforms([]); setViews(null); } });
     return () => { live = false; };
   }, [params.username, synthetic, viewer, realUid, realSuspended]);
   useEffect(() => {
@@ -386,6 +392,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
           )}
           {viewer && realProfile && viewer.uid !== realProfile.uid && <PresenceText status={presence.statuses[realProfile.uid]} className="mt-1" />}
         </>}
+        views={views && { ...views, name: profile.displayName, own: isOwnProfile }}
         bio={profile.bio}
         facts={facts}
         stats={{

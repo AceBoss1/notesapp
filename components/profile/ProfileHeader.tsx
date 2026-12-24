@@ -4,17 +4,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import LinkedText from "@/components/LinkedText";
 import { FollowListDialog, type FollowKind } from "@/components/FollowLists";
 import { bioIsLong, compactCount } from "@/lib/profile-view";
+import ViewTotals from "@/components/profile/ViewTotals";
+import type { ViewTotals as Totals } from "@/lib/view-totals";
 
 // The top of a profile (/u/<username>), after the owner's Facebook-on-a-phone example (21 Nov 2026), in #NotesApp's own look: the
 // pattern band across the top, the picture overlapping its bottom-left, the name in large type with its badges, ONE stats line
 // ("7.1K followers · Following · 18 posts"), the bio cut to two lines with See more, the key facts as icon rows on one wrapped line,
 // then whatever else the page adds (`children`: Notes Life, partners, a live now, notices) and the buttons (`actions`, then `more`).
 // Followers and Following open the lists (components/FollowLists.tsx, which asks visitors to sign in and honours each member's
-// privacy switch); Posts jumps to the Posts tab. How many an account follows is shown only on your own profile: it isn't public.
+// privacy switch); Posts jumps to the Posts tab. Their total views have a line of their own, which opens each platform's count. How many an account follows is shown only on your own profile: it isn't public.
 export type Fact = { key: string; icon: ReactNode; text: string; href?: string; external?: boolean };
 
 export default function ProfileHeader({
-  avatar, name, eyebrow, bio, facts, stats, children, actions, more, listsOwner = false, square = false,
+  avatar, name, eyebrow, bio, facts, stats, children, actions, more, listsOwner = false, square = false, views,
 }: {
   avatar: ReactNode;
   name: ReactNode;
@@ -27,6 +29,7 @@ export default function ProfileHeader({
   more?: ReactNode;
   listsOwner?: boolean;
   square?: boolean;
+  views?: { totals: Totals; name: string; own: boolean; bar?: number } | null; // lib/view-totals.ts; bar: the challenge's, on your own profile
 }) {
   const [open, setOpen] = useState<FollowKind | null>(null);
   const statBtn = "rounded font-ui text-ink hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-crimson";
@@ -63,6 +66,7 @@ export default function ProfileHeader({
                 {parts.map((p, i) => <span key={i} className="inline-flex items-center gap-1.5">{i > 0 && <span aria-hidden="true">·</span>}{p}</span>)}
               </p>
             )}
+            {views && <ViewTotals {...views} />}
           </div>
         </div>
 
