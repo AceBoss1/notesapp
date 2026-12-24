@@ -3,12 +3,13 @@
 import assert from "node:assert/strict";
 import {
   A_FAN, CLOCKIT_PROFILE_PATH, FAN_BOARD_TOP, FAN_POINTS_WORDS, clockitProfileHref, followLabel, friendsOf, giftKinds, giftTotal, gifterShown, isProfileTab,
-  isProfileView, mostGifted, orderVideos, short, sumLikes, tabsFor, topOfBoard, trend, weekCounts, weekWindows,
+  isProfileView, mostGifted, orderVideos, pinLimitNote, short, sumLikes, tabsFor, topOfBoard, trend, weekCounts, weekWindows, withPin,
 } from "../../lib/clockit-profile";
 import {
   ANALYTICS_TABS, addCompare, byPeriodViews, changePct, cleanPeriod, dailyBars, isAnalyticsTab, leftOut, periodCounts, periodWindows, pickForAnalytics,
   shownMetrics, watchedPct, type Metric,
 } from "../../lib/clockit-analytics";
+import { MEDIA_PINNED_MAX } from "../../lib/media-rules";
 import { CLOCKIT_ANALYTICS_PATH, clockitAnalyticsHref } from "../../lib/clockit";
 
 // ── Addresses ──
@@ -23,8 +24,9 @@ assert.ok(isProfileView("friends") && !isProfileView("analytics") && !isProfileV
 assert.ok(isProfileTab("remixes") && !isProfileTab("liked"), "Liked isn't a tab yet");
 
 // ── Tabs: Saved only on your own ──
-assert.deepEqual(tabsFor(false), ["videos", "pinned", "lives", "remixes", "sounds"]);
-assert.deepEqual(tabsFor(true), ["videos", "pinned", "lives", "remixes", "sounds", "saved"]);
+assert.deepEqual(tabsFor(false), ["videos", "lives", "remixes", "sounds"]);
+assert.deepEqual(tabsFor(true), ["videos", "lives", "remixes", "sounds", "saved"]);
+assert.ok(!isProfileTab("pinned"), "an old ?tab=pinned link opens Videos (the page falls back to it)");
 
 // ── The fans leaderboard: the Top fans board's first 20 places, in order ──
 assert.equal(FAN_BOARD_TOP, 20);
@@ -40,6 +42,14 @@ assert.ok(!/\d/.test(FAN_POINTS_WORDS), "how points are earned is said in words,
 const t = (id: string, createdAt: string, pinned = false, pinnedAt?: string) => ({ id, createdAt, pinned, ...(pinnedAt ? { pinnedAt } : {}) });
 const ordered = orderVideos([t("a", "2026-12-01"), t("b", "2026-12-05"), t("c", "2026-11-01", true, "2026-12-02"), t("d", "2026-11-02", true, "2026-12-03"), t("e", "2026-12-04")]);
 assert.deepEqual(ordered.map((x) => x.id), ["d", "c", "b", "e", "a"]);
+// Pin from the grid: the new pin goes first, the others keep their order; Unpin puts it back by date. The list passed in isn't changed.
+const once = withPin(ordered, "a", true, "2026-12-24");
+assert.deepEqual(once.map((x) => x.id), ["a", "d", "c", "b", "e"]);
+const back = withPin(once, "d", false, "2026-12-24");
+assert.deepEqual(back.map((x) => [x.id, x.pinned, x.pinnedAt]), [["a", true, "2026-12-24"], ["c", true, "2026-12-02"], ["b", false, undefined], ["e", false, undefined], ["d", false, undefined]]);
+assert.deepEqual(ordered.map((x) => x.id), ["d", "c", "b", "e", "a"]);
+assert.match(pinLimitNote(MEDIA_PINNED_MAX), new RegExp(`up to ${MEDIA_PINNED_MAX}\\. Unpin one first`));
+assert.match(pinLimitNote(1), /Media studio/, "the limit was reached by posts pinned on their Media that don't show here");
 assert.equal(sumLikes([{ likes: 3 }, { likes: 0 }, { likes: 12 }]), 15);
 
 // ── Gifts: kinds and counts, never money ──
