@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.303.0",
+    bump: "minor",
+    date: "2026-12-24",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: pin your videos right from your ClockIt-Na profile. Tap 📌 Pin on any of your videos and it moves to the top with 📌 PINNED on it, for everyone who opens your profile. Pin up to 3, and tap Unpin to put one back." },
+      { kind: "changed", text: "ClockIt-Na profiles no longer have a separate Pinned tab: pinned videos show first under Videos. Old links to the tab open Videos." },
+      { kind: "changed", text: "The roadmap's Audio and video meetings card now says what is live (group calls, meeting rooms, screen sharing in one-to-one video calls) and what isn't built yet." },
+    ],
+  },
+  {
     version: "v0.302.0",
     bump: "minor",
     date: "2026-12-24",

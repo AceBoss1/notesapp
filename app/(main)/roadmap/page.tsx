@@ -4,6 +4,8 @@ import NotesLifeCard from "@/components/NotesLifeCard";
 import type { Metadata } from "next";
 import { GOLD_KIND_LIVE } from "@/lib/badges";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
+import { GROUP_RELAY_MAX } from "@/lib/group-calls";
+import { SEATS_MAX, SEATS_MIN } from "@/lib/meetings";
 import { MEDIA_LIVE } from "@/lib/media-rules";
 import { WALLET_LIVE } from "@/lib/wallet";
 import PageHero from "@/components/PageHero";
@@ -40,7 +42,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "👌 ClockIt-Na: short videos, full screen",
     tag: "Live · Video",
     body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Post one photo or up to 10 with a sound and transitions. Remix as a Duet, top and bottom, picture in picture, a Stitch (up to 5 seconds of theirs first) or sound only, and swap places with the original. Every video shows its date, and Share has Download video when the creator allows it. Comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. Views from people without an account count too.",
-    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days. Next: streaming a game and playing a friend live.",
+    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days and lets you pin your best videos to the top. Next: streaming a game and playing a friend live.",
     link: { href: "/clockit", label: "Open ClockIt-Na →" },
   },
   {
@@ -474,18 +476,19 @@ export default async function RoadmapPage() {
 
       <div className="card mt-6 border-dashed p-7">
         <span className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">
-          Under discussion
+          Partly live · the rest under discussion
         </span>
         <h2 className="mt-2 font-display text-2xl text-ink">Audio and video meetings</h2>
         <p className="mt-3 text-slate">
-          Nothing here is built or decided yet — this is what we&apos;re weighing. The idea is that a booked session can happen inside #NotesApp.
-          {CALLS_LIVE ? " One-to-one voice and video calls in Messages are already live and free." : ""}
+          A booked session can happen inside #NotesApp, with no separate meeting app.
+          {CALLS_LIVE ? ` Voice and video calls in Messages are live and free: one-to-one, and in a group chat with up to ${GROUP_RELAY_MAX.audio} people talking or ${GROUP_RELAY_MAX.video} on video.` : ""}
+          {" "}What isn&apos;t built yet is marked below, and nothing about it is decided.
         </p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate">
-          <li><strong className="text-ink">Meetings.</strong> Audio and video sessions powered by Daily, started from a booking: one link, no separate meeting app. Daily&apos;s ready-made call screen already covers the basics below, which we&apos;d confirm before building.</li>
-          <li><strong className="text-ink">Transcripts and AI notes.</strong> Optional transcription, with an AI note-taker that joins, writes up the session and reports back to the publisher (and, if they choose, the client). This would work alongside the notetaker connections already described above, not replace them.</li>
-          <li><strong className="text-ink">Screen sharing and files.</strong> Screen sharing for presentations, and sharing files in the meeting.</li>
-          <li><strong className="text-ink">Meeting chat.</strong> Chat during a meeting, in a group or one-to-one.</li>
+          <li><strong className="text-ink">Meetings.</strong> Live: <Link href="/booking" className="text-crimson underline">meetings</Link> of {SEATS_MIN} to {SEATS_MAX} seats open in a #NotesApp meeting room, with video on stage and raised hands{CALLS_LIVE ? ", and a one-to-one session can be a call on #NotesApp" : ""}.</li>
+          <li><strong className="text-ink">Transcripts and AI notes.</strong> Not built yet: optional transcription, with an AI note-taker that joins, writes up the session and reports back to the publisher (and, if they choose, the client). This would work alongside the notetaker connections already described above, not replace them.</li>
+          <li><strong className="text-ink">Screen sharing and files.</strong> {CALLS_LIVE ? "Live: share your screen from a computer in a one-to-one video call. " : ""}Not built yet: screen sharing for presentations in {CALLS_LIVE ? "group calls and " : ""}meetings, and sharing files in the meeting.</li>
+          <li><strong className="text-ink">Meeting chat.</strong> Live in meeting rooms.{CALLS_LIVE ? " Not built yet: chat on the call screen itself." : ""}</li>
           {!CALLS_LIVE && <li><strong className="text-ink">Calls in messages.</strong> Audio and video calls inside direct message conversations.</li>}
         </ul>
       </div>

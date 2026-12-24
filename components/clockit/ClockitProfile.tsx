@@ -16,6 +16,7 @@ import { GiftArtStyles } from "@/components/GiftArt";
 import { capi } from "@/components/community/api";
 import { useGoLive } from "@/components/lives/useGoLive";
 import { mediaApi } from "@/lib/media-client";
+import { MEDIA_PINNED_MAX, REMIX_KIND_LABEL } from "@/lib/media-rules";
 import { loadSaved } from "@/lib/clockit-client";
 import type { ClockitTile } from "@/lib/clockit-server";
 import type { ClockitProfile as Profile, LiveTile, ProfileTile, SoundTile } from "@/lib/clockit-profile-server";
@@ -24,10 +25,9 @@ import { clockitLiveHref } from "@/lib/live-destinations";
 import { CLOCKIT_NAME, CLOCKIT_PATH, clockitAnalyticsHref, clockitHref } from "@/lib/clockit";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 import { formatNaira } from "@/lib/booking-time";
-import { REMIX_KIND_LABEL } from "@/lib/media-rules";
 import { firstName } from "@/lib/fans";
 import {
-  TAB_ICON, TAB_LABEL, clockitProfileHref, isProfileTab, isProfileView, short, tabsFor, trend, type ProfileTab, type ProfileView,
+  PINNED_LABEL, TAB_ICON, TAB_LABEL, clockitProfileHref, isProfileTab, isProfileView, pinLimitNote, short, tabsFor, trend, withPin, type ProfileTab, type ProfileView,
 } from "@/lib/clockit-profile";
 import ClockitBar from "./ClockitBar";
 import { CLOCKIT_GO_LIVE_PATH } from "./ClockitLive";
@@ -38,10 +38,10 @@ import PlatformLinks from "@/components/profile/PlatformLinks";
 // from the picture or name on any ClockIt and from Profile on ClockIt-Na's bar:
 // - anyone's: their picture (LIVE when they're live, which opens the live), name, @username and bio; following, followers, likes on their
 //   ClockIts, views on all of them and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile ›, NotesCube channel › and NotesDrama › (when they have them) and Subscribe when they
-//   take subscribers; their top three fans with the leaderboard one tap away; tabs Videos, Pinned, Lives, Remixes and Sounds; ⋯ with Share,
+//   take subscribers; their top three fans with the leaderboard one tap away; tabs Videos (pinned first, marked 📌 PINNED), Lives, Remixes and Sounds; ⋯ with Share,
 //   Report and Block.
 // - your own: Edit profile, Share profile (link and QR code), 📊 Analytics (your full analytics, /clockit/analytics) and Go live; your 7
-//   days of Analytics, whose Open › goes to the same page; My fans and Gifts; Saved.
+//   days of Analytics, whose Open › goes to the same page; My fans and Gifts; Saved; 📌 Pin / Unpin on each of your videos.
 // - the lists (fans, gifts, followers, following, friends) open as their own page on a phone and as the right-hand panel on a computer,
 //   with ?view= in the address so Back closes them.
 // A private account (a teen's for someone they don't follow back, or a block) shows only its details and Follow, as on #NotesApp.
@@ -60,6 +60,8 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
   const [report, setReport] = useState(false);
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState<ClockitTile[] | null>(null);
+  const [pinning, setPinning] = useState(""); // the video being pinned or unpinned
+  const [pinNote, setPinNote] = useState<{ text: string; studio?: boolean } | null>(null);
   const { board, error: boardErr } = useFanBoard(username, user);
   const goLive = useGoLive();
 
@@ -107,6 +109,24 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
       setNote(r.ok ? `${fn} is blocked.` : j.error || "Couldn't block them.");
       if (r.ok) load();
     } catch { setNote("Couldn't block them."); }
+  }
+
+  // Pin or unpin one of your own videos, right on the grid (the server checks that it's yours, and the limit).
+  async function pin(v: ProfileTile) {
+    if (!p?.self || pinning) return;
+    const on = !v.pinned, here = p.videos.filter((x) => x.pinned).length;
+    setPinNote(null);
+    if (on && here >= MEDIA_PINNED_MAX) return setPinNote({ text: pinLimitNote(here) });
+    setPinning(v.id);
+    try {
+      await mediaApi(`/api/media/posts/${encodeURIComponent(v.id)}`, { method: "PATCH", body: { pinned: on }, signedIn: true });
+      setP((x) => x && { ...x, videos: withPin(x.videos, v.id, on, new Date().toISOString()) });
+      setPinNote({ text: on ? "Pinned. It now shows first on your profile." : "Unpinned." });
+    } catch (e) {
+      const text = e instanceof Error ? e.message : "Couldn't save that.";
+      const limit = /^You can pin up to/.test(text);
+      setPinNote({ text: limit ? pinLimitNote(here) : text, studio: limit });
+    } finally { setPinning(""); }
   }
 
   const shell = (children: React.ReactNode) => (
@@ -222,7 +242,6 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
 
   // ── The tabs and the grid ──
   const tabs = tabsFor(p.self);
-  const pinned = p.videos.filter((v) => v.pinned);
   const tile = (v: ProfileTile | ClockitTile, href: string, extra?: React.ReactNode) => (
     <Link key={v.id} href={href} className="relative block aspect-[3/4] overflow-hidden bg-[#2b2226]" aria-label={v.caption || "A ClockIt"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -235,9 +254,18 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
   const badge = (text: string, cls = "bg-[#e5122f]") => <em className={`absolute left-1 top-1 rounded px-1 py-px font-ui text-[9px] font-extrabold not-italic ${cls}`}>{text}</em>;
   const grid = (children: React.ReactNode) => <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4 lg:grid-cols-6" data-clockit-grid>{children}</div>;
   const empty = (text: string, action?: React.ReactNode) => <div className="px-6 py-12 text-center text-sm text-white/60"><p>{text}</p>{action}</div>;
-  const videoTile = (v: ProfileTile) => tile(v, clockitHref({ username: o.username, start: v.id }), <>
-    {v.pinned && badge("Pinned")}
-    {p.self && v.audience !== "everyone" && <em className="absolute right-1 top-1 rounded bg-black/60 px-1 py-px font-ui text-[9px] font-bold not-italic">{v.audience === "followers" ? "Followers" : "Subscribers"}</em>}
+  // On your own profile each video has 📌 Pin (or Unpin) at its bottom right, beside the link and not inside it.
+  const videoTile = (v: ProfileTile) => p.self ? (
+    <div key={v.id} className="relative">
+      {videoLink(v)}
+      <button type="button" onClick={() => pin(v)} disabled={!!pinning} aria-label={`${v.pinned ? "Unpin" : "Pin"} ${v.caption || "this ClockIt"}`} className="absolute bottom-0 right-0 p-1 disabled:opacity-60" data-clockit-pin>
+        <span className="block rounded-full bg-black/65 px-2 py-1 font-ui text-[10px] font-bold leading-none hover:bg-black/85">{pinning === v.id ? "…" : v.pinned ? "Unpin" : "📌 Pin"}</span>
+      </button>
+    </div>
+  ) : videoLink(v);
+  const videoLink = (v: ProfileTile) => tile(v, clockitHref({ username: o.username, start: v.id }), <>
+    {v.pinned && badge(PINNED_LABEL)}
+    {p.self && v.audience !== "everyone" && <em className={`absolute right-1 rounded ${v.pinned ? "top-5" : "top-1"} bg-black/60 px-1 py-px font-ui text-[9px] font-bold not-italic`}>{v.audience === "followers" ? "Followers" : "Subscribers"}</em>}
   </>);
   const liveTile = (l: LiveTile) => (
     <Link key={`${l.kind}-${l.id}`} href={l.kind === "replay" ? l.href : clockitHref({ username: o.username, start: l.id })} className="relative block aspect-[3/4] overflow-hidden bg-[#2b2226]" aria-label={l.title}>
@@ -256,9 +284,11 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
       <span className="font-ui text-xs text-white/70">{short(s.uses)} use{s.uses === 1 ? "" : "s"}</span>
     </Link></li>
   );
+  const pinLine = p.self && pinNote && (
+    <p role="status" className="px-3 py-2 text-center text-xs text-white/75" data-clockit-pin-note>{pinNote.text}{pinNote.studio && <> <Link href="/profile/media" className="text-[#e8859f] underline">Open your Media studio</Link></>}</p>
+  );
   const body = !p.visible ? empty(p.rel.youFollow ? `Only people ${fn} follows back can see their ClockIts.` : `${fn}'s ClockIts are private. Follow them to ask to see them.`)
-    : tab === "videos" ? (p.videos.length ? grid(p.videos.map(videoTile)) : empty(p.self ? "You haven't made a ClockIt yet." : "No ClockIts yet.", p.self ? <Link href="/clockit/create" className="mt-4 inline-block rounded-full bg-[#e5122f] px-5 py-2 font-ui text-sm font-bold">Make a ClockIt</Link> : null))
-    : tab === "pinned" ? (pinned.length ? grid(pinned.map(videoTile)) : empty(p.self ? "Pin up to 3 of your ClockIts from your Media studio, and they show here and first in Videos." : "Nothing pinned yet.", p.self ? <Link href="/profile/media" className="mt-3 inline-block text-[#e8859f] underline">Open your Media studio</Link> : null))
+    : tab === "videos" ? (p.videos.length ? <>{pinLine}{grid(p.videos.map(videoTile))}</> : empty(p.self ? "You haven't made a ClockIt yet." : "No ClockIts yet.", p.self ? <Link href="/clockit/create" className="mt-4 inline-block rounded-full bg-[#e5122f] px-5 py-2 font-ui text-sm font-bold">Make a ClockIt</Link> : null))
     : tab === "lives" ? (p.lives.length ? grid(p.lives.map(liveTile)) : empty(p.self ? "Your live replays and highlights show here." : "No lives or highlights yet."))
     : tab === "remixes" ? (p.remixes.length ? grid(p.remixes.map((r) => tile(r, clockitHref({ start: r.id }), <em className="absolute left-1 top-1 max-w-[90%] truncate rounded bg-black/60 px-1 py-px font-ui text-[9px] font-bold not-italic">@{r.username}{r.remixKind && r.remixKind !== "sound" ? ` · ${REMIX_KIND_LABEL[r.remixKind as keyof typeof REMIX_KIND_LABEL] ?? ""}` : ""}</em>))) : empty(`No one has remixed ${p.self ? "your" : `${fn}'s`} ClockIts yet.`))
     : tab === "sounds" ? (p.sounds.length ? <ul>{p.sounds.map(soundRow)}</ul> : empty(p.self ? "When a ClockIt of yours for everyone has its own sound, it becomes an Original sound others can use, and shows here." : "No Original sounds yet."))

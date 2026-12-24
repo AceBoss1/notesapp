@@ -9,6 +9,7 @@
 // share (tests/clockit/clockit-profile.test.ts).
 
 import { change } from "./analytics";
+import { MEDIA_PINNED_MAX } from "./media-rules";
 
 export const CLOCKIT_PROFILE_PATH = "/clockit/u";
 
@@ -18,12 +19,13 @@ export type ProfileView = (typeof PROFILE_VIEWS)[number];
 export const isProfileView = (v: unknown): v is ProfileView => PROFILE_VIEWS.includes(v as ProfileView);
 
 // The tabs over the grid. Saved is only on your own profile (it is private: /api/clockit/saved). Liked isn't here: reactions are kept
-// per video (mediaPosts/{id}/reactions/{uid}), so a list of what you liked needs an index of its own first.
-export const PROFILE_TABS = ["videos", "pinned", "lives", "remixes", "sounds", "saved"] as const;
+// per video (mediaPosts/{id}/reactions/{uid}), so a list of what you liked needs an index of its own first. Pinned isn't one either
+// (Adams, 24 Dec 2026: "Pin doesn't need a special tab ... pinned videos will just have 📌 PINNED"): old ?tab=pinned links open Videos.
+export const PROFILE_TABS = ["videos", "lives", "remixes", "sounds", "saved"] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 export const isProfileTab = (v: unknown): v is ProfileTab => PROFILE_TABS.includes(v as ProfileTab);
-export const TAB_LABEL: Record<ProfileTab, string> = { videos: "Videos", pinned: "Pinned", lives: "Lives", remixes: "Remixes", sounds: "Sounds", saved: "Saved" };
-export const TAB_ICON: Record<ProfileTab, string> = { videos: "▦", pinned: "📌", lives: "🔴", remixes: "⟲", sounds: "♫", saved: "🔖" };
+export const TAB_LABEL: Record<ProfileTab, string> = { videos: "Videos", lives: "Lives", remixes: "Remixes", sounds: "Sounds", saved: "Saved" };
+export const TAB_ICON: Record<ProfileTab, string> = { videos: "▦", lives: "🔴", remixes: "⟲", sounds: "♫", saved: "🔖" };
 export const tabsFor = (self: boolean): ProfileTab[] => PROFILE_TABS.filter((t) => self || t !== "saved");
 
 // A ClockIt-Na profile's address: /clockit/u/ada, with ?view= for a list and ?tab= for a tab other than Videos.
@@ -47,6 +49,15 @@ export function orderVideos<T extends { pinned: boolean; pinnedAt?: string; crea
     || (a.pinned && b.pinned ? String(b.pinnedAt ?? b.createdAt).localeCompare(String(a.pinnedAt ?? a.createdAt)) : 0)
     || b.createdAt.localeCompare(a.createdAt));
 }
+// Pinning from your own profile: the tile's button changes one video, and the grid takes its new order straight away. The server
+// (updateMediaPost in lib/media-server.ts) keeps the same dates and the limit.
+export const PINNED_LABEL = "📌 PINNED";
+export function withPin<T extends { id: string; pinned: boolean; pinnedAt?: string; createdAt: string }>(tiles: T[], id: string, pinned: boolean, at: string): T[] {
+  return orderVideos(tiles.map((t) => (t.id === id ? { ...t, pinned, pinnedAt: pinned ? at : undefined } : t)));
+}
+// The limit counts every pinned post on their Media, pictures and all, so it can be reached with fewer than that many pinned here.
+export const pinLimitNote = (pinnedHere: number) =>
+  `You can pin up to ${MEDIA_PINNED_MAX}. ${pinnedHere >= MEDIA_PINNED_MAX ? "Unpin one first." : "Other posts pinned on your #NotesApp Media count too: unpin one in your Media studio first."}`;
 export const sumLikes = (tiles: { likes: number }[]) => tiles.reduce((n, t) => n + (Number(t.likes) || 0), 0);
 
 // ── Gifts, as everyone sees them: kinds and counts, never money ──

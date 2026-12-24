@@ -1992,6 +1992,9 @@ Prices as set on the admin Pricing page on 12 October 2026: Pro ₦5,000, Busine
 
 Internal planning notes (October 2026). Nothing here is built. The public `/roadmap` and `/challenge` pages only say live video is coming.
 
+> **Superseded (24 Dec 2026):** Daily was never used. Calls, group calls, meeting rooms, audio rooms and lives run on our own code, phone to
+> phone or through the Cloudflare relay (`lib/calls.ts`, `lib/group-calls.ts`, `lib/rooms-relay-server.ts`). The notes below are kept as they were.
+
 **Product split**
 - **Public Live** (one to many): professional and educational, not entertainment. **Private group sessions** (booked, paid): Zoom-like, no public audience.
 - Provider: Daily (see the calls section below); price LiveKit as the fallback if the cost of many on stage worries us. Confirm Daily's stage and audience limits before promising numbers.
@@ -2025,6 +2028,9 @@ Internal planning notes (October 2026). Nothing here is built. The public `/road
 ## Planned: meetings, calls and direct messages (decisions so far — not built)
 
 Internal planning notes; the public `/roadmap` only says these are under team discussion.
+
+> **Superseded (24 Dec 2026):** Daily was never used. Calls, group calls, meeting rooms, audio rooms and lives run on our own code, phone to
+> phone or through the Cloudflare relay (`lib/calls.ts`, `lib/group-calls.ts`, `lib/rooms-relay-server.ts`). The notes below are kept as they were.
 
 - **Provider:** Daily (daily.co) for audio and video rooms, screen sharing, in-call chat and optional transcription. Confirm each capability on the plan we buy before building.
 - **Who pays for calls:**
