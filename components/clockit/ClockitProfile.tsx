@@ -37,7 +37,7 @@ import PlatformLinks from "@/components/profile/PlatformLinks";
 // 👌 A ClockIt-Na profile (Adams, 21 Dec 2026; mockups in docs/mockups/clockit-profile, lib/clockit-profile.ts). Dark, like the feed. Opened
 // from the picture or name on any ClockIt and from Profile on ClockIt-Na's bar:
 // - anyone's: their picture (LIVE when they're live, which opens the live), name, @username and bio; following, followers, likes on their
-//   ClockIts and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile ›, NotesCube channel › and NotesDrama › (when they have them) and Subscribe when they
+//   ClockIts, views on all of them and ClockIts; Follow, Message (the shared Inbox) and Gift; #NotesApp profile ›, NotesCube channel › and NotesDrama › (when they have them) and Subscribe when they
 //   take subscribers; their top three fans with the leaderboard one tap away; tabs Videos (pinned first, marked 📌 PINNED), Lives, Remixes and Sounds; ⋯ with Share,
 //   Report and Block.
 // - your own: Edit profile, Share profile (link and QR code), 📊 Analytics (your full analytics, /clockit/analytics) and Go live; your 7
@@ -165,10 +165,11 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
       </div>
       <h1 className="mt-3 flex items-center justify-center font-ui text-lg font-extrabold lg:justify-start">{o.displayName}<NameBadgeIcons username={o.username} size={16} onDark /></h1>
       <p className="font-ui text-xs text-white/60">@{o.username}</p>
-      <div className="mt-3 flex justify-center gap-4 lg:justify-start" data-clockit-counts>
+      <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-2 lg:justify-start" data-clockit-counts>
         {count(p.counts.following, "Following", "following")}
         {count(p.counts.followers, "Followers", "followers")}
         {count(p.visible ? p.counts.likes : null, "Likes")}
+        {typeof p.counts.views === "number" && count(p.counts.views, "Views")}
         {count(p.visible ? p.counts.clockits : null, "ClockIts")}
       </div>
       {others ? (

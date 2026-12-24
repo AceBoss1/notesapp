@@ -80,7 +80,7 @@ const priv = { uid: "p_priv", username: "privp" };
   assert.equal(out.visible, true); assert.equal(out.self, false); assert.equal(out.signedIn, false);
   assert.deepEqual(out.videos.map((v) => v.id), ["pv000000001", "rx000000005", "pv000000004"], "followers-only, processing and picture posts stay out; pinned first, then newest (her remix of herself is one of hers)");
   assert.equal(out.owner.bio, "Afrobeats choreo every Friday.");
-  assert.deepEqual(out.counts, { followers: 2, following: 2, likes: 5, clockits: 3 });
+  assert.deepEqual(out.counts, { followers: 2, following: 2, likes: 5, clockits: 3, views: 210 }, "views: on all her ClockIts (lib/view-totals.ts)");
   assert.equal(out.lives.length, 1); assert.equal(out.lives[0].kind, "highlight"); assert.equal(out.lives[0].id, "pv000000004");
   assert.deepEqual(out.remixes.map((r) => r.id), ["rx000000001"], "public remixes by others only: no followers-only, teen, suspended or her own");
   assert.equal(out.remixes[0].username, bayo.username); assert.equal(out.remixes[0].remixKind, "side");

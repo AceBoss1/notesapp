@@ -21,6 +21,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.302.0",
+    bump: "minor",
+    date: "2026-12-24",
+    changes: [
+      { kind: "added", text: "Total views on your #NotesApp profile: one number for everything you publish. Tap it for each platform's own count: ClockIt-Na, NotesCube, NotesDrama, your pictures, and your journals, profile, shop and courses." },
+      { kind: "added", text: "ClockIt-Na profiles and NotesCube channels show their total views too, as NotesDrama profiles already did." },
+      { kind: "changed", text: "Your challenge dashboard shows the same total views as your profile." },
+    ],
+  },
+  {
     version: "v0.301.1",
     bump: "patch",
     date: "2026-12-23",

@@ -2,6 +2,8 @@ import type { Firestore } from "firebase-admin/firestore";
 import { relationOf } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type Relation } from "./media-rules";
 import { pickPlatforms, type PlatformFrom, type PlatformLink } from "./platform-links";
+import { viewTotals } from "./view-totals-server";
+import type { ViewTotals } from "./view-totals";
 
 // A member's other #NotesApp profiles, read for one viewer (lib/platform-links.ts has the rules). A few small reads, in parallel, and only
 // for the surfaces the page isn't already: one ClockIt-Na page (at most CLOCKIT_PEEK posts), the NotesCube channel's doc, and one
@@ -38,17 +40,30 @@ export async function platformLinks(db: Firestore, owner: PlatformOwner, rel: Re
 
 // The same, starting from a username or a uid (the #NotesApp profile and a chat's contact info, which have no relation read yet).
 export async function platformLinksFor(db: Firestore, viewer: Person | null, who: { username: string } | { uid: string }, from: PlatformFrom, now = new Date()): Promise<PlatformLink[]> {
+  const found = await ownerFor(db, viewer, who, now);
+  return found ? platformLinks(db, found.owner, found.rel, from) : [];
+}
+// The #NotesApp profile's one call: the links, and their total views on every platform (lib/view-totals.ts) when this viewer may see what
+// they post. `self`: it's their own profile, and they may enter the challenge (not a teen's).
+export async function profileExtras(db: Firestore, viewer: Person | null, username: string, now = new Date()): Promise<{ platforms: PlatformLink[]; views: ViewTotals | null; self: boolean }> {
+  const found = await ownerFor(db, viewer, { username }, now);
+  if (!found) return { platforms: [], views: null, self: false };
+  const { owner, rel } = found;
+  const seen = owner.u.suspended !== true && owner.u.kid !== true && mediaPageVisible(owner.u, rel);
+  const [platforms, views] = await Promise.all([platformLinks(db, owner, rel, "notesapp"), seen ? viewTotals(db, owner.uid, now) : null]);
+  return { platforms, views, self: rel.self && owner.u.teen !== true };
+}
+async function ownerFor(db: Firestore, viewer: Person | null, who: { username: string } | { uid: string }, now: Date): Promise<{ owner: PlatformOwner; rel: Relation } | null> {
   let uid = "";
   if ("uid" in who) uid = who.uid;
   else {
     const name = String(who.username ?? "").replace(/^@/, "").trim().toLowerCase();
-    if (!/^[a-z0-9._-]{1,40}$/.test(name)) return [];
+    if (!/^[a-z0-9._-]{1,40}$/.test(name)) return null;
     uid = String((await db.doc(`usernames/${name}`).get()).data()?.uid ?? "");
   }
-  if (!uid || uid.includes("/")) return [];
+  if (!uid || uid.includes("/")) return null;
   const u = (await db.doc(`users/${uid}`).get()).data();
-  if (!u || !u.username) return [];
+  if (!u || !u.username) return null;
   const owner = { uid, username: String(u.username), u };
-  const rel = await relationOf(db, viewer, owner, now);
-  return platformLinks(db, owner, rel, from);
+  return { owner, rel: await relationOf(db, viewer, owner, now) };
 }
