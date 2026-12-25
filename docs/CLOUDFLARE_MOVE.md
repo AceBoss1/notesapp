@@ -147,7 +147,7 @@ not the site's traffic.
 | 0 Function region | Not needed | Owner to check |
 | 1 Pictures (worker) | Built | No: **Deploy media images** has never been run |
 | 1 next/image through Cloudflare | Built (`NEXT_PUBLIC_MEDIA_IMAGES`) | Off until stage 1 is live |
-| 2 Scheduled jobs (worker) | Built | No: **Deploy cron** has never been run; `vercel.json` still has the agents and nana-jobs crons |
+| 2 Scheduled jobs (worker) | Built | Yes: **Deploy cron** ran on 23 Dec 2026; the `vercel.json` crons were removed on 25 Dec 2026 (v0.307.1) |
 | 2 Turnstile | Built | Off until the keys are set |
 | Outage alert (in the cron worker) | Built (v0.296.2) | Off until `ALERT_EMAIL_TO` is set: `workers/cron/README.md`, "The outage alert" |
 | Email on Cloudflare | Built | Off until `CLOUDFLARE_EMAIL_API_TOKEN` is set |
