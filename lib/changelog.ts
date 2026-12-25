@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.304.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Business books: send a sale for delivery. After Record a sale, tap Deliver this sale and choose your delivery partner (priced from their rate card for the customer's city), your own rider, or delivering it yourself. The customer gets a tracking link: in NotesChat when they're on #NotesApp, on WhatsApp when they aren't." },
+      { kind: "added", text: "Business books: online orders paid with no delivery chosen now show under Deliveries, with Arrange delivery to book your delivery partner for them." },
+      { kind: "added", text: "Pay your delivery partner from your NotesApp Credit (held until it's delivered, and back in your wallet if you cancel before pick-up), or pay them yourself and Books records it." },
+      { kind: "added", text: "A Deliveries tab in Business books: every delivery and where it is, with Picked up, the rider's hand-over link, Delivered and Cancel." },
+      { kind: "added", text: "Profit and loss shows delivery you charged customers and delivery you paid, so you can see whether delivery costs you money. Delivery is a new expense category." },
+    ],
+  },
+  {
     version: "v0.303.0",
     bump: "minor",
     date: "2026-12-24",

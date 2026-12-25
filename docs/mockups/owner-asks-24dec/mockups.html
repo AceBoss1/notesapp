@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EFE6E0;color:#1A1210;font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px 24px;width:1400px}
+h1{font:600 30px Georgia,serif;text-align:center}
+h3{font:600 22px Georgia,serif;margin:34px 0 4px;text-align:center}
+.lede{max-width:1050px;margin:6px auto 0;text-align:center;color:#5C534E;font-size:14px;line-height:1.5}
+.grid{display:flex;gap:24px;justify-content:center;margin-top:18px;align-items:flex-start}
+.item{width:300px}.wide{width:620px}
+.capn{font-size:12.5px;line-height:1.45;color:#5C534E;margin-top:10px}.capn b{color:#1A1210}.capn>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.ph{width:300px;height:620px;border-radius:34px;border:8px solid #111;overflow:hidden;background:#FAF6F3;position:relative;box-shadow:0 18px 40px -18px rgba(60,0,20,.5)}
+.ph.dark{background:#0f0f0f;color:#f1f1f1}
+.bar{background:#7A0A2E;color:#fff;padding:10px 14px 9px;font:700 13px Inter,sans-serif;display:flex;justify-content:space-between;align-items:center}
+.bar small{display:block;font:500 10px Inter;opacity:.8}
+.sheet{padding:12px}
+.eyebrow{font:700 10px Inter;letter-spacing:.08em;text-transform:uppercase;color:#A6093D}
+h2{font:700 18px Inter;margin:2px 0 10px}
+.card{background:#fff;border:1px solid #E8DDD7;border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.dark .card{background:#1c1c1c;border-color:#2c2c2c}
+.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #F0E7E2;font-size:12px}.row:last-child{border:0}
+.lbl{font:700 12px Inter;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.opt{border:1.5px solid #E3D6CF;border-radius:12px;padding:7px 10px;margin-bottom:6px;font-size:11.5px;background:#fff}.opt b{display:block;font-size:12px}.opt span{color:#6B615B;font-size:10.5px}
+.opt.on{border-color:#A6093D;background:#FBF1F4}.opt .r{float:right;font-weight:700}
+.btn{display:block;text-align:center;background:#A6093D;color:#fff;font:700 12.5px Inter;border-radius:22px;padding:9px;margin:6px 0}
+.btn2{display:block;text-align:center;border:1.5px solid #A6093D;color:#A6093D;font:700 12px Inter;border-radius:22px;padding:8px;margin-bottom:6px}
+.wa{background:#1FA855;border-color:#1FA855;color:#fff}
+.pill{display:inline-block;font:700 10px Inter;border-radius:10px;padding:2px 8px;background:#FFF4D6;color:#8A5A00}.pill.g{background:#E3F5E8;color:#1E7A3C}
+.note{background:#FFF8E6;border-radius:12px;padding:8px 10px;font-size:11px;color:#7A5200;margin-bottom:8px}
+.muted{color:#7d726c;font-size:11px}
+.new{outline:2px dashed #E08A00;outline-offset:3px;border-radius:14px}
+.seg{display:flex;gap:6px;margin-bottom:6px}.seg div{flex:1;text-align:center;border:1.5px solid #E3D6CF;border-radius:11px;padding:6px 4px;font:600 11px Inter;background:#fff}.seg .on{border-color:#A6093D;background:#A6093D;color:#fff}
+.desk{width:620px;height:420px;border-radius:12px;border:1px solid #cfc3bc;overflow:hidden;background:#fff;position:relative;box-shadow:0 18px 40px -18px rgba(60,0,20,.4)}
+.chrome{background:#e9e4e1;padding:7px 10px;font-size:11px;color:#555;display:flex;gap:8px;align-items:center}.chrome i{width:9px;height:9px;border-radius:50%;background:#d0c6c0;display:inline-block}
+.chrome span{background:#fff;border-radius:10px;padding:2px 10px;flex:1}
+.site{padding:22px 28px}.site h4{font:700 22px Georgia,serif}.site p{color:#666;margin-top:6px;font-size:12px;max-width:330px}
+.ncbtn{position:absolute;right:16px;bottom:16px;width:54px;height:54px;border-radius:50%;background:#A6093D;color:#fff;display:grid;place-items:center;font:800 17px Inter;box-shadow:0 8px 20px -6px rgba(166,9,61,.6)}
+.pop{position:absolute;right:16px;bottom:82px;width:260px;border-radius:16px;overflow:hidden;box-shadow:0 14px 34px -10px rgba(0,0,0,.35);background:#fff}
+.pop .hd{background:#7A0A2E;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center}.pop .hd b{display:block;font-size:13px}.pop .hd small{font-size:10px;opacity:.85}
+.av{width:34px;height:34px;border-radius:50%;background:#F5C9D3;display:grid;place-items:center;font:800 13px Inter;color:#7A0A2E;flex:none}
+.bub{background:#F4EDEA;border-radius:12px;padding:8px 10px;margin:10px;font-size:12px}
+.code{background:#1c1416;color:#f3d6de;font:11px/1.45 ui-monospace,Menlo,monospace;border-radius:10px;padding:9px;white-space:pre-wrap;word-break:break-all}
+.as{background:#A6093D;color:#fff;font:700 11px Inter;padding:6px 12px;display:flex;justify-content:space-between}
+.recap{position:absolute;inset:0;background:linear-gradient(160deg,#7A0A2E,#2a0611 70%);color:#fff;padding:18px 16px}
+.recap .big{font:800 30px Inter;line-height:1}.recap .k{font-size:10.5px;opacity:.8;margin-top:2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.tiles div{background:rgba(255,255,255,.1);border-radius:12px;padding:9px}
+.tiles b{font:800 19px Inter;display:block}.tiles span{font-size:10px;opacity:.85}
+.thumbs{display:flex;gap:5px;margin-top:10px}.thumbs i{flex:1;height:54px;border-radius:8px;background:linear-gradient(135deg,#e7a3b5,#6d2033)}
+.thumbs i:nth-child(2){background:linear-gradient(135deg,#f3c47a,#8a4b12)}.thumbs i:nth-child(3){background:linear-gradient(135deg,#9fc7e8,#21476b)}
+</style></head><body>
+<h1>Owner's asks, 24 December: samples</h1>
+<p class="lede">Four samples for your go: delivery in Business books (revised with your corrections), a NotesChat button for websites, switching accounts so you post as the business, and a monthly and yearly recap. <b>Dashed orange = new or changed.</b></p>
+
+<h3>1 · Business books delivery, revised</h3>
+<p class="lede">An online order with no delivery chosen can get one from Books. The partner is paid either way (you pay them, or it comes out of your wallet). Every plan. NotesChat first when both are on #NotesApp; WhatsApp only when someone isn't.</p>
+<div class="grid">
+<div class="item"><div class="ph"><div class="bar"><div>Business books<small>app.notesapp.name.ng</small></div>⋮</div><div class="sheet">
+<div class="eyebrow">Online order #1043 · paid</div><h2>Ankara gown · ₦12,000</h2>
+<div class="card"><div class="row"><span>Buyer</span><b>@adaobi (on #NotesApp)</b></div><div class="row"><span>Delivery</span><b>None chosen</b></div></div>
+<div class="card new"><div class="lbl">🚚 Arrange delivery</div>
+<div class="opt on"><span class="r">₦2,500</span><b>Frazo Logistics</b><span>Your partner · Ikeja → Lekki</span></div>
+<div class="opt"><b>My own riders</b><span>Shipments, with a parcel ID</span></div>
+<div class="opt"><b>I'll deliver it myself</b><span>Just track it here</span></div>
+<div class="lbl" style="margin-top:4px">Pay Frazo how?</div>
+<div class="seg"><div class="on">From my wallet</div><div>I'll pay them</div></div>
+<div class="lbl">Who pays the ₦2,500?</div>
+<div class="seg"><div>Ask buyer to pay</div><div class="on">Me (expense)</div></div></div>
+<div class="btn">Book delivery</div></div></div>
+<p class="capn"><b>Orders without delivery</b>Like the order in your screenshot: Books shows <b>Arrange delivery</b> on any paid order with none. "From my wallet" works like checkout (we pay the partner, minus our cut); "I'll pay them" just records it. "Ask buyer to pay" sends them a payment link in NotesChat.</p></div>
+
+<div class="item"><div class="ph"><div class="bar"><div>Business books<small>app.notesapp.name.ng</small></div>⋮</div><div class="sheet">
+<div class="eyebrow">Delivery booked</div><h2>Parcel NA-7K3Q9</h2>
+<div class="card"><div class="lbl">Frazo Logistics <span class="pill">Waiting for pick-up</span></div><div class="muted">₦2,500 from your wallet · Frazo told in NotesChat</div></div>
+<div class="card new"><div class="lbl">Tell the buyer</div>
+<a class="btn">Send tracking link in NotesChat</a>
+<div class="muted">@adaobi is on #NotesApp, so it goes to NotesChat.</div></div>
+<div class="card new" style="opacity:.9"><div class="lbl">If a buyer isn't on #NotesApp</div>
+<a class="btn2 wa">Send on WhatsApp</a><div class="muted">WhatsApp is offered only when the buyer or the partner isn't on #NotesApp.</div></div>
+</div></div>
+<p class="capn"><b>NotesChat first</b>The rule applies everywhere delivery messages go: buyer, seller and partner all on #NotesApp → NotesChat. Anyone not on it → WhatsApp for them.</p></div>
+</div>
+
+<h3>2 · A NotesChat button for any website</h3>
+<p class="lede">Like the WhatsApp button on reiluxe.bumpa.shop: a business copies one line onto its website. Visitors tap it and chat with the business in NotesChat; people without #NotesApp can sign in with Google or leave their name and number in one step.</p>
+<div class="grid">
+<div class="wide"><div class="desk"><div class="chrome"><i></i><i></i><i></i><span>reiluxe.com/about</span></div>
+<div class="site"><h4>Rei Luxe</h4><p>Bags, shoes and accessories. Lagos, delivering across Nigeria.</p></div>
+<div class="pop new"><div class="hd"><div class="av">RL</div><div><b>Rei Luxe</b><small>● Usually replies within 10 minutes</small></div></div>
+<div class="bub">Hi, welcome to Rei Luxe 🛍️ How can we help you today?</div>
+<div style="padding:0 10px 10px"><div class="opt" style="margin:0 0 6px">Type a message…</div><div class="btn" style="margin:0">Continue in NotesChat</div><div class="muted" style="text-align:center;margin-top:4px">Opens the #NotesApp app, or chat here as a guest</div></div></div>
+<div class="ncbtn new">na</div></div>
+<p class="capn"><b>On the business's website</b>The button and the greeting bubble, in the business's colours. Messages land in the business's NotesChat inbox, and its team (admins) can answer.</p></div>
+<div class="item"><div class="ph"><div class="bar"><div>Your site<small>app.notesapp.name.ng</small></div>⋮</div><div class="sheet">
+<div class="eyebrow">Your site · tools</div><h2>NotesChat button</h2>
+<div class="card new"><div class="lbl">Greeting</div><div class="opt" style="margin:0">Hi, welcome to Rei Luxe 🛍️ How can we help?</div></div>
+<div class="card new"><div class="lbl">Colour and side</div><div class="seg"><div class="on">Crimson</div><div>Your brand</div></div><div class="seg"><div class="on">Right</div><div>Left</div></div></div>
+<div class="card new"><div class="lbl">Paste before &lt;/body&gt;</div><div class="code">&lt;script src="https://www.notesapp.name.ng/chat.js" data-user="reiluxe" async&gt;&lt;/script&gt;</div><a class="btn2" style="margin-top:6px">Copy</a></div>
+<div class="muted">Works on Bumpa, Shopify, Wix, WordPress and plain sites. Your #NotesApp site gets it with one switch.</div></div></div>
+<p class="capn"><b>Getting the code</b>In Your site → Tools. A link version (notesapp.name.ng/chat/reiluxe) is there too for Instagram bios and flyers.</p></div>
+</div>
+
+<h3>3 · Switching to a business you help run</h3>
+<p class="lede">Today, tapping ClickAM in Accounts only opens its page. Instead, tapping it switches you to ClickAM: you post, comment, upload to NotesCube and message as ClickAM, with a bar showing it, until you switch back. Your own login stays; nobody gets your password.</p>
+<div class="grid">
+<div class="item"><div class="ph dark"><div class="sheet"><h2 style="color:#fff">Accounts</h2>
+<div class="card"><b>Emmanuel Adams</b><div class="muted">@emmanuel</div></div>
+<div class="muted" style="color:#d6a84a;font-weight:700;margin:8px 0 6px">SWITCH TO A BUSINESS YOU HELP RUN</div>
+<div class="card new"><div class="lbl">ClickAM Nigeria Ltd <span class="pill g">Switch ✓</span></div><div class="muted">@clickam · Admin · post, upload and message as ClickAM</div></div>
+<div class="card"><div class="lbl">LWB International <span class="pill">Admin</span></div></div>
+<div class="card"><div class="lbl">Precheks Consulting <span class="pill">Admin</span></div></div>
+<div class="card"><div class="lbl">Suzzie Paradise <span class="pill">Admin</span></div></div>
+<div class="muted">Just want to look? Tap the ⋯ to open the page without switching.</div></div></div>
+<p class="capn"><b>Tap = switch</b>Admins and editors can switch. Cashiers keep only Books and the till; they can't post as the business.</p></div>
+<div class="item"><div class="ph"><div class="as new"><span>Posting as ClickAM Nigeria Ltd</span><span>Switch back ↩</span></div><div class="bar"><div>New journal</div>✕</div><div class="sheet">
+<div class="card new"><div style="display:flex;gap:8px;align-items:center"><div class="av">KE</div><div><b>ClickAM Nigeria Ltd</b><div class="muted">@clickam · posted by Emmanuel (only the team sees who)</div></div></div></div>
+<div class="card" style="height:150px"><b>Title</b><div class="muted" style="margin-top:6px">Write your story…</div></div>
+<div class="btn">Publish as ClickAM</div>
+<div class="note">The business's followers see ClickAM. Its activity log records which team member posted.</div></div></div>
+<p class="capn"><b>Everything says who you're acting as</b>The crimson bar stays on every page. Comments, ClickIt-Na videos, Messages and the store all use ClickAM until you switch back.</p></div>
+</div>
+
+<h3>4 · Your month (and your year) on #NotesApp</h3>
+<p class="lede">On the 1st of each month (and on 1 January, for the year), creators get a recap: followers gained, views, reactions, what they published and who they followed. They can share it as a picture, or as a short video made from their own pictures with a #NotesApp sound they choose.</p>
+<div class="grid">
+<div class="item"><div class="ph"><div class="recap new"><div class="eyebrow" style="color:#f5b8c8">Your 2026 on #NotesApp</div>
+<div class="big" style="margin-top:10px">48,210</div><div class="k">views on your journals, videos and NotesCube</div>
+<div class="tiles"><div><b>+1,284</b><span>new followers</span></div><div><b>6,930</b><span>reactions</span></div><div><b>112</b><span>things published</span></div><div><b>87</b><span>accounts you followed</span></div></div>
+<div style="margin-top:12px;font:700 12px Inter">Your top 3</div><div class="thumbs"><i></i><i></i><i></i></div>
+<div style="margin-top:12px;font-size:11px;opacity:.9">Best month: <b>October</b> · Top topic: <b>Business</b></div>
+<div style="position:absolute;left:16px;right:16px;bottom:16px"><div class="btn" style="background:#fff;color:#7A0A2E">Make my recap video</div><div class="btn2" style="border-color:#fff;color:#fff">Share as a picture</div></div></div></div>
+<p class="capn"><b>The recap</b>Opens from a notification on the 1st and from your profile. Month and year tabs. Only you see it until you share.</p></div>
+<div class="item"><div class="ph dark"><div class="sheet"><div class="eyebrow" style="color:#f5b8c8">Recap video</div><h2 style="color:#fff">Make it yours</h2>
+<div class="card new"><div class="lbl">Pictures <span class="muted">8 of 12</span></div><div class="thumbs"><i></i><i></i><i></i><i></i></div><div class="muted" style="margin-top:6px">Your top posts are picked first; swap any.</div></div>
+<div class="card new"><div class="lbl">Sound</div>
+<div class="opt on" style="background:#2a1219;border-color:#A6093D;color:#fff"><b>Owambe Glow</b><span style="color:#caa">#NotesApp sound · Afrobeats · 0:15</span></div>
+<div class="opt" style="background:#1c1c1c;border-color:#333;color:#ddd"><b>Lagos Sunrise</b><span>Amapiano · 0:15</span></div>
+<div class="opt" style="background:#1c1c1c;border-color:#333;color:#ddd"><b>Highlife Gold</b><span>Highlife · 0:15</span></div></div>
+<div class="seg"><div class="on">15 s · stories</div><div style="background:#1c1c1c;border-color:#333;color:#ddd">30 s</div></div>
+<div class="btn">Make video</div><div class="muted">Post to ClickIt-Na, or download for WhatsApp, Instagram and TikTok.</div></div></div>
+<p class="capn"><b>Picture or video</b>The video is made on the phone (no server cost): your figures, your pictures, a #NotesApp sound from the sounds library, and the #NotesApp end card.</p></div>
+</div>
+</body></html>

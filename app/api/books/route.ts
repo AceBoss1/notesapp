@@ -16,6 +16,7 @@ import {
 import { cashierHome, catalogFor, inviteStaff, keepers, removeStaff, revokeInvite, setStaffRole, staffView } from "@/lib/books-staff-server";
 import { nanaEntries } from "@/lib/books-nana-server";
 import { syncOutbox } from "@/lib/books-sync-server";
+import { deliveriesView, deliveryStep, quoteDelivery, sendForDelivery, tellBuyerInChat } from "@/lib/books-delivery-server";
 import { firstValue } from "@/lib/growth-server";
 import { addCustomerNote, addMemberAsCustomer, customerDetail, customersView, deleteCustomerNote, setCustomerTags } from "@/lib/books-crm-server";
 import { convertProforma, deleteInvoice, invoicesView, saveInvoice, sendInvoice, shareInvoice, voidInvoice } from "@/lib/books-invoices-server";
@@ -92,6 +93,7 @@ export async function GET(req: NextRequest) {
     if (view === "invoices") { need(c, "invoices"); return NextResponse.json(await invoicesView(c), noStore); }
     if (view === "crm") { need(c, "crm"); return NextResponse.json(await customersView(c), noStore); }
     if (view === "customer") { need(c, "crm"); return NextResponse.json(await customerDetail(c, sp.get("key")), noStore); }
+    if (view === "deliveries") { need(c, "deliveries"); return NextResponse.json(await deliveriesView(c), noStore); }
     if (view === "keepers") { need(c, "sales"); return NextResponse.json({ keepers: await keepers(c) }, noStore); }
     return NextResponse.json({ error: "Unknown view." }, { status: 400 });
   } catch (err) {
@@ -114,6 +116,9 @@ export async function GET(req: NextRequest) {
 //   invoiceDelete { id } (drafts) | invoiceSend { id } | invoiceShare { id, channel: email|whatsapp, phone? } | invoiceConvert { id } | invoiceVoid { id, reason }
 //     (lib/books-invoices-server.ts: sending an invoice books it as a sale on credit)
 //   crmTags { key, tags } | crmNote { key, text } | crmNoteDelete { key, noteId } | crmAdd { key }   (customers: lib/books-crm-server.ts; key p:<partyId> | m:<uid>)
+//   deliveryQuote { city, state, weightKg? } | deliver { entryId | orderRef, delivery { via, pay?, payer, feeKobo?, receiverName, receiverPhone,
+//     address, city, state, weightKg? }, method? } | deliveryStep { parcelId, step: picked_up|link|delivered|cancel, holderName?, holderPhone? }
+//     | deliveryTell { parcelId }   (delivery from Books: lib/books-delivery-server.ts)
 //   staffInvite { identifier, role } | staffRevoke { inviteId } | staffRole { uid, role } | staffRemove { uid }   (the owner and admins)
 export async function POST(req: NextRequest) {
   try {
@@ -132,6 +137,7 @@ export async function POST(req: NextRequest) {
       nana: "nana", sync: "sync", staffInvite: "staff", staffRevoke: "staff", staffRole: "staff", staffRemove: "staff",
       invoiceSave: "invoices", invoiceDelete: "invoices", invoiceSend: "invoices", invoiceShare: "invoices", invoiceConvert: "invoices", invoiceVoid: "invoices",
       crmTags: "crm", crmNote: "crm", crmNoteDelete: "crm", crmAdd: "crm",
+      deliveryQuote: "deliver", deliver: "deliver", deliveryStep: "deliver", deliveryTell: "deliver",
     };
     if (ACT[b.action]) need(c, ACT[b.action]);
     const large = largeRefusal(b.action, b);
@@ -183,6 +189,10 @@ export async function POST(req: NextRequest) {
       case "crmNote": return NextResponse.json(await addCustomerNote(c, b.key, b.text));
       case "crmNoteDelete": return NextResponse.json(await deleteCustomerNote(c, b.key, b.noteId));
       case "crmAdd": return NextResponse.json(await addMemberAsCustomer(c, b.key));
+      case "deliveryQuote": return NextResponse.json(await quoteDelivery(c, b));
+      case "deliver": return NextResponse.json(await sendForDelivery(c, b));
+      case "deliveryStep": return NextResponse.json(await deliveryStep(c, String(b.parcelId ?? ""), b));
+      case "deliveryTell": return NextResponse.json(await tellBuyerInChat(c, String(b.parcelId ?? "")));
       case "settings": return NextResponse.json({ settings: await saveSettings(c, b) });
       case "photoStart":
         if (!privateFilesConfigured()) throw new BooksError(503, "Receipt photos need file storage, which isn't set up yet. The expense is saved without them.");

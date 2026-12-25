@@ -82,7 +82,7 @@ export type Parcel = {
   // Official #NotesApp merch uses the same tracking page; its own four stages replace
   // the escrow-flavoured `status` wording (see lib/merch.ts MERCH_STEPS). A "shipment" is one a logistics business booked for its
   // own customer (no order, no escrow, no NotesApp buyer): buyerUid is "" and orderRef is the parcel ID.
-  kind?: "store" | "merch" | "shipment";
+  kind?: "store" | "merch" | "shipment" | "sale"; // "sale": a Business books sale sent for delivery (lib/books-delivery.ts)
   shipment?: ShipmentInfo;
   carrierUid?: string; // a store order delivered by the store's delivery partner
   carrierName?: string;
@@ -124,6 +124,9 @@ export type StoreOrder = {
   disputeReason?: string;
   // Delivered by the store's delivery partner (lib/logistics.ts): who, what the buyer paid them and our commission from it.
   carrier?: { uid: string; username: string; name: string; feeKobo: number; cutKobo: number };
+  // The partner was booked later from Business books (lib/books-delivery-server.ts), not chosen at checkout: paid from the shop's
+  // wallet, or by the shop (or the buyer, on delivery) directly, when no partner pay is held here.
+  booksDelivery?: { pay: "wallet" | "direct" | null; payer: string; bookedBy: string; bookedAt: string };
 };
 
 const ID_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // no 0/O/1/I

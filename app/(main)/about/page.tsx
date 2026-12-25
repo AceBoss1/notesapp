@@ -86,7 +86,7 @@ const LIVE = [
   { href: "/ventures", title: "NotesApp Ventures", copy: "Rewrite the Playbook: pitch a feature, product or business for emerging markets. Each quarter we pick a few to build with their founders for equity and a board seat. Confidential, with perks for everyone who pitches." },
   { href: "/sounds", title: "NotesApp Sounds", copy: "Songs to use on Media posts, moments and lives; verified artists add theirs and earn royalties through ad share." },
   { href: "/hotels", title: "Hotel kit", copy: "A hotel's website with rooms and online booking, orders from every department, a live staff board, a kitchen screen and tills." },
-  { href: "/books", title: "Business books", copy: "Walk-in sales with receipts, expenses, stock, money owed and profit, beside your online orders, with import from Excel, Google Sheets and Tralo." },
+  { href: "/books", title: "Business books", copy: "Walk-in sales with receipts, expenses, stock, money owed and profit, beside your online orders, delivery for any sale with your delivery partner or your own rider, and import from Excel, Google Sheets and Tralo." },
   { href: "/pricing", title: "Video on posts", copy: "Add a short video to a post — one MP4 or WebM up to 3 minutes — played in our own player that only loads when you press play." },
 ];
 
