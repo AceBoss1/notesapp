@@ -17,6 +17,14 @@ export const CHANGELOG: Release[] = [
     changes: [
       { kind: "added", text: "The footer now links to ClockIt-Na, Notes Tasks, Set up a meeting and NotesPhone." },
       { kind: "changed", text: "The footer's links sit in seven groups by what you came to do: Create & earn; Live, events & bookings; Work & business; Chat & community; Nana & you; Devices & play; and Company. Every link that was there is still there, and names match the brand page (Media Live Studio PRO, Discover events, Events, meetings & sessions, Notes Life)." },
+    version: "v0.316.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Suggested accounts in the feed: people worth following, each with why they're there (they follow you, people you follow also follow them, you watch their videos, or they're popular), their newest videos and a Follow button. Tap ✕ and we won't suggest that person again." },
+      { kind: "added", text: "ClockIt-Na: suggested accounts once a day in For you, and in Following while it's empty." },
+      { kind: "added", text: "NotesCube Home: a “Channels you may like” row, with Subscribe on each." },
+      { kind: "fixed", text: "Who to follow in the feed no longer shows someone you've blocked." },
     ],
   },
   {

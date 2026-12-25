@@ -4272,3 +4272,16 @@ Someone locked out told Nana's chat that the sign-in code they were waiting for 
   emails they were held for a later day, after a reset link's hour had run out.
 - Not changed: Firebase still sends the main site's reset and confirmation links from its own address, which can land in spam.
 - Test: `tests/help/sign-in-help.test.ts`, part of `npm run test:nana`.
+
+## Suggested accounts (v0.316.0, 25 Dec 2026)
+
+Adams, with TikTok's Suggested accounts list as the reference: "Aside who to follow on feed, we should have suggested following on both feed
+and ClockIt-Na and NotesCube". Built to the sample he approved.
+
+- **Where:** the feed after the 10th post (and an empty Following tab), one ClockIt-Na slide a day and its empty Following tab, and a
+  "Channels you may like" row on NotesCube Home. NotesCube says Subscribe because its Subscriptions page follows subscriptions, not follows.
+- **Why each person is there** is always shown. TikTok's "From your contacts" was left out on purpose: reading a phone's contacts would be
+  new personal data.
+- **Found on the way:** Who to follow could show someone you had blocked. Fixed with the same answer.
+- **Not covered:** someone who blocked you can still be in Who to follow (it lists the public directory); telling the page to hide them
+  would tell you they blocked you.

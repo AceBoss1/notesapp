@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { forgetSuggestions } from "@/lib/suggestions-client";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -50,6 +51,7 @@ export default function PersonActions({ uid, username, name, toKind, context, li
       const r = await fetch("/api/messages/block", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user!.getIdToken()}` }, body: JSON.stringify({ uid, block: true }) });
       const j = await r.json().catch(() => ({}));
       setNote(r.ok ? `${first} is blocked.` : j.error || "Couldn't block them.");
+      if (r.ok) forgetSuggestions();
     } catch { setNote("Couldn't block them."); }
   }
 

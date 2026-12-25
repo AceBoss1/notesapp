@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/IntentLink";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useMember } from "@/lib/member-client";
 import { cubeApi } from "@/lib/cube/client";
 import { cubeHref } from "@/lib/cube/format";
@@ -10,6 +10,7 @@ import { CardSkeletonGrid, CubeEmpty, CubeError, VideoCard } from "./ui";
 import { LiveNowRow } from "./CubeLive";
 import { ComingUpRow } from "./CubeUpcoming";
 import { CubeMoreButton } from "./CubeMore";
+import CubeSuggested from "./CubeSuggested";
 
 // NotesCube Home (owner, 2 Dec 2026): Home / Trending / Latest (?tab=), a row of category chips (?category=), and the grid of video cards
 // from GET /api/cube/feed, with "Load more" following the cursor. The tab and category live in the address, so a chip can be shared and
@@ -104,8 +105,15 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
           </CubeEmpty>
         ) : (
           <>
-            <div className="cube-grid">
-              {videos.map((v) => <VideoCard key={v.id} v={v} now={now} />)}
+            {/* Channels you may like comes after the first two videos on Home. It takes a whole row; "dense" lets later videos fill the row
+                before it on a wider screen, so no gap is left. */}
+            <div className="cube-grid [grid-auto-flow:dense]">
+              {videos.map((v, i) => (
+                <Fragment key={v.id}>
+                  {i === Math.min(2, videos.length - 1) && tab === "home" && !category && <CubeSuggested className="col-span-full" />}
+                  <VideoCard v={v} now={now} />
+                </Fragment>
+              ))}
             </div>
             <div className="mt-10 flex flex-col items-center gap-2">
               {moreError && <p role="alert" className="text-sm text-[#e7a3b3]">{moreError}</p>}
