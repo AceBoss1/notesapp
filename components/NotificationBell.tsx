@@ -59,6 +59,7 @@ const ICON: Record<NotificationType, string> = {
   recommendation: "💬",
   mention: "@",
   subscribe: "🔔",
+  follow: "👤",
 };
 
 function timeAgo(iso: string): string {

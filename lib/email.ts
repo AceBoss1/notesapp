@@ -32,7 +32,8 @@ export type EmailAction = { label: string; url: string };
 // Every email that matters to a signed-in member can also land in their bell: pass `bell`
 // to sendEmail and both are done together (the bell is written first, so it still appears
 // when email isn't configured or fails). Server-side writes bypass the client-create rules.
-export type BellNote = { uid?: string | null; type: NotificationType; linkHref?: string; message?: string };
+// `actor` (who did it, for their picture) and `extra` (ClockIt-Na's fields, lib/clockit-notices.ts) are optional.
+export type BellNote = { uid?: string | null; type: NotificationType; linkHref?: string; message?: string; actor?: { username: string; name: string; avatar: string }; extra?: Record<string, unknown> };
 
 export async function notifyBell(note: BellNote & { message: string }): Promise<void> {
   if (!note.uid) return;
@@ -44,6 +45,8 @@ export async function notifyBell(note: BellNote & { message: string }): Promise<
       read: false,
       createdAt: new Date().toISOString(),
       ...(note.linkHref ? { linkHref: note.linkHref } : {}),
+      ...(note.actor ? { actorUsername: note.actor.username, actorDisplayName: note.actor.name, actorAvatar: note.actor.avatar } : {}),
+      ...(note.extra ?? {}),
     });
   } catch (err) {
     console.error("[bell] notification failed", err);
