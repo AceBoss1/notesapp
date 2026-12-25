@@ -5,7 +5,7 @@ import { ANNOUNCEMENT_LIMITS, BOXING_DAY_DRAFT as d, BOXING_DAY_SEED, CHRISTMAS_
 
 assert.ok(checkAnnouncement(d).ok, "the composer accepts it");
 assert.ok(d.bell.length <= ANNOUNCEMENT_LIMITS.bell && d.subject.length <= ANNOUNCEMENT_LIMITS.subject && d.preheader.length <= ANNOUNCEMENT_LIMITS.preheader);
-assert.ok(BOXING_DAY_SEED !== CHRISTMAS_SEED && BOXING_DAY_SEED !== ANNIVERSARY_SEED, "its own seed: a new draft beside the Christmas one");
+assert.ok(new Set<string>([BOXING_DAY_SEED, CHRISTMAS_SEED, ANNIVERSARY_SEED]).size === 3, "its own seed: a new draft beside the Christmas one");
 assert.equal(d.linkUrl, "/challenge");
 assert.ok(!/christmas/i.test(d.title + d.bell + d.subject + d.preheader), "titled for Boxing Day, not Christmas");
 for (const s of ["Boxing Day", "boxed", "1 January 2027", "#1MillionNairaNotesAppChallenge", "over 2,000", "{name}"]) assert.ok(d.body.includes(s), s);
