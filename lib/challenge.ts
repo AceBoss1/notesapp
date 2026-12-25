@@ -32,6 +32,9 @@ export type ChallengeSettings = {
   pickWindowMinutes: number; // the pick list ranks activity in the last this-many minutes of the live
 };
 
+// The first month of the challenge (owner, 25 Dec 2026: "january 1,2027"): the Monthly Digest says "Starts 1 January 2027" until then.
+export const CHALLENGE_STARTS = "2027-01-01T00:00:00+01:00";
+
 // Every default is a figure from the rules as decided (docs/BUILD_LOG.md) or on /challenge. `open` and `autoGrant` start off.
 export const DEFAULT_CHALLENGE: ChallengeSettings = {
   open: false,
