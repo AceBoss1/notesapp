@@ -1,6 +1,7 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { DramaError, memberName } from "./drama-server";
 import { isKidUid } from "./kids";
+import { withdrawnStory, WITHDRAWN_MESSAGE } from "./drama-withdrawn";
 
 // Handing a NotesDrama series over to another writer (Adams, 15 Dec 2026: "Build way to hand over"). The creator names a member by
 // @username; that member gets a bell and accepts or declines from their studio. Nothing moves until they accept. On accepting, the
@@ -33,6 +34,7 @@ export async function offerHandover(db: Firestore, fromUid: string, id: string, 
   if (!/^[\w-]{1,64}$/.test(id)) throw new DramaError(404, "That series wasn't found.");
   const s = (await db.collection(COL).doc(id).get()).data();
   if (!s || s.ownerUid !== fromUid) throw new DramaError(404, "That series wasn't found.");
+  if (withdrawnStory(s.title)) throw new DramaError(403, WITHDRAWN_MESSAGE);
   if (s.seasonOf) throw new DramaError(400, "Hand over Season 1 of this drama: its later seasons go with it.");
   const username = handle(rawTo);
   if (!/^[a-z0-9._-]{2,40}$/.test(username)) throw new DramaError(400, "Enter the writer's @username.");
@@ -90,6 +92,7 @@ export async function answerHandover(db: Firestore, uid: string, id: string, acc
     // A run-out or stale offer is cleared (the transaction still commits) and the reason given after it.
     if (!live(o, now)) { t.delete(ref); return { stale: new DramaError(410, "That hand-over ran out. Ask the writer to offer it again.") }; }
     const root = await t.get(db.collection(COL).doc(id));
+    if (root.exists && withdrawnStory(root.data()?.title)) { t.delete(ref); return { stale: new DramaError(403, "This story can't be on NotesDrama, so nothing moved.") }; }
     if (!root.exists || root.data()?.ownerUid !== o.fromUid) { t.delete(ref); return { stale: new DramaError(409, "That series has changed hands or is gone, so nothing moved.") }; }
     const later = await t.get(db.collection(COL).where("seasonOf", "==", id).where("ownerUid", "==", o.fromUid).limit(25));
     const note = { fromUid: o.fromUid, fromName: o.fromName, toUid: uid, at: now.toISOString() };

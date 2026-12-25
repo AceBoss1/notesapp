@@ -510,3 +510,5 @@ export function translatedEpisode(ep: DramaEpisode, out: string[]): DramaEpisode
     scenes: ep.scenes.map((sc) => ({ ...sc, setting: next(sc.setting), action: next(sc.action), lines: sc.lines.map((l) => ({ ...l, text: next(l.text) })) })),
   };
 }
+
+export { withdrawnStory, WITHDRAWN_MESSAGE } from "./drama-withdrawn";

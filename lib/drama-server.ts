@@ -15,7 +15,7 @@ import { HOLD_DAYS, type Earning } from "./referrals";
 import {
   DRAMA_DOC_MAX, DRAMA_IMAGES_PER_DAY, DRAMA_SEASONS_MAX, DRAMA_LIMITS, DRAMA_SCRIPT_MAX, DRAMA_SYSTEM, DRAMA_VIDEO_MAX_SECONDS, clean, isSource, parseScript, cleanStory, cleanMusic, dramaPrompt, emptyStory, isAssist, isGenre, isLanguage, mergeStory,
   NANA_STORY_RULE, publishProblem, readDramaReply, scenePrompt, episodeCoverPrompt, standInStory, toCard,
-  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaHistoryCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo,
+  type DramaAssist, type DramaAuthor, type DramaCard, type DramaMusic, type DramaListCard, type DramaHistoryCard, type DramaSeason, type DramaSeries, type DramaStory, storyChars, storyBytes, isSeasonNo, withdrawnStory, WITHDRAWN_MESSAGE,
 } from "./drama";
 import { episodeListenSeconds, seriesListenSeconds } from "./drama-voice";
 import { chartPlays, type DramaHomeCard } from "./drama-home";
@@ -46,7 +46,7 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
   const story = cleanStory(d);
   return {
     ...story, id, ownerUid: String(d.ownerUid ?? ""), ownerName: String(d.ownerName ?? ""), idea: String(d.idea ?? ""),
-    assist: isAssist(d.assist) ? d.assist : "full", status: d.status === "published" ? "published" : "draft", source: isSource(d.source) ? d.source : "idea",
+    assist: isAssist(d.assist) ? d.assist : "full", status: d.status === "published" && !withdrawnStory(story.title) ? "published" : "draft", source: isSource(d.source) ? d.source : "idea",
     cover: typeof d.cover === "string" ? d.cover : undefined, ...(d.coverMine === true && typeof d.cover === "string" ? { coverMine: true } : {}), createdAt: String(d.createdAt ?? ""), updatedAt: String(d.updatedAt ?? ""),
     publishedAt: typeof d.publishedAt === "string" ? d.publishedAt : undefined, views: Number(d.views) || 0, prices: cleanPrices(d.prices),
     ...(d.nanaAssisted === true ? { nanaAssisted: true } : {}), ...(typeof d.nanaRuleAcceptedAt === "string" ? { nanaRuleAcceptedAt: d.nanaRuleAcceptedAt } : {}),
@@ -55,10 +55,11 @@ function read(id: string, d: Record<string, unknown> | undefined): DramaSeries |
 }
 // The same reading for the creator profile and its analytics (lib/drama-profile-server.ts, lib/drama-analytics-server.ts).
 export const readSeries = (id: string, d: Record<string, unknown> | undefined) => read(id, d);
-async function mine(db: Firestore, uid: string, id: string): Promise<DramaSeries> {
+async function mine(db: Firestore, uid: string, id: string, toDelete = false): Promise<DramaSeries> {
   if (!/^[\w-]{1,64}$/.test(id)) throw new DramaError(404, "That series wasn't found.");
   const s = read(id, (await db.collection(COL).doc(id).get()).data());
   if (!s || s.ownerUid !== uid) throw new DramaError(404, "That series wasn't found.");
+  if (!toDelete && withdrawnStory(s.title)) throw new DramaError(403, WITHDRAWN_MESSAGE); // only deleting is left (lib/drama-withdrawn.ts)
   return s;
 }
 
@@ -66,7 +67,7 @@ async function mine(db: Firestore, uid: string, id: string): Promise<DramaSeries
 export async function getSeries(db: Firestore, id: string, uid?: string | null): Promise<DramaSeries> {
   if (!/^[\w-]{1,64}$/.test(id)) throw new DramaError(404, "That series wasn't found.");
   const s = read(id, (await db.collection(COL).doc(id).get()).data());
-  if (!s || (s.status !== "published" && s.ownerUid !== uid)) throw new DramaError(404, "That series wasn't found.");
+  if (!s || withdrawnStory(s.title) || (s.status !== "published" && s.ownerUid !== uid)) throw new DramaError(404, "That series wasn't found.");
   return s;
 }
 export async function listMine(db: Firestore, uid: string): Promise<DramaCard[]> {
@@ -76,7 +77,7 @@ export async function listMine(db: Firestore, uid: string): Promise<DramaCard[]>
 export async function listPublished(db: Firestore, limit = 30): Promise<DramaCard[]> {
   const q = await db.collection(COL).where("status", "==", "published").orderBy("publishedAt", "desc").limit(limit).get();
   // A later season shows under its Season 1 (the player's season picker), not as a drama of its own.
-  const roots = q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf);
+  const roots = q.docs.map((d) => read(d.id, d.data())!).filter((s) => !s.seasonOf && s.status === "published");
   // Each drama with more than one season carries its seasons' covers, for the home page's seasons rows (Adams, 14 Dec 2026). Same creator
   // and published only, as the player's season picker (seasonsOf).
   const later = new Map<string, DramaSeries[]>();
@@ -281,6 +282,7 @@ export async function createSeries(db: Firestore, user: DramaUser, input: Create
     ...(assist !== "none" ? { nanaRuleAcceptedAt: now } : {}),
   };
   const { id: _id, ...doc } = series;
+  if (withdrawnStory(title)) throw new DramaError(400, "This story can't be on NotesDrama.");
   await ref.set(doc);
   if (assist === "none") return { series };
   // A pasted story is saved as written first, so a busy Nana never loses it.
@@ -497,7 +499,7 @@ export async function setPublished(db: Firestore, uid: string, id: string, publi
   return { ...s, ...(patch as Partial<DramaSeries>) };
 }
 export async function deleteSeries(db: Firestore, uid: string, id: string, deps: MediaDeps = realMediaDeps()): Promise<void> {
-  const s = await mine(db, uid, id);
+  const s = await mine(db, uid, id, true);
   await db.collection(COL).doc(id).delete();
   // Its later seasons become dramas of their own again (they're never deleted with it).
   const later = await db.collection(COL).where("seasonOf", "==", id).limit(DRAMA_SEASONS_LIMIT).get();

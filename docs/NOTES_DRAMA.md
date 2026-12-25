@@ -376,6 +376,13 @@ Each episode can carry `cover` (an https address), `coverMine` (our own R2 file)
 - While an episode's scene, video or end is in view, one rail sits under Listen On/Off (`DramaReactionBar rail`): 💬 Comment and React (❤️ is the first choice in its picker) on the first row, Auto unlock and Share on the second. It is for the episode in view and replaced the bar on each scene. The cover keeps its own bar; the cover, the lock and the series' end are `data-away`, so the rail hides there.
 - Auto unlock is off until the viewer turns it on (signed in, while an episode is still locked); turning it on asks once and says what it does. It is kept per device (`localStorage` `notesdrama-auto-unlock`). With it on, when the lock comes into view (or Listen mode finishes the last open panel, which then scrolls to the lock and keeps listening), the episode unlocks without the usual question: paid at the episode price from NotesApp Credit (Bonus Credits first) when paying is open (`paidLive`), otherwise its next ad starts. Each episode and each ad is tried once per visit, so a refusal (say, too little Credit) shows its message and doesn't repeat. A season lock or a sign-in lock is never skipped.
 
+## Withdrawn stories
+
+Yolo Yolo centres on the sexual abuse of a 16-year-old, so NotesDrama doesn't carry it in any form, rewritten or not. `lib/drama-withdrawn.ts`
+matches it by title (any case, spacing or season). Such a series reads as a draft, opens for no one (its creator included), isn't listed,
+can't be shared, edited, published, handed over or made again, and its creator can only delete it from their studio.
+
+The player's rail shows only on a published drama. Until the reaction counts load it still shows; Comment and React say they're loading.
 ### When the rail shows (15 Dec 2026)
 
 Adams saw no rail on a playing, published episode. The rail now shows on every scene of a published drama as soon as it's in view: the
