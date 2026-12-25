@@ -76,12 +76,19 @@ export type AppNotification = {
   actorAvatar?: string;
   // An animated gift (lib/gift-catalogue.ts): its drawing shows in the bell and plays when tapped.
   giftAnim?: string;
+  giftQty?: number;
   // Where clicking the notification goes. For like/comment/reply/
   // new_post this is a journal entry; for moderation types it's the
   // recipient's own profile.
   linkHref?: string;
   // ClockIt-Na's own notifications carry `app: "clockit"` and the fields in lib/clockit-notices.ts (NoticeFields).
   app?: "clockit";
+  // One a member must not miss: it sits in "Needs you" on every tab until it's opened (lib/notice-groups.ts, set by the server).
+  pin?: boolean;
+  pinKey?: string;
+  pinTitle?: string;
+  pinText?: string;
+  pinAct?: string;
 };
 
 // Notifications are written by the server only (firestore.rules lets browsers read their own and mark them read, never create):
@@ -95,6 +102,8 @@ export async function notifyModeration(uid: string, kind: ModerationNotice): Pro
   await api("/api/admin/notify", { body: { uid, kind } });
 }
 
+// The bell listens to the newest BELL_LIVE; older ones are read a page at a time, only when someone asks (olderNotifications).
+export const BELL_LIVE = 20;
 // Live subscription — the bell needs real-time updates, not a one-shot fetch. Everyone on the page who asks for the same list shares one
 // listener (the main bell and ClockIt-Na's, components/clockit/ClockitBell.tsx), so a second bell reads nothing more from Firestore. It
 // stays open for a moment after the last one leaves, so moving between pages doesn't read the list again.
@@ -105,7 +114,7 @@ const LINGER_MS = 5_000;
 export function subscribeToNotifications(
   uid: string,
   callback: (notifications: AppNotification[]) => void,
-  max = 30
+  max = BELL_LIVE
 ): Unsubscribe {
   const key = `${uid}|${max}`;
   let s = shared.get(key);
@@ -149,6 +158,24 @@ export async function clockitNotifications(uid: string, before?: string): Promis
     ...(before ? [startAfter(before)] : []), limit(CLOCKIT_PAGE),
   ));
   return { list: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification), more: snap.size === CLOCKIT_PAGE };
+}
+
+// The unopened "Needs you" ones, however old: at most PINS_MAX, and with BELL_LIVE never more reads than the 30 the bell used to take.
+// Equality filters only, so it needs no composite index.
+export const PINS_MAX = 5;
+export function subscribeToPins(uid: string, callback: (notifications: AppNotification[]) => void): Unsubscribe {
+  const q = query(collection(db, NOTIFICATIONS), where("recipientUid", "==", uid), where("pin", "==", true), where("read", "==", false), limit(PINS_MAX));
+  return onSnapshot(q, (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification)), (err) => {
+    console.warn("[bell] pinned notifications", err.code);
+    callback([]);
+  });
+}
+
+// The page before `before` (a createdAt), newest first, straight from Firestore: no function call.
+export const OLDER_PAGE = 30;
+export async function olderNotifications(uid: string, before: string): Promise<{ list: AppNotification[]; more: boolean }> {
+  const snap = await getDocs(query(collection(db, NOTIFICATIONS), where("recipientUid", "==", uid), orderBy("createdAt", "desc"), startAfter(before), limit(OLDER_PAGE)));
+  return { list: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification), more: snap.size === OLDER_PAGE };
 }
 
 export async function markNotificationRead(id: string): Promise<void> {

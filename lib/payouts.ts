@@ -173,7 +173,7 @@ export async function autoReleasePayouts(opts: { transfer?: typeof initiateTrans
         }).catch(() => {});
       } else if (r.error === "Publisher has no payout account.") {
         await ref.update({ failureReason: r.error, autoAttempts: AUTO_MAX_ATTEMPTS });
-        await notifyBell({ uid: l.publisherUid, type: "booking", linkHref: "/profile/publishing", message: `We couldn't pay your ${l.kind === "affiliate" ? "referral" : l.kind === "giving" ? "community gifts" : l.kind === "ticket" ? "ticket sales" : l.kind === "live_ticket" ? "paid live" : l.kind === "ppm" ? "pay-per-minute session" : "session"} earnings of ${formatNaira(l.netKobo)} — add your bank account under Rates & payouts.` });
+        await notifyBell({ uid: l.publisherUid, type: "booking", linkHref: "/profile/publishing", message: `We couldn't pay your ${l.kind === "affiliate" ? "referral" : l.kind === "giving" ? "community gifts" : l.kind === "ticket" ? "ticket sales" : l.kind === "live_ticket" ? "paid live" : l.kind === "ppm" ? "pay-per-minute session" : "session"} earnings of ${formatNaira(l.netKobo)} — add your bank account under Rates & payouts.`, pin: { key: "payout_account", title: `${formatNaira(l.netKobo)} payout on hold`, text: "Add your bank account to get it.", act: "Add bank" } });
       }
     } catch (err) {
       const attempts = (l.autoAttempts ?? 0) + 1;
