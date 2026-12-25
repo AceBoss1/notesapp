@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.315.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Anya, our smart glasses, has its own logo: the word anya drawn as a face wearing glasses, with the y dropping into the nose. It's on the brand page with an app tile, in the logo pack, as an emoji and a sticker, and on the Anya and Smart Devices pages." },
+      { kind: "added", text: "For our team: a Christmas 2026 announcement is ready in Admin → Announcements, thanking our 2,000 followers, listing what we built this year and announcing the #1MillionNairaNotesAppChallenge on 1 January 2027. Send yourself a test, then send it to everyone: a bell for every member and the branded email through Cloudflare." },
+    ],
+  },
+  {
     version: "v0.314.0",
     bump: "minor",
     date: "2026-12-25",

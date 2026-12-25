@@ -27,6 +27,7 @@ export const BRAND_ICONS: BrandIcon[] = [
   b("notescalendar", "NotesCalendar"),
   b("notesapp-ventures", "NotesApp Ventures"),
   b("notes-market", "Notes Market"),
+  b("anya", "Anya", "/images/emoji/brands/anya.png", "/images/brand/line/anya.svg"),
 ];
 
 // Which product each place belongs to. A page inside a product (e.g. /academy/course-x) belongs to it too.
@@ -52,6 +53,7 @@ export const BRAND_HREFS: Record<string, string> = {
   "/my-calendar": "notescalendar",
   "/ventures": "notesapp-ventures",
   "/shop": "notes-market",
+  "/anya": "anya",
 };
 
 export const brandIcon = (slug: string): BrandIcon | undefined => BRAND_ICONS.find((x) => x.slug === slug);

@@ -269,16 +269,19 @@ export const BRANDS: Brand[] = [
   },
   {
     slug: "anya", name: "Anya", kind: "Smart glasses", tagline: "Anya Display, Anya Nana and Anya Audio.",
-    about: "Anya is our range of smart glasses. It has no logo of its own yet: write the name in the same type as the words around it, and use the product photos from the Anya page.",
+    about: "Anya is our range of smart glasses; anya means \"eye\" in Igbo. Its mark is the word anya drawn as a face wearing glasses: a light crimson frame crosses over the top, each earpiece joined to an a by a short dash so the two a's are the lenses (the last one mirrored to face the first), and the y, joined to the n, drops into the nose. (Adams, 25 Dec 2026, from his own sketch.)",
     href: "/anya", where: "notesapp.name.ng/anya",
     marks: [
+      { file: "/images/brand/anya-icon-512.png", label: "Icon", use: "Menus, stickers, the Anya page and anywhere the product needs its mark, on light backgrounds.", width: 512, height: 512, pack: "anya/anya-icon-512.png" },
+      { file: "/images/brand/anya-tile-512.png", label: "App tile", use: "App icon and dark or crimson backgrounds: the mark in white on a crimson tile.", width: 512, height: 512, pack: "anya/anya-tile-512.png" },
+      { file: "/images/brand/anya-mark.svg", label: "Mark (SVG)", use: "Print and large sizes: the same mark as a vector.", width: 240, height: 240, pack: "anya/anya-mark.svg", sticker: false },
       { file: "/anya/anya-display-hero.webp", label: "Anya Display", use: "Product photo.", width: 1672, height: 941, sticker: false },
       { file: "/anya/anya-nana-hero.webp", label: "Anya Nana", use: "Product photo.", width: 1672, height: 941, sticker: false },
       { file: "/anya/anya-audio-hero.webp", label: "Anya Audio", use: "Product photo.", width: 1672, height: 941, sticker: false },
     ],
-    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Ink", hex: "#1A1210" }],
-    emoji: { code: ":x-anya:", label: "Anya", glyph: "👓" },
-    notes: ["Product photos aren't logos: don't crop them into an icon."],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Crimson frame (42% crimson)", hex: "#7A0328" }, { name: "White", hex: "#FFFFFF" }],
+    emoji: { code: ":x-anya:", label: "Anya", src: "/images/emoji/brands/anya.png" },
+    notes: ["Write it as Anya, with a capital A; the mark itself is lowercase.", "Keep the frame light and see-through and the same on both sides; don't fill it solid.", "Product photos aren't logos: don't crop them into an icon."],
   },
 ];
 

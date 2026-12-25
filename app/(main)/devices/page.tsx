@@ -81,7 +81,10 @@ export default function DevicesPage() {
         </section>
 
         <section id="anya" aria-labelledby="anya-title" className="scroll-mt-24">
-          <p className="eyebrow">Anya smart glasses</p>
+          <p className="eyebrow flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/brand/anya-icon-512.png" alt="" aria-hidden width={40} height={40} className="h-10 w-10" />Anya smart glasses
+          </p>
           <h2 id="anya-title" className="mt-2 font-display text-4xl text-ink">Smart glasses with Nana, made for Africa</h2>
           <p className="mt-2 max-w-2xl text-slate">Anya means &ldquo;eye&rdquo; in Igbo. Three models, coming soon. <Link href="/anya" className="font-semibold text-crimson underline">Everything about Anya</Link>.</p>
           <div className="mt-6 grid gap-4 md:grid-cols-3">

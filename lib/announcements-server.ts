@@ -7,7 +7,7 @@ import { renderEmailHtml, sendEmail } from "./email";
 import { CONTACT_EMAIL, SITE_URL } from "./host";
 import { setting } from "./config";
 import {
-  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, ANNOUNCEMENT_BATCH, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
+  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, CHRISTMAS_DRAFT, CHRISTMAS_SEED, ANNOUNCEMENT_BATCH, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
   type Announcement,
 } from "./announcements";
 
@@ -52,18 +52,20 @@ export const announcementsUnsubscribeUrl = (uid: string) => `${SITE_URL}/api/ann
 export const EMAIL_SETTINGS_URL = `${SITE_URL}/profile/account#email`;
 
 // ---- drafts ----
-// The one-month anniversary draft, written once (the first time Admin → Announcements opens). Deleting or sending it never brings
-// it back.
-export async function seedAnniversaryDraft(db: Firestore, byUid: string, now = new Date()): Promise<boolean> {
-  const mark = db.doc(`teamSeeds/${ANNIVERSARY_SEED}`);
+// Drafts written once each (the first time Admin → Announcements opens after they ship): the one-month anniversary and Christmas 2026.
+// Deleting or sending one never brings it back.
+async function seedDraft(db: Firestore, byUid: string, seed: string, draft: typeof ANNIVERSARY_DRAFT, now: Date): Promise<boolean> {
+  const mark = db.doc(`teamSeeds/${seed}`);
   return db.runTransaction(async (t) => {
     if ((await t.get(mark)).exists) return false;
     const at = iso(now);
-    t.set(ref(db, ANNIVERSARY_SEED), { id: ANNIVERSARY_SEED, ...ANNIVERSARY_DRAFT, status: "draft", createdAt: at, updatedAt: at, createdBy: byUid, seedKey: ANNIVERSARY_SEED } satisfies Announcement);
+    t.set(ref(db, seed), { id: seed, ...draft, status: "draft", createdAt: at, updatedAt: at, createdBy: byUid, seedKey: seed } satisfies Announcement);
     t.set(mark, { at, byUid, count: 1 });
     return true;
   });
 }
+export const seedAnniversaryDraft = (db: Firestore, byUid: string, now = new Date()) => seedDraft(db, byUid, ANNIVERSARY_SEED, ANNIVERSARY_DRAFT, now);
+export const seedChristmasDraft = (db: Firestore, byUid: string, now = new Date()) => seedDraft(db, byUid, CHRISTMAS_SEED, CHRISTMAS_DRAFT, now);
 export async function listAnnouncements(db: Firestore): Promise<Announcement[]> {
   const snap = await db.collection("announcements").orderBy("createdAt", "desc").limit(50).get();
   return snap.docs.map((d) => ({ ...(d.data() as Announcement), id: d.id }));
