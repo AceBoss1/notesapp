@@ -13,7 +13,7 @@ export default function Page() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-10 sm:px-6">
       <p className="font-ui text-xs font-semibold uppercase tracking-eyebrow text-crimson">Media Live Studio PRO</p>
-      <h1 className="mt-2 font-display text-4xl leading-tight text-ink sm:text-5xl">Your live, with a newsroom&apos;s finish</h1>
+      <h1 className="mt-2 font-display text-4xl leading-tight text-ink sm:text-5xl">Your live, with a professional finish</h1>
       <p className="mt-3 max-w-2xl text-slate">A studio like the big broadcast tools, inside your live: the stage in the middle, layouts under it, your guests backstage, and banners, brand and comments in the sidebar. Go live with the studio and everyone watching sees your logo, a lower third with the headline and the speaker&apos;s name, a scrolling ticker, subtitles and viewers&apos; comments on air. Play an intro, an outro or a clip in between. Give your team roles: an editor runs the graphics, moderators choose the comments.</p>
       <p className="mt-2 max-w-2xl text-sm text-slate">The #NotesApp team is testing it now, and it opens to everyone soon. Sending the same programme to LinkedIn Live at the same time is being built. <Link href="/lives/start" className="font-semibold text-crimson underline">Go live</Link> · <Link href="/help" className="font-semibold text-crimson underline">Help</Link></p>
       <p className="mt-2 max-w-2xl text-sm text-slate">Try it below: press <b>Go live</b>, pick a layout, bring Kwame on stage, show a comment, or turn your camera on (it stays on this screen).</p>

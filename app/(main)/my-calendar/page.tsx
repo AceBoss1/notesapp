@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 
 export const metadata: Metadata = {
-  title: "My Calendar",
+  title: "NotesCalendar: everything booking, in one place",
   description:
     "My Calendar on #NotesApp: your sessions, calls, hotel stays, tickets, events, interviews and money due in one calendar, synced to your phone's own calendar (iPhone, Google, Outlook) through a private link.",
 };
