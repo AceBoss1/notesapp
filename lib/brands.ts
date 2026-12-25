@@ -46,6 +46,20 @@ export const BRANDS: Brand[] = [
     notes: ["naapp.tech is NotesApp's second address: the same brand and the same marks.", "Seasonal and festival versions of the icon are on the main brand page."],
   },
   {
+    slug: "noteschat", name: "NotesChat", kind: "Messaging", tagline: "Chat on #NotesApp, and on your own website.",
+    about: "NotesChat is #NotesApp's messaging: chats, groups, your team inbox and the chat button for websites. Its mark is two speech bubbles in conversation, the front one with the “na” monogram (Adams, 25 Dec 2026). It is the chat button on #NotesApp sites and on members' own websites.",
+    href: "/noteschat", where: "notesapp.name.ng/noteschat",
+    marks: [
+      { file: "/images/brand/noteschat-icon-512.png", label: "Icon", use: "Chat icons, menus, stickers and anywhere on a light background.", width: 512, height: 512, pack: "noteschat/noteschat-icon-512.png" },
+      { file: "/images/brand/noteschat-mark.svg", label: "Icon (vector)", use: "Print and any size: the same icon as a vector.", width: 222, height: 226, sticker: false, pack: "noteschat/noteschat-mark.svg" },
+      { file: "/images/brand/noteschat-button-512.png", label: "Chat button", use: "The round chat button on websites and #NotesApp sites.", width: 512, height: 512, pack: "noteschat/noteschat-button-512.png" },
+      { file: "/images/brand/noteschat-app-icon-512.png", label: "App icon", use: "Home-screen and store tiles.", width: 512, height: 512, pack: "noteschat/noteschat-app-icon-512.png" },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0026" }, { name: "Crimson Bright", hex: "#A6093D" }, { name: "Blush", hex: "#F3D9E1" }, { name: "White", hex: "#FFFFFF" }],
+    emoji: { code: ":x-noteschat:", label: "NotesChat", src: "/images/emoji/brands/noteschat.png" },
+    notes: ["Write it as NotesChat, one word with a capital C.", "The front bubble, with “na” in it, always sits in front and to the left; don't flip the mark.", "On crimson, use the chat button or the app icon, not the icon on its own."],
+  },
+  {
     slug: "notescube", name: "NotesCube", kind: "Video", tagline: "Premium, private by design, African tech.",
     about: "NotesCube is NotesApp's video platform: channels, uploads, lives and playlists. Its mark is the maroon play cube on a patterned black field, with gold lettering.",
     href: "/cube", where: "notesapp.name.ng/cube · naapp.tech/cube",

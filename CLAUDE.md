@@ -77,3 +77,13 @@ each changes. Then:
   queue to wait for". No pull request waits for it or names it in "Merge after"; #439 takes the next free version when it moves again.
 - **After each one ahead of it merges**: merge `main` into the waiting branch, keep its changelog entry on top, and let CI go green
   again before asking to merge.
+
+## Help articles show screenshots (owner, 25 Dec 2026)
+
+Owner: "i love help articles having screenshots to explain... going forward every help article should have screenshots if it helps... we
+need to also edit past help articles".
+
+Every new or changed help article (`lib/kb-articles.ts`) gets screenshots of its steps where they help: add them to
+`lib/help-screenshots.ts` under the article's slug, with the files in `public/help/screenshots/<article>/` (.webp, real screens, no private
+details). Past articles are being given screenshots too, a few at a time.
+

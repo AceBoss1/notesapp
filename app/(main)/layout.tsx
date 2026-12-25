@@ -73,7 +73,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
     { href: "/books", label: "Business books" },
   ] },
   { title: "Community", items: [
-    { href: "/community", label: "Community" }, { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" },
+    { href: "/noteschat", label: "NotesChat" }, { href: "/noteschat#button", label: "Chat button for websites" }, { href: "/community", label: "Community" }, { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" },
     { href: "/community/circles", label: "Circles" }, { href: "/community/audio-rooms", label: "Audio rooms" }, { href: "/community/events", label: "Community events" },
     { href: "/community#giving", label: "Community giving" }, { href: "/calls#one-to-one", label: "Encrypted 1-on-1 calls" }, { href: "/calls#group", label: "Encrypted group calls" },
     { href: "/explore", label: "Explore" }, { href: "/trending", label: "Trending" },

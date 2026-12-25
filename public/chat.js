@@ -64,7 +64,7 @@
 
     var btn = el("button", "width:58px;height:58px;border-radius:50%;border:4px solid rgba(255,255,255,.75);background:" + c + ";color:#fff;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0;");
     btn.setAttribute("aria-label", "Chat with " + b.name);
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><text x="13" y="14.9" text-anchor="middle" font-size="8.2" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,-apple-system,\'Segoe UI\',Roboto,Arial,sans-serif" letter-spacing="-0.2">na</text></svg>';
+    btn.innerHTML = '<svg viewBox="0 0 236 216" width="36" height="36" aria-hidden="true"><path d="M118 10H206C218.2 10 228 19.8 228 32V90C228 102.2 218.2 112 206 112H118C105.8 112 96 102.2 96 90V32C96 19.8 105.8 10 118 10Z" fill="#F3D9E1" stroke="#FFFFFF" stroke-width="11" stroke-linejoin="round"/><path d="M30 62H116C128.2 62 138 71.8 138 84V158C138 170.2 128.2 180 116 180H44L15.5 203.5C11.8 206.6 8 204.8 8 200V84C8 71.8 17.8 62 30 62Z" fill="#FFFFFF" stroke="#F3D9E1" stroke-width="11" stroke-linejoin="round"/><text x="73" y="121" dy="0.35em" text-anchor="middle" font-size="64" letter-spacing="-2" font-weight="800" font-family="Inter, Helvetica Neue, Arial, sans-serif" fill="' + c + '">na</text></svg>';
 
     function toggle(open) { panel.style.display = open ? "block" : "none"; if (open) setTimeout(function () { input.focus(); }, 50); }
     btn.addEventListener("click", function () { toggle(panel.style.display === "none"); });

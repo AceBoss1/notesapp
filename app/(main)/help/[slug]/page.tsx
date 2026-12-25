@@ -8,6 +8,7 @@ import { builtInArticles } from "@/lib/kb-articles";
 import { getArticles } from "@/lib/kb-server";
 import { SITE } from "@/lib/site";
 import { helpVideo, videoLength } from "@/lib/help-videos";
+import { helpScreenshots } from "@/lib/help-screenshots";
 
 export const revalidate = 3600; // an hour (was a minute): prices are rebuilt at once when Admin → Pricing is saved (owner, 14 Dec 2026: fewer requests)
 // Each article is rendered on its first visit, then cached (see above).
@@ -29,6 +30,7 @@ export default async function HelpArticlePage({ params }: { params: { slug: stri
   const a = all.find((x) => x.slug === params.slug);
   if (!a) notFound();
   const video = helpVideo(a.slug);
+  const shots = helpScreenshots(a.slug);
   const related = all.filter((x) => x.category === a.category && x.slug !== a.slug).slice(0, 4);
   return (
     <article className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
@@ -45,6 +47,17 @@ export default async function HelpArticlePage({ params }: { params: { slug: stri
       <div className="card mt-8 p-6 sm:p-8">
         <Markdownish text={a.body} external className="space-y-1 text-base leading-relaxed text-ink [&>p:first-child]:text-lg [&>p:first-child]:text-slate [&_ul]:marker:text-crimson" />
       </div>
+      {shots.length > 0 && (
+        <section className="mt-8 space-y-6" aria-label="Screenshots" data-help-shots>
+          {shots.map((sh, i) => (
+            <figure key={sh.src} className="card overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={sh.src} alt={sh.caption} width={sh.width} height={sh.height} loading="lazy" className={`block h-auto w-full ${sh.height > sh.width ? "mx-auto max-w-xs" : ""}`} />
+              <figcaption className="px-5 py-3 font-ui text-sm text-slate"><span className="font-bold text-crimson">{i + 1}.</span> {sh.caption}</figcaption>
+            </figure>
+          ))}
+        </section>
+      )}
       {a.updatedAt && <p className="mt-6 font-mono text-xs text-slate">Updated {new Date(a.updatedAt).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}</p>}
 
       <div className="card mt-10 p-6">

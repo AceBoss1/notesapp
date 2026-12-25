@@ -1,0 +1,16 @@
+// Screenshots shown in a help article, under its text, to show each step (owner, 25 Dec 2026: "i love help articles having screenshots to
+// explain... going forward every help article should have screenshots if it helps"). Keyed by help article slug, like the how-to videos
+// (lib/help-videos.ts), so a staff edit of the article's text keeps its pictures. Files live in public/help/screenshots/<article>/.
+// Pure and client-safe.
+export type HelpShot = { src: string; caption: string; width: number; height: number };
+
+export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "noteschat-button": [
+    { src: "/help/screenshots/noteschat/website-button.webp", caption: "The NotesChat button on a business's own website, in the bottom corner.", width: 1280, height: 760 },
+    { src: "/help/screenshots/noteschat/website-chat-desktop.webp", caption: "A visitor taps it, reads your greeting, types a message and taps Continue in NotesChat.", width: 1280, height: 760 },
+    { src: "/help/screenshots/noteschat/website-chat-phone.webp", caption: "The same on a phone.", width: 540, height: 1200 },
+    { src: "/help/screenshots/noteschat/inbox.webp", caption: "The message reaches your NotesChat inbox. A visitor who isn't signed in leaves a name and number, with a WhatsApp link to reply.", width: 1370, height: 900 },
+  ],
+};
+
+export const helpScreenshots = (slug: string): HelpShot[] => (Object.prototype.hasOwnProperty.call(HELP_SCREENSHOTS, slug) ? HELP_SCREENSHOTS[slug] : []);

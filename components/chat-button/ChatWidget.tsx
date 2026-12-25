@@ -43,7 +43,7 @@ export default function ChatWidget({ username, base = "", place = "site", profil
       )}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close chat" : `Chat with ${b.name}`} aria-expanded={open}
         className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl ring-4 ring-white/70 transition hover:scale-105" style={{ background: b.colourHex }}>
-        <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><text x="13" y="14.9" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="currentColor" stroke="none" fontFamily="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" letterSpacing="-0.2">na</text></svg>
+        <svg viewBox="0 0 236 216" className="h-9 w-9" aria-hidden data-noteschat-mark><path d="M118 10H206C218.2 10 228 19.8 228 32V90C228 102.2 218.2 112 206 112H118C105.8 112 96 102.2 96 90V32C96 19.8 105.8 10 118 10Z" fill="#F3D9E1" stroke="#FFFFFF" strokeWidth="11" strokeLinejoin="round" /><path d="M30 62H116C128.2 62 138 71.8 138 84V158C138 170.2 128.2 180 116 180H44L15.5 203.5C11.8 206.6 8 204.8 8 200V84C8 71.8 17.8 62 30 62Z" fill="#FFFFFF" stroke="#F3D9E1" strokeWidth="11" strokeLinejoin="round" /><text x="73" y="121" dy="0.35em" textAnchor="middle" fontSize="64" letterSpacing="-2" fontWeight="800" fontFamily="Inter, 'Helvetica Neue', Arial, sans-serif" fill={b.colourHex}>na</text></svg>
       </button>
     </div>
   );
