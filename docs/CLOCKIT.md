@@ -47,6 +47,24 @@ advert (uploaded on Admin → Content → NotesCube with the ClockIt-Na spot tic
 `CLOCKIT_PICTURE_SEC` (6) seconds, and either can be swiped past. Never first, never after the last video loaded, never in one creator's
 own videos. Impressions and clicks go to `/api/ads/track` like every advert; Admin → Ads can switch the spot off.
 
+## Suggested accounts (`lib/suggestions*.ts`, Adams, 24 Dec 2026)
+
+One slide a day in For you, after the 8th video (`PEOPLE_AFTER`; last in a shorter feed that has ended), and the whole Following tab while
+it is empty. `components/people/SuggestedAccounts.tsx` (`look="clockit"`) is the list, made to be reused under a list of followers. The
+slide is asked for once someone is 3 videos in, goes in only while its place is still ahead of them, moves on after 15 seconds unless
+touched, and is remembered per device (`clockit:people-slide`).
+
+- **The same picks for the feed and NotesCube** (`GET|POST /api/suggestions`): a pool of creators with public ClockIt-Na or NotesCube
+  videos, shared by everyone and rebuilt at most every 3 hours (`statCache/suggestPool`, about 320 video reads), then the member's own
+  ties: who follows them, who the people they follow also follow (30 people, 200 follows), NotesCube history (30, not while paused),
+  ClockIt-Na saves, and a count of videos watched to the end kept on the device (`clockit:watched:<uid>`). The browser keeps an answer an
+  hour, and asks only when a card is near the screen (the feed asks at once when signed in, so Who to follow can leave blocked people
+  out). Signed out: what's popular, kept by the CDN.
+- **Never suggested:** blocked either way, suspended, child profiles, teen mode, kept off lists, already followed (or subscribed to).
+  Accounts and videos are read again for each answer. "Followed by @x" obeys both sides' list switch. Phone contacts are never read.
+- **✕** keeps up to 300 ids in `clockitPrefs/<uid>.notSuggested`. No new index or rule.
+- Tests: `test:suggestions`, `test:suggestions-server`.
+
 ## Lives and highlights (Adams, 19 Dec 2026)
 
 Every live goes out to ClockIt-Na unless its host unticks it in the setup's "Where it goes out", and a recorded one leaves a 45-second

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { forgetSuggestions } from "@/lib/suggestions-client";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
@@ -105,7 +106,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
       const r = await fetch("/api/messages/block", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ uid: p.owner.uid, block: true }) });
       const j = await r.json().catch(() => ({}));
       setNote(r.ok ? `${fn} is blocked.` : j.error || "Couldn't block them.");
-      if (r.ok) load();
+      if (r.ok) { forgetSuggestions(); load(); }
     } catch { setNote("Couldn't block them."); }
   }
 

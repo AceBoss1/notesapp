@@ -71,7 +71,8 @@ is read once for the whole frame (`MemberProvider`, `useMember`). Nana's button 
 bar (`useBottomTabs`). Banners step aside on Messages pages (`ChromeGate`).
 
 Journals is now a feed (`JournalsPageClient`, `FeedPost`): tabs For you (`byForYou`, then newest), Following, Latest, Top · 7d;
-Most read this week and Who to follow between posts on a phone and in the right column on a computer; boosted journals inline
+Most read this week and Who to follow between posts on a phone and in the right column on a computer, and Suggested accounts after the
+10th post (`components/people/SuggestedAccounts.tsx`; `docs/CLOCKIT.md`); boosted journals inline
 as Promoted (impressions and clicks through `useBoostImpression` / `beacon` from `BoostedStrip`); the journals ad slot after
 the fifth post; the badge suggestion (`BadgePitchCard`) based on the member's plan and badge. The bookmark saves to
 `savedJournals/{uid}_{noteId}` through `POST /api/journals/save` (server-only writes; a member reads their own). The feed's
