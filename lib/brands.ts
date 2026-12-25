@@ -269,7 +269,7 @@ export const BRANDS: Brand[] = [
   },
   {
     slug: "anya", name: "Anya", kind: "Smart glasses", tagline: "Anya Display, Anya Nana and Anya Audio.",
-    about: "Anya is our range of smart glasses; anya means \"eye\" in Igbo. Its mark is the word anya drawn as a face wearing glasses: a light crimson frame crosses over the top, each earpiece joined to an a by a short dash so the two a's are the lenses (the last one mirrored to face the first), and the y, joined to the n, drops into the nose. (Adams, 25 Dec 2026, from his own sketch.)",
+    about: "Anya is our range of smart glasses; anya means \"eye\" in Igbo. Its mark is the word anya drawn as a face wearing glasses: two light, see-through crimson glasses arms rise from hinges joined to the a's by short dashes (the a's are the lenses, the last one mirrored to face the first), curve over and end above the gaps between the letters, and the y, joined to the n, drops into the nose. (Adams, 25 Dec 2026, from his own sketch.)",
     href: "/anya", where: "notesapp.name.ng/anya",
     marks: [
       { file: "/images/brand/anya-icon-512.png", label: "Icon", use: "Menus, stickers, the Anya page and anywhere the product needs its mark, on light backgrounds.", width: 512, height: 512, pack: "anya/anya-icon-512.png" },
@@ -281,7 +281,7 @@ export const BRANDS: Brand[] = [
     ],
     colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Crimson frame (42% crimson)", hex: "#7A0328" }, { name: "White", hex: "#FFFFFF" }],
     emoji: { code: ":x-anya:", label: "Anya", src: "/images/emoji/brands/anya.png" },
-    notes: ["Write it as Anya, with a capital A; the mark itself is lowercase.", "Keep the frame light and see-through and the same on both sides; don't fill it solid.", "Product photos aren't logos: don't crop them into an icon."],
+    notes: ["Write it as Anya, with a capital A; the mark itself is lowercase.", "Keep the arms light and see-through and the same on both sides; don't fill them solid.", "Product photos aren't logos: don't crop them into an icon."],
   },
 ];
 
