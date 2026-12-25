@@ -61,6 +61,7 @@ export function accountMenu(c: MenuCtx): AccountMenu {
     { href: "/profile/sounds", label: "My sounds", icon: "sounds" },
     ...(c.media ? [{ href: "/profile/media", label: "My media", icon: "media" as const }] : []),
     { href: "/profile/analytics", label: "Analytics", icon: "stats" },
+    { href: "/profile/recap", label: "My recap", icon: "stats" }, // your month and year on #NotesApp (lib/recap.ts)
     { href: "/tickets", label: "My tickets", icon: "tickets" },
     { href: "/giving", label: "My giving", icon: "giving" },
     ...(c.canPublish ? [{ href: "/shipments", label: "Shipments", icon: "shipments" as const }] : []),

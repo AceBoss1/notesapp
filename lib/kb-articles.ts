@@ -832,6 +832,21 @@ A **pay-per-minute session** is a one-to-one voice or video call with a publishe
 **For the publisher:** #NotesApp takes your [normal rate](/help/commission-rates) plus ${ppmUplift}% of it, fixed when the session is booked, on what the call used. The rest is paid to your bank account after the call ends and a ${PAYOUT_HOLD_HOURS}-hour window for problems, like a paid session. Within that window the caller can report a problem from the session's page, which pauses the payout while we review it.
 
 **Teens:** members in teen mode can't sell or book pay-per-minute sessions.`),
+    A("recap", "Your recap: your month and your year on #NotesApp", "Publishing and earning", `
+**My recap** (in the menu under your picture, or [open it here](/profile/recap)) adds up your month, or your year, on #NotesApp. Only you see it until you share it.
+
+**What's in it:**
+- **Views:** on your journals, your profile and site, your store and courses, your ClickIt-Na posts in that month, and the NotesCube videos you published in it.
+- **New followers:** people who followed you in that month and still follow you.
+- **Reactions:** likes on your journals, NotesCube videos, NotesDrama and pictures, and reactions on your ClickIt-Na posts.
+- **What you published:** journals, ClickIt-Na posts and NotesCube uploads.
+- **Accounts you followed**, and **your top three**: the most viewed things in that month.
+
+Tap **Month** or **Year** and choose which one. This month and this year show what you have **so far**. Recaps start in January 2026.
+
+**Share as a picture** makes a portrait picture of your recap for any app. **Make my recap video** makes a 15 or 30 second video from up to 12 of your own pictures (your top posts are picked first, and you can swap any) with a #NotesApp sound you choose. It's made on your phone or computer, nothing is uploaded, and you can download it or share it straight to WhatsApp, Instagram, TikTok or ClickIt-Na. Keep the page open while it records.
+
+On the 1st of each month, if you published anything the month before, a bell tells you your recap is ready. On 1 January you also get one for your year.`),
     A("analytics", "Your analytics", "Publishing and earning", `
 [Analytics](/profile/analytics), under My account, shows how you're doing in one place.
 
