@@ -29,11 +29,22 @@ const EDITOR = MOD_PRESETS.find((p) => p.id === "editor")!.perms;
   for (const u of ppl.slice(1)) await R.joinRoom(db, u, id);
   const step = (uid: string, body: Record<string, unknown>) => R.studioStep(db, uid, id, body);
 
-  // ── off until the host switches it on; while the team tests, only in a live on the staff pass ──
-  await fails(step("sed", { op: "set", patch: { layout: "grid" } }), 409, /hasn't switched the studio on/);
+  // ── off until the host switches it on. Getting ready (owner, 25 Dec 2026): graphics can be set while it's off, nothing else can ──
+  const ready = (await step("sed", { op: "set", patch: { lower: { on: true, head: "Ready first", name: "Dr. N" } } })).studio;
+  assert.equal(ready.on, false); assert.equal(ready.lower.head, "Ready first"); assert.equal(ready.lower.on, true);
+  await fails(step("sview", { op: "set", patch: { layout: "grid" } }), 403);
+  await fails(step("sed", { op: "clip", url: `${BASE}/studio/sed/intro.mp4` }), 409, /hasn't switched the studio on/);
   await fails(step("sed", { op: "on", on: true }), 403, /Only the host/);
+  // Admin → Limits → "Media Live Studio PRO: every host" off: only a live on the staff pass.
+  await db.doc("serverConfig/rooms").set({ overrides: { studioEveryone: 0 } }); R.resetRoomSettingsCache();
   await fails(step("shost", { op: "on", on: true }), 403, new RegExp(STUDIO_CLOSED.slice(0, 30)));
   await db.doc(`communityRooms/${id}`).update({ staffPass: true });
+  assert.equal((await step("shost", { op: "on", on: true })).studio.on, true);
+  assert.equal((await roomDoc(id)).studio?.lower.head, "Ready first", "what was got ready is on air at once");
+  await step("shost", { op: "on", on: false });
+  // On (the default): every host, no staff pass needed.
+  await db.doc("serverConfig/rooms").delete(); R.resetRoomSettingsCache();
+  await db.doc(`communityRooms/${id}`).update({ staffPass: false });
   assert.equal((await step("shost", { op: "on", on: true })).studio.on, true);
   assert.equal((await roomDoc(id)).studio?.on, true);
 
@@ -128,7 +139,9 @@ const EDITOR = MOD_PRESETS.find((p) => p.id === "editor")!.perms;
 
   s = (await step("shost", { op: "on", on: false })).studio;
   assert.equal(s.on, false); assert.equal(s.layout, "spotlight");
-  await fails(step("sed", { op: "set", patch: { layout: "grid" } }), 409);
+  // Off again: the editor can still get the next graphics ready (kept, not on air), but nothing plays.
+  assert.equal((await step("sed", { op: "set", patch: { layout: "grid" } })).studio.layout, "grid");
+  await fails(step("sed", { op: "comment", message: null }), 409);
   await R.closeRoom(db, "shost", id);
   await fails(step("shost", { op: "on", on: true }), 410);
   console.log("ALL OK");

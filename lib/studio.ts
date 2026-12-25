@@ -14,10 +14,9 @@
 // - Guest: someone on stage. Can share their screen when the host lets speakers use video.
 // - Viewer: watches, and comments in the room's chat.
 //
-// While the team tests it, the studio opens only in a live started on the staff test pass (lib/staff-pass.ts), like Go live itself.
-// Opening it to everyone is this one switch.
-export const STUDIO_FOR_EVERYONE = false;
-export const studioAllowed = (r: { staffPass?: boolean }) => STUDIO_FOR_EVERYONE || r.staffPass === true;
+// Who may switch it on: every host while Admin → Limits → "Media Live Studio PRO: every host" is on (the default, owner 25 Dec 2026);
+// with it off, only a live started on the staff test pass (lib/staff-pass.ts), as while the team tested it.
+export const studioAllowed = (r: { staffPass?: boolean }, everyone = false) => everyone || r.staffPass === true;
 export const STUDIO_CLOSED = "Media Live Studio PRO is being tested by the #NotesApp team. It opens to everyone soon.";
 
 export const STUDIO_LAYOUTS = [

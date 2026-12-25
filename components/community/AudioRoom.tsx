@@ -723,8 +723,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const stopGame = () => { void liveRef.current.stopVideo().catch(() => {}); void act({ action: "game", op: "stop" }); };
   const capture = role === "host" && room?.game?.how === "video" && room.status === "live"
     ? <GameCapture room={room} me={me} canVideo={!!mayVideo} onStream={gameStream} onStop={stopGame} /> : null;
-  const desk = useDesk((body) => act(body, "studio"), flash);
   const deskOn = !!room && studioOn(room);
+  const desk = useDesk((body) => act(body, "studio"), flash, { offAir: !deskOn, host: role === "host" });
   const mayDesk = role === "host" || may("studio") || may("onair");
   const showShell = !!room && mayDesk && (deskOn || role === "host") && (shellPref ?? deskOn);
   if (showShell && room) {
@@ -836,9 +836,13 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
             ? <button type="button" disabled={desk.busy === "on"} onClick={() => void desk.run("on", { op: "on", on: true })} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold shadow-[0_0_0_3px_rgba(229,18,47,0.25)] hover:bg-[#c90f28] disabled:opacity-50 ${ring}`}>Go live with studio</button>
             : may("end") ? <button type="button" onClick={() => { if (confirm("End the broadcast for everyone?")) void act({ action: "end" }); }} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold hover:bg-[#c90f28] ${ring}`}>End broadcast</button> : undefined}
           notice={notices.length ? <div className="space-y-2">{notices}</div> : undefined}
-          stage={<ProgramFrame studio={studio} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
-            person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
-            sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "")} hideSubs={!cc} />}
+          stage={<div className="relative">
+            <ProgramFrame studio={studio} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
+              person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
+              sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "")} hideSubs={!cc} />
+            {/* Getting ready: what's set shows here only, until the studio goes on air. */}
+            {!deskOn && <span className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-[#F5B83D] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide text-ink" data-studio-preview>ONLY YOU SEE THIS</span>}
+          </div>}
           belowStage={subsBar || (room.profile && role === "host") || room.battle || showsGameStage(room) ? <>
             {subsBar}
             {/* Stream a game: the board under the programme (the studio's programme keeps the cameras). */}
