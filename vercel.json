@@ -6,15 +6,5 @@
       "main": true
     }
   },
-  "crons": [
-    {
-      "path": "/api/cron/agents",
-      "schedule": "5 6 * * *"
-    },
-    {
-      "path": "/api/cron/nana-jobs",
-      "schedule": "20 3 * * *"
-    }
-  ],
   "ignoreCommand": "bash scripts/vercel-ignore-build.sh"
 }

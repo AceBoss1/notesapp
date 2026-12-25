@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.307.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "For our team: the daily scheduled jobs now run only on Cloudflare; the old copies on Vercel are switched off." },
+    ],
+  },
+  {
     version: "v0.307.0",
     bump: "minor",
     date: "2026-12-25",
