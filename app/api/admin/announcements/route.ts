@@ -4,7 +4,7 @@ import { setting } from "@/lib/config";
 import { cloudflareEmail } from "@/lib/email";
 import { checkAnnouncement } from "@/lib/announcements";
 import {
-  AnnouncementError, deleteDraft, getAnnouncement, listAnnouncements, renderAnnouncementEmail, saveAnnouncement, seedAnniversaryDraft, seedChristmasDraft, seedBoxingDayDraft, sendBatch, sendTest, startSending,
+  AnnouncementError, deleteDraft, getAnnouncement, listAnnouncements, renderAnnouncementEmail, saveAnnouncement, seedAnniversaryDraft, seedChristmasDraft, seedBoxingDayDraft, seedNewYearDraft, sendBatch, sendTest, startSending,
 } from "@/lib/announcements-server";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
     await seedAnniversaryDraft(db, uid).catch(() => false);
     await seedChristmasDraft(db, uid).catch(() => false);
     await seedBoxingDayDraft(db, uid).catch(() => false);
+    await seedNewYearDraft(db, uid).catch(() => false);
     return NextResponse.json({ announcements: await listAnnouncements(db), ready: ready() }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) { return err(e); }
 }

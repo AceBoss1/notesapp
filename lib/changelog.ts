@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.323.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "For our team: a New Year 2027 announcement is ready in Admin → Announcements: \"Abuja was not built in a day\", with our own 1981-to-2027 graphic, what we launched since October and a word for creators. Send it on 1 January. The same graphic in portrait for social media is at /images/brand/new-year-2027-social.jpg." },
+    ],
+  },
+  {
     version: "v0.321.0",
     bump: "minor",
     date: "2026-12-25",
