@@ -11,7 +11,7 @@ import { gameStep } from "@/lib/live-games-server";
 import {
   answerInvite, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
- markRoomEvent, studioStep } from "@/lib/rooms-server";
+ markRoomEvent, studioStep, myAwayLive } from "@/lib/rooms-server";
 
 export const dynamic = "force-dynamic";
 const fail = (err: unknown, fallback: string) => (err instanceof CommunityError ? NextResponse.json({ error: err.message }, { status: err.status }) : failOther(err, fallback));
@@ -22,7 +22,7 @@ const fail = (err: unknown, fallback: string) => (err instanceof CommunityError 
 // POST { action: "start", …, record } (record: the host's recording switch) · { action: "consent", id } (a speaker agrees to speak on the
 //      record, before their microphone goes up)
 // POST { action: "start", cid, title } → { id, mode, note?, iceServers } · { action: "join", id } → { mode, cap, iceServers } · { action: "beat", id } → { live }
-//      { action: "leave", id } · { action: "hand", id, up } · { action: "speaker", id, uid, on } · { action: "end", id } · { action: "unchat", id, messageId }
+//      { action: "leave", id, end? } (the host: steps away, or end: true ends it) · { action: "away" } → { live, hosting } (your live you stepped away from) · { action: "hand", id, up } · { action: "speaker", id, uid, on } · { action: "end", id } · { action: "unchat", id, messageId }
 //      { action: "relay", id, op, … } → relay rooms only: the browser's steps with Cloudflare, checked and passed on by the server
 //        (lib/rooms-server.ts relayStep; the Cloudflare token never leaves the server)
 //      { action: "people", id, after? } → { people, next } (relay rooms: who is listening, a page at a time)
@@ -69,7 +69,8 @@ export async function POST(req: NextRequest) {
       case "join": return NextResponse.json({ ...(await joinRoom(db, me.uid, body.id)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "consent": return NextResponse.json(await consentToRecording(db, me.uid, body.id));
       case "beat": return NextResponse.json(await beatRoom(db, me.uid, body.id));
-      case "leave": return NextResponse.json(await leaveRoom(db, me.uid, body.id));
+      case "leave": return NextResponse.json(await leaveRoom(db, me.uid, body.id, undefined, undefined, { end: body.end === true }));
+      case "away": return NextResponse.json(await myAwayLive(db, me.uid), { headers: { "Cache-Control": "no-store" } });
       case "hand": await raiseHand(db, me.uid, body.id, body.up); return NextResponse.json({ ok: true });
       case "speaker": return NextResponse.json(await setSpeaker(db, me.uid, body.id, body.uid, body.on));
       case "end": await closeRoom(db, me.uid, body.id); return NextResponse.json({ ok: true });

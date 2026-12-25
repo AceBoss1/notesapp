@@ -150,11 +150,14 @@ export default function LiveFeed({ startId }: { startId?: string }) {
   );
 }
 
+// ?back=<id>: the host tapped Back on the bar while stepped away from this live, so it opens without the "Back to your live" step.
+const backTo = (id: string) => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("back") === id;
+
 // One live in the feed. Out of view: its card (the picture, the host, the count). In view: the room.
 function FeedSlide({ slide, active, near, user, onClose, onNext }: { slide: Slide; active: boolean; near: boolean; user: ReturnType<typeof useSignedIn>; onClose: () => void; onNext: () => void }) {
   const { id, card } = slide;
   const [ended, setEnded] = useState<string | null>(null);
-  const [openOwn, setOpenOwn] = useState(false);
+  const [openOwn, setOpenOwn] = useState(() => backTo(id)); // Back on the away bar (components/lives/AwayLiveBar.tsx): straight in
   const activeRef = useRef(active); activeRef.current = active;
   useEffect(() => { if (!active) setOpenOwn(false); }, [active]);
   const idle = (
@@ -196,7 +199,7 @@ function FeedSlide({ slide, active, near, user, onClose, onNext }: { slide: Slid
 export function StartSlide({ id, me, onClose, onDone }: { id: string; me: string; onClose: () => void; onDone: (message?: string) => void }) {
   const [d, setD] = useState<{ live: LiveCard; status: "live" | "ended"; canJoin: boolean; host: boolean } | null>(null);
   const [err, setErr] = useState("");
-  const [openOwn, setOpenOwn] = useState(false);
+  const [openOwn, setOpenOwn] = useState(() => backTo(id)); // Back on the away bar (components/lives/AwayLiveBar.tsx): straight in
   useEffect(() => { capi<NonNullable<typeof d>>(`/api/lives?live=${encodeURIComponent(id)}`).then(setD).catch((e) => setErr(e instanceof Error ? e.message : "That live wasn't found.")); }, [id]);
   if (err) return <FeedGate title={err} onClose={onClose}><Link href="/lives" className="mt-4 inline-block rounded-full bg-white px-5 py-2.5 font-ui text-sm font-bold text-ink">See who&apos;s live</Link></FeedGate>;
   if (!d) return <LivePlayer idle title="" host={{ name: "", username: "", avatar: "" }} watching={0} likes={0} status="Loading…" onClose={onClose} />;

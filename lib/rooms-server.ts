@@ -5,7 +5,7 @@ import { randomBytes } from "crypto";
 import { can } from "./community";
 import { CommunityError, activeRole, memberOf, readCommunity, type Member } from "./community-server";
 import {
-  ROOM_CHAT_MAX, ROOM_GONE_MS, ROOM_PEOPLE_PAGE, ROOM_SPEAKERS_MAX, canPull, canPush, chatSlowFor, chatWait, chooseRoomMode, cleanRoomOverrides, cleanRoomTitle, countDue, headcount, listenerCount,
+  ROOM_CHAT_MAX, ROOM_GONE_MS, ROOM_PEOPLE_PAGE, awaySince, hostAwayLeft, hostHere, ROOM_SPEAKERS_MAX, canPull, canPush, chatSlowFor, chatWait, chooseRoomMode, cleanRoomOverrides, cleanRoomTitle, countDue, headcount, listenerCount,
   isFresh, listenerCap, listenerPresent, edgeFresh, presentIn, roomFigures, roomFullText, roomIsFull, roomRole, roomSettings,
   ROOM_MODS_MAX, COMMUNITY_MOD_PERMS, cleanPerms, inviteFor, isMemberLive, isMicMuted, isRoomMod, isStageMode, mayActOn, permsOf, requestsOpen, roomCan, runsStage, stageModeOf,
   type ModLogEntry, type ModPerm, type RoomPin, type RoomChat, type RoomDoc, type RoomFigures, type RoomInvite, type RoomMode, type RoomModInfo, type RoomPersonDoc, type RoomRelayRecord, type RoomSettings, type StageMode,
@@ -161,7 +161,8 @@ export async function recount(db: Firestore, roomId: string, now = new Date(), f
 export async function liveRooms(db: Firestore, uid: string, cid: string, now = new Date()): Promise<(Pick<RoomDoc, "title" | "hostName" | "hostUid" | "speakers" | "mode"> & { id: string; listening: number; recorded: boolean; faces: { name: string; avatar: string }[] })[]> {
   if (!(await roleIn(db, cid, uid))) return [];
   const snap = await db.collection("communityRooms").where("cid", "==", cid).where("status", "==", "live").limit(10).get();
-  return snap.docs.map((d) => ({ ...(d.data() as RoomDoc), id: d.id })).filter((r) => presentIn(r, now.getTime()).includes(r.hostUid)).map((r) => ({
+  const s = await getRoomSettings(db);
+  return snap.docs.map((d) => ({ ...(d.data() as RoomDoc), id: d.id })).filter((r) => hostHere(r, s, now.getTime())).map((r) => ({
     id: r.id, title: r.title, hostName: r.hostName, hostUid: r.hostUid, speakers: r.speakers, mode: r.mode ?? "p2p",
     listening: headcount(r, now.getTime()), recorded: r.recording?.on === true, faces: presentIn(r, now.getTime()).slice(0, 6).map((u) => ({ name: r.joined[u].name, avatar: r.joined[u].avatar })),
   }));
@@ -235,7 +236,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
 
 // Joining: the listener cap is the room's mode's setting, read now (lib/rooms.ts listenerCap); someone already in (a reload) always gets back in.
 // The staff test pass (lib/staff-pass.ts): a team member on it, or anyone joining a room opened under it, meets only the hard ceiling.
-export async function joinRoom(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ ok: true; mode: RoomMode; cap: number }> {
+export async function joinRoom(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ ok: true; mode: RoomMode; cap: number; awayMs?: number }> {
   const { ref, r } = await roomOf(db, id);
   if (!(await mayEnter(db, r, uid))) throw new CommunityError(403, NOT_IN_TEXT(r));
   // Removed from this live by the host or a moderator (banFromLive, or on the live-rooms worker): kept out until it ends.
@@ -244,12 +245,17 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
   const settings = await getRoomSettings(db);
   const passCap = (await roomOnPass(db, r, now)) || (await hasStaffPass(db, uid, now));
   const capFor = (m: RoomMode) => (passCap ? staffListenerCap(m) : listenerCap(m, settings));
+  // The host stepped away too long ago (lib/rooms.ts hostHere): the live ends now, for whoever arrives first.
+  if (r.status === "live" && !hostHere(r, settings, now.getTime()) && awaySince(r, now.getTime())) { await endRoom(db, ref.id, now); throw new CommunityError(410, "The room has ended."); }
+  // The host coming back: how long they were away (their welcome-back sheet), and away is cleared.
+  const since = uid === r.hostUid ? awaySince(r, now.getTime()) : undefined;
+  const back = since ? { awayMs: Math.max(0, now.getTime() - Date.parse(since)) } : {};
   if (r.mode === "relay") {
     // On the relay a listener's presence is their own people doc, so joining never writes the room doc (except to refresh the count).
-    if (r.status !== "live" || !presentIn(r, now.getTime()).includes(r.hostUid)) throw new CommunityError(410, "The room has ended.");
+    if (r.status !== "live" || !hostHere(r, settings, now.getTime())) throw new CommunityError(410, "The room has ended.");
     const cap = capFor("relay");
     const at = now.toISOString();
-    if (r.joined[uid]) { await ref.update({ [`joined.${uid}.seen`]: at }); return { ok: true, mode: "relay", cap }; } // the stage, reloading
+    if (r.joined[uid]) { await ref.update({ [`joined.${uid}.seen`]: at, ...(uid === r.hostUid ? { away: FieldValue.delete() } : {}) }); return { ok: true, mode: "relay", cap, ...back }; } // the stage, reloading (or the host back)
     const pref = peopleOf(ref).doc(uid);
     const before = (await pref.get()).data() as RoomPersonDoc | undefined;
     // The cap counts the people docs now (a count costs one read per thousand). Two joining in the same instant may both get the last
@@ -267,17 +273,17 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
   }
   const res = await db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data() as RoomDoc;
-    if (cur.status !== "live" || !presentIn(cur, now.getTime()).includes(cur.hostUid)) throw new CommunityError(410, "The room has ended.");
+    if (cur.status !== "live" || !hostHere(cur, settings, now.getTime())) throw new CommunityError(410, "The room has ended.");
     const mode: RoomMode = "p2p";
     const cap = capFor(mode);
     if (!cur.joined[uid] && roomIsFull(cur, cap, now.getTime())) throw new CommunityError(409, roomFullText(cap));
     const at = now.toISOString();
-    t.update(ref, { [`joined.${uid}`]: { ...me, at, seen: at }, peak: Math.max(cur.peak ?? 1, presentIn(cur, now.getTime()).length + 1) });
+    t.update(ref, { [`joined.${uid}`]: { ...me, at, seen: at }, peak: Math.max(cur.peak ?? 1, presentIn(cur, now.getTime()).length + 1), ...(uid === cur.hostUid ? { away: FieldValue.delete() } : {}) });
     return { ok: true as const, mode, cap, arriving: !cur.joined[uid] };
   });
   if (res.arriving) await announceEntrance(db, ref, r.hostUid, uid, "in", now);
   if (res.arriving && uid !== r.hostUid) await noteJoin(db, ref.id, uid, now).catch(() => {});
-  return { ok: true, mode: res.mode, cap: res.cap };
+  return { ok: true, mode: res.mode, cap: res.cap, ...back };
 }
 
 // A top-three fan of the host arriving or leaving (lib/fans.ts live entrances): the room doc's `entrance` field, which everyone in the room
@@ -293,8 +299,10 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   const pref = peopleOf(ref).doc(uid);
   const listener = r.mode === "relay" && !r.joined?.[uid] ? ((await pref.get()).data() as RoomPersonDoc | undefined) : undefined;
   if (!r.joined?.[uid] && !listener) return { live: false };
-  // The host gone quiet for a minute (their app closed): the room ends.
-  if (uid !== r.hostUid && !presentIn(r, now.getTime()).includes(r.hostUid)) { await endRoom(db, ref.id, now); return { live: false }; }
+  // The host gone quiet for a minute (their app closed) and not stepped away, or away longer than the setting (lib/rooms.ts hostHere): the room ends.
+  if (uid !== r.hostUid && !hostHere(r, await getRoomSettings(db), now.getTime())) { await endRoom(db, ref.id, now); return { live: false }; }
+  // The host's app closed without Leave: marked as stepped away from their last heartbeat, so viewers see "stepped away · back soon".
+  if (uid !== r.hostUid && !r.away) { const since = awaySince(r, now.getTime()); if (since) await ref.update({ away: since }).catch(() => {}); }
   // A relay listener beats into their own people doc; the stage (and everyone phone to phone) into the room doc. On the live-rooms
   // worker a connected listener's presence is the worker's (edgeIn): no write at all (their app doesn't beat while connected anyway).
   // The host and the live's moderators also get the raised hands the worker reported (requests for a seat: lib/rooms.ts "Stage seats").
@@ -305,7 +313,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   };
   if (listener && listenerPresent({ ...listener, seen: "" }, r, now.getTime())) return { live: true, ...(await modHands()) };
   if (listener) { const ms = beatWatchMs(listener.seen, now); await pref.update({ seen: now.toISOString(), ...(ms ? { watchMs: FieldValue.increment(ms) } : {}) }); } // watchMs: the challenge's watch time
-  else await ref.update({ [`joined.${uid}.seen`]: now.toISOString() });
+  else await ref.update({ [`joined.${uid}.seen`]: now.toISOString(), ...(uid === r.hostUid && r.away ? { away: FieldValue.delete() } : {}) });
   if (r.mode === "relay" && countDue(r, now.getTime())) await recount(db, ref.id, now).catch(() => null);
   if (uid === r.hostUid) await flushJoins(db, ref.id, now).catch(() => {}); // joins grouped during a rush (lib/room-events-server.ts)
   // Live mode: the host's beat brings their minutes and prompts (and enforces the budget); a speaker sending video enforces it too.
@@ -320,11 +328,16 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   return { live: true, ...(await modHands()) };
 }
 
-// Leaving: off the stage and out; the host leaving ends the room.
-export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = new Date(), deps: RoomDeps = defaultDeps): Promise<{ ended: boolean }> {
+// Leaving: off the stage and out. The host leaving steps away (owner, 25 Dec 2026): the live keeps going with their picture and their mic
+// off, and they come back with joinRoom; with the hostAwayOn switch off (Admin → Limits), or end: true, it ends the room as before.
+export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = new Date(), deps: RoomDeps = defaultDeps, opts: { end?: boolean } = {}): Promise<{ ended: boolean; away?: boolean; awayMinutes?: number }> {
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") return { ended: true };
-  if (uid === r.hostUid) { await endRoom(db, ref.id, now, deps); return { ended: true }; }
+  if (uid === r.hostUid) {
+    const s = await getRoomSettings(db);
+    if (opts.end === true || !s.hostAwayOn) { await endRoom(db, ref.id, now, deps); return { ended: true }; }
+    return { ...(await stepAway(db, ref, r, now, deps)), awayMinutes: s.hostAwayMinutes };
+  }
   const onStage = !!r.joined?.[uid] || !!r.hands?.[uid];
   if (r.mode !== "relay" || onStage) {
     await ref.update({ [`joined.${uid}`]: FieldValue.delete(), [`hands.${uid}`]: FieldValue.delete(), speakers: FieldValue.arrayRemove(uid), ...(r.mode === "relay" ? { [`published.${uid}`]: FieldValue.delete(), [`handInfo.${uid}`]: FieldValue.delete() } : {}), ...clearStageMarks(r, uid) });
@@ -806,6 +819,40 @@ async function keepActivity(db: Firestore, id: string, from: string): Promise<vo
   const marks = activityMarks(snap.docs.map((d) => d.data()), from);
   if (marks) await db.doc(`communityRooms/${id}`).update({ highlightMarks: marks });
 }
+// The host steps away: their heartbeat is marked old so they leave the stage at once (no phone tries to reach theirs), what they were
+// sending stops, and `away` holds when. Their place in `joined` stays, so viewers still see their picture and they come back to the stage.
+async function stepAway(db: Firestore, ref: FirebaseFirestore.DocumentReference, r: RoomDoc, now: Date, deps: RoomDeps): Promise<{ ended: false; away: true }> {
+  const old = new Date(now.getTime() - ROOM_GONE_MS - 1000).toISOString();
+  await ref.update({ away: r.away ?? now.toISOString(), ...(r.joined?.[r.hostUid] ? { [`joined.${r.hostUid}.seen`]: old } : {}), ...(r.mode === "relay" ? { [`published.${r.hostUid}`]: FieldValue.delete() } : {}) });
+  if (r.mode === "relay") {
+    await stopPush(db, ref.id, r.hostUid, deps).catch(() => {});
+    await stopVideo(db, ref.id, r.hostUid, deps.relay, now).catch(() => {});
+  }
+  return { ended: false, away: true };
+}
+
+// The bar at the bottom of every page while you've stepped away from your own live (components/lives/AwayLiveBar.tsx): which live, how
+// many are watching, how long is left, and where Back goes. A live away longer than the setting is ended here.
+export type AwayLive = { id: string; title: string; href: string; watching: number; picture: string; since: string; leftMs: number };
+// hosting: they have a live on at all (in it now, or away), so their phone keeps asking until it ends.
+export async function myAwayLive(db: Firestore, uid: string, now = new Date()): Promise<{ live: AwayLive | null; hosting: boolean }> {
+  const snap = await db.collection("communityRooms").where("hostUid", "==", uid).where("status", "==", "live").limit(5).get();
+  const s = await getRoomSettings(db);
+  let hosting = false;
+  for (const d of snap.docs) {
+    const r = d.data() as RoomDoc;
+    const since = awaySince(r, now.getTime());
+    if (!since) { hosting = true; continue; } // here, in the live
+    const leftMs = hostAwayLeft(r, s, now.getTime());
+    if (!leftMs) { await endRoom(db, d.id, now); continue; }
+    return { hosting: true, live: {
+      id: d.id, title: r.title, href: r.profile || r.paid ? `/live/${d.id}?back=${d.id}` : `/c/${r.cid}?room=${d.id}`, watching: Math.max(0, headcount(r, now.getTime())),
+      picture: r.poster || r.joined?.[r.hostUid]?.avatar || "", since, leftMs,
+    } };
+  }
+  return { live: null, hosting };
+}
+
 export async function endRoom(db: Firestore, id: string, now = new Date(), deps: Pick<RoomDeps, "recording"> = {}): Promise<void> {
   const ref = db.doc(`communityRooms/${id}`);
   // A live war or gifting challenge still running is counted first, so its result stays on the room (lib/live-wars-server.ts).
