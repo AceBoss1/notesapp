@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.319.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "fixed", text: "Our emails' #NotesApp logo now sits on a white tile, so it reads in dark mode too, and it wears its Christmas look from 20 December to 5 January." },
+      { kind: "added", text: "For our team: announcements can show a picture from our own site on a line of its own, and the Christmas announcement shows the #1MillionNairaNotesAppChallenge graphic under its January heading and gives Notes Tasks a line of its own." },
+      { kind: "fixed", text: "For our team: Send to everyone in Admin → Announcements no longer stops with \"Something went wrong\": each batch stops in time and carries on in the next, a batch that fails is tried again, and the page shows where the send has got to." },
+    ],
+  },
+  {
     version: "v0.318.0",
     bump: "minor",
     date: "2026-12-25",
