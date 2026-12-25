@@ -176,6 +176,31 @@ leaderboard from profile".
 - Erasing an account deletes its comments on other people's posts (a collection-group query on `mediaComments.uid`, which needs the
   field override in `firestore.indexes.json`).
 
+- **Likes on comments** (v0.317.0): `mediaCommentLikes/{commentId}_{uid}` (server only) and `likes` on the comment. Who may comment may like;
+  never across a block, and a teen's comment only by people they follow. A like taken back stays as `on: false`, so its author is told once.
+
+## Notifications (`/clockit/notifications`, `lib/clockit-notices.ts`, `lib/clockit-notices-server.ts`; Adams, 24 Dec 2026, v0.317.0)
+
+Adams: "ClockIt-Na need a notifications system", with TikTok's Activity (filter: Activity, Likes and saves, Comments, Mentions; Like and
+Reply on a comment's row) and New followers (Follow back). Our own look; sample approved the same day.
+
+- **One store, never told twice.** These are ordinary `notifications/{id}` with `app: "clockit"`, a `kind` (like, save, comment, reply,
+  comment_like, mention, remix, gift, follow) and what a row needs (`postId`, `commentId`, `thumb`, `text`, `who`, `n`), so the page reads no
+  videos or profiles. Reading them here clears them in the main bell, and the other way round. They send no email and no push.
+  `isClockitNotice` also takes in the ones written before v0.317.0 (their link goes to /clockit).
+- **Counted together:** likes and saves per video, and follows per member, are one record per Lagos day
+  (`notifications/ck_{kind}_{key}_{day}`) that counts up and turns unread again. Saves never carry a name (the Saved page promises "Only you
+  see them"); `clockitPrefs.saveTold` remembers who has been counted, so saving again tells nobody.
+- **Follows** are written by the browser (`lib/follows.ts`), which then sends the usernames in one batch to `POST /api/notify/follow`; the
+  server checks each follow is there, and skips the accounts everyone follows and blocks.
+- **Mentions** in a ClockIt's title or description, once it's ready and for everyone, never from a teen's video (`captionMentions`).
+- **Reads:** the bell in ClockIt-Na and the main bell share one Firestore listener (`subscribeToNotifications`, kept per member). Older pages
+  are read straight from Firestore, 25 at a time. Only New followers is an API call (`GET /api/clockit/followers`), when its tab opens, kept a minute.
+- **Profile views are left out on purpose:** telling people who looked at them is a privacy decision nobody has made.
+- **Suggested accounts** (`components/people/SuggestedAccounts.tsx`) are under New followers, without anyone already in that list. Asked for only when that tab is open.
+- **Deploy:** rules (`mediaCommentLikes`, closed) and two indexes, `notifications (recipientUid, app, createdAt desc)` and
+  `follows (username, followedAt desc)`. Until they're built, Activity shows what the main bell holds and New followers the last 90 days.
+
 ## To deploy (in this order)
 
 1. `firebase deploy --only firestore` for the new composite index `mediaPosts (kind, status, createdAt desc)`, the

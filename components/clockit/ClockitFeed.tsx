@@ -14,6 +14,7 @@ import { SongPlayer, SongTag } from "@/components/media/SongPicker";
 import { REMIX_KIND_LABEL, compact, type MediaPostView } from "@/lib/media-rules";
 import { isOriginalSoundId } from "@/lib/original-sounds";
 import ClockitBar from "./ClockitBar";
+import ClockitBell from "./ClockitBell";
 import { SantaOverVideo } from "@/components/ChristmasHeader";
 import RemixPile from "./RemixPile";
 import EditClockit from "./EditClockit";
@@ -53,13 +54,13 @@ import { clockitProfileHref } from "@/lib/clockit-profile";
 // a few seconds, and either can be swiped past. Never in one creator's own videos. `index` counts slides, adverts included.
 // How long "Watch the full live on NotesCube" stays up at the end of a live's highlight before the next video.
 const FULL_LIVE_END_MS = 6_000;
-type Props = { feed: Feed; username?: string | null; remixesOf?: string | null; start?: string | null; days?: number };
+type Props = { feed: Feed; username?: string | null; remixesOf?: string | null; start?: string | null; days?: number; openComments?: boolean };
 const TABS: Feed[] = ["foryou", "following", "trending"];
 type ClockitSlide = FeedSlide | { kind: "people" };
 // How long the Suggested accounts slide stays up by itself before the next video; touching it keeps it there.
 const PEOPLE_SEC = 15;
 
-export default function ClockitFeed({ feed: initialFeed, username, remixesOf, start, days: initialDays = 7 }: Props) {
+export default function ClockitFeed({ feed: initialFeed, username, remixesOf, start, days: initialDays = 7, openComments = false }: Props) {
   const router = useRouter();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
@@ -75,6 +76,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   const [paused, setPaused] = useState(false);
   const loadingMore = useRef(false);
   const [reopen, setReopen] = useState(0); // bumped to load the same feed again, opening on another video
+  const [askedComments, setAskedComments] = useState<string | null>(openComments ? start ?? null : null); // from a notification: open that video's comments once
   const opening = useRef(start ?? null); // the video to open on: used by the first load only, not when the tab changes
   useEffect(() => setPrefs(devicePrefs()), []);
   // The feed waits for the advert list (one small cached request), so slides never shift under the viewer when it arrives.
@@ -219,13 +221,14 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
             {feed === "creator" || feed === "remixes" ? (
               <p className="min-w-0 flex-1 truncate text-center font-ui text-[15px] font-bold">{title}<span className="ml-1.5 font-normal text-white/70">on {CLOCKIT_NAME}</span></p>
             ) : (
-              <nav className="flex min-w-0 flex-1 justify-center gap-4" role="tablist" aria-label={CLOCKIT_NAME}>
+              <nav className="flex min-w-0 flex-1 justify-center gap-3 sm:gap-4" role="tablist" aria-label={CLOCKIT_NAME}>
                 {TABS.map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={feed === t} onClick={() => setFeed(t)}
                     className={`relative py-1 font-ui text-[15px] font-bold ${feed === t ? "text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-[3px] after:rounded after:bg-white" : "text-white/60 hover:text-white/90"}`}>{FEED_LABEL[t]}</button>
                 ))}
               </nav>
             )}
+            <ClockitBell />
             {full.supported && <button type="button" onClick={full.toggle} aria-pressed={full.on} aria-label={full.on ? "Exit full screen" : "Full screen"} title={full.on ? "Exit full screen" : "Full screen"}
               className="hidden h-9 w-9 place-items-center rounded-full bg-white/15 backdrop-blur hover:bg-white/25 sm:grid" data-fullscreen-button><FullIcon on={full.on} /></button>}
             <button type="button" onClick={() => setPref({ sound: !prefs.sound })} aria-pressed={prefs.sound} aria-label={prefs.sound ? "Turn sound off" : "Turn sound on"}
@@ -278,7 +281,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
                     justFollowed={followedNow.has(items[i].owner.username)} onFollowed={(on) => markFollowed(items[i].owner.username, on)}
                     onTap={() => setPaused((p) => !p)} onEnded={ended} onHidden={() => drop(items[i].post.id)}
                     autoNext={prefs.autoNext} onAutoNext={(v) => setPref({ autoNext: v })} onSound={() => setPref({ sound: true })} full={full}
-                    clean={clean} onClean={() => setClean(true)} />
+                    clean={clean} onClean={() => setClean(true)} askedComments={askedComments === items[i].post.id} onAskedComments={() => setAskedComments(null)} />
                 );
               }} />
           )}
@@ -384,10 +387,11 @@ type SlideProps = {
   justFollowed: boolean; onFollowed: (on: boolean) => void;
   onTap: () => void; onEnded: () => void; onHidden: () => void; autoNext: boolean; onAutoNext: (v: boolean) => void; onSound: () => void;
   full: ModeState;
+  askedComments: boolean; onAskedComments: () => void; // opened from a notification: show its comments
   clean: boolean; onClean: () => void; // Hide all: the rail, the words and the menus' way in stay off screen
 };
 
-function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, justFollowed, onFollowed, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full, clean, onClean }: SlideProps) {
+function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, justFollowed, onFollowed, onTap, onEnded, onHidden, autoNext, onAutoNext, onSound, full, clean, onClean, askedComments, onAskedComments }: SlideProps) {
   const { owner } = item;
   // The post as edited here (title, description, who can see it), so an edit shows at once.
   const [post, setPost] = useState<MediaPostView>(item.post);
@@ -399,6 +403,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   const badge = followBadge({ mine: post.mine, following: item.following, justFollowed });
   const [sharing, setSharing] = useState(false);
   const [comments, setComments] = useState(false);
+  useEffect(() => { if (askedComments && active) { setComments(true); onAskedComments(); } }, [askedComments, active, onAskedComments]);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState("");

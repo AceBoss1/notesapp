@@ -6,6 +6,7 @@ import LinkedText from "@/components/LinkedText";
 import OwnLinkCard from "@/components/OwnLinkCard";
 import { auth } from "@/lib/firebase";
 import { mediaApi } from "@/lib/media-client";
+import { likeComment } from "@/lib/clockit-client";
 import { compact } from "@/lib/media-rules";
 import { MEDIA_COMMENT_MAX, threadOrder, type MediaComment, type MediaCommentThread } from "@/lib/media-comments";
 
@@ -63,6 +64,14 @@ export default function MediaComments({ postId, title, onClose, onCount }: { pos
       onCount?.(r.commentsCount);
     } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't remove it."); }
   };
+  // Like a comment, or take it back: shown at once, put right if the server says no.
+  const like = async (c: MediaComment) => {
+    const on = !c.liked;
+    const put = (v: Partial<MediaComment>) => setT((x) => (x ? { ...x, comments: x.comments.map((y) => (y.id === c.id ? { ...y, ...v } : y)) } : x));
+    put({ liked: on, likes: Math.max(0, (c.likes ?? 0) + (on ? 1 : -1)) }); setNote("");
+    try { const r = await likeComment(postId, c.id, on); put({ liked: r.liked, likes: r.likes }); }
+    catch (e) { put({ liked: c.liked, likes: c.likes }); setNote(e instanceof Error ? e.message : "Couldn't like it just now."); }
+  };
   const more = async () => {
     if (!t?.next) return;
     try { const r = await mediaApi<{ thread: MediaCommentThread }>(`${path}?cursor=${encodeURIComponent(t.next)}`); setT((x) => (x ? { ...x, comments: [...x.comments, ...r.thread.comments], next: r.thread.next } : x)); }
@@ -83,6 +92,12 @@ export default function MediaComments({ postId, title, onClose, onCount }: { pos
           {(t?.mine || c.uid === me) && <button type="button" onClick={() => void remove(c)} className="hover:text-crimson">Remove</button>}
         </p>
       </div>
+      {((t && !t.refusal) || !!c.likes) && (
+        <button type="button" onClick={() => void like(c)} disabled={!t || (!!t.refusal && !c.liked)} aria-pressed={!!c.liked} aria-label={`${c.liked ? "Take back your like of" : "Like"} ${c.name}'s comment${c.likes ? `, ${c.likes} like${c.likes === 1 ? "" : "s"}` : ""}`}
+          className={`flex min-w-[32px] shrink-0 flex-col items-center self-start pt-1 font-ui text-[11px] font-semibold ${c.liked ? "text-crimson" : "text-slate hover:text-ink"}`}>
+          <span aria-hidden className="text-base leading-none">{c.liked ? "♥" : "♡"}</span>{c.likes ? compact(c.likes) : ""}
+        </button>
+      )}
     </li>
   );
   const groups = t ? threadOrder(t.comments) : [];

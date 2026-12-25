@@ -5,7 +5,7 @@ import { checkReply } from "@/lib/content-checks-reply";
 import { friendlyMessage } from "@/lib/api-errors";
 import { MediaCommentError } from "@/lib/media-comments";
 import { actingFor, ActingError } from "@/lib/acting-as-server";
-import { addMediaComment, mediaCommentThread, removeMediaComment, type CommentViewer } from "@/lib/media-comments-server";
+import { addMediaComment, likeMediaComment, mediaCommentThread, removeMediaComment, type CommentViewer } from "@/lib/media-comments-server";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -42,6 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 // POST { action: "comment", text, parentId? } → { comment, commentsCount }: content-checked first; 10 a minute, 200 a day
+// POST { action: "like", commentId, on, notice? } → { liked, likes }: notice is the notification it was tapped on, if it was
 // POST { action: "remove", commentId } → { commentsCount }: the comment's author or the post's creator
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -57,6 +58,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const limited = (await rateLimit(req, "media-comment", viewer.uid, 10, 60)) ?? (await rateLimit(req, "media-comment-day", viewer.uid, 200, 86_400));
       if (limited) return limited;
       return NextResponse.json(await addMediaComment(db, viewer, params.id, { text: body.text, parentId: body.parentId }), { headers: NO_STORE });
+    }
+    if (body.action === "like") {
+      const limited = await rateLimit(req, "media-comment-like", viewer.uid, 60, 60);
+      if (limited) return limited;
+      return NextResponse.json(await likeMediaComment(db, viewer, params.id, body.commentId, body.on, body.notice, self.uid), { headers: NO_STORE });
     }
     if (body.action === "remove") return NextResponse.json(await removeMediaComment(db, viewer, params.id, body.commentId), { headers: NO_STORE });
     return NextResponse.json({ error: "Unknown action." }, { status: 400, headers: NO_STORE });
