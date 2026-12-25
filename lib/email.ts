@@ -1,5 +1,6 @@
 import { getAdminDb } from "./firebase-admin";
 import type { NotificationType } from "./notifications";
+import { pinFields, type NoticePin } from "./notice-groups";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
 import { dailyLimit, deliver, EMAIL_DAILY_DOC, EMAIL_MONTHLY_DOC, emailDay, emailMonth, heldExpired, HELD_KEEP_DAYS, monthlyLimit, pacer, sendViaResend, slotsLeft, takeMonthSlot, takeSlot, type CloudflareEmail, type Delivered, type Outgoing } from "./email-route";
@@ -32,8 +33,8 @@ export type EmailAction = { label: string; url: string };
 // Every email that matters to a signed-in member can also land in their bell: pass `bell`
 // to sendEmail and both are done together (the bell is written first, so it still appears
 // when email isn't configured or fails). Server-side writes bypass the client-create rules.
-// `actor` (who did it, for their picture) and `extra` (ClockIt-Na's fields, lib/clockit-notices.ts) are optional.
-export type BellNote = { uid?: string | null; type: NotificationType; linkHref?: string; message?: string; actor?: { username: string; name: string; avatar: string }; extra?: Record<string, unknown> };
+// `actor`: who did it, for their picture. `extra`: ClockIt-Na's fields (lib/clockit-notices.ts). `pin`: one the member must not miss (lib/notice-groups.ts "Needs you").
+export type BellNote = { uid?: string | null; type: NotificationType; linkHref?: string; message?: string; actor?: { username: string; name: string; avatar: string }; extra?: Record<string, unknown>; pin?: NoticePin };
 
 export async function notifyBell(note: BellNote & { message: string }): Promise<void> {
   if (!note.uid) return;
@@ -47,6 +48,7 @@ export async function notifyBell(note: BellNote & { message: string }): Promise<
       ...(note.linkHref ? { linkHref: note.linkHref } : {}),
       ...(note.actor ? { actorUsername: note.actor.username, actorDisplayName: note.actor.name, actorAvatar: note.actor.avatar } : {}),
       ...(note.extra ?? {}),
+      ...(note.pin ? pinFields(note.pin) : {}),
     });
   } catch (err) {
     console.error("[bell] notification failed", err);
