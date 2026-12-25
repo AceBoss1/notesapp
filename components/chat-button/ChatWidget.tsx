@@ -43,7 +43,7 @@ export default function ChatWidget({ username, base = "", place = "site", profil
       )}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close chat" : `Chat with ${b.name}`} aria-expanded={open}
         className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl ring-4 ring-white/70 transition hover:scale-105" style={{ background: b.colourHex }}>
-        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h7M8.5 14h4" /></svg>
+        <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><text x="13" y="14.9" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="currentColor" stroke="none" fontFamily="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" letterSpacing="-0.2">na</text></svg>
       </button>
     </div>
   );

@@ -64,7 +64,7 @@
 
     var btn = el("button", "width:58px;height:58px;border-radius:50%;border:4px solid rgba(255,255,255,.75);background:" + c + ";color:#fff;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0;");
     btn.setAttribute("aria-label", "Chat with " + b.name);
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><text x="13" y="14.9" text-anchor="middle" font-size="8.2" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,-apple-system,\'Segoe UI\',Roboto,Arial,sans-serif" letter-spacing="-0.2">na</text></svg>';
 
     function toggle(open) { panel.style.display = open ? "block" : "none"; if (open) setTimeout(function () { input.focus(); }, 50); }
     btn.addEventListener("click", function () { toggle(panel.style.display === "none"); });

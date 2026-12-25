@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.311.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "The NotesChat button is still a chat bubble, now with na inside it, on your #NotesApp site and on other websites with the one-line code." },
+    ],
+  },
+  {
     version: "v0.310.1",
     bump: "patch",
     date: "2026-12-25",
