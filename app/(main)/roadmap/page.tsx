@@ -32,6 +32,13 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     link: { href: "/profile/site", label: "Set up your button →" },
   },
   {
+    title: "Your month and your year on #NotesApp",
+    tag: "Live · Creators",
+    body: "Live now: a recap of your month, and of your year, with your views on journals, your profile, ClickIt-Na and NotesCube, new followers, reactions, what you published and the accounts you followed, plus your top three. Only you see it until you share it.",
+    detail: "Share it as a picture, or make a 15 or 30 second video in your browser from your own pictures with a #NotesApp sound you choose, then download it or share it to WhatsApp, Instagram, TikTok or ClickIt-Na. A bell tells you on the 1st of each month when last month's recap is ready, and on 1 January for the year.",
+    link: { href: "/profile/recap", label: "See your recap →" },
+  },
+  {
     title: "Digital contact cards",
     tag: "Live · Networking",
     body: "Live now: a complimentary card in #NotesApp's look with your photo, role and organisation, the links you added, a QR code and Book a call when your link is on. Share it in any chat; scanning it opens your digital card at naapp.tech/cc/your-name, with Save contact for phones and Exchange contacts, which adds you both to People I've met.",

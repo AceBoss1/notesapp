@@ -21,6 +21,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.306.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Your recap: your month and your year on #NotesApp, with views on your journals, profile, ClickIt-Na and NotesCube, new followers, reactions, what you published, the accounts you followed and your top three. Open it from My recap in the menu under your picture. Only you see it until you share it." },
+      { kind: "added", text: "Share your recap as a picture, or make a 15 or 30 second recap video from your own pictures with a #NotesApp sound you choose, then download it or share it to any app." },
+      { kind: "added", text: "A bell on the 1st of each month when last month's recap is ready, and on 1 January for your year." },
+    ],
+  },
+  {
     version: "v0.305.0",
     bump: "minor",
     date: "2026-12-25",
