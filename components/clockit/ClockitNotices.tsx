@@ -208,7 +208,7 @@ function Row({ x, isNew, now, liked, onLike, replying, onReply }: { x: Notice; i
   const line = <p className="break-words text-[14px] leading-snug text-white/75">{words} <time dateTime={x.at} className="whitespace-nowrap text-xs text-white/50">{noticeWhen(x.at, now)}</time></p>;
   return (
     <li className={`relative flex gap-3 px-4 py-3 ${isNew ? "bg-[#7A0328]/20" : ""}`} data-notice={x.kind}>
-      {isNew && <span className="absolute left-1.5 top-9 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#ff5c7a]"><span className="sr-only">New</span></span>}
+      {isNew && <span className="absolute left-1.5 top-9 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#e5122f]"><span className="sr-only">New</span></span>}
       {quiet ? <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#2a2225] text-xl">{icon}</span> : (
         <Link href={clockitProfileHref(x.who[0].username)} aria-label={`${x.who[0].name}'s profile`} className="relative h-12 w-12 shrink-0 self-start">
           {x.who.length > 1 ? <>
@@ -281,7 +281,7 @@ function Followers({ fresh }: { fresh: Set<string> }) {
       <ul className="pt-2">
         {people.map((p) => (
           <li key={p.username} className={`relative flex items-center gap-3 px-4 py-3 ${fresh.has(p.username) ? "bg-[#7A0328]/20" : ""}`}>
-            {fresh.has(p.username) && <span className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#ff5c7a]"><span className="sr-only">New</span></span>}
+            {fresh.has(p.username) && <span className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#e5122f]"><span className="sr-only">New</span></span>}
             <Link href={clockitProfileHref(p.username)} className="flex min-w-0 flex-1 items-center gap-3 hover:opacity-85">
               <Avatar src={p.avatar} alt="" size={48} square={p.isOrg} className="!border-0" />
               <span className="min-w-0 text-[14px] leading-snug text-white/75">
