@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.320.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "The footer now links to ClockIt-Na, Notes Tasks, Set up a meeting and NotesPhone." },
+      { kind: "changed", text: "The footer's links sit in seven groups by what you came to do: Create & earn; Live, events & bookings; Work & business; Chat & community; Nana & you; Devices & play; and Company. Every link that was there is still there, and names match the brand page (Media Live Studio PRO, Discover events, Events, meetings & sessions, Notes Life)." },
+    ],
+  },
+  {
     version: "v0.315.0",
     bump: "minor",
     date: "2026-12-25",

@@ -57,44 +57,50 @@ const APP_NAV = [
 // Legal dropdown at the bottom.
 type FooterLink = { href: string; label: string };
 const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
-  { title: "Products", items: [
-    { href: "/journals", label: "Journals" }, { href: "/shop", label: "Notes Market" }, { href: "/academy", label: "Notes Academy" },
-    { href: "/booking", label: "Booking" }, { href: "/lives", label: "Notes Live" }, { href: "/studio", label: "Live Media Studio Pro" },
-    { href: "/events", label: "Events" }, { href: "/lives/paid", label: "Paid lives" },
-    { href: "/ppm", label: "Pay-per-minute sessions" }, { href: "/gifts", label: "Gifts" }, { href: "/boost", label: "Boost" },
-    { href: "/coauthoring", label: "Co-authoring" }, { href: "/badges", label: "Verification badges" }, { href: "/write", label: "Write a journal" },
-    { href: "/exam-prep", label: "Naija Exam Prep" }, { href: "/exam-prep#exams", label: "Nana Tutor (in Exam Prep)" }, { href: "/sounds", label: "NotesApp Sounds" },
+  // Seven groups by what people come to do (owner, 25 Dec 2026: "lots of things are not there and some need to be reshuffled"):
+  // ClockIt-Na, Notes Tasks, Set up a meeting and NotesPhone added; names as on the Brand page.
+  { title: "Create & earn", items: [
+    { href: "/write", label: "Write a journal" }, { href: "/journals", label: "Journals" }, { href: "/shop", label: "Notes Market" },
+    { href: "/academy", label: "Notes Academy" }, { href: "/exam-prep", label: "Naija Exam Prep" }, { href: "/exam-prep#exams", label: "Nana Tutor (in Exam Prep)" },
+    { href: "/drama", label: "NotesDrama" }, { href: "/clockit", label: "ClockIt-Na" },
+    { href: "/cube", label: "NotesCube" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
+    { href: "/sounds", label: "NotesApp Sounds" }, { href: "/coauthoring", label: "Co-authoring" }, { href: "/gifts", label: "Gifts" },
+    { href: "/boost", label: "Boost" }, { href: "/badges", label: "Verification badges" },
   ] },
-  { title: "Business", items: [
-    { href: "/organisations", label: "Organisations" }, { href: "/store-selling", label: "Store selling" }, { href: "/hotels", label: "Hotel kit" },
-    { href: "/logistics", label: "Logistics" }, { href: "/logistics/network", label: "Logistics network" }, { href: "/advertise", label: "Advertise" },
-    { href: "/affiliates", label: "Affiliates" }, { href: "/partners", label: "Partner Network" }, { href: "/partners/directory", label: "Find a partner" },
-    { href: "/help/discount-codes", label: "Discount codes & coupons" }, { href: "/domains", label: "Buy Domains" }, { href: "/teams", label: "TeamHub" },
-    { href: "/books", label: "Business books" },
+  { title: "Live, events & bookings", items: [
+    { href: "/lives", label: "Notes Live" }, { href: "/lives/paid", label: "Paid lives" }, { href: "/studio", label: "Media Live Studio PRO" },
+    { href: "/events", label: "Discover events" }, { href: "/booking", label: "Events, meetings & sessions" }, { href: "/meetings/new", label: "Set up a meeting" },
+    { href: "/ppm", label: "Pay-per-minute sessions" }, { href: "/tickets", label: "My tickets" }, { href: "/my-calendar", label: "NotesCalendar" },
   ] },
-  { title: "Community", items: [
-    { href: "/noteschat", label: "NotesChat" }, { href: "/noteschat#button", label: "Chat button for websites" }, { href: "/community", label: "Community" }, { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" },
-    { href: "/community/circles", label: "Circles" }, { href: "/community/audio-rooms", label: "Audio rooms" }, { href: "/community/events", label: "Community events" },
-    { href: "/community#giving", label: "Community giving" }, { href: "/calls#one-to-one", label: "Encrypted 1-on-1 calls" }, { href: "/calls#group", label: "Encrypted group calls" },
+  { title: "Work & business", items: [
+    { href: "/tasks", label: "Notes Tasks" }, { href: "/explore?tab=jobs", label: "NotesJob" }, { href: "/organisations", label: "Organisations" },
+    { href: "/store-selling", label: "Store selling" }, { href: "/books", label: "Business books" }, { href: "/teams", label: "TeamHub" },
+    { href: "/hotels", label: "Hotel kit" }, { href: "/logistics", label: "Logistics" }, { href: "/logistics/network", label: "Logistics network" },
+    { href: "/advertise", label: "Advertise" }, { href: "/affiliates", label: "Affiliates" }, { href: "/partners", label: "Partner Network" },
+    { href: "/partners/directory", label: "Find a partner" }, { href: "/help/discount-codes", label: "Discount codes & coupons" }, { href: "/domains", label: "Buy Domains" },
+  ] },
+  { title: "Chat & community", items: [
+    { href: "/noteschat", label: "NotesChat" }, { href: "/noteschat#button", label: "Chat button for websites" }, { href: "/community", label: "Community" },
+    { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" }, { href: "/community/circles", label: "Circles" },
+    { href: "/community/audio-rooms", label: "Audio rooms" }, { href: "/community/events", label: "Community events" }, { href: "/community#giving", label: "Community giving" },
+    { href: "/calls#one-to-one", label: "Encrypted 1-on-1 calls" }, { href: "/calls#group", label: "Encrypted group calls" },
     { href: "/explore", label: "Explore" }, { href: "/trending", label: "Trending" },
   ] },
-  { title: "For you", items: [
-    { href: "/nana", label: "Nana AI" }, { href: "/nana-studio", label: "Nana AI portrait studio" }, { href: "/drama", label: "NotesDrama" }, { href: "/nana-jobs", label: "Nana Jobs" },
-    { href: "/my-cycle", label: "NotesCycle" }, { href: "/my-calendar", label: "NotesCalendar" }, { href: "/tickets", label: "My tickets" },
-    { href: "/giving", label: "My giving" }, { href: "/profile/coupons", label: "My coupons" }, { href: "/track", label: "Track a Parcel" },
-    { href: "/certificates", label: "Check a certificate" }, { href: "/saved", label: "Saved" },
-    { href: "/interests", label: "Choose your interests" }, { href: "/kids", label: "Kids corner" }, { href: "/install", label: "Install the app" },
+  { title: "Nana & you", items: [
+    { href: "/nana", label: "Nana AI" }, { href: "/nana-studio", label: "Nana AI portrait studio" }, { href: "/nana-jobs", label: "Nana Jobs" },
+    { href: "/my-cycle", label: "NotesCycle" }, { href: "/giving", label: "My giving" }, { href: "/profile/coupons", label: "My coupons" },
+    { href: "/saved", label: "Saved" }, { href: "/interests", label: "Choose your interests" }, { href: "/track", label: "Track a Parcel" },
+    { href: "/certificates", label: "Check a certificate" }, { href: "/kids", label: "Kids corner" }, { href: "/install", label: "Install the app" },
     { href: "/help", label: "Help centre" },
   ] },
   { title: "Devices & play", items: [
-    { href: "/devices", label: "Notes Smart Devices" }, { href: "/anya", label: "Anya smart glasses" },
-    { href: "/life", label: "Want to pass time; try Notes Life" }, { href: "/arcade", label: "Notes Arcade" },
-    { href: "/cube", label: "NotesCube" }, // #NotesApp's own video platform (owner, 2 Dec 2026)
+    { href: "/devices", label: "Notes Smart Devices" }, { href: "/devices#notesphone", label: "NotesPhone" }, { href: "/anya", label: "Anya smart glasses" },
+    { href: "/life", label: "Notes Life" }, { href: "/arcade", label: "Notes Arcade" },
     { href: "/merchstore", label: "Merch Store" }, { href: "/challenge", label: "#1MillionNairaNotes" },
   ] },
   { title: "Company", items: [
     { href: "/about", label: "About Us" }, { href: "/brand", label: "Brand" }, { href: "/careers", label: "Careers" },
-    { href: "/explore?tab=jobs", label: "NotesJob" }, { href: "/ventures", label: "Ventures: Rewrite the Playbook" },
+    { href: "/ventures", label: "Ventures: Rewrite the Playbook" },
     { href: "/pricing", label: "Pricing" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" },
     { href: "/changelog", label: "Changelog" }, { href: "/docs", label: "API Docs" }, { href: "/contact", label: "Contact" },
   ] },
@@ -160,8 +166,8 @@ const site = await getSiteSettingsCached();
               </div>
             </div>
 
-            {/* The link groups, each a dropdown closed until tapped: one list on a phone, six columns on a wide screen. */}
-            <div className="mt-10 lg:mt-12 lg:grid lg:grid-cols-6 lg:items-start lg:gap-8">
+            {/* The link groups, each a dropdown closed until tapped: one list on a phone, four columns then three on a laptop, seven in a row on a wide screen. */}
+            <div className="mt-10 lg:mt-12 lg:grid lg:grid-cols-4 lg:items-start lg:gap-x-8 lg:gap-y-10 xl:grid-cols-7 xl:gap-6">
               {FOOTER_GROUPS.map((g) => (
                 <details key={g.title} className="group border-b border-paper/10 lg:border-0">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-5 font-mono text-sm font-semibold uppercase tracking-[0.22em] text-paper/90 marker:hidden lg:justify-start lg:py-0 lg:text-xs lg:tracking-[0.2em] lg:text-paper/70 lg:hover:text-paper [&::-webkit-details-marker]:hidden">
