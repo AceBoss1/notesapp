@@ -10,7 +10,7 @@ import { COMPANY_INFO } from "./site";
 import { DEFAULT_AVATAR } from "./admin";
 import { resolveAuthorUsername } from "./journals-directory";
 import { topicsOf } from "./topics";
-import { digestSubject, fillSlots, pickItems, pickStories, renderDigestHtml, renderDigestText, type DigestEmail, type DigestSponsored, type PoolItem, type PoolStory, type SlotCandidate } from "./digest";
+import { challengeFor, digestSubject, fillSlots, pickItems, pickStories, renderDigestHtml, renderDigestText, type DigestEmail, type DigestSponsored, type PoolItem, type PoolStory, type SlotCandidate } from "./digest";
 import { loadActiveAds, lagosDay } from "./ads-server";
 import { adConfig } from "./ad-config-server";
 import { spotOn } from "./ad-config";
@@ -21,12 +21,13 @@ import { ACADEMY_LIVE, courseHref, priceLabel } from "./courses";
 import { setting } from "@/lib/config";
 import { clockitFeed } from "./clockit-server";
 import { CLOCKIT_NAME, clockitHref } from "./clockit";
-import { MEDIA_LIVE } from "./media-rules";
+import { MEDIA_LIVE, streamPoster } from "./media-rules";
 import { mediaDeps } from "./media-api";
 import { CUBE_FEED_WINDOW, cubeWatchHref, listable } from "./cube/rules";
 import { lagosDay as cubeDay, orIndexless, ownersOf, snapVideo, type CubeVideoStored } from "./cube/core-server";
 import { chartPlays } from "./drama-home";
 import { hearsOnlyFromFollowed } from "./young";
+import { challengeSettings } from "./challenge-server";
 
 // Server-only. The #NotesApp Monthly Digest (template in lib/digest.ts). Weekly until the owner, 18 Dec 2026: "Newsletters becomes
 // monthly and Cloudflare will be used for it", with "more items from ClockIt-Na, cube, drama".
@@ -259,7 +260,7 @@ export async function countSends(db: Firestore, sends: Map<string, number>, now 
 // sponsors: this month's boosts and adverts (digestSponsors); the slots chosen are in the result's `sponsored`, and the boosts'
 // `left` counts go down by one for each, so a batch never carries a boost past its daily cap.
 // extras: the month's ClockIt-Na, NotesCube and NotesDrama pools (digestExtras).
-export type Extras = { clockit: PoolItem[]; cube: PoolItem[]; drama: PoolItem[] };
+export type Extras = { clockit: PoolItem[]; cube: PoolItem[]; drama: PoolItem[]; highlights?: PoolItem[] };
 export async function buildDigest(db: Firestore, uid: string, pool: PoolStory[], market: PoolItem[] = [], courses: PoolItem[] = [], sponsors?: Sponsors, extras?: Extras): Promise<DigestEmail | null> {
   const u = (await db.doc(`users/${uid}`).get()).data();
   // Teen mode: no growth emails to the student (docs/YOUNG_MEMBERS.md).
@@ -278,6 +279,8 @@ export async function buildDigest(db: Firestore, uid: string, pool: PoolStory[],
     reader: { name: String(u.displayName || u.username), username: String(u.username), avatar: abs(u.avatar, `${SITE_URL}${DEFAULT_AVATAR}`)! },
     stories, market: pickItems(market, { uid, interests }), courses: pickItems(courses, { uid, interests }),
     clockit: pickItems(extras?.clockit ?? [], { uid, interests }), cube: pickItems(extras?.cube ?? [], { uid, interests }), drama: pickItems(extras?.drama ?? [], { uid, interests }),
+    highlights: pickItems(extras?.highlights ?? [], { uid, interests }),
+    ...(await challengeSettings(db).then((s) => challengeFor(s, SITE_URL)).catch(() => undefined).then((c) => (c ? { challenge: c } : {}))),
     sponsored, site: SITE_URL, appUrl: `${APP_URL}/install`, unsubscribeUrl: unsubscribeUrl(uid), interestsUrl: `${SITE_URL}${INTERESTS_PATH}`, settingsUrl: `${SITE_URL}${EMAIL_SETTINGS_PATH}`,
     company: `${COMPANY_INFO.legalName} · RC ${COMPANY_INFO.rcNumber}`,
   };
@@ -312,6 +315,7 @@ export async function monthClockits(db: Firestore, now = new Date()): Promise<Po
   for (let page = 0; page < 2 && out.length < POOL_EXTRAS; page++) {
     const p: Awaited<ReturnType<typeof clockitFeed>> = await clockitFeed(db, null, { feed: "trending", days: 30, cursor }, mediaDeps(), now);
     for (const it of p.items) {
+      if (it.post.fullLive) continue; // live highlights have their own section
       const caption = it.post.caption.replace(/\s+/g, " ").trim();
       out.push({
         id: it.post.id, title: caption ? (caption.length > 80 ? `${caption.slice(0, 79)}…` : caption) : `A video by @${it.owner.username}`,
@@ -338,16 +342,23 @@ export async function monthCube(db: Firestore, now = new Date()): Promise<PoolIt
     return by || Number(v.views) || 0;
   };
   const fresh = win.filter((v) => listable(v, null) && inMonth(v.publishedAt, now)).sort((a, b) => watched(b) - watched(a)).slice(0, POOL_EXTRAS * 2);
-  const owners = await ownersOf(db, fresh.map((v) => v.channelUid));
-  return fresh.flatMap((v) => {
+  // Fewer than enough this month: the all-time most watched fill the rest (marked fill, so they come after this month's).
+  const seen = new Set(fresh.map((v) => v.id));
+  const old = fresh.length >= POOL_EXTRAS ? [] : (await base().limit(500).get()).docs.map((d) => snapVideo(d)!)
+    .filter((v) => !seen.has(v.id) && listable(v, null)).sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0)).slice(0, POOL_EXTRAS);
+  const fill = new Set(old.map((v) => v.id));
+  const all = [...fresh, ...old];
+  const owners = await ownersOf(db, all.map((v) => v.channelUid));
+  return all.flatMap((v) => {
     const o = owners.get(v.channelUid);
     if (!o || o.hidden || o.young) return [];
     return [{
       id: v.id, title: v.title || "Untitled", href: `${SITE_URL}${cubeWatchHref(v.id)}`, image: abs(v.thumbnail, null),
       price: `${v.kind === "audio" ? "Audio" : "Video"} · ${mins(v.durationSec ?? 0)}`, by: o.channel.name || `@${o.channel.username}`,
-      why: watched(v) ? `${n(watched(v))} views this month` : "New this month", tags: [...(v.tags ?? []), v.category].filter(Boolean).map(String), heat: watched(v), ownerUid: v.channelUid,
+      why: fill.has(v.id) ? `All-time favourite · ${n(Number(v.views) || 0)} views` : watched(v) ? `${n(watched(v))} views this month` : "New this month",
+      tags: [...(v.tags ?? []), v.category].filter(Boolean).map(String), heat: fill.has(v.id) ? Number(v.views) || 0 : watched(v), ownerUid: v.channelUid, ...(fill.has(v.id) ? { fill: true } : {}),
     }];
-  }).slice(0, POOL_EXTRAS);
+  }).slice(0, POOL_EXTRAS + 4);
 }
 
 // NotesDrama: published dramas (Season 1s; later seasons sit under them), the month's most played first (dramaStats' daily plays), then
@@ -363,29 +374,61 @@ export async function monthDramas(db: Firestore, now = new Date()): Promise<Pool
     db.getAll(...Array.from(new Set(series.map(({ s }) => String(s.ownerUid)))).map((u) => db.doc(`users/${u}`))),
   ]);
   const okOwner = new Set(users.filter((u) => u.exists && u.data()?.suspended !== true && !hearsOnlyFromFollowed(u.data() ?? {})).map((u) => u.id));
-  const plays = new Map(series.map(({ id }, i) => [id, chartPlays(stats[i].data(), now).monthly]));
-  return series
-    .filter(({ id, s }) => okOwner.has(String(s.ownerUid)) && ((plays.get(id) ?? 0) > 0 || inMonth(s.publishedAt, now)))
+  const charts = new Map(series.map(({ id }, i) => [id, chartPlays(stats[i].data(), now)]));
+  const plays = new Map(Array.from(charts, ([id, c]) => [id, c.monthly]));
+  const ok = series.filter(({ s }) => okOwner.has(String(s.ownerUid)));
+  const fresh = ok.filter(({ id, s }) => (plays.get(id) ?? 0) > 0 || inMonth(s.publishedAt, now))
     .sort((a, b) => (plays.get(b.id) ?? 0) - (plays.get(a.id) ?? 0) || String(b.s.publishedAt ?? "").localeCompare(String(a.s.publishedAt ?? "")))
-    .slice(0, POOL_EXTRAS)
-    .map(({ id, s }) => {
-      const p = plays.get(id) ?? 0;
+    .slice(0, POOL_EXTRAS);
+  // Fewer than enough this month: the most played of all time fill the rest.
+  const taken = new Set(fresh.map((x) => x.id));
+  const old = fresh.length >= POOL_EXTRAS ? [] : ok.filter((x) => !taken.has(x.id)).sort((a, b) => (charts.get(b.id)?.all ?? 0) - (charts.get(a.id)?.all ?? 0)).slice(0, POOL_EXTRAS);
+  return [...fresh.map((x) => ({ ...x, fill: false })), ...old.map((x) => ({ ...x, fill: true }))]
+    .map(({ id, s, fill }) => {
+      const p = fill ? charts.get(id)?.all ?? 0 : plays.get(id) ?? 0;
       const genre = String(s.genre ?? "");
       return {
         id, title: String(s.title ?? "Untitled"), href: `${SITE_URL}/drama/${encodeURIComponent(id)}`, image: abs(s.cover, null),
         price: genre ? `${genre.charAt(0).toUpperCase()}${genre.slice(1)} drama` : "Drama", by: String(s.ownerName ?? ""),
-        why: p ? `${n(p)} plays this month` : "New this month", tags: [genre, ...(Array.isArray(s.tags) ? s.tags.map(String) : [])].filter(Boolean), heat: p, ownerUid: String(s.ownerUid),
+        why: fill ? (p ? `All-time favourite · ${n(p)} plays` : "All-time favourite") : p ? `${n(p)} plays this month` : "New this month",
+        tags: [genre, ...(Array.isArray(s.tags) ? s.tags.map(String) : [])].filter(Boolean), heat: p, ownerUid: String(s.ownerUid), ...(fill ? { fill: true } : {}),
       };
     });
 }
 
-// The three, worked out once per month's run and kept on digestRuns/{month} (extras), so each batch of the run reads them in one go.
+// From Notes Live: highlights. A live's highlight is a ClockIt with fullLive (lib/live-highlights-server.ts): public, ready, never a
+// suspended creator's or a teen's. The month's most watched first, then all-time favourites to fill.
+export async function monthHighlights(db: Firestore, now = new Date()): Promise<PoolItem[]> {
+  if (!MEDIA_LIVE) return [];
+  const snap = await db.collection("mediaPosts").where("fullLive.cubeVideoId", ">", "").limit(400).get();
+  const rows = snap.docs.map((d) => ({ id: d.id, p: d.data() })).filter(({ p }) => p.kind === "video" && p.status === "ready" && p.audience === "everyone" && p.video?.streamUid);
+  if (!rows.length) return [];
+  const users = await db.getAll(...Array.from(new Set(rows.map(({ p }) => String(p.ownerUid)))).map((u) => db.doc(`users/${u}`)));
+  const who = new Map(users.filter((u) => u.exists && u.data()?.suspended !== true && !hearsOnlyFromFollowed(u.data() ?? {})).map((u) => [u.id, u.data()!]));
+  const okRows = rows.filter(({ p }) => who.has(String(p.ownerUid)));
+  const views = (p: FirebaseFirestore.DocumentData) => Number(p.viewCount) || 0;
+  const fresh = okRows.filter(({ p }) => inMonth(p.createdAt, now)).sort((a, b) => views(b.p) - views(a.p)).slice(0, POOL_EXTRAS);
+  const taken = new Set(fresh.map((x) => x.id));
+  const old = fresh.length >= POOL_EXTRAS ? [] : okRows.filter((x) => !taken.has(x.id)).sort((a, b) => views(b.p) - views(a.p)).slice(0, POOL_EXTRAS);
+  return [...fresh.map((x) => ({ ...x, fill: false })), ...old.map((x) => ({ ...x, fill: true }))].map(({ id, p, fill }) => {
+    const u = who.get(String(p.ownerUid))!;
+    const caption = String(p.title || p.caption || "").replace(/\s+/g, " ").trim();
+    return {
+      id, title: caption ? (caption.length > 80 ? `${caption.slice(0, 79)}…` : caption) : "A live highlight", badge: "LIVE HIGHLIGHT",
+      href: `${SITE_URL}${clockitHref({ username: String(p.ownerUsername), start: id })}`, image: streamPoster(String(p.video.streamUid)),
+      price: `${mins(Number(p.video.durationSec) || 0)} highlight`, by: String(u.displayName || `@${p.ownerUsername}`),
+      why: fill ? `All-time favourite · ${n(views(p))} watched` : `${n(views(p))} watched this month`, tags: [], heat: views(p), ownerUid: String(p.ownerUid), ...(fill ? { fill: true } : {}),
+    };
+  });
+}
+
+// The pools, worked out once per month's run and kept on digestRuns/{month} (extras), so each batch of the run reads them in one go.
 export async function digestExtras(db: Firestore, now = new Date(), runRef?: FirebaseFirestore.DocumentReference): Promise<Extras> {
   const kept = runRef ? (await runRef.get()).data()?.extras : undefined;
-  if (kept && Array.isArray(kept.clockit) && Array.isArray(kept.cube) && Array.isArray(kept.drama)) return { clockit: kept.clockit, cube: kept.cube, drama: kept.drama };
-  const [clockit, cube, drama] = await Promise.all([monthClockits(db, now).catch(() => []), monthCube(db, now).catch(() => []), monthDramas(db, now).catch(() => [])]);
-  if (runRef) await runRef.set({ extras: { clockit, cube, drama, at: now.toISOString() } }, { merge: true }).catch(() => {});
-  return { clockit, cube, drama };
+  if (kept && Array.isArray(kept.clockit) && Array.isArray(kept.cube) && Array.isArray(kept.drama) && Array.isArray(kept.highlights)) return { clockit: kept.clockit, cube: kept.cube, drama: kept.drama, highlights: kept.highlights };
+  const [clockit, cube, drama, highlights] = await Promise.all([monthClockits(db, now).catch(() => []), monthCube(db, now).catch(() => []), monthDramas(db, now).catch(() => []), monthHighlights(db, now).catch(() => [])]);
+  if (runRef) await runRef.set({ extras: { clockit, cube, drama, highlights, at: now.toISOString() } }, { merge: true }).catch(() => {});
+  return { clockit, cube, drama, highlights };
 }
 
 // ---- the monthly send (called by the reminders cron) ----

@@ -1442,7 +1442,9 @@ Once a month, in the first week (from 5 PM, Lagos time, on the 1st), #NotesApp c
 
 Each story shows the writer's picture and name (and the organisation they wrote for), the title, the opening of the story, how long it takes to read, its views, and its likes and comments. Tap the title or **Read more** to open it; **Read more in your feed** opens your journal feed.
 
-When there's something to show, the digest also has four each from [ClockIt-Na](/clockit), [NotesCube](/cube) and [NotesDrama](/drama), the month's most watched short videos, videos and dramas, and four items from [Notes Market](/shop) and four courses from [Notes Academy](/academy), the week's most viewed; your interests come first in each. Up to three sponsored slots, clearly labelled, carry a boosted journal, an advert and a boosted store item.
+At the top, the [#1MillionNairaNotesAppChallenge](/challenge): before it starts on 1 January 2027 the digest announces it, and after that it shows while the challenge is open, with the prizes, how to win and a link to the rules.
+
+The digest also has four each from [NotesCube](/cube), **From Notes Live: highlights** (short highlights of recorded lives, each marked **LIVE HIGHLIGHT**) and [NotesDrama](/drama): the month's most watched, and when fewer than four are new that month, all-time favourites (marked so) fill the rest. Then the month's most watched on [ClockIt-Na](/clockit), and four items from [Notes Market](/shop) and four courses from [Notes Academy](/academy), the week's most viewed; your interests come first in each. Up to three sponsored slots, clearly labelled, carry a boosted journal, an advert and a boosted store item.
 
 **Turning it off:** every digest has an **Unsubscribe from the monthly digest** link at the bottom (your email app's own Unsubscribe button works too), or switch it off under **Emails** in [Account settings](/profile/account#email). Switch it back on there any time. Emails about your bookings, orders, payments and account always come, whatever you choose.
 

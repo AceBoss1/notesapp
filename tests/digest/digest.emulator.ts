@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 process.env.EMAIL_LINK_SECRET = "test-secret";
-import { buildDigest, countSends, digestExtras, digestMonth, digestSponsors, digestToken, digestWanted, monthCube, monthDramas, monthPool, setDigestWanted, validDigestToken, monthCourses } from "../../lib/digest-server";
+import { buildDigest, countSends, digestExtras, digestMonth, digestSponsors, digestToken, digestWanted, monthCube, monthDramas, monthHighlights, monthPool, setDigestWanted, validDigestToken, monthCourses } from "../../lib/digest-server";
 import { pickStories, renderDigestHtml, renderDigestText, type PoolStory } from "../../lib/digest";
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -110,7 +110,8 @@ const db = getFirestore();
   await cv("v6", { views: 900, channelUid: "u_bad" }); // suspended owner
   await cv("v7", { views: 900, channelUid: "u_kid", young: true }); // a young owner's
   const cube = await monthCube(db, now);
-  assert.deepEqual(cube.map((c) => [c.id, c.why]), [["v2", "80 views this month"], ["v1", "30 views this month"]], "the month's daily views count, not older ones");
+  assert.deepEqual(cube.map((c) => [c.id, c.why]), [["v2", "80 views this month"], ["v1", "30 views this month"], ["v3", "All-time favourite · 900 views"]], "the month's daily views count, not older ones; then all-time favourites fill (never 18+, unlisted, suspended or young)");
+  assert.equal(cube[2].fill, true);
   assert.match(cube[0].href, /\/cube\/watch\/v2$/); assert.equal(cube[0].price, "Video · 5 min"); assert.equal(cube[0].by, "Cube Maker");
 
   // NotesDrama: Season 1s of published dramas, the month's plays first, then new ones; suspended or teen creators left out
@@ -125,19 +126,33 @@ const db = getFirestore();
   await db.doc("dramaStats/dPlayed").set({ plays: 500, days: { "2026-10-17": { plays: 42 } } });
   await db.doc("dramaStats/dOldQuiet").set({ plays: 900, days: { "2026-07-01": { plays: 900 } } });
   const dramas = await monthDramas(db, now);
-  assert.deepEqual(dramas.map((x) => [x.id, x.why]), [["dPlayed", "42 plays this month"], ["dNew", "New this month"]]);
+  assert.deepEqual(dramas.map((x) => [x.id, x.why]), [["dPlayed", "42 plays this month"], ["dNew", "New this month"], ["dOldQuiet", "All-time favourite · 900 plays"]], "then the most played of all time fill");
   assert.equal(dramas[0].price, "Romance drama"); assert.match(dramas[0].href, /\/drama\/dPlayed$/); assert.deepEqual(dramas[0].tags, ["romance", "love"]);
 
   // Worked out once per month's run and kept on its digestRuns doc
   const runRef = db.doc("digestRuns/2026-10");
   const ex = await digestExtras(db, now, runRef);
-  assert.deepEqual(ex.cube.map((c) => c.id), ["v2", "v1"]);
+  assert.deepEqual(ex.cube.map((c) => c.id), ["v2", "v1", "v3"]);
   await db.doc("cubeVideos/v8").set({ channelUid: "u_cube", title: "later", visibility: "public", status: "ready", views: 5000, publishedAt: "2026-10-17T09:00:00Z", tags: [], category: "education" });
-  assert.deepEqual((await digestExtras(db, now, runRef)).cube.map((c) => c.id), ["v2", "v1"], "the kept pools, not a new read");
+  assert.deepEqual((await digestExtras(db, now, runRef)).cube.map((c) => c.id), ["v2", "v1", "v3"], "the kept pools, not a new read");
   const dx = await buildDigest(db, "u_ada", week, [], [], undefined, ex);
-  assert.deepEqual(dx!.cube!.map((c) => c.title), ["v2", "v1"]);
+  assert.deepEqual(dx!.cube!.map((c) => c.title), ["v2", "v1", "v3"], "this month's first, the all-time favourite after");
   const hx = renderDigestHtml(dx!);
   assert.ok(hx.includes("FROM NOTESCUBE") && hx.includes("FROM NOTESDRAMA") && hx.includes("dPlayed"));
+  assert.ok(hx.includes("data-digest-challenge") && hx.includes("Starts 1 January 2027"), "before 1 Jan 2027 the challenge is announced at the top");
+
+  // From Notes Live: highlights (a ClockIt with fullLive): public and ready, the month's most watched, then all-time; never a suspended creator's
+  const hl = (id: string, o: Record<string, unknown>) => db.doc(`mediaPosts/${id}`).set({ ownerUid: "u_cube", ownerUsername: "cuber", kind: "video", caption: id, status: "ready", audience: "everyone",
+    video: { streamUid: "c".repeat(32), durationSec: 72 }, fullLive: { cubeVideoId: "v1", roomId: "r1" }, viewCount: 10, createdAt: "2026-10-10T09:00:00Z", ...o });
+  await hl("hTop", { viewCount: 2400 }); await hl("hMid", { viewCount: 890 }); await hl("hOld", { viewCount: 5000, createdAt: "2026-05-01T09:00:00Z" });
+  await hl("hPriv", { audience: "followers" }); await hl("hBad", { ownerUid: "u_bad" }); await hl("hWait", { status: "processing" });
+  await db.doc("mediaPosts/notHl").set({ ownerUid: "u_cube", ownerUsername: "cuber", kind: "video", caption: "plain", status: "ready", audience: "everyone", video: { streamUid: "d".repeat(32), durationSec: 9 }, viewCount: 9999, createdAt: "2026-10-10T09:00:00Z" });
+  const hs = await monthHighlights(db, now);
+  assert.deepEqual(hs.map((x) => [x.id, x.why]), [["hTop", "2,400 watched this month"], ["hMid", "890 watched this month"], ["hOld", "All-time favourite · 5,000 watched"]]);
+  assert.equal(hs[0].badge, "LIVE HIGHLIGHT"); assert.equal(hs[0].price, "1 min highlight"); assert.match(hs[0].href, /\/clockit\?u=cuber&v=hTop$/);
+  const hh = renderDigestHtml({ ...dx!, highlights: hs.slice(0, 4) });
+  assert.ok(hh.includes("FROM NOTES LIVE: HIGHLIGHTS") && hh.includes("LIVE HIGHLIGHT"));
+  assert.ok(hh.indexOf("FROM NOTESCUBE") < hh.indexOf("FROM NOTES LIVE: HIGHLIGHTS") && hh.indexOf("FROM NOTES LIVE: HIGHLIGHTS") < hh.indexOf("FROM NOTESDRAMA"));
   const dw = await buildDigest(db, "u_writer", week, [], [], undefined, ex);
   assert.ok(!dw?.drama?.some((x) => x.title === "dPlayed"), "never their own drama");
 
