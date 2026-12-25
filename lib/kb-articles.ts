@@ -182,7 +182,7 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **The logo:** ClockIt-Na's mark is the 👌 hand holding a clock. Its icon, landscape and stacked logos, colours and brand sheet are on [its logo page](/brand/clockit-na), the logo pack on [Brand](/brand#logo-pack) has the files, and the icon is the ClockIt-Na emoji in the Our brands pack and a sticker in Messages.
 
-**The tabs:** **For you** mixes videos from people you follow with popular and new videos from everyone, so you don't see the same creator more than twice in a row. **Following** is only people you follow (sign in first). **Trending** is the most watched, liked, shared and remixed videos today, this week or this month. Videos that are watched to the end count most.
+**The tabs:** **For you** mixes videos from people you follow with popular and new videos from everyone, so you don't see the same creator more than twice in a row. **Following** is only people you follow (sign in first); while it's empty it shows [suggested accounts](/help/suggested-accounts), which also come up once a day in For you. **Trending** is the most watched, liked, shared and remixed videos today, this week or this month. Videos that are watched to the end count most.
 
 **On each video:** like it, open the **comments** (read them, add yours, reply to someone, or remove your own), **Remix** it (make your own take, which links back to theirs), share it, follow the creator (tap the **+** at the bottom of their picture; it turns into a ✔ once you follow them), or open **More** for Not interested (that video stops showing for you), **Subtitles** on or off and their size and style (on videos that have them; your caption settings apply), **Remove subtitles** on your own video, Copy link, gifts, block and report. Turn off **Play the next video by itself** in More if you'd rather swipe yourself.
 
@@ -1104,6 +1104,26 @@ Every #NotesApp profile shows its **total views** under the name: one number for
 
 **Who sees it:** anyone who can see what you post. Someone in teen mode shows theirs only to people they both follow. A new account shows nothing until its first view.
 `),
+    A("suggested-accounts", "Suggested accounts and who to follow", "Publishing and earning", `
+#NotesApp suggests people worth following in three places:
+
+- **The feed:** a **Suggested accounts** card between posts, and in **Following** while nobody you follow has posted. **Who to follow** is still there too.
+- **ClockIt-Na:** one screen of suggestions in **For you**, once a day, and in **Following** until there's something to watch. Swipe up to carry on with the videos.
+- **NotesCube:** a **Channels you may like** row on Home. Its button is **Subscribe**, because subscribing is what brings a channel's new videos to your **Subscriptions**.
+
+**Why someone is suggested:** it says so under their name.
+- **Follows you:** the button says **Follow back**.
+- **You follow them** (NotesCube): you follow them on #NotesApp but haven't subscribed to their channel.
+- **You watch their videos:** from your NotesCube history, the ClockIt-Na videos you saved, and the ones you watched to the end on this device.
+- **Followed by @someone:** a person you follow also follows them.
+- **Popular this week** or **New videos this week**.
+
+**Not this person:** tap **✕** and we won't suggest them to you again, on the feed, ClockIt-Na or NotesCube. They aren't told. You can still find and follow them on [Explore](/explore?tab=people).
+
+**What we never use:** your phone's contacts. #NotesApp doesn't ask for them or read them.
+
+**Who is never suggested:** anyone you've blocked or who has blocked you, suspended accounts, child profiles, members in teen mode, and members who chose to stay out of people search. **Followed by @someone** only names people whose follower lists are open, and only while yours are open too (see [Followers, following and online status](/help/followers-and-online-status)). Pausing your NotesCube history stops it being used here.
+`),
     A("followers-and-online-status", "Followers, following and online status", "Publishing and earning", `
 **Followers and following:** under the follower count on every profile are **Followers** and **Following**. Open either to see the people and organisations, 30 at a time. You must be signed in. You can see someone's lists only if they have made their lists visible **and** you have yours visible too; your own lists are always visible to you. Follower counts stay public.
 
@@ -1131,7 +1151,7 @@ Every #NotesApp profile shows its **total views** under the name: one number for
     A("discovery", "Journals, Notes Market, Notes Academy and Trending", "Getting started", `
 **Getting around:** on a phone, the bar along the bottom takes you to **Feed**, **Explore**, **Market**, **Academy**, **Messages** and your **Profile**; tap your picture at the top for the menu (your account, the rest of the site, Sign out). On a computer, the journal feed has the same places in a menu on the left.
 
-**The feed:** [Journals](/journals) shows every kind of post together, newest first: journals, NotesDrama series, ClockIt-Na videos, Media pictures, NotesCube videos, Notes Live, events, Notes Market items and Notes Academy courses, each marked with what it is. It has four tabs: **For you** (posts on [your interests](/interests) and places, and from people you follow; everything until you choose interests), **Following** (people you follow), **Latest** (everything) and **Top · 7d** (the journals people read most this week). Like, comment, share or save a journal from the feed, and open anything else to watch, buy or join it; saved journals are in [Saved](/saved). **Most read this week** and **Who to follow** appear between posts on a phone and on the right on a computer. Journals marked **Promoted** are boosted.
+**The feed:** [Journals](/journals) shows every kind of post together, newest first: journals, NotesDrama series, ClockIt-Na videos, Media pictures, NotesCube videos, Notes Live, events, Notes Market items and Notes Academy courses, each marked with what it is. It has four tabs: **For you** (posts on [your interests](/interests) and places, and from people you follow; everything until you choose interests), **Following** (people you follow), **Latest** (everything) and **Top · 7d** (the journals people read most this week). Like, comment, share or save a journal from the feed, and open anything else to watch, buy or join it; saved journals are in [Saved](/saved). **Most read this week** and **Who to follow** appear between posts on a phone and on the right on a computer, and [Suggested accounts](/help/suggested-accounts) comes further down with why each person is there. Journals marked **Promoted** are boosted.
 
 **Explore:** [Explore](/explore) is where to browse topics, people, channels and communities, with an **Events** tab (every public event that hasn't happened yet, soonest first, searchable by title, city or host) and **Market** and **Academy** tabs for the week's most looked-at products and courses.
 

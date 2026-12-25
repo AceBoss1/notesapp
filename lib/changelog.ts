@@ -21,6 +21,17 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.316.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Suggested accounts in the feed: people worth following, each with why they're there (they follow you, people you follow also follow them, you watch their videos, or they're popular), their newest videos and a Follow button. Tap ✕ and we won't suggest that person again." },
+      { kind: "added", text: "ClockIt-Na: suggested accounts once a day in For you, and in Following while it's empty." },
+      { kind: "added", text: "NotesCube Home: a “Channels you may like” row, with Subscribe on each." },
+      { kind: "fixed", text: "Who to follow in the feed no longer shows someone you've blocked." },
+    ],
+  },
+  {
     version: "v0.315.0",
     bump: "minor",
     date: "2026-12-25",
