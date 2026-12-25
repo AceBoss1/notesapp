@@ -19,6 +19,9 @@ export const CHANGELOG: Release[] = [
       { kind: "added", text: "Pin and unpin from ⋯ on any of your own ClockIt-Na videos, however old. When all 3 are used, pick one to swap out." },
       { kind: "added", text: "Delete a ClockIt from ⋯ on the video." },
       { kind: "changed", text: "The small Pin button on each tile of your ClockIt-Na profile is gone: Pin is in ⋯ on the video." },
+    ],
+  },
+  {
     version: "v0.308.0",
     bump: "minor",
     date: "2026-12-25",
