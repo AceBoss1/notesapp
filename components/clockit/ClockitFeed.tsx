@@ -22,9 +22,13 @@ import {
   clockitWhen,
 } from "@/lib/clockit";
 import type { ClockitItem, ClockitOwner } from "@/lib/clockit-server";
+import type { Suggested } from "@/lib/suggestions";
 import { countComplete, countView, devicePrefs, loadFeed, loadSaved, notInterested, react, saveDevicePrefs, setSaved } from "@/lib/clockit-client";
 import MediaComments from "@/components/media/MediaComments";
 import SwipePlayer from "./SwipePlayer";
+import SuggestedAccounts, { SuggestedList } from "@/components/people/SuggestedAccounts";
+import { withPeopleSlide } from "@/lib/suggestions";
+import { noteWatched, peopleSlideDue, peopleSlideSeen, useSuggestions } from "@/lib/suggestions-client";
 import { FULL_LIVE_LABEL } from "@/lib/live-highlights";
 import ClockitVideo, { subtitleBox } from "./ClockitVideo";
 import { LanguageSheet, TranslateButton, useNanaTranslate } from "@/components/nana/TranslateWithNana";
@@ -51,6 +55,9 @@ import { clockitProfileHref } from "@/lib/clockit-profile";
 const FULL_LIVE_END_MS = 6_000;
 type Props = { feed: Feed; username?: string | null; remixesOf?: string | null; start?: string | null; days?: number };
 const TABS: Feed[] = ["foryou", "following", "trending"];
+type ClockitSlide = FeedSlide | { kind: "people" };
+// How long the Suggested accounts slide stays up by itself before the next video; touching it keeps it there.
+const PEOPLE_SEC = 15;
 
 export default function ClockitFeed({ feed: initialFeed, username, remixesOf, start, days: initialDays = 7 }: Props) {
   const router = useRouter();
@@ -77,7 +84,19 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
     loadAds("clockit").then((l) => { if (live) setAds(weightedOrder(l.ads.filter((a) => a.provider === "notesapp"))); }).catch(() => { if (live) setAds([]); });
     return () => { live = false; };
   }, []);
-  const slides: FeedSlide[] = useMemo(() => slidesWithAds(items.length, feed === "creator" || feed === "remixes" || !ads ? 0 : ads.length), [items.length, ads, feed]);
+  // Suggested accounts (Adams, 24 Dec 2026), one slide a day in For you: asked for once someone is a few videos in, and put in only while
+  // its place is still ahead of them, so nothing moves under the viewer. It stays for the rest of the visit.
+  const [peopleOn, setPeopleOn] = useState(false);
+  const [due, setDue] = useState(false);
+  useEffect(() => setDue(peopleSlideDue()), []);
+  const suggestions = useSuggestions("people", due && feed === "foryou" && (index >= 3 || (!next && items.length > 0 && index >= items.length - 3)));
+  const slides: ClockitSlide[] = useMemo(() => withPeopleSlide(slidesWithAds(items.length, feed === "creator" || feed === "remixes" || !ads ? 0 : ads.length), peopleOn && feed === "foryou", !next),
+    [items.length, ads, feed, peopleOn, next]);
+  useEffect(() => {
+    if (peopleOn || !suggestions.people?.length || feed !== "foryou") return;
+    const at = withPeopleSlide(slidesWithAds(items.length, ads?.length ?? 0), true, !next).findIndex((s) => s.kind === "people");
+    if (at > index) setPeopleOn(true);
+  }, [peopleOn, suggestions.people, feed, items.length, ads, next, index]);
   // The videos this member saved with the bookmark, so the rail shows which ones are already in Saved.
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -153,8 +172,9 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
     const sl = slides[index];
     const it = sl?.kind === "video" ? items[sl.i] : undefined;
     if (it) void countComplete(it.post.id);
+    if (it && user && !it.post.mine) noteWatched(user.uid, it.owner.username);
     if (prefs.autoNext && index < slides.length - 1) setIndex(index + 1);
-  }, [items, slides, index, prefs.autoNext]);
+  }, [items, slides, index, prefs.autoNext, user]);
 
   const drop = (id: string) => setItems((cur) => cur.filter((x) => x.post.id !== id));
   // The ClockIt-Na tab in the bar: For you, from the first video (Adams, 21 Dec 2026: "analytics should change to clockit-na logo and
@@ -171,6 +191,16 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   // Hide all (Adams, 21 Dec 2026: "there should also be a hide all icon and text button"): only the video and Show stay on screen,
   // across swipes, until Show is tapped.
   const [clean, setClean] = useState(false);
+  // Lists drawn under the top bar (Suggested accounts) start below it, whatever it holds: the lives row comes and goes.
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const [barHeight, setBarHeight] = useState(0);
+  useEffect(() => {
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setBarHeight(bar.offsetHeight));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [bar]);
+  const topPad = Math.max(100, barHeight + 4);
   // Home on ClockIt-Na's bar: For you, from the top.
   return (
     <div ref={root} className="fixed inset-0 z-[90] flex justify-center bg-black text-white" data-clockit>
@@ -183,7 +213,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
         </button>
         {!clean && <SantaOverVideo />}
         {/* The top bar: close, the tabs (or the creator's name), sound and full screen. Making a ClockIt is + on the bar along the bottom. */}
-        <div className={`pointer-events-none absolute inset-x-0 top-0 z-30 ${clean ? "hidden" : ""} bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))]`}>
+        <div ref={setBar} className={`pointer-events-none absolute inset-x-0 top-0 z-30 ${clean ? "hidden" : ""} bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))]`}>
           <div className="pointer-events-auto flex items-center gap-2">
             <button type="button" onClick={close} aria-label="Close ClockIt-Na" className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-lg backdrop-blur hover:bg-white/25">‹</button>
             {feed === "creator" || feed === "remixes" ? (
@@ -216,9 +246,17 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
         {state === "loading" || ads === null ? <Centre>Loading…</Centre>
           : state === "error" ? <Centre>{error}</Centre>
           : feed === "following" && !user ? <Centre><Link href={`/login?next=${encodeURIComponent("/clockit?feed=following")}`} className="font-bold underline">Sign in</Link> to see videos from people you follow.</Centre>
-          : items.length === 0 ? (
+          : items.length === 0 && feed === "following" ? (
+            <div className="h-full overflow-y-auto px-4 pb-6" style={{ paddingTop: topPad }}>
+              <div className="mb-5 rounded-2xl bg-white/[0.07] px-4 py-4 text-center font-ui">
+                <p className="text-[15px] font-bold">Nothing here yet</p>
+                <p className="mt-1 text-[13px] text-white/65">Follow a few creators and their videos play here.</p>
+              </div>
+              <SuggestedAccounts look="clockit" profileHref={clockitProfileHref} limit={6} />
+            </div>
+          ) : items.length === 0 ? (
             <Centre>
-              <p>{feed === "following" ? "No videos from people you follow yet." : feed === "creator" ? "No videos here yet." : "No videos yet."}</p>
+              <p>{feed === "creator" ? "No videos here yet." : "No videos yet."}</p>
               <Link href={CLOCKIT_CREATE_PATH} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2.5 font-ui text-sm font-bold">Make the first one</Link>
             </Centre>
           ) : (
@@ -226,6 +264,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
               renderItem={(n, { active }) => {
                 const sl = slides[n];
                 if (!sl) return null;
+                if (sl.kind === "people") return <PeopleSlide people={suggestions.people ?? []} dismiss={suggestions.dismiss} active={active} autoNext={prefs.autoNext} onDone={ended} following={followedNow} onFollowed={markFollowed} top={topPad} />;
                 if (sl.kind === "ad") {
                   const ad = ads?.length ? ads[sl.n % ads.length] : undefined;
                   const before = slides[n - 1];
@@ -307,6 +346,35 @@ function AdSlide({ ad, afterId, active, paused, muted, onTap, onEnded, onSound }
           className="mt-3 block rounded-full bg-crimson py-2.5 text-center font-ui text-sm font-bold hover:bg-crimson-bright">Visit advertiser</a>
       </div>
     </>
+  );
+}
+
+// Suggested accounts as a slide of its own: three people, their videos and Follow. It moves on by itself after PEOPLE_SEC seconds, unless
+// it's been touched or the viewer switched "Play the next video by itself" off. Seen once, it doesn't come back until tomorrow.
+function PeopleSlide({ people, dismiss, active, autoNext, onDone, following, onFollowed, top }: { people: Suggested[]; dismiss: (uid: string) => void; active: boolean; autoNext: boolean; onDone: () => void; following: Set<string>; onFollowed: (username: string, on: boolean) => void; top: number }) {
+  const [held, setHeld] = useState(false);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => { if (active) peopleSlideSeen(); }, [active]);
+  useEffect(() => {
+    if (!active || held || !autoNext) return;
+    const t = setTimeout(() => done.current(), PEOPLE_SEC * 1000);
+    return () => clearTimeout(t);
+  }, [active, held, autoNext]);
+  const follow = async (p: Suggested) => {
+    const me = auth.currentUser;
+    if (!me) return;
+    onFollowed(p.username, true);
+    await followJournal(me.uid, p.username).catch(() => onFollowed(p.username, false));
+  };
+  return (
+    <div className="flex h-full flex-col bg-black" onPointerDown={() => setHeld(true)} onFocus={() => setHeld(true)} data-clockit-people>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3" style={{ paddingTop: top }}>
+        {people.length ? <SuggestedList look="clockit" people={people} dismiss={dismiss} following={following} onFollow={(p) => void follow(p)} more={false} profileHref={clockitProfileHref} />
+          : <p className="pt-24 text-center font-ui text-sm text-white/70">That&apos;s everyone for today.</p>}
+      </div>
+      <p className="shrink-0 pb-4 pt-2 text-center font-ui text-xs font-semibold text-white/60">Swipe up for the next video</p>
+    </div>
   );
 }
 
