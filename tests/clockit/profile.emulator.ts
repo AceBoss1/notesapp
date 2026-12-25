@@ -208,7 +208,8 @@ const priv = { uid: "p_priv", username: "privp" };
   // pn1 was pinned before (on Media, shown on ClockIt-Na): it carries over. A picture pinned on Media doesn't count.
   await db.doc(`mediaPosts/${ids[0]}`).set(video(pin.uid, pin.username, { pinned: true, pinnedAt: at(40), createdAt: at(90) }));
   for (const [i, id] of ids.slice(1).entries()) await db.doc(`mediaPosts/${id}`).set(video(pin.uid, pin.username, { createdAt: at(80 - i) }));
-  await db.doc("mediaPosts/pnpic000000").set({ ...video(pin.uid, pin.username, { pinned: true, pinnedAt: at(30) }), kind: "pictures", video: undefined } as unknown as MediaPostDoc);
+  const { video: _pv, ...pinPic } = video(pin.uid, pin.username, { pinned: true, pinnedAt: at(30) });
+  await db.doc("mediaPosts/pnpic000000").set({ ...pinPic, kind: "pictures" });
   const ud = { ...deps, stream: {} } as unknown as Pick<MediaDeps, "publicUrl" | "stream">;
   assert.deepEqual((await clockitPins(db, pin.uid)).map((x) => x.id), [ids[0]], "the old pin carries over; the Media picture isn't a ClockIt pin");
   const v2 = await updateMediaPost(db, pin, ids[1], { clockitPinned: true }, ud, new Date(now.getTime() + 1000));
