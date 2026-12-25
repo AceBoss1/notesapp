@@ -38,6 +38,7 @@ export const DEFAULT_CATEGORIES: { id: string; label: string }[] = [
   { id: "staff", label: "Staff pay" },
   { id: "power", label: "Power (diesel and NEPA)" },
   { id: "transport", label: "Transport and loading" },
+  { id: "delivery", label: "Delivery" },
   { id: "levies", label: "Market and LG levies" },
   { id: "data", label: "Data and airtime" },
   { id: "repairs", label: "Repairs" },
@@ -52,7 +53,7 @@ export const categoryLabel = (id: string | undefined, extra: { id: string; label
 // ---- Entries ----
 // A line of a sale: an item from the store (itemId, and variant for an option), a Books-only item (bookItemId), or typed in. costKobo is
 // the cost of ONE at the time of the sale; noCost marks a stocked item that has no cost price yet (so profit may be a little high).
-export type Line = { itemId?: string; variant?: string; bookItemId?: string; title: string; qty: number; unitKobo: number; costKobo: number; noCost?: boolean };
+export type Line = { itemId?: string; variant?: string; bookItemId?: string; title: string; qty: number; unitKobo: number; costKobo: number; noCost?: boolean; delivery?: boolean }; // delivery: a Delivery line charged to the customer (lib/books-delivery.ts)
 export type Entry = {
   id: string; ownerUid: string; kind: EntryKind; source: EntrySource;
   on: string; at: string; by: string;
@@ -66,6 +67,7 @@ export type Entry = {
   extRef?: string; // imports: the source's own order number or reference (`shopify:#1001`, `paystack:t12…`, `…:refund`), matched first on re-import
   counts?: boolean; // counts toward Free Basic's monthly cap (walk-in sales and expenses)
   voidedAt?: string; voidedBy?: string; voidReason?: string;
+  delivery?: { parcelId: string; via: string }; // sent for delivery from Books (lib/books-delivery.ts); a Delivery expense carries it too
 };
 export const openKobo = (e: Pick<Entry, "owesKobo" | "settledKobo" | "voidedAt">) => (e.voidedAt ? 0 : Math.max(0, (e.owesKobo || 0) - (e.settledKobo || 0)));
 export const lineTotal = (l: Pick<Line, "qty" | "unitKobo">) => l.qty * l.unitKobo;
@@ -162,10 +164,11 @@ export type Pnl = {
   sales: number; expenses: number; onlineSales: number;
   byCategory: { id: string; label: string; kobo: number }[];
   noCostItems: number; // stocked items sold with no cost price yet
+  deliveryChargedKobo: number; deliveryPaidKobo: number; // Delivery lines charged to customers (inside sales), and Delivery expenses
   best: { key: string; title: string; units: number; salesKobo: number; profitKobo: number }[];
 };
 export function pnl(entries: Entry[], extra: { id: string; label: string }[] = []): Pnl {
-  const p: Pnl = { salesKobo: 0, walkinKobo: 0, onlineKobo: 0, importedKobo: 0, refundsKobo: 0, costKobo: 0, grossKobo: 0, marginPct: null, expensesKobo: 0, commissionKobo: 0, netKobo: 0, sales: 0, expenses: 0, onlineSales: 0, byCategory: [], noCostItems: 0, best: [] };
+  const p: Pnl = { salesKobo: 0, walkinKobo: 0, onlineKobo: 0, importedKobo: 0, refundsKobo: 0, costKobo: 0, grossKobo: 0, marginPct: null, expensesKobo: 0, commissionKobo: 0, netKobo: 0, sales: 0, expenses: 0, onlineSales: 0, byCategory: [], noCostItems: 0, deliveryChargedKobo: 0, deliveryPaidKobo: 0, best: [] };
   const cats = new Map<string, number>();
   const best = new Map<string, Pnl["best"][number]>();
   const noCost = new Set<string>();
@@ -177,6 +180,7 @@ export function pnl(entries: Entry[], extra: { id: string; label: string }[] = [
       p.costKobo += linesCost(e.lines);
       p.commissionKobo += e.feeKobo ?? 0;
       for (const l of e.lines) {
+        if (l.delivery) { p.deliveryChargedKobo += lineTotal(l); continue; }
         const key = l.itemId ? `i:${l.itemId}:${l.variant ?? ""}` : l.bookItemId ? `b:${l.bookItemId}` : `t:${l.title.trim().toLowerCase()}`;
         const b = best.get(key) ?? { key, title: l.title, units: 0, salesKobo: 0, profitKobo: 0 };
         b.units += l.qty; b.salesKobo += lineTotal(l); b.profitKobo += lineTotal(l) - l.qty * (l.costKobo || 0);
@@ -191,6 +195,7 @@ export function pnl(entries: Entry[], extra: { id: string; label: string }[] = [
       p.expensesKobo += e.totalKobo; p.expenses++;
       const c = e.category || "other";
       cats.set(c, (cats.get(c) ?? 0) + e.totalKobo);
+      if (c === "delivery") p.deliveryPaidKobo += e.totalKobo;
     }
   }
   p.grossKobo = p.salesKobo - p.refundsKobo - p.costKobo;
@@ -332,8 +337,10 @@ export const ROLE_LABEL: Record<BooksRole, string> = { owner: "Owner", admin: "A
 export type BooksAct =
   | "home" | "pnl" | "sales" | "expenses" | "owed" | "customers" | "catalog" | "costs" | "imports" | "export" | "staffView"
   | "sale" | "payment" | "expense" | "purchase" | "void" | "party" | "supplier" | "remind" | "receipt" | "photo" | "import" | "nana" | "sync"
-  | "settings" | "staff" | "invoices" | "crm";
-const CASHIER: BooksAct[] = ["home", "sales", "customers", "catalog", "sale", "payment", "party", "receipt", "void", "nana", "sync"];
+  | "settings" | "staff" | "invoices" | "crm" | "deliveries" | "deliver" | "deliverWallet";
+// Cashiers see Deliveries and send a sale for delivery (owner's mockup: whoever is at the counter can answer "where's my order?"), but
+// only managers and up spend the shop's NotesApp Credit on it.
+const CASHIER: BooksAct[] = ["home", "sales", "customers", "catalog", "sale", "payment", "party", "receipt", "void", "nana", "sync", "deliveries", "deliver"];
 export function can(role: BooksRole, act: BooksAct): boolean {
   if (role === "owner" || role === "admin") return true;
   if (role === "manager") return act !== "settings" && act !== "staff";

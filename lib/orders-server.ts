@@ -47,7 +47,8 @@ export async function confirmOrder(reference: string, by: "buyer" | "auto" | "ad
     ls.forEach((l, i) => { if (l && ["held", "disputed"].includes(l.status)) t.update(lrefs[i], { releaseAfter: now, ...(l.status === "disputed" && by === "admin" ? { status: "held" } : {}) }); });
   });
   if (order?.carrier) {
-    await notifyBell({ uid: order.carrier.uid, type: "order", linkHref: "/shipments", message: `Delivery confirmed: ${order.itemTitle} for @${order.sellerUsername}. Your ${formatNaira(order.carrier.feeKobo - order.carrier.cutKobo)} is released.` });
+    const direct = order.booksDelivery?.pay === "direct"; // the shop (or the buyer) pays the partner themselves: nothing is held here
+    await notifyBell({ uid: order.carrier.uid, type: "order", linkHref: "/shipments", message: direct ? `Delivery confirmed: ${order.itemTitle} for @${order.sellerUsername}.` : `Delivery confirmed: ${order.itemTitle} for @${order.sellerUsername}. Your ${formatNaira(order.carrier.feeKobo - order.carrier.cutKobo)} is released.` });
   }
   if (order && by === "buyer") {
     await notifyBell({ uid: order.sellerUid, type: "order", linkHref: "/orders", message: `The buyer confirmed ${order.itemTitle} arrived — your payout is released.` });
