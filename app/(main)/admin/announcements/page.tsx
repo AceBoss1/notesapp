@@ -52,13 +52,18 @@ export default function AdminAnnouncementsPage() {
     if (!current) return;
     if (!confirm(`Send "${current.title}" to everyone now? Every member gets the bell, and members whose email choices allow it get the email. This can't be undone.`)) return;
     await run("send", async () => {
-      await call({ action: "send_all", id: current.id });
-      for (let i = 0; i < 400; i++) {
-        const j = await call({ action: "send_batch", id: current.id });
-        setMsg(`Sending… ${j.counts?.bells ?? 0} bells, ${j.counts?.emails ?? 0} emails so far.`);
-        if (j.done) { setMsg(`Sent: ${j.counts?.bells ?? 0} bells and ${j.counts?.emails ?? 0} emails (${j.counts?.noEmail ?? 0} members without an email for it).`); break; }
-      }
-      await load(current.id);
+      try {
+        await call({ action: "send_all", id: current.id });
+        // A batch that fails (a timeout or a blip) is asked for again: each member is claimed once, so nobody is reached twice.
+        let fails = 0;
+        for (let i = 0; i < 400; i++) {
+          let j;
+          try { j = await call({ action: "send_batch", id: current.id }); fails = 0; }
+          catch (e) { if (++fails >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); continue; }
+          setMsg(`Sending… ${j.counts?.bells ?? 0} bells, ${j.counts?.emails ?? 0} emails so far.`);
+          if (j.done) { setMsg(`Sent: ${j.counts?.bells ?? 0} bells and ${j.counts?.emails ?? 0} emails (${j.counts?.noEmail ?? 0} members without an email for it).`); break; }
+        }
+      } finally { await load(current.id).catch(() => undefined); }
     });
   }
 

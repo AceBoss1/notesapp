@@ -157,7 +157,10 @@ async function member(uid: string, extra: Record<string, unknown> = {}, auth: { 
   await db.doc(`announcements/${ANNIVERSARY_SEED}`).update({ cursor: null }); // rewind: the same members again
   let r = await sendBatch(db, ANNIVERSARY_SEED, { send: mailer, size: 3 });
   assert.equal(r.batch!.bells, 0, "the first three were reached already");
-  while (!r.done) r = await sendBatch(db, ANNIVERSARY_SEED, { send: mailer, size: 3 });
+  // A batch that runs out of time stops early and the next one carries on from there: a clock that moves 1s a look, a 1.5s budget,
+  // so each batch of 3 reaches 2 members, and still everyone is reached once.
+  let t = 0; const clock = () => (t += 1000);
+  while (!r.done) { r = await sendBatch(db, ANNIVERSARY_SEED, { send: mailer, size: 3, budgetMs: 1500, clock }); assert.ok(r.batch!.bells + r.batch!.skipped <= 2, "the budget stops a batch early"); }
   assert.equal(await continueAnnouncements(db, mailer), 0, "nothing left for the cron");
   a = (await db.doc(`announcements/${ANNIVERSARY_SEED}`).get()).data()!;
   assert.equal(a.status, "sent"); assert.ok(a.sentAt);

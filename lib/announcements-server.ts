@@ -7,7 +7,7 @@ import { renderEmailHtml, sendEmail } from "./email";
 import { CONTACT_EMAIL, SITE_URL } from "./host";
 import { setting } from "./config";
 import {
-  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, CHRISTMAS_DRAFT, CHRISTMAS_SEED, ANNOUNCEMENT_BATCH, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
+  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, CHRISTMAS_DRAFT, CHRISTMAS_SEED, ANNOUNCEMENT_BATCH, ANNOUNCEMENT_BATCH_MS, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
   type Announcement,
 } from "./announcements";
 
@@ -144,8 +144,12 @@ export async function startSending(db: Firestore, id: unknown, byUid: string, no
 
 // One batch: the next members by id after the cursor. Each member is claimed with announcementSends/{id}_{uid} (create fails if it's
 // there), so two batches running at once, or a batch run twice, never reach anyone twice.
-export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send; now?: Date; size?: number } = {}) {
+export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send; now?: Date; size?: number; budgetMs?: number; clock?: () => number } = {}) {
   const send = opts.send ?? sendEmail, now = opts.now ?? new Date(), size = opts.size ?? ANNOUNCEMENT_BATCH;
+  // Each member is a bell and an email sent one after another, so a full batch can outlast the route's 60 seconds (25 Dec 2026:
+  // Send to everyone timed out). Stop taking new members after the budget; the cursor moves to the last member reached.
+  const clock = opts.clock ?? Date.now, until = clock() + (opts.budgetMs ?? ANNOUNCEMENT_BATCH_MS);
+  let reached = 0;
   const a = await getAnnouncement(db, id);
   if (a.status === "sent") return { done: true, counts: a.counts };
   if (a.status !== "sending") throw new AnnouncementError(409, "Press Send to everyone first.");
@@ -162,6 +166,8 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
     const wants = new Map(prefs.map((p) => [p.id, announcementsWanted(p.data())]));
     const email = new Map(auth.flatMap((r) => r.users).filter((u) => u.email && u.emailVerified && !u.disabled).map((u) => [u.uid, u.email!]));
     for (const d of users.docs) {
+      if (reached > 0 && clock() > until) break;
+      reached++;
       const u = d.data();
       if (u.suspended === true || u.kid === true) { counts.skipped++; continue; }
       const mark = db.doc(`announcementSends/${a.id}_${d.id}`);
@@ -183,8 +189,8 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
       await mark.update({ bell: true, email: emailed, ...(why ? { noEmail: why } : {}) });
     }
   }
-  const done = users.size < size;
-  const last = users.empty ? a.cursor ?? null : users.docs[users.docs.length - 1].id;
+  const done = users.size < size && reached === users.size;
+  const last = users.empty ? a.cursor ?? null : users.docs[reached - 1].id;
   await db.runTransaction(async (t) => {
     const cur = (await t.get(ref(db, a.id))).data() as Announcement;
     const further = cur.cursor && last && cur.cursor > last ? cur.cursor : last; // never move the cursor back
