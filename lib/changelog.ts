@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.310.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "The Terms of Service now say which company takes your payment and which one pays you: NOTESAPP TECHNOLOGIES LTD for naira and other African currencies, and NotesApp Inc. for payments through Stripe. You'll be asked to accept them before your next payment. Prices, commission and payout dates are the same." },
+      { kind: "changed", text: "The Privacy Policy names Flutterwave and Stripe beside Paystack, and says what the two companies share to complete a payment." },
+    ],
+  },
+  {
     version: "v0.310.0",
     bump: "minor",
     date: "2026-12-25",
