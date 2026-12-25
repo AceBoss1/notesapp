@@ -16,6 +16,7 @@ import NanaChat from "@/components/NanaChat";
 import FooterCta from "@/components/FooterCta";
 import PushPrompt from "@/components/messages/PushPrompt";
 import PresenceBeat from "@/components/PresenceBeat";
+import AwayLiveBar from "@/components/lives/AwayLiveBar";
 import CallManager from "@/components/calls/CallManager";
 import PayChooser from "@/components/PayChooser";
 import GiftOverlay from "@/components/GiftOverlay";
@@ -126,6 +127,7 @@ const site = await getSiteSettingsCached();
           <AdultOnly><PushPrompt /></AdultOnly>
         </ChromeGate>
         <PresenceBeat />
+        <AwayLiveBar />
         <CallManager />
         <PayChooser />
         <GiftOverlay />

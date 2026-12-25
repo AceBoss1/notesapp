@@ -23,6 +23,7 @@ import { uploadToR2 } from "@/lib/upload";
 import { ago, capi, field } from "./api";
 import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
 import { useLiveChannel, type LiveChannel } from "./useLiveChannel";
+import { AWAY_KEY, noteAway, useAwayLive } from "@/components/lives/useAwayLive";
 import type { LiveHand } from "@/lib/live-rooms";
 import StageGifts from "@/components/gifts/StageGifts";
 import { useSongs } from "@/lib/sounds-client";
@@ -150,6 +151,10 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const [secs, setSecs] = useState(0);
   const [busy, setBusy] = useState("");
   const leaveRef = useRef<(m?: string) => void>(() => {});
+  // The host back from stepping away (lib/rooms-server.ts joinRoom awayMs): the welcome-back sheet, and their mic starts off.
+  const [back, setBack] = useState<number | null>(null);
+  const backRef = useRef(false);
+  const myAway = useAwayLive().live; // my own live I stepped away from, while I'm in someone else's
   const micRef = useRef<MediaStream | null>(null); // for the mute button
   const userMutedRef = useRef(false); // my own mute button
   const silencedRef = useRef(false); // turned off by the host or a moderator
@@ -251,7 +256,13 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
       setNote(message || "You left the room.");
       setTimeout(() => onDone(message), message ? 1800 : 300);
     };
-    const leave = (message = "") => { if (!over) capi("/api/community/rooms", { action: "leave", id }).catch(() => {}); finish(message); };
+    // The host leaving steps away (the live keeps going with their picture and mic off) unless the Admin switch is off; the bar on every
+    // page brings them back (components/lives/AwayLiveBar.tsx).
+    const leave = (message = "") => {
+      const hosting = !!latest && roomRole(latest, me) === "host";
+      if (!over) capi<{ away?: boolean }>("/api/community/rooms", { action: "leave", id }).then((x) => { if (x.away) noteAway(true); }).catch(() => {});
+      finish(message || (hosting ? "You stepped away. Your live keeps going with your picture and your mic off: tap Back on the bar to return." : ""));
+    };
     leaveRef.current = leave;
 
     // My microphone, on stage only.
@@ -259,6 +270,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
       if (mic) return mic;
       const raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       rawMic = raw; micRef.current = raw; setMuted(false); userMutedRef.current = false;
+      if (backRef.current) { raw.getAudioTracks().forEach((t) => { t.enabled = false; }); setMuted(true); userMutedRef.current = true; } // back from away: mic off until they tap
       if (silencedRef.current) raw.getAudioTracks().forEach((t) => { t.enabled = false; });
       meter(me, raw);
       mic = raw;
@@ -508,8 +520,9 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
     let beat: ReturnType<typeof setInterval> | undefined, tick: ReturnType<typeof setInterval> | undefined, levelTimer: ReturnType<typeof setInterval> | undefined;
     (async () => {
       try {
-        const r = await capi<{ iceServers: Ice; mode?: RoomMode; cap?: number; video?: VideoCfg }>("/api/community/rooms", { action: "join", id });
+        const r = await capi<{ iceServers: Ice; mode?: RoomMode; cap?: number; video?: VideoCfg; awayMs?: number }>("/api/community/rooms", { action: "join", id });
         ice = r.iceServers;
+        if (typeof r.awayMs === "number") { backRef.current = true; setBack(r.awayMs); noteAway(false); }
         if (r.video) { vcfg = r.video; setVideoCfg(r.video); }
         relayMode = r.mode === "relay"; setMode(relayMode ? "relay" : "p2p"); setCap(r.cap ?? 0);
       } catch (e) { finish(e instanceof Error ? e.message : "Couldn't join the room."); return; }
@@ -548,7 +561,10 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
         setLevels(next);
       }, 250);
     })();
-    return () => { if (!over) leave(); };
+    // The host closing the tab or the app: the live waits for them (lib/rooms.ts awaySince), and this phone remembers to show the bar.
+    const onHide = () => { if (latest && roomRole(latest, me) === "host") { try { localStorage.setItem(AWAY_KEY, "1"); } catch { /* private mode */ } } };
+    window.addEventListener("pagehide", onHide);
+    return () => { window.removeEventListener("pagehide", onHide); if (!over) leave(); };
     // One room per screen: everything is set up once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -671,10 +687,25 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           value={Object.entries(room.mods ?? {}).map(([u, m]) => ({ who: u, name: m.name, avatar: m.avatar, perms: m.perms ?? [] }))}
           onSave={(l) => void act({ action: "mods", mods: l.map((m) => ({ who: m.who, perms: m.perms })) }, "mods").then((r) => { if (r) setModsOpen(false); })} />
       ));
+  // Back from stepping away: how long, and the mic and camera are off until they tap (the sample, 25 Dec 2026).
+  const welcomeCard = (room && back !== null && role === "host" && (
+        <div data-welcome-back className="mx-5 mb-3 rounded-2xl bg-white p-4 text-ink shadow-2xl" role="dialog" aria-label="Welcome back">
+          <p className="font-ui text-base font-bold">Welcome back 👋</p>
+          <p className="mt-1 text-sm text-ink/75">You were away for {Math.max(1, Math.round(back / 60_000))} minute{Math.round(back / 60_000) > 1 ? "s" : ""}. Your mic and camera are off here: tap to turn them on.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => { if (muted) toggleMute(); setBack(null); backRef.current = false; }} className="flex-1 rounded-full bg-ink px-4 py-2.5 font-ui text-sm font-bold text-white">🎙 Mic on</button>
+            {mode === "relay" && videoCfg.on && <button type="button" onClick={() => { if (muted) toggleMute(); void liveRef.current.startVideo(); setBack(null); backRef.current = false; }} className="flex-1 rounded-full bg-crimson px-4 py-2.5 font-ui text-sm font-bold text-white">📷 Camera on</button>}
+            <button type="button" onClick={() => { setBack(null); backRef.current = false; }} className="rounded-full px-3 py-2.5 font-ui text-xs text-ink/60">Not yet</button>
+          </div>
+        </div>
+      ));
+  // Viewers while the host has stepped away: their picture stays, with this line (lib/rooms.ts RoomDoc.away).
+  const awayNote = room?.away && role !== "host" ? `${room.hostName || "The host"} stepped away · back soon` : "";
   const inviteCard = (room && myInvite && role === "listener" && (
         <div className="mx-5 mb-3 rounded-2xl bg-white/[0.1] p-4" role="alertdialog" aria-label="Invitation to the stage">
           <p className="font-ui text-sm font-bold">🎙 {myInvite.byName} invited you on stage</p>
           <p className="mt-1 text-xs text-white/70">{isRecorded(room) ? "This live is recorded: you'll be asked to agree before your mic goes on." : "Your mic goes on when you come up; you can mute it any time."}</p>
+          {myAway && <p data-away-invite className="mt-1 text-xs text-white/70">Your own live keeps going while you&apos;re here, with your picture showing and your mic off, so your camera and mic are free to use here.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy === "invited"} onClick={() => act({ action: "invited", yes: true }, "invited")} className="rounded-full bg-white px-4 py-2 font-ui text-xs font-bold text-ink">Come up</button>
             <button type="button" onClick={() => act({ action: "invited", yes: false })} className="rounded-full bg-white/10 px-4 py-2 font-ui text-xs hover:bg-white/20">Not now</button>
@@ -929,7 +960,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
                 <SettingRow label="Classic room view" hint="The room as listeners see it; come back with the studio button"><button type="button" onClick={() => { setSettingsOpen(false); setShellPref(false); }} className={`rounded-full bg-white/10 px-3 py-1.5 font-ui text-xs font-semibold hover:bg-white/20 ${ring}`}>Switch</button></SettingRow>
               </Sheet>
             )}
-            {(inviteCard || consentCard) && <div className="fixed inset-x-0 bottom-24 z-[135] mx-auto w-full max-w-md">{inviteCard}{consentCard}</div>}
+            {(welcomeCard || inviteCard || consentCard) && <div className="fixed inset-x-0 bottom-24 z-[135] mx-auto w-full max-w-md">{welcomeCard}{inviteCard}{consentCard}</div>}
             {shareMenu}
             {modSheet}
             <LiveEntrance entrance={room.entrance} />
@@ -1112,6 +1143,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
 
       {audios}
       {modSheet}
+      {awayNote && <p data-away-note className="mx-5 mb-3 rounded-2xl bg-white/[0.1] px-4 py-3 text-center font-ui text-sm font-semibold">🌙 {awayNote}</p>}
+      {welcomeCard}
       {inviteCard}
       <LiveEntrance entrance={room?.entrance} />
 
@@ -1214,7 +1247,10 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       onShare={() => setSharing(true)} more={more}
       comment={{ kind: "input", send, maxLength: ROOM_CHAT_MAX, note: live.you?.muted ? "The host has muted you in this chat." : live.err || slow }}
       status={note || (room ? "" : "Joining…")}
-      notice={room && isRecorded(room) ? <p className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}</p> : null}>
+      notice={room && (isRecorded(room) || room.away) ? <div className="flex flex-col items-start gap-1.5">
+        {isRecorded(room) && <p className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}</p>}
+        {room.away && <p data-away-note className="rounded-full bg-black/60 px-3.5 py-1.5 font-ui text-sm font-semibold text-white backdrop-blur" role="status">🌙 {room.hostName || "The host"} stepped away · back soon</p>}
+      </div> : null}>
       {room && <LiveEntrance entrance={room.entrance} />}
       {/* ClockIt-Na live wars: the bar under the header; a viewer picks a side by gifting it (components/lives/LiveWars.tsx). */}
       {room?.battle && <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_4rem)] z-10"><BattleBar id={id} room={room} me={me} onGift={giftsOn ? (s) => setGift({ uid: s.uid, name: s.name, username: s.username || undefined, kind: s.kind }) : undefined} /></div>}
