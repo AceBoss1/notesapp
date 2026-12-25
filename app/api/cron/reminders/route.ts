@@ -28,6 +28,7 @@ import { sendMorningSummaries, sendWorkReminders } from "@/lib/team-server";
 import { sendGrantReminders } from "@/lib/grants-server";
 import { sendDueReminders } from "@/lib/dues-server";
 import { sendMonthlyDigests } from "@/lib/digest-server";
+import { sendRecapBells } from "@/lib/recap-server";
 import { continueAnnouncements } from "@/lib/announcements-server";
 import { announceReleases } from "@/lib/discord";
 import { setting } from "@/lib/config";
@@ -182,6 +183,8 @@ async function run() {
   // The first week of each month from 5 PM Lagos on the 1st, in batches across runs, within the month's email limit, once it's switched
   // on (lib/digest-server.ts).
   await job("monthlyDigest", () => sendMonthlyDigests(db));
+  // Recaps: on the 1st, "Your December on #NotesApp is ready" to everyone who published in the month (and the year, on 1 January).
+  await job("recapBells", () => sendRecapBells(db));
   // Admin → Announcements: one more batch of an announcement left half-sent (the admin closed the page), until it's done.
   await job("announcements", () => continueAnnouncements(db));
   // Events: reminders 24 hours and 1 hour before each start to everyone going or interested (lib/events-server.ts).
