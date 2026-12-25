@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { getAdminDb, getUserEmail } from "./firebase-admin";
 import { notifyBell, sendEmail } from "./email";
+import { clearPins } from "./notice-pins-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { ESCROW_AUTO_RELEASE_DAYS, StoreOrder, newParcelId, phoneLast4 } from "./orders";
 import type { MerchOrder } from "./merch";
@@ -46,6 +47,7 @@ export async function confirmOrder(reference: string, by: "buyer" | "auto" | "ad
     t.update(db.doc(`parcels/${order.parcelId}`), { status: "confirmed" });
     ls.forEach((l, i) => { if (l && ["held", "disputed"].includes(l.status)) t.update(lrefs[i], { releaseAfter: now, ...(l.status === "disputed" && by === "admin" ? { status: "held" } : {}) }); });
   });
+  if (order) await Promise.all([clearPins(db, order.buyerUid, `order_${reference}`), clearPins(db, order.sellerUid, `problem_${reference}`)]);
   if (order?.carrier) {
     const direct = order.booksDelivery?.pay === "direct"; // the shop (or the buyer) pays the partner themselves: nothing is held here
     await notifyBell({ uid: order.carrier.uid, type: "order", linkHref: "/shipments", message: direct ? `Delivery confirmed: ${order.itemTitle} for @${order.sellerUsername}.` : `Delivery confirmed: ${order.itemTitle} for @${order.sellerUsername}. Your ${formatNaira(order.carrier.feeKobo - order.carrier.cutKobo)} is released.` });

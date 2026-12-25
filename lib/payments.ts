@@ -1211,7 +1211,10 @@ async function notifyGift(p: PaymentRecord) {
   const about = p.gift.noteSlug ? " on one of your posts" : cube;
   const qty = p.gift.quantity ?? 1;
   const what = p.gift.animId ? `${qty > 1 ? `${qty} × ${p.gift.animName || "gift"}` : `a ${p.gift.animName || "gift"}`} (${formatNaira(p.amountKobo)})` : `a gift of ${formatNaira(p.amountKobo)}`;
+  // Their picture beside it, unless they gave anonymously.
+  const giver = p.gift.anonymous || !p.uid ? null : (await db.doc(`users/${p.uid}`).get().catch(() => null))?.data() ?? null;
   await db.collection("notifications").add({
+    ...(giver?.username ? { actorUsername: String(giver.username), actorDisplayName: who, actorAvatar: String(giver.avatar ?? "") } : {}),
     recipientUid: p.publisherUid,
     type: "gift",
     message: `${who} sent you ${what}${about}${p.gift.message ? ` — "${p.gift.message}"` : ""}`,

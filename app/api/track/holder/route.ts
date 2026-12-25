@@ -5,6 +5,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, getUserEmail } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { notifyBell, sendEmail } from "@/lib/email";
+import { arrivedPin } from "@/lib/notice-groups";
 import { SITE_URL } from "@/lib/host";
 import { CustodyEntry, HOLDER_LABEL, Parcel, StoreOrder, cleanText, isHolderType, normalizePhone } from "@/lib/orders";
 import type { MerchOrder } from "@/lib/merch";
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
       batch.update(pref, { status: "delivered" });
       await batch.commit();
       await expireLinks(parcel.parcelId);
-      if (order.buyerEmail) await sendEmail({ to: order.buyerEmail, bell: { uid: order.buyerUid, type: "order", linkHref: "/orders", message: `Delivered? Please confirm: ${parcel.itemTitle}` }, subject: "Your #NotesApp order was marked delivered", text: `${parcel.itemTitle} was marked delivered by ${entry.holderName}. If it's with you, confirm at ${SITE_URL}/orders. If something's wrong, report it there within 7 days — after that the money is released to the seller automatically.\n\n#NotesApp`, action: { label: "Confirm or report", url: `${SITE_URL}/orders` } }).catch(() => {});
+      if (order.buyerEmail) await sendEmail({ to: order.buyerEmail, bell: { uid: order.buyerUid, type: "order", linkHref: "/orders", message: `Delivered? Please confirm: ${parcel.itemTitle}`, pin: arrivedPin(order.reference, parcel.itemTitle) }, subject: "Your #NotesApp order was marked delivered", text: `${parcel.itemTitle} was marked delivered by ${entry.holderName}. If it's with you, confirm at ${SITE_URL}/orders. If something's wrong, report it there within 7 days — after that the money is released to the seller automatically.\n\n#NotesApp`, action: { label: "Confirm or report", url: `${SITE_URL}/orders` } }).catch(() => {});
       return NextResponse.json({ ok: true });
     }
 

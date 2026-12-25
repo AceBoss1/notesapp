@@ -4272,3 +4272,22 @@ Someone locked out told Nana's chat that the sign-in code they were waiting for 
   emails they were held for a later day, after a reset link's hour had run out.
 - Not changed: Firebase still sends the main site's reset and confirmation links from its own address, which can land in spam.
 - Test: `tests/help/sign-in-help.test.ts`, part of `npm run test:nana`.
+
+## Notifications in three tabs (v0.318.0, 25 Dec 2026)
+
+Adams, 24 Dec: "I think main notesapp needs a cleaner notifications system... maybe 3-tab system". Sample approved the same day; built
+screens in `docs/mockups/three-tab-notifications-built/`.
+
+- **Rules:** `lib/notice-groups.ts` (pure): which tab, what needs the member, grouped rows, counts, wording. A new bell type falls into
+  Updates until it's added to `TAB`; a link to an order, the wallet, a ticket or a payout page puts any type in Orders & money.
+- **Needs you:** the server pins a bell with `pin: { key, title, text?, act }` on `notifyBell` (or `...pinFields(pin)` where a bell is written
+  directly). `clearPins(db, uid, key)` takes it down once the thing is settled elsewhere. Keys: `order_{ref}`, `problem_{ref}`,
+  `payout_account`, `offer_{application}`, `check_{flag}`, `suspension`, `win_{room}`, `late_{id}`. Unopened ones lapse after 30 days.
+  Suspensions told before this version count without the fields.
+- **Reads:** the bell listens to the newest 20 and to at most 5 unopened pins, against the newest 30 before. Older pages are read only on
+  Show older. No function calls, no new index (the pins query is equality only) and no rules change.
+- **ClockIt-Na and NotesCube** open `/notifications?from=clockit` and `?from=cube`, and opening one reads it. A bell may carry
+  `app: "clockit"` when its link doesn't say so. When ClockIt-Na's own notifications page ships, point `sourceHref` in
+  `components/notifications/NoticeTabs.tsx` at it. NotesCube's own bell is unchanged.
+- Security notices (a sign-in method linked or removed) are still email only.
+- Tests: `npm run test:notices`, `npm run test:notices-server`, and the pins query in `tests/rules`.

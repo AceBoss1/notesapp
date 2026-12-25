@@ -3,6 +3,8 @@ import { removeJobAfterReport } from "./jobs-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { isMomentExpired, isReportReason, REPORT_NOTE_MAX, REPORT_REASON_LABEL, type ReportReason, REPORT_URGENT_HOURS, URGENT_REASONS } from "./moments-rules";
 import { sendEmail } from "./email";
+import { pinFields, SUSPENSION_PIN } from "./notice-groups";
+import { clearPins } from "./notice-pins-server";
 import { isSuspensionLength, suspensionEnd, describeUntil } from "./suspension-length";
 import { MomentError, adminRemoveMoment, type MomentDeps } from "./moments-server";
 import { wipeMessage } from "./groups-server";
@@ -191,7 +193,7 @@ export async function suspendFromReport(db: Firestore, adminUid: string, id: str
     const until = suspensionEnd(length, now);
     await db.doc(`suspensions/${r.targetUid}`).set({ reason, suspendedAt: now.toISOString(), suspendedByUid: adminUid, appealStatus: "none", ...(until ? { until } : {}) });
     await db.doc(`users/${r.targetUid}`).update({ suspended: true });
-    await db.collection("notifications").add({ recipientUid: r.targetUid, type: "suspended", message: `Your account was suspended ${describeUntil(until)}: ${reason}`, linkHref: `/u/${target.username}`, read: false, createdAt: now.toISOString() });
+    await db.collection("notifications").add({ recipientUid: r.targetUid, type: "suspended", message: `Your account was suspended ${describeUntil(until)}: ${reason}`, linkHref: `/u/${target.username}`, ...pinFields(SUSPENSION_PIN), read: false, createdAt: now.toISOString() });
   }
   await resolveReport(db, adminUid, id, "actioned", note, deps, now);
 }
@@ -205,6 +207,7 @@ export async function liftExpiredSuspensions(db: Firestore, now = new Date()): P
     const user = await db.doc(`users/${d.id}`).get();
     if (user.data()?.suspended === true) {
       await db.doc(`users/${d.id}`).update({ suspended: false });
+      await clearPins(db, d.id, SUSPENSION_PIN.key);
       await db.collection("notifications").add({ recipientUid: d.id, type: "unsuspended", message: "Your suspension has ended, your account is active again.", linkHref: `/u/${user.data()?.username}`, read: false, createdAt: now.toISOString() });
       lifted++;
     }

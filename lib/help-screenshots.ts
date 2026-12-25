@@ -5,6 +5,12 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "notifications": [
+    { src: "/help/screenshots/notifications/people.webp", caption: "People: who liked, commented, mentioned you or sent a gift. Needs you sits above every tab.", width: 540, height: 1246 },
+    { src: "/help/screenshots/notifications/orders-and-money.webp", caption: "Orders & money: sales, deliveries, bookings, payouts and your wallet.", width: 540, height: 1246 },
+    { src: "/help/screenshots/notifications/updates.webp", caption: "Updates: events, communities, jobs and news.", width: 540, height: 1246 },
+    { src: "/help/screenshots/notifications/computer.webp", caption: "On a computer, the bell opens a panel. See all notifications opens the page.", width: 1280, height: 860 },
+  ],
   "noteschat-button": [
     { src: "/help/screenshots/noteschat/website-button.webp", caption: "The NotesChat button on a business's own website, in the bottom corner.", width: 1280, height: 760 },
     { src: "/help/screenshots/noteschat/website-chat-desktop.webp", caption: "A visitor taps it, reads your greeting, types a message and taps Continue in NotesChat.", width: 1280, height: 760 },

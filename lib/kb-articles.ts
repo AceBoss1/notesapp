@@ -1206,6 +1206,18 @@ ${academyFaq().map((f) => `**${f.q}** ${f.a}`).join("\n\n")}`),
 **On a computer:** the journal feed has the same places in a menu on the left, and Most read and Who to follow on the right. On the other pages, the top bar links to Journals, Market, Academy, Trending, Pricing and About; Contact is in the footer and on the About page.
 
 A conversation or a call fills the whole screen on a phone; go back with the arrow at the top left.`),
+    A("notifications", "Your notifications: the bell and its three tabs", "Getting started", `
+Tap the **bell** at the top. On a phone it opens [your notifications](/notifications); on a computer it opens a panel, and **See all notifications** opens the page. The number on the bell is how many rows are new.
+
+- **People:** likes, comments, replies, mentions, gifts, new subscribers and new posts from people you follow. Likes on the same journal are one row. ClockIt-Na, NotesCube and NotesChat take one row each: tap it to see what's in it.
+- **Orders & money:** orders, deliveries, bookings, payouts, your wallet, plans, coupons and stock.
+- **Updates:** events, communities, jobs, badges, Nana and news from #NotesApp.
+
+**Needs you** is a box above every tab for what you shouldn't miss: a delivery to confirm, a problem reported on an order or a session, a payout on hold, a job offer, a suspended account or a post that was taken down. Each stays until you open it, until it's sorted out, or for 30 days. **Mark all read** leaves these alone.
+
+**Older ones:** open the page and tap **Show older**.
+
+Notifications on your phone or computer when #NotesApp is closed are separate: see [Install the app](/install).`),
     A("profile-pictures-and-links", "Your profile picture, past pictures and social links", "Getting started", `
 **Changing your picture:** tap the **+** on your picture (on your profile, or on "You" at the top of the journal feed) and choose **Update profile picture**, or use [Edit profile](/profile/edit).
 

@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.318.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Your notifications now have three tabs: People, Orders & money, and Updates. On a phone the bell opens a full page; on a computer it opens a panel, with See all notifications for the page and older ones." },
+      { kind: "added", text: "Needs you: the few things you shouldn't miss, like a delivery to confirm, a payout on hold, a job offer or a suspended account, sit above every tab until you open them. Mark all read leaves them there." },
+      { kind: "changed", text: "Likes on the same journal are one row with everyone's names, and ClockIt-Na, NotesCube and NotesChat take one row each. Gifts, reviews, recommendations and requests to join now show who they're from, with their picture. A gift sent anonymously stays anonymous." },
+    ],
+  },
+  {
     version: "v0.315.0",
     bump: "minor",
     date: "2026-12-25",
