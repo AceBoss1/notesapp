@@ -19,6 +19,17 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.311.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Step away from your own live and come back: leaving no longer ends it. It keeps going with your picture and your mic off, and viewers see \"(your name) stepped away · back soon\". A bar at the bottom of every page says You're live, with how many are watching, and Back takes you to it in one tap (End live is on the bar too)." },
+      { kind: "added", text: "While you're away from your live, watch another one, comment, gift or take a seat on its stage, with your camera and mic free to use there. When you come back, Welcome back says how long you were away, and your mic and camera stay off until you tap Mic on or Camera on." },
+      { kind: "changed", text: "A live ends when you press End live, or when you've been away from it for 30 minutes." },
+      { kind: "added", text: "For our team: Admin → Limits has a switch for the host stepping away (on) and the minutes a live waits for its host (30)." },
+    ],
+  },
+  {
     version: "v0.310.1",
     bump: "patch",
     date: "2026-12-25",

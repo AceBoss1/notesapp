@@ -56,6 +56,8 @@ export type RoomDoc = {
   cid: string; communityName: string; title: string; hostUid: string; hostName: string;
   speakers: string[]; hands: Record<string, string>; joined: Record<string, RoomPerson>;
   status: "live" | "ended"; mode: RoomMode; createdAt: string; endedAt?: string; peak?: number;
+  // The host stepped away (hostHere): when they left. Cleared when they come back; the live ends after hostAwayMinutes.
+  away?: string;
   // Relay rooms: who is sending their microphone to the relay now (uid → when it went up; a new time means "pull it again"). Written by the
   // server only after it has checked they are on stage.
   published?: Record<string, string>;
@@ -247,6 +249,23 @@ export const cleanRoomTitle = (v: unknown) => String(v ?? "").replace(/\s+/g, " 
 export function presentIn(r: Pick<RoomDoc, "joined">, now = Date.now()): string[] {
   return Object.entries(r.joined ?? {}).filter(([, p]) => now - Date.parse(p.seen) < ROOM_GONE_MS).map(([uid]) => uid);
 }
+
+// Whether the host is still in their live: here now, or stepped away (RoomDoc.away) less than hostAwayMinutes ago with the switch on.
+export type AwaySettings = Pick<RoomSettings, "hostAwayOn" | "hostAwayMinutes">;
+export const hostAwayMs = (s: AwaySettings) => (s.hostAwayOn ? Math.max(1, s.hostAwayMinutes) * 60_000 : 0);
+// Since when the host has been away: when they stepped away (Leave), or their last heartbeat when their app closed or lost its
+// connection (they count as stepped away too). None while they're here.
+export function awaySince(r: Pick<RoomDoc, "joined" | "hostUid" | "away">, now = Date.now()): string | undefined {
+  if (presentIn(r, now).includes(r.hostUid)) return undefined;
+  return r.away ?? r.joined?.[r.hostUid]?.seen;
+}
+export function hostAwayLeft(r: Pick<RoomDoc, "joined" | "hostUid" | "away">, s: AwaySettings, now = Date.now()): number {
+  const since = awaySince(r, now);
+  return since ? Math.max(0, Date.parse(since) + hostAwayMs(s) - now) : 0;
+}
+export function hostHere(r: Pick<RoomDoc, "joined" | "hostUid" | "away">, s: AwaySettings, now = Date.now()): boolean {
+  return presentIn(r, now).includes(r.hostUid) || hostAwayLeft(r, s, now) > 0;
+}
 export const roomRole = (r: Pick<RoomDoc, "hostUid" | "speakers">, uid: string): RoomRole => (uid === r.hostUid ? "host" : r.speakers.includes(uid) ? "speaker" : "listener");
 // Everyone on stage who is here: the host first, then the speakers in the order they came up.
 export function stageOf(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined">, now = Date.now()): string[] {
@@ -277,7 +296,7 @@ export type RoomSettingKey = "relayOn" | "relayListeners" | "p2pListeners" | "ch
   | "dropPercent" | "dropWindowMinutes" | "videoKbps" | "videoFps" | "videoHeight"
   | "lateWindowMin" | "liveDiscountMaxPct" | "paidNoShowMin"
   | "ppmMinMinutes" | "ppmMaxMinutes" | "ppmGraceSec" | "ppmTopUpWaitSec" | "ppmNoShowMin"
-  | "guestsOn" | "guestsPerLive" | "goLiveEveryone" | "studioEveryone";
+  | "guestsOn" | "guestsPerLive" | "goLiveEveryone" | "studioEveryone" | "hostAwayOn" | "hostAwayMinutes";
 // group "live": Live mode (lib/rooms-live.ts), shown under its own heading in Admin → Limits → Audio rooms. group "paid": paid lives
 // (lib/live-tickets.ts), under theirs. group "ppm": pay-per-minute sessions (lib/ppm.ts), under their own heading in Admin → Limits (they
 // are one-to-one calls, not rooms, but share this saved config so the help and the forms read them the same way).
@@ -299,6 +318,11 @@ export const ROOM_SETTINGS: RoomSettingDef[] = [
   // Media Live Studio PRO (owner, 25 Dec 2026: "anything I bring out that needs settings do not work"): the studio was still kept to lives on
   // the staff test pass after Go live opened to everyone, so Go live with studio was refused. On: every host can use it. Off: the team only.
   { key: "studioEveryone", label: "Media Live Studio PRO: every host can switch the studio on in their live and upload its clips (off: only lives on the #NotesApp staff test pass)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
+  // The host stepping away (owner, 25 Dec 2026: "make it an admin dashboard function with on and off toggle, when on then time can be
+  // entered with 30-minute as default... but I want it on for a start"): leaving your own live no longer ends it. It keeps going with your
+  // picture and your mic off until you come back, press End live, or have been away this long (hostHere below). Off: leaving ends it, as before.
+  { key: "hostAwayOn", label: "Lives: the host can step away and come back (leaving their own live keeps it going with their picture and mic off; off: leaving ends it)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
+  { key: "hostAwayMinutes", label: "Lives: a live ends when its host has been away this long", unit: "minutes", min: 1, max: 240, def: 30 },
   // Live mode (owner, 2 Nov 2026; lib/rooms-live.ts): video through the relay, a poster when it's off, a video-minutes budget per live,
   // and prompts to the host. A poster is only a picture: it never counts as video.
   { key: "videoOn", label: "Live mode: the host (and speakers, if the host allows) can turn video on in relay rooms", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "live" },

@@ -69,7 +69,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Lives for every member",
     tag: "Live · Lives",
-    body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
+    body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Hosts can step away and come back: the live keeps going with their picture and mic off, a Back bar is on every page, and they can join another live and use their camera there meanwhile. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
     detail: "Paid lives with tickets and Notes Live Studio (below) build on the same lives. Lives go out to ClockIt-Na unless you untick it, with comments marked by where they came from, and a recorded live leaves a short highlight on ClockIt-Na that links to the full live on NotesCube. Next: the #1MillionNairaNotesAppChallenge.",
     link: { href: "/lives", label: "See who's live →" },
   },
