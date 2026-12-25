@@ -140,7 +140,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Media Live Studio PRO: a broadcast studio for your live",
     tag: "Social",
-    body: "In testing with the #NotesApp team: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture.",
+    body: "Open to every host: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture. Get every graphic ready before you go on air (only you and your editors see it), then put it on air in one tap.",
     detail: "Automatic subtitles from what each speaker says are already in the studio. Next: sending the same programme to LinkedIn Live at the same time, the studio's graphics in replays, and background blur.",
     link: { href: "/studio", label: "Try the studio →" },
   },

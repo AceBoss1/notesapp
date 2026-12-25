@@ -5,7 +5,8 @@ import { getR2Client, R2_BUCKET, r2PublicUrl } from "@/lib/r2";
 import { getAdminDb, verifyAvatarUploadRequest, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { hasStaffPass } from "@/lib/staff-pass-server";
-import { STUDIO_CLIP_MAX, STUDIO_CLIP_TYPES, STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_FOR_EVERYONE } from "@/lib/studio";
+import { STUDIO_CLIP_MAX, STUDIO_CLIP_TYPES, STUDIO_CLOSED, STUDIO_FOLDER } from "@/lib/studio";
+import { getRoomSettings } from "@/lib/rooms-server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +14,15 @@ export const dynamic = "force-dynamic";
 // one-time address and sends the file straight to our storage, into the member's own studio/ folder (like /api/upload does for
 // pictures). Only a file from that folder can then be played in a live they edit (lib/rooms-server.ts studioStep).
 // POST { filename, contentType, size } → { uploadUrl, publicUrl }
-// Who: a signed-in member with a verified email, not suspended; while the team tests the studio, only team accounts on the staff pass.
+// Who: a signed-in member with a verified email, not suspended; with Admin → Limits → "Media Live Studio PRO: every host" off, only team
+// accounts on the staff pass.
 export async function POST(req: NextRequest) {
   try {
     const idToken = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     const me = await verifySignedInRequest(idToken);
     if (!me.emailVerified) return NextResponse.json({ error: "Verify your email first." }, { status: 403 });
     const uid = await verifyAvatarUploadRequest(idToken);
-    if (!STUDIO_FOR_EVERYONE && !(await hasStaffPass(getAdminDb(), uid))) return NextResponse.json({ error: STUDIO_CLOSED }, { status: 403 });
+    if ((await getRoomSettings(getAdminDb())).studioEveryone !== 1 && !(await hasStaffPass(getAdminDb(), uid))) return NextResponse.json({ error: STUDIO_CLOSED }, { status: 403 });
     const limited = await rateLimit(req, "studio-upload", uid, 20, 3600);
     if (limited) return limited;
     const { filename, contentType, size } = await req.json().catch(() => ({}));

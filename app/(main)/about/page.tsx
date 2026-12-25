@@ -231,8 +231,7 @@ export default async function AboutPage() {
           <p className="eyebrow">Where we&apos;re going</p>
           <h2 className="mt-2 font-display text-3xl leading-tight">Help us build it faster</h2>
           <p className="mt-4 text-lg text-slate">
-            Next on the <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link>: Live Media
-            Studio Pro, the broadcast look for lives, now in testing; player-to-player games in Notes Arcade; the #1MillionNairaNotesAppChallenge for influencers; iOS and Android apps, with NotesApp Inc, our US company; payments across Africa (Kenya first, then Ghana); WhatsApp reminders; Send-Na, our email, WhatsApp and SMS service priced in Naira; and the Team hub
+            Live Media Studio Pro, the broadcast look for lives, is now open to every host. Next on the <Link href="/roadmap" className="text-crimson underline underline-offset-2">roadmap</Link>: player-to-player games in Notes Arcade; the #1MillionNairaNotesAppChallenge for influencers; iOS and Android apps, with NotesApp Inc, our US company; payments across Africa (Kenya first, then Ghana); WhatsApp reminders; Send-Na, our email, WhatsApp and SMS service priced in Naira; and the Team hub
             and finance tools for Business and Enterprise. We&apos;ve built lean and in the open, and we&apos;re now looking for
             investors, accelerators and partners who want to build Africa&apos;s home for creators and the people they serve.
           </p>

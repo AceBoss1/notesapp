@@ -20,7 +20,7 @@ assert.deepEqual(permsOf(room, "viewer"), []);
 assert.equal(MOD_PRESETS[0].id, "basic"); assert.equal(MOD_PRESETS[1].id, "full", "the first two presets keep their places");
 
 // the gate: only a live on the staff pass while the team tests
-assert.equal(studioAllowed({ staffPass: true }), true); assert.equal(studioAllowed({}), false);
+assert.equal(studioAllowed({ staffPass: true }), true); assert.equal(studioAllowed({}), false); assert.equal(studioAllowed({}, true), true);
 
 // a room from before reads as the defaults, switched off
 assert.equal(studioOn({}), false); assert.equal(studioOn({ studio: { on: true } }), true);
