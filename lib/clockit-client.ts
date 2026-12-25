@@ -3,6 +3,7 @@
 import { mediaApi } from "./media-client";
 import type { ClockitPage, ClockitTile, RemixTile } from "./clockit-server";
 import type { ClockitFeed, RemixSort } from "./clockit";
+import type { NewFollowersPage } from "./clockit-notices-server";
 
 // 👌 ClockIt-Na from the browser (lib/clockit.ts). Every call goes through /api/clockit and /api/media, as whoever is signed in.
 export function loadFeed(o: { feed: ClockitFeed; cursor?: string | null; start?: string | null; username?: string | null; days?: number; remixesOf?: string | null }): Promise<ClockitPage> {
@@ -24,6 +25,14 @@ export const react = (id: string, emoji: string) =>
 export const loadSaved = () => mediaApi<{ ids: string[]; videos: ClockitTile[] }>("/api/clockit/saved", { signedIn: true });
 export const setSaved = (id: string, on: boolean) => mediaApi<{ saved: boolean }>("/api/clockit", { body: { action: "save", id, on }, signedIn: true });
 export const notInterested = (id: string, on = true) => mediaApi<{ hidden: boolean }>("/api/clockit", { body: { action: "not-interested", id, on }, signedIn: true });
+
+// Notifications (components/clockit/ClockitNotices.tsx): liking a comment and answering it where the notification is, and who followed you.
+export const likeComment = (postId: string, commentId: string, on: boolean, notice?: string) =>
+  mediaApi<{ liked: boolean; likes: number }>(`/api/media/posts/${encodeURIComponent(postId)}/comments`, { body: { action: "like", commentId, on, ...(notice ? { notice } : {}) }, signedIn: true });
+export const replyToComment = (postId: string, parentId: string, text: string) =>
+  mediaApi<{ commentsCount: number }>(`/api/media/posts/${encodeURIComponent(postId)}/comments`, { body: { action: "comment", text, parentId }, signedIn: true });
+export const loadNewFollowers = (before?: string | null) =>
+  mediaApi<NewFollowersPage>(`/api/clockit/followers${before ? `?before=${encodeURIComponent(before)}` : ""}`, { signedIn: true });
 
 // The viewer's own settings on this device: sound on or off, and whether the next video comes up by itself.
 const KEY = "clockit:prefs";

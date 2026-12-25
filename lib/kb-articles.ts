@@ -184,13 +184,19 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **The tabs:** **For you** mixes videos from people you follow with popular and new videos from everyone, so you don't see the same creator more than twice in a row. **Following** is only people you follow (sign in first); while it's empty it shows [suggested accounts](/help/suggested-accounts), which also come up once a day in For you. **Trending** is the most watched, liked, shared and remixed videos today, this week or this month. Videos that are watched to the end count most.
 
-**On each video:** like it, open the **comments** (read them, add yours, reply to someone, or remove your own), **Remix** it (make your own take, which links back to theirs), share it, follow the creator (tap the **+** at the bottom of their picture; it turns into a ✔ once you follow them), or open **More** for Not interested (that video stops showing for you), **Subtitles** on or off and their size and style (on videos that have them; your caption settings apply), **Remove subtitles** on your own video, Copy link, gifts, block and report. Turn off **Play the next video by itself** in More if you'd rather swipe yourself.
+**On each video:** like it, open the **comments** (read them, add yours, tap ♥ to like one, reply to someone, or remove your own), **Remix** it (make your own take, which links back to theirs), share it, follow the creator (tap the **+** at the bottom of their picture; it turns into a ✔ once you follow them), or open **More** for Not interested (that video stops showing for you), **Subtitles** on or off and their size and style (on videos that have them; your caption settings apply), **Remove subtitles** on your own video, Copy link, gifts, block and report. Turn off **Play the next video by itself** in More if you'd rather swipe yourself.
 
 **Titles and descriptions:** a video can have a short title (one line), shown in bold, and a description under it. Long descriptions show three lines; tap **more** to read the rest (it scrolls) and **less** to fold it. On your own videos, **More → Edit title and description** changes the title, the description, the sound and who can see it at any time: add a song from NotesApp Sounds after posting, change it, or take it off (your video's own sound always stays). Beside the creator's name is when the video was posted (3h ago, 2d ago, then the day). **Share** sends it to a chat, to Moments or to a journal draft, or outside #NotesApp; **Share → Download video** saves a video with the creator's @username and the NotesApp mark on it, when the creator allows downloads (they're off unless the creator turns them on; on your own video the same button turns them on).
 
 **Hide:** the eye at the top hides everything on the screen (buttons, words and the bar) so you see only the video. Tap **Show** to bring it back. **Clear screen** in More does the same.
 
 **The bar along the bottom:** **Home** takes you back to #NotesApp's home (the Feed), the **ClockIt-Na** logo (and **For you** at the top) goes back to the start of the videos, **+** makes a ClockIt, **Inbox** is your NotesApp messages (the same inbox as everywhere else) and **Profile** opens your own ClockIt-Na profile.
+
+**Notifications:** the bell at the top of the videos, and on your own ClockIt-Na profile, opens ClockIt-Na's notifications; the number on it is how many are new.
+- **Activity** has the likes, saves, comments, replies, mentions, remixes and gifts on your ClockIts, newest first, with what's new at the top. Tap **Activity** again to show only **Likes and saves**, **Comments** or **Mentions**. Likes on the same video on the same day are counted together ("Ada, Tobi and 3 others liked your ClockIt"). Saves say how many people saved it, never who.
+- On a comment, reply or mention, **Like** and **Reply** work right there. Tap the words to open the video with its comments. Tap a person's picture for their profile.
+- **New followers** shows who followed you, with **Follow back** beside each. Someone you already follow shows as **Friends**. Under them are [suggested accounts](/help/suggested-accounts).
+- They are the same notifications as #NotesApp's own bell, so you're never told twice: reading them in one clears them in the other.
 
 **Profiles:** tap a creator's picture or name on any video to open their ClockIt-Na profile. It shows their picture (with **LIVE** when they're live; tap it to join), name, bio, and how many they follow, their followers, the likes and [views](/help/total-views) on all their ClockIts, and their ClockIts. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **#NotesApp profile ›** opens their full profile (journals, store and the rest), with **NotesCube channel ›** and **NotesDrama ›** beside it once they've posted a video or published a series there, and **Subscribe** shows when they take subscribers. Their videos are in tabs: **Videos** (pinned ones first, marked **📌 PINNED**), **Lives** (replays and highlights), **Remixes** of their ClockIts and **Sounds** (their Original sounds). Tap a video to watch their ClockIts from there. **⋯** at the top has Share, Report and Block. A private account (a member in teen mode whom you don't both follow) shows only its details and Follow.
 
@@ -1105,10 +1111,10 @@ Every #NotesApp profile shows its **total views** under the name: one number for
 **Who sees it:** anyone who can see what you post. Someone in teen mode shows theirs only to people they both follow. A new account shows nothing until its first view.
 `),
     A("suggested-accounts", "Suggested accounts and who to follow", "Publishing and earning", `
-#NotesApp suggests people worth following in three places:
+#NotesApp suggests people worth following in these places:
 
 - **The feed:** a **Suggested accounts** card between posts, and in **Following** while nobody you follow has posted. **Who to follow** is still there too.
-- **ClockIt-Na:** one screen of suggestions in **For you**, once a day, and in **Following** until there's something to watch. Swipe up to carry on with the videos.
+- **ClockIt-Na:** one screen of suggestions in **For you**, once a day, and in **Following** until there's something to watch. Swipe up to carry on with the videos. They're also under **New followers** in ClockIt-Na's [notifications](/help/clockit-na).
 - **NotesCube:** a **Channels you may like** row on Home. Its button is **Subscribe**, because subscribing is what brings a channel's new videos to your **Subscriptions**.
 
 **Why someone is suggested:** it says so under their name.
@@ -1137,7 +1143,7 @@ Every #NotesApp profile shows its **total views** under the name: one number for
 
 **@mentions:** type @ and the first letters of someone's username, and #NotesApp suggests matching members. Pick one with the arrow keys and Enter (or Tab), or tap it; Esc closes the list. Wherever it shows, @username is a link to that person's profile.
 
-**Who gets told:** when you @mention someone in a comment or reply, a published journal, a moment, a store review or a seller's reply, or a recommendation (once the person it's about approves it), they get a notification in their bell with a few words around the mention and a link to it. Each person is told once for each thing, so editing a comment or a journal only tells people you newly mention. Nobody is told about mentioning themselves, and if either of you has blocked the other, no notification goes. Someone in teen mode is told only when they follow you, and in a moment you can't @mention them unless they follow you (you'll be asked to take the mention out). Mentions in messages, group chats and Notes Life chat never notify anyone: those are conversations, and a mention there doesn't pull anyone in. Up to 10 people are told per comment, journal or moment.
+**Who gets told:** when you @mention someone in a comment or reply, a published journal, a moment, a store review or a seller's reply, a ClockIt's title or description (when it's for everyone), or a recommendation (once the person it's about approves it), they get a notification in their bell with a few words around the mention and a link to it. Each person is told once for each thing, so editing a comment or a journal only tells people you newly mention. Nobody is told about mentioning themselves, and if either of you has blocked the other, no notification goes. Someone in teen mode is told only when they follow you, and in a moment you can't @mention them unless they follow you (you'll be asked to take the mention out). Mentions in messages, group chats and Notes Life chat never notify anyone: those are conversations, and a mention there doesn't pull anyone in. Up to 10 people are told per comment, journal or moment.
 `),
     A("interests-and-topics", "Choosing your interests and topics", "Getting started", `
 **Your interests:** go to [Choose your interests](/interests) and pick the topics you want to read about (up to 12, at least 3 makes a good feed). Your feed's **For you** tab shows posts on them, newest first: journals, NotesDrama, ClockIt-Na videos, NotesCube, lives, events, Notes Market items and Notes Academy courses, with posts from people you follow. They come first in your monthly digest too. The Places topics (Africa, Nigeria, Lagos, Abuja) follow a place: events there show under For you. Change them any time.
@@ -1226,6 +1232,18 @@ ${academyFaq().map((f) => `**${f.q}** ${f.a}`).join("\n\n")}`),
 **On a computer:** the journal feed has the same places in a menu on the left, and Most read and Who to follow on the right. On the other pages, the top bar links to Journals, Market, Academy, Trending, Pricing and About; Contact is in the footer and on the About page.
 
 A conversation or a call fills the whole screen on a phone; go back with the arrow at the top left.`),
+    A("notifications", "Your notifications: the bell and its three tabs", "Getting started", `
+Tap the **bell** at the top. On a phone it opens [your notifications](/notifications); on a computer it opens a panel, and **See all notifications** opens the page. The number on the bell is how many rows are new.
+
+- **People:** likes, comments, replies, mentions, gifts, new followers and subscribers, and new posts from people you follow. Likes on the same journal are one row. ClockIt-Na, NotesCube and NotesChat take one row each: tap it to see what's in it.
+- **Orders & money:** orders, deliveries, bookings, payouts, your wallet, plans, coupons and stock.
+- **Updates:** events, communities, jobs, badges, Nana and news from #NotesApp.
+
+**Needs you** is a box above every tab for what you shouldn't miss: a delivery to confirm, a problem reported on an order or a session, a payout on hold, a job offer, a suspended account or a post that was taken down. Each stays until you open it, until it's sorted out, or for 30 days. **Mark all read** leaves these alone.
+
+**Older ones:** open the page and tap **Show older**.
+
+Notifications on your phone or computer when #NotesApp is closed are separate: see [Install the app](/install).`),
     A("profile-pictures-and-links", "Your profile picture, past pictures and social links", "Getting started", `
 **Changing your picture:** tap the **+** on your picture (on your profile, or on "You" at the top of the journal feed) and choose **Update profile picture**, or use [Edit profile](/profile/edit).
 

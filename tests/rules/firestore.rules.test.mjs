@@ -940,9 +940,10 @@ test("Media is API-only: posts, uploads, usage and settings are never read or wr
     await setDoc(doc(d, "mediaSettings/pub"), { uid: "pub", hideAllSite: false, hiddenSite: [] });
     await setDoc(doc(d, "clockitPrefs/pub"), { uid: "pub", hidden: ["p1"] });
     await setDoc(doc(d, "mediaPosts/p1/mediaComments/c1"), { uid: "alice", postId: "p1", text: "hi" });
+    await setDoc(doc(d, "mediaCommentLikes/c1_alice"), { uid: "alice", postId: "p1", commentId: "c1", on: true });
   });
   for (const ctx of [as("pub"), as("alice"), anon()]) {
-    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub", "mediaPosts/p1/mediaComments/c1"]) await assertFails(getDoc(doc(ctx, path)));
+    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub", "mediaPosts/p1/mediaComments/c1", "mediaCommentLikes/c1_alice"]) await assertFails(getDoc(doc(ctx, path)));
     await assertFails(getDocs(query(collection(ctx, "mediaPosts"), where("ownerUid", "==", "pub"))));
   }
   await assertFails(setDoc(doc(as("pub"), "mediaPosts/p2"), { ownerUid: "pub", kind: "pictures", audience: "everyone", status: "ready" }));
@@ -1583,6 +1584,13 @@ test("notifications and comments: only the server creates them; members read and
   await assertFails(getDoc(doc(as("bob"), "notifications/n1")));
   await assertSucceeds(updateDoc(doc(as("alice"), "notifications/n1"), { read: true }));
   await assertFails(updateDoc(doc(as("alice"), "notifications/n1"), { message: "changed" }));
+  // the bell's own lists (lib/notifications.ts): the newest, and the unopened "Needs you" ones; pinning is the server's alone
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "notifications/n2"), { recipientUid: "alice", type: "order", message: "m", read: false, pin: true, pinKey: "order_1", createdAt: "y" }));
+  const pinsOf = (who, uid) => getDocs(query(collection(as(who), "notifications"), where("recipientUid", "==", uid), where("pin", "==", true), where("read", "==", false), limit(5)));
+  assert.equal((await assertSucceeds(pinsOf("alice", "alice"))).size, 1);
+  await assertSucceeds(getDocs(query(collection(as("alice"), "notifications"), where("recipientUid", "==", "alice"), orderBy("createdAt", "desc"), limit(20))));
+  await assertFails(pinsOf("bob", "alice"));
+  await assertFails(updateDoc(doc(as("alice"), "notifications/n1"), { pin: true }));
   // comments stay public to read; their author (or moderation) can delete
   await assertSucceeds(getDoc(doc(as("bob"), "notes/pub1/comments/c1")));
   await assertFails(deleteDoc(doc(as("bob"), "notes/pub1/comments/c1")));

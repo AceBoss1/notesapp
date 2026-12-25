@@ -17,11 +17,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Record<
   return p ? { ...previewMetadata(p, clockitHref({ start: v! })), icons: ICONS } : PLAIN;
 }
 
-// 👌 ClockIt-Na (lib/clockit.ts, docs/CLOCKIT.md). ?feed=following|trending, ?u=<username> (one creator's videos), ?remixes=<post> (every remix of one video), ?v=<post> (open on it).
+// 👌 ClockIt-Na (lib/clockit.ts, docs/CLOCKIT.md). ?feed=following|trending, ?u=<username> (one creator's videos), ?remixes=<post> (every remix of one video), ?v=<post> (open on it), &comments=1 (with its comments open: from a notification).
 export default function ClockitPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const one = (k: string) => { const v = searchParams[k]; return typeof v === "string" ? v : undefined; };
   const f = one("feed");
   const username = one("u")?.replace(/^@/, "") || null;
   const remixesOf = one("remixes") || null;
-  return <ClockitFeed feed={isClockitFeed(f) && f !== "creator" && f !== "remixes" ? f : "foryou"} username={username} remixesOf={remixesOf} start={one("v") ?? null} days={cleanDays(one("days"))} />;
+  return <ClockitFeed feed={isClockitFeed(f) && f !== "creator" && f !== "remixes" ? f : "foryou"} username={username} remixesOf={remixesOf} start={one("v") ?? null} days={cleanDays(one("days"))} openComments={!!one("v") && one("comments") === "1"} />;
 }

@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { notifyBell } from "./email";
+import { clearPins } from "./notice-pins-server";
 import { JobsError } from "./jobs";
 import { addHireToTeam, hiringTeamFor, type HireTeamResult } from "./jobs-server";
 import { cleanAcceptName, cleanOfferTerms, offerDocument, offerExpired, type JobOffer } from "./job-offers";
@@ -55,7 +56,7 @@ export async function sendOffer(db: Firestore, me: Me, appId: unknown, now = new
   const document = offerDocument(cur.terms, { orgName, rcNumber: org.org?.rcNumber, candidateName: String(cur.candidateName), date: lagosDay(now) });
   await ref.update({ status: "sent", document, orgName, sentAt: now.toISOString(), sentBy: me.uid, updatedAt: now.toISOString(), updatedBy: me.uid });
   if (a.status !== "offer") await appRef.update({ status: "offer", updatedAt: now.toISOString() });
-  await notifyBell({ uid: String(a.uid), type: "job", linkHref: "/profile/applications", message: `${orgName} has sent you an offer for ${a.jobTitle}. Read it and accept or decline on Your job search.` }).catch(() => {});
+  await notifyBell({ uid: String(a.uid), type: "job", linkHref: "/profile/applications", message: `${orgName} has sent you an offer for ${a.jobTitle}. Read it and accept or decline on Your job search.`, pin: { key: `offer_${id}`, title: "You have a job offer", text: `${a.jobTitle} at ${orgName}. Accept or decline it.`, act: "Read it" } }).catch(() => {});
   return toOffer(id, (await ref.get()).data()!);
 }
 
@@ -69,6 +70,7 @@ export async function withdrawOffer(db: Firestore, me: Me, appId: unknown, now =
   if (cur.status === "draft") { await ref.delete(); return; }
   if (cur.status !== "sent") return;
   await ref.update({ status: "withdrawn", withdrawnAt: now.toISOString(), updatedAt: now.toISOString(), updatedBy: me.uid });
+  await clearPins(db, String(a.uid), `offer_${id}`);
   await notifyBell({ uid: String(a.uid), type: "job", linkHref: "/profile/applications", message: `${cur.orgName} has withdrawn its offer for ${a.jobTitle}.` }).catch(() => {});
 }
 
@@ -88,6 +90,7 @@ export async function respondToOffer(db: Firestore, uid: string, appId: unknown,
     const acceptedName = cleanAcceptName(b.name);
     await ref.update({ status: "accepted", acceptedName, respondedAt: now.toISOString(), updatedAt: now.toISOString() });
     await ref.update({ purgeAt: null }).catch(() => {});
+    await clearPins(db, uid, `offer_${id}`);
     await appRef.update({ status: "hired", updatedAt: now.toISOString() });
     await tellFirm(`${who} accepted your offer for ${a.jobTitle}.`);
     const hire = await addHireToTeam(db, { uid: String(cur.sentBy || a.orgUid) }, id, a, now);
@@ -95,6 +98,7 @@ export async function respondToOffer(db: Firestore, uid: string, appId: unknown,
   }
   const declineReason = String(b.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
   await ref.update({ status: "declined", respondedAt: now.toISOString(), updatedAt: now.toISOString(), ...(declineReason ? { declineReason } : {}) });
+  await clearPins(db, uid, `offer_${id}`);
   await tellFirm(`${who} declined your offer for ${a.jobTitle}.${declineReason ? ` They said: "${declineReason}"` : ""}`);
   return { status: "declined" };
 }

@@ -1,165 +1,52 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { User } from "firebase/auth";
-import {
-  subscribeToNotifications,
-  markNotificationRead,
-  markAllRead,
-  AppNotification,
-  NotificationType,
-} from "@/lib/notifications";
-import GiftArt, { GiftArtStyles } from "@/components/GiftArt";
-import { findGift, isGiftMotif } from "@/lib/gift-catalogue";
-import { playGift } from "@/lib/gift-play";
-import { withReturn } from "@/lib/growth";
+import { usePathname } from "next/navigation";
+import type { User } from "firebase/auth";
+import Link from "@/components/IntentLink";
+import { BellIcon } from "@/components/shell/icons";
+import NoticeTabs from "@/components/notifications/NoticeTabs";
+import { useNotices } from "@/lib/use-notices";
 
-const ICON: Record<NotificationType, string> = {
-  like: "♥",
-  comment: "💬",
-  reply: "↩",
-  new_post: "📝",
-  suspended: "⚠",
-  unsuspended: "✓",
-  appeal_rejected: "✕",
-  content_check: "🛡",
-  arcade: "🏆",
-  role_changed: "🎖",
-  gift: "🎁",
-  coauthor: "🤝",
-  stock: "📦",
-  badge: "✔",
-  order: "🛍",
-  merch: "👕",
-  booking: "📅",
-  ad: "📣",
-  plan: "⭐",
-  org: "🏢",
-  message: "💬",
-  moment: "💬", // a reply to your moment is a conversation too
-  team: "📋",
-  community: "👥",
-  job: "💼",
-  ventures: "🚀",
-  partners: "🤝",
-  event: "📅",
-  coupon: "🏷️",
-  announcement: "📢",
-  volunteer: "🙌",
-  books: "🧾",
-  devices: "📱",
-  hotel: "🏨",
-  referral: "📈",
-  challenge: "🏆",
-  nana: "✨",
-  reminder: "🔔",
-  course: "🎓",
-  review: "★",
-  recommendation: "💬",
-  mention: "@",
-  subscribe: "🔔",
-};
-
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d`;
-}
-
-// `buttonClassName` restyles the round button (the phone header draws it in a soft circle); `panelClassName` places the list.
-export default function NotificationBell({ user, buttonClassName, panelClassName }: { user: User; buttonClassName?: string; panelClassName?: string }) {
+// The bell in the header (Adams, 24 Dec 2026: three tabs; lib/notice-groups.ts sorts them). On a computer it opens a panel with the tabs;
+// on a phone (`page`) it goes to /notifications. The number is unread rows in the three tabs plus what needs the member.
+// `buttonClassName` restyles the round button for the header it sits in.
+export default function NotificationBell({ user, buttonClassName, page = false }: { user: User; buttonClassName?: string; page?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const boxRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const pathname = usePathname();
+  const notices = useNotices(user.uid);
+  const n = notices.counts.total;
 
+  useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
-    const unsub = subscribeToNotifications(user.uid, setNotifications);
-    return unsub;
-  }, [user.uid]);
-
-  useEffect(() => {
-    function onClick(e: MouseEvent) {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
-    }
+    if (!open) return;
+    const onClick = (e: MouseEvent) => { if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); } };
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
-  }, []);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
+  }, [open]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  function handleClick(n: AppNotification) {
-    markNotificationRead(n.id).catch(() => {});
-    setOpen(false);
-    // An animated gift plays when its notification is opened (the price is the catalogue's; the message carries the exact amount).
-    if (isGiftMotif(n.giftAnim)) {
-      const g = findGift(n.giftAnim);
-      const qty = Number((n as { giftQty?: unknown }).giftQty) > 1 ? Number((n as { giftQty?: unknown }).giftQty) : 1;
-      playGift({ giftId: n.giftAnim, name: g?.name ?? "A gift", priceKobo: (g?.priceKobo ?? 0) * qty, key: `bell_${n.id}`, ...(qty > 1 ? { quantity: qty } : {}) });
-    }
-    if (n.linkHref) router.push(withReturn(n.linkHref, "bell")); // ?r=bell: a return through a bell counts for it (lib/growth.ts)
-  }
+  const look = buttonClassName ?? "relative flex h-9 w-9 items-center justify-center rounded-full text-ink hover:text-crimson-bright";
+  const label = n > 0 ? `Notifications, ${n > 9 ? "more than 9" : n} new` : "Notifications";
+  const face = (
+    <>
+      <BellIcon className="h-[22px] w-[22px]" />
+      {n > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 font-ui text-[10px] font-bold leading-none" style={{ background: "#e5122f", color: "#fff" }}>{n > 9 ? "9+" : n}</span>}
+    </>
+  );
+  // On its own page the bell has nowhere to go, on either size of screen.
+  if (page || pathname === "/notifications") return <Link href="/notifications" aria-label={label} className={look} data-bell>{face}</Link>;
 
   return (
     <div ref={boxRef} className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Notifications"
-        className={buttonClassName ?? "relative flex h-9 w-9 items-center justify-center rounded-full text-ink hover:text-crimson-bright"}
-      >
-        <span className="text-lg leading-none">🔔</span>
-        {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-crimson px-1 font-mono text-[9px] font-bold text-paper">
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
-        )}
-      </button>
-
+      <button ref={buttonRef} type="button" onClick={() => setOpen((v) => !v)} aria-label={label} aria-haspopup="dialog" aria-expanded={open} className={look} data-bell>{face}</button>
       {open && (
-        <div className={`${panelClassName ?? "absolute left-0 top-full mt-2 w-[min(20rem,calc(100vw-4rem))] lg:left-auto lg:right-0 lg:w-80"} z-50 max-h-96 overflow-y-auto rounded-xl2 border border-rule bg-card text-ink shadow-lg`}>
-          <div className="flex items-center justify-between border-b border-rule p-3">
-            <p className="font-ui text-sm font-bold text-ink">Notifications</p>
-            {unreadCount > 0 && (
-              <button
-                onClick={() => markAllRead(notifications).catch(() => {})}
-                className="font-mono text-[10px] uppercase tracking-wideish text-crimson-bright hover:text-crimson"
-              >
-                Mark all read
-              </button>
-            )}
-          </div>
-
-          {notifications.some((n) => isGiftMotif(n.giftAnim)) && <GiftArtStyles />}
-          {notifications.length === 0 ? (
-            <p className="p-6 text-center text-sm text-slate">
-              Nothing yet — likes, comments, and follows show up here.
-            </p>
-          ) : (
-            <div>
-              {notifications.map((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => handleClick(n)}
-                  className={`flex w-full items-start gap-3 border-b border-rule p-3 text-left transition-colors last:border-b-0 hover:bg-paper ${
-                    n.read ? "" : "bg-crimson/5"
-                  }`}
-                >
-                  {isGiftMotif(n.giftAnim) ? <span className="-my-1 flex-shrink-0"><GiftArt id={n.giftAnim} size={32} /></span> : <span className="mt-0.5 text-base leading-none">{ICON[n.type]}</span>}
-                  <div className="flex-1">
-                    <p className="text-sm text-ink">{n.message}</p>
-                    <p className="mt-1 font-mono text-[10px] text-slate">{timeAgo(n.createdAt)}</p>
-                  </div>
-                  {!n.read && <span className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-crimson" />}
-                </button>
-              ))}
-            </div>
-          )}
+        <div role="dialog" aria-label="Notifications" className="absolute right-0 top-full z-50 mt-2 flex max-h-[min(80vh,46rem)] w-[27rem] flex-col overflow-hidden rounded-xl2 border border-rule bg-card text-left text-ink shadow-2xl">
+          <NoticeTabs notices={notices} scroll onLeave={() => setOpen(false)} />
+          <Link href="/notifications" onClick={() => setOpen(false)} className="block shrink-0 border-t border-rule py-3 text-center font-ui text-sm font-bold text-crimson-bright hover:bg-field">See all notifications</Link>
         </div>
       )}
     </div>

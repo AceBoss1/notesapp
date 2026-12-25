@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     await Promise.all([
       sendEmail({ to: support, subject: `Session problem reported — ${reference}`, text: `A client reported a problem with the session on ${when} (@${b.username}):\n"${reason}"\n\nThe payout is frozen; resolve it on /admin/payments (release or refund).\nReference: ${reference}` }),
       sendEmail({ to: b.clientEmail, bell: { uid: user.uid, type: "booking", linkHref: "/bookings" }, subject: "We got your report", text: `Thanks — we've paused the publisher's payout for the session on ${when} and will review what you reported. We'll email you with the outcome.\nReference: ${reference}\n\n#NotesApp` }),
-      pubEmail ? sendEmail({ to: pubEmail, bell: { uid: b.publisherUid, type: "booking", linkHref: "/bookings" }, subject: "Session payout paused for review", text: `The client reported a problem with the session on ${when}, so your payout is paused while we review it. We'll be in touch.\nReference: ${reference}\n\n#NotesApp` }) : Promise.resolve(true),
+      pubEmail ? sendEmail({ to: pubEmail, bell: { uid: b.publisherUid, type: "booking", linkHref: "/bookings", pin: { key: `problem_${reference}`, title: "A session payout is paused", text: `Your client reported a problem with ${when}. We're reviewing it.`, act: "Open" } }, subject: "Session payout paused for review", text: `The client reported a problem with the session on ${when}, so your payout is paused while we review it. We'll be in touch.\nReference: ${reference}\n\n#NotesApp` }) : Promise.resolve(true),
     ]).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch (err) {

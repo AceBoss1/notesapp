@@ -6,6 +6,8 @@
 // Stored: mediaPosts/{id}/mediaComments/{commentId}, closed to browsers like everything under mediaPosts (firestore.rules); the post's
 // commentsCount is kept by the server. Named mediaComments, never comments: firestore.rules opens every collection named comments to
 // anyone (journals' collection-group reads), which would show a teen's comments to people they don't follow back.
+// Likes on a comment (Adams, 24 Dec 2026, with ClockIt-Na's notifications): mediaCommentLikes/{commentId}_{uid} holds { uid, postId,
+// commentId, on, at }, and the comment's `likes` moves with it.
 
 export const MEDIA_COMMENT_MAX = 500;
 export const MEDIA_COMMENTS_PAGE = 30;
@@ -13,6 +15,8 @@ export const MEDIA_COMMENTS_PAGE = 30;
 export type MediaComment = {
   id: string; postId: string; uid: string; username: string; name: string; avatar: string;
   text: string; createdAt: string; parentId?: string; byOwner?: boolean; removed?: boolean;
+  likes?: number; // how many liked it (absent on comments nobody has)
+  liked?: boolean; // the viewer did (worked out per viewer, never stored)
 };
 // What the viewer gets for one post.
 export type MediaCommentThread = {

@@ -25,6 +25,13 @@ export const metadata: Metadata = {
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
+    title: "Notifications in three tabs",
+    tag: "Live · Everyone",
+    body: "Live now: the bell sorts what's new into People, Orders & money, and Updates. What you shouldn't miss, like a delivery to confirm or a payout on hold, waits in Needs you above every tab until you open it.",
+    detail: "Likes on the same journal are one row with everyone's names, and ClockIt-Na, NotesCube and NotesChat take one row each. On a phone the bell opens a full page, on a computer a panel, and older notifications are a tap away.",
+    link: { href: "/notifications", label: "See your notifications →" },
+  },
+  {
     title: "NotesChat button for your site and any website",
     tag: "Live · Business",
     body: "Live now: NotesChat has its own page (notesapp.name.ng/noteschat), its own mark of two speech bubbles with na on the brand page, emoji and stickers, and help articles now show screenshots. TeamHub, NotesJob, Notes Live, Media Live Studio PRO, Business books, NotesCycle, NotesCalendar, NotesApp Ventures and Notes Market have their own logos too, shown in the menus, side menu and phone tabs (a line logo, and the full logo on the page you're on), and ClockIt-Na has a new look. Anya, our smart glasses, has its logo: anya drawn as a face wearing glasses. A chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat; anyone not on #NotesApp can sign in with Google or leave their name and number, which lands in your NotesChat inbox with a WhatsApp link.",
@@ -55,7 +62,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "👌 ClockIt-Na: short videos, full screen",
     tag: "Live · Video",
-    body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Post one photo or up to 10 with a sound and transitions. Remix as a Duet, top and bottom, picture in picture, a Stitch (up to 5 seconds of theirs first) or sound only, and swap places with the original. Every video shows its date, and Share has Download video when the creator allows it. Comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. Views from people without an account count too.",
+    body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Post one photo or up to 10 with a sound and transitions. Remix as a Duet, top and bottom, picture in picture, a Stitch (up to 5 seconds of theirs first) or sound only, and swap places with the original. Every video shows its date, and Share has Download video when the creator allows it. Comment, like a comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. The bell at the top opens ClockIt-Na's own notifications: Activity, with a filter for likes and saves, comments or mentions, Like and Reply right there, and New followers with Follow back. Views from people without an account count too.",
     detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days and how many of your 3 ClockIt-Na pins you've used (apart from your Media's pins). Pin, Unpin (with a swap when all 3 are used) and Delete are in ⋯ on each of your videos, however old. Next: streaming a game and playing a friend live.",
     link: { href: "/clockit", label: "Open ClockIt-Na →" },
   },

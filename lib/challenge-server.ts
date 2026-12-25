@@ -457,7 +457,7 @@ async function recordWin(db: Firestore, roomId: string, r: RoomDoc, hostUsername
   const hold = await winHoldReasons(db, roomId, r).catch(() => ["the checks on the live couldn't run"]);
   if (hold.length) await holdWin(db, roomId, hold);
   else if (made.review === "ok") await openPrizes(db, made, now);
-  await notifyBell({ uid: r.hostUid, type: "challenge", linkHref: "/profile/challenge", message: `Your live reached ${s.liveBar.toLocaleString("en-NG")} counted viewers: the ₦1,000,000 giveaway is open. Check your identity and pick your followers in your challenge dashboard.` }).catch(() => {});
+  await notifyBell({ uid: r.hostUid, type: "challenge", linkHref: "/profile/challenge", message: `Your live reached ${s.liveBar.toLocaleString("en-NG")} counted viewers: the ₦1,000,000 giveaway is open. Check your identity and pick your followers in your challenge dashboard.`, pin: { key: `win_${roomId}`, title: "Your ₦1,000,000 giveaway is open", text: "Check your identity and pick your followers.", act: "Open" } }).catch(() => {});
   return true;
 }
 async function sendToReview(db: Firestore, winId: string, review: LiveReview, now: Date) {

@@ -34,6 +34,7 @@ Nigeria Startup Act label and others): see `docs/STARTUP_PROGRAMMES.md`.
 | 22 | **HubSpot for Startups Global Pitch Competition** (with Global Startup Awards): USD 10,000; 5 finalists pitch live; every deck goes to a VC database: §26 | [offers.hubspot.com](https://offers.hubspot.com/startups/pitch-your-startup-for-a-chance-to-win-10000) (join HubSpot for Startups first: free) | **30 November 2026** (the page says both midnight CET and 2 p.m. PST, which disagree: send by **29 Nov**); finalists 1 Dec; live 8 Dec | nothing | apply with the deck (§26) |
 | 23 | **Yale Africa Startup Review, YASR30 2027** (30 startups building in and for Africa; investor introductions, innovation awards, the conference at Yale SOM on 3 April 2027): §27 | [Dira application](https://dirahq.com/apply/yale-africa-startup-review-yasr-asel) | **18 December 2026** | nothing found; a trip to New Haven only if we choose to attend | apply in December, after No Excuses (§27) |
 | 24 | **Stage 2 Capital, Catalyst IV** (USD 200k pre-seed cheques for **B2B AI**) and **Antler Lagos** (USD 100k for 10%): §28 | partners directly; [antler.co/apply](https://www.antler.co/apply) | none published | equity | **not now**: see §28 |
+| 25 | **ElevenLabs Startup Grants** (about 12 months of voice free, about 33M characters; speech for Nana, voice notes and NotesDrama): §33 | [elevenlabs.io/startup-grants](https://elevenlabs.io/startup-grants) | none (rolling) | nothing | **applied** (recorded 11 October 2026); waiting for their answer |
 
 Declined for now: **Peachscore** (its "grant" is applied toward an enrollment fee; apply only if it's confirmed in writing that we pay
 nothing) and **Capital Wings** (§7: nobody named, no registration number or licence, placeholder legal pages).
@@ -70,7 +71,7 @@ pitch.tech deck" note below.
 
 ### Deadlines at a glance (as of Thursday 19 November 2026; four added Tuesday 24 November)
 
-Lagos times in brackets. Applied so far: **Cloudflare for Startups** (19 November 2026) and the **No Excuses Fund: submitted
+Lagos times in brackets. Applied so far: **ElevenLabs Startup Grants** (recorded 11 October 2026, waiting for approval: §33), **Cloudflare for Startups** (19 November 2026) and the **No Excuses Fund: submitted
 25 November 2026** (reference **NEF-CDT7MT**; everyone hears on **15 January 2027**, selected or not; questions to
 noexcuses@get.tech). Nothing can be edited after submitting.
 
@@ -1808,4 +1809,41 @@ pre-seed; links to EdTech hubs in Kenya and Ghana, where we're growing next.
 
 **Attachments:** the deck (24 November numbers); a 60-second screen recording: a timed mock, a wrong answer, then the Nana tutor
 explaining it in Pidgin.
+
+---
+
+## 33. ElevenLabs Startup Grants: voice for Nana, voice notes and NotesDrama
+
+> Status: **applied, waiting for approval** (recorded in Admin → Grants & subscriptions on 11 October 2026 as a pending grant). Added
+> to this file on 23 December 2026: until then the application was only in `lib/grants.ts` and `docs/STARTUP_PROGRAMMES.md`. Fill the
+> `[brackets]` from the ElevenLabs account or the confirmation email.
+
+**What it is:** [ElevenLabs Startup Grants](https://elevenlabs.io/startup-grants): about **12 months free, about 33M characters**
+applied for directly. Through the Stripe Atlas perks (after NotesApp Inc is formed) it is **12 months and 44M characters** (code
+`11stripe302`), so if this application is turned down, apply again through Atlas (`docs/STARTUP_PROGRAMMES.md`).
+
+**What we applied for:** ElevenCreative, text to speech and speech to text, for the adult product only. Their rules: fewer than 25
+employees, one grant per company, and no grants for products aimed at under-18s, so the kids' and teen work stays out of it.
+
+| | |
+|---|---|
+| Sent | `[date sent]` (recorded 11 October 2026) |
+| Account | `[the email the ElevenLabs account is on]` |
+| Reference | `[application or ticket reference, if they gave one]` |
+| Answer | `[approved / declined, and the date]` |
+| Credits | `[characters and months granted]`, starting `[date]`, ending `[date]` |
+
+**What it pays for:**
+- **Nana's voice** and voice answers, in English, Pidgin and Kiswahili.
+- **Voice notes**: speech to text for captions and search.
+- **NotesDrama studio voices**: recorded audio per line in place of the device's voices (Listen mode is built; `docs/NOTES_DRAMA.md`).
+  At list price about US$0.08 per 1,000 characters, about US$2 an episode, so the grant covers the early series.
+
+**When the answer comes:**
+- **Approved:** in Admin → Grants & subscriptions, open the ElevenLabs grant, press **Approved**, then enter the credits and the dates,
+  so the hub warns before they run out. Then switch on studio voices for NotesDrama and Nana's voice in that order.
+- **Declined:** note it here with the reason, and apply through the Stripe Atlas perk once the Inc is formed.
+
+**For other forms that ask about credits and partners:** "We've applied for the ElevenLabs Startup Grant (voice for our AI agent, voice
+notes and audio drama), waiting for approval" until it's approved; afterwards "ElevenLabs Startup Grant: `[characters]` over 12 months".
 
