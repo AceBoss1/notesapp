@@ -20,7 +20,7 @@ export default function AppSidebar() {
     { href: "/trending", label: "Trending", Icon: TrendingIcon },
     { href: "/shop", label: "Market", Icon: MarketIcon },
     { href: "/academy", label: "Academy", Icon: AcademyIcon },
-    ...(MESSAGES_LIVE ? [{ href: "/messages", label: "Messages", Icon: MessagesIcon, badge: unreadDms }] : []),
+    ...(MESSAGES_LIVE ? [{ href: "/messages", label: "NotesChat", Icon: MessagesIcon, badge: unreadDms }] : []),
     { href: "/saved", label: "Saved", Icon: SavedIcon },
     { href: me, label: "Profile", Icon: ProfileIcon },
   ];

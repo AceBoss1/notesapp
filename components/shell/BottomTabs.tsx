@@ -35,7 +35,7 @@ export default function BottomTabs() {
     { href: "/shop", label: "Market", Icon: MarketIcon, on: pathname === "/shop" },
     { href: "/academy", label: "Academy", Icon: AcademyIcon, on: pathname === "/academy" || pathname.startsWith("/academy/") },
     MESSAGES_LIVE
-      ? { href: "/messages", label: "Messages", Icon: MessagesIcon, on: pathname.startsWith("/messages"), badge: unreadDms }
+      ? { href: "/messages", label: "NotesChat", Icon: MessagesIcon, on: pathname.startsWith("/messages"), badge: unreadDms }
       : { href: "/trending", label: "Trending", Icon: TrendingIcon, on: pathname === "/trending" },
     { href: me, label: "Profile", Icon: ProfileIcon, on: !!profile && pathname === me },
   ];
