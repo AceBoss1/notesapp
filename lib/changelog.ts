@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.309.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own 3 pins, apart from the 3 on your #NotesApp Media, and your profile shows how many you've used (2 of 3 pinned on ClockIt-Na). Videos you pinned before stay pinned." },
+      { kind: "added", text: "Pin and unpin from ⋯ on any of your own ClockIt-Na videos, however old. When all 3 are used, pick one to swap out." },
+      { kind: "added", text: "Delete a ClockIt from ⋯ on the video." },
+      { kind: "changed", text: "The small Pin button on each tile of your ClockIt-Na profile is gone: Pin is in ⋯ on the video." },
+    ],
+  },
+  {
     version: "v0.307.1",
     bump: "patch",
     date: "2026-12-25",

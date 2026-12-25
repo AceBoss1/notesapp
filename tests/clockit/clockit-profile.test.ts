@@ -3,13 +3,13 @@
 import assert from "node:assert/strict";
 import {
   A_FAN, CLOCKIT_PROFILE_PATH, FAN_BOARD_TOP, FAN_POINTS_WORDS, clockitProfileHref, followLabel, friendsOf, giftKinds, giftTotal, gifterShown, isProfileTab,
-  isProfileView, mostGifted, orderVideos, pinLimitNote, short, sumLikes, tabsFor, topOfBoard, trend, weekCounts, weekWindows, withPin,
+  isProfileView, mostGifted, orderVideos, short, sumLikes, tabsFor, topOfBoard, trend, weekCounts, weekWindows, withPin,
 } from "../../lib/clockit-profile";
 import {
   ANALYTICS_TABS, addCompare, byPeriodViews, changePct, cleanPeriod, dailyBars, isAnalyticsTab, leftOut, periodCounts, periodWindows, pickForAnalytics,
   shownMetrics, watchedPct, type Metric,
 } from "../../lib/clockit-analytics";
-import { MEDIA_PINNED_MAX } from "../../lib/media-rules";
+import { CLOCKIT_PINNED_MAX, MEDIA_PINNED_MAX, clockitPinOf } from "../../lib/media-rules";
 import { CLOCKIT_ANALYTICS_PATH, clockitAnalyticsHref } from "../../lib/clockit";
 
 // ── Addresses ──
@@ -48,8 +48,12 @@ assert.deepEqual(once.map((x) => x.id), ["a", "d", "c", "b", "e"]);
 const back = withPin(once, "d", false, "2026-12-24");
 assert.deepEqual(back.map((x) => [x.id, x.pinned, x.pinnedAt]), [["a", true, "2026-12-24"], ["c", true, "2026-12-02"], ["b", false, undefined], ["e", false, undefined], ["d", false, undefined]]);
 assert.deepEqual(ordered.map((x) => x.id), ["d", "c", "b", "e", "a"]);
-assert.match(pinLimitNote(MEDIA_PINNED_MAX), new RegExp(`up to ${MEDIA_PINNED_MAX}\\. Unpin one first`));
-assert.match(pinLimitNote(1), /Media studio/, "the limit was reached by posts pinned on their Media that don't show here");
+// ClockIt-Na's own pins: 3, apart from the Media's 3. A video pinned before keeps its pin until it's pinned or unpinned on ClockIt-Na.
+assert.equal(CLOCKIT_PINNED_MAX, 3); assert.equal(MEDIA_PINNED_MAX, 3);
+assert.deepEqual(clockitPinOf({ kind: "video", pinned: true, pinnedAt: "2026-12-01" }), { on: true, at: "2026-12-01" }, "pinned before v0.309.0: still pinned");
+assert.deepEqual(clockitPinOf({ kind: "picture", pinned: true, pinnedAt: "2026-12-01" }), { on: false }, "a picture pinned on Media isn't a ClockIt pin");
+assert.deepEqual(clockitPinOf({ kind: "video", pinned: true, clockitPinned: false }), { on: false }, "unpinned on ClockIt-Na, still pinned on Media");
+assert.deepEqual(clockitPinOf({ kind: "video", pinned: false, clockitPinned: true, clockitPinnedAt: "2026-12-25" }), { on: true, at: "2026-12-25" }, "pinned on ClockIt-Na only");
 assert.equal(sumLikes([{ likes: 3 }, { likes: 0 }, { likes: 12 }]), 15);
 
 // ── Gifts: kinds and counts, never money ──
