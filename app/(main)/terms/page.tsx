@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { POLICY_TEXT } from "@/lib/cancellation";
 import { LEGAL_CONTACT, LEGAL_VERSION } from "@/lib/legal";
-import { COMPANY_INFO } from "@/lib/site";
+import { COMPANY_INFO, US_COMPANY } from "@/lib/site";
 import { TIERS, formatPercent } from "@/lib/tiers";
 import { loadLivePricing } from "@/lib/pricing-server";
 
@@ -45,14 +45,30 @@ export default async function TermsPage() {
       <p>Every photo, video frame and text that people other than you can see is checked by AI before it is published: journals, community posts and comments, Moments, Media posts, shop items, events, and your profile&apos;s name, bio and pictures. The same rules apply to public, followers-only and subscriber-only content; there is no exception for paid content. Private one-to-one and group messages are not checked. Content showing sexual content, gore, violence, self-harm, drugs, weapons, or hate or extremism is not published; news, medical and art are judged in context, and borderline cases go to a person instead of being blocked. If something you post breaks these rules it is not published: it stays as a draft, we tell you what was found and where, and it counts as a strike. Several strikes within a set time pause your posting for a set time (you can still read and send messages), and a further strike after that closes the account; how many, and for how long, are set by #NotesApp and may change. Every strike can be appealed with &ldquo;Ask for a review&rdquo;; a person on our Trust &amp; safety team decides, and if they restore your post it is published and the strike is removed. A community is closed only if its owner or moderators keep posting or approving content that breaks these rules; its members are warned first, and its owner can appeal. Child sexual abuse material leads to the account being closed at once and permanently, and we report it to the authorities. If our checks are briefly unavailable we publish your post and check it later, and we may then take it down under these rules. Automated checks can make mistakes; tell us through &ldquo;Ask for a review&rdquo; and a person will look again.</p>
 
       <h2>3. Paid sessions and subscriptions</h2>
-      <p>Publishers set their own prices within platform limits. Payments are processed by Paystack; #NotesApp does not store card details. Session times are in Lagos time (WAT). Journal subscriptions renew monthly until cancelled and unlock the publisher's premium entries.</p>
+      <p>Publishers set their own prices within platform limits. Payments are processed by Paystack, Flutterwave or Stripe, depending on the currency you pay in (section 3a); #NotesApp does not store card details. Session times are in Lagos time (WAT). Journal subscriptions unlock the publisher's premium entries. Naira journal subscriptions renew monthly until cancelled. Subscriptions paid in another currency last one month at a time and do not renew by themselves.</p>
+
+      <h2 id="companies">3a. Which company you pay, and which company pays you</h2>
+      <p>Two companies handle payments on #NotesApp. The currency decides which one.</p>
+      <table>
+        <thead>
+          <tr><th>You pay in</th><th>Company that takes your payment</th><th>Through</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Naira</td><td>{COMPANY_INFO.legalName}, Nigeria (RC {COMPANY_INFO.rcNumber})</td><td>Paystack</td></tr>
+          <tr><td>Other African currencies we offer, except Botswana pula</td><td>{COMPANY_INFO.legalName}</td><td>Flutterwave</td></tr>
+          <tr><td>US dollars, pounds, euros, Canadian dollars, Botswana pula and our other currencies</td><td>{US_COMPANY.legalName}, {US_COMPANY.place}</td><td>Stripe</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Refunds</strong> come from the company that took your payment, the same way you paid.</p>
+      <p><strong>Creators</strong> paid in Nigeria or elsewhere in Africa are paid by {COMPANY_INFO.legalName}. Creators paid outside Africa are paid by {US_COMPANY.legalName}</p>
+      <p>The two companies settle with each other. That never changes your price, your earnings or your payout date.</p>
 
       <h2>4. Cancellations and refunds</h2>
       <p>{POLICY_TEXT}</p>
       <p>No-shows and disputes are reviewed by #NotesApp; payouts to the publisher may be held while a dispute is open.</p>
 
       <h2>5. Commission and payouts</h2>
-      <p>#NotesApp deducts a commission from paid sessions and subscriptions according to the publisher's tier ({rates}). Session earnings are released after the session takes place; subscription earnings after a 7-day dispute window. Payouts go to the bank account the publisher has verified.</p>
+      <p>#NotesApp deducts a commission from paid sessions and subscriptions according to the publisher's tier ({rates}). Session earnings are released after the session takes place; subscription earnings after a 7-day dispute window. Payouts go to the bank account or mobile money account the publisher has added and we have accepted, from the company named in section 3a.</p>
 
       <h2>5a. Paid plans, boosts and gifts</h2>
       <p>Pro and Business are paid plans billed monthly or yearly through Paystack and renewing automatically until you cancel. Cancelling stops renewal and you keep the plan until the end of the period you have paid for; plan fees are not refunded in part. If a renewal fails and is not resolved within a few days, the account returns to Free Basic. Boosts are sold by validated impressions and any undelivered impressions are refunded pro-rata when the boost ends. A member may cancel a running boost: impressions already delivered are not refunded, and half of the value of the undelivered impressions is refunded and half forfeited. If #NotesApp cancels a boost, the whole value of the undelivered impressions is refunded. Gifts are voluntary, final unless a problem is reported and reviewed, and are subject to the publisher's tier commission.</p>
@@ -95,7 +111,7 @@ export default async function TermsPage() {
       <p>These terms are governed by the laws of the Federal Republic of Nigeria.</p>
 
       <h2>8. Contact</h2>
-      <p>{COMPANY_INFO.legalName} (RC {COMPANY_INFO.rcNumber}) · {LEGAL_CONTACT}</p>
+      <p>{COMPANY_INFO.legalName} (RC {COMPANY_INFO.rcNumber}) and {US_COMPANY.legalName} ({US_COMPANY.place}) · {LEGAL_CONTACT}</p>
     </article>
     </>
   );
