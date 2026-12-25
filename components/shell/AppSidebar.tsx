@@ -6,9 +6,12 @@ import { useMember } from "@/lib/member-client";
 import { useInterests } from "@/lib/interests-client";
 import { hashtag } from "@/lib/topics";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
+import { brandIconForHref } from "@/lib/brand-icons";
+import BrandIcon from "@/components/brand/BrandIcon";
 import { AcademyIcon, ExploreIcon, HomeIcon, MarketIcon, MessagesIcon, ProfileIcon, SavedIcon, TrendingIcon } from "./icons";
 
-// The left column of the app frame on a computer (Moda redesign): where to go, Start a journal, and your topics.
+// The left column of the app frame on a computer (Moda redesign): where to go, Start a journal, and your topics. Our products (Market,
+// Academy, NotesChat) show their own logo (lib/brand-icons.ts): the line version, and the full logo on the page you're on.
 export default function AppSidebar() {
   const pathname = usePathname();
   const { profile, user, unreadDms } = useMember();
@@ -30,11 +33,12 @@ export default function AppSidebar() {
         <nav aria-label="Sections">
           <ul className="space-y-1">
             {items.map(({ href, label, Icon, ...i }) => {
-              const on = pathname === href;
+              const on = pathname === href || (href !== "/" && href !== me && pathname.startsWith(`${href}/`));
+              const brand = brandIconForHref(href); // our products show their own logo: line when not open, full when open
               return (
                 <li key={label}>
                   <Link href={href} aria-current={on ? "page" : undefined} className={`flex items-center gap-3.5 rounded-full px-5 py-3 font-ui text-[15px] ${on ? "bg-crimson/[0.07] font-bold text-crimson" : "font-medium text-ink hover:bg-card"}`}>
-                    <Icon className="h-5 w-5" />
+                    {brand ? <BrandIcon icon={brand} active={on} className="h-6 w-6 -mx-0.5" /> : <Icon className="h-5 w-5" />}
                     <span className="flex-1">{label}</span>
                     {"badge" in i && !!i.badge && <span className="rounded-full bg-crimson px-2 py-0.5 font-mono text-[10px] font-bold text-paper">{i.badge > 9 ? "9+" : i.badge}</span>}
                   </Link>

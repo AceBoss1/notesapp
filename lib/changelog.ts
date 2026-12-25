@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.314.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "Our products now show their own logos across #NotesApp: in the menu's More from #NotesApp, your shortcuts, the Explore apps and the kids' home. In the side menu and the phone tabs, Notes Market, Notes Academy, NotesChat and ClockIt-Na show a line version of their logo, and the full logo on the page you're on." },
+      { kind: "changed", text: "More from #NotesApp now says NotesJob, Notes Academy and Naija Exam Prep, and lists TeamHub." },
+      { kind: "changed", text: "ClockIt-Na's new hand is now its icon everywhere: the phone tab, its pages, its home-screen icon and its browser tab." },
+    ],
+  },
+  {
     version: "v0.313.0",
     bump: "minor",
     date: "2026-12-25",

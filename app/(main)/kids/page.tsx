@@ -6,6 +6,8 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { isKidUid } from "@/lib/kids";
 import { kidCall, type KidState } from "@/components/KidGuard";
+import { brandIconForHref } from "@/lib/brand-icons";
+import BrandIcon from "@/components/brand/BrandIcon";
 
 const TILES = [
   { key: "prep", href: "/exam-prep", emoji: "📚", title: "Naija Exam Prep", sub: "Practise questions and mocks" },
@@ -39,7 +41,7 @@ export default function KidsHome() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {on.map((t) => (
           <Link key={t.key} href={t.href} className="card flex items-center gap-4 p-5 hover:border-crimson">
-            <span className="text-4xl" aria-hidden>{t.emoji}</span>
+            {brandIconForHref(t.href) ? <BrandIcon icon={brandIconForHref(t.href)!} className="h-10 w-10" /> : <span className="text-4xl" aria-hidden>{t.emoji}</span>}
             <span><span className="block font-display text-2xl text-ink">{t.title}</span><span className="text-sm text-slate">{t.key === "life" ? (left > 0 ? `${left} min of play left today` : "Play time's done for today") : t.sub}</span></span>
           </Link>
         ))}
