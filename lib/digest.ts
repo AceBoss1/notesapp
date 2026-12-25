@@ -9,14 +9,16 @@
 //   from Quora: the story's picture sits at the right and the words wrap around it (img align="right", which every mail app,
 //     Outlook included, honours), a longer opening of the story with an inline "Read more »", and a "Read more in your feed"
 //     button.
-// Then, when there are any, "From ClockIt-Na", "From NotesCube" and "From NotesDrama" (the month's most watched short videos, videos
-// and dramas), and "From Notes Market" and "From Notes Academy" (the most viewed): four each, two to a row, the reader's interests first. Up to three sponsored slots (Admin → Ads): after the 2nd journal a boosted journal, after the 6th an
+// On top, under the title, the #1MillionNairaNotesAppChallenge in its own colours (challengeFor; v0.310.0).
+// Then, when there are any, "From NotesCube", "From Notes Live: highlights", "From NotesDrama" and "From ClockIt-Na" (the month's most
+// watched videos, live highlights, dramas and short videos, topped up with all-time favourites to four), and "From Notes Market" and "From Notes Academy" (the most viewed): four each, two to a row, the reader's interests first. Up to three sponsored slots (Admin → Ads): after the 2nd journal a boosted journal, after the 6th an
 // advert, and near the end, before the interests box, a boosted store item or an advert; each in the 1200 × 628 frame.
 // The #NotesApp mark leads the title ("Monthly Digest" drops to its own line on phones), and the logo the other emails carry
 // sits above the interests box.
 // Built with tables and inline styles only (mail apps ignore stylesheets); 600px wide on a computer, full width on a phone.
 
 import { withReturn } from "./growth";
+import { CHALLENGE_STARTS, type ChallengeSettings } from "./challenge";
 
 export type DigestStory = {
   title: string;
@@ -33,7 +35,7 @@ export type DigestStory = {
   premium: boolean;
 };
 // A store item or a course in the Market and Academy sections.
-export type DigestItem = { title: string; href: string; image: string | null; price: string; by: string; why: string };
+export type DigestItem = { title: string; href: string; image: string | null; price: string; by: string; why: string; badge?: string }; // badge: a small red label over the title, e.g. LIVE HIGHLIGHT
 // A sponsored slot: a boosted journal or store item ("Promoted") or an advert ("Sponsored: NotesApp Ads"). href goes through
 // /api/digest/go so the click is counted.
 export type DigestSponsored = { slot: 1 | 2 | 3; kind: "post" | "item" | "ad"; id: string; title: string; text?: string; image: string | null; href: string; label: string };
@@ -46,6 +48,8 @@ export type DigestEmail = {
   clockit?: DigestItem[]; // 👌 ClockIt-Na: the month's most watched short videos
   cube?: DigestItem[]; // NotesCube: the month's most watched videos and audio
   drama?: DigestItem[]; // NotesDrama: the month's most played dramas, new ones too
+  highlights?: DigestItem[]; // From Notes Live: the month's most watched live highlights
+  challenge?: DigestChallenge; // the #1MillionNairaNotesAppChallenge at the top (challengeFor)
   sponsored?: DigestSponsored[]; // up to three, by slot
   site: string; // https://www.<root>
   appUrl: string; // where "Install #NotesApp" goes
@@ -87,11 +91,59 @@ function story(s: DigestStory, last: boolean): string {
 </td></tr>`;
 }
 
+// ── The #1MillionNairaNotesAppChallenge at the top (owner, 25 Dec 2026: "the ₦1m challenge announcement in the challenge brand") ──
+export type DigestChallenge = {
+  headline: string; intro: string; prizes: { amount: string; what: string }[]; steps: string[]; note: string; image: string; href: string;
+};
+const naira = (kobo: number) => `₦${Math.round(kobo / 100).toLocaleString("en-NG")}`;
+const big = (n: number) => n.toLocaleString("en-NG");
+// Before the start it's an announcement; after it, it shows while the challenge is open (Admin → Growth → Challenge), else not at all.
+export function challengeFor(s: ChallengeSettings, site: string, now = new Date()): DigestChallenge | undefined {
+  const before = now.getTime() < Date.parse(CHALLENGE_STARTS);
+  if (!before && !s.open) return undefined;
+  const each = naira(s.cashKobo + s.creditKobo + s.followersPoolKobo);
+  return {
+    headline: `${before ? "Starts 1 January 2027" : "On now"}: ${each} for ${s.monthlySlots} creators every month`,
+    intro: `Bring your audience to #NotesApp, go live, and the first ${s.monthlySlots} creators to qualify each month win ${each} each: for themselves and for the fans who watch them the most.`,
+    prizes: [
+      { amount: naira(s.cashKobo), what: `cash to you (less ${s.vatPct}% VAT)` },
+      { amount: naira(s.creditKobo), what: "NotesApp Credit for you" },
+      { amount: naira(s.followersPoolKobo), what: "Bonus Credits for the fans you pick" },
+    ],
+    steps: [
+      `Reach ${big(s.viewsBar)} views and ${big(s.followersBar)} new followers who joined through you.`,
+      "Go live on #NotesApp: your profile, ClockIt-Na, NotesCube, Notes Live or a room.",
+      `Get ${big(s.liveBar)} members watching one live, each for at least ${s.watchMinutes} minutes.`,
+      `Your giveaway opens. Pick the fans who showed up most (${naira(s.followerMinKobo)} to ${naira(s.followerMaxKobo)} each).`,
+    ],
+    note: "Fans: follow your favourite creators and watch their lives to be picked. Full rules on the challenge page.",
+    image: `${site}/images/brand/challenge-graphic.webp`, href: `${site}/challenge`,
+  };
+}
+function challengeBlock(c: DigestChallenge | undefined): string {
+  if (!c) return "";
+  const W = "#FFFFFF", GOLD = "#FFD54A", BG = "#8E0E2B";
+  const prize = (p: { amount: string; what: string }) => `<td width="33%" style="width:33%;vertical-align:top;padding:4px;"><div style="border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:10px 6px;text-align:center;">
+<p style="margin:0;font-family:${SANS};font-size:17px;font-weight:800;color:${GOLD};">${esc(p.amount)}</p><p style="margin:4px 0 0;font-family:${SANS};font-size:12px;line-height:1.35;color:${W};">${esc(p.what)}</p></div></td>`;
+  return `<tr><td bgcolor="${BG}" style="background:${BG};border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};" data-digest-challenge>
+<a href="${esc(c.href)}"><img src="${esc(c.image)}" width="600" alt="#1MillionNairaNotesAppChallenge" style="display:block;width:100%;height:auto;border:0;"></a>
+<div style="padding:18px 20px 22px;">
+<p style="margin:0;text-align:center;font-family:${SANS};font-size:22px;font-weight:800;line-height:1.25;color:${GOLD};">${esc(c.headline)}</p>
+<p style="margin:10px 0 0;text-align:center;font-family:${SANS};font-size:15px;line-height:1.55;color:${W};">${esc(c.intro)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px;"><tr>${c.prizes.map(prize).join("")}</tr></table>
+<div style="margin-top:14px;border-radius:10px;background:rgba(0,0,0,.22);padding:12px 14px;"><p style="margin:0 0 6px;font-family:${SANS};font-size:14px;font-weight:800;color:${W};">How to win</p>
+${c.steps.map((x, i) => `<p style="margin:0 0 4px;font-family:${SANS};font-size:14px;line-height:1.5;color:${W};">${i + 1}. ${esc(x)}</p>`).join("")}</div>
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin-top:16px;"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;"><a href="${esc(c.href)}" style="display:inline-block;padding:11px 26px;font-family:${SANS};font-size:15px;font-weight:800;color:#3A0A14;text-decoration:none;">See the challenge &rarr;</a></td></tr></table>
+<p style="margin:12px 0 0;text-align:center;font-family:${SANS};font-size:12px;line-height:1.5;color:#F3C9D3;">${esc(c.note)}</p>
+</div></td></tr>`;
+}
+
 function itemCell(it: DigestItem): string {
   const img = it.image
     ? `<img src="${esc(it.image)}" width="260" height="150" alt="" style="display:block;width:100%;max-width:260px;height:150px;object-fit:cover;border:0;border-radius:6px;">`
     : `<div style="width:100%;height:150px;border-radius:6px;background:${C.paper};"></div>`;
-  return `<a href="${esc(it.href)}">${img}</a>
+  return `<a href="${esc(it.href)}">${img}</a>${it.badge ? `
+<p style="margin:8px 0 0;"><span style="display:inline-block;padding:2px 6px;border-radius:4px;background:${C.crimson};font-family:${SANS};font-size:10px;font-weight:800;letter-spacing:.5px;color:#ffffff;">${esc(it.badge)}</span></p>` : ""}
 <a href="${esc(it.href)}" style="display:block;margin-top:8px;text-decoration:none;color:${C.ink};font-family:${SANS};font-size:15px;font-weight:700;line-height:1.3;">${esc(it.title)}</a>
 <p style="margin:3px 0 0;font-family:${SANS};font-size:13px;color:${C.body};">${esc(it.price)} &middot; ${esc(it.by)}</p>
 <p style="margin:2px 0 0;font-family:${SANS};font-size:12px;color:${C.muted};">${esc(it.why)}</p>`;
@@ -129,7 +181,7 @@ const slot = (d: DigestEmail, n: 1 | 2 | 3) => d.sponsored?.find((x) => x.slot =
 function tagged(d: DigestEmail): DigestEmail {
   const t = (href: string) => withReturn(href, "digest", d.site);
   const items = (xs?: DigestItem[]) => xs?.map((x) => ({ ...x, href: t(x.href) }));
-  return { ...d, stories: d.stories.map((s) => ({ ...s, href: t(s.href) })), market: items(d.market), courses: items(d.courses), clockit: items(d.clockit), cube: items(d.cube), drama: items(d.drama), interestsUrl: t(d.interestsUrl) };
+  return { ...d, stories: d.stories.map((s) => ({ ...s, href: t(s.href) })), market: items(d.market), courses: items(d.courses), clockit: items(d.clockit), cube: items(d.cube), drama: items(d.drama), highlights: items(d.highlights), ...(d.challenge ? { challenge: { ...d.challenge, href: t(d.challenge.href) } } : {}), interestsUrl: t(d.interestsUrl) };
 }
 
 export function renderDigestHtml(digest: DigestEmail): string {
@@ -149,15 +201,19 @@ export function renderDigestHtml(digest: DigestEmail): string {
     <td style="vertical-align:middle;font-family:${SANS};font-size:14px;line-height:1.35;color:${C.ink};">Stories for <strong>${esc(r.name)}</strong><br><span style="color:${C.muted};font-size:13px;">@${esc(r.username)} &middot; <a href="${esc(d.interestsUrl)}" style="color:${C.link};text-decoration:none;">Choose your interests</a></span></td>
   </tr></table>
   <p style="margin:22px 0 14px;font-family:${SERIF};font-size:34px;line-height:1.1;color:${C.ink};"><img src="${esc(d.site)}/images/brand/icon-192.png" width="34" height="34" alt="#" style="display:inline-block;width:34px;height:34px;border:0;border-radius:8px;vertical-align:-5px;margin-right:8px;"><strong style="color:${C.crimson};">NotesApp</strong> <span class="na-title-line" style="display:inline;">Monthly Digest</span></p>
+</td></tr>
+${challengeBlock(d.challenge)}
+<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:${d.challenge ? "20px" : "0"} 24px 0;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
   <p style="margin:0;padding:12px 0;border-top:1px solid ${C.ink};border-bottom:1px solid ${C.rule};font-family:${SANS};font-size:15px;font-weight:800;letter-spacing:1px;color:${C.ink};">THIS MONTH&rsquo;S HIGHLIGHTS</p>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${d.stories.map((s, i) => story(s, i === d.stories.length - 1) + (i === 1 ? sponsoredBlock(slot(d, 1)) : i === 5 ? sponsoredBlock(slot(d, 2)) : "")).join("")}${d.stories.length < 2 ? sponsoredBlock(slot(d, 1)) : ""}${d.stories.length >= 2 && d.stories.length < 6 ? sponsoredBlock(slot(d, 2)) : ""}</table>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:8px 24px 28px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">${button(withReturn(`${d.site}/journals`, "digest", d.site), "Read more in your feed", C.crimson)}</td></tr>
-${itemSection("FROM CLOCKIT-NA", d.clockit, { href: withReturn(`${d.site}/clockit?feed=trending&days=30`, "digest", d.site), label: "Watch more on ClockIt-Na" })}
 ${itemSection("FROM NOTESCUBE", d.cube, { href: withReturn(`${d.site}/cube`, "digest", d.site), label: "Watch more on NotesCube" })}
+${itemSection("FROM NOTES LIVE: HIGHLIGHTS", d.highlights, { href: withReturn(`${d.site}/lives`, "digest", d.site), label: "Watch more lives" })}
 ${itemSection("FROM NOTESDRAMA", d.drama, { href: withReturn(`${d.site}/drama`, "digest", d.site), label: "Watch more on NotesDrama" })}
+${itemSection("FROM CLOCKIT-NA", d.clockit, { href: withReturn(`${d.site}/clockit?feed=trending&days=30`, "digest", d.site), label: "Watch more on ClockIt-Na" })}
 ${itemSection("FROM NOTES MARKET", d.market, { href: withReturn(`${d.site}/shop`, "digest", d.site), label: "Browse Notes Market" })}
 ${itemSection("FROM NOTES ACADEMY", d.courses, { href: withReturn(`${d.site}/academy`, "digest", d.site), label: "Browse Notes Academy" })}
 ${slot(d, 3) ? `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24px 8px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${sponsoredBlock(slot(d, 3))}</table></td></tr>` : ""}
@@ -177,12 +233,14 @@ ${slot(d, 3) ? `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24
 
 export function renderDigestText(digest: DigestEmail): string {
   const d = tagged(digest);
-  const lines = [`Stories for ${d.reader.name} (@${d.reader.username})`, "", "#NotesApp Monthly Digest: this month's highlights", ""];
+  const lines = [`Stories for ${d.reader.name} (@${d.reader.username})`, ""];
+  if (d.challenge) lines.push(`#1MillionNairaNotesAppChallenge. ${d.challenge.headline}.`, d.challenge.intro, ...d.challenge.prizes.map((x) => `- ${x.amount}: ${x.what}`), "How to win:", ...d.challenge.steps.map((x, i) => `${i + 1}. ${x}`), `See the challenge: ${d.challenge.href}`, "");
+  lines.push("#NotesApp Monthly Digest: this month's highlights", "");
   for (const s of d.stories) {
     lines.push(`${s.title}`, `${s.writerName}${s.inName ? ` in ${s.inName}` : ""} · ${s.readMinutes} min read${s.views ? ` · ${count(s.views)} views` : ""}${s.premium ? " · Members only" : ""}`, s.summary, `Read more: ${s.href}`, "");
   }
   for (const x of d.sponsored ?? []) lines.push(`${x.label}: ${x.title}${x.text ? ` — ${x.text}` : ""}: ${x.href}`, "");
-  for (const [title, items] of [["From ClockIt-Na", d.clockit], ["From NotesCube", d.cube], ["From NotesDrama", d.drama], ["From Notes Market", d.market], ["From Notes Academy", d.courses]] as const) {
+  for (const [title, items] of [["From NotesCube", d.cube], ["From Notes Live: highlights", d.highlights], ["From NotesDrama", d.drama], ["From ClockIt-Na", d.clockit], ["From Notes Market", d.market], ["From Notes Academy", d.courses]] as const) {
     if (!items?.length) continue;
     lines.push(`${title}:`, ...items.map((it) => `- ${it.title} · ${it.price} · ${it.by} (${it.why}): ${it.href}`), "");
   }
@@ -208,16 +266,18 @@ const norm = (t: string) => t.toLowerCase().replace(/^#/, "");
 
 // A Market item, course, ClockIt-Na video, NotesCube video or NotesDrama series with what it's about and how much it was looked at or
 // watched, for picking per reader.
-export type PoolItem = DigestItem & { id: string; tags: string[]; heat: number; ownerUid?: string };
+// fill: an all-time favourite added because fewer than four were new this month (owner, 25 Dec 2026: NotesCube, live highlights and
+// NotesDrama "should each be 4"); it comes after every one from this month.
+export type PoolItem = DigestItem & { id: string; tags: string[]; heat: number; ownerUid?: string; fill?: boolean };
 // Up to `max`, the most viewed on the reader's interests first, then the most viewed of the rest. Never their own.
 export function pickItems(pool: PoolItem[], reader: { uid?: string; interests: string[] }, max = 4): DigestItem[] {
   const wanted = new Set(reader.interests.map(norm));
   const hits = (i: PoolItem) => i.tags.filter((t) => wanted.has(norm(t))).length;
   return pool
     .filter((i) => !reader.uid || i.ownerUid !== reader.uid)
-    .sort((a, b) => (hits(b) > 0 ? 1 : 0) - (hits(a) > 0 ? 1 : 0) || b.heat - a.heat)
+    .sort((a, b) => Number(!!a.fill) - Number(!!b.fill) || (hits(b) > 0 ? 1 : 0) - (hits(a) > 0 ? 1 : 0) || b.heat - a.heat)
     .slice(0, max)
-    .map(({ id: _id, tags: _t, heat: _h, ownerUid: _o, ...item }) => item);
+    .map(({ id: _id, tags: _t, heat: _h, ownerUid: _o, fill: _f, ...item }) => item);
 }
 
 // The sponsored slots for one reader. Candidates come in best first (paid adverts before house ones); boosts on the reader's

@@ -1,8 +1,9 @@
 // The monthly digest's schedule (digestMonth), its place in the member list across runs and months (nextPlace), and the new ClockIt-Na,
 // NotesCube and NotesDrama sections of the email (lib/digest.ts). Pure: no emulator. Run: npm run test:digest-month → "ALL OK".
 import assert from "node:assert/strict";
+import { DEFAULT_CHALLENGE } from "../../lib/challenge";
 import { digestMonth, nextPlace, type RunPlace } from "../../lib/digest-server";
-import { digestSubject, pickItems, renderDigestHtml, renderDigestText, type DigestEmail, type PoolItem } from "../../lib/digest";
+import { challengeFor, digestSubject, pickItems, renderDigestHtml, renderDigestText, type DigestEmail, type PoolItem } from "../../lib/digest";
 
 const H = 3_600_000;
 // ── When: the 1st of each month from 5 PM Lagos (16:00 UTC), for a week ──
@@ -54,10 +55,35 @@ const H = 3_600_000;
   const html = renderDigestHtml(d), text = renderDigestText(d);
   for (const h of ["FROM CLOCKIT-NA", "FROM NOTESCUBE", "FROM NOTESDRAMA", "THIS MONTH&rsquo;S HIGHLIGHTS", "Monthly Digest", "Unsubscribe from the monthly digest"]) assert.ok(html.includes(h), h);
   assert.ok(!/weekly/i.test(html) && !/weekly/i.test(text), "no 'weekly' left in the email");
-  assert.ok(html.indexOf("FROM CLOCKIT-NA") < html.indexOf("FROM NOTESCUBE") && html.indexOf("FROM NOTESCUBE") < html.indexOf("FROM NOTESDRAMA"));
+  assert.ok(html.indexOf("FROM NOTESCUBE") < html.indexOf("FROM NOTESDRAMA") && html.indexOf("FROM NOTESDRAMA") < html.indexOf("FROM CLOCKIT-NA"), "NotesCube, live highlights, NotesDrama, then ClockIt-Na");
   assert.ok(html.includes("/x/clip?r=digest") && html.includes("/clockit?feed=trending&amp;days=30&amp;r=digest"), "links to our pages carry ?r=digest");
   assert.ok(text.includes("From ClockIt-Na:") && text.includes("From NotesCube:") && text.includes("From NotesDrama:") && text.includes("- love · Video · 3 min · Ada (40 views this month)"));
   assert.ok(!renderDigestHtml({ ...d, clockit: [], cube: undefined, drama: [] }).includes("FROM NOTESCUBE"), "an empty section is left out");
+  // All-time favourites come after every one from this month, whatever the views or interests
+  const filled = [item("old", { heat: 9999, tags: ["Design"], fill: true }), item("new1", { heat: 3 }), item("new2", { heat: 1 })];
+  assert.deepEqual(pickItems(filled, { interests: ["design"] }).map((x) => x.title), ["new1", "new2", "old"]);
+  assert.ok(!("fill" in pickItems(filled, { interests: [] })[2]), "fill isn't sent");
+}
+
+// ── The #1MillionNairaNotesAppChallenge at the top ──
+{
+  const s = { ...DEFAULT_CHALLENGE };
+  const before = challengeFor(s, "https://www.notesapp.name.ng", new Date("2026-12-25T12:00:00Z"))!;
+  assert.equal(before.headline, "Starts 1 January 2027: ₦1,000,000 for 10 creators every month");
+  assert.deepEqual(before.prizes.map((p) => p.amount), ["₦500,000", "₦250,000", "₦250,000"]);
+  assert.match(before.prizes[0].what, /less 7\.5% VAT/);
+  assert.match(before.steps[0], /100,000 views and 10,000 new followers/); assert.match(before.steps[2], /2,000 members .* 5 minutes/); assert.match(before.steps[3], /₦5,000 to ₦25,000/);
+  assert.equal(before.image, "https://www.notesapp.name.ng/images/brand/challenge-graphic.webp");
+  assert.equal(challengeFor(s, "https://x", new Date("2027-01-02T12:00:00Z")), undefined, "after the start: only while it's open");
+  assert.match(challengeFor({ ...s, open: true }, "https://x", new Date("2027-02-01T12:00:00Z"))!.headline, /^On now/);
+  const d: DigestEmail = {
+    reader: { name: "Ada", username: "ada", avatar: "https://x/a.png" }, stories: [{ title: "Hello", summary: "s", href: "https://www.notesapp.name.ng/journals/hello", image: null, writerName: "W", writerAvatar: "https://x/w.png", readMinutes: 2, likes: 0, comments: 0, premium: false }],
+    challenge: before, site: "https://www.notesapp.name.ng", appUrl: "https://app", unsubscribeUrl: "https://u", interestsUrl: "https://www.notesapp.name.ng/interests", company: "NOTESAPP",
+  };
+  const html = renderDigestHtml(d), text = renderDigestText(d);
+  assert.ok(html.indexOf("data-digest-challenge") < html.indexOf("THIS MONTH&rsquo;S HIGHLIGHTS"), "the challenge sits above the journals");
+  assert.ok(html.includes("/challenge?r=digest") && html.includes("See the challenge"));
+  assert.ok(text.includes("Starts 1 January 2027") && text.includes("1. Reach 100,000 views"));
 }
 console.log("ALL OK");
 process.exit(0);

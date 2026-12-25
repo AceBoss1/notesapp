@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.310.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "The Monthly Digest opens with the #1MillionNairaNotesAppChallenge: it starts on 1 January 2027, with the prizes, how to win and a link to the rules." },
+      { kind: "added", text: "A new digest section, From Notes Live: highlights, with four of the month's most watched live highlights." },
+      { kind: "changed", text: "NotesCube, live highlights and NotesDrama now always have four each in the digest: when fewer are new that month, all-time favourites fill the rest." },
+    ],
+  },
+  {
     version: "v0.309.0",
     bump: "minor",
     date: "2026-12-25",
