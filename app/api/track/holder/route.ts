@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { saleDelivered } from "@/lib/books-delivery-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, getUserEmail } from "@/lib/firebase-admin";
@@ -108,11 +109,11 @@ export async function POST(req: NextRequest) {
       // member: they follow the tracking page.
       if (parcel.buyerUid) await notifyBell({ uid: parcel.buyerUid, type: parcel.kind === "merch" ? "merch" : "order", linkHref: `/track/${parcel.parcelId}`, message: `Your order is now with ${holderName} (${location}).` });
       // Tell the seller (or the logistics business) who it's with now (holders' links expire on confirmation).
-      const shipment = parcel.kind === "shipment";
+      const shipment = parcel.kind === "shipment" || parcel.kind === "sale"; // no store order behind either: the parcel names the seller
       const order = shipment ? undefined : ((await db.doc(`storeOrders/${parcel.orderRef}`).get()).data() as StoreOrder | undefined);
       const sellerUid = shipment ? parcel.sellerUid : order?.sellerUid;
       const to = sellerUid ? await getUserEmail(sellerUid) : null;
-      if (to) await sendEmail({ to, bell: { uid: sellerUid, type: "order", linkHref: shipment ? "/shipments" : "/orders", message: `Parcel ${parcel.parcelId}: ${entry.holderName} handed it to ${holderName}` }, subject: `Parcel ${parcel.parcelId} handed on`, text: `${entry.holderName} handed ${parcel.itemTitle} on to ${holderName} (${HOLDER_LABEL[body.holderType as keyof typeof HOLDER_LABEL]}) at ${location}. It shows as confirmed once ${holderName} opens their link and confirms.\n\n#NotesApp`, action: { label: "Track the parcel", url: `${SITE_URL}/track/${parcel.parcelId}` } }).catch(() => {});
+      if (to) await sendEmail({ to, bell: { uid: sellerUid, type: "order", linkHref: parcel.kind === "sale" ? "/profile/books?tab=deliveries" : shipment ? "/shipments" : "/orders", message: `Parcel ${parcel.parcelId}: ${entry.holderName} handed it to ${holderName}` }, subject: `Parcel ${parcel.parcelId} handed on`, text: `${entry.holderName} handed ${parcel.itemTitle} on to ${holderName} (${HOLDER_LABEL[body.holderType as keyof typeof HOLDER_LABEL]}) at ${location}. It shows as confirmed once ${holderName} opens their link and confirms.\n\n#NotesApp`, action: { label: "Track the parcel", url: `${SITE_URL}/track/${parcel.parcelId}` } }).catch(() => {});
       return NextResponse.json({ ok: true, nextUrl: holderUrl(token) });
     }
 
@@ -135,6 +136,13 @@ export async function POST(req: NextRequest) {
       await pref.update({ status: "delivered", "shipment.deliveredAt": now });
       await expireLinks(parcel.parcelId);
       await notifyBell({ uid: parcel.sellerUid, type: "order", linkHref: "/shipments", message: `Delivered: ${parcel.parcelId} (${parcel.itemTitle}), by ${entry.holderName}` });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delivered" && parcel.kind === "sale") {
+      // A Business books sale (lib/books-delivery-server.ts): no escrow; the partner's pay from the shop's wallet is released now.
+      if (!["paid", "dispatched"].includes(parcel.status)) throw new Fail("This parcel can't be marked delivered now.", 409);
+      await saleDelivered(db, parcel as Parameters<typeof saleDelivered>[1]);
       return NextResponse.json({ ok: true });
     }
 

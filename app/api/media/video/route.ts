@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // (a form post to uploadURL) and posts it with { kind: "video", videoUploadId }.
 export async function POST(req: NextRequest) {
   try {
-    const me = await mediaCaller(req, true);
+    const me = await mediaCaller(req, true, true);
     const limited = await rateLimit(req, "media-video", me.uid, 20, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));

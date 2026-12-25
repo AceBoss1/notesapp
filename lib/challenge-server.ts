@@ -27,6 +27,7 @@ import { blocklist } from "./throwaway-emails-server";
 import { blockedBy } from "./throwaway-emails";
 import { dojahWidgetUrl } from "./gold";
 import { ttlCache } from "./ttl-cache";
+import { countViewTotals, storedViewTotals } from "./view-totals-server";
 import { checkOnly, getCheckSettings } from "./content-checks-server";
 import { activeStrikes, type Standing } from "./content-checks";
 import type { RoomDoc } from "./rooms";
@@ -200,17 +201,9 @@ export async function enrol(db: Firestore, me: { uid: string; emailVerified: boo
 }
 
 // All-time views across what a member publishes: journals, profile, store items and courses (the daily owner rollup), Media posts,
-// NotesCube videos and NotesDrama series. The rollup started on its first day, so older journal views aren't in it.
-export async function allTimeViews(db: Firestore, uid: string): Promise<number> {
-  const sum = (snap: FirebaseFirestore.QuerySnapshot, field: string) => snap.docs.reduce((n, d) => n + (Number(d.data()[field]) || 0), 0);
-  const [owner, media, cube, drama] = await Promise.all([
-    db.collection("ownerViews").where("uid", "==", uid).select("count").get(),
-    db.collection("mediaPosts").where("ownerUid", "==", uid).select("viewCount").get(),
-    db.collection("cubeVideos").where("channelUid", "==", uid).select("views").get(),
-    db.collection("dramaSeries").where("ownerUid", "==", uid).select("views").get(),
-  ]);
-  return sum(owner, "count") + sum(media, "viewCount") + sum(cube, "views") + sum(drama, "views");
-}
+// NotesCube videos and NotesDrama series. The rollup started on its first day, so older journal views aren't in it. Counted and stored by
+// lib/view-totals-server.ts, which the profiles show, so a member never sees two totals.
+export const allTimeViews = (db: Firestore, uid: string, now = new Date()): Promise<number> => countViewTotals(db, uid, now).then((t) => t.total);
 
 const FOLLOW_BATCH = 1000;
 const PENDING_BATCH = 500;
@@ -220,7 +213,7 @@ export async function recountEntry(db: Firestore, uid: string, now = new Date(),
   const ref = entryRef(db, uid);
   const e = (await ref.get()).data() as EntryDoc | undefined;
   if (!e) throw new ChallengeError(404, "Not enrolled.");
-  const views = await allTimeViews(db, uid);
+  const views = await allTimeViews(db, uid, now);
   // 1. Follows since the cursor (or since enrolling).
   const since = e.cursor ?? e.enrolledAt;
   const fresh = await db.collection("follows").where("username", "==", e.username).where("followedAt", ">", since).orderBy("followedAt").limit(FOLLOW_BATCH).get();
@@ -739,10 +732,10 @@ export type Dashboard = {
 export async function dashboard(db: Firestore, uid: string, now = new Date()): Promise<Dashboard> {
   const s = await challengeSettings(db);
   const month = lagosMonth(now);
-  const [e, m, wins, prizes, passed, ch] = await Promise.all([
+  const [e, m, wins, prizes, passed, ch, seen] = await Promise.all([
     entryRef(db, uid).get().then((d) => d.data() as EntryDoc | undefined), db.doc(`challengeMonths/${month}`).get(),
     db.collection("challengeWins").where("hostUid", "==", uid).get(), db.collection("challengePrizes").where("uid", "==", uid).get(),
-    identityPassed(db, uid), db.doc(`challengeIdentity/${uid}`).get(),
+    identityPassed(db, uid), db.doc(`challengeIdentity/${uid}`).get(), storedViewTotals(db, uid),
   ]);
   const { cursor: _c, statusBy: _b, ...entry } = e ?? ({} as EntryDoc);
   void _c; void _b;
@@ -751,7 +744,8 @@ export async function dashboard(db: Firestore, uid: string, now = new Date()): P
   return {
     open: s.open,
     settings: { viewsBar: s.viewsBar, followersBar: s.followersBar, liveBar: s.liveBar, watchMinutes: s.watchMinutes, monthlySlots: s.monthlySlots, claimDays: s.claimDays, followerMinKobo: s.followerMinKobo, followerMaxKobo: s.followerMaxKobo, followersPoolKobo: s.followersPoolKobo, accountAgeDays: s.accountAgeDays, cashHoldDays: s.cashHoldDays, vatPct: s.vatPct },
-    entry: e ? { ...(entry as EntryDoc), statusText: ENTRY_TEXT[e.status] } : null,
+    // Views as their profile shows them now (the profile may have counted since the last hourly recount).
+    entry: e ? { ...(entry as EntryDoc), views: seen?.total ?? e.views, statusText: ENTRY_TEXT[e.status] } : null,
     month: { taken: Number(m.data()?.taken ?? 0), slots: s.monthlySlots },
     wins: [...winsById.values()].sort((a, b) => b.qualifiedAt.localeCompare(a.qualifiedAt)).map((w) => ({ id: w.id, title: w.title, qualifiedAt: w.qualifiedAt, counted: w.counted, status: w.status, final: w.final, picked: !!w.picksAt, pickBy: new Date(Date.parse(w.qualifiedAt) + daysMs(s.claimDays)).toISOString() })),
     prizes: prizes.docs.map((d) => d.data() as PrizeDoc).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((p) => ({

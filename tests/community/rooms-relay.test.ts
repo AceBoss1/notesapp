@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_ROOM_FIGURES, ROOM_DEFAULTS, ROOM_LISTENERS_MAX_P2P, ROOM_LISTENERS_MAX_RELAY, ROOM_SETTINGS, canPull, canPush, chooseRoomMode, cleanRoomOverrides,
   listenerCap, pullsFor, roomFigures, roomFullText, roomIsFull, roomSettings, type RoomDoc,
-  ROOM_COUNT_EVERY_MS, chatSlowFor, chatWait, countDue, headcount, isFresh, listenerCount,
+  ROOM_COUNT_EVERY_MS, chatSlowFor, chatWait, countDue, headcount, isFresh, listenerCount, hostAwayLeft, hostAwayMs, hostHere,
 } from "../../lib/rooms";
 import { RelayError, relayCheck, relayClient, relayConfigured, relayWhy } from "../../lib/rooms-relay-server";
 import { builtInArticles } from "../../lib/kb-articles";
@@ -24,6 +24,10 @@ assert.deepEqual(ROOM_DEFAULTS, {
   relayOn: 1, relayListeners: ROOM_LISTENERS_MAX_RELAY, p2pListeners: ROOM_LISTENERS_MAX_P2P, chatSlowAbove: 200, chatSlowSeconds: 10,
   // Go live for every member (lib/profile-lives-server.ts goLiveCheck, v0.255.0)
   goLiveEveryone: 1,
+  // Media Live Studio PRO for every host (lib/studio.ts studioAllowed, v0.308.0)
+  studioEveryone: 1,
+  // The host stepping away (lib/rooms.ts hostHere, v0.311.0)
+  hostAwayOn: 1, hostAwayMinutes: 30,
   // Live mode (tests/community/rooms-live.test.ts)
   videoOn: 1, videoBudgetMinutes: 15, videoGraceSeconds: 30, videoNearlyLeftMinutes: 2, videoBurstMinutes: 3, videoTryMinutes: 2, dropPercent: 10, dropWindowMinutes: 2, videoKbps: 600, videoFps: 24, videoHeight: 480,
   // Paid lives (tests/live-tickets/live-tickets.test.ts)
@@ -171,5 +175,24 @@ const fake = (answer: (c: Call) => { status: number; json: unknown }): typeof fe
     (e: unknown) => e instanceof RelayError && /no such mid/.test(e.why));
   assert.deepEqual(await relayCheck(fake(() => ({ status: 201, json: { sessionId: "probe" } }))), { ok: true });
   assert.deepEqual(await relayCheck(fake(() => ({ status: 403, json: {} }))), { ok: false, why: await why(403) });
+  // The host stepping away (v0.311.0): here while fresh, or away less than hostAwayMinutes with the switch on.
+  {
+    const t0 = Date.parse("2026-12-25T10:00:00Z");
+    const old = new Date(t0 - 120_000).toISOString();
+    const r = { hostUid: "h", joined: { h: { name: "H", avatar: "", at: old, seen: old } } } as unknown as RoomDoc;
+    const on = { hostAwayOn: 1, hostAwayMinutes: 30 }, off = { hostAwayOn: 0, hostAwayMinutes: 30 };
+    assert.equal(hostHere(r, on, t0), true, "app closed without Leave: counts as stepped away from the last heartbeat");
+    assert.equal(hostAwayLeft(r, on, t0), 28 * 60_000);
+    assert.equal(hostHere(r, off, t0), false, "switch off: gone quiet is gone, as before");
+    const here = { ...r, away: old, joined: { h: { name: "H", avatar: "", at: old, seen: new Date(t0).toISOString() } } } as unknown as RoomDoc;
+    assert.equal(hostAwayLeft(here, on, t0), 0, "here now: not away, whatever away says");
+    const away = { ...r, away: new Date(t0 - 10 * 60_000).toISOString() };
+    assert.equal(hostHere(away, on, t0), true); assert.equal(hostAwayLeft(away, on, t0), 20 * 60_000);
+    assert.equal(hostHere(away, off, t0), false, "switch off: away doesn't keep it on");
+    assert.equal(hostHere(away, on, t0 + 20 * 60_000), false, "30 minutes up");
+    assert.equal(hostHere(away, { hostAwayOn: 1, hostAwayMinutes: 60 }, t0 + 20 * 60_000), true, "the setting's minutes");
+    assert.equal(hostAwayMs(off), 0);
+    assert.deepEqual(ROOM_SETTINGS.filter((d) => d.key.startsWith("hostAway")).map((d) => [d.key, d.def]), [["hostAwayOn", 1], ["hostAwayMinutes", 30]], "on, 30 minutes, for a start");
+  }
   console.log("ALL OK");
 })().catch((e) => { console.error(e); process.exit(1); });

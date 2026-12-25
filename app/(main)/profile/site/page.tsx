@@ -21,6 +21,7 @@ import PalettePicker from "@/components/site-settings/PalettePicker";
 import BlockEditors, { Picture } from "@/components/site-settings/BlockEditors";
 import { missingPagesText } from "@/components/SiteReminder";
 import NanaCards from "@/components/site-setup/NanaCards";
+import ChatButtonCard from "@/components/chat-button/ChatButtonCard";
 
 // "Your site" (Free Basic and above; docs/SITES.md): where the site lives, then five steps: start from a kit, the look and its colours, what
 // shows (the page sections and the content sections, in order), the content, and the About and Contact pages. Everything saves through the
@@ -319,6 +320,8 @@ export default function YourSitePage() {
             );
           })}
         </section>
+
+        {user && <ChatButtonCard user={user} title="6. Your NotesChat button" />}
 
         <p className="mt-10 text-sm text-slate">
           All set? <a href={siteHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-crimson underline">View your site</a>. Your name, picture and bio come from <Link href="/profile/edit" className="text-crimson underline">Edit profile</Link>.

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { removeVideo, saveVideo } from "@/lib/cube/studio-server";
-import { cubeDeps, cubeFail, cubeMember } from "@/lib/cube/api";
+import { cubeDeps, cubeFail, cubeStudioMember } from "@/lib/cube/api";
 import { cubeAiDeps, freshenMeaning } from "@/lib/cube/ai-server";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // thumbnail? } → { video }. Only the creator; anyone else gets a 404.
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req, params.id);
     const limited = await rateLimit(req, "cube-studio-save", me.uid, 60, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 // DELETE /api/cube/studio/videos/[id]  me → { removed: true }  deleted at Stream; the record stays as "removed", shown nowhere.
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req, params.id);
     const limited = await rateLimit(req, "cube-studio-save", me.uid, 60, 600);
     if (limited) return limited;
     const out = await removeVideo(getAdminDb(), me, params.id, cubeDeps());

@@ -148,6 +148,8 @@ jobs:
       - run: npm run test:email-route
       # The monthly digest's schedule, its place across runs and months, and its ClockIt-Na, NotesCube and NotesDrama sections
       - run: npm run test:digest-month
+      - run: npm run test:chat-button
+      - run: npm run test:recap
       - run: npm run test:giving
       - run: npm run test:gifts
       - run: npm run test:live-wars
@@ -204,6 +206,8 @@ jobs:
       - run: npm run test:inventory-server
       - run: npm run test:hotel-server
       - run: npm run test:books-server
+      - run: npm run test:chat-button-server
+      - run: npm run test:recap-server
       - run: npm run test:devices-server
       - run: npm run test:scheduled-posts-server
       - run: npm run test:org-hub-server

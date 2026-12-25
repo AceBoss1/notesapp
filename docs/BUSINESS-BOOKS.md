@@ -578,3 +578,35 @@ clients were elsewhere. The **Customers** tab brings them together (`lib/books-c
 - **Download list:** a CSV, with any cell that starts like a formula quoted.
 
 Tests: `test:books` (`crm.test.ts`), `test:books-server` (`crm.emulator.ts`), `test:rules` (`bookCrm` closed).
+
+## 13. Delivery (v0.304.0, 25 Dec 2026)
+
+Owner, 24 Dec 2026: "Business book is supposed to have an option to link sales with logistics if seller offers delivery", then, on the
+samples (`docs/mockups/books-delivery`, `docs/mockups/owner-asks-24dec`): pay the partner **both** ways (wallet, or the seller directly);
+**every plan that can sell** (Free Standard can't sell, so it has no Books anyway); the order in their screenshot was an online order with
+no delivery from seller or buyer, so those get delivery too; and "as a rule system should prompt notesapp chat if both parties are using
+notesapp, WhatsApp is an option if any party is not using notesapp". Then "please build".
+
+- **Code:** `lib/books-delivery.ts` (rules, client-safe), `lib/books-delivery-server.ts`, `components/books/Deliveries.tsx` (the
+  Deliveries tab and the Deliver sheet), Deliver this sale on the saved-sale screen, `app/api/books/route.ts` (view=deliveries;
+  deliveryQuote, deliver, deliveryStep, deliveryTell), sale parcels on the hand-over links (`app/api/track/holder/route.ts`).
+- **Walk-in sale:** a parcel of kind `sale` (orderRef = the entry id) that /track and the hand-over links understand. Partner (fee from
+  their rate card, computed on the server), own riders (Picked up, then the rider's hand-over link) or self. The customer pays (a
+  Delivery line on the sale and receipt; added to what they owe if they owe) or the shop does (a Delivery expense when a partner is
+  paid, `counts: false`).
+- **Online order with no delivery:** listed under Deliveries; Arrange delivery books the partner only (riders or self go through Orders,
+  as before). It sets the order's `carrier` (and `booksDelivery`) and the parcel's carrierUid, so `confirmOrder` releases the partner's
+  pay with the store's. The buyer can pay the rider on arrival when the shop pays the partner directly (no expense then).
+- **Wallet:** credit only (no Bonus Credits). The spend is `walletTx/bookship_<parcel>_spend`; the partner's held `ledger` entry is
+  `bookship_<parcel>` (walk-in, released on delivery, or after 14 days) or `<order>_ship` (online, released by confirmOrder). Cancel
+  before pick-up refunds the wallet, marks the ledger refunded and voids the expense; the Delivery line stays on the sale (the message says so).
+- **Who:** owners, admins and managers pay from the wallet (`deliverWallet`); cashiers can see Deliveries and book with direct pay.
+- **Messages:** the partner gets the details in NotesChat from the shop's account (bell if the message can't go). The customer: NotesChat
+  (deliveryTell) when the sale's customer is a member (`memberUid`) or the order's buyer; WhatsApp from the seller's phone otherwise.
+- **Statement:** delivery charged (Delivery lines) and delivery paid (the Delivery category) shown under Sales and Expenses, with a line
+  saying whether delivery costs the shop money. Online orders with the shop's own delivery fee get their Delivery line marked too.
+- **Not done:** asking an online buyer to pay a delivery fee after checkout (a payment link); cashiers' counter screen has no Deliveries
+  tab (they book from the saved sale); voiding a sale doesn't cancel its delivery.
+- **Tests:** `tests/books/delivery.test.ts` (in test:books), `tests/books/delivery.emulator.ts` (in test:books-server: wallet, cancel,
+  own rider, release, short wallet, direct pay, online order). Screenshots from the real code on the emulators:
+  `docs/mockups/books-delivery-built/phone.webp`, `desktop.webp`.

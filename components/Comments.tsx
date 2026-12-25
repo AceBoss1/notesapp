@@ -29,6 +29,7 @@ import { hasDept } from "@/lib/admin-access";
 import { NA_NOTESAPP_PROFILE } from "@/lib/journals-directory";
 import { getSuspendedUids } from "@/lib/moderation";
 import { useTurnstile } from "@/components/Turnstile";
+import { useActing } from "@/lib/acting-as";
 
 function CommentRow({
   comment,
@@ -198,6 +199,8 @@ export default function Comments({
   // create rule requires authorUid == request.auth.uid, so it can't
   // be spoofed to anything else. Only the display identity changes.
   const [postAsBrand, setPostAsBrand] = useState(false);
+  // Switched to an organisation (lib/acting-as.ts): the server posts in its name; the box shows whose name it is.
+  const acting = useActing();
   const [replyAsBrand, setReplyAsBrand] = useState(false);
   const [suspendedUids, setSuspendedUids] = useState<Set<string>>(new Set());
   const [postError, setPostError] = useState("");
@@ -321,8 +324,8 @@ export default function Comments({
       {user && profile && !currentUserSuspended ? (
         <form onSubmit={handleSubmit} className="mt-6 flex gap-3">
           <Image
-            src={postAsBrand ? NA_NOTESAPP_PROFILE.avatar : profile.avatar} loader={mediaLoader}
-            alt={postAsBrand ? NA_NOTESAPP_PROFILE.displayName : profile.displayName}
+            src={postAsBrand ? NA_NOTESAPP_PROFILE.avatar : acting?.avatar || profile.avatar} loader={mediaLoader}
+            alt={postAsBrand ? NA_NOTESAPP_PROFILE.displayName : acting?.name ?? profile.displayName}
             width={40}
             height={40}
             className="rounded-full object-cover w-10 h-10 flex-shrink-0"
@@ -348,7 +351,7 @@ export default function Comments({
                 disabled={posting || !text.trim()}
                 className="bg-crimson text-paper font-ui text-sm font-semibold px-5 py-2 hover:bg-crimson-bright transition-colors disabled:opacity-50"
               >
-                {posting ? "Posting…" : postAsBrand ? "Post as @na-notesapp" : "Post Comment"}
+                {posting ? "Posting…" : postAsBrand ? "Post as @na-notesapp" : acting ? `Post as ${acting.name}` : "Post Comment"}
               </button>
               {canModerate && (
                 <label className="flex items-center gap-2 font-ui text-xs text-slate">

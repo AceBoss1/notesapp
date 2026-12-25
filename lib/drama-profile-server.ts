@@ -8,6 +8,7 @@ import { giftSenders, type GiftSender } from "./clockit-profile-server";
 import { giftKinds, giftTotal, type GiftKind } from "./clockit-profile";
 import { platformLinks } from "./platform-links-server";
 import type { PlatformLink } from "./platform-links";
+import { viewTotals } from "./view-totals-server";
 import { DramaError, readSeries } from "./drama-server";
 import { totalOf, cleanCounts } from "./drama-reactions";
 import type { DramaSeries } from "./drama";
@@ -38,7 +39,7 @@ export type DramaProfile = {
   visible: boolean; // false: a teen's profile for someone they don't follow back, or a block: only the details and Follow
   lists: boolean; // their followers and following lists are public (or they're yours)
   rel: { youFollow: boolean; followsYou: boolean };
-  // views: the times their published series were opened (dramaSeries.views); reactions: reactions on their series and episodes. Both
+  // views: the times their series were opened (dramaSeries.views, as in their total views, lib/view-totals.ts); reactions: reactions on their series and episodes. Both
   // null when the profile isn't visible to this viewer.
   counts: { followers: number; following: number | null; series: number; episodes: number; views: number | null; reactions: number | null };
   shows: DramaShow[];
@@ -103,11 +104,12 @@ export async function dramaProfile(db: Firestore, viewer: Person | null, usernam
     return base;
   }
 
-  const [seriesSnap, platforms, gifts, reactions] = await Promise.all([
+  const [seriesSnap, platforms, gifts, reactions, seen] = await Promise.all([
     db.collection("dramaSeries").where("ownerUid", "==", uid).limit(SERIES_READ).get(),
     platformLinks(db, { uid, username: owner.username, u }, rel, "drama"),
     /^[a-z0-9_-]{2,30}$/.test(owner.username) ? receivedGifts(db, viewer, owner.username, now).catch(() => null) : Promise.resolve(null),
     db.collection("dramaReactions").where("ownerUid", "==", uid).limit(REACTION_PAGES).get(),
+    viewTotals(db, uid, now),
   ]);
   const all = seriesSnap.docs.map((d) => readSeries(d.id, d.data())).filter((s): s is DramaSeries => !!s && s.ownerUid === uid);
   const published = publicSeries(all);
@@ -118,7 +120,7 @@ export async function dramaProfile(db: Firestore, viewer: Person | null, usernam
   const ids = new Set(published.map((s) => s.id));
   base.counts.series = shows.length;
   base.counts.episodes = published.reduce((n, s) => n + s.episodes.length, 0);
-  base.counts.views = published.reduce((n, s) => n + (Number(s.views) || 0), 0);
+  base.counts.views = seen ? seen.parts.drama : published.reduce((n, s) => n + (Number(s.views) || 0), 0);
   base.counts.reactions = reactions.docs.reduce((n, d) => (ids.has(String(d.data().seriesId ?? "")) ? n + totalOf(cleanCounts(d.data().counts)) : n), 0);
 
   base.platforms = platforms;

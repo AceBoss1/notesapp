@@ -520,7 +520,7 @@ export async function bookOnlineOrder(db: Firestore, reference: string, known?: 
   const cost = inv && inv.ownerUid === o.sellerUid ? Number(inv.costKobo) || 0 : 0;
   const totalKobo = o.carrier ? o.amountKobo - (o.deliveryKobo ?? 0) : o.amountKobo;
   const lines: Line[] = [{ ...(o.itemId ? { itemId: o.itemId } : {}), title: `${o.itemTitle}${o.variantLabel ? ` (${o.variantLabel})` : ""}`, qty: o.quantity, unitKobo: o.unitKobo, costKobo: cost, ...(cost ? {} : { noCost: true }) }];
-  if (!o.carrier && (o.deliveryKobo ?? 0) > 0) lines.push({ title: "Delivery", qty: 1, unitKobo: o.deliveryKobo!, costKobo: 0 });
+  if (!o.carrier && (o.deliveryKobo ?? 0) > 0) lines.push({ title: "Delivery", qty: 1, unitKobo: o.deliveryKobo!, costKobo: 0, delivery: true });
   const gap = totalKobo - linesTotal(lines);
   if (gap) lines.push({ title: gap < 0 ? "Discount" : "Other", qty: 1, unitKobo: gap, costKobo: 0 });
   const on = lagosDay(new Date(o.paidAt));

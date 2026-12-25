@@ -13,13 +13,13 @@ assert.equal(m.tiles.length, TILE_COUNT);
 assert.deepEqual(m.tiles.map((t) => t.label), ["My journal", "Messages", "Calendar", "My store"]);
 assert.equal(m.tiles[1].badge, 3);
 assert.equal(m.tiles[2].note, "2 today");
-assert.deepEqual(m.more.map((t) => t.label), ["Wallet", "Saved", "Bookings", "Orders & parcels", "Go live", "My sounds", "Analytics", "My tickets", "My giving", "Shipments", "Co-author invites", "My Cycle", "Communities"]);
+assert.deepEqual(m.more.map((t) => t.label), ["Wallet", "Saved", "Bookings", "Orders & parcels", "Go live", "My sounds", "Analytics", "My recap", "My tickets", "My giving", "Shipments", "Co-author invites", "My Cycle", "Communities"]);
 
 // The sections, in order, and "More from #NotesApp" as the owner listed it.
 assert.deepEqual(m.sections.map((s) => s.label), ["Settings and privacy", "Business and jobs", "Upgrades", "Help and support", "More from #NotesApp"]);
 const apps = m.sections.find((s) => s.key === "apps")!;
-assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "NotesDrama", "#1MillionNairaNotesAppChallenge", "Notes Life", "Academy", "Exam Prep", "NotesApp Ventures", "Notes Jobs", "Notes Tasks", "Nana", "Notes Live", "Media Live Studio PRO"]);
-assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/drama", "/challenge", "/life", "/academy", "/exam-prep", "/ventures", "/jobs", "/tasks", "/nana", "/lives", "/studio"]);
+assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "NotesDrama", "#1MillionNairaNotesAppChallenge", "Notes Life", "Notes Academy", "Naija Exam Prep", "NotesApp Ventures", "NotesJob", "TeamHub", "Notes Tasks", "Nana", "Notes Live", "Media Live Studio PRO"]);
+assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/drama", "/challenge", "/life", "/academy", "/exam-prep", "/ventures", "/jobs", "/teams", "/tasks", "/nana", "/lives", "/studio"]);
 // NotesDrama, and ClockIt-Na while Media is on, are in the list and so in "Add a shortcut" (Adams, 14 Dec 2026: "More from NotesApp is
 // missing NotesDrama", "Even add a shortcut missed it").
 {

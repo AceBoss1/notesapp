@@ -160,7 +160,7 @@ export function cleanComment(v: unknown): string {
 // ── Who is who ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // The person looking, as the server knows them from users/{uid} (never from the browser). Kids' profiles carry teen: true too
 // (lib/kids-server.ts), so `teen` covers both and `kid` narrows it.
-export type CubeViewer = { uid: string; username: string; teen: boolean; kid: boolean; suspended: boolean; emailVerified: boolean };
+export type CubeViewer = { uid: string; username: string; teen: boolean; kid: boolean; suspended: boolean; emailVerified: boolean; postedBy?: { uid: string; username: string } }; // postedBy: a team member acting for an organisation (lib/acting-as-server.ts)
 export const viewerFlags = (u: Record<string, unknown> | undefined | null) => ({
   teen: u?.teen === true || u?.kid === true, kid: u?.kid === true, suspended: u?.suspended === true,
 });

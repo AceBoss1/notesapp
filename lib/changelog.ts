@@ -11,11 +11,172 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.316.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+    ],
+  },
+  {
+    version: "v0.315.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Anya, our smart glasses, has its own logo: the word anya drawn as a face wearing glasses, with the y dropping into the nose. It's on the brand page with an app tile, in the logo pack, as an emoji and a sticker, and on the Anya and Smart Devices pages." },
+      { kind: "added", text: "For our team: a Christmas 2026 announcement is ready in Admin → Announcements, thanking our 2,000 followers, listing what we built this year and announcing the #1MillionNairaNotesAppChallenge on 1 January 2027. Send yourself a test, then send it to everyone: a bell for every member and the branded email through Cloudflare." },
+    ],
+  },
+  {
+    version: "v0.314.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "Our products now show their own logos across #NotesApp: in the menu's More from #NotesApp, your shortcuts, the Explore apps and the kids' home. In the side menu and the phone tabs, Notes Market, Notes Academy, NotesChat and ClockIt-Na show a line version of their logo, and the full logo on the page you're on." },
+      { kind: "changed", text: "More from #NotesApp now says NotesJob, Notes Academy and Naija Exam Prep, and lists TeamHub." },
+      { kind: "changed", text: "ClockIt-Na's new hand is now its icon everywhere: the phone tab, its pages, its home-screen icon and its browser tab." },
+    ],
+  },
+  {
+    version: "v0.313.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Nine of our products have their own logos, each with a page on the brand page, an emoji in Our brands and a sticker: TeamHub, NotesJob, Notes Live, Media Live Studio PRO, Business books, NotesCycle, NotesCalendar, NotesApp Ventures and Notes Market." },
+      { kind: "changed", text: "The footer and page titles use the products' names: TeamHub, NotesJob, NotesCycle and NotesCalendar, and Media Live Studio PRO's page now says \"Your live, with a professional finish\"." },
+      { kind: "changed", text: "ClockIt-Na has a new look in our crimson, in three versions: the illustrated hand holding a clock, a white hand on a crimson app tile, and a crimson line icon. Its emoji and sticker use the new hand." },
+    ],
+  },
+  {
+    version: "v0.312.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "NotesChat has its own mark: two speech bubbles, the front one with na. It's the chat button on your #NotesApp site and on other websites, and it's on the brand page with its logos, in Our brands emoji (:x-noteschat:) and in the stickers." },
+      { kind: "changed", text: "Messages is now called NotesChat in the menu and the tab bar on phones, with the NotesChat mark as its icon, in crimson when you're in it." },
+      { kind: "added", text: "A NotesChat page (notesapp.name.ng/noteschat), linked from the footer: what's in NotesChat, and how to add the chat button to your website with one line." },
+      { kind: "added", text: "Help articles can show screenshots of each step, starting with the NotesChat button article." },
+    ],
+  },
+  {
+    version: "v0.311.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Step away from your own live and come back: leaving no longer ends it. It keeps going with your picture and your mic off, and viewers see \"(your name) stepped away · back soon\". A bar at the bottom of every page says You're live, with how many are watching, and Back takes you to it in one tap (End live is on the bar too)." },
+      { kind: "added", text: "While you're away from your live, watch another one, comment, gift or take a seat on its stage, with your camera and mic free to use there. When you come back, Welcome back says how long you were away, and your mic and camera stay off until you tap Mic on or Camera on." },
+      { kind: "changed", text: "A live ends when you press End live, or when you've been away from it for 30 minutes." },
+      { kind: "added", text: "For our team: Admin → Limits has a switch for the host stepping away (on) and the minutes a live waits for its host (30)." },
+    ],
+  },
+  {
+    version: "v0.310.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "The Terms of Service now say which company takes your payment and which one pays you: NOTESAPP TECHNOLOGIES LTD for naira and other African currencies, and NotesApp Inc. for payments through Stripe. You'll be asked to accept them before your next payment. Prices, commission and payout dates are the same." },
+      { kind: "changed", text: "The Privacy Policy names Flutterwave and Stripe beside Paystack, and says what the two companies share to complete a payment." },
+    ],
+  },
+  {
+    version: "v0.310.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "The Monthly Digest opens with the #1MillionNairaNotesAppChallenge: it starts on 1 January 2027, with the prizes, how to win and a link to the rules." },
+      { kind: "added", text: "A new digest section, From Notes Live: highlights, with four of the month's most watched live highlights." },
+      { kind: "changed", text: "NotesCube, live highlights and NotesDrama now always have four each in the digest: when fewer are new that month, all-time favourites fill the rest." },
+    ],
+  },
+  {
+    version: "v0.309.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own 3 pins, apart from the 3 on your #NotesApp Media, and your profile shows how many you've used (2 of 3 pinned on ClockIt-Na). Videos you pinned before stay pinned." },
+      { kind: "added", text: "Pin and unpin from ⋯ on any of your own ClockIt-Na videos, however old. When all 3 are used, pick one to swap out." },
+      { kind: "added", text: "Delete a ClockIt from ⋯ on the video." },
+      { kind: "changed", text: "The small Pin button on each tile of your ClockIt-Na profile is gone: Pin is in ⋯ on the video." },
+    ],
+  },
+  {
+    version: "v0.308.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "fixed", text: "Media Live Studio PRO works in every live: Go live with studio was still kept to the #NotesApp team, so its Banners, Brand and Media tabs stayed greyed out for everyone else." },
+      { kind: "fixed", text: "On a phone, the studio's Banners, Brand and Media panels were squeezed to a sliver under the stage, so the lower third couldn't be seen or scrolled. They now open at full height, and tapping a tab scrolls to it." },
+      { kind: "added", text: "Get your studio graphics ready before you go on air: type the lower third and ticker, pick a theme and upload your logo, sponsor and clips, and see them on a picture only you and your editors see. Show on air puts one on air and switches the studio on in one tap." },
+      { kind: "added", text: "For our team: Admin → Limits has a switch for Media Live Studio PRO for every host (on), so it can go back to the staff test pass only." },
+    ],
+  },
+  {
+    version: "v0.307.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "changed", text: "For our team: the daily scheduled jobs now run only on Cloudflare; the old copies on Vercel are switched off." },
+    ],
+  },
+  {
+    version: "v0.307.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "NotesChat button: a chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat, or leave their name and number if they aren't on #NotesApp; it lands in your NotesChat inbox with a WhatsApp link." },
+      { kind: "added", text: "Put the NotesChat button on any other website with one line, or share your chat link (notesapp.name.ng/chat/yourname). Change the greeting, colour and side, or turn it off, in Your site." },
+      { kind: "added", text: "Messages as your organisation: switched to an organisation you run as its admin, Messages shows the organisation's inbox and your replies go as the organisation." },
+    ],
+  },
+  {
+    version: "v0.306.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Your recap: your month and your year on #NotesApp, with views on your journals, profile, ClickIt-Na and NotesCube, new followers, reactions, what you published, the accounts you followed and your top three. Open it from My recap in the menu under your picture. Only you see it until you share it." },
+      { kind: "added", text: "Share your recap as a picture, or make a 15 or 30 second recap video from your own pictures with a #NotesApp sound you choose, then download it or share it to any app." },
+      { kind: "added", text: "A bell on the 1st of each month when last month's recap is ready, and on 1 January for your year." },
+    ],
+  },
+  {
+    version: "v0.305.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Switch to an organisation you help run: writers and admins tap Switch in the menu under their picture, and post as the organisation until they switch back. Journal entries, comments, ClickIt-Na posts and NotesCube uploads and comments go out in its name, with a crimson Posting as bar on every page." },
+      { kind: "changed", text: "In the account menu, tapping an organisation you write for now switches to it (Open page is beside it). Writers are listed there too, not only admins." },
+    ],
+  },
+  {
+    version: "v0.304.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Business books: send a sale for delivery. After Record a sale, tap Deliver this sale and choose your delivery partner (priced from their rate card for the customer's city), your own rider, or delivering it yourself. The customer gets a tracking link: in NotesChat when they're on #NotesApp, on WhatsApp when they aren't." },
+      { kind: "added", text: "Business books: online orders paid with no delivery chosen now show under Deliveries, with Arrange delivery to book your delivery partner for them." },
+      { kind: "added", text: "Pay your delivery partner from your NotesApp Credit (held until it's delivered, and back in your wallet if you cancel before pick-up), or pay them yourself and Books records it." },
+      { kind: "added", text: "A Deliveries tab in Business books: every delivery and where it is, with Picked up, the rider's hand-over link, Delivered and Cancel." },
+      { kind: "added", text: "Profit and loss shows delivery you charged customers and delivery you paid, so you can see whether delivery costs you money. Delivery is a new expense category." },
+    ],
+  },
+  {
+    version: "v0.303.0",
+    bump: "minor",
+    date: "2026-12-24",
+    changes: [
+      { kind: "added", text: "ClockIt-Na: pin your videos right from your ClockIt-Na profile. Tap 📌 Pin on any of your videos and it moves to the top with 📌 PINNED on it, for everyone who opens your profile. Pin up to 3, and tap Unpin to put one back." },
+      { kind: "changed", text: "ClockIt-Na profiles no longer have a separate Pinned tab: pinned videos show first under Videos. Old links to the tab open Videos." },
+      { kind: "changed", text: "The roadmap's Audio and video meetings card now says what is live (group calls, meeting rooms, screen sharing in one-to-one video calls) and what isn't built yet." },
+    ],
+  },
+  {
     version: "v0.302.0",
     bump: "minor",
     date: "2026-12-24",
     changes: [
-      { kind: "changed", text: "NotesDrama: a story withdrawn under the content rules is hidden from everyone, can't be shared, edited, published or handed over, and its creator can only delete it." },
+      { kind: "added", text: "Total views on your #NotesApp profile: one number for everything you publish. Tap it for each platform's own count: ClockIt-Na, NotesCube, NotesDrama, your pictures, and your journals, profile, shop and courses." },
+      { kind: "added", text: "ClockIt-Na profiles and NotesCube channels show their total views too, as NotesDrama profiles already did." },
+      { kind: "changed", text: "Your challenge dashboard shows the same total views as your profile." },
     ],
   },
   {

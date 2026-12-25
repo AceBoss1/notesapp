@@ -111,7 +111,7 @@ const user = (uid: string, tier = "basic", extra = {}) => db.doc(`users/${uid}`)
   assert.equal((await E.upcoming(db, { state: "Lagos" }, null)).length, 0);
   console.log("events ok");
 
-  // Audio rooms (lib/rooms-server.ts): moderators and up host; members join; the host brings up to 4 on stage; the host leaving ends it.
+  // Audio rooms (lib/rooms-server.ts): moderators and up host; members join; the host brings up to 4 on stage; the host leaving steps away.
   const ppl = ["m1", "m2", "m3", "m4", "m5", "m6"];
   await Promise.all(ppl.map((u) => user(u)));
   await Promise.all(ppl.map((u) => db.doc(`communityMembers/grace-chapel_${u}`).set({ cid: "grace-chapel", uid: u, role: "member", status: "active", joinedAt: now.toISOString() })));
@@ -145,9 +145,28 @@ const user = (uid: string, tier = "basic", extra = {}) => db.doc(`users/${uid}`)
   await R.removeChat(db, "bisi", room.id, m.id);
   assert.equal((await chat.get()).docs.filter((d) => !d.data().ev).length, 1); // people's messages (event lines aside)
   assert.ok((await chat.get()).docs.some((d) => d.data().ev === "join"), "joins are lines in the chat");
+  // The host stepping away (v0.311.0, lib/rooms.ts hostHere): leaving keeps the live going with their picture; they come back with join;
+  // it ends when they've been away longer than hostAwayMinutes (30), at the next beat or join in the room.
+  const away = await R.leaveRoom(db, "bisi", room.id);
+  assert.deepEqual([away.ended, away.away, away.awayMinutes], [false, true, 30]);
+  rd = (await db.doc(`communityRooms/${room.id}`).get()).data()!;
+  assert.equal(rd.status, "live", "the host stepping away keeps the live on"); assert.ok(rd.away, "away holds when they left");
+  assert.ok(Date.now() - Date.parse(rd.joined.bisi.seen) > 60_000, "off the stage at once (no phone tries to reach theirs)");
+  assert.equal(rd.joined.bisi.name !== undefined, true, "their picture stays");
+  assert.equal((await R.liveRooms(db, "m1", "grace-chapel")).length, 1, "still listed while the host is away");
+  assert.deepEqual((await R.beatRoom(db, "m6", room.id)).live, true, "viewers stay");
+  const mine = (await R.myAwayLive(db, "bisi")).live;
+  assert.deepEqual([mine?.id, mine?.href, mine?.title], [room.id, `/c/grace-chapel?room=${room.id}`, "Sunday Q&A"]);
+  assert.ok(mine!.leftMs > 29 * 60_000 && mine!.leftMs <= 30 * 60_000, "about 30 minutes left");
+  assert.deepEqual(await R.myAwayLive(db, "m1"), { live: null, hosting: false });
+  const bk = await R.joinRoom(db, "bisi", room.id);
+  assert.equal(typeof bk.awayMs, "number", "the host back: how long they were away");
+  assert.equal((await db.doc(`communityRooms/${room.id}`).get()).data()!.away, undefined, "back: away cleared");
+  assert.deepEqual(await R.myAwayLive(db, "bisi"), { live: null, hosting: true }, "back in it: no bar, still hosting");
   await R.leaveRoom(db, "bisi", room.id);
+  assert.deepEqual(await R.beatRoom(db, "m6", room.id, new Date(Date.now() + 31 * 60_000)), { live: false }, "away longer than the setting: it ends");
   assert.equal((await chat.get()).size, 0, "the chat goes with the room");
-  assert.equal((await db.doc(`communityRooms/${room.id}`).get()).data()!.status, "ended", "the host leaving ends the room");
+  assert.equal((await db.doc(`communityRooms/${room.id}`).get()).data()!.status, "ended", "the host away too long ends the room");
   await fails(R.joinRoom(db, "m6", room.id), 410);
   // Discovery: an invite-only community is private (not in the directory, Explore or Trending, except for its own members); the
   // others trend by new members, posts and comments in the window

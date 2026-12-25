@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SALE_METHODS, firstName, naira, whatOf, type Method } from "@/lib/books";
 import { Icon, Sheet, WhatsAppIcon, field, koboToInput, nairaInput, newClientId, pill, type Api } from "./shared";
 import { kvGet, kvSet, saveOrQueue, useOutbox } from "./outbox";
+import { DeliverSheet } from "./Deliveries";
 
 // Record a sale (the mockup's quick sheet): items from the store and Books-only items (search by name or SKU), or a one-off typed in;
 // quantity and price; cash, transfer or POS; and Customer owes, with who, the part paid now and a due date. Then the receipt: a link,
@@ -223,6 +224,8 @@ export function QueuedNote({ total, onAgain, onClose }: { total: number; onAgain
 export function SavedSale({ api, saved, onAgain, onClose }: { api: Api; saved: Saved; onAgain?: () => void; onClose: () => void }) {
   const [phone, setPhone] = useState("");
   const [msg, setMsg] = useState("");
+  const [deliver, setDeliver] = useState(false);
+  const [sent, setSent] = useState(false);
   const share = async () => {
     try {
       if (navigator.share) await navigator.share({ title: "Receipt", url: saved.receiptUrl });
@@ -246,6 +249,9 @@ export function SavedSale({ api, saved, onAgain, onClose }: { api: Api; saved: S
         <p className="font-ui text-2xl font-bold text-ink">{naira(saved.entry.totalKobo)}</p>
         <p className="text-sm text-slate">{saved.entry.owesKobo ? `${saved.entry.partyName} owes ${naira(saved.entry.owesKobo)}. It's in Money owed to you.` : "Paid in full."}</p>
       </div>
+      {!sent && <button onClick={() => setDeliver(true)} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-crimson px-5 py-3 font-ui text-sm font-semibold text-crimson hover:bg-crimson/5"><Icon name="box" className="h-4 w-4" />Deliver this sale</button>}
+      {sent && <p className="mt-4 rounded-2xl bg-field px-4 py-3 text-sm text-ink">Out for delivery. Follow it in Deliveries.</p>}
+      {deliver && <DeliverSheet api={api} target={{ kind: "sale", entryId: saved.entry.id, title: "this sale", totalKobo: saved.entry.totalKobo, name: saved.entry.partyName }} onClose={() => setDeliver(false)} onDone={() => setSent(true)} />}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button onClick={share} className={pill}><Icon name="link" className="h-4 w-4" />Share receipt link</button>
         <a href={`${saved.receiptUrl}?print=1`} target="_blank" rel="noopener" className={pill}><Icon name="file" className="h-4 w-4" />Receipt PDF</a>

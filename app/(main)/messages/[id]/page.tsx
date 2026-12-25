@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import Thread from "@/components/messages/Thread";
+import { ThreadOrTeam as Thread } from "@/components/messages/TeamInbox";
 import MessagesBoundary from "@/components/messages/MessagesBoundary";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 

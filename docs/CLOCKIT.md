@@ -129,6 +129,9 @@ leaderboard from profile".
   Lives (listed replays, `replaysFor`, and highlights), remixes of their ClockIts by others (the Remixes feed's checks), their Original
   sounds, gift kinds and counts (`receivedGifts`, money left out) and, on your own, your 7 days (`clockitAnalytics`: first views by
   signed-in members on your newest 50 ClockIts, new followers, and your share of gifts from the ledger, each against the 7 days before).
+- **Pins** (Adams, 24 Dec 2026: "Pin doesn't need a special tab ... ClockIt-Na should make it possible for creators to pin right from the
+  ClockIt-Na profile"): 📌 Pin / Unpin on each of your own tiles, through `PATCH /api/media/posts/[id] { pinned }`; everyone sees 📌 PINNED
+  on the tile, first in Videos. No Pinned tab (`?tab=pinned` opens Videos). The limit is Media's (`MEDIA_PINNED_MAX`, every pinned post).
 - **Lists:** fans are the Top fans board (`/api/fans/board`, `fanBoard`), its top 20 plus your place, with Top gifters this week
   (`/api/gifts/boards`, counts only). Gifts (`/api/clockit/profile/gifts`, `clockitGifts`): kinds and counts, the most gifted ClockIts
   (from `gifts/{ref}` sent on them, up to 500 read) and the latest 15 gifters ("A fan" when anonymous, or a member kept off lists whom

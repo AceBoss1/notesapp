@@ -7,12 +7,18 @@ import { useSelfPublisher } from "@/lib/useSelfPublisher";
 import { useMemberships } from "@/lib/useMemberships";
 import NoteForm from "@/components/NoteForm";
 import BecomePublisher from "@/components/BecomePublisher";
+import { useActing } from "@/lib/acting-as";
 
 export default function NewEntryPage() {
   const { user, profile, setProfile } = useSelfPublisher();
   const { orgs } = useMemberships(user);
   const teamOrgs = (orgs || []).filter((o) => o.canPublish);
   const [postAs, setPostAs] = useState("me");
+  // Switched to an organisation (lib/acting-as.ts): the new entry starts as that organisation's.
+  const acting = useActing();
+  useEffect(() => {
+    if (acting && teamOrgs.some((o) => o.uid === acting.uid)) setPostAs(acting.uid);
+  }, [acting?.uid, orgs]); // eslint-disable-line react-hooks/exhaustive-deps
   const [orgProfile, setOrgProfile] = useState<UserProfile | null>(null);
   // A message sent on from a chat ("Start a journal draft"): it becomes the start of the entry, once.
   // Share to Journals (lib/share-targets.ts) uses the same hand-over, with from: "share": the draft starts with the quoted item.

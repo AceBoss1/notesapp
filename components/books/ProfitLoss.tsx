@@ -80,12 +80,15 @@ export default function ProfitLoss({ api, monthOk, shop, start }: { api: Api; mo
                 <Row k="Sales" v={naira(p.salesKobo)} />
                 <Row k="Walk-in and offline" v={naira(p.walkinKobo + p.importedKobo)} sub />
                 <Row k="Online store orders" v={naira(p.onlineKobo)} sub />
+                {(p.deliveryChargedKobo ?? 0) > 0 && <Row k="Delivery charged to customers" v={naira(p.deliveryChargedKobo)} sub />}
                 <Row k="Refunds and returns" v={p.refundsKobo ? naira(-p.refundsKobo) : naira(0)} neg={p.refundsKobo > 0} />
                 <Row k="Cost of what you sold" v={naira(-p.costKobo)} neg={p.costKobo > 0} />
                 <Row k={<><b>Gross profit</b>{p.marginPct !== null && <span className="text-slate"> · {p.marginPct}%</span>}</>} v={<b>{naira(p.grossKobo)}</b>} />
                 <Row k="Expenses" v={naira(-(p.expensesKobo + p.commissionKobo))} neg={p.expensesKobo + p.commissionKobo > 0} />
+                {(p.deliveryPaidKobo ?? 0) > 0 && <Row k="Delivery you paid" v={naira(-p.deliveryPaidKobo)} neg sub />}
                 <Row k={<b>Net profit</b>} v={<b className="text-lg">{naira(p.netKobo)}</b>} />
               </dl>
+              {((p.deliveryChargedKobo ?? 0) > 0 || (p.deliveryPaidKobo ?? 0) > 0) && <p className="mt-3 rounded-2xl bg-field px-3 py-2 text-sm text-slate">Delivery you charged {naira(p.deliveryChargedKobo ?? 0)}, delivery you paid {naira(p.deliveryPaidKobo ?? 0)}: {(p.deliveryChargedKobo ?? 0) >= (p.deliveryPaidKobo ?? 0) ? "delivery isn't costing you money." : `delivery cost you ${naira((p.deliveryPaidKobo ?? 0) - (p.deliveryChargedKobo ?? 0))} more than you charged.`}</p>}
               {p.noCostItems > 0 && <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{p.noCostItems} {p.noCostItems === 1 ? "item has" : "items have"} no cost price yet, so profit may be a little high. <Link href="/profile/inventory" className="font-semibold underline">Add cost prices</Link></p>}
               <p className="mt-3 flex items-center gap-2 rounded-2xl bg-field px-3 py-2.5 text-sm text-slate"><Icon name="lock" className="h-4 w-4 shrink-0" />Only you (and your organisation&apos;s admins) see profit.</p>
             </section>

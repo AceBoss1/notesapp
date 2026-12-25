@@ -7,10 +7,11 @@ import Link from "@/components/IntentLink";
 import Image from "next/image";
 import { effectiveTier, getUserByUsername } from "@/lib/users";
 import { getTierConfig } from "@/lib/tiers";
-import { isMainHost, mainSiteUrl } from "@/lib/host";
+import { SITE_URL, isMainHost, mainSiteUrl } from "@/lib/host";
 import { siteDomainForUid } from "@/lib/domains";
 import { SiteProvider } from "@/components/site/SiteContext";
 import SiteBasketButton from "@/components/site/SiteBasketButton";
+import ChatWidget from "@/components/chat-button/ChatWidget";
 import SocialLinksRow from "@/components/SocialLinksRow";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { badgesOf } from "@/lib/name-badges";
@@ -162,6 +163,8 @@ export default async function SiteLayout({ children, params }: Props) {
           </div>
         </footer>
       </div>
+      {/* The NotesChat button, on by default (lib/chat-button.ts); on the member's own domain it opens the main site's chat page. */}
+      <ChatWidget username={p.username} base={isMainHost(host) ? "" : SITE_URL} />
      </Auth>
     </SiteProvider>
   );

@@ -48,6 +48,16 @@ export const REMIX_KIND_NOTE: Record<RemixKind, string> = {
 export const REMIX_CHOICES: RemixKind[] = ["side", "stack", "pip", "stitch", "sound"];
 export const MEDIA_PICTURES_MAX = 10; // pictures in one post (a carousel)
 export const MEDIA_PINNED_MAX = 3; // pinned posts at the top of a creator's Media
+// 👌 ClockIt-Na's own pins (Adams, 25 Dec 2026: "ClockIt-Na should also have its 3 📌 pin count difference from notesapp main media
+// count"): a ClockIt pinned to the top of the ClockIt-Na profile, counted apart from the Media pins above.
+export const CLOCKIT_PINNED_MAX = 3;
+// Whether a post is pinned on ClockIt-Na, and since when. A video never pinned or unpinned there since v0.309.0 keeps the pin it had
+// (ClockIt-Na's grid showed the Media pin until then), so nothing pinned before moves.
+export function clockitPinOf(p: { kind?: string; pinned?: boolean; pinnedAt?: string; clockitPinned?: boolean; clockitPinnedAt?: string }): { on: boolean; at?: string } {
+  if (typeof p.clockitPinned === "boolean") return { on: p.clockitPinned, ...(p.clockitPinned && p.clockitPinnedAt ? { at: p.clockitPinnedAt } : {}) };
+  const on = p.kind === "video" && p.pinned === true;
+  return { on, ...(on && p.pinnedAt ? { at: p.pinnedAt } : {}) };
+}
 export const MOMENTS_PINNED_MAX = 10; // pinned Moments (they stay past their 24–72 hours while pinned)
 export const MEDIA_PICTURE_MAX_BYTES = 5 * 1024 * 1024; // what /api/upload allows a member's own pictures (lib/upload-rules.ts)
 // Reactions on a post (one per member).
@@ -79,6 +89,7 @@ export type MediaPostDoc = {
   audience: MediaAudience;
   allowComments: boolean; allowShares: boolean; allowGifts: boolean; allowDownloads: boolean;
   pinned: boolean; pinnedAt?: string;
+  clockitPinned?: boolean; clockitPinnedAt?: string; // pinned on ClockIt-Na (clockitPinOf), apart from the Media pin
   createdAt: string; updatedAt: string;
   bytes: number; // counted against the plan's Media storage: the marked file(s), once
   // marked: every file of the post carries the NotesApp mark (new posts, and old ones once re-marked: lib/media-mark-backfill.ts).
@@ -118,6 +129,7 @@ export type MediaPostView = {
   cover: string; // the first picture or the video's poster; "" when there is none (the tile shows the pattern)
   audience: MediaAudience; allowComments: boolean; allowShares: boolean; allowGifts: boolean; allowDownloads: boolean;
   pinned: boolean; createdAt: string;
+  clockitPinned: boolean; // pinned on ClockIt-Na (clockitPinOf)
   viewCount: number; downloadCount: number; sharesCount: number; commentsCount: number; reactionsCount: number; giftsTotal: number;
   mine: boolean;
   remixOf?: { id: string; username: string; kind?: RemixKind }; remixCount: number; remixable: boolean;

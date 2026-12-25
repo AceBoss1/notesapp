@@ -50,8 +50,8 @@ export async function switchAccount(next = "/cube/you") {
   location.href = `/login?next=${encodeURIComponent(next)}`;
 }
 
-type Managed = { uid: string; username: string; name: string; avatar: string; org: boolean; role: "admin" | "manager" | "cashier" };
-const ROLE: Record<Managed["role"], string> = { admin: "Admin", manager: "Manager", cashier: "Cashier" };
+type Managed = { uid: string; username: string; name: string; avatar: string; org: boolean; role: "admin" | "writer" | "manager" | "cashier" };
+const ROLE: Record<Managed["role"], string> = { admin: "Admin", writer: "Writer", manager: "Manager", cashier: "Cashier" };
 
 // The Accounts sheet (YouTube's Accounts: the account with a tick, Edit channel, other accounts, Add account, Manage, Sign out).
 export function AccountsSheet({ onClose }: { onClose: () => void }) {

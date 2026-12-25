@@ -4,6 +4,7 @@ import { isKidUid } from "./kids";
 import { NA_NOTESAPP_PROFILE, resolveAuthorUsername } from "./journals-directory";
 import { notifyMentions } from "./mentions-server";
 import { addFanPoints } from "./fans-server";
+import type { Acting } from "./acting-as-server";
 
 // Server-only. Comments on journals and the bells that come with them (comment, reply, like), written by the server so nobody can
 // post as someone else or send a fake notification: who wrote it is read from their account, never from what the browser sends.
@@ -46,8 +47,9 @@ export async function teenGate(db: Firestore, me: { uid: string; username: strin
   }
 }
 
-// POST /api/comments. `asBrand`: a moderator posting as @na-notesapp (the comment still records their own uid).
-export async function postComment(db: Firestore, uid: string, input: { noteId?: unknown; content?: unknown; parentCommentId?: unknown; asBrand?: unknown }, canModerate: boolean): Promise<{ id: string }> {
+// POST /api/comments. `asBrand`: a moderator posting as @na-notesapp (the comment still records their own uid). `acting`: the member has
+// switched to an organisation they help run (lib/acting-as-server.ts): the comment shows the organisation, records the member in postedBy.
+export async function postComment(db: Firestore, uid: string, input: { noteId?: unknown; content?: unknown; parentCommentId?: unknown; asBrand?: unknown }, canModerate: boolean, acting: Acting | null = null): Promise<{ id: string }> {
   const noteId = typeof input.noteId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(input.noteId) ? input.noteId : "";
   const content = typeof input.content === "string" ? input.content.trim() : "";
   const parentId = typeof input.parentCommentId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(input.parentCommentId) ? input.parentCommentId : null;
@@ -67,28 +69,31 @@ export async function postComment(db: Firestore, uid: string, input: { noteId?: 
   // Teen mode: only people a teen follows can reply to them, on their journals and under their comments (moderators aside).
   const authorUid = await noteAuthorUid(db, note).catch(() => null);
   const parentUid = parent?.authorUid ? String(parent.authorUid) : null;
-  if (!canModerate) await teenGate(db, me, [authorUid, parentUid]);
+  if (!canModerate) await teenGate(db, acting ? { uid: acting.uid, username: acting.username } : me, [authorUid, parentUid]);
 
-  const shown: Who = input.asBrand === true && canModerate
+  const brand = input.asBrand === true && canModerate;
+  const shown: Who = brand
     ? { uid, username: NA_NOTESAPP_PROFILE.username, displayName: NA_NOTESAPP_PROFILE.displayName, avatar: NA_NOTESAPP_PROFILE.avatar }
-    : me;
+    : acting ? { uid: acting.uid, username: acting.username, displayName: acting.displayName, avatar: acting.avatar } : me;
+  const fromUid = brand ? uid : shown.uid; // whose comment it is to the people told about it
   const title = String(note.title ?? "");
   const ref = noteRef.collection("comments").doc();
   const data = {
     authorUid: uid, authorUsername: shown.username, authorDisplayName: shown.displayName, authorAvatar: shown.avatar,
     content, createdAt: new Date().toISOString(), noteId, noteSlug: String(note.slug ?? noteId), noteTitle: title, parentCommentId: parentId, likeCount: 0,
+    ...(acting && !brand ? { asOrgUid: acting.uid, postedBy: acting.by } : {}),
   };
   // AI content checks (lib/content-checks-server.ts): checked before anyone sees it; the brand's own replies aren't.
-  if (shown === me) await gateContent(db, { uid, kind: "journal_comment", label: content, text: content, path: ref.path, restore: { set: data }, takedown: { delete: true }, where: { href: `/journals/${String(note.slug ?? noteId)}#comments` } });
+  if (!brand) await gateContent(db, { uid, kind: "journal_comment", label: content, text: content, path: ref.path, restore: { set: data }, takedown: { delete: true }, where: { href: `/journals/${String(note.slug ?? noteId)}#comments` } });
   await ref.set(data);
 
   const href = `/journals/${String(note.slug ?? noteId)}#comments`;
   const jobs: Promise<unknown>[] = [];
-  if (authorUid && authorUid !== uid && authorUid !== parentUid) jobs.push(bell(db, { recipientUid: authorUid, type: "comment", message: `${shown.displayName} commented on "${title}"`, actor: shown, linkHref: href }));
-  if (parentUid && parentUid !== uid) jobs.push(bell(db, { recipientUid: parentUid, type: "reply", message: `${shown.displayName} replied to your comment on "${title}"`, actor: shown, linkHref: href }));
-  if (content.includes("@")) jobs.push(notifyMentions(db, { kind: "comment", sourceId: `${noteId}_${ref.id}`, text: content, author: { uid, name: shown.displayName, username: shown.username, avatar: shown.avatar }, where: `in a comment on “${title}”`, linkHref: href, skipUids: [authorUid, parentUid, note.writerUid].filter((x): x is string => typeof x === "string" && !!x) }));
+  if (authorUid && authorUid !== uid && authorUid !== fromUid && authorUid !== parentUid) jobs.push(bell(db, { recipientUid: authorUid, type: "comment", message: `${shown.displayName} commented on "${title}"`, actor: shown, linkHref: href }));
+  if (parentUid && parentUid !== uid && parentUid !== fromUid) jobs.push(bell(db, { recipientUid: parentUid, type: "reply", message: `${shown.displayName} replied to your comment on "${title}"`, actor: shown, linkHref: href }));
+  if (content.includes("@")) jobs.push(notifyMentions(db, { kind: "comment", sourceId: `${noteId}_${ref.id}`, text: content, author: { uid: fromUid, name: shown.displayName, username: shown.username, avatar: shown.avatar }, where: `in a comment on “${title}”`, linkHref: href, skipUids: [authorUid, parentUid, note.writerUid].filter((x): x is string => typeof x === "string" && !!x) }));
   // Fan points with the journal's creator (lib/fans.ts: 3 a comment, 10 a day count).
-  if (authorUid) jobs.push(addFanPoints(db, authorUid, uid, { action: "comment" }));
+  if (authorUid && authorUid !== fromUid) jobs.push(addFanPoints(db, authorUid, fromUid, { action: "comment" }));
   await Promise.all(jobs.map((j) => j.catch((e) => console.error("[comments] bell failed", e))));
   return { id: ref.id };
 }

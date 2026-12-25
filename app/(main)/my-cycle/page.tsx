@@ -4,7 +4,7 @@ import PageHero from "@/components/PageHero";
 import { CONFIDENT_AFTER, MAX_LENGTH, MIN_LENGTH } from "@/lib/cycle";
 
 export const metadata: Metadata = {
-  title: "My Cycle",
+  title: "NotesCycle: a cycle and wellness companion",
   description:
     "A private cycle and wellness companion for women and girls on #NotesApp: period predictions, a daily check-in, food and movement for each phase, and advice from Nana. Locked with your fingerprint, face or passkey, and encrypted on our server.",
 };

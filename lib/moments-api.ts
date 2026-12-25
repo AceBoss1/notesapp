@@ -9,6 +9,7 @@ import { renderVideoMark } from "./media-watermark";
 import { MessageError } from "./messages-server";
 import { MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { friendlyMessage } from "./api-errors";
+import { ActingError, actingFor } from "./acting-as-server";
 
 // Shared by the Moments and Messages routes: checks the feature is switched on, the caller is signed in with a verified
 // email and not suspended, and turns our own errors into responses.
@@ -42,7 +43,8 @@ export const momentDeps: MomentDeps = {
   },
 };
 
-export type Caller = { uid: string; username: string };
+// by: the team member, when they message as an organisation they help run (switched to it as its admin).
+export type Caller = { uid: string; username: string; by?: string };
 
 export async function authed(req: NextRequest, feature: "moments" | "messages", write = false): Promise<Caller> {
   if (!(feature === "moments" ? MOMENTS_LIVE : MESSAGES_LIVE)) throw new MomentError(404, "Not found.");
@@ -53,6 +55,16 @@ export async function authed(req: NextRequest, feature: "moments" | "messages", 
   if (write && !me.emailVerified) throw new MomentError(403, "Verify your email first: open the link we sent to your inbox (check spam), or tap Resend link in the yellow bar at the top of the page.");
   const user = (await getAdminDb().doc(`users/${me.uid}`).get()).data();
   if (!user || user.suspended === true) throw new MomentError(403, "Your account can't do that right now.");
+  // Messages as the organisation (owner, 24 Dec 2026, with the NotesChat button): switched to an organisation they help run as its
+  // admin (lib/acting-as-server.ts), its inbox is theirs to read and answer, and what they send keeps their uid in `sentBy`. Writers
+  // post for it but don't get its inbox.
+  if (feature === "messages") {
+    const acting = await actingFor(getAdminDb(), req, me.uid).catch((e) => { if (e instanceof ActingError) throw new MomentError(e.status, e.message); throw e; });
+    if (acting) {
+      if (acting.role !== "admin") throw new MomentError(403, `Only ${acting.displayName}'s admins can use its messages. Switch back to your own account to message as yourself.`);
+      return { uid: acting.uid, username: acting.username, by: me.uid };
+    }
+  }
   return { uid: me.uid, username: String(user.username ?? "") };
 }
 

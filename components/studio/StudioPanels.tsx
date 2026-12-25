@@ -31,24 +31,34 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 // One step at a time, with the step's tag kept while it is on its way (so its button can say so).
-export function useDesk(act: Act, onError: (m: string) => void) {
+// Getting ready (owner, 25 Dec 2026): while the studio is off (`offAir`), set only prepares (the server keeps it, viewers don't see it).
+// air is for a "Show" button: for the host it switches the studio on first, so one tap puts that graphic on air; an editor's waits for
+// the host. play does the same for a clip, which can only play once the studio is on.
+export function useDesk(act: Act, onError: (m: string) => void, o: { offAir?: boolean; host?: boolean } = {}) {
   const [busy, setBusy] = useState("");
   const run = async (tag: string, body: Record<string, unknown>) => {
     setBusy(tag);
-    try { await act({ action: "studio", ...body }); } catch (e) { onError(e instanceof Error ? e.message : "Couldn't change the studio."); } finally { setBusy(""); }
+    try { await act({ action: "studio", ...body }); return true; } catch (e) { onError(e instanceof Error ? e.message : "Couldn't change the studio."); return false; } finally { setBusy(""); }
   };
   const set = (tag: string, patch: StudioPatch) => run(tag, { op: "set", patch });
-  return { busy, run, set };
+  const goOn = async () => (!o.offAir || !o.host ? true : run("on", { op: "on", on: true }));
+  const air = async (tag: string, patch: StudioPatch) => { if (await set(tag, patch)) await goOn(); };
+  const play = async (tag: string, body: Record<string, unknown>) => {
+    if (o.offAir && !o.host) return onError("The host goes live with the studio first; then clips can play.");
+    if (await goOn()) await run(tag, body);
+  };
+  return { busy, run, set, air, play, offAir: !!o.offAir, host: !!o.host };
 }
 export type Desk = ReturnType<typeof useDesk>;
 
-// While the studio is off, a panel can't change anything yet (the server refuses until the host goes live with it).
-function Locked({ locked, children }: { locked?: boolean; children: ReactNode }) {
+// While the studio is off everything still works, as getting ready: what is set shows on the host's and editors' picture only, and a
+// Show button (desk.air) puts it on air. Before 25 Dec 2026 the panels were disabled until the studio was on.
+function Locked({ locked, host, children }: { locked?: boolean; host?: boolean; children: ReactNode }) {
   return (
-    <fieldset disabled={locked} className="min-w-0 space-y-3 p-3">
-      {locked && <p className="rounded-lg bg-[#F5B83D]/15 px-3 py-2 text-xs text-[#FFD98A]">This is a preview. Press <b>Go live with studio</b> to put the graphics on air; then these change what viewers see.</p>}
+    <div className="min-w-0 space-y-3 p-3">
+      {locked && <p className="rounded-lg border border-[#F5B83D]/40 bg-[#F5B83D]/15 px-3 py-2 text-xs leading-relaxed text-[#FFD98A]" data-studio-ready>✏️ <b className="text-white">Get your graphics ready.</b> Type, pick styles and upload now: you see them on the picture above, viewers don&apos;t yet. {host ? <><b className="text-white">Show on air</b> puts one on air and switches the studio on for everyone.</> : <>They go on air when the host goes live with the studio.</>}</p>}
       {children}
-    </fieldset>
+    </div>
   );
 }
 function Head({ title, hint, right }: { title: string; hint?: string; right?: ReactNode }) {
@@ -92,7 +102,8 @@ export function StudioOff({ isHost, desk, onOpen }: { isHost: boolean; desk: Des
 
 // ── Banners: the lower third, the ticker, the typed subtitle line and automatic subtitles. ──
 export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { studio: StudioState; stage: string[]; nameOf: (uid: string) => string; desk: Desk; tryOut?: boolean; locked?: boolean }) {
-  const { busy, run, set } = desk;
+  const { busy, run, set, air } = desk;
+  const showLabel = (on: boolean, again = "Update on screen") => (on && !desk.offAir ? again : desk.offAir ? (desk.host ? "Show on air" : "Ready for air") : "Show");
   // What is being typed, kept apart from what is on air until Show or Update is pressed.
   const [lower, setLower] = useState(studio.lower);
   const [lines, setLines] = useState(studio.ticker.lines.join("\n"));
@@ -103,7 +114,7 @@ export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { 
   useEffect(() => { if (tryOut) { setSpeech(true); return; } fetch("/api/studio/subtitles", { cache: "no-store" }).then((r) => r.json()).then((j) => setSpeech(j.ready === true)).catch(() => setSpeech(false)); }, [tryOut]);
   const tickerLines = lines.split("\n").map((l) => l.trim()).filter(Boolean);
   return (
-    <Locked locked={locked}>
+    <Locked locked={locked} host={desk.host}>
       <div className={`${card} ${studio.lower.on ? "ring-1 ring-[#E5122F]/70" : ""}`}>
         <Head title="Lower third" hint="The headline and the speaker's name" right={<Toggle label="Show the lower third" on={studio.lower.on} disabled={busy === "lower" || (!studio.lower.on && !lower.head.trim() && !lower.name.trim())} onChange={(on) => void set("lower", { lower: { ...lower, on } })} />} />
         <div className="space-y-1.5">
@@ -121,7 +132,7 @@ export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { 
           {stage.length > 0 && <select aria-label="Fill the name from the stage" className={`rounded-full bg-white/10 px-2 py-1.5 text-[11px] text-white ${ring}`} value="" onChange={(e) => { if (e.target.value) setLower({ ...lower, name: nameOf(e.target.value) }); }}>
             <option value="">Name from stage…</option>{stage.map((u) => <option key={u} value={u} className="text-ink">{nameOf(u)}</option>)}</select>}
           <span className="flex-1" />
-          <button type="button" disabled={busy === "lower" || (!lower.head.trim() && !lower.name.trim())} onClick={() => void set("lower", { lower: { ...lower, on: true } })} className={go}>{studio.lower.on ? "Update on screen" : "Show on screen"}</button>
+          <button type="button" disabled={busy === "lower" || (!lower.head.trim() && !lower.name.trim())} onClick={() => void air("lower", { lower: { ...lower, on: true } })} className={go}>{studio.lower.on && !desk.offAir ? "Update on screen" : desk.offAir ? showLabel(false) : "Show on screen"}</button>
         </div>
       </div>
 
@@ -132,15 +143,15 @@ export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { 
           <input className={`${input} !w-28`} value={tag} maxLength={STUDIO_MAX.tag} onChange={(e) => setTag(e.target.value)} placeholder="Tag" aria-label="The ticker's tag" />
           {TICKER_SPEEDS.map((s) => <button key={s} type="button" aria-pressed={studio.ticker.speed === s} onClick={() => void set("ticker", { ticker: { speed: s } })} className={chip(studio.ticker.speed === s)}>{s[0].toUpperCase() + s.slice(1)}</button>)}
           <span className="flex-1" />
-          <button type="button" disabled={busy === "ticker" || !tickerLines.length} onClick={() => void set("ticker", { ticker: { on: true, lines: tickerLines, tag } })} className={go}>{studio.ticker.on ? "Update" : "Show"}</button>
+          <button type="button" disabled={busy === "ticker" || !tickerLines.length} onClick={() => void air("ticker", { ticker: { on: true, lines: tickerLines, tag } })} className={go}>{showLabel(studio.ticker.on, "Update")}</button>
         </div>
       </div>
 
       <div className={card}>
         <Head title="Subtitle line" hint="Type what was said, or a translation" />
-        <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (caption.trim()) void set("caption", { caption }).then(() => setCaption("")); }}>
+        <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (caption.trim()) void air("caption", { caption }).then(() => setCaption("")); }}>
           <input className={input} value={caption} maxLength={STUDIO_MAX.caption} onChange={(e) => setCaption(e.target.value)} placeholder="Type a line and press Enter" aria-label="Subtitle line" />
-          <button className={`shrink-0 ${go}`} disabled={!caption.trim() || busy === "caption"}>Show</button>
+          <button className={`shrink-0 ${go}`} disabled={!caption.trim() || busy === "caption"}>{showLabel(false)}</button>
         </form>
         {studio.caption
           ? <p className="mt-2 flex items-start gap-2 text-xs text-white/70"><span className="min-w-0 flex-1">On air: “{studio.caption}”</span><button type="button" onClick={() => void set("caption", { caption: "" })} className="shrink-0 underline">Clear</button></p>
@@ -205,7 +216,7 @@ export function BrandPanel({ studio, desk, onError, locked }: { studio: StudioSt
     } catch (e) { onError(e instanceof Error ? e.message : "Couldn't upload that."); } finally { setUp(""); }
   };
   return (
-    <Locked locked={locked}>
+    <Locked locked={locked} host={desk.host}>
       <div className={card}>
         <Head title="Theme" hint="The colours of the graphics" />
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
@@ -275,7 +286,7 @@ export function MediaPanel({ studio, desk, onError, locked, children }: { studio
     } catch (e) { onError(e instanceof Error ? e.message : "Couldn't upload that."); } finally { setUp(false); }
   };
   return (
-    <Locked locked={locked}>
+    <Locked locked={locked} host={desk.host}>
       <div className={card}>
         <Head title="Video clips and pictures" hint="An intro, an outro, a video or a sound in between, or a slide. It plays for everyone, over the picture." />
         {studio.clip && <p className="mb-2 flex items-center gap-2 rounded-lg bg-[#E5122F]/20 px-3 py-2 text-xs font-semibold"><span className="min-w-0 flex-1 truncate">▶ Playing: {studio.clip.label || studio.clip.kind}{studio.clip.ad ? " (advertisement)" : ""}</span><button type="button" disabled={busy === "clip"} onClick={() => void run("clip", { op: "clip", url: "" })} className={go}>■ Stop</button></p>}
@@ -284,7 +295,7 @@ export function MediaPanel({ studio, desk, onError, locked, children }: { studio
             <li key={c.url} className="flex items-center gap-2 rounded-lg bg-black/20 px-2 py-1.5">
               <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/10">{c.kind === "video" ? "🎞" : c.kind === "audio" ? "🎵" : "🖼"}</span>
               <span className="min-w-0 flex-1 truncate">{c.label}</span>
-              <button type="button" disabled={busy === "clip"} onClick={() => void run("clip", { op: "clip", url: c.url, label: c.label, ad: ad && c.kind === "video" })} className={chip(false)}>▶ Play</button>
+              <button type="button" disabled={busy === "clip"} onClick={() => void desk.play("clip", { op: "clip", url: c.url, label: c.label, ad: ad && c.kind === "video" })} className={chip(false)}>▶ Play</button>
               <button type="button" onClick={() => keep(saved.filter((x) => x.url !== c.url))} aria-label={`Remove ${c.label} from the list`} className={`rounded px-1 text-white/40 hover:text-white ${ring}`}>×</button>
             </li>
           ))}

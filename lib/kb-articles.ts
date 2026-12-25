@@ -12,7 +12,7 @@ import { GOLD_PRICING } from "./gold";
 import { merchDeliveryKobo } from "./merch";
 import { LIFE_LIVE } from "./life/catalog";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
-import { MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
+import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
@@ -192,13 +192,17 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **The bar along the bottom:** **Home** takes you back to #NotesApp's home (the Feed), the **ClockIt-Na** logo (and **For you** at the top) goes back to the start of the videos, **+** makes a ClockIt, **Inbox** is your NotesApp messages (the same inbox as everywhere else) and **Profile** opens your own ClockIt-Na profile.
 
-**Profiles:** tap a creator's picture or name on any video to open their ClockIt-Na profile. It shows their picture (with **LIVE** when they're live; tap it to join), name, bio, and how many they follow, their followers, the likes on their ClockIts and their ClockIts. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **#NotesApp profile ›** opens their full profile (journals, store and the rest), with **NotesCube channel ›** and **NotesDrama ›** beside it once they've posted a video or published a series there, and **Subscribe** shows when they take subscribers. Their videos are in tabs: **Videos** (pinned ones first), **Pinned**, **Lives** (replays and highlights), **Remixes** of their ClockIts and **Sounds** (their Original sounds). Tap a video to watch their ClockIts from there. **⋯** at the top has Share, Report and Block. A private account (a member in teen mode whom you don't both follow) shows only its details and Follow.
+**Profiles:** tap a creator's picture or name on any video to open their ClockIt-Na profile. It shows their picture (with **LIVE** when they're live; tap it to join), name, bio, and how many they follow, their followers, the likes and [views](/help/total-views) on all their ClockIts, and their ClockIts. **Follow**, **Message** (your NotesApp Inbox) and **Gift** are under them, **#NotesApp profile ›** opens their full profile (journals, store and the rest), with **NotesCube channel ›** and **NotesDrama ›** beside it once they've posted a video or published a series there, and **Subscribe** shows when they take subscribers. Their videos are in tabs: **Videos** (pinned ones first, marked **📌 PINNED**), **Lives** (replays and highlights), **Remixes** of their ClockIts and **Sounds** (their Original sounds). Tap a video to watch their ClockIts from there. **⋯** at the top has Share, Report and Block. A private account (a member in teen mode whom you don't both follow) shows only its details and Follow.
 
 **Fans and gifts on a profile:** **Top fans** (and **Leaderboard ›**) opens the fans leaderboard: the top 20 of the same Top fans board as on #NotesApp, with your own place at the bottom and how points are earned (gifts, subscribing, shares, comments and reactions); **The full board** goes to #99 and your live entrance. **Top gifters** is who sent them the most gifts this week. **Gifts sent to** them (**All ›**) shows each kind of gift and how many, the ClockIts that drew the most, and the latest gifters; anyone who gave anonymously shows as "A fan", and no money is shown there.
 
 **Following and followers:** tap either count to see the lists, with **Friends** (people who follow each other) and a search. Each row says if they follow you, with **Follow** or **Follow back** right there. If someone keeps their lists private, they stay private here too, as on #NotesApp.
 
-**Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **📊 Analytics** opens your ClockIt-Na analytics (see below), and **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before, with **Open ›** to the same page. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio, where you pin up to 3 ClockIts.
+**Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **📊 Analytics** opens your ClockIt-Na analytics (see below), and **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before, with **Open ›** to the same page. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio.
+
+**Pin a video:** open any of your own videos, however old, tap **⋯** and **📌 Pin to the top of your profile**. It moves to the top of **Videos** with **📌 PINNED** on it, and everyone who opens your profile sees it first. **⋯** then has **Unpin from your profile** to put it back in its place. ClockIt-Na has its own ${CLOCKIT_PINNED_MAX} pins, apart from the ${MEDIA_PINNED_MAX} on your #NotesApp Media, and your profile shows how many you've used (**2 of ${CLOCKIT_PINNED_MAX} pinned on ClockIt-Na**). When all ${CLOCKIT_PINNED_MAX} are used, Pin shows your pinned videos: tap **Unpin** under one and the new one takes its place. Videos you pinned before stay pinned.
+
+**Delete a video:** open it, tap **⋯** and **🗑 Delete this ClockIt**. It goes from ClockIt-Na and your Media, with its likes, comments and views, and can't be brought back.
 
 **Your analytics:** [ClockIt-Na analytics](/clockit/analytics) is only for you (nobody else can open yours). Pick **7 days**, **28 days** or **60 days** at the top; every figure is compared with the same length of time before it (▲ up, ▼ down, — when there was nothing before).
 - **Overview:** views, new followers, likes and gifts earned, your views day by day, and your **Top ClockIts** with their views, how many watched to the end and remixes (**All ›** opens the ClockIts tab).
@@ -830,6 +834,21 @@ A **pay-per-minute session** is a one-to-one voice or video call with a publishe
 **For the publisher:** #NotesApp takes your [normal rate](/help/commission-rates) plus ${ppmUplift}% of it, fixed when the session is booked, on what the call used. The rest is paid to your bank account after the call ends and a ${PAYOUT_HOLD_HOURS}-hour window for problems, like a paid session. Within that window the caller can report a problem from the session's page, which pauses the payout while we review it.
 
 **Teens:** members in teen mode can't sell or book pay-per-minute sessions.`),
+    A("recap", "Your recap: your month and your year on #NotesApp", "Publishing and earning", `
+**My recap** (in the menu under your picture, or [open it here](/profile/recap)) adds up your month, or your year, on #NotesApp. Only you see it until you share it.
+
+**What's in it:**
+- **Views:** on your journals, your profile and site, your store and courses, your ClickIt-Na posts in that month, and the NotesCube videos you published in it.
+- **New followers:** people who followed you in that month and still follow you.
+- **Reactions:** likes on your journals, NotesCube videos, NotesDrama and pictures, and reactions on your ClickIt-Na posts.
+- **What you published:** journals, ClickIt-Na posts and NotesCube uploads.
+- **Accounts you followed**, and **your top three**: the most viewed things in that month.
+
+Tap **Month** or **Year** and choose which one. This month and this year show what you have **so far**. Recaps start in January 2026.
+
+**Share as a picture** makes a portrait picture of your recap for any app. **Make my recap video** makes a 15 or 30 second video from up to 12 of your own pictures (your top posts are picked first, and you can swap any) with a #NotesApp sound you choose. It's made on your phone or computer, nothing is uploaded, and you can download it or share it straight to WhatsApp, Instagram, TikTok or ClickIt-Na. Keep the page open while it records.
+
+On the 1st of each month, if you published anything the month before, a bell tells you your recap is ready. On 1 January you also get one for your year.`),
     A("analytics", "Your analytics", "Publishing and earning", `
 [Analytics](/profile/analytics), under My account, shows how you're doing in one place.
 
@@ -1065,6 +1084,26 @@ Calls are free. Planned: paid calls inside Notes Life (₦5 a minute voice, ₦1
 
 **Talk to other players:** tips, bug reports, ideas and news of each update are on our [Discord](${SITE.discord}) (also linked from the game's Settings and the [Notes Life page](/life)).`)]
       : []),
+    A("total-views", "Total views on your profile", "Publishing and earning", `
+Every #NotesApp profile shows its **total views** under the name: one number for everything that person or organisation publishes. Tap it to see the whole number and each platform's own count.
+
+**What's in it:**
+- **ClockIt-Na:** views on their videos. Each member counts once per video.
+- **NotesCube:** views on their channel's videos, once a day per visitor.
+- **NotesDrama:** how many times their series were opened.
+- **Media:** views on their picture posts.
+- **#NotesApp:** visits to their journals, profile, shop items, courses, public events and replays, counted since 21 October 2026.
+
+**Where else it shows:** a ClockIt-Na profile, a NotesCube channel and a NotesDrama profile each show their own platform's count.
+
+**What isn't in it:** people watching a live, and views on moments. Your own views don't count on ClockIt-Na, NotesCube, NotesDrama, Media, shop items or courses.
+
+**How fresh it is:** the numbers are counted again every so often, not at every visit, so a new view can take from 15 minutes to a few hours to show.
+
+**The challenge:** it's the same total that [the #1MillionNairaNotesAppChallenge](/help/million-naira-challenge) counts, and your own profile says so.
+
+**Who sees it:** anyone who can see what you post. Someone in teen mode shows theirs only to people they both follow. A new account shows nothing until its first view.
+`),
     A("followers-and-online-status", "Followers, following and online status", "Publishing and earning", `
 **Followers and following:** under the follower count on every profile are **Followers** and **Following**. Open either to see the people and organisations, 30 at a time. You must be signed in. You can see someone's lists only if they have made their lists visible **and** you have yours visible too; your own lists are always visible to you. Follower counts stay public.
 
@@ -1403,7 +1442,9 @@ Once a month, in the first week (from 5 PM, Lagos time, on the 1st), #NotesApp c
 
 Each story shows the writer's picture and name (and the organisation they wrote for), the title, the opening of the story, how long it takes to read, its views, and its likes and comments. Tap the title or **Read more** to open it; **Read more in your feed** opens your journal feed.
 
-When there's something to show, the digest also has four each from [ClockIt-Na](/clockit), [NotesCube](/cube) and [NotesDrama](/drama), the month's most watched short videos, videos and dramas, and four items from [Notes Market](/shop) and four courses from [Notes Academy](/academy), the week's most viewed; your interests come first in each. Up to three sponsored slots, clearly labelled, carry a boosted journal, an advert and a boosted store item.
+At the top, the [#1MillionNairaNotesAppChallenge](/challenge): before it starts on 1 January 2027 the digest announces it, and after that it shows while the challenge is open, with the prizes, how to win and a link to the rules.
+
+The digest also has four each from [NotesCube](/cube), **From Notes Live: highlights** (short highlights of recorded lives, each marked **LIVE HIGHLIGHT**) and [NotesDrama](/drama): the month's most watched, and when fewer than four are new that month, all-time favourites (marked so) fill the rest. Then the month's most watched on [ClockIt-Na](/clockit), and four items from [Notes Market](/shop) and four courses from [Notes Academy](/academy), the week's most viewed; your interests come first in each. Up to three sponsored slots, clearly labelled, carry a boosted journal, an advert and a boosted store item.
 
 **Turning it off:** every digest has an **Unsubscribe from the monthly digest** link at the bottom (your email app's own Unsubscribe button works too), or switch it off under **Emails** in [Account settings](/profile/account#email). Switch it back on there any time. Emails about your bookings, orders, payments and account always come, whatever you choose.
 
@@ -1438,6 +1479,8 @@ Every post has a share menu (WhatsApp, X, Facebook, LinkedIn, copy link) that wo
 **Receipts:** every sale has a receipt link on #NotesApp, with your shop's name, the items, the total, how it was paid and what's still owed. It never shows your phone number or your customer's. **Receipt PDF** opens it ready to save as a PDF (it has a QR code that opens the link). Send it by **WhatsApp** (it opens on your phone with the message written; you tap Send), or by email and the bell to a customer who is on #NotesApp.
 
 **Expenses:** tap **Add expense**: the amount, the day, how you paid, a category (stock purchases, rent, staff pay, power, transport and loading, market and LG levies, data and airtime, repairs, salon or workshop supplies, bank and POS charges, other, or your own) and a note, with up to 3 receipt photos. The photos are kept privately; only you see them.
+
+**Delivery:** after you save a sale, tap **Deliver this sale**. Choose who delivers it: **your delivery partner** from the [logistics network](/logistics/network) (the price comes from their rate card for the customer's city and state, the same price your online checkout uses), **your own rider** (you record who picked it up and send them a hand-over link) or **yourself**. Then who pays: the **customer** (a Delivery line is added to the sale and its receipt) or **you** (a Delivery expense). Your partner is paid one of two ways: **from your NotesApp Credit**, held until it's delivered and then paid to them (less #NotesApp's cut), and back in your wallet if you cancel before pick-up; or **by you**, in cash or by transfer, which Books just records. Your partner gets the address and the customer's number in NotesChat. The customer gets a tracking link: **in NotesChat** when they're on #NotesApp, **on WhatsApp** from your phone when they aren't. An online order paid with no delivery chosen shows under **Deliveries** with **Arrange delivery**; the buyer can pay the rider on arrival if you pay your partner yourself. The **Deliveries** tab lists every delivery and where it is, with **Picked up**, **Rider's link**, **Delivered** and **Cancel**. Profit and loss shows the delivery you charged and the delivery you paid side by side. Owners and managers can pay from the shop's wallet; cashiers can book a delivery the shop pays for directly. Every plan that can sell has it.
 
 **Online orders come in by themselves:** when a buyer pays for an item in your store, the order shows in your books as a sale marked **Store**, with #NotesApp's commission as an expense line, so your profit is true. A refunded order gets a refund line next to it. An order is never counted twice. Online money is paid out by #NotesApp, so it's never in your cash in hand.
 
@@ -1602,7 +1645,7 @@ It costs the same on every plan: ${money(GOLD_PRICING.personal.monthlyKobo)} a m
 
 **What non-members see:** a home page with your name, pictures and a line about you, and only what your admins choose: General (read only), About, Contact, public events, the member list, and a Join button. Until we've verified who runs the community, it shows a notice; [verification](/organisations) removes it.
 
-**Audio rooms:** like Clubhouse, inside your community. Admins and moderators tap **+ Start a room** on the community's Home, give it a name (Sunday Q&A, Midweek Bible study) and go live. The host can bring up to **4 members on stage** to speak at a time; everyone else listens. A listener taps **✋ Raise hand to speak**, and the host taps **Bring up** (or taps anyone in the room and **Invite to speak**); **Move to listeners** sends a speaker back, and a speaker can step down with **Back to listening**. A green ring shows who is talking. **Leave quietly** to go; the host leaving, or **End room**, ends it for everyone. Rooms are for members only, nothing is recorded unless the host switches [recording](/help/live-recording-and-replays) on (everyone is told), and a room holds up to **${roomListeners} listeners**${room.relay ? " (the sound goes through our relay, run by Cloudflare)" : " (phone to phone for now; bigger rooms come with our relay)"}.
+**Audio rooms:** like Clubhouse, inside your community. Admins and moderators tap **+ Start a room** on the community's Home, give it a name (Sunday Q&A, Midweek Bible study) and go live. The host can bring up to **4 members on stage** to speak at a time; everyone else listens. A listener taps **✋ Raise hand to speak**, and the host taps **Bring up** (or taps anyone in the room and **Invite to speak**); **Move to listeners** sends a speaker back, and a speaker can step down with **Back to listening**. A green ring shows who is talking. **Leave quietly** to go; **End room** ends it for everyone. The host can step away and come back: leaving keeps the room on with their picture and their mic off, and it ends if they're away more than 30 minutes. Rooms are for members only, nothing is recorded unless the host switches [recording](/help/live-recording-and-replays) on (everyone is told), and a room holds up to **${roomListeners} listeners**${room.relay ? " (the sound goes through our relay, run by Cloudflare)" : " (phone to phone for now; bigger rooms come with our relay)"}.
 
 **Room chat:** while a room is on, everyone in it can type: questions for the speakers, prayer points, amens, links. On a computer the chat sits beside the room; on a phone tap **💬 Chat** (a red number shows what you missed). The host and speakers are marked, the host or a moderator can **Remove** a message, and the chat goes when the room ends: nothing is kept.
 
@@ -1721,7 +1764,9 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
 
 **The room chat:** while the room is on, everyone in it can type (up to ${ROOM_CHAT_MAX} characters): questions, prayer points, amens, links. On a computer the chat sits beside the room; on a phone, tap **💬 Chat**, where a red number shows what you missed. The host and speakers are marked. The host, a moderator named for the live with that permission, or one of the community's moderators can **Remove** a message. The community's own moderators have these chat powers only in lives hosted as community lives; in a member's own live, such as a [paid live](/help/paid-lives), only the moderators that host names can moderate.
 
-**Ending:** **End room** ends it for everyone; the host leaving ends it too. The chat is deleted when the room ends. Nothing is recorded unless the host switched recording on before going live: then everyone sees **${RECORDING_NOTICE}**, and speakers agree before their mic goes on. See [Recording and replays](/help/live-recording-and-replays).
+**Stepping away and coming back (hosts):** leaving your own live no longer ends it. It keeps going with your picture (your avatar or poster) and your mic off, and everyone sees **"(your name) stepped away · back soon"**. A bar at the bottom of every page says **You're live** with how many are watching, and **Back** takes you to your live in one tap; **End live** on the bar ends it. While you're away you can watch another live, comment, gift or take a seat on its stage, and use your camera and mic there, since they're off in yours. When you come back, **Welcome back** tells you how long you were away; your mic and camera stay off until you tap **Mic on** or **Camera on**. If you're away more than **30 minutes**, your live ends.
+
+**Ending:** **End room** (or **End live**) ends it for everyone. The chat is deleted when the room ends. Nothing is recorded unless the host switched recording on before going live: then everyone sees **${RECORDING_NOTICE}**, and speakers agree before their mic goes on. See [Recording and replays](/help/live-recording-and-replays).
 
 **How the sound travels:** ${room.relay
   ? `through our relay, run by Cloudflare. The host and each speaker send their microphone once to the relay, and everyone in the room hears the stage from there, so a room holds up to ${roomListeners} listeners and the host's phone carries no more than a speaker's. The sound passes through Cloudflare on its way and isn't kept there; only a room the host chose to record is recorded, by our own recorder. A room that was already open before the relay was switched on keeps running phone to phone (up to ${n(room.p2pListeners)} listeners), and if the relay can't be reached when a room starts, that room runs phone to phone and the host is told. In a relay room the screen shows how many are listening; tap **People here** to see who (the host can invite anyone from there to speak). Once a room passes ${n(room.chatSlowAbove)} listeners its chat goes into slow mode: each listener can send one message every ${room.chatSlowSeconds} seconds (the host and speakers are never slowed).${room.liveChat
@@ -1751,11 +1796,11 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
 
 **Your old pictures** stay in your picture history as usual; see [Your profile picture](/help/profile-pictures-and-links).`),
     A("notes-live-studio", "Media Live Studio PRO: a broadcast studio for your live", "Teams and organisations", `
-**Media Live Studio PRO** (it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. The #NotesApp team is testing it now and it opens to everyone soon; you can try it at [Media Live Studio PRO](/studio).
+**Media Live Studio PRO** (it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. Every host can use it in their live, and you can try it at [Media Live Studio PRO](/studio).
 
 **The studio's screen:** the top bar has your live's title, where it goes, the LIVE time, **REC** while it records, and the red button. The stage in the middle is exactly what viewers see. Under it: the layouts, then **backstage** (everyone on stage, and anyone asking for a seat, with **Add to stage** or **Remove from stage** and a ⋯ menu), then the controls: **Mic**, **Cam**, **Share**, **Invite** (copies the live's link for a guest), **Settings** and **Leave**. The sidebar on the right has **Comments**, **Banners** (lower third, ticker, subtitles), **Brand** (theme, logo, sponsor overlay), **Media** (clips, and the host's music), **People** and **Recording**. Tap a tab again to fold the sidebar away. On a phone the stage is on top and the tabs sit underneath.
 
-**Going live with it:** in your live, the host taps **🎬 Media Live Studio PRO**. The studio opens as a preview; press **Go live with studio** and the graphics go on air for everyone. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
+**Going live with it:** in your live, the host taps **🎬 Media Live Studio PRO**. The studio opens as a preview, and every tab works: type the lower third and the ticker, pick a theme, upload your logo, sponsor and clips. What you set shows on the picture marked **ONLY YOU SEE THIS**; viewers don't see it yet. Press **Show on air** on a graphic, or **Go live with studio** at the top, and the graphics go on air for everyone. Editors can get things ready too; theirs go on air when the host goes live with the studio. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
 
 **Who does what:**
 - **Host:** everything, and names the editors and moderators (**People → 🛡 Editors and moderators**, or **Settings**).
@@ -1813,7 +1858,21 @@ Companies, NGOs, churches, schools and clubs can run a verified channel. Sign up
 
 Already have a personal account? You do not need a new one: open the menu under your picture and tap **Make this an organisation** (or go to [Organisation setup](/organisation), where a signed-in personal account also sees the button), enter the CAC number, and the same account (with its username, posts and followers) becomes an organisation. If the account is more than a day old, an admin approves the change first.
 
-You can invite writers and admins by username or email; they publish under your channel's name and earnings go to one payout account. **Staff** are on your team without publishing: people you hired through Notes Jobs join as staff, and you give them what their job needs (store, HR, books). The owner and admins can change a member's role on the team page. They can also teach on [Notes Academy](/academy) as the organisation (**Teach as**), free or paid, with certificates in your academy's name and logo. Your organisation's admins can also add and edit items in the organisation's store to help you; deleting items, orders and money stay with the owner and anyone given store access. Business includes four seats (the owner plus three); Enterprise has as many as you need. Need more? Add a pack of seats: see [Extra team seats](/help/team-seat-packs). See [Organisations](/organisations).`),
+You can invite writers and admins by username or email; they publish under your channel's name and earnings go to one payout account. **Staff** are on your team without publishing: people you hired through Notes Jobs join as staff, and you give them what their job needs (store, HR, books). The owner and admins can change a member's role on the team page. They can also teach on [Notes Academy](/academy) as the organisation (**Teach as**), free or paid, with certificates in your academy's name and logo. Your organisation's admins can also add and edit items in the organisation's store to help you; deleting items, orders and money stay with the owner and anyone given store access. Business includes four seats (the owner plus three); Enterprise has as many as you need. Need more? Add a pack of seats: see [Extra team seats](/help/team-seat-packs). See [Organisations](/organisations).
+
+**Switch to the organisation:** writers and admins can act as the organisation itself. Open the menu under your picture, tap the arrow beside your name, open **Organisations and businesses you help run**, and tap **Switch** next to it. A crimson **Posting as …** bar then sits under the header on every page. Until you tap **Switch back**, new journal entries, comments, ClickIt-Na posts and NotesCube uploads and comments go out in the organisation's name. You keep your own login, and nobody shares a password. The organisation's team can see which member posted. Writers can edit and delete only what they posted; admins can manage everything the organisation posted. Switching needs a plan with team publishing (Business or Enterprise). Staff, and cashiers on Business books, can't switch. **Messages:** switched as an admin, Messages shows the organisation's inbox (chats from its [NotesChat button](/help/noteschat-button) included) and your replies go as the organisation; the team can see who wrote each one. Writers post for the organisation but don't get its messages.`),
+    A("noteschat-button", "The NotesChat button for your site and any website", "Teams and organisations", `
+The **NotesChat button** is a round chat button, with the NotesChat mark (two speech bubbles with na) and your greeting. See it on the [NotesChat page](/noteschat). It's **on by default** on your #NotesApp site (Free Basic and above) and on Business, Enterprise and organisation pages.
+
+**What visitors see:** they tap it, type a message and tap **Continue in NotesChat**.
+- Signed in to #NotesApp: the message goes to you in NotesChat and the chat opens.
+- Not signed in: they can sign in (Google or email), or leave their **name and phone number** with the message. It reaches your NotesChat inbox from #NotesApp, with a WhatsApp link and their number so you can reply.
+
+**Set it up** in [Your site](/profile/site), under **Your NotesChat button**: change the greeting, choose crimson or your site's colour, and the right or left side, or turn it off.
+
+**On another website** (Bumpa, Shopify, Wix, WordPress or your own): copy the one line shown there and paste it just before \`</body>\`. **A link** for your Instagram bio or flyers is there too: notesapp.name.ng/chat/yourname.
+
+**Organisations:** chats land in the organisation's NotesChat. Its admins answer them by switching to the organisation ([Organisation accounts](/help/organisation-accounts)): Messages then shows the organisation's inbox, and replies go as the organisation.`),
     A("team-hub", "The Team hub for organisations", "Teams and organisations", `
 The **Team hub** comes with every plan for organisations, with no charge per person, on the seats your plan has: the owner alone on Free Basic and Pro, four on Business (the owner and three team members) and as many as you agree with us on Enterprise. Need more people? Add a pack of seats; see [Extra team seats](/help/team-seat-packs). Open it from [Organisation → Team hub](/organisation/hub); people on more than one team pick the organisation at the top. Add people on [Team](/organisation/team) ([Organisation accounts](/help/organisation-accounts)).
 
@@ -2238,7 +2297,7 @@ Anya Display and Anya Nana charge in their cases while they're stored.
     A("million-naira-challenge", "The #1MillionNairaNotesAppChallenge", "Company", `
 A challenge for influencers: reach 100,000 views and 10,000 new followers, then bring 2,000 registered members into one live, each watching for at least 5 minutes, to open a ₦1,000,000 giveaway (₦250,000 in Bonus Credits for followers you choose, ₦250,000 in NotesApp Credit for you, and ₦500,000 cash). The first ten influencers to qualify each month are paid, each influencer can win once, and fake accounts and bots are disqualified. The banner and [the challenge page](/challenge) say whether it is open yet.
 
-**Entering:** once it's open, tap **Enrol** on [your challenge dashboard](/profile/challenge). Your views count all-time. Followers count when they are new to #NotesApp: they join after you enrol, through your invite link or by following you within a day of signing up, and their account is at least 7 days old with a verified email.
+**Entering:** once it's open, tap **Enrol** on [your challenge dashboard](/profile/challenge). Your views count all-time: they are the [total views](/help/total-views) on your profile. Followers count when they are new to #NotesApp: they join after you enrol, through your invite link or by following you within a day of signing up, and their account is at least 7 days old with a verified email.
 
 **Lives:** once you pass both bars, every live you start counts, wherever you start it: your profile, ClockIt-Na, NotesCube, Notes Live or a community room. A viewer counts after 5 minutes. Everyone in the live sees the count.
 

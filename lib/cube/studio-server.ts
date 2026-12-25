@@ -89,7 +89,7 @@ export async function startUpload(
   const up = await deps.stream.create({ creatorUid: me.uid, maxSeconds: Math.min(lim.maxSeconds, durationSec + 30), size, name: title, videoId: ref.id });
   const at = now.toISOString();
   const doc: CubeVideoStored = {
-    id: ref.id, channelUid: me.uid, title, description: "", tags: [], category: "Other", visibility: "private", status: "uploading", streamUid: up.uid, durationSec,
+    id: ref.id, channelUid: me.uid, ...(me.postedBy ? { postedBy: me.postedBy } : {}), title, description: "", tags: [], category: "Other", visibility: "private", status: "uploading", streamUid: up.uid, durationSec,
     views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
     young: !!channel.young, searchTerms: videoTerms({ title, tags: [] }, channel), channelName: channel.name, channelUsername: channel.username, size, contentType,
     maxSec: lim.maxSeconds,
@@ -128,7 +128,7 @@ export async function startAudioUpload(
   const [uploadUrl, coverUrl] = await Promise.all([deps.files.presign(audioKey, contentType, size), deps.files.presign(coverKey, coverType, coverSize)]);
   const at = now.toISOString();
   const doc: CubeVideoStored = {
-    id: ref.id, channelUid: me.uid, kind: "audio", title, description: "", tags: [], category: "Podcasts", visibility: "private", status: "uploading",
+    id: ref.id, channelUid: me.uid, ...(me.postedBy ? { postedBy: me.postedBy } : {}), kind: "audio", title, description: "", tags: [], category: "Podcasts", visibility: "private", status: "uploading",
     durationSec: Math.ceil(durationSec), thumbnail: deps.files.publicUrl(coverKey), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
     young: !!channel.young, searchTerms: videoTerms({ title, tags: [] }, channel), channelName: channel.name, channelUsername: channel.username,
     size, contentType, audioKey, coverKey, coverSize,

@@ -160,7 +160,8 @@ const live = (o: Record<string, unknown> = {}) => ({
   assert.equal((await db.doc(`liveEvents/${e1.id}`).get()).data()!.sold, 3);
 
   // ── The end: the money waits the problem window from the end, then is paid out ──
-  await leaveRoom(db, "ada", s.roomId, T(70));
+  assert.deepEqual(await leaveRoom(db, "ada", s.roomId, T(69)), { ended: false, away: true, awayMinutes: 30 }, "the host stepping away keeps it on");
+  await leaveRoom(db, "ada", s.roomId, T(70), undefined, { end: true }); // End live
   ev1 = (await db.doc(`liveEvents/${e1.id}`).get()).data()!;
   assert.deepEqual([ev1.status, ev1.endedAt], ["ended", T(70).toISOString()]);
   for (const ref of [pd.reference, pc.reference, pe.reference]) {

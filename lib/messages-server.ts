@@ -57,7 +57,8 @@ const EMAIL_EVERY_MS = 3_600_000; // at most one message email an hour per membe
 
 // scheduledCall: a scheduled call's card (lib/scheduled-calls-server.ts only, never from a browser's message body).
 // contactCard: whose contact card to send ({ uid } or { username }; lib/contact-card.ts), a message of its own like a sticker.
-export type SendInput = { text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; contactCard?: unknown; replyToId?: string; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
+// sentBy: the team member who wrote it, when they message as an organisation they help run (lib/moments-api.ts authed).
+export type SendInput = { sentBy?: string; text: string; moment?: MomentRef; attachmentIds?: string[]; sticker?: string; contactCard?: unknown; replyToId?: string; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
 
 // The contact card a message will carry, checked: anyone's whose card can be shown (as with sharing a profile link), on its own.
 export async function contactCardToSend(db: Firestore, input: SendInput, hasOther: boolean): Promise<{ uid: string; name: string } | null> {
@@ -182,7 +183,7 @@ export async function sendMessage(db: Firestore, fromUid: string, toUid: string,
   }
 
   const attachments = ids.length ? await claimAttachments(db, fromUid, ids, files) : [];
-  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, ...(card ? { contactCard: card } : {}), replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded, scheduledCall: input.scheduledCall }, now, notify, alerts);
+  return deliverDirect(db, fromUid, toUid, from.data(), to.data(), { text, attachments, ids, sticker, ...(card ? { contactCard: card } : {}), sentBy: input.sentBy, replyToId: input.replyToId, moment: input.moment, forwarded: input.forwarded, scheduledCall: input.scheduledCall }, now, notify, alerts);
 }
 
 // How many messages a member can send @na-notesapp before the team has read them: a reply, a correction and a few more, not a flood
@@ -226,7 +227,7 @@ export async function sendSystemMessage(db: Firestore, fromUid: string, toUid: s
   return deliverDirect(db, fromUid, toUid, fromData, to.data(), { text, attachments: [], ids: [], sticker: "" }, now, notify, alerts);
 }
 
-type Delivery = { text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; contactCard?: { uid: string; name: string }; replyToId?: string; moment?: MomentRef; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
+type Delivery = { sentBy?: string; text: string; attachments: MessageAttachment[]; ids: string[]; sticker: string; contactCard?: { uid: string; name: string }; replyToId?: string; moment?: MomentRef; forwarded?: boolean; scheduledCall?: ScheduledCallCard };
 
 // Writes one direct message once its checks have passed (sendMessage's for members, sendSystemMessage's for #NotesApp's own account),
 // then the bell, push and email for a new burst.
@@ -251,7 +252,7 @@ async function deliverDirect(db: Firestore, fromUid: string, toUid: string, from
     }
     // Disappearing messages (lib/disappearing.ts): written with the time it goes, when the chat has a timer on.
     const expireAt = expiryFor(conv.data(), now);
-    t.set(msgRef, { from: fromUid, text, createdAt, ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(d.contactCard ? { contactCard: d.contactCard.uid } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
+    t.set(msgRef, { from: fromUid, text, createdAt, ...(d.sentBy ? { sentBy: d.sentBy } : {}), ...(expireAt ? { expireAt } : {}), ...(attachments.length ? { attachments } : {}), ...(sticker ? { sticker } : {}), ...(d.contactCard ? { contactCard: d.contactCard.uid } : {}), ...(replyTo ? { replyTo } : {}), ...(input.moment ? { momentRef: input.moment } : {}), ...(input.forwarded ? { forwarded: true } : {}), ...(d.scheduledCall ? { scheduledCall: d.scheduledCall } : {}) });
     t.update(convRef, {
       lastMessage: { from: fromUid, text: preview, at: createdAt, ...(input.moment ? { moment: true } : {}) },
       lastMessageAt: createdAt,
@@ -325,7 +326,7 @@ export async function getThread(db: Firestore, uid: string, cid: string, now = n
     const m = d.data();
     const ref = m.momentRef as MomentRef | undefined;
     return {
-      id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.contactCard ? { contactCard: String(m.contactCard) } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+      id: d.id, from: m.from, text: m.text, createdAt: m.createdAt, ...(m.sentBy ? { sentBy: String(m.sentBy) } : {}), ...(m.readAt ? { readAt: m.readAt } : {}), ...(m.sticker ? { sticker: m.sticker } : {}), ...(m.contactCard ? { contactCard: String(m.contactCard) } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}),
       ...(m.removed ? { removed: m.removed } : {}), ...(m.call ? { call: m.call } : {}), ...(m.scheduledCall ? { scheduledCall: m.scheduledCall } : {}), ...(m.reactions && Object.keys(m.reactions).length ? { reactions: m.reactions } : {}), ...(m.forwarded ? { forwarded: true } : {}),
       ...(m.attachments ? { attachments: (m.attachments as MessageAttachment[]).map(({ key: _k, ...info }) => info) } : {}),
       // Only whether it has expired — never the moment's content.

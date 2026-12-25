@@ -16,6 +16,7 @@ import NanaChat from "@/components/NanaChat";
 import FooterCta from "@/components/FooterCta";
 import PushPrompt from "@/components/messages/PushPrompt";
 import PresenceBeat from "@/components/PresenceBeat";
+import AwayLiveBar from "@/components/lives/AwayLiveBar";
 import CallManager from "@/components/calls/CallManager";
 import PayChooser from "@/components/PayChooser";
 import GiftOverlay from "@/components/GiftOverlay";
@@ -68,18 +69,18 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
     { href: "/organisations", label: "Organisations" }, { href: "/store-selling", label: "Store selling" }, { href: "/hotels", label: "Hotel kit" },
     { href: "/logistics", label: "Logistics" }, { href: "/logistics/network", label: "Logistics network" }, { href: "/advertise", label: "Advertise" },
     { href: "/affiliates", label: "Affiliates" }, { href: "/partners", label: "Partner Network" }, { href: "/partners/directory", label: "Find a partner" },
-    { href: "/help/discount-codes", label: "Discount codes & coupons" }, { href: "/domains", label: "Buy Domains" }, { href: "/teams", label: "Team hub" },
+    { href: "/help/discount-codes", label: "Discount codes & coupons" }, { href: "/domains", label: "Buy Domains" }, { href: "/teams", label: "TeamHub" },
     { href: "/books", label: "Business books" },
   ] },
   { title: "Community", items: [
-    { href: "/community", label: "Community" }, { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" },
+    { href: "/noteschat", label: "NotesChat" }, { href: "/noteschat#button", label: "Chat button for websites" }, { href: "/community", label: "Community" }, { href: "/community/general", label: "General channel" }, { href: "/community/spaces", label: "Spaces" },
     { href: "/community/circles", label: "Circles" }, { href: "/community/audio-rooms", label: "Audio rooms" }, { href: "/community/events", label: "Community events" },
     { href: "/community#giving", label: "Community giving" }, { href: "/calls#one-to-one", label: "Encrypted 1-on-1 calls" }, { href: "/calls#group", label: "Encrypted group calls" },
     { href: "/explore", label: "Explore" }, { href: "/trending", label: "Trending" },
   ] },
   { title: "For you", items: [
     { href: "/nana", label: "Nana AI" }, { href: "/nana-studio", label: "Nana AI portrait studio" }, { href: "/drama", label: "NotesDrama" }, { href: "/nana-jobs", label: "Nana Jobs" },
-    { href: "/my-cycle", label: "My Cycle" }, { href: "/my-calendar", label: "My Calendar" }, { href: "/tickets", label: "My tickets" },
+    { href: "/my-cycle", label: "NotesCycle" }, { href: "/my-calendar", label: "NotesCalendar" }, { href: "/tickets", label: "My tickets" },
     { href: "/giving", label: "My giving" }, { href: "/profile/coupons", label: "My coupons" }, { href: "/track", label: "Track a Parcel" },
     { href: "/certificates", label: "Check a certificate" }, { href: "/saved", label: "Saved" },
     { href: "/interests", label: "Choose your interests" }, { href: "/kids", label: "Kids corner" }, { href: "/install", label: "Install the app" },
@@ -93,7 +94,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
   ] },
   { title: "Company", items: [
     { href: "/about", label: "About Us" }, { href: "/brand", label: "Brand" }, { href: "/careers", label: "Careers" },
-    { href: "/explore?tab=jobs", label: "Notes Jobs" }, { href: "/ventures", label: "Ventures: Rewrite the Playbook" },
+    { href: "/explore?tab=jobs", label: "NotesJob" }, { href: "/ventures", label: "Ventures: Rewrite the Playbook" },
     { href: "/pricing", label: "Pricing" }, { href: "/roadmap", label: "Roadmap" }, { href: "/status", label: "Status" },
     { href: "/changelog", label: "Changelog" }, { href: "/docs", label: "API Docs" }, { href: "/contact", label: "Contact" },
   ] },
@@ -126,6 +127,7 @@ const site = await getSiteSettingsCached();
           <AdultOnly><PushPrompt /></AdultOnly>
         </ChromeGate>
         <PresenceBeat />
+        <AwayLiveBar />
         <CallManager />
         <PayChooser />
         <GiftOverlay />

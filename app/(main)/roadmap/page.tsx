@@ -4,6 +4,8 @@ import NotesLifeCard from "@/components/NotesLifeCard";
 import type { Metadata } from "next";
 import { GOLD_KIND_LIVE } from "@/lib/badges";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "@/lib/moments-rules";
+import { GROUP_RELAY_MAX } from "@/lib/group-calls";
+import { SEATS_MAX, SEATS_MIN } from "@/lib/meetings";
 import { MEDIA_LIVE } from "@/lib/media-rules";
 import { WALLET_LIVE } from "@/lib/wallet";
 import PageHero from "@/components/PageHero";
@@ -23,6 +25,20 @@ export const metadata: Metadata = {
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
+    title: "NotesChat button for your site and any website",
+    tag: "Live · Business",
+    body: "Live now: NotesChat has its own page (notesapp.name.ng/noteschat), its own mark of two speech bubbles with na on the brand page, emoji and stickers, and help articles now show screenshots. TeamHub, NotesJob, Notes Live, Media Live Studio PRO, Business books, NotesCycle, NotesCalendar, NotesApp Ventures and Notes Market have their own logos too, shown in the menus, side menu and phone tabs (a line logo, and the full logo on the page you're on), and ClockIt-Na has a new look. Anya, our smart glasses, has its logo: anya drawn as a face wearing glasses. A chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat; anyone not on #NotesApp can sign in with Google or leave their name and number, which lands in your NotesChat inbox with a WhatsApp link.",
+    detail: "Put the same button on Bumpa, Shopify, Wix, WordPress or any website with one line from Your site, or share the link (notesapp.name.ng/chat/yourname) in a bio or on a flyer. Choose the greeting, crimson or your site's colour, and the side. An organisation's admins answer its chats by switching to it: Messages shows the organisation's inbox and replies go as the organisation.",
+    link: { href: "/profile/site", label: "Set up your button →" },
+  },
+  {
+    title: "Your month and your year on #NotesApp",
+    tag: "Live · Creators",
+    body: "Live now: a recap of your month, and of your year, with your views on journals, your profile, ClickIt-Na and NotesCube, new followers, reactions, what you published and the accounts you followed, plus your top three. Only you see it until you share it.",
+    detail: "Share it as a picture, or make a 15 or 30 second video in your browser from your own pictures with a #NotesApp sound you choose, then download it or share it to WhatsApp, Instagram, TikTok or ClickIt-Na. A bell tells you on the 1st of each month when last month's recap is ready, and on 1 January for the year.",
+    link: { href: "/profile/recap", label: "See your recap →" },
+  },
+  {
     title: "Digital contact cards",
     tag: "Live · Networking",
     body: "Live now: a complimentary card in #NotesApp's look with your photo, role and organisation, the links you added, a QR code and Book a call when your link is on. Share it in any chat; scanning it opens your digital card at naapp.tech/cc/your-name, with Save contact for phones and Exchange contacts, which adds you both to People I've met.",
@@ -40,7 +56,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "👌 ClockIt-Na: short videos, full screen",
     tag: "Live · Video",
     body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Post one photo or up to 10 with a sound and transitions. Remix as a Duet, top and bottom, picture in picture, a Stitch (up to 5 seconds of theirs first) or sound only, and swap places with the original. Every video shows its date, and Share has Download video when the creator allows it. Comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. Views from people without an account count too.",
-    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days. Next: streaming a game and playing a friend live.",
+    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days and how many of your 3 ClockIt-Na pins you've used (apart from your Media's pins). Pin, Unpin (with a swap when all 3 are used) and Delete are in ⋯ on each of your videos, however old. Next: streaming a game and playing a friend live.",
     link: { href: "/clockit", label: "Open ClockIt-Na →" },
   },
   {
@@ -53,7 +69,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Lives for every member",
     tag: "Live · Lives",
-    body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
+    body: "Live now: every member can go live from their profile, from ClockIt-Na and from NotesCube, free. Hosts can step away and come back: the live keeps going with their picture and mic off, a Back bar is on every page, and they can join another live and use their camera there meanwhile. Public lives show in the Feed, Explore and a Live row in ClockIt-Na, anyone can watch one without an account, and replays show in the Feed and on NotesCube. Schedule a free live ahead with a cover and a link, watch in picture-in-picture or full screen, and report a live from its menu. Members in teen mode can watch.",
     detail: "Paid lives with tickets and Notes Live Studio (below) build on the same lives. Lives go out to ClockIt-Na unless you untick it, with comments marked by where they came from, and a recorded live leaves a short highlight on ClockIt-Na that links to the full live on NotesCube. Next: the #1MillionNairaNotesAppChallenge.",
     link: { href: "/lives", label: "See who's live →" },
   },
@@ -124,7 +140,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Media Live Studio PRO: a broadcast studio for your live",
     tag: "Social",
-    body: "In testing with the #NotesApp team: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture.",
+    body: "Open to every host: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture. Get every graphic ready before you go on air (only you and your editors see it), then put it on air in one tap.",
     detail: "Automatic subtitles from what each speaker says are already in the studio. Next: sending the same programme to LinkedIn Live at the same time, the studio's graphics in replays, and background blur.",
     link: { href: "/studio", label: "Try the studio →" },
   },
@@ -215,7 +231,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Online status and followers lists",
     tag: "Social",
-    body: "Live now: see who is online, and when someone was last online, on Messages and on profiles, between people who follow each other. Every profile shows who follows them and who they follow.",
+    body: "Live now: see who is online, and when someone was last online, on Messages and on profiles, between people who follow each other. Every profile shows who follows them, who they follow and their total views, with each platform's own count: ClockIt-Na, NotesCube, NotesDrama, pictures, and journals, shop and courses.",
     detail:
       "It works both ways: if you turn your online visibility off, you stop appearing to others and you can't see anyone else's either. The same goes for the lists: people can open a followers or following list only if they have made their own public, and anyone who hides theirs can't see others'. Both are switches in your privacy settings (Profile, Account) and in your message settings, and both start on. Online status updates about every three minutes.",
   },
@@ -376,7 +392,7 @@ export default async function RoadmapPage() {
               <li><Link href="/academy" className="text-crimson underline">Notes Academy</Link>: free courses from any publisher, with lessons from their own YouTube that play right here, and paid courses on Pro and above (uploaded videos on Business and Enterprise); quizzes with a pass mark, marked on the spot; co-tutors, organisations, likes, saves and reviews</li>
               <li><Link href="/certificates" className="text-crimson underline">Certificates</Link> anyone can check by ID or QR code, in the teacher&apos;s academy name and logo, to add to LinkedIn or save as a PDF or picture</li>
               <li><Link href="/help/your-site" className="text-crimson underline">Your own site</Link> from Free Basic at /s/your-name (your own domain on Business and Enterprise): 16 kits: Personal and creators, Academics and researchers, Fashion, Food &amp; baking, Services, Healthcare, Beauty and wellness (spa, massage, hair or nails), Fitness, Events and photography, Electronics, Motor parts, Solar and energy, Real estate, Schools and Churches/NGOs; a cover photo on every look; a full-photo banner, a services menu with times and prices, a Book your appointment tab and a Night background; the Clean, Luxe (a full-photo opening), Scholar (with dark mode), Legacy, Aurora and Maroon looks; Home leading with your shop, services, courses, notes or a mix with colour sets and a white or paper background (your own brand colour on Pro); Publications (imported from Google Scholar, ORCID or a DOI), Awards, Talks on a globe and In the news; a banner with Book, Shop and Call buttons, hours and contacts, prices, a gallery, testimonials, team and answers, in your order; a storefront for your shop with collection links, search, categories, sorting, an announcement bar and a basket to pay for several items at once; your courses opening inside your site; and About and Contact pages</li>
-              <li>The #NotesApp Monthly Digest in the first week of each month (with the month's most watched on ClockIt-Na, NotesCube and NotesDrama, and the most viewed in Notes Market and Notes Academy), and a notification when someone @mentions you</li>
+              <li>The #NotesApp Monthly Digest in the first week of each month (with the #1MillionNairaNotesAppChallenge on top, four each from NotesCube, Notes Live highlights and NotesDrama, the month's most watched on ClockIt-Na, and the most viewed in Notes Market and Notes Academy), and a notification when someone @mentions you</li>
               <li>Paid 1:1 sessions on each publisher&apos;s own rate and availability, paid through Paystack, with a bookings dashboard, rescheduling and a clear cancellation policy</li>
               <li>Paid monthly journal subscriptions that unlock premium entries</li>
               <li>Post and store-item boosts (pay for validated impressions) and gifts on every profile and post and to anyone beside their name (a speaker in a live, a commenter, a reviewer, a Media post, a replay), several at once, with animated gifts, a daily &quot;Top gifted today&quot; shelf on Trending and Explore, weekly Top gifted and Top gifters boards, gift points, and received gifts you archive and withdraw from your profile — see <Link href="/boost" className="text-crimson underline">Boost</Link> and <Link href="/gifts" className="text-crimson underline">Gifts</Link></li>
@@ -384,7 +400,7 @@ export default async function RoadmapPage() {
               <li><Link href="/logistics" className="text-crimson underline">Shipments for logistics businesses</Link>, with a Track page on their own site, and the <Link href="/logistics/network" className="text-crimson underline">logistics network</Link>: stores choose a delivery partner and buyers pay its price at checkout (Business and Enterprise, or the logistics add-on on Free Basic and Pro)</li>
               <li><Link href="/community" className="text-crimson underline">Community</Link> for churches, NGOs, schools and clubs: Clubhouse-style <Link href="/community/audio-rooms" className="text-crimson underline">audio rooms</Link> (a host and up to 4 on stage, members listening, raising hands and typing in the room chat; bigger rooms through our Cloudflare relay, with live video from the stage, a poster and Audio only, and a live chat, count and raised hands built to keep up with thousands of listeners, where the host decides on slow mode), a group-style feed (Write something, Like, Comment, Share), public and members-only <Link href="/community/spaces" className="text-crimson underline">Spaces</Link>, a <Link href="/community/general" className="text-crimson underline">General</Link> announcement channel, private <Link href="/community/circles" className="text-crimson underline">Circles</Link> on Business, admin tools (approvals, join questions, roles, remove and ban, pins, slow mode, insights, View as) and what non-members see, chosen by the admins; and <Link href="/events" className="text-crimson underline">Events</Link> for every account with Going and Interested, reminders, repeats and Join live links (free up to 200 members); <strong className="text-ink">giving</strong> to a community (offerings, tithes and named funds, with charges like a bank transfer and no commission, receipts under <Link href="/giving" className="text-crimson underline">My giving</Link>, paid to the organisation&apos;s bank account) and <strong className="text-ink">paid event tickets</strong> with a QR code each and check-in at the door (<Link href="/tickets" className="text-crimson underline">My tickets</Link>)</li>
               <li><Link href="/hotels" className="text-crimson underline">Hotel kit</Link>: the hotel's website with rooms, availability and booking with holds, orders from every department, a live staff board, a kitchen screen, tills with cash-up, the room bill, branches, Nana chat ordering and monthly reports, on Pro, Business and Enterprise; add-ons for an account number per order and Housekeeping (WhatsApp ordering and the Moniepoint card-machine link are built and wait for their accounts)</li>
-              <li><Link href="/help/business-books" className="text-crimson underline">Business books</Link>: walk-in sales and expenses next to your online store, a Customers page for everyone who buys from you (tags, private notes, their whole history), paid store orders flowing in, money owed both ways with reminders (email and bell for members, WhatsApp for everyone else), receipts with a PDF, invoices and proformas your customer opens from a link (an invoice goes straight into money owed), profit and loss for the day, week and month, and import from a spreadsheet, Tralo, Shopify, WooCommerce, Selar, Bumpa, Paystack or a bank statement (with undo) and export, Tell Nana, entry with no signal, a monthly summary email, Cashier and Manager staff, and Pay now on statements (free on Free Basic up to a monthly limit)</li>
+              <li><Link href="/help/business-books" className="text-crimson underline">Business books</Link>: walk-in sales and expenses next to your online store, a Customers page for everyone who buys from you (tags, private notes, their whole history), paid store orders flowing in, money owed both ways with reminders (email and bell for members, WhatsApp for everyone else), receipts with a PDF, invoices and proformas your customer opens from a link (an invoice goes straight into money owed), profit and loss for the day, week and month, and import from a spreadsheet, Tralo, Shopify, WooCommerce, Selar, Bumpa, Paystack or a bank statement (with undo) and export, Tell Nana, entry with no signal, a monthly summary email, Cashier and Manager staff, Pay now on statements, and delivery: send a walk-in sale, or a paid online order that had no delivery, with your delivery partner (paid from your wallet or by you), your own rider or yourself, with a tracking link in NotesChat or on WhatsApp and delivery in profit and loss (free on Free Basic up to a monthly limit)</li>
               <li><Link href="/help/inventory" className="text-crimson underline">Inventory</Link>: stock per item and option, SKUs and cost prices, low-stock alerts, the history of every change and a spreadsheet in and out (included on Business; an add-on on Free Basic and Pro)</li>
               <li><Link href="/events" className="text-crimson underline">Discover events</Link> by city and category, calendars to follow, events with covers, themes, approval and guest limits; <Link href="/booking" className="text-crimson underline">meetings</Link> for 2 to 50 seats in a #NotesApp meeting room or your own link; sessions in person, online or the client&apos;s choice; and invitations to your followers and by email</li>
               <li><Link href="/tasks" className="text-crimson underline">Notes Tasks</Link>: paid tasks from verified organisations and members, with the reward held by #NotesApp before work starts, private briefs for accepted workers, anonymous posting and ratings both ways</li>
@@ -474,18 +490,19 @@ export default async function RoadmapPage() {
 
       <div className="card mt-6 border-dashed p-7">
         <span className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">
-          Under discussion
+          Partly live · the rest under discussion
         </span>
         <h2 className="mt-2 font-display text-2xl text-ink">Audio and video meetings</h2>
         <p className="mt-3 text-slate">
-          Nothing here is built or decided yet — this is what we&apos;re weighing. The idea is that a booked session can happen inside #NotesApp.
-          {CALLS_LIVE ? " One-to-one voice and video calls in Messages are already live and free." : ""}
+          A booked session can happen inside #NotesApp, with no separate meeting app.
+          {CALLS_LIVE ? ` Voice and video calls in Messages are live and free: one-to-one, and in a group chat with up to ${GROUP_RELAY_MAX.audio} people talking or ${GROUP_RELAY_MAX.video} on video.` : ""}
+          {" "}What isn&apos;t built yet is marked below, and nothing about it is decided.
         </p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate">
-          <li><strong className="text-ink">Meetings.</strong> Audio and video sessions powered by Daily, started from a booking: one link, no separate meeting app. Daily&apos;s ready-made call screen already covers the basics below, which we&apos;d confirm before building.</li>
-          <li><strong className="text-ink">Transcripts and AI notes.</strong> Optional transcription, with an AI note-taker that joins, writes up the session and reports back to the publisher (and, if they choose, the client). This would work alongside the notetaker connections already described above, not replace them.</li>
-          <li><strong className="text-ink">Screen sharing and files.</strong> Screen sharing for presentations, and sharing files in the meeting.</li>
-          <li><strong className="text-ink">Meeting chat.</strong> Chat during a meeting, in a group or one-to-one.</li>
+          <li><strong className="text-ink">Meetings.</strong> Live: <Link href="/booking" className="text-crimson underline">meetings</Link> of {SEATS_MIN} to {SEATS_MAX} seats open in a #NotesApp meeting room, with video on stage and raised hands{CALLS_LIVE ? ", and a one-to-one session can be a call on #NotesApp" : ""}.</li>
+          <li><strong className="text-ink">Transcripts and AI notes.</strong> Not built yet: optional transcription, with an AI note-taker that joins, writes up the session and reports back to the publisher (and, if they choose, the client). This would work alongside the notetaker connections already described above, not replace them.</li>
+          <li><strong className="text-ink">Screen sharing and files.</strong> {CALLS_LIVE ? "Live: share your screen from a computer in a one-to-one video call. " : ""}Not built yet: screen sharing for presentations in {CALLS_LIVE ? "group calls and " : ""}meetings, and sharing files in the meeting.</li>
+          <li><strong className="text-ink">Meeting chat.</strong> Live in meeting rooms.{CALLS_LIVE ? " Not built yet: chat on the call screen itself." : ""}</li>
           {!CALLS_LIVE && <li><strong className="text-ink">Calls in messages.</strong> Audio and video calls inside direct message conversations.</li>}
         </ul>
       </div>
@@ -512,7 +529,7 @@ export default async function RoadmapPage() {
         <h2 className="mt-2 font-display text-2xl text-ink">Organisation accounts</h2>
         <p className="mt-3 text-slate">
           Live: organisation sign-up with a CAC registration number, a free 15-day Business trial, an &ldquo;unverified organisation&rdquo; notice until we
-          confirm the registration, and the maroon ✔ once confirmed. Team members too: the owner, admins and writers publish under the channel&apos;s name (four seats on Business), and
+          confirm the registration, and the maroon ✔ once confirmed. Team members too: the owner, admins and writers publish under the channel&apos;s name (four seats on Business), and can switch to the organisation from the menu to post, comment and upload as it, and
           everything their posts earn goes to the organisation&apos;s single payout account.
         </p>
         <Link href="/organisations" className="mt-4 inline-block text-sm text-crimson underline underline-offset-2">

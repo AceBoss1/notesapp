@@ -13,6 +13,7 @@ import Avatar from "@/components/Avatar";
 import { useMember } from "@/lib/member-client";
 import { isThreadRoute, usesAppHeader } from "@/lib/chrome";
 import AccountSheet from "./AccountSheet";
+import ActingBar from "./ActingBar";
 import { MenuIcon, PenIcon } from "./icons";
 import SeasonalHat from "@/components/SeasonalHat";
 import { HeaderSnow, SantaSky } from "@/components/ChristmasHeader";
@@ -98,6 +99,7 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
           </div>
         )}
       </div>
+      <ActingBar />
     </header>
     <SantaSky />
     </>

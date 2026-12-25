@@ -5,6 +5,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { CommentError, postComment } from "@/lib/comments-server";
 import { turnstileGate, withoutTurnstile } from "@/lib/turnstile-server";
+import { actingFor, ActingError } from "@/lib/acting-as-server";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,14 @@ export async function POST(req: NextRequest) {
     if (bot) return bot;
     const body = withoutTurnstile(raw);
     const canModerate = body?.asBrand === true ? await verifyAdminRequest(token, "moderation").then(() => true, () => false) : false;
-    return NextResponse.json(await postComment(getAdminDb(), uid, body, canModerate));
+    const db = getAdminDb();
+    // Switched to an organisation (lib/acting-as-server.ts): the comment goes out in its name. The brand switch wins for moderators.
+    const acting = canModerate ? null : await actingFor(db, req, uid);
+    return NextResponse.json(await postComment(db, uid, body, canModerate, acting));
   } catch (err) {
     const cc = checkReply(err);
     if (cc) return cc;
+    if (err instanceof ActingError) return NextResponse.json({ error: err.message }, { status: err.status });
     if (err instanceof CommentError) return NextResponse.json({ error: err.message }, { status: err.status });
     const f = friendlyMessage(err, "Couldn't post your comment");
     return NextResponse.json({ error: f.message }, { status: f.status });

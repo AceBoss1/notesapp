@@ -213,7 +213,14 @@ export default function StudioShell({ title, destination, status, primary, notic
   const [open, setOpen] = useState(true); // the sidebar, on a computer
   const tabsRef = useRef<HTMLDivElement>(null);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
-  const pick = (id: string) => { if (id === tab) setOpen((v) => !v); else { setTab(id); setOpen(true); } };
+  // On a phone the panel sits under the stage, below the fold: tapping a tab scrolls it into view, or it looks like nothing opened
+  // (owner, 25 Dec 2026: "it does not even bring out where to set example banner or text").
+  const show = (id: string) => {
+    if (typeof window === "undefined" || window.matchMedia("(min-width: 1024px)").matches) return;
+    setTimeout(() => tabsRef.current?.scrollIntoView({ block: "start" }), 60);
+    void id;
+  };
+  const pick = (id: string) => { if (id === tab) { setOpen((v) => !v); show(id); } else { setTab(id); setOpen(true); show(id); } };
   const tabKeys = (e: KeyboardEvent) => {
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     const i = tabs.findIndex((t) => t.id === tab);
@@ -261,7 +268,8 @@ export default function StudioShell({ title, destination, status, primary, notic
         </main>
 
         {/* The sidebar: tabs down the right on a computer, across the top of the panel on a phone */}
-        <aside className="flex min-h-0 flex-col border-white/10 bg-[#171012] lg:flex-row-reverse lg:border-l" aria-label="Studio sidebar">
+        {/* shrink-0 on a phone: in the column under the stage the panel was squeezed to nothing, so a tapped tab seemed not to open (25 Dec 2026). */}
+        <aside className="flex min-h-0 shrink-0 flex-col border-white/10 bg-[#171012] lg:shrink lg:flex-row-reverse lg:border-l" aria-label="Studio sidebar">
           <div ref={tabsRef} role="tablist" aria-label="Studio panels" aria-orientation="vertical" onKeyDown={tabKeys}
             className="flex flex-none gap-1 overflow-x-auto border-y border-white/10 px-2 py-1.5 lg:w-[76px] lg:flex-col lg:overflow-visible lg:border-y-0 lg:border-l lg:px-1.5 lg:py-3">
             {tabs.map((t) => {

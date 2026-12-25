@@ -9,7 +9,7 @@ import { cleanReel } from "./photo-reel";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
 import {
-  DOWNLOADS_OFF, GB, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, isRemixKind, MEDIA_PICTURES_MAX, MEDIA_PICTURE_MAX_BYTES, MEDIA_PINNED_MAX, MEDIA_REACTIONS, MEDIA_SOUND, TEEN_DOWNLOAD_BLOCKED,
+  DOWNLOADS_OFF, GB, MEDIA_CAPTION_MAX, MEDIA_TITLE_MAX, isRemixKind, MEDIA_PICTURES_MAX, MEDIA_PICTURE_MAX_BYTES, MEDIA_PINNED_MAX, CLOCKIT_PINNED_MAX, clockitPinOf, MEDIA_REACTIONS, MEDIA_SOUND, TEEN_DOWNLOAD_BLOCKED,
   allowedSwitches, cleanMediaSettings, isMediaAudience, isMediaKind, isOwnMediaKey, mediaPageVisible, mediaVisible, sitePicturesOf, sniffPicture,
   streamPlayer, streamPoster, streamHlsOf, canRemix,
   type MediaAudience, type MediaPicture, type MediaPostDoc, type MediaPostView, type MediaSettings, type Relation, type ReplayTile, type SitePicture,
@@ -76,7 +76,7 @@ export type MediaDeps = {
   fetchFile?: (url: string, maxBytes: number) => Promise<{ bytes: Buffer; type: string } | null>;
 };
 
-type Person = { uid: string; username: string };
+type Person = { uid: string; username: string; postedBy?: { uid: string; username: string } }; // postedBy: a team member posting for an organisation
 const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 
 // ── Plan limits and usage ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -162,7 +162,7 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
     id, kind: p.kind, caption: p.caption, ...(p.title ? { title: p.title } : {}), sound: p.sound, ...(p.songId ? { songId: p.songId } : {}), ...(originalSoundOf(p) ? { originalSoundId: originalSoundOf(p) } : {}), status: p.status, ...(mine && p.rejectedReason ? { rejectedReason: p.rejectedReason } : {}),
     pictures, ...(video ? { video } : {}), cover: video && p.status === "ready" ? video.poster : pictures[0] ?? "",
     audience: p.audience, allowComments: p.allowComments, allowShares: p.allowShares, allowGifts: p.allowGifts, allowDownloads: p.allowDownloads,
-    pinned: p.pinned, createdAt: p.createdAt,
+    pinned: p.pinned, createdAt: p.createdAt, clockitPinned: clockitPinOf(p).on,
     viewCount: p.viewCount ?? 0, downloadCount: p.downloadCount ?? 0, sharesCount: p.sharesCount ?? 0, commentsCount: p.commentsCount ?? 0, reactionsCount: p.reactionsCount ?? 0, giftsTotal: p.giftsTotal ?? 0,
     mine,
     ...(p.remixOf ? { remixOf: { id: p.remixOf.id, username: p.remixOf.ownerUsername, ...(p.remixOf.kind ? { kind: p.remixOf.kind } : {}) } } : {}), remixCount: p.remixCount ?? 0, remixable: canRemix(p),
@@ -204,6 +204,14 @@ export const cleanTitle = (v: unknown) => {
   return s;
 };
 const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+
+// The ClockIts pinned on ClockIt-Na (clockitPinOf), newest pin first.
+export async function clockitPins(db: Firestore, uid: string): Promise<{ id: string; p: MediaPostDoc; at: string }[]> {
+  const s = await db.collection("mediaPosts").where("ownerUid", "==", uid).get();
+  return s.docs.map((d) => ({ id: d.id, p: d.data() as MediaPostDoc })).filter((x) => x.p.kind === "video" && clockitPinOf(x.p).on)
+    .map((x) => ({ ...x, at: clockitPinOf(x.p).at ?? x.p.createdAt })).sort((a, b) => b.at.localeCompare(a.at));
+}
+export const CLOCKIT_PIN_FULL = `You can pin up to ${CLOCKIT_PINNED_MAX} ClockIts. Pick one to swap out.`;
 
 async function pinnedCount(db: Firestore, uid: string, except?: string): Promise<number> {
   const s = await db.collection("mediaPosts").where("ownerUid", "==", uid).get(); // one field, no index needed
@@ -282,7 +290,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   if (remix && remix.ownerUid === owner.uid) throw new MediaError(400, "That's your own post: post it again instead.");
   const base = {
     ...(remix ? { remixOf: { id: remix.id, ownerUid: remix.ownerUid, ownerUsername: remix.username, kind: isRemixKind(input.remixKind) ? input.remixKind : "sound" as const } } : {}),
-    ownerUid: owner.uid, ownerUsername: owner.username, kind: input.kind, caption, ...(title ? { title } : {}), sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
+    ownerUid: owner.uid, ownerUsername: owner.username, ...(owner.postedBy ? { postedBy: owner.postedBy } : {}), kind: input.kind, caption, ...(title ? { title } : {}), sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
     pinned, ...(pinned ? { pinnedAt: now.toISOString() } : {}), createdAt: now.toISOString(), updatedAt: now.toISOString(),
     viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0,
   };
@@ -295,7 +303,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     if (new Set(keys).size !== keys.length) throw new MediaError(400, "The same picture is in twice.");
     const pictures: MediaPicture[] = [];
     for (const key of keys) {
-      if (!isOwnMediaKey(key, owner.uid)) throw new MediaError(400, "That picture wasn't uploaded for Media.");
+      if (!isOwnMediaKey(key, owner.uid) && !(owner.postedBy && isOwnMediaKey(key, owner.postedBy.uid))) throw new MediaError(400, "That picture wasn't uploaded for Media.");
       const head = await deps.head(key);
       if (!head) throw new MediaError(409, "A picture hasn't finished uploading yet.");
       if (head.size > MEDIA_PICTURE_MAX_BYTES) throw new MediaError(413, "A picture is too large.");
@@ -512,7 +520,7 @@ export async function sweepProcessingVideos(db: Firestore, deps: MediaDeps, now 
 }
 
 // captions: null takes a video's subtitles off (they can't be changed after posting, only removed, as on Moments).
-export type UpdateInput = { title?: unknown; caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown; songId?: unknown };
+export type UpdateInput = { title?: unknown; caption?: unknown; audience?: unknown; allowComments?: unknown; allowShares?: unknown; allowGifts?: unknown; allowDownloads?: unknown; pinned?: unknown; captions?: unknown; songId?: unknown; clockitPinned?: unknown; swapOut?: unknown };
 export async function updateMediaPost(db: Firestore, owner: Person, id: string, input: UpdateInput, deps: Pick<MediaDeps, "publicUrl" | "stream">, now = new Date()): Promise<MediaPostView> {
   const ref = db.doc(`mediaPosts/${id}`);
   const p = (await ref.get()).data() as MediaPostDoc | undefined;
@@ -556,10 +564,29 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     patch.pinned = input.pinned;
     patch.pinnedAt = input.pinned ? now.toISOString() : (FieldValue.delete() as unknown as string);
   }
-  await ref.update(patch);
+  // ClockIt-Na's own pin (⋯ on the video): up to CLOCKIT_PINNED_MAX videos; swapOut unpins one of yours in the same step when all are used.
+  let swapped: string | null = null;
+  if (typeof input.clockitPinned === "boolean" && input.clockitPinned !== clockitPinOf(p).on) {
+    if (input.clockitPinned) {
+      if (p.kind !== "video") throw new MediaError(400, "Only ClockIts can be pinned on ClockIt-Na.");
+      const pins = (await clockitPins(db, owner.uid)).filter((x) => x.id !== id);
+      const out = typeof input.swapOut === "string" ? pins.find((x) => x.id === input.swapOut) : undefined;
+      if (input.swapOut !== undefined && !out) throw new MediaError(400, "That ClockIt isn't one of your pins.");
+      if (pins.length - (out ? 1 : 0) >= CLOCKIT_PINNED_MAX) throw new MediaError(409, CLOCKIT_PIN_FULL);
+      if (out) swapped = out.id;
+    }
+    patch.clockitPinned = input.clockitPinned;
+    patch.clockitPinnedAt = input.clockitPinned ? now.toISOString() : (FieldValue.delete() as unknown as string);
+  }
+  if (swapped) {
+    const b = db.batch();
+    b.update(ref, patch);
+    b.update(db.doc(`mediaPosts/${swapped}`), { clockitPinned: false, clockitPinnedAt: FieldValue.delete(), updatedAt: now.toISOString() });
+    await b.commit();
+  } else await ref.update(patch);
   if (songMove?.from) await countUse(db, songMove.from, "posts", -1);
   if (songMove?.to) await countUse(db, songMove.to, "posts");
-  let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), ...(songMove && !songMove.to ? { songId: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
+  let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), ...(songMove && !songMove.to ? { songId: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), clockitPinnedAt: patch.clockitPinned === false ? undefined : (patch.clockitPinnedAt ?? p.clockitPinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
   // A video's downloads: on asks Stream for the MP4 of the marked video (once it is ready and marked: refreshVideo and the re-marking
   // job start it otherwise); off removes the MP4.
   if (p.kind === "video" && patch.allowDownloads !== p.allowDownloads) {

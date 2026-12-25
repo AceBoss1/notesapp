@@ -185,3 +185,49 @@ Thank you for being here at the start. We're only getting going.
 Emmanuel Adams
 Founder, #NotesApp`,
 };
+
+// ---- Christmas 2026 (owner, 25 Dec 2026: "Create Christmas announcement highlighting what we have built and thanking the organic 2k
+// followers... tell them to watch out for the challenge January... in notifications as well as sent via cloudflare email", signed as
+// he asked). What we built is the About page's "New" line; the challenge wording is /challenge's own; the 2,000 is the owner's figure.
+// Written once into Admin → Announcements as a draft: the owner sends himself a test, then sends it (bulk email goes through Cloudflare
+// within the month's 3,000, lib/email-route.ts).
+export const CHRISTMAS_SEED = "christmas-2026";
+export const CHRISTMAS_DRAFT: AnnouncementInput = {
+  title: "Merry Christmas from #NotesApp",
+  bell: "Merry Christmas from #NotesApp 🎄 2,000 of you now follow us, with no ads. Thank you! See what we built this year, and get ready: the #1MillionNairaNotesAppChallenge starts 1 January 2027.",
+  subject: "Merry Christmas from #NotesApp 🎄 Thank you, 2,000 strong",
+  preheader: "2,000 followers with no ads. What we built for you this year, and the ₦1m challenge starting 1 January.",
+  linkLabel: "Get ready for the challenge",
+  linkUrl: "/challenge",
+  body: `Hello {name},
+
+Merry Christmas from all of us at #NotesApp! 🎄
+
+We launched on 1 October. Less than three months later, 2,000 of you follow us, with no ads and no paid marketing: just people finding us and telling a friend. Thank you. Every journal, sale, course, live and chat on #NotesApp is yours.
+
+## What we built for you this year
+
+- **NotesCube** for long videos and premieres, **ClockIt-Na** for short videos, and **NotesDrama** for short drama series.
+- **Notes Live**: going live for every member, with gifts, and lives anyone can watch without an account. **Media Live Studio PRO** gives your live a professional finish.
+- **NotesChat**: chats, voice notes and free calls, chat lock and disappearing messages, and a NotesChat button for your website.
+- **Notes Market**, **Notes Academy** and **Naija Exam Prep**: sell, teach and practise, all paid in Naira.
+- **TeamHub** with payroll for organisations, **NotesJob** for hiring, and **Business books** for sellers.
+- **NotesCycle** and **NotesCalendar** to plan your days, **Discover events** with paid tickets and QR check-in, and **Notes Tasks** for paid tasks.
+- **Notes Arcade**, free games you can play without signing in, and **Translate with Nana** in eight languages.
+- **NotesApp Ventures**, our open call for ideas, and emoji packs with Afro culture drawings and flags.
+
+## Watch out in January: the #1MillionNairaNotesAppChallenge
+
+The #1MillionNairaNotesAppChallenge for influencers starts on **1 January 2027**. Bring your audience to #NotesApp, go live, and open a ₦1,000,000 giveaway for you and for the followers who show up. Following an influencer who enters? Show up to their lives: followers share in the prize too. Read how it works and get ready now: ${HOME_URL}/challenge
+
+## One gift you can give this Christmas
+
+Invite a friend, a sister, a cousin or a colleague. Your referral link is under Account → Referrals, and you earn 20% of what they pay for their plan for 12 months.
+
+From our family to yours: Merry Christmas and a happy, prosperous New Year.
+
+Emmanuel Adams
+President, NotesApp Inc
+CEO/CTO, NotesApp Technologies Ltd
+http://notesapp.name.ng | http://naapp.tech`,
+};

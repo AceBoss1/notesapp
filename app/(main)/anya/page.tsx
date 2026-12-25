@@ -140,6 +140,9 @@ export default function AnyaPage() {
           <p className="inline-flex items-center gap-2 rounded-full border border-paper/20 bg-paper/5 px-3 py-1 font-mono text-[11px] uppercase tracking-eyebrow text-paper/80">
             <span className="h-1.5 w-1.5 rounded-full bg-crimson-bright" aria-hidden /> Coming soon · Smart glasses by #NotesApp
           </p>
+          {/* Anya's mark (Adams, 25 Dec 2026): the white-on-crimson tile reads on this dark hero. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/brand/anya-tile-512.png" alt="Anya" width={96} height={96} className="mt-6 h-20 w-20 rounded-[22%] shadow-lg shadow-crimson/40 sm:h-24 sm:w-24" />
           <h1 className="mt-6 max-w-3xl font-display text-5xl leading-[1.02] sm:text-7xl">
             Anya. <span className="text-paper/60">See more.</span> <span className="italic text-[#FF8FB0]">Do more.</span>
           </h1>

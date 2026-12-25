@@ -12,6 +12,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getR2Client, R2_BUCKET, r2PublicUrl } from "../r2";
 import { CubeError, type CubeViewer } from "./rules";
 import { viewerOf } from "./core-server";
+import { actingFor, ActingError } from "../acting-as-server";
 import type { CubeDeps, CubeFileDeps } from "./studio-server";
 
 // Shared by the NotesCube routes (app/api/cube/**; owner, 2 Dec 2026), the way lib/media-api.ts serves /api/media: the real Cloudflare
@@ -63,6 +64,24 @@ export async function cubeMember(req: NextRequest): Promise<CubeViewer> {
   const me = await cubeViewer(req);
   if (!me) throw new CubeError(401, "Sign in first.");
   return me;
+}
+
+// The member in NotesCube Studio: themself, or the organisation they've switched to (lib/acting-as-server.ts), whose channel they then
+// upload to and manage. A writer manages only the videos they uploaded (`videoId`), as for journals; admins, all the channel's videos
+// and its settings (`adminOnly`).
+// The member's own limits still apply: a suspended, child or teen member doesn't get round them by switching.
+export async function cubeStudioMember(req: NextRequest, videoId?: string, adminOnly = false): Promise<CubeViewer> {
+  const me = await cubeMember(req);
+  const db = getAdminDb();
+  const a = await actingFor(db, req, me.uid).catch((e) => { throw e instanceof ActingError ? new CubeError(e.status, e.message) : e; });
+  if (!a) return me;
+  if (me.suspended || me.kid || me.teen) throw new CubeError(403, "Your own account can't post for an organisation. Switch back to your own account.");
+  if (a.role === "writer" && adminOnly) throw new CubeError(403, "Only the organisation's admins can change its channel.");
+  if (a.role === "writer" && videoId) {
+    const v = (await db.doc(`cubeVideos/${videoId}`).get()).data();
+    if (v && v.channelUid === a.uid && v.postedBy?.uid !== me.uid) throw new CubeError(403, "Only the organisation's admins can change videos other team members uploaded.");
+  }
+  return { ...(await viewerOf(db, a.uid, me.emailVerified)), postedBy: a.by };
 }
 
 // The visitor in a view's dedupe key: a salted hash, as /api/ads/track and the tournament view counter make it, so neither an IP nor an

@@ -25,7 +25,7 @@ export default async function SitePrivacyPage({ params }: { params: { username: 
       <p>To run your account, deliver sessions, subscriptions and orders, process payments, send confirmations and reminders, keep the site safe and meet legal obligations. Our legal bases are performing our contract with you, legitimate interests in security and fraud prevention, and your consent where it is needed. {name} uses what you give for a session or order to provide it to you; it is not sold.</p>
 
       <h2>Who processes it</h2>
-      <p>#NotesApp (NOTESAPP TECHNOLOGIES LTD) operates the platform. It uses Google Firebase (accounts and database), Cloudflare (storage, and video hosting for courses), Paystack (payments and payouts), Resend (email) and Vercel (hosting). Some of these providers process data outside Nigeria under appropriate safeguards.</p>
+      <p>#NotesApp (NOTESAPP TECHNOLOGIES LTD) operates the platform. It uses Google Firebase (accounts and database), Cloudflare (storage, and video hosting for courses), Paystack, Flutterwave and Stripe (payments and payouts), Resend (email) and Vercel (hosting). Some of these providers process data outside Nigeria under appropriate safeguards.</p>
 
       <h2>Who can see what</h2>
       <p>{name} can see your name, email and the details of the sessions and orders you place with it, including the delivery address and phone number for a physical order. Carriers or riders handling a parcel may be given your phone number if you agreed to it. Your comments are public on the page where you post them.</p>

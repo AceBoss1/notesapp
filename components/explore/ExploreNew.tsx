@@ -1,5 +1,7 @@
 "use client";
 import { sized } from "@/lib/media-image";
+import { brandIconForHref } from "@/lib/brand-icons";
+import BrandIcon from "@/components/brand/BrandIcon";
 import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { DRAMA_LANGUAGES, type DramaCard } from "@/lib/drama";
@@ -9,7 +11,8 @@ import type { LiveCard } from "@/lib/profile-lives-server";
 // What's new on #NotesApp, on Explore (owner, 3 Dec 2026: "there are plenty new things built that /explore should have"): a strip of
 // the apps inside #NotesApp, and three tabs: Lives (on now and paid lives coming up), Drama (NotesDrama series) and Sounds (songs free to
 // use on posts, moments and lives). Each loads only when its tab is opened.
-// logo: the app's own icon, shown instead of the emoji where an app has one (NotesCube).
+// logo: the app's own icon, shown instead of the emoji where an app has one. Our products with a logo in lib/brand-icons.ts show that
+// (owner, 25 Dec 2026: "all already branded items sitewide should use the new logos"); the emoji stays for the rest.
 export type ExploreApp = { name: string; href: string; blurb: string; icon: string; tint: string; logo?: string };
 export const EXPLORE_APPS: ExploreApp[] = [
   { name: "ClockIt-Na", href: "/clockit", blurb: "Short videos, full screen, swipe for more", icon: "👌", logo: "/images/brand/clockit-icon-192.png", tint: "from-[#5a0c1c] to-[#14060a]" },
@@ -33,10 +36,12 @@ export function AppsStrip({ apps = EXPLORE_APPS, className = "" }: { apps?: Expl
         {apps.map((a) => (
           <li key={a.name} className="w-40 shrink-0">
             <a href={a.href} className={`block h-full rounded-2xl bg-gradient-to-br ${a.tint} p-3.5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
-              {a.logo
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={a.logo} alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
-                : <span className="text-2xl" aria-hidden>{a.icon}</span>}
+              {brandIconForHref(a.href)
+                ? <BrandIcon icon={brandIconForHref(a.href)!} className="h-9 w-9" />
+                : a.logo
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={a.logo} alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
+                  : <span className="text-2xl" aria-hidden>{a.icon}</span>}
               <b className="mt-2 block font-ui text-sm leading-tight">{a.name}</b>
               <span className="mt-0.5 block text-xs leading-snug text-white/70">{a.blurb}</span>
             </a>
