@@ -19,6 +19,17 @@ import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { PINNED_KEY, RECENT_KEY, accountMenu, allPlaces, forget, pin, pushRecent, shortcutsFrom, unpin, type MenuItem, type MenuSection } from "@/lib/account-menu";
 import { MenuGlyph } from "./menuIcons";
+import { brandIconForHref } from "@/lib/brand-icons";
+import BrandIcon from "@/components/brand/BrandIcon";
+
+// A place's icon: our products show their own logo in colour (lib/brand-icons.ts; owner, 25 Dec 2026), the rest a line icon.
+function PlaceIcon({ i, size }: { i: MenuItem; size: "tile" | "row" | "small" }) {
+  const brand = brandIconForHref(i.href);
+  if (size === "tile") return brand ? <BrandIcon icon={brand} className="h-7 w-7" /> : <MenuGlyph name={i.icon} className="h-6 w-6 text-ink" />;
+  const box = size === "row" ? "h-9 w-9" : "h-8 w-8";
+  if (brand) return <BrandIcon icon={brand} className={`${box} shadow-[0_1px_2px_rgba(0,0,0,0.12)]`} />;
+  return <span className={`flex ${box} shrink-0 items-center justify-center rounded-full border border-rule bg-card`}><MenuGlyph name={i.icon} className={size === "row" ? "h-5 w-5" : "h-[18px] w-[18px]"} /></span>;
+}
 import { switchTo, useActing } from "@/lib/acting-as";
 
 type L = { href: string; label: string };
@@ -104,7 +115,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
 
   const tile = (i: MenuItem) => (
     <Link key={i.href} href={i.href} onClick={() => went(i.href)} className="relative flex flex-col gap-2 rounded-2xl border border-rule bg-card px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-crimson/40 hover:bg-paper">
-      <MenuGlyph name={i.icon} className="h-6 w-6 text-ink" />
+      <PlaceIcon i={i} size="tile" />
       <span className="font-ui text-[15px] font-semibold leading-tight text-ink">{i.label}</span>
       {!!i.badge && <span className="absolute right-3 top-3 rounded-full bg-crimson px-1.5 py-0.5 font-mono text-[11px] font-bold text-paper">{i.badge}</span>}
       {i.note && <span className="absolute right-3 top-3 rounded-full bg-crimson/10 px-1.5 py-0.5 text-[10px] font-bold text-crimson">{i.note}</span>}
@@ -112,7 +123,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
   );
   const row = (i: MenuItem) => (
     <Link key={i.href} href={i.href} onClick={() => went(i.href)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 font-ui text-[15px] text-ink hover:bg-paper">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rule bg-card"><MenuGlyph name={i.icon} className="h-5 w-5" /></span>{i.label}
+      <PlaceIcon i={i} size="row" />{i.label}
     </Link>
   );
   const section = (s: MenuSection) => (
@@ -244,7 +255,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
             {shortcuts.map((s) => (
               <div key={s.href} className="relative shrink-0">
                 <Link href={s.href} onClick={(e) => { if (editing) { e.preventDefault(); return; } went(s.href); }} className="flex w-[5.5rem] flex-col items-center gap-1.5 rounded-2xl border border-rule bg-card px-2 py-3 text-center hover:bg-paper">
-                  <MenuGlyph name={s.icon} className="h-6 w-6 text-ink" />
+                  <PlaceIcon i={s} size="tile" />
                   <span className="line-clamp-2 font-ui text-[12px] font-semibold leading-tight text-ink">{s.label}</span>
                 </Link>
                 {editing && (
@@ -261,7 +272,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
               <div className="max-h-64 overflow-y-auto">
                 {addable.map((i) => (
                   <button key={i.href} type="button" onClick={() => setPins(pin(pinned, i.href))} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left font-ui text-sm text-ink hover:bg-paper">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rule bg-card"><MenuGlyph name={i.icon} className="h-[18px] w-[18px]" /></span>
+                    <PlaceIcon i={i} size="small" />
                     <span className="flex-1">{i.label}</span>
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-crimson/10 text-crimson"><MenuGlyph name="plus" className="h-4 w-4" /></span>
                   </button>

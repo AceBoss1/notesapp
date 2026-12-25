@@ -11,7 +11,8 @@
 // can open it or pin it to their shortcuts (owner, 11 Dec 2026: "make it possible for logged in staff to be able to add admin dashboard to
 // shortcuts in the menu"), then the staff pages they use most (owner, 22 Dec 2026: "add important shortcuts in the attached area"): only
 // those their role and departments open. The browser only hides them from everyone else; /admin and its API check the claims themselves.
-// Icons are keys into components/shell/menuIcons.tsx: one line-icon set, no emoji.
+// Icons are keys into components/shell/menuIcons.tsx: one line-icon set, no emoji. Our products show their own logo instead
+// (lib/brand-icons.ts, by href; owner, 25 Dec 2026).
 
 import { ADMIN_SECTIONS, canOpen, type Access } from "./admin-access";
 
@@ -163,10 +164,11 @@ const apps = (clockit = false): MenuSection => ({
     ...(clockit ? [{ href: "/clockit", label: "ClockIt-Na", icon: "clockit" as const }] : []), // short videos (lib/clockit.ts)
     { href: "/challenge", label: "#1MillionNairaNotesAppChallenge", icon: "events" }, // owner, 21 Dec 2026: "for now"
     { href: "/life", label: "Notes Life", icon: "life" },
-    { href: "/academy", label: "Academy", icon: "academy" },
-    { href: "/exam-prep", label: "Exam Prep", icon: "exam" },
+    { href: "/academy", label: "Notes Academy", icon: "academy" },
+    { href: "/exam-prep", label: "Naija Exam Prep", icon: "exam" },
     { href: "/ventures", label: "NotesApp Ventures", icon: "ventures" },
-    { href: "/jobs", label: "Notes Jobs", icon: "jobs" },
+    { href: "/jobs", label: "NotesJob", icon: "jobs" },
+    { href: "/teams", label: "TeamHub", icon: "people" }, // owner, 25 Dec 2026: the products with a logo are all here
     { href: "/tasks", label: "Notes Tasks", icon: "tasks" },
     { href: "/nana", label: "Nana", icon: "nana" },
     { href: "/lives", label: "Notes Live", icon: "live" },
