@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // switches, and my settings.
 export async function GET(req: NextRequest) {
   try {
-    const me = await mediaCaller(req);
+    const me = await mediaCaller(req, false, true);
     return NextResponse.json(await mediaStudio(getAdminDb(), me, me.tier, mediaDeps()));
   } catch (err) {
     return mediaFail(err, "Couldn't load your Media");

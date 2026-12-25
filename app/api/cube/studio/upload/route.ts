@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { startAudioUpload, startUpload } from "@/lib/cube/studio-server";
-import { cubeDeps, cubeFail, cubeMember } from "@/lib/cube/api";
+import { cubeDeps, cubeFail, cubeStudioMember } from "@/lib/cube/api";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // to uploadUrl and the cover to coverUrl (each with its Content-Type), then POST …/studio/videos/[id]/finish.
 export async function POST(req: NextRequest) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req);
     const limited = await rateLimit(req, "cube-upload", me.uid, 10, 3600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));

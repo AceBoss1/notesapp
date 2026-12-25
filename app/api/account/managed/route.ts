@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { friendlyMessage } from "@/lib/api-errors";
+import { canHaveTeam } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,9 @@ export const dynamic = "force-dynamic";
 // owner, 22 Nov 2026: "there's still need to be able to view/switch to organizations/businesses one has been made admin"):
 // organisations where they're an admin (orgMembers role "admin") and sellers whose books they keep (bookStaff: manager or cashier).
 // Each page they open checks the role again (lib/books-server.ts, the inventory, team and jobs APIs); this only lists.
-// GET → { accounts: [{ uid, username, name, avatar, org, role: "admin" | "manager" | "cashier", store }] }
+// Writers are listed too (owner, 24 Dec 2026: switching posts as the business): `canSwitch` when they're an admin or writer and the
+// organisation's plan has team publishing (lib/acting-as-server.ts checks it again on every request).
+// GET → { accounts: [{ uid, username, name, avatar, org, role: "admin" | "writer" | "manager" | "cashier", store, canSwitch }] }
 export async function GET(req: NextRequest) {
   try {
     const me = await verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
@@ -18,9 +21,9 @@ export async function GET(req: NextRequest) {
       db.collection("orgMembers").where("memberUid", "==", me.uid).get().catch(() => null),
       db.collection("bookStaff").where("uid", "==", me.uid).get().catch(() => null),
     ]);
-    const roles = new Map<string, { role: "admin" | "manager" | "cashier"; store: boolean }>();
+    const roles = new Map<string, { role: "admin" | "writer" | "manager" | "cashier"; store: boolean }>();
     for (const m of members?.docs.map((d) => d.data()) ?? []) {
-      if (m.role === "admin" && m.orgUid && m.orgUid !== me.uid) roles.set(String(m.orgUid), { role: "admin", store: m.store === true });
+      if ((m.role === "admin" || m.role === "writer") && m.orgUid && m.orgUid !== me.uid) roles.set(String(m.orgUid), { role: m.role, store: m.store === true });
     }
     for (const s of staff?.docs.map((d) => d.data()) ?? []) {
       const owner = String(s.ownerUid ?? "");
@@ -31,7 +34,9 @@ export async function GET(req: NextRequest) {
     const accounts = docs.filter((d) => d.exists && d.data()?.suspended !== true && d.data()?.username).map((d) => {
       const u = d.data()!;
       const r = roles.get(d.id)!;
-      return { uid: d.id, username: String(u.username), name: String(u.displayName ?? u.username), avatar: String(u.avatar ?? ""), org: u.accountKind === "organisation", role: r.role, store: r.store };
+      const org = u.accountKind === "organisation";
+      const canSwitch = org && (r.role === "admin" || r.role === "writer") && canHaveTeam(u.accountTier);
+      return { uid: d.id, username: String(u.username), name: String(u.displayName ?? u.username), avatar: String(u.avatar ?? ""), org, role: r.role, store: r.store, canSwitch };
     }).sort((a, b) => a.name.localeCompare(b.name));
     return NextResponse.json({ accounts }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

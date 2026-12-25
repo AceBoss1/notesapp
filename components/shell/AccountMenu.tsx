@@ -19,14 +19,16 @@ import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { PINNED_KEY, RECENT_KEY, accountMenu, allPlaces, forget, pin, pushRecent, shortcutsFrom, unpin, type MenuItem, type MenuSection } from "@/lib/account-menu";
 import { MenuGlyph } from "./menuIcons";
+import { switchTo, useActing } from "@/lib/acting-as";
 
 type L = { href: string; label: string };
 type Run = { id: string; name: string; avatar: string; memberCount: number; role: string };
-type Managed = { uid: string; username: string; name: string; avatar: string; org: boolean; role: "admin" | "manager" | "cashier"; store: boolean };
-const ROLE_LABEL: Record<Managed["role"], string> = { admin: "Admin", manager: "Manager", cashier: "Cashier" };
+type Managed = { uid: string; username: string; name: string; avatar: string; org: boolean; role: "admin" | "writer" | "manager" | "cashier"; store: boolean; canSwitch?: boolean };
+const ROLE_LABEL: Record<Managed["role"], string> = { admin: "Admin", writer: "Writer", manager: "Manager", cashier: "Cashier" };
 // Where you can work for an organisation or business you help run; each page checks the role again.
 const workLinks = (m: Managed): { href: string; label: string }[] => [
-  { href: `/profile/books?owner=${m.uid}`, label: "Books" },
+  ...(m.canSwitch ? [{ href: `/u/${m.username}`, label: "Open page" }] : []),
+  ...(m.role !== "writer" ? [{ href: `/profile/books?owner=${m.uid}`, label: "Books" }] : []),
   ...(m.role !== "cashier" ? [{ href: `/profile/inventory?owner=${m.uid}`, label: "Inventory" }] : []),
   ...(m.role === "admin" && m.org ? [{ href: `/organisation/team?org=${m.uid}`, label: "Team" }, { href: `/profile/jobs?org=${m.uid}`, label: "Jobs" }] : []),
 ];
@@ -35,6 +37,7 @@ const workLinks = (m: Managed): { href: string; label: string }[] => [
 // community you run, your store or your organisation), your shortcuts, eight tiles and "See more", the sections that fold, Sign out.
 export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate?: () => void; siteLinks?: L[] }) {
   const { user, profile, unreadDms } = useMember();
+  const acting = useActing();
   const goLive = useGoLive();
   const cycle = useCycleMenu(user ?? null, profile?.accountKind === "organisation");
   const calToday = useCalendarToday(user ?? null);
@@ -154,11 +157,19 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
             </div>
             {switcher && (
               <div className="border-t border-rule p-2">
-                <Link href={`/u/${profile.username}`} onClick={() => went(`/u/${profile.username}`)} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
-                  <Avatar src={profile.avatar} alt="" size={32} square={profile.accountKind === "organisation"} />
-                  <span className="flex-1 font-ui text-sm font-semibold text-ink">{profile.displayName}</span>
-                  <MenuGlyph name="check" className="h-5 w-5 text-crimson" />
-                </Link>
+                {acting ? (
+                  <button type="button" onClick={() => { switchTo(null); onNavigate?.(); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper">
+                    <Avatar src={profile.avatar} alt="" size={32} square={profile.accountKind === "organisation"} />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm font-semibold text-ink">{profile.displayName}</span><span className="text-[11px] text-slate">Switch back to yourself</span></span>
+                    <span className="rounded-full border border-crimson px-2.5 py-1 font-ui text-[12px] font-semibold text-crimson">Switch back</span>
+                  </button>
+                ) : (
+                  <Link href={`/u/${profile.username}`} onClick={() => went(`/u/${profile.username}`)} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
+                    <Avatar src={profile.avatar} alt="" size={32} square={profile.accountKind === "organisation"} />
+                    <span className="flex-1 font-ui text-sm font-semibold text-ink">{profile.displayName}</span>
+                    <MenuGlyph name="check" className="h-5 w-5 text-crimson" />
+                  </Link>
+                )}
                 <Link href={`/u/${profile.username}/store`} onClick={() => went(`/u/${profile.username}/store`)} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-paper">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-paper"><MenuGlyph name="store" className="h-[18px] w-[18px]" /></span>
                   <span className="flex-1 font-ui text-sm text-ink">My store</span><span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-slate">Store</span>
@@ -174,12 +185,23 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
                   <MenuGlyph name="chevron" className={`h-4 w-4 transition-transform ${unrolled.work ? "rotate-180" : ""}`} />
                 </button>}
                 {unrolled.work && managed.map((m) => (
-                  <div key={m.uid} className="rounded-xl px-2 py-2 hover:bg-paper">
-                    <Link href={`/u/${m.username}`} onClick={() => went(`/u/${m.username}`)} className="flex items-center gap-3">
-                      <Avatar src={m.avatar} alt="" size={32} square={m.org} />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm text-ink">{m.name}</span><span className="text-[11px] text-slate">@{m.username}</span></span>
-                      <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-slate">{ROLE_LABEL[m.role]}</span>
-                    </Link>
+                  <div key={m.uid} className={`rounded-xl px-2 py-2 hover:bg-paper ${acting?.uid === m.uid ? "bg-crimson/5 ring-1 ring-crimson/30" : ""}`}>
+                    {m.canSwitch ? (
+                      // Tap = switch (owner, 24 Dec 2026): post, comment and upload as the organisation until you switch back.
+                      <button type="button" onClick={() => { if (user) { switchTo(acting?.uid === m.uid ? null : { uid: m.uid, username: m.username, name: m.name, avatar: m.avatar, role: m.role === "admin" ? "admin" : "writer", by: user.uid }); onNavigate?.(); } }} className="flex w-full items-center gap-3 text-left">
+                        <Avatar src={m.avatar} alt="" size={32} square={m.org} />
+                        <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm text-ink">{m.name}</span><span className="text-[11px] text-slate">@{m.username} · {ROLE_LABEL[m.role]} · post and upload as {m.name.split(" ")[0]}</span></span>
+                        {acting?.uid === m.uid
+                          ? <MenuGlyph name="check" className="h-5 w-5 text-crimson" />
+                          : <span className="rounded-full bg-crimson px-2.5 py-1 font-ui text-[12px] font-semibold text-paper">Switch</span>}
+                      </button>
+                    ) : (
+                      <Link href={`/u/${m.username}`} onClick={() => went(`/u/${m.username}`)} className="flex items-center gap-3">
+                        <Avatar src={m.avatar} alt="" size={32} square={m.org} />
+                        <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm text-ink">{m.name}</span><span className="text-[11px] text-slate">@{m.username}</span></span>
+                        <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] text-slate">{ROLE_LABEL[m.role]}</span>
+                      </Link>
+                    )}
                     <div className="mt-1.5 flex flex-wrap gap-1.5 pl-11">
                       {workLinks(m).map((l) => (
                         <Link key={l.href} href={l.href} onClick={() => went(l.href)} className="rounded-full border border-rule bg-card px-2.5 py-1 font-ui text-[12px] font-semibold text-ink hover:border-crimson hover:text-crimson">{l.label}</Link>
@@ -270,7 +292,7 @@ export default function AccountMenu({ onNavigate, siteLinks = [] }: { onNavigate
 
       {user && (
         <div className="border-t border-rule p-3">
-          <button type="button" onClick={() => { void signOut(auth); onNavigate?.(); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-rule/60 py-3 font-ui text-sm font-semibold text-ink hover:bg-rule">
+          <button type="button" onClick={() => { switchTo(null, false); void signOut(auth); onNavigate?.(); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-rule/60 py-3 font-ui text-sm font-semibold text-ink hover:bg-rule">
             <MenuGlyph name="signout" className="h-[18px] w-[18px]" />Sign out
           </button>
         </div>

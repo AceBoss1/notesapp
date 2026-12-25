@@ -4,6 +4,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { checkReply } from "@/lib/content-checks-reply";
 import { friendlyMessage } from "@/lib/api-errors";
 import { MediaCommentError } from "@/lib/media-comments";
+import { actingFor, ActingError } from "@/lib/acting-as-server";
 import { addMediaComment, mediaCommentThread, removeMediaComment, type CommentViewer } from "@/lib/media-comments-server";
 
 export const dynamic = "force-dynamic";
@@ -44,10 +45,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 // POST { action: "remove", commentId } → { commentsCount }: the comment's author or the post's creator
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const viewer = await viewerOf(req);
-    if (!viewer) return NextResponse.json({ error: "Sign in to comment." }, { status: 401, headers: NO_STORE });
+    const self = await viewerOf(req);
+    if (!self) return NextResponse.json({ error: "Sign in to comment." }, { status: 401, headers: NO_STORE });
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
+    // Switched to an organisation they help run (lib/acting-as-server.ts): the comment is the organisation's. A child or suspended
+    // member stays themself, so the rules that stop them still apply.
+    const a = self.kid || self.suspended ? null : await actingFor(db, req, self.uid).catch((e) => { throw e instanceof ActingError ? new MediaCommentError(e.status, e.message) : e; });
+    const viewer: CommentViewer = a ? { uid: a.uid, username: a.username, kid: false, suspended: false, emailVerified: self.emailVerified } : self;
     if (body.action === "comment") {
       const limited = (await rateLimit(req, "media-comment", viewer.uid, 10, 60)) ?? (await rateLimit(req, "media-comment-day", viewer.uid, 200, 86_400));
       if (limited) return limited;

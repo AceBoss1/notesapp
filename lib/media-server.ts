@@ -76,7 +76,7 @@ export type MediaDeps = {
   fetchFile?: (url: string, maxBytes: number) => Promise<{ bytes: Buffer; type: string } | null>;
 };
 
-type Person = { uid: string; username: string };
+type Person = { uid: string; username: string; postedBy?: { uid: string; username: string } }; // postedBy: a team member posting for an organisation
 const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 
 // ── Plan limits and usage ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,7 +282,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
   if (remix && remix.ownerUid === owner.uid) throw new MediaError(400, "That's your own post: post it again instead.");
   const base = {
     ...(remix ? { remixOf: { id: remix.id, ownerUid: remix.ownerUid, ownerUsername: remix.username, kind: isRemixKind(input.remixKind) ? input.remixKind : "sound" as const } } : {}),
-    ownerUid: owner.uid, ownerUsername: owner.username, kind: input.kind, caption, ...(title ? { title } : {}), sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
+    ownerUid: owner.uid, ownerUsername: owner.username, ...(owner.postedBy ? { postedBy: owner.postedBy } : {}), kind: input.kind, caption, ...(title ? { title } : {}), sound: song ? songLabel(song) : MEDIA_SOUND, ...(song ? { songId: song.id } : {}), audience, ...sw,
     pinned, ...(pinned ? { pinnedAt: now.toISOString() } : {}), createdAt: now.toISOString(), updatedAt: now.toISOString(),
     viewCount: 0, downloadCount: 0, sharesCount: 0, commentsCount: 0, reactions: {}, reactionsCount: 0, giftsTotal: 0, giftsCount: 0,
   };
@@ -295,7 +295,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     if (new Set(keys).size !== keys.length) throw new MediaError(400, "The same picture is in twice.");
     const pictures: MediaPicture[] = [];
     for (const key of keys) {
-      if (!isOwnMediaKey(key, owner.uid)) throw new MediaError(400, "That picture wasn't uploaded for Media.");
+      if (!isOwnMediaKey(key, owner.uid) && !(owner.postedBy && isOwnMediaKey(key, owner.postedBy.uid))) throw new MediaError(400, "That picture wasn't uploaded for Media.");
       const head = await deps.head(key);
       if (!head) throw new MediaError(409, "A picture hasn't finished uploading yet.");
       if (head.size > MEDIA_PICTURE_MAX_BYTES) throw new MediaError(413, "A picture is too large.");

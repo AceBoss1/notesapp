@@ -14,6 +14,7 @@ import { MediaError, type MediaDeps } from "./media-server";
 import { MEDIA_LIVE } from "./media-rules";
 import { effectiveTier, type AccountTier } from "./users";
 import { friendlyMessage } from "./api-errors";
+import { actingFor, ActingError } from "./acting-as-server";
 import { setting } from "@/lib/config";
 
 // Shared by the /api/media routes (and the other marked uploads, the re-marking job and replays): the real bucket and Cloudflare Stream,
@@ -76,16 +77,20 @@ export function mediaDeps(): MediaDeps {
     },
   };
 }
-export type MediaCaller = { uid: string; username: string; tier: AccountTier };
+export type MediaCaller = { uid: string; username: string; tier: AccountTier; postedBy?: { uid: string; username: string }; actingRole?: "admin" | "writer" };
 
 // A signed-in, non-suspended member; posting also needs a verified email (docs/MEDIA.md, "Who can post").
-export async function mediaCaller(req: NextRequest, write = false): Promise<MediaCaller> {
+export async function mediaCaller(req: NextRequest, write = false, act = false): Promise<MediaCaller> {
   if (!MEDIA_LIVE) throw new MediaError(404, "Not found.");
   const me = await verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, ""));
   if (write && !me.emailVerified) throw new MediaError(403, "Verify your email first: open the link we sent to your inbox (check spam), or tap Resend link in the yellow bar at the top of the page.");
   const u = (await getAdminDb().doc(`users/${me.uid}`).get()).data();
   if (!u || u.suspended === true) throw new MediaError(403, "Your account can't do that right now.");
-  return { uid: me.uid, username: String(u.username ?? ""), tier: effectiveTier({ username: String(u.username ?? ""), role: u.role ?? "reader", accountTier: u.accountTier ?? "standard" }) };
+  const self: MediaCaller = { uid: me.uid, username: String(u.username ?? ""), tier: effectiveTier({ username: String(u.username ?? ""), role: u.role ?? "reader", accountTier: u.accountTier ?? "standard" }) };
+  if (!act) return self;
+  // Switched to an organisation they help run (lib/acting-as-server.ts): ClickIt-Na posts, uploads and their edits are the organisation's.
+  const a = await actingFor(getAdminDb(), req, me.uid).catch((e) => { throw e instanceof ActingError ? new MediaError(e.status, e.message) : e; });
+  return a ? { uid: a.uid, username: a.username, tier: effectiveTier({ username: a.username, role: "reader", accountTier: a.tier as AccountTier }), postedBy: a.by, actingRole: a.role } : self;
 }
 
 // Whoever is looking, if signed in (Media pages are public; teen and followers-only posts need to know who it is).
@@ -115,4 +120,11 @@ export function mediaFail(err: unknown, fallback: string): NextResponse {
   if (err instanceof Error && /Missing auth token|verifyIdToken|ID token/i.test(err.message)) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const f = friendlyMessage(err, fallback);
   return NextResponse.json({ error: f.message }, { status: f.status });
+}
+
+// A writer acting for an organisation edits and deletes only the posts they posted (as for journals, firestore.rules); admins, all of them.
+export async function mediaWriterGate(me: MediaCaller, postId: string): Promise<void> {
+  if (me.actingRole !== "writer") return;
+  const p = (await getAdminDb().doc(`mediaPosts/${postId}`).get()).data();
+  if (p && p.ownerUid === me.uid && p.postedBy?.uid !== me.postedBy?.uid) throw new MediaError(403, "Only the organisation's admins can change posts other team members made.");
 }
