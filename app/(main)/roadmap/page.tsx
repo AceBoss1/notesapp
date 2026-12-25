@@ -515,7 +515,7 @@ export default async function RoadmapPage() {
         <h2 className="mt-2 font-display text-2xl text-ink">Organisation accounts</h2>
         <p className="mt-3 text-slate">
           Live: organisation sign-up with a CAC registration number, a free 15-day Business trial, an &ldquo;unverified organisation&rdquo; notice until we
-          confirm the registration, and the maroon ✔ once confirmed. Team members too: the owner, admins and writers publish under the channel&apos;s name (four seats on Business), and
+          confirm the registration, and the maroon ✔ once confirmed. Team members too: the owner, admins and writers publish under the channel&apos;s name (four seats on Business), and can switch to the organisation from the menu to post, comment and upload as it, and
           everything their posts earn goes to the organisation&apos;s single payout account.
         </p>
         <Link href="/organisations" className="mt-4 inline-block text-sm text-crimson underline underline-offset-2">

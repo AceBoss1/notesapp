@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { completeMediaPost, deleteMediaPost, myMediaReaction, reactMediaPost, updateMediaPost, viewMediaPost } from "@/lib/media-server";
-import { mediaCaller, mediaDeps, mediaFail, mediaViewer } from "@/lib/media-api";
+import { mediaCaller, mediaDeps, mediaFail, mediaViewer, mediaWriterGate } from "@/lib/media-api";
 import { isBotRequest, viewVisitor } from "@/lib/guest-viewers-server";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 // PATCH { title?, caption?, audience?, allowComments?, allowShares?, allowGifts?, allowDownloads?, pinned? } → { post } (the owner only)
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await mediaCaller(req, true);
+    const me = await mediaCaller(req, true, true);
+    await mediaWriterGate(me, params.id);
     const body = await req.json().catch(() => ({}));
     return NextResponse.json({ post: await updateMediaPost(getAdminDb(), me, params.id, body, mediaDeps()) });
   } catch (err) {
@@ -51,7 +52,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await mediaCaller(req, true);
+    const me = await mediaCaller(req, true, true);
+    await mediaWriterGate(me, params.id);
     await deleteMediaPost(getAdminDb(), me.uid, params.id, mediaDeps());
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { cubeAnalytics } from "@/lib/cube/analytics-server";
-import { cubeFail, cubeMember, NO_STORE } from "@/lib/cube/api";
+import { cubeFail, cubeStudioMember, NO_STORE } from "@/lib/cube/api";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // and one video's detail when ?video names one of yours.
 export async function GET(req: NextRequest) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req);
     const limited = await rateLimit(req, "cube-analytics", me.uid, 120, 600);
     if (limited) return limited;
     const sp = req.nextUrl.searchParams;

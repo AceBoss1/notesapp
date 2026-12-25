@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { publishVideo } from "@/lib/cube/studio-server";
-import { cubeDeps, cubeFail, cubeMember } from "@/lib/cube/api";
+import { cubeDeps, cubeFail, cubeStudioMember } from "@/lib/cube/api";
 import { cubeAiDeps, freshenMeaning } from "@/lib/cube/ai-server";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // that stops it answers 422 with what was found (lib/content-checks-reply.ts).
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req, params.id);
     const limited = await rateLimit(req, "cube-publish", me.uid, 30, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));

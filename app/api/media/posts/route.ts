@@ -12,7 +12,7 @@ export const maxDuration = 60; // up to 10 pictures are given the NotesApp mark 
 // allowDownloads, pinned } → { post }
 export async function POST(req: NextRequest) {
   try {
-    const me = await mediaCaller(req, true);
+    const me = await mediaCaller(req, true, true);
     const limited = await rateLimit(req, "media-post", me.uid, 30, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));

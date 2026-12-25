@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.305.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Switch to an organisation you help run: writers and admins tap Switch in the menu under their picture, and post as the organisation until they switch back. Journal entries, comments, ClickIt-Na posts and NotesCube uploads and comments go out in its name, with a crimson Posting as bar on every page." },
+      { kind: "changed", text: "In the account menu, tapping an organisation you write for now switches to it (Open page is beside it). Writers are listed there too, not only admins." },
+    ],
+  },
+  {
     version: "v0.304.0",
     bump: "minor",
     date: "2026-12-25",

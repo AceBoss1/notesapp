@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { reschedule } from "@/lib/cube/upcoming-server";
-import { cubeFail, cubeMember } from "@/lib/cube/api";
+import { cubeFail, cubeStudioMember } from "@/lib/cube/api";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // reminder are told), or release a premiere now (lib/cube/upcoming-server.ts).
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const me = await cubeMember(req);
+    const me = await cubeStudioMember(req, params.id);
     const limited = await rateLimit(req, "cube-schedule", me.uid, 30, 600);
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
