@@ -3,6 +3,7 @@ import type { NotificationType } from "./notifications";
 import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
 import { dailyLimit, deliver, EMAIL_DAILY_DOC, EMAIL_MONTHLY_DOC, emailDay, emailMonth, heldExpired, HELD_KEEP_DAYS, monthlyLimit, pacer, sendViaResend, slotsLeft, takeMonthSlot, takeSlot, type CloudflareEmail, type Delivered, type Outgoing } from "./email-route";
+import { seasonAt } from "./seasonal-looks";
 
 // Server-only transactional email via Resend's HTTP API (no SDK needed), and Cloudflare Email Service once it's set up: which one
 // sends each email is in lib/email-route.ts. Without RESEND_API_KEY (or Cloudflare) this logs and no-ops, so booking/payment
@@ -55,6 +56,10 @@ export type EmailBrand = { name: string; logoUrl: string; siteUrl: string };
 // `extra` (announcements, lib/announcements.ts): `bodyHtml` replaces the paragraphs made from `text` (headings and lists), `preheader`
 // is the hidden line inboxes show after the subject, and `footer` adds a line to the footer (the unsubscribe link).
 export type EmailExtra = { bodyHtml?: string; preheader?: string; footer?: string };
+// The logo at the top of our emails: on a white rounded tile, so it reads in dark mode too (Gmail darkens the card, not the picture), and
+// with the Santa cap while the site's Christmas look is on (owner, 25 Dec 2026: "now is Christmas, use Christmas set for the logo").
+export const emailLogoPath = (now: number = Date.now()) => (seasonAt(now) === "xmas" ? "/images/brand/email-logo-xmas.png" : "/images/brand/email-logo.png");
+
 export function renderEmailHtml(text: string, action?: EmailAction, brand?: EmailBrand, extra?: EmailExtra): string {
   const site = (brand?.siteUrl || SITE_URL).replace(/\/$/, "");
   // The footer carries the #NotesApp sign-off, so drop a trailing one from the body.
@@ -75,7 +80,7 @@ export function renderEmailHtml(text: string, action?: EmailAction, brand?: Emai
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:28px 28px 8px;border-left:1px solid ${BRAND.rule};border-right:1px solid ${BRAND.rule};">
 ${brand
   ? `<a href="${site}" style="text-decoration:none;"><img src="${esc(brand.logoUrl)}" width="56" height="56" alt="${esc(brand.name)}" style="display:inline-block;vertical-align:middle;border:0;border-radius:50%;width:56px;height:56px;object-fit:cover;"> <span style="vertical-align:middle;font-size:20px;font-weight:800;color:${BRAND.ink};margin-left:10px;">${esc(brand.name)}</span></a>`
-  : `<a href="${site}" style="text-decoration:none;"><img src="${site}/images/brand/email-logo.png" width="180" alt="#NotesApp" style="display:block;border:0;height:auto;width:180px;"></a>`}
+  : `<a href="${site}" style="text-decoration:none;"><img src="${site}${emailLogoPath()}" width="180" alt="#NotesApp" style="display:block;border:0;height:auto;width:180px;"></a>`}
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:20px 28px 12px;border-left:1px solid ${BRAND.rule};border-right:1px solid ${BRAND.rule};">${paragraphs}${button}</td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:16px 28px 24px;border:1px solid ${BRAND.rule};border-top:1px solid ${BRAND.rule};border-radius:0 0 6px 6px;font-size:12px;line-height:1.5;color:${BRAND.muted};">

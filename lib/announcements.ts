@@ -31,6 +31,7 @@ export type Announcement = {
 
 export const ANNOUNCEMENT_LIMITS = { title: 120, bell: 280, subject: 150, preheader: 200, body: 12000, linkLabel: 40, linkUrl: 500 };
 export const ANNOUNCEMENT_BATCH = 150; // members per batch; the page sends batch after batch, the cron finishes one left half-done
+export const ANNOUNCEMENT_BATCH_MS = 35_000; // a batch stops taking new members after this long, well inside the route's 60 seconds
 export const announcementPath = (id: string) => `/announcements/${encodeURIComponent(id)}`;
 
 const line = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -58,8 +59,11 @@ export const firstName = (displayName: unknown) => String(displayName ?? "").tri
 export const personalise = (s: string, name: string) => s.replace(/\{name\}/g, name);
 
 // ---- the body as plain text (the email's text part, the bell page's fallback) ----
+// A picture on its own line: ![words](/images/...), or [![words](/images/...)](link) to make it a link. Only pictures on our own site
+// (owner, 25 Dec 2026: the challenge graphic in the Christmas email). The plain-text email leaves the picture out.
+const PICTURE = /^(?:\[)?!\[([^\]]*)\]\((\/images\/[\w/.-]+\.(?:png|jpe?g|gif|webp))\)(?:\]\(((?:\/|https:\/\/)[^\s)]*)\))?$/;
 export function bodyText(body: string): string {
-  return body.split("\n").map((l) => l.replace(/^##\s+/, "").replace(/\*\*(.+?)\*\*/g, "$1")).join("\n").trim();
+  return body.split("\n").filter((l) => !PICTURE.test(l.trim())).map((l) => l.replace(/^##\s+/, "").replace(/\*\*(.+?)\*\*/g, "$1")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // ---- the body as HTML (inside the branded email, and on /announcements/[id]) ----
@@ -92,7 +96,13 @@ export function bodyHtml(body: string, style: BodyStyle = EMAIL_STYLE): string {
       para = []; list = [];
     };
     for (const l of lines) {
-      if (/^##\s+/.test(l)) { flush(); out.push(`<h2 style="${style.h}">${inline(l.replace(/^##\s+/, ""), style)}</h2>`); }
+      const pic = l.trim().match(PICTURE);
+      if (pic && (l.trim().startsWith("[") === !!pic[3])) {
+        flush();
+        const img = `<img src="${esc(absoluteUrl(pic[2]))}" width="560" alt="${esc(pic[1])}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:8px;margin:0 0 16px;">`;
+        out.push(pic[3] ? `<a href="${esc(absoluteUrl(pic[3]))}" style="text-decoration:none;">${img}</a>` : img);
+      }
+      else if (/^##\s+/.test(l)) { flush(); out.push(`<h2 style="${style.h}">${inline(l.replace(/^##\s+/, ""), style)}</h2>`); }
       else if (/^-\s+/.test(l)) { if (para.length) { const p = para; para = []; out.push(`<p style="${style.p}">${p.map((x) => inline(x, style)).join("<br>")}</p>`); } list.push(l.replace(/^-\s+/, "")); }
       else { if (list.length) flush(); para.push(l); }
     }
@@ -212,11 +222,14 @@ We launched on 1 October. Less than three months later, 2,000 of you follow us, 
 - **NotesChat**: chats, voice notes and free calls, chat lock and disappearing messages, and a NotesChat button for your website.
 - **Notes Market**, **Notes Academy** and **Naija Exam Prep**: sell, teach and practise, all paid in Naira.
 - **TeamHub** with payroll for organisations, **NotesJob** for hiring, and **Business books** for sellers.
-- **NotesCycle** and **NotesCalendar** to plan your days, **Discover events** with paid tickets and QR check-in, and **Notes Tasks** for paid tasks.
+- **NotesCycle** and **NotesCalendar** to plan your days, and **Discover events** with paid tickets and QR check-in.
+- **Notes Tasks**: paid tasks from verified organisations and members, with the reward held before you start.
 - **Notes Arcade**, free games you can play without signing in, and **Translate with Nana** in eight languages.
 - **NotesApp Ventures**, our open call for ideas, and emoji packs with Afro culture drawings and flags.
 
 ## Watch out in January: the #1MillionNairaNotesAppChallenge
+
+[![#1MillionNairaNotesAppChallenge](/images/brand/challenge-email.jpg)](/challenge)
 
 The #1MillionNairaNotesAppChallenge for influencers starts on **1 January 2027**. Bring your audience to #NotesApp, go live, and open a ₦1,000,000 giveaway for you and for the followers who show up. Following an influencer who enters? Show up to their lives: followers share in the prize too. Read how it works and get ready now: ${HOME_URL}/challenge
 
