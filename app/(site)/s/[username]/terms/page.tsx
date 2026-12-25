@@ -30,10 +30,10 @@ export default async function SiteTermsPage({ params }: { params: { username: st
       <p>The notes, images, videos and other content on this site belong to {name} or its authors. You may read and share links to them, but you may not copy, resell or republish them without permission. Comments you post must be lawful, respectful and your own; they may be removed if they are not.</p>
 
       <h2>4. Paid sessions</h2>
-      <p>Session prices and times are set by {name}; times are in Lagos time (WAT). Payments are processed by Paystack, and card details are never stored by this site or #NotesApp. {POLICY_TEXT}</p>
+      <p>Session prices and times are set by {name}; times are in Lagos time (WAT). Payments are processed by Paystack, Flutterwave or Stripe, depending on the currency you pay in, and card details are never stored by this site or #NotesApp. {POLICY_TEXT}</p>
 
       <h2>5. Subscriptions</h2>
-      <p>A subscription unlocks {name}&apos;s premium notes for as long as it is active. It renews monthly until you cancel; cancelling stops the next renewal and you keep access until the period you paid for ends.</p>
+      <p>A subscription unlocks {name}&apos;s premium notes for as long as it is active. Paid in naira, it renews monthly until you cancel; paid in another currency, it lasts one month at a time and does not renew by itself. Cancelling stops the next renewal and you keep access until the period you paid for ends.</p>
 
       <h2>6. The shop</h2>
       <p><strong>Physical items.</strong> You pay through #NotesApp checkout and your payment is held until you confirm the item arrived (or 7 days after it is marked delivered, if you say nothing). Each parcel gets a tracking ID. If something is wrong, report it before then and the payment stays held while the problem is reviewed; the review may end in a release to the seller or a refund to you. The seller arranges and is responsible for delivery, and the delivery fee is set by the seller.</p>

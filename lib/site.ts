@@ -16,6 +16,9 @@ export const COMPANY_INFO = {
   smedanId: null as string | null,
 };
 
+// The US company: it holds the Stripe account (lib/currency.ts), so it takes payments in the currencies Stripe collects.
+export const US_COMPANY = { legalName: "NotesApp Inc.", place: "Delaware, United States" };
+
 // The first reference customers' logos (their profile pictures), shown as small rounded squares beside their names.
 export const PARTNER_ICONS = {
   precheks: "https://media.notesapp.name.ng/avatars/Cmz7aPEa6RdkTF8VTZtm44aiUo92/1791174100104-favicon-icon.png",
