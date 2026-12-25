@@ -25,6 +25,13 @@ export const metadata: Metadata = {
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
+    title: "Notifications in three tabs",
+    tag: "Live · Everyone",
+    body: "Live now: the bell sorts what's new into People, Orders & money, and Updates. What you shouldn't miss, like a delivery to confirm or a payout on hold, waits in Needs you above every tab until you open it.",
+    detail: "Likes on the same journal are one row with everyone's names, and ClockIt-Na, NotesCube and NotesChat take one row each. On a phone the bell opens a full page, on a computer a panel, and older notifications are a tap away.",
+    link: { href: "/notifications", label: "See your notifications →" },
+  },
+  {
     title: "NotesChat button for your site and any website",
     tag: "Live · Business",
     body: "Live now: NotesChat has its own page (notesapp.name.ng/noteschat), its own mark of two speech bubbles with na on the brand page, emoji and stickers, and help articles now show screenshots. TeamHub, NotesJob, Notes Live, Media Live Studio PRO, Business books, NotesCycle, NotesCalendar, NotesApp Ventures and Notes Market have their own logos too, shown in the menus, side menu and phone tabs (a line logo, and the full logo on the page you're on), and ClockIt-Na has a new look. Anya, our smart glasses, has its logo: anya drawn as a face wearing glasses. A chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat; anyone not on #NotesApp can sign in with Google or leave their name and number, which lands in your NotesChat inbox with a WhatsApp link.",

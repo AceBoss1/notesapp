@@ -6,6 +6,7 @@
 //   suspendAccounts  suspends those accounts with THROWAWAY_REASON (the same records the Users page writes), admins never
 import type { Firestore } from "firebase-admin/firestore";
 import type { Auth } from "firebase-admin/auth";
+import { pinFields, SUSPENSION_PIN } from "./notice-groups";
 import { BUILT_IN_DOMAINS, MAX_ADDED, THROWAWAY_REASON, blockedBy, cleanDomain, fullList, parseDomains } from "./throwaway-emails";
 
 export class ThrowawayError extends Error {
@@ -93,7 +94,7 @@ export async function suspendAccounts(db: Firestore, auth: Pick<Auth, "listUsers
     const batch = db.batch();
     batch.set(db.doc(`suspensions/${a.uid}`), { reason: THROWAWAY_REASON, suspendedAt: at, suspendedByUid: by, appealStatus: "none", throwaway: true });
     batch.update(db.doc(`users/${a.uid}`), { suspended: true });
-    batch.create(db.collection("notifications").doc(), { recipientUid: a.uid, type: "suspended", message: `Your account was suspended until lifted: ${THROWAWAY_REASON}`, linkHref: `/u/${a.username}`, read: false, createdAt: at });
+    batch.create(db.collection("notifications").doc(), { recipientUid: a.uid, type: "suspended", message: `Your account was suspended until lifted: ${THROWAWAY_REASON}`, linkHref: `/u/${a.username}`, ...pinFields(SUSPENSION_PIN), read: false, createdAt: at });
     await batch.commit();
     suspended.push(a.uid);
   }

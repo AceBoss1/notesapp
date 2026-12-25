@@ -370,7 +370,7 @@ export async function reportPpm(db: Firestore, uid: string, id: unknown, reason:
     t.update(l.ref, { status: "disputed" });
     t.update(db.doc(`ppmSessions/${s.id}`), { reportedProblem: { reason: why, at: now.toISOString() } });
   });
-  await notifyBell({ uid: s.hostUid, type: "booking", linkHref: `/ppm/${s.id}`, message: `${s.viewerName} reported a problem with your per-minute session, so its payout is paused while we review it.` }).catch(() => {});
+  await notifyBell({ uid: s.hostUid, type: "booking", linkHref: `/ppm/${s.id}`, message: `${s.viewerName} reported a problem with your per-minute session, so its payout is paused while we review it.`, pin: { key: `problem_${s.reference}`, title: "A session payout is paused", text: `${s.viewerName} reported a problem. We're reviewing it.`, act: "Open" } }).catch(() => {});
   return { ok: true };
 }
 
