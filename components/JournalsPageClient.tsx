@@ -15,6 +15,8 @@ import { beacon, useBoostImpression, type Boost } from "@/components/BoostedStri
 import FeedPost from "@/components/feed/FeedPost";
 import { feedAuthorOf, type FeedAuthor } from "@/lib/feed-author";
 import { MostRead, WhoToFollow, type FollowRow } from "@/components/feed/FeedModules";
+import SuggestedAccounts from "@/components/people/SuggestedAccounts";
+import { useSuggestions } from "@/lib/suggestions-client";
 import LifeFeedCard from "@/components/life/LifeFeedCard";
 import { PenIcon } from "@/components/shell/icons";
 import { useBottomTabs } from "@/components/shell/BottomTabs";
@@ -79,6 +81,8 @@ export default function JournalsPageClient() {
   const weekly = useWeeklyViews("note");
   const { saved, toggle: toggleSave } = useSavedJournals(user);
   const tabsBar = useBottomTabs();
+  // People this member blocked or took away with ✕ stay out of Who to follow too.
+  const { skip } = useSuggestions("people", !!user);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -146,12 +150,12 @@ export default function JournalsPageClient() {
     const pool: FollowRow[] = [
       ...CHANNEL_JOURNALS.map((c) => ({ username: c.username, displayName: c.displayName, avatar: c.avatar, about: c.bio?.slice(0, 40), isOrg: true })),
       ...FOUNDER_JOURNALS.map((p) => ({ username: p.username, displayName: p.displayName, avatar: p.avatar, about: p.bio?.slice(0, 40) })),
-      ...users.filter((u) => u.suspended !== true).map((u) => ({ username: u.username, displayName: u.displayName, avatar: u.avatar, about: u.bio?.slice(0, 40), isOrg: u.accountKind === "organisation" })),
+      ...users.filter((u) => u.suspended !== true && !skip.includes(u.uid)).map((u) => ({ username: u.username, displayName: u.displayName, avatar: u.avatar, about: u.bio?.slice(0, 40), isOrg: u.accountKind === "organisation" })),
     ];
     const seen = new Set<string>();
     const all = pool.filter((p) => p.username && p.username !== profile?.username && !seen.has(p.username) && !!seen.add(p.username));
     return [...all.filter((p) => !following.has(p.username)), ...all.filter((p) => following.has(p.username))].slice(0, 3);
-  }, [users, following, profile]);
+  }, [users, following, profile, skip]);
 
   function follow(username: string) {
     if (!user) return router.push("/login?next=/journals");
@@ -206,10 +210,12 @@ export default function JournalsPageClient() {
       <Link href="/journals" onClick={() => { setTopic(null); setQuery(""); }} className="font-ui text-sm font-semibold text-crimson">Clear</Link>
     </div>
   );
+  // Suggested accounts (components/people/SuggestedAccounts.tsx): richer than Who to follow and further down, after the 10th post.
+  const suggested = <SuggestedAccounts look="feed" following={following} onFollow={(p) => follow(p.username)} />;
   const empty = more
     ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing here in the newest posts. <button type="button" onClick={showMore} className="text-crimson underline">{mixLoading ? "Loading…" : "Look further back"}</button></p>
     : tab === "following"
-    ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nobody you follow has posted yet. <Link href="/explore?tab=people" className="text-crimson underline">Find people to follow</Link>.</p>
+    ? <><p className="bg-card px-6 py-12 text-center text-sm text-slate">Nobody you follow has posted yet. <Link href="/explore?tab=people" className="text-crimson underline">Find people to follow</Link>.</p>{suggested}</>
     : tab === "foryou" && reader.interests.length
     ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing on your interests yet. <Link href="/interests" className="text-crimson underline">Add interests</Link> or <button type="button" onClick={() => setTab("latest")} className="text-crimson underline">see the latest</button>.</p>
     : <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing here yet. <Link href="/write/new" className="text-crimson underline">Write the first journal</Link>.</p>;
@@ -218,6 +224,7 @@ export default function JournalsPageClient() {
       {i === 1 && <div className="lg:hidden"><MostRead rows={mostRead} /></div>}
       {PROMO_AT.indexOf(i) >= 0 && promoted[PROMO_AT.indexOf(i)] && <Promoted boost={promoted[PROMO_AT.indexOf(i)].b}>{post(promoted[PROMO_AT.indexOf(i)].n, "Promoted")}</Promoted>}
       {i === 2 && <div className="lg:hidden"><WhoToFollow rows={toFollow} following={following} onFollow={follow} /></div>}
+      {!query && (i === 9 || (i === page.length - 1 && page.length > 3 && page.length < 10)) && suggested}
       {i === 3 && <div className="border-b-[10px] border-field bg-card px-4 py-5 empty:hidden lg:hidden"><BadgePitchCard /></div>}
       {i === 5 && !query && <LifeFeedCard place="between" />}
       {query && (i === 2 || (i === page.length - 1 && page.length < 3)) && <div className={`bg-card px-4 empty:hidden lg:px-6 ${GAP}`}><AdSlot placement="search" /></div>}

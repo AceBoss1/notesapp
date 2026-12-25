@@ -940,9 +940,10 @@ test("Media is API-only: posts, uploads, usage and settings are never read or wr
     await setDoc(doc(d, "mediaSettings/pub"), { uid: "pub", hideAllSite: false, hiddenSite: [] });
     await setDoc(doc(d, "clockitPrefs/pub"), { uid: "pub", hidden: ["p1"] });
     await setDoc(doc(d, "mediaPosts/p1/mediaComments/c1"), { uid: "alice", postId: "p1", text: "hi" });
+    await setDoc(doc(d, "mediaCommentLikes/c1_alice"), { uid: "alice", postId: "p1", commentId: "c1", on: true });
   });
   for (const ctx of [as("pub"), as("alice"), anon()]) {
-    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub", "mediaPosts/p1/mediaComments/c1"]) await assertFails(getDoc(doc(ctx, path)));
+    for (const path of ["mediaPosts/p1", "mediaPosts/p1/views/alice", "mediaUploads/u1", "mediaUsage/pub", "mediaSettings/pub", "mediaWatermarks/pub", "markedFiles/abc", "clockitPrefs/pub", "mediaPosts/p1/mediaComments/c1", "mediaCommentLikes/c1_alice"]) await assertFails(getDoc(doc(ctx, path)));
     await assertFails(getDocs(query(collection(ctx, "mediaPosts"), where("ownerUid", "==", "pub"))));
   }
   await assertFails(setDoc(doc(as("pub"), "mediaPosts/p2"), { ownerUid: "pub", kind: "pictures", audience: "everyone", status: "ready" }));

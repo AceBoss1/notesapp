@@ -61,6 +61,7 @@ export type NotificationType =
   | "arcade" // Notes Arcade: you placed in a tournament (lib/arcade/tournaments-server.ts tellWinners; owner, 24 Nov 2026)
   | "content_check" // AI content checks: a post held or blocked, a review decided (lib/content-checks-server.ts)
   | "subscribe" // NotesCube: someone subscribed to your channel (lib/cube/channels-server.ts)
+  | "follow" // someone followed you: one a day that counts up (lib/clockit-notices-server.ts tellFollows)
   | "nana"; // Nana's inbox: something needs the member, or Nana did something for them (lib/agents)
 
 export type AppNotification = {
@@ -80,7 +81,7 @@ export type AppNotification = {
   // new_post this is a journal entry; for moderation types it's the
   // recipient's own profile.
   linkHref?: string;
-  // Which of our products it came from, when it isn't plain from the link (lib/notice-groups.ts sourceOfNotice).
+  // ClockIt-Na's own notifications carry `app: "clockit"` and the fields in lib/clockit-notices.ts (NoticeFields).
   app?: "clockit";
   // One a member must not miss: it sits in "Needs you" on every tab until it's opened (lib/notice-groups.ts, set by the server).
   pin?: boolean;
@@ -101,23 +102,62 @@ export async function notifyModeration(uid: string, kind: ModerationNotice): Pro
   await api("/api/admin/notify", { body: { uid, kind } });
 }
 
-// Live subscription — the bell needs real-time updates, not a one-shot fetch. It listens to the newest BELL_LIVE; older ones are read a
-// page at a time, only when someone asks on /notifications (olderNotifications).
+// The bell listens to the newest BELL_LIVE; older ones are read a page at a time, only when someone asks (olderNotifications).
 export const BELL_LIVE = 20;
+// Live subscription — the bell needs real-time updates, not a one-shot fetch. Everyone on the page who asks for the same list shares one
+// listener (the main bell and ClockIt-Na's, components/clockit/ClockitBell.tsx), so a second bell reads nothing more from Firestore. It
+// stays open for a moment after the last one leaves, so moving between pages doesn't read the list again.
+type Shared = { to: Set<(n: AppNotification[]) => void>; last: AppNotification[] | null; stop: Unsubscribe; closing?: ReturnType<typeof setTimeout> };
+const shared = new Map<string, Shared>();
+const LINGER_MS = 5_000;
+
 export function subscribeToNotifications(
   uid: string,
   callback: (notifications: AppNotification[]) => void,
   max = BELL_LIVE
 ): Unsubscribe {
-  const q = query(
-    collection(db, NOTIFICATIONS),
-    where("recipientUid", "==", uid),
-    orderBy("createdAt", "desc"),
-    limit(max)
-  );
-  return onSnapshot(q, (snap) => {
-    callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification));
-  });
+  const key = `${uid}|${max}`;
+  let s = shared.get(key);
+  if (s?.closing) { clearTimeout(s.closing); s.closing = undefined; }
+  if (!s) {
+    const mine: Shared = { to: new Set(), last: null, stop: () => {} };
+    shared.set(key, mine);
+    s = mine;
+    const q = query(
+      collection(db, NOTIFICATIONS),
+      where("recipientUid", "==", uid),
+      orderBy("createdAt", "desc"),
+      limit(max)
+    );
+    mine.stop = onSnapshot(q, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification);
+      mine.last = list;
+      mine.to.forEach((f) => f(list));
+    }, () => { if (shared.get(key) === mine) shared.delete(key); }); // signed out, or refused: the next one to ask starts again
+  }
+  const entry = s;
+  entry.to.add(callback);
+  if (entry.last) callback(entry.last);
+  return () => {
+    entry.to.delete(callback);
+    if (entry.to.size) return;
+    entry.closing = setTimeout(() => {
+      if (entry.to.size) return;
+      entry.stop();
+      if (shared.get(key) === entry) shared.delete(key);
+    }, LINGER_MS);
+  };
+}
+
+// A page of ClockIt-Na's own (lib/clockit-notices.ts), older than `before`: read straight from Firestore, so opening the page costs no
+// function call. Needs the (recipientUid, app, createdAt) index; until it's deployed this throws and the page shows the live list alone.
+export const CLOCKIT_PAGE = 25;
+export async function clockitNotifications(uid: string, before?: string): Promise<{ list: AppNotification[]; more: boolean }> {
+  const snap = await getDocs(query(
+    collection(db, NOTIFICATIONS), where("recipientUid", "==", uid), where("app", "==", "clockit"), orderBy("createdAt", "desc"),
+    ...(before ? [startAfter(before)] : []), limit(CLOCKIT_PAGE),
+  ));
+  return { list: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification), more: snap.size === CLOCKIT_PAGE };
 }
 
 // The unopened "Needs you" ones, however old: at most PINS_MAX, and with BELL_LIVE never more reads than the 30 the bell used to take.

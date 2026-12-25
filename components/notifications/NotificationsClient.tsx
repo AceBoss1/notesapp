@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/IntentLink";
 import { useMember } from "@/lib/member-client";
-import { SOURCE_LABEL, rowsOf, sectionsOf, type NoticeSource, type NoticeTab } from "@/lib/notice-groups";
+import { rowsOf, sectionsOf, type NoticeSource, type NoticeTab } from "@/lib/notice-groups";
 import { useNotices, type Notices } from "@/lib/use-notices";
 import { NoticeSections } from "./NoticeRows";
 import NoticeTabs, { useOpenNotice } from "./NoticeTabs";
 
-// /notifications: the bell's three tabs as a page, with older ones a tap away. /notifications?from=clockit (or cube) is one product's own.
+// /notifications: the bell's three tabs as a page, with older ones a tap away. /notifications?from=cube is NotesCube's own.
 export default function NotificationsClient() {
   const { user } = useMember();
   const from = useSearchParams().get("from");
@@ -22,14 +22,14 @@ export default function NotificationsClient() {
             <p className="mt-2 text-sm text-slate">Sign in to see what&apos;s new for you.</p>
             <Link href="/login?next=%2Fnotifications" className="btn-primary mt-5">Sign in</Link>
           </div>
-        ) : <Mine key={user.uid} uid={user.uid} from={from === "clockit" || from === "cube" ? from : null} />}
+        ) : <Mine key={user.uid} uid={user.uid} cube={from === "cube"} />}
     </div>
   );
 }
 
-function Mine({ uid, from }: { uid: string; from: Exclude<NoticeSource, "messages"> | null }) {
+function Mine({ uid, cube }: { uid: string; cube: boolean }) {
   const notices = useNotices(uid);
-  if (from) return <FromSource key={from} notices={notices} from={from} />;
+  if (cube) return <FromCube notices={notices} />;
   return <NoticeTabs notices={notices}>{(tab) => <Older notices={notices} tab={tab} />}</NoticeTabs>;
 }
 
@@ -43,11 +43,11 @@ function Older({ notices, tab, from = null }: { notices: Notices; tab: NoticeTab
   );
 }
 
-// One product's notifications, each on its own row. Opening the page reads them; the ones that were new stay marked until you leave.
-function FromSource({ notices, from }: { notices: Notices; from: Exclude<NoticeSource, "messages"> }) {
+// NotesCube's notifications, each on its own row. Opening the page reads them; the ones that were new stay marked until you leave.
+function FromCube({ notices }: { notices: Notices }) {
   const open = useOpenNotice(notices);
   const { list, read, ready } = notices;
-  const mine = useMemo(() => rowsOf(list, "people", from), [list, from]);
+  const mine = useMemo(() => rowsOf(list, "people", "cube"), [list]);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     // Not the pinned ones: those wait in "Needs you" until each is opened.
@@ -62,13 +62,13 @@ function FromSource({ notices, from }: { notices: Notices; from: Exclude<NoticeS
     <div className="pb-8">
       <div className="flex items-center gap-3 border-b border-rule px-3 py-3">
         <Link href="/notifications" aria-label="All notifications" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-field text-xl leading-none text-ink">‹</Link>
-        <h1 className="font-ui text-lg font-extrabold text-ink">{SOURCE_LABEL[from]}</h1>
-        <Link href={from === "cube" ? "/cube" : "/clockit"} className="ml-auto pr-1 font-ui text-[13px] font-bold text-crimson-bright">Open {SOURCE_LABEL[from]}</Link>
+        <h1 className="font-ui text-lg font-extrabold text-ink">NotesCube</h1>
+        <Link href="/cube" className="ml-auto pr-1 font-ui text-[13px] font-bold text-crimson-bright">Open NotesCube</Link>
       </div>
       {!ready ? <p className="px-4 py-10 text-center text-sm text-slate">Loading…</p>
         : sections.length ? <NoticeSections sections={sections} onOpen={open.row} now={now} />
-        : <p className="px-6 py-10 text-center text-sm text-slate">Nothing from {SOURCE_LABEL[from]} here yet.</p>}
-      <Older notices={notices} tab="people" from={from} />
+        : <p className="px-6 py-10 text-center text-sm text-slate">Nothing from NotesCube here yet.</p>}
+      <Older notices={notices} tab="people" from="cube" />
     </div>
   );
 }

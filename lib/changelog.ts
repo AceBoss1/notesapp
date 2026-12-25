@@ -21,6 +21,29 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.317.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own notifications. The bell at the top of the videos and on your ClockIt-Na profile opens Activity: likes, saves, comments, replies, mentions, remixes and gifts, each with who, when and the video. Tap Activity to show only likes and saves, comments or mentions." },
+      { kind: "added", text: "Like and Reply work right on a comment's notification, and tapping it opens the video with its comments." },
+      { kind: "added", text: "New followers in ClockIt-Na's notifications: who followed you, newest first, with Follow back beside each and suggested accounts under them. Your #NotesApp bell tells you about new followers too." },
+      { kind: "added", text: "Like a comment on a ClockIt with the ♥ beside it, and its author hears about it. People you @mention in a ClockIt's title or description hear about it too, when the video is for everyone." },
+      { kind: "changed", text: "Likes and saves on your ClockIts now reach your bell, counted together for each video each day. Saves say how many, never who. Reading a notification in ClockIt-Na clears it in your #NotesApp bell, so nothing is told twice." },
+    ],
+  },
+  {
+    version: "v0.316.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Suggested accounts in the feed: people worth following, each with why they're there (they follow you, people you follow also follow them, you watch their videos, or they're popular), their newest videos and a Follow button. Tap ✕ and we won't suggest that person again." },
+      { kind: "added", text: "ClockIt-Na: suggested accounts once a day in For you, and in Following while it's empty." },
+      { kind: "added", text: "NotesCube Home: a “Channels you may like” row, with Subscribe on each." },
+      { kind: "fixed", text: "Who to follow in the feed no longer shows someone you've blocked." },
+    ],
+  },
+  {
     version: "v0.315.0",
     bump: "minor",
     date: "2026-12-25",

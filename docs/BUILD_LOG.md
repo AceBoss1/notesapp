@@ -4273,6 +4273,19 @@ Someone locked out told Nana's chat that the sign-in code they were waiting for 
 - Not changed: Firebase still sends the main site's reset and confirmation links from its own address, which can land in spam.
 - Test: `tests/help/sign-in-help.test.ts`, part of `npm run test:nana`.
 
+## Suggested accounts (v0.316.0, 25 Dec 2026)
+
+Adams, with TikTok's Suggested accounts list as the reference: "Aside who to follow on feed, we should have suggested following on both feed
+and ClockIt-Na and NotesCube". Built to the sample he approved.
+
+- **Where:** the feed after the 10th post (and an empty Following tab), one ClockIt-Na slide a day and its empty Following tab, and a
+  "Channels you may like" row on NotesCube Home. NotesCube says Subscribe because its Subscriptions page follows subscriptions, not follows.
+- **Why each person is there** is always shown. TikTok's "From your contacts" was left out on purpose: reading a phone's contacts would be
+  new personal data.
+- **Found on the way:** Who to follow could show someone you had blocked. Fixed with the same answer.
+- **Not covered:** someone who blocked you can still be in Who to follow (it lists the public directory); telling the page to hide them
+  would tell you they blocked you.
+
 ## Notifications in three tabs (v0.318.0, 25 Dec 2026)
 
 Adams, 24 Dec: "I think main notesapp needs a cleaner notifications system... maybe 3-tab system". Sample approved the same day; built
@@ -4286,8 +4299,7 @@ screens in `docs/mockups/three-tab-notifications-built/`.
   Suspensions told before this version count without the fields.
 - **Reads:** the bell listens to the newest 20 and to at most 5 unopened pins, against the newest 30 before. Older pages are read only on
   Show older. No function calls, no new index (the pins query is equality only) and no rules change.
-- **ClockIt-Na and NotesCube** open `/notifications?from=clockit` and `?from=cube`, and opening one reads it. A bell may carry
-  `app: "clockit"` when its link doesn't say so. When ClockIt-Na's own notifications page ships, point `sourceHref` in
-  `components/notifications/NoticeTabs.tsx` at it. NotesCube's own bell is unchanged.
+- **ClockIt-Na, NotesCube and NotesChat** take one row each: it opens `/clockit/notifications` (v0.317.0), `/notifications?from=cube` or
+  `/messages`. A new follower keeps a row of its own. NotesCube's own bell is unchanged. The bell and ClockIt-Na's share one listener.
 - Security notices (a sign-in method linked or removed) are still email only.
 - Tests: `npm run test:notices`, `npm run test:notices-server`, and the pins query in `tests/rules`.

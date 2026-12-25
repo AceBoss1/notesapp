@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { forgetSuggestions } from "@/lib/suggestions-client";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
@@ -30,6 +31,7 @@ import {
   PINNED_LABEL, TAB_ICON, TAB_LABEL, clockitProfileHref, isProfileTab, isProfileView, short, tabsFor, trend, type ProfileTab, type ProfileView,
 } from "@/lib/clockit-profile";
 import ClockitBar from "./ClockitBar";
+import ClockitBell from "./ClockitBell";
 import { CLOCKIT_GO_LIVE_PATH } from "./ClockitLive";
 import { DarkFollow, FansList, GiftKindsRow, GiftsList, PeopleList, card, chip, useFanBoard } from "./ClockitProfileLists";
 import PlatformLinks from "@/components/profile/PlatformLinks";
@@ -105,7 +107,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
       const r = await fetch("/api/messages/block", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ uid: p.owner.uid, block: true }) });
       const j = await r.json().catch(() => ({}));
       setNote(r.ok ? `${fn} is blocked.` : j.error || "Couldn't block them.");
-      if (r.ok) load();
+      if (r.ok) { forgetSuggestions(); load(); }
     } catch { setNote("Couldn't block them."); }
   }
 
@@ -295,6 +297,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
     <div className={`${view ? "hidden lg:flex" : "flex"} items-center gap-2 px-3 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))]`}>
       <button type="button" onClick={back} aria-label="Back" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20">‹</button>
       <p className="min-w-0 flex-1 truncate text-center font-ui text-[15px] font-bold">{p.self ? "Your profile" : o.displayName}<span className="ml-1.5 hidden font-normal text-white/60 sm:inline">on {CLOCKIT_NAME}</span></p>
+      {p.self && <ClockitBell />}
       <div className="relative">
         <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} aria-label={p.self ? "Settings" : `More for @${o.username}`}
           className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20">{p.self ? "☰" : "⋯"}</button>

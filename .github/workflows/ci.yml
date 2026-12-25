@@ -50,6 +50,7 @@ jobs:
       - run: npm run test:media
       - run: npm run test:clockit
       - run: npm run test:notices # the bell's three tabs and "Needs you"
+      - run: npm run test:suggestions
       - run: npm run test:feed
       - run: npm run test:roadmap
       - run: npm run test:sounds
@@ -180,6 +181,8 @@ jobs:
       - run: npm run test:media-comments
       - run: npm run test:clockit-server
       - run: npm run test:notices-server
+      - run: npm run test:suggestions-server
+      - run: npm run test:clockit-notices
       - run: npm run test:marks-server
       - run: npm run test:moments-server
       - run: npm run test:prep-schools-server

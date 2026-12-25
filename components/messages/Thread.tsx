@@ -1,6 +1,7 @@
 "use client";
 
 import NanaAssist from "@/components/NanaAssist";
+import { forgetSuggestions } from "@/lib/suggestions-client";
 import { DROP_RING, useFileDrop } from "@/lib/useFileDrop";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
@@ -531,7 +532,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
     if (!who) return;
     if (!blockedByMe && !confirm(`Block ${who.displayName}? They won't be able to message you or see your moments, and you won't see theirs.`)) return;
     setError(null);
-    try { await api("/api/messages/block", { body: { uid: who.uid, block: !blockedByMe } }); setBlockedByMe(!blockedByMe); }
+    try { await api("/api/messages/block", { body: { uid: who.uid, block: !blockedByMe } }); setBlockedByMe(!blockedByMe); forgetSuggestions(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't update the block."); }
   }
 

@@ -68,6 +68,18 @@ assert.equal(sourceOfNotice(n("order", "", { linkHref: "/orders" })), null); ass
 assert.equal(sourceOfNotice(n("moment", "Ada replied to your moment", { linkHref: "/messages/1" })), null);
 assert.equal(rowsOf([n("booking", "", { linkHref: "/cube/live" })], "money")[0].kind, "one", "money is never folded into a product's row");
 
+// ClockIt-Na's day records stand for several people; saves never name anyone; followers keep their own row (lib/clockit-notices.ts).
+const who = ["Tobi", "Ngozi", "Musa"].map((x) => ({ username: x.toLowerCase(), name: x, avatar: "" }));
+const dayLikes = n("like", "Tobi, Ngozi and 10 others liked your ClockIt.", { linkHref: "/clockit?v=abc123", app: "clockit", ...by("Tobi"), ...({ kind: "like", who, n: 12 } as object) });
+const saves = n("like", "3 people saved your ClockIt.", { linkHref: "/clockit?v=abc123", app: "clockit", ...({ kind: "save", n: 3 } as object) });
+assert.equal(sourceLine("clockit", [dayLikes]), dayLikes.message);
+assert.equal(sourceLine("clockit", [saves, dayLikes, clock[0]]), "Tobi, Ngozi and others liked and commented.");
+assert.equal(sourceLine("clockit", [saves, { ...saves, id: "s2" }]), saves.message);
+const follow = n("follow", "Tobi, Ngozi and 1 other started following you.", { linkHref: "/clockit/notifications?tab=followers", app: "clockit", ...by("Tobi"), ...({ kind: "follow", who, n: 3 } as object) });
+assert.deepEqual(rowsOf([follow, ...clock], "people").map((r) => r.kind), ["one", "source"]);
+assert.equal(tabOf(follow), "people"); assert.equal(peopleIn([follow]).length, 3); assert.equal(actionOf(follow), "See who");
+assert.deepEqual(boldPart(follow.message), ["", "Tobi, Ngozi and 1 other", " started following you."]);
+
 // ── Counts: a row counts once, and what needs you isn't counted twice ──
 const c = countsOf([...likes, ...clock, arrived, n("announcement", "News"), n("order", "Sold: Bag", { read: true })], now);
 assert.deepEqual(c, { people: 2, money: 0, updates: 1, needs: 1, total: 4 });

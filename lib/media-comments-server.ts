@@ -4,6 +4,9 @@ import { relationOf } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
 import { clockitHref } from "./clockit";
+import { commentsHref } from "./clockit-notices";
+import { noticeFields, noticePerson } from "./clockit-notices-server";
+import { notifyMentions } from "./mentions-server";
 import {
   MEDIA_COMMENTS_PAGE, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal,
   type MediaComment, type MediaCommentThread,
@@ -11,7 +14,8 @@ import {
 
 // Comments on Media posts (lib/media-comments.ts has the rules). Written only here: a comment is mediaPosts/{id}/mediaComments/{cid},
 // and the post keeps commentsCount (which 👌 ClockIt-Na's ranking counts). Every comment goes through the AI content checks before
-// anyone sees it. The creator hears about a comment, and the person replied to about a reply. A post's comments are shown only to
+// anyone sees it. The creator hears about a comment, the person replied to about a reply, whoever is @mentioned about that, and a comment's
+// author about a like (ClockIt-Na's notifications, lib/clockit-notices.ts). A post's comments are shown only to
 // people who may see the post itself (its audience, teen mode, blocks).
 
 export type CommentViewer = { uid: string; username: string; kid: boolean; suspended: boolean; emailVerified: boolean };
@@ -38,10 +42,10 @@ async function actorOf(db: Firestore, viewer: CommentViewer) {
   const u = (await db.doc(`users/${viewer.uid}`).get()).data() ?? {};
   return { username: viewer.username, name: String(u.displayName || viewer.username), avatar: String(u.avatar ?? "") };
 }
-async function bell(db: Firestore, o: { uid: string; type: string; message: string; linkHref: string; actor: { username: string; name: string; avatar: string } }, now: Date) {
+async function bell(db: Firestore, o: { uid: string; type: string; message: string; linkHref: string; actor: { username: string; name: string; avatar: string }; extra?: Record<string, unknown> }, now: Date) {
   await db.collection("notifications").add({
     recipientUid: o.uid, type: o.type, message: o.message.slice(0, 280), read: false, createdAt: now.toISOString(), linkHref: o.linkHref,
-    actorUsername: o.actor.username, actorDisplayName: o.actor.name, actorAvatar: o.actor.avatar,
+    actorUsername: o.actor.username, actorDisplayName: o.actor.name, actorAvatar: o.actor.avatar, ...(o.extra ?? {}),
   }).catch((e) => console.error("[media comments] bell failed", e));
 }
 
@@ -62,6 +66,13 @@ export async function mediaCommentThread(db: Firestore, viewer: CommentViewer | 
       const blocks = await db.getAll(...authors.flatMap((u) => [db.doc(`dmBlocks/${viewer.uid}_${u}`), db.doc(`dmBlocks/${u}_${viewer.uid}`)]));
       const hidden = new Set(authors.filter((_, i) => blocks[2 * i].exists || blocks[2 * i + 1].exists));
       rows = rows.filter((r) => !hidden.has(r.uid));
+    }
+    // Which ones the viewer likes: only comments somebody liked are looked up.
+    const loved = rows.filter((r) => (r.likes ?? 0) > 0);
+    if (loved.length) {
+      const mine = await db.getAll(...loved.map((r) => db.doc(likePath(r.id, viewer.uid))));
+      const on = new Set(loved.filter((_, i) => mine[i].data()?.on === true).map((r) => r.id));
+      rows = rows.map((r) => (on.has(r.id) ? { ...r, liked: true } : r));
     }
   }
   const last = snap.docs[snap.docs.length - 1];
@@ -97,15 +108,63 @@ export async function addMediaComment(db: Firestore, viewer: CommentViewer, id: 
     id: ref.id, postId: x.id, uid: viewer.uid, username: viewer.username, name: actor.name, avatar: actor.avatar,
     text, createdAt: now.toISOString(), ...(parentId ? { parentId } : {}), ...(viewer.uid === x.p.ownerUid ? { byOwner: true } : {}),
   };
-  const href = mediaPostHref(x);
+  const href = mediaPostHref(x), open = commentsHref(x.id); // the bells open the video with its comments
   // Checked before anyone sees it; a held or blocked comment throws (the route says why). A later restore writes it then.
   await gateContent(db, { uid: viewer.uid, kind: "media_comment", label: text, text, path: ref.path, restore: { set: comment }, takedown: { update: { removed: true } }, where: { href } });
   await ref.set(comment);
   await db.doc(`mediaPosts/${x.id}`).update({ commentsCount: FieldValue.increment(1) });
   const what = x.p.kind === "video" ? "video" : "post";
-  if (x.p.ownerUid !== viewer.uid && x.p.ownerUid !== parentUid) await bell(db, { uid: x.p.ownerUid, type: "comment", message: `${actor.name} commented on your ${what}: “${text.slice(0, 80)}”`, linkHref: href, actor }, now);
-  if (parentUid && parentUid !== viewer.uid) await bell(db, { uid: parentUid, type: "reply", message: `${actor.name} replied to your comment: “${text.slice(0, 80)}”`, linkHref: href, actor }, now);
+  const about = { postId: x.id, commentId: ref.id, post: x.p, text };
+  if (x.p.ownerUid !== viewer.uid && x.p.ownerUid !== parentUid) await bell(db, { uid: x.p.ownerUid, type: "comment", message: `${actor.name} commented on your ${what}: “${text.slice(0, 80)}”`, linkHref: open, actor, extra: noticeFields("comment", about) }, now);
+  if (parentUid && parentUid !== viewer.uid) await bell(db, { uid: parentUid, type: "reply", message: `${actor.name} replied to your comment: “${text.slice(0, 80)}”`, linkHref: open, actor, extra: noticeFields("reply", about) }, now);
+  // Anyone else @mentioned, on a video everyone can open (not a teen's, or one for followers or subscribers). One bell each: the creator and
+  // the person replied to have theirs already.
+  if (text.includes("@") && x.p.audience === "everyone" && !hearsOnlyFromFollowed(x.owner)) {
+    await notifyMentions(db, {
+      kind: "clockit_comment", sourceId: `${x.id}_${ref.id}`, text, author: { uid: viewer.uid, name: actor.name, username: actor.username, avatar: actor.avatar },
+      where: "in a comment on a ClockIt", linkHref: open, skipUids: [x.p.ownerUid, ...(parentUid ? [parentUid] : [])], extra: noticeFields("mention", about),
+    }, now).catch((e) => console.error("[media comments] mentions failed", e));
+  }
   return { comment, commentsCount: Math.max(0, x.p.commentsCount ?? 0) + 1 };
+}
+
+// Likes a comment, or takes the like back. Whoever may comment on the post may like (comments off stops both), never across a block with the
+// comment's author, and a teen's comment is liked only by people they follow, as with replies. The record stays with on: false when a like is
+// taken back, so its author hears about each person's like once. `notice`: tapped on that notification, which then remembers it.
+const likePath = (commentId: string, uid: string) => `mediaCommentLikes/${commentId}_${uid}`;
+export async function likeMediaComment(db: Firestore, viewer: CommentViewer, id: unknown, commentId: unknown, on: unknown, notice?: unknown, reader = viewer.uid, now = new Date()): Promise<{ liked: boolean; likes: number }> {
+  if (typeof on !== "boolean") throw new MediaCommentError(400, "Like it or take it back.");
+  const x = await loadPost(db, viewer, id, now);
+  const cid = String(commentId ?? "");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(cid)) throw new MediaCommentError(400, "Which comment?");
+  const why = on ? refusalOf(viewer, x) : null; // taking one back is always allowed
+  if (why) throw new MediaCommentError(403, why.replace("then you can comment", "then you can like comments").replace("can't comment", "can't like comments"));
+  const cref = db.doc(`mediaPosts/${x.id}/mediaComments/${cid}`), lref = db.doc(likePath(cid, viewer.uid));
+  const c = (await cref.get()).data() as MediaComment | undefined;
+  if (!c || c.removed) throw new MediaCommentError(404, "That comment isn't there any more.");
+  if (on && c.uid !== viewer.uid) {
+    const [cu, b1, b2, f] = await db.getAll(db.doc(`users/${c.uid}`), db.doc(`dmBlocks/${c.uid}_${viewer.uid}`), db.doc(`dmBlocks/${viewer.uid}_${c.uid}`), db.doc(`follows/${c.uid}_${viewer.username || "-"}`));
+    if (b1.exists || b2.exists) throw new MediaCommentError(403, "You can't like this comment.");
+    if (hearsOnlyFromFollowed(cu.data()) && !f.exists) throw new MediaCommentError(403, "Only people they follow can like their comments.");
+  }
+  const out = await db.runTransaction(async (t) => {
+    const [l, cur] = await Promise.all([t.get(lref), t.get(cref)]);
+    const was = l.data()?.on === true, likes = Math.max(0, Number(cur.data()?.likes ?? 0));
+    if (was === on) return { liked: on, likes, first: false };
+    const next = Math.max(0, likes + (on ? 1 : -1));
+    t.set(lref, { uid: viewer.uid, postId: x.id, commentId: cid, on, at: now.toISOString() });
+    t.update(cref, { likes: next });
+    return { liked: on, likes: next, first: on && !l.exists };
+  });
+  if (typeof notice === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(notice)) {
+    const nref = db.doc(`notifications/${notice}`), n = (await nref.get()).data();
+    if (n?.recipientUid === reader && n.commentId === cid) await nref.update({ liked: on }).catch(() => {});
+  }
+  if (out.first && c.uid !== viewer.uid) {
+    const who = await noticePerson(db, viewer.uid);
+    if (who) await bell(db, { uid: c.uid, type: "like", message: `${who.name} liked your comment: “${c.text.slice(0, 80)}”`, linkHref: commentsHref(x.id), actor: who, extra: noticeFields("comment_like", { postId: x.id, commentId: cid, post: x.p, text: c.text }) }, now);
+  }
+  return { liked: out.liked, likes: out.likes };
 }
 
 // The comment's author, or the post's creator, takes a comment down. Its replies stay (they read on their own).

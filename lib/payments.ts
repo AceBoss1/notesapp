@@ -50,6 +50,9 @@ import { handleOf, postRoomEvent } from "./room-events-server";
 import { countBattleGift } from "./live-wars-server";
 import { afterHotelPay, confirmPaylonyHotel, readHotelPay, writeHotelPay, type HotelPayInfo } from "./hotel-pay-server";
 import { logBadge, logBadgeIn } from "./badge-log-server";
+import { noticeFields, noticePerson } from "./clockit-notices-server";
+import type { MediaPostDoc } from "./media-rules";
+import { clockitHref } from "./clockit";
 
 // Server-only. All money-state changes happen here, via the Admin SDK
 // (Firestore rules make payments/bookings/ledger/subscriptions
@@ -1208,20 +1211,23 @@ async function notifyGift(p: PaymentRecord) {
   }
   const who = p.gift.anonymous ? "Someone" : p.gift.senderName || "A reader";
   const cube = p.gift.cubeVideoId ? (p.gift.cubeCommentId ? " for your comment on NotesCube" : " on your NotesCube video") : p.gift.context === "cube" ? " on NotesCube" : "";
-  const about = p.gift.noteSlug ? " on one of your posts" : cube;
+  // On a ClockIt: the bell opens that video and shows in ClockIt-Na's notifications too, with who sent it unless they gave anonymously.
+  const post = p.gift.context === "media" && p.gift.mediaId ? ((await db.doc(`mediaPosts/${p.gift.mediaId}`).get().catch(() => null))?.data() as MediaPostDoc | undefined) : undefined;
+  const clockit = post?.kind === "video" && post.ownerUid === p.publisherUid ? p.gift.mediaId! : null;
+  const giver = p.uid && !p.gift.anonymous ? await noticePerson(db, p.uid).catch(() => null) : null;
+  const about = p.gift.noteSlug ? " on one of your posts" : clockit ? " on your ClockIt" : cube;
   const qty = p.gift.quantity ?? 1;
   const what = p.gift.animId ? `${qty > 1 ? `${qty} × ${p.gift.animName || "gift"}` : `a ${p.gift.animName || "gift"}`} (${formatNaira(p.amountKobo)})` : `a gift of ${formatNaira(p.amountKobo)}`;
-  // Their picture beside it, unless they gave anonymously.
-  const giver = p.gift.anonymous || !p.uid ? null : (await db.doc(`users/${p.uid}`).get().catch(() => null))?.data() ?? null;
   await db.collection("notifications").add({
-    ...(giver?.username ? { actorUsername: String(giver.username), actorDisplayName: who, actorAvatar: String(giver.avatar ?? "") } : {}),
+    ...(giver ? { actorUsername: giver.username, actorDisplayName: who, actorAvatar: giver.avatar } : {}), // their picture beside it
     recipientUid: p.publisherUid,
     type: "gift",
     message: `${who} sent you ${what}${about}${p.gift.message ? ` — "${p.gift.message}"` : ""}`,
     ...(p.gift.animId ? { giftAnim: p.gift.animId, ...(qty > 1 ? { giftQty: qty } : {}) } : {}),
     read: false,
     createdAt: new Date().toISOString(),
-    linkHref: p.gift.noteSlug ? `/journals/${p.gift.noteSlug}` : p.gift.cubeVideoId ? cubeWatchHref(p.gift.cubeVideoId) : p.gift.context === "cube" ? `/cube/channel/${encodeURIComponent(p.gift.username)}` : `/u/${p.gift.username}`,
+    ...(clockit ? noticeFields("gift", { postId: clockit, post, text: p.gift.message, who: giver }) : {}),
+    linkHref: p.gift.noteSlug ? `/journals/${p.gift.noteSlug}` : clockit ? clockitHref({ start: clockit }) : p.gift.cubeVideoId ? cubeWatchHref(p.gift.cubeVideoId) : p.gift.context === "cube" ? `/cube/channel/${encodeURIComponent(p.gift.username)}` : `/u/${p.gift.username}`,
   });
   // A bell only, never an email (owner, 7 Nov 2026: "every gift should trigger bell but not email"). The bell above is written for every
   // gift, whatever it is and however it was paid; co-authors get theirs in notifyGiftShares.

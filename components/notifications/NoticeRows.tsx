@@ -17,12 +17,12 @@ import type { AppNotification, NotificationType } from "@/lib/notifications";
 // The small mark on a face.
 const MARK: Partial<Record<NotificationType, [string, string]>> = {
   like: ["♥", "bg-[#e5122f]"], comment: ["💬", "bg-[#7A0328]"], reply: ["↩", "bg-[#7A0328]"], mention: ["@", "bg-[#A6093D]"], gift: ["🎁", "bg-[#2a2225]"],
-  new_post: ["✎", "bg-[#7A0328]"], review: ["★", "bg-[#A6093D]"], recommendation: ["★", "bg-[#A6093D]"], community: ["+", "bg-[#7A0328]"], event: ["+", "bg-[#7A0328]"], subscribe: ["+", "bg-[#A6093D]"],
+  new_post: ["✎", "bg-[#7A0328]"], review: ["★", "bg-[#A6093D]"], recommendation: ["★", "bg-[#A6093D]"], community: ["+", "bg-[#7A0328]"], event: ["+", "bg-[#7A0328]"], subscribe: ["+", "bg-[#A6093D]"], follow: ["+", "bg-[#e5122f]"],
 };
 // When there's no face: a line icon for what it's about.
 const GLYPH: Partial<Record<NotificationType, AnyIcon>> = {
   like: "interests", comment: "messages", reply: "messages", mention: "people", new_post: "journal", gift: "giving", coauthor: "people", message: "messages", moment: "messages",
-  recommendation: "people", subscribe: "people", order: "orders", merch: "store", stock: "inventory", booking: "bookings", ad: "ads", plan: "plans", coupon: "coupon", books: "books",
+  recommendation: "people", subscribe: "people", follow: "people", order: "orders", merch: "store", stock: "inventory", booking: "bookings", ad: "ads", plan: "plans", coupon: "coupon", books: "books",
   hotel: "hotel", referral: "referral", course: "academy", review: "store", suspended: "account", unsuspended: "check", appeal_rejected: "account", role_changed: "profile", badge: "badge",
   org: "org", team: "tasks", community: "community", ventures: "ventures", partners: "business", job: "jobs", event: "events", volunteer: "people", devices: "apps", challenge: "interests",
   reminder: "time", arcade: "arcade", content_check: "account", nana: "nana",

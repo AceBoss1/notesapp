@@ -1,3 +1,4 @@
+import type { ClockitNotification } from "./clockit-notices";
 import type { AppNotification, NotificationType } from "./notifications";
 
 // How the bell sorts what it holds (Adams, 24 Dec 2026: "a cleaner notifications system... maybe 3-tab system"). Pure: no database and no
@@ -8,14 +9,14 @@ import type { AppNotification, NotificationType } from "./notifications";
 // - Likes of the same thing are one row, and ClockIt-Na, NotesCube and NotesChat take one row each.
 export type NoticeTab = "people" | "money" | "updates";
 export const NOTICE_TABS: { id: NoticeTab; label: string; empty: string }[] = [
-  { id: "people", label: "People", empty: "Likes, comments, mentions, gifts and new subscribers show here." },
+  { id: "people", label: "People", empty: "Likes, comments, mentions, gifts and new followers show here." },
   { id: "money", label: "Orders & money", empty: "Orders, deliveries, bookings, payouts and wallet top-ups show here." },
   { id: "updates", label: "Updates", empty: "Events, communities, jobs and news from #NotesApp show here." },
 ];
 
 const TAB: Partial<Record<NotificationType, NoticeTab>> = {
   like: "people", comment: "people", reply: "people", mention: "people", new_post: "people", gift: "people", coauthor: "people",
-  message: "people", moment: "people", recommendation: "people", subscribe: "people",
+  message: "people", moment: "people", recommendation: "people", subscribe: "people", follow: "people",
   order: "money", merch: "money", stock: "money", booking: "money", ad: "money", plan: "money", coupon: "money", books: "money",
   hotel: "money", referral: "money", course: "money", review: "money",
 };
@@ -66,6 +67,7 @@ export const pinAct = (n: AppNotification) => n.pinAct ?? SUSPENSION_PIN.act;
 export type NoticeSource = "clockit" | "cube" | "messages";
 export function sourceOfNotice(n: Pick<AppNotification, "type" | "linkHref" | "app">): NoticeSource | null {
   const href = String(n.linkHref ?? "");
+  if (n.type === "follow") return null; // a new follower follows all of you, so it keeps its own row
   if (n.app === "clockit" || /^\/clockit(?=[/?#]|$)/.test(href)) return "clockit";
   if (n.type === "subscribe" || /^\/cube(?=[/?#]|$)/.test(href)) return "cube";
   // A chat, a missed call or a request in a chat. Replies to a moment open the chat too, but they're about what you posted.
@@ -116,8 +118,12 @@ export function rowsOf(list: AppNotification[], tab: NoticeTab, inside: NoticeSo
 export function peopleIn(items: AppNotification[]): { name: string; avatar: string }[] {
   const out = new Map<string, { name: string; avatar: string }>();
   for (const n of items) {
-    const key = n.actorUsername || n.actorDisplayName;
-    if (key && !out.has(key)) out.set(key, { name: n.actorDisplayName || `@${n.actorUsername}`, avatar: n.actorAvatar ?? "" });
+    // One of ClockIt-Na's records can stand for several people (lib/clockit-notices.ts): it carries the newest few.
+    const who = (n as ClockitNotification).who;
+    for (const p of Array.isArray(who) && who.length > 1 ? who : [{ username: n.actorUsername, name: n.actorDisplayName, avatar: n.actorAvatar }]) {
+      const key = p.username || p.name;
+      if (key && !out.has(key)) out.set(key, { name: p.name || `@${p.username}`, avatar: p.avatar ?? "" });
+    }
   }
   return Array.from(out.values());
 }
@@ -140,14 +146,19 @@ export function sourceLine(source: NoticeSource, items: AppNotification[]): stri
     const from = fresh.map((n) => /^New message from (.+)$/.exec(n.message)?.[1] ?? /^.+? in (.+)$/.exec(n.message)?.[1]);
     return from.every(Boolean) ? `New messages from ${namesLine(Array.from(new Set(from as string[])))}` : fresh[0].message;
   }
-  const names = peopleIn(fresh).map((p) => p.name);
-  const did = DID.filter(([types]) => fresh.some((n) => types.includes(n.type))).map(([, verb]) => verb);
-  if (!names.length || !did.length || fresh.some((n) => !n.actorUsername && !n.actorDisplayName)) return fresh[0].message;
-  return `${namesLine(names)} ${did.length === 1 ? did[0] : `${did.slice(0, -1).join(", ")} and ${did[did.length - 1]}`}.`;
+  // Saves say how many, never who, so they stay out of a line of names (they're on the page the row opens).
+  const told = fresh.filter((n) => (n as ClockitNotification).kind !== "save");
+  if (!told.length) return fresh[0].message;
+  const names = peopleIn(told).map((p) => p.name), crowd = told.some((n) => Number((n as ClockitNotification).n) > 1);
+  const did = DID.filter(([types]) => told.some((n) => types.includes(n.type))).map(([, verb]) => verb);
+  if (!names.length || !did.length || told.some((n) => !n.actorUsername && !n.actorDisplayName)) return told[0].message;
+  return `${crowd ? `${names.slice(0, 2).join(", ")} and others` : namesLine(names)} ${did.length === 1 ? did[0] : `${did.slice(0, -1).join(", ")} and ${did[did.length - 1]}`}.`;
 }
 
 // The part of a message shown in bold when nobody's name leads it: up to a colon near the start, or else the first amount of money.
 export function boldPart(message: string): [before: string, bold: string, after: string] {
+  const follow = / started following you\.$/.exec(message);
+  if (follow) return ["", message.slice(0, follow.index), follow[0]];
   const lead = /^[^:“"]{2,44}:(?=\s)/.exec(message);
   if (lead) return ["", lead[0], message.slice(lead[0].length)];
   const m = /₦[\d,]+(?:\.\d+)?/.exec(message);
@@ -174,6 +185,7 @@ export function countsOf(list: AppNotification[], now = Date.now()): NoticeCount
 // The small button on a row that wants an answer. The whole row opens the same place.
 export function actionOf(n: Pick<AppNotification, "type" | "linkHref">): string {
   const href = String(n.linkHref ?? "");
+  if (n.type === "follow") return "See who";
   if (n.type === "comment" || n.type === "reply") return "Reply";
   if (/^\/track\//.test(href)) return "Track";
   if (n.type === "order" && /^\/orders\b/.test(href)) return "See the order";

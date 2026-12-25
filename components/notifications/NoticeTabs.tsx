@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GiftArtStyles } from "@/components/GiftArt";
+import { CLOCKIT_NOTICES_PATH } from "@/lib/clockit-notices";
 import { findGift, isGiftMotif } from "@/lib/gift-catalogue";
 import { playGift } from "@/lib/gift-play";
 import { withReturn } from "@/lib/growth";
@@ -11,8 +12,8 @@ import type { AppNotification } from "@/lib/notifications";
 import type { Notices } from "@/lib/use-notices";
 import { NeedsYou, NoticeSections } from "./NoticeRows";
 
-// Where a source's one row goes. NotesChat has its own page; the others open that product's notifications on /notifications.
-const sourceHref = (s: NoticeSource) => (s === "messages" ? "/messages" : `/notifications?from=${s}`);
+// Where a source's one row goes: NotesChat and ClockIt-Na have their own pages; NotesCube's are shown on /notifications.
+const SOURCE_HREF: Record<NoticeSource, string> = { messages: "/messages", clockit: CLOCKIT_NOTICES_PATH, cube: "/notifications?from=cube" };
 
 // Opening a notification, from the bell or the page: it's read, a gift plays, and its page opens (?r=bell counts the return).
 export function useOpenNotice(notices: Notices, onLeave?: () => void) {
@@ -31,7 +32,7 @@ export function useOpenNotice(notices: Notices, onLeave?: () => void) {
         // NotesChat keeps its own unread count, so its bells are done once it's opened. The others are read on their page.
         if (r.source === "messages") notices.read(r.items);
         onLeave?.();
-        router.push(sourceHref(r.source!));
+        router.push(SOURCE_HREF[r.source!]);
         return;
       }
       notices.read(r.items);
