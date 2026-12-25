@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getUserByUsername } from "@/lib/users";
+import ChatWidget from "@/components/chat-button/ChatWidget";
 import { OFFICIAL_NOTESAPP_PROFILE, NA_NOTESAPP_PROFILE } from "@/lib/journals-directory";
 import ProfilePageClient from "@/components/ProfilePageClient";
 
@@ -59,5 +60,6 @@ export async function generateMetadata({
 }
 
 export default function ProfilePage({ params }: { params: { username: string } }) {
-  return <ProfilePageClient params={params} />;
+  // The NotesChat button (lib/chat-button.ts): Business, Enterprise and organisation pages; the button asks whether this page has one.
+  return <><ProfilePageClient params={params} /><ChatWidget username={params.username} place="app" profileOnly /></>;
 }

@@ -20,7 +20,7 @@ doesn't happen like that". Sample: `docs/mockups/owner-asks-24dec` (section 3). 
   **Posting as …** bar sits in the header on every page; the comment box shows the organisation and "Post as …".
 
 ## Not done (yet)
-- **Messages as the organisation:** comes with the NotesChat button, which needs the organisation's shared inbox for its team.
+- **Messages as the organisation (v0.307.0):** admins only. `lib/moments-api.ts` `authed` answers as the organisation for every messages route when switched; `/messages` shows `components/messages/TeamInbox.tsx` (server-fed, refreshed every few seconds) instead of the live personal inbox; each message keeps `sentBy`. Writers get a clear refusal. See `docs/CHAT-BUTTON.md`.
 - NotesCube lives, gifts, wallet, the store and Business books stay your own (Books already has its own owner switch).
 - The header avatar stays yours; the bar says whose name you're posting in.
 

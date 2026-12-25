@@ -25,6 +25,13 @@ export const metadata: Metadata = {
 
 const ITEMS: { title: string; tag: string; body: string; detail: string; link?: { href: string; label: string } }[] = [
   {
+    title: "NotesChat button for your site and any website",
+    tag: "Live · Business",
+    body: "Live now: a chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat; anyone not on #NotesApp can sign in with Google or leave their name and number, which lands in your NotesChat inbox with a WhatsApp link.",
+    detail: "Put the same button on Bumpa, Shopify, Wix, WordPress or any website with one line from Your site, or share the link (notesapp.name.ng/chat/yourname) in a bio or on a flyer. Choose the greeting, crimson or your site's colour, and the side. An organisation's admins answer its chats by switching to it: Messages shows the organisation's inbox and replies go as the organisation.",
+    link: { href: "/profile/site", label: "Set up your button →" },
+  },
+  {
     title: "Digital contact cards",
     tag: "Live · Networking",
     body: "Live now: a complimentary card in #NotesApp's look with your photo, role and organisation, the links you added, a QR code and Book a call when your link is on. Share it in any chat; scanning it opens your digital card at naapp.tech/cc/your-name, with Save contact for phones and Exchange contacts, which adds you both to People I've met.",

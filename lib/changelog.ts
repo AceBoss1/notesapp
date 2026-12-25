@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.307.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "NotesChat button: a chat button on every #NotesApp site and on Business, Enterprise and organisation pages, on by default. Visitors type a message and continue in NotesChat, or leave their name and number if they aren't on #NotesApp; it lands in your NotesChat inbox with a WhatsApp link." },
+      { kind: "added", text: "Put the NotesChat button on any other website with one line, or share your chat link (notesapp.name.ng/chat/yourname). Change the greeting, colour and side, or turn it off, in Your site." },
+      { kind: "added", text: "Messages as your organisation: switched to an organisation you run as its admin, Messages shows the organisation's inbox and your replies go as the organisation." },
+    ],
+  },
+  {
     version: "v0.305.0",
     bump: "minor",
     date: "2026-12-25",

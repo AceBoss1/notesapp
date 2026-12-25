@@ -22,6 +22,7 @@ export type MomentRef = { momentId: string; expiresAt: string };
 export type ThreadMessage = {
   id: string;
   from: string;
+  sentBy?: string; // the team member who wrote it as an organisation
   text: string;
   createdAt: string;
   // A reply to a moment. The moment itself is never copied into the message: once it has expired it can't be viewed.

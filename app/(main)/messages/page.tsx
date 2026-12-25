@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import Inbox from "@/components/messages/Inbox";
+import { InboxOrTeam as Inbox } from "@/components/messages/TeamInbox";
 import MessagesBoundary from "@/components/messages/MessagesBoundary";
 import { MESSAGES_LIVE } from "@/lib/moments-rules";
 
