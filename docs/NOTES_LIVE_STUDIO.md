@@ -73,9 +73,17 @@ Files the studio shows must be in our own storage, in the folder of the person s
 
 ## The gate
 
-While the team tests it, the studio can be switched on only in a live started on the **staff test pass** (`room.staffPass`,
-`lib/staff-pass.ts`), like 🔴 Go live itself, and clip uploads need the pass too. Opening it to everyone is one switch:
-`STUDIO_FOR_EVERYONE` in `lib/studio.ts`.
+Admin → Limits → Audio rooms → **"Media Live Studio PRO: every host"** (`studioEveryone`, on by default since v0.308.0, owner
+25 Dec 2026). On: every host can switch the studio on and upload clips. Off: only a live started on the **staff test pass**
+(`room.staffPass`, `lib/staff-pass.ts`), as while the team tested it. Before v0.308.0 this was the `STUDIO_FOR_EVERYONE` constant,
+left `false` after Go live opened to everyone, so Go live with studio was refused in members' lives and the panels stayed locked.
+
+## Getting ready (v0.308.0)
+
+While the studio is off, `{ op: "set" }` is still accepted (the host and editors only): the graphics are kept on `room.studio` with
+`on: false`, and every screen draws the studio only while it's on, so viewers see nothing. The host's studio view draws them on the
+stage with **ONLY YOU SEE THIS**. Every other step (clips, comments on air, subtitles' lines) still needs the studio on. In the panels,
+`desk.air` (Show on air) switches the studio on for the host after saving the graphic; `desk.play` does the same before a clip.
 
 ## Not in this version
 

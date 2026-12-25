@@ -277,7 +277,7 @@ export type RoomSettingKey = "relayOn" | "relayListeners" | "p2pListeners" | "ch
   | "dropPercent" | "dropWindowMinutes" | "videoKbps" | "videoFps" | "videoHeight"
   | "lateWindowMin" | "liveDiscountMaxPct" | "paidNoShowMin"
   | "ppmMinMinutes" | "ppmMaxMinutes" | "ppmGraceSec" | "ppmTopUpWaitSec" | "ppmNoShowMin"
-  | "guestsOn" | "guestsPerLive" | "goLiveEveryone";
+  | "guestsOn" | "guestsPerLive" | "goLiveEveryone" | "studioEveryone";
 // group "live": Live mode (lib/rooms-live.ts), shown under its own heading in Admin → Limits → Audio rooms. group "paid": paid lives
 // (lib/live-tickets.ts), under theirs. group "ppm": pay-per-minute sessions (lib/ppm.ts), under their own heading in Admin → Limits (they
 // are one-to-one calls, not rooms, but share this saved config so the help and the forms read them the same way).
@@ -296,6 +296,9 @@ export const ROOM_SETTINGS: RoomSettingDef[] = [
   // 🔴 Go live (owner, 18 Dec 2026: "we need to enable going live for everyone"; lib/profile-lives-server.ts goLiveCheck): every member can
   // go live from their profile, ClockIt-Na and NotesCube. Off puts it back to #NotesApp team accounts on the staff test pass only.
   { key: "goLiveEveryone", label: "Go live: every member can go live from their profile, ClockIt-Na and NotesCube (off: only the #NotesApp team, while the staff test pass is on). Teen-mode and child accounts never can.", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
+  // Media Live Studio PRO (owner, 25 Dec 2026: "anything I bring out that needs settings do not work"): the studio was still kept to lives on
+  // the staff test pass after Go live opened to everyone, so Go live with studio was refused. On: every host can use it. Off: the team only.
+  { key: "studioEveryone", label: "Media Live Studio PRO: every host can switch the studio on in their live and upload its clips (off: only lives on the #NotesApp staff test pass)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
   // Live mode (owner, 2 Nov 2026; lib/rooms-live.ts): video through the relay, a poster when it's off, a video-minutes budget per live,
   // and prompts to the host. A poster is only a picture: it never counts as video.
   { key: "videoOn", label: "Live mode: the host (and speakers, if the host allows) can turn video on in relay rooms", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "live" },
