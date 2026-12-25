@@ -301,6 +301,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("follows", "followerUid", uid)),
     ...(username ? await own("follows", "username", username) : []),
     ...(await own("notifications", "recipientUid", uid)),
+    ...(await own("mediaCommentLikes", "uid", uid)), // comments they liked on ClockIt-Na
     ...(await own("stockWatches", "uid", uid)),
     ...(await own("storeFavorites", "uid", uid)), // what you saved
     ...(await own("storeFavorites", "ownerUid", uid)), // saves of your own items

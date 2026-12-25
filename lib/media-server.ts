@@ -22,7 +22,8 @@ import { limitDef } from "./limits";
 import { effectiveTier, type AccountTier } from "./users";
 import { isAutoFollowed } from "./journals-directory";
 import { MENTION_BLOCKED, hearsOnlyFromFollowed, mayReach } from "./young";
-import { mentionedUsernames } from "./mentions-server";
+import { mentionedUsernames, notifyMentions } from "./mentions-server";
+import { noticeFields, noticePerson, tellLike } from "./clockit-notices-server";
 import { isPictureUrl } from "./profile-pictures";
 import { listPinnedMoments, type MomentDeps, type MomentView } from "./moments-server";
 import { replaysFor } from "./media-replays";
@@ -192,6 +193,16 @@ async function mentionGate(db: Firestore, author: Person, text: string): Promise
   }
 }
 
+// @mentions in a ClockIt's title or description: once it's showing, for everyone, whoever is mentioned hears about it (once per video:
+// an edit tells only the newly mentioned). Not from a teen's videos or ones for followers or subscribers, which they may not be able to open.
+async function captionMentions(db: Firestore, id: string, p: MediaPostDoc, user: Record<string, unknown> | undefined, now: Date): Promise<void> {
+  if (p.kind !== "video" || p.status !== "ready" || p.audience !== "everyone" || !p.caption.includes("@") || hearsOnlyFromFollowed(user)) return;
+  await notifyMentions(db, {
+    kind: "clockit", sourceId: id, text: p.caption, author: { uid: p.ownerUid, name: String(user?.displayName || p.ownerUsername), username: p.ownerUsername, avatar: String(user?.avatar ?? "") },
+    where: "in a ClockIt", linkHref: clockitHref({ start: id }), extra: noticeFields("mention", { postId: id, post: p, text: p.caption }),
+  }, now).catch((e) => console.error("[media] mentions failed", e));
+}
+
 const cleanCaption = (v: unknown) => {
   const s = String(v ?? "").replace(/\r\n/g, "\n").trim();
   if (s.length > MEDIA_CAPTION_MAX) throw new MediaError(413, `Captions can be up to ${MEDIA_CAPTION_MAX.toLocaleString("en-NG")} characters.`);
@@ -321,7 +332,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     // Hidden ("processing") until every picture carries the mark and its clean upload is gone; the cron finishes it if this is cut short.
     const doc: MediaPostDoc = { ...base, kind: "pictures", pictures, status: "processing", marked: false, bytes };
     await ref.set(doc);
-    if (remix) await remixed(db, remix, owner, ref.id);
+    if (remix) await remixed(db, remix, owner, ref.id, user);
     if (song) await countUse(db, song.id, "posts");
     const done = await markPicturePost(db, ref.id, deps, now).catch((e) => { console.error("[media] marking failed; the cron tries again", ref.id, e); return null; });
     return toView(ref.id, done ?? doc, owner.uid, deps);
@@ -353,7 +364,7 @@ export async function createMediaPost(db: Firestore, owner: Person, tier: Accoun
     return d;
   });
   if (song) await countUse(db, song.id, "posts");
-  if (remix) await remixed(db, remix, owner, ref.id);
+  if (remix) await remixed(db, remix, owner, ref.id, user);
   return toView(ref.id, (await refreshVideo(db, ref.id, deps, now)) ?? doc, owner.uid, deps);
 }
 
@@ -460,6 +471,7 @@ export async function refreshVideo(db: Firestore, id: string, deps: MediaDeps, n
   const patch = { status: "ready" as const, video: { ...p.video, durationSec: Math.round(duration), bytes }, bytes, updatedAt: now.toISOString() };
   if (bytes !== p.bytes) await db.doc(`mediaUsage/${p.ownerUid}`).update({ bytes: FieldValue.increment(bytes - p.bytes) }).catch(() => {});
   await ref.update(patch);
+  await captionMentions(db, id, { ...p, ...patch }, user, now);
   // Its own sound: an Original sound in NotesApp Sounds (or linked to the one it already is). Never stops the video from showing.
   let next: MediaPostDoc = await startOriginalSound(db, id, { ...p, ...patch }, deps, now);
   // Downloads were switched on while it processed: Stream makes the MP4 of the (marked) video now.
@@ -584,6 +596,7 @@ export async function updateMediaPost(db: Firestore, owner: Person, id: string, 
     b.update(db.doc(`mediaPosts/${swapped}`), { clockitPinned: false, clockitPinnedAt: FieldValue.delete(), updatedAt: now.toISOString() });
     await b.commit();
   } else await ref.update(patch);
+  if ((patch.caption !== undefined && patch.caption !== p.caption) || (patch.audience && patch.audience !== p.audience)) await captionMentions(db, id, { ...p, ...patch } as MediaPostDoc, user, now);
   if (songMove?.from) await countUse(db, songMove.from, "posts", -1);
   if (songMove?.to) await countUse(db, songMove.to, "posts");
   let next = { ...p, ...patch, ...(input.title !== undefined && !cleanTitle(input.title) ? { title: undefined } : {}), ...(songMove && !songMove.to ? { songId: undefined } : {}), pinnedAt: patch.pinned === false ? undefined : (patch.pinnedAt ?? p.pinnedAt), clockitPinnedAt: patch.clockitPinned === false ? undefined : (patch.clockitPinnedAt ?? p.clockitPinnedAt), ...("captions" in patch ? { captions: undefined } : {}) } as MediaPostDoc;
@@ -605,6 +618,8 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
   if (p.videoDl?.copyUid) await deps.stream.remove(p.videoDl.copyUid).catch(() => {}); // a v0.134 download copy not yet removed
   if (p.bytes) await freeBytes(db, uid, p.bytes);
   await db.recursiveDelete(ref);
+  const liked = await db.collection("mediaCommentLikes").where("postId", "==", id).get(); // likes on its comments
+  for (let i = 0; i < liked.docs.length; i += 400) { const b = db.batch(); liked.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
   if (p.songId) await countUse(db, p.songId, "posts", -1);
   await originalPostGone(db, p, deps).catch(() => {});
 }
@@ -671,7 +686,8 @@ export async function reactMediaPost(db: Firestore, viewer: Person, id: string, 
   const ownerDoc = (await db.doc(`users/${p.ownerUid}`).get()).data();
   if (!mediaVisible({ owner: ownerDoc, audience: p.audience, status: p.status, rel: await relationOf(db, viewer, { uid: p.ownerUid, username: p.ownerUsername }) })) throw new MediaError(404, "That post wasn't found.");
   const rref = db.doc(`mediaPosts/${id}/reactions/${viewer.uid}`);
-  return db.runTransaction(async (t) => {
+  let first = false;
+  const out = await db.runTransaction(async (t) => {
     const [had, cur] = await Promise.all([t.get(rref), t.get(ref)]);
     const was = had.exists ? String(had.data()?.emoji ?? "") : "";
     const reactions: Record<string, number> = { ...((cur.data()?.reactions as Record<string, number> | undefined) ?? {}) };
@@ -681,8 +697,12 @@ export async function reactMediaPost(db: Firestore, viewer: Person, id: string, 
     if (next) { reactions[next] = (reactions[next] ?? 0) + 1; count += 1; t.set(rref, { uid: viewer.uid, emoji: next, at: new Date().toISOString() }); }
     else t.delete(rref);
     t.update(ref, { reactions, reactionsCount: count });
+    first = !was && !!next;
     return { reaction: next, reactions, reactionsCount: count };
   });
+  // ClockIt-Na's notifications: the creator hears about a like, not about a change of emoji.
+  if (first) await tellLike(db, viewer, id, p);
+  return out;
 }
 export async function myMediaReaction(db: Firestore, viewer: Person | null, id: string): Promise<{ reaction: string | null; reactions: Record<string, number> }> {
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
@@ -903,10 +923,12 @@ export async function remixSource(db: Firestore, id: unknown): Promise<RemixSour
     ...(p.video ? { player: streamPlayer(p.video.streamUid), hls: streamHlsOf(p.video.streamUid), durationSec: p.video.durationSec } : {}) };
 }
 // Once a remix is posted: the original counts it, and its creator hears about it.
-async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string) {
+async function remixed(db: Firestore, src: RemixSource, by: Person, newId: string, user?: Record<string, unknown>) {
   await db.doc(`mediaPosts/${src.id}`).update({ remixCount: FieldValue.increment(1) }).catch(() => {});
   const { notifyBell } = await import("./email");
+  const who = await noticePerson(db, by.uid, user).catch(() => null);
   // Opens that remix itself, in the Remixes feed of your video (Adams, 21 Dec 2026: "tapping notification that someone made a duet from your
   // video should open that particular duet and not open profile or original").
-  await notifyBell({ uid: src.ownerUid, type: "mention", linkHref: clockitHref({ remixesOf: src.id, start: newId }), message: `@${by.username} remixed your post. See their remix.` }).catch(() => {});
+  await notifyBell({ uid: src.ownerUid, type: "mention", linkHref: clockitHref({ remixesOf: src.id, start: newId }), message: `@${by.username} remixed your post. See their remix.`,
+    ...(who ? { actor: who } : {}), ...(src.kind === "video" ? { extra: noticeFields("remix", { postId: src.id, thumb: src.cover, who }) } : {}) }).catch(() => {});
 }
