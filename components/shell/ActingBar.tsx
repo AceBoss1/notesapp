@@ -19,7 +19,7 @@ export default function ActingBar() {
     <div role="status" className="flex items-center gap-2.5 bg-crimson px-4 py-2 text-paper sm:px-6">
       <Avatar src={acting.avatar} alt="" size={24} square />
       <p className="min-w-0 flex-1 truncate font-ui text-[13px] sm:text-sm">
-        Posting as <b>{acting.name}</b><span className="hidden opacity-80 sm:inline"> · journals, comments, ClickIt-Na and NotesCube go out in its name</span>
+        Posting as <b>{acting.name}</b><span className="hidden opacity-80 sm:inline"> · journals, comments, ClickIt-Na and NotesCube{acting.role === "admin" ? ", and messages," : ""} go out in its name</span>
       </p>
       <button type="button" onClick={() => switchTo(null)} className="shrink-0 rounded-full border border-paper/70 px-3 py-1 font-ui text-[12px] font-semibold hover:bg-paper hover:text-crimson">
         Switch back ↩

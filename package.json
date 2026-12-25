@@ -190,6 +190,8 @@
     "test:turnstile": "npx -y tsx tests/turnstile/turnstile.test.ts",
     "test:vercel-builds": "bash tests/vercel-builds/ignore-build.test.sh",
     "test:email-route": "npx -y tsx tests/email/route.test.ts && npx -y tsx tests/email/send-email.test.ts",
+    "test:chat-button": "npx -y tsx tests/chat-button/chat-button.test.ts",
+    "test:chat-button-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/chat-button/chat-button.emulator.ts\"",
     "test:recap": "npx -y tsx tests/recap/recap.test.ts",
     "test:recap-server": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/recap/recap.emulator.ts\"",
     "test:digest-month": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx -y tsx tests/digest/month.test.ts",

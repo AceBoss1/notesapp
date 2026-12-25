@@ -1773,5 +1773,6 @@ Notesville Naira is never cashed out.
     following each other within 15 minutes of the booked time. One visitor holds at most 2 upcoming booked calls per member. Teen-mode
     accounts can't switch a link on. No rules or index changes (server-only collections; one-field queries). Tests: `test:book-call`
     (pure) and `tests/book-call/book-call.emulator.ts` in `test:messages`.
+- **NotesChat button (v0.307.0):** chat button on sites, business and organisation pages and any website (`public/chat.js`), guests leave name and number, organisation admins answer as the organisation. See `docs/CHAT-BUTTON.md`.
 
 - **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell on the 1st. See `docs/RECAP.md`.

@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
-    const input = { text: String(body.text ?? ""), attachmentIds: Array.isArray(body.attachmentIds) ? body.attachmentIds : [], sticker: body.sticker ? String(body.sticker) : undefined, ...(body.contactCard ? { contactCard: body.contactCard } : {}), replyToId: body.replyToId ? String(body.replyToId) : undefined };
+    const input = { ...(me.by ? { sentBy: me.by } : {}), text: String(body.text ?? ""), attachmentIds: Array.isArray(body.attachmentIds) ? body.attachmentIds : [], sticker: body.sticker ? String(body.sticker) : undefined, ...(body.contactCard ? { contactCard: body.contactCard } : {}), replyToId: body.replyToId ? String(body.replyToId) : undefined };
     if (body.conversationId) return NextResponse.json(await sendGroupMessage(db, me.uid, String(body.conversationId), input, new Date(), undefined, undefined, privateFilesConfigured() ? { head: headPrivate } : undefined));
     let toUid = String(body.toUid ?? "");
     if (!toUid && body.toUsername) {
