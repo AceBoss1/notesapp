@@ -1117,6 +1117,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
     const kept = (await ref.collection("chat").doc(sent.id).get().catch(() => null))?.data() as RoomChat | undefined;
     if (kept && !kept.ev) sent = cleanComment({ id: sent.id, from: kept.from, name: kept.name, avatar: kept.avatar, text: kept.text }, uid);
   }
+  const everyone = String(body.op ?? "") === "on" && body.on === true ? (await getRoomSettings(db)).studioEveryone === 1 : false;
   let logged = "";
   let seen: RoomDoc | null = null;
   const studio = await db.runTransaction(async (tx) => {
@@ -1128,10 +1129,12 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
     let next: StudioState = cur;
     if (op === "on") {
       if (uid !== r.hostUid) throw new CommunityError(403, "Only the host switches the studio on or off.");
-      if (body.on === true && !studioAllowed(r)) throw new CommunityError(403, STUDIO_CLOSED);
+      if (body.on === true && !studioAllowed(r, everyone)) throw new CommunityError(403, STUDIO_CLOSED);
       next = { ...cur, on: body.on === true };
     } else {
-      if (!cur.on) throw new CommunityError(409, "The host hasn't switched the studio on.");
+      // Getting ready (owner, 25 Dec 2026): the graphics can be set while the studio is off. They are kept on the room but nobody else
+      // sees them (every screen draws the studio only while it's on), so the host and editors prepare first and go on air with one tap.
+      if (!cur.on && op !== "set") throw new CommunityError(409, "The host hasn't switched the studio on.");
       const stage = [r.hostUid, ...r.speakers];
       switch (op) {
         case "set": {

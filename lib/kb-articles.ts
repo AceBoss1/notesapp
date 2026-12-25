@@ -12,7 +12,7 @@ import { GOLD_PRICING } from "./gold";
 import { merchDeliveryKobo } from "./merch";
 import { LIFE_LIVE } from "./life/catalog";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
-import { MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
+import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
@@ -200,7 +200,9 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **📊 Analytics** opens your ClockIt-Na analytics (see below), and **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before, with **Open ›** to the same page. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio.
 
-**Pin a video:** on your own profile, tap **📌 Pin** at the bottom of any video under **Videos**. It moves to the top with **📌 PINNED** on it, and everyone who opens your profile sees it first. Tap **Unpin** to put it back in its place. You can pin up to ${MEDIA_PINNED_MAX}; pinned posts on your #NotesApp Media count towards the same ${MEDIA_PINNED_MAX}, and what you pin here is pinned there too.
+**Pin a video:** open any of your own videos, however old, tap **⋯** and **📌 Pin to the top of your profile**. It moves to the top of **Videos** with **📌 PINNED** on it, and everyone who opens your profile sees it first. **⋯** then has **Unpin from your profile** to put it back in its place. ClockIt-Na has its own ${CLOCKIT_PINNED_MAX} pins, apart from the ${MEDIA_PINNED_MAX} on your #NotesApp Media, and your profile shows how many you've used (**2 of ${CLOCKIT_PINNED_MAX} pinned on ClockIt-Na**). When all ${CLOCKIT_PINNED_MAX} are used, Pin shows your pinned videos: tap **Unpin** under one and the new one takes its place. Videos you pinned before stay pinned.
+
+**Delete a video:** open it, tap **⋯** and **🗑 Delete this ClockIt**. It goes from ClockIt-Na and your Media, with its likes, comments and views, and can't be brought back.
 
 **Your analytics:** [ClockIt-Na analytics](/clockit/analytics) is only for you (nobody else can open yours). Pick **7 days**, **28 days** or **60 days** at the top; every figure is compared with the same length of time before it (▲ up, ▼ down, — when there was nothing before).
 - **Overview:** views, new followers, likes and gifts earned, your views day by day, and your **Top ClockIts** with their views, how many watched to the end and remixes (**All ›** opens the ClockIts tab).
@@ -1792,11 +1794,11 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
 
 **Your old pictures** stay in your picture history as usual; see [Your profile picture](/help/profile-pictures-and-links).`),
     A("notes-live-studio", "Media Live Studio PRO: a broadcast studio for your live", "Teams and organisations", `
-**Media Live Studio PRO** (it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. The #NotesApp team is testing it now and it opens to everyone soon; you can try it at [Media Live Studio PRO](/studio).
+**Media Live Studio PRO** (it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. Every host can use it in their live, and you can try it at [Media Live Studio PRO](/studio).
 
 **The studio's screen:** the top bar has your live's title, where it goes, the LIVE time, **REC** while it records, and the red button. The stage in the middle is exactly what viewers see. Under it: the layouts, then **backstage** (everyone on stage, and anyone asking for a seat, with **Add to stage** or **Remove from stage** and a ⋯ menu), then the controls: **Mic**, **Cam**, **Share**, **Invite** (copies the live's link for a guest), **Settings** and **Leave**. The sidebar on the right has **Comments**, **Banners** (lower third, ticker, subtitles), **Brand** (theme, logo, sponsor overlay), **Media** (clips, and the host's music), **People** and **Recording**. Tap a tab again to fold the sidebar away. On a phone the stage is on top and the tabs sit underneath.
 
-**Going live with it:** in your live, the host taps **🎬 Media Live Studio PRO**. The studio opens as a preview; press **Go live with studio** and the graphics go on air for everyone. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
+**Going live with it:** in your live, the host taps **🎬 Media Live Studio PRO**. The studio opens as a preview, and every tab works: type the lower third and the ticker, pick a theme, upload your logo, sponsor and clips. What you set shows on the picture marked **ONLY YOU SEE THIS**; viewers don't see it yet. Press **Show on air** on a graphic, or **Go live with studio** at the top, and the graphics go on air for everyone. Editors can get things ready too; theirs go on air when the host goes live with the studio. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
 
 **Who does what:**
 - **Host:** everything, and names the editors and moderators (**People → 🛡 Editors and moderators**, or **Settings**).

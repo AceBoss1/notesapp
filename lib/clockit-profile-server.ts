@@ -1,6 +1,6 @@
 import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
-import { mediaPageVisible, mediaVisible, type MediaPostDoc, type Relation } from "./media-rules";
+import { clockitPinOf, mediaPageVisible, mediaVisible, type MediaPostDoc, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed, keptOffLists } from "./young";
 import { visibilityOf, canViewList, type FollowPage, type ListedPerson } from "./social-graph";
 import { FollowError, listFollows, visibilityFor, whoIs } from "./follows-server";
@@ -63,7 +63,7 @@ const tileOf = (id: string, p: MediaPostDoc, viewerUid: string | null, deps: Pic
   const v = toView(id, p, viewerUid, deps);
   return {
     id, cover: v.cover, durationSec: v.video?.durationSec ?? 0, viewCount: v.viewCount, likes: v.reactionsCount, caption: (v.title || v.caption).slice(0, 120),
-    pinned: p.pinned === true, ...(p.pinnedAt ? { pinnedAt: p.pinnedAt } : {}), createdAt: p.createdAt, audience: p.audience, highlight: !!p.fullLive?.cubeVideoId,
+    ...((pin) => ({ pinned: pin.on, ...(pin.at ? { pinnedAt: pin.at } : {}) }))(clockitPinOf(p)), createdAt: p.createdAt, audience: p.audience, highlight: !!p.fullLive?.cubeVideoId,
   };
 };
 

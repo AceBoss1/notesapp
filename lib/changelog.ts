@@ -21,6 +21,28 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.309.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "ClockIt-Na has its own 3 pins, apart from the 3 on your #NotesApp Media, and your profile shows how many you've used (2 of 3 pinned on ClockIt-Na). Videos you pinned before stay pinned." },
+      { kind: "added", text: "Pin and unpin from ⋯ on any of your own ClockIt-Na videos, however old. When all 3 are used, pick one to swap out." },
+      { kind: "added", text: "Delete a ClockIt from ⋯ on the video." },
+      { kind: "changed", text: "The small Pin button on each tile of your ClockIt-Na profile is gone: Pin is in ⋯ on the video." },
+    ],
+  },
+  {
+    version: "v0.308.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "fixed", text: "Media Live Studio PRO works in every live: Go live with studio was still kept to the #NotesApp team, so its Banners, Brand and Media tabs stayed greyed out for everyone else." },
+      { kind: "fixed", text: "On a phone, the studio's Banners, Brand and Media panels were squeezed to a sliver under the stage, so the lower third couldn't be seen or scrolled. They now open at full height, and tapping a tab scrolls to it." },
+      { kind: "added", text: "Get your studio graphics ready before you go on air: type the lower third and ticker, pick a theme and upload your logo, sponsor and clips, and see them on a picture only you and your editors see. Show on air puts one on air and switches the studio on in one tap." },
+      { kind: "added", text: "For our team: Admin → Limits has a switch for Media Live Studio PRO for every host (on), so it can go back to the staff test pass only." },
+    ],
+  },
+  {
     version: "v0.307.1",
     bump: "patch",
     date: "2026-12-25",

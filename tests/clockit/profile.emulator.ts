@@ -9,7 +9,7 @@ import type { MediaDeps } from "../../lib/media-server";
 import type { MediaPostDoc } from "../../lib/media-rules";
 import { clockitGifts, clockitPeople, clockitProfile } from "../../lib/clockit-profile-server";
 import { clockitStudio } from "../../lib/clockit-analytics-server";
-import { MediaError } from "../../lib/media-server";
+import { MediaError, clockitPins, updateMediaPost } from "../../lib/media-server";
 import { FollowError } from "../../lib/follows-server";
 
 initializeApp({ projectId: "demo-notesapp" });
@@ -199,6 +199,33 @@ const priv = { uid: "p_priv", username: "privp" };
   await assert.rejects(clockitPeople(db, bayo, priv.username, "followers", null), (e: unknown) => e instanceof FollowError && e.status === 403);
   await assert.rejects(clockitPeople(db, bayo, priv.username, "friends", null), (e: unknown) => e instanceof FollowError && e.status === 403);
   assert.equal((await clockitPeople(db, priv, priv.username, "friends", null)).total, 0, "your own lists always");
+
+  // ── ClockIt-Na's own 3 pins (v0.309.0), apart from the Media's ──
+  const pin = { uid: "p_pin", username: "pinp" };
+  await db.doc(`users/${pin.uid}`).set({ username: pin.username, displayName: "PIN" });
+  await db.doc(`usernames/${pin.username}`).set({ uid: pin.uid });
+  const ids = ["pn1", "pn2", "pn3", "pn4"].map((x) => x.padEnd(11, "0"));
+  // pn1 was pinned before (on Media, shown on ClockIt-Na): it carries over. A picture pinned on Media doesn't count.
+  await db.doc(`mediaPosts/${ids[0]}`).set(video(pin.uid, pin.username, { pinned: true, pinnedAt: at(40), createdAt: at(90) }));
+  for (const [i, id] of ids.slice(1).entries()) await db.doc(`mediaPosts/${id}`).set(video(pin.uid, pin.username, { createdAt: at(80 - i) }));
+  const { video: _pv, ...pinPic } = video(pin.uid, pin.username, { pinned: true, pinnedAt: at(30) });
+  await db.doc("mediaPosts/pnpic000000").set({ ...pinPic, kind: "pictures" });
+  const ud = { ...deps, stream: {} } as unknown as Pick<MediaDeps, "publicUrl" | "stream">;
+  assert.deepEqual((await clockitPins(db, pin.uid)).map((x) => x.id), [ids[0]], "the old pin carries over; the Media picture isn't a ClockIt pin");
+  const v2 = await updateMediaPost(db, pin, ids[1], { clockitPinned: true }, ud, new Date(now.getTime() + 1000));
+  assert.equal(v2.clockitPinned, true); assert.equal(v2.pinned, false, "Media's pin isn't touched");
+  await updateMediaPost(db, pin, ids[2], { clockitPinned: true }, ud, new Date(now.getTime() + 2000));
+  await assert.rejects(updateMediaPost(db, pin, ids[3], { clockitPinned: true }, ud), (e: unknown) => e instanceof MediaError && e.status === 409, "3 used: a 4th needs a swap");
+  await assert.rejects(updateMediaPost(db, pin, ids[3], { clockitPinned: true, swapOut: "pnpic000000" }, ud), (e: unknown) => e instanceof MediaError && e.status === 400, "only one of your pins can be swapped out");
+  await updateMediaPost(db, pin, ids[3], { clockitPinned: true, swapOut: ids[0] }, ud, new Date(now.getTime() + 3000));
+  assert.deepEqual((await clockitPins(db, pin.uid)).map((x) => x.id), [ids[3], ids[2], ids[1]], "swapped: newest pin first");
+  const old = (await db.doc(`mediaPosts/${ids[0]}`).get()).data()!;
+  assert.deepEqual([old.clockitPinned, old.pinned], [false, true], "swapped out of ClockIt-Na, still pinned on Media");
+  const grid = await clockitProfile(db, pin, pin.username, deps, now);
+  assert.deepEqual(grid.videos.filter((v) => v.pinned).map((v) => v.id), [ids[3], ids[2], ids[1]], "the profile shows ClockIt-Na's pins");
+  await updateMediaPost(db, pin, ids[2], { clockitPinned: false }, ud);
+  assert.equal((await clockitPins(db, pin.uid)).length, 2, "unpinned: 2 of 3");
+  await assert.rejects(updateMediaPost(db, ada, ids[1], { clockitPinned: false }, ud), (e: unknown) => e instanceof MediaError && e.status === 404, "only your own");
 
   console.log("ALL OK");
   process.exit(0);
