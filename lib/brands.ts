@@ -283,6 +283,19 @@ export const BRANDS: Brand[] = [
     emoji: { code: ":x-anya:", label: "Anya", src: "/images/emoji/brands/anya.png" },
     notes: ["Write it as Anya, with a capital A; the mark itself is lowercase.", "Keep the arms light and see-through and the same on both sides; don't fill them solid.", "Product photos aren't logos: don't crop them into an icon."],
   },
+  {
+    slug: "notes-tasks", name: "Notes Tasks", kind: "Paid tasks", tagline: "Paid tasks, held before you start.",
+    about: "Notes Tasks is #NotesApp's paid tasks: one-off tasks from verified organisations and verified members, with the reward held before you start. Its mark is a clipboard with a tick for the task done, and a gold Naira coin clipped on for the reward. (Adams, 25 Dec 2026.)",
+    href: "/tasks", where: "notesapp.name.ng/tasks",
+    marks: [
+      { file: "/images/brand/notes-tasks-icon-512.png", label: "Icon", use: "Menus, stickers and anywhere the product needs its mark, on light backgrounds.", width: 512, height: 512, pack: "notes-tasks/notes-tasks-icon-512.png" },
+      { file: "/images/brand/notes-tasks-tile-512.png", label: "App tile", use: "App icon and dark or crimson backgrounds: the mark in white on a crimson tile, with the gold coin.", width: 512, height: 512, pack: "notes-tasks/notes-tasks-tile-512.png" },
+      { file: "/images/brand/notes-tasks-mark.svg", label: "Mark (SVG)", use: "Print and large sizes: the same mark as a vector.", width: 240, height: 240, pack: "notes-tasks/notes-tasks-mark.svg", sticker: false },
+    ],
+    colours: [{ name: "Crimson", hex: "#7A0328" }, { name: "Naira gold", hex: "#F2B705" }, { name: "White", hex: "#FFFFFF" }],
+    emoji: { code: ":x-notes-tasks:", label: "Notes Tasks", src: "/images/emoji/brands/notes-tasks.png" },
+    notes: ["Write it as Notes Tasks, two words, both capitalised.", "Keep the coin gold and the Naira sign on it; don't swap it for another currency."],
+  },
 ];
 
 export const brandBySlug = (slug: string) => BRANDS.find((b) => b.slug === slug);
