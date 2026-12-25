@@ -5,7 +5,7 @@ import { nairaText, seatPacksConfig } from "@/lib/pricing";
 import { loadLivePricing } from "@/lib/pricing-server";
 
 export const metadata: Metadata = {
-  title: "Team hub for organisations",
+  title: "TeamHub: an app for every workplace",
   description:
     "Included in every plan for organisations, on your plan's seats: each person's duties, your SOPs and policies with who has read them, attendance, performance reviews, payroll with PAYE, pension and NHF, and a compliance list with reminders.",
 };

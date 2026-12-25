@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.313.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Nine of our products have their own logos, each with a page on the brand page, an emoji in Our brands and a sticker: TeamHub, NotesJob, Notes Live, Media Live Studio PRO, Business books, NotesCycle, NotesCalendar, NotesApp Ventures and Notes Market." },
+      { kind: "changed", text: "The footer and page titles use the products' names: TeamHub, NotesJob, NotesCycle and NotesCalendar, and Media Live Studio PRO's page now says \"Your live, with a professional finish\"." },
+      { kind: "changed", text: "ClockIt-Na has a new look in our crimson, in three versions: the illustrated hand holding a clock, a white hand on a crimson app tile, and a crimson line icon. Its emoji and sticker use the new hand." },
+    ],
+  },
+  {
     version: "v0.312.0",
     bump: "minor",
     date: "2026-12-25",
