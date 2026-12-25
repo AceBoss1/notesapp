@@ -9,7 +9,6 @@
 // share (tests/clockit/clockit-profile.test.ts).
 
 import { change } from "./analytics";
-import { MEDIA_PINNED_MAX } from "./media-rules";
 
 export const CLOCKIT_PROFILE_PATH = "/clockit/u";
 
@@ -49,15 +48,12 @@ export function orderVideos<T extends { pinned: boolean; pinnedAt?: string; crea
     || (a.pinned && b.pinned ? String(b.pinnedAt ?? b.createdAt).localeCompare(String(a.pinnedAt ?? a.createdAt)) : 0)
     || b.createdAt.localeCompare(a.createdAt));
 }
-// Pinning from your own profile: the tile's button changes one video, and the grid takes its new order straight away. The server
-// (updateMediaPost in lib/media-server.ts) keeps the same dates and the limit.
+// A pin changed: the grid takes its new order straight away. ClockIt-Na's pins (clockitPinOf in lib/media-rules.ts) are their own,
+// up to CLOCKIT_PINNED_MAX, apart from the Media pins; the server (updateMediaPost in lib/media-server.ts) keeps the dates and the limit.
 export const PINNED_LABEL = "📌 PINNED";
 export function withPin<T extends { id: string; pinned: boolean; pinnedAt?: string; createdAt: string }>(tiles: T[], id: string, pinned: boolean, at: string): T[] {
   return orderVideos(tiles.map((t) => (t.id === id ? { ...t, pinned, pinnedAt: pinned ? at : undefined } : t)));
 }
-// The limit counts every pinned post on their Media, pictures and all, so it can be reached with fewer than that many pinned here.
-export const pinLimitNote = (pinnedHere: number) =>
-  `You can pin up to ${MEDIA_PINNED_MAX}. ${pinnedHere >= MEDIA_PINNED_MAX ? "Unpin one first." : "Other posts pinned on your #NotesApp Media count too: unpin one in your Media studio first."}`;
 export const sumLikes = (tiles: { likes: number }[]) => tiles.reduce((n, t) => n + (Number(t.likes) || 0), 0);
 
 // ── Gifts, as everyone sees them: kinds and counts, never money ──

@@ -397,6 +397,40 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
     try { await notInterested(post.id); onHidden(); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); }
   };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
+  // ClockIt-Na's own pins and Delete, in ⋯ on your own video (Adams, 25 Dec 2026: "we need to add pin and unpin in the '...' 3-dot side
+  // menu", "the side menu should have a delete as well"). Pins: CLOCKIT_PINNED_MAX, counted apart from your Media's; when all are used,
+  // the swap sheet shows them and Unpin on one pins this one in its place.
+  const [pins, setPins] = useState<{ max: number; pins: { id: string; cover: string; caption: string }[] } | null>(null);
+  const [swap, setSwap] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  useEffect(() => {
+    if (!menu || !post.mine) return;
+    mediaApi<{ max: number; pins: { id: string; cover: string; caption: string }[] }>("/api/clockit/pins", { signedIn: true }).then(setPins).catch(() => setPins(null));
+  }, [menu, post.mine]);
+  const pinTo = async (on: boolean, swapOut?: string) => {
+    setPinBusy(true);
+    try {
+      const r = await mediaApi<{ post: MediaPostView }>(`/api/media/posts/${post.id}`, { method: "PATCH", body: { clockitPinned: on, ...(swapOut ? { swapOut } : {}) }, signedIn: true });
+      setPost((x) => ({ ...x, clockitPinned: r.post.clockitPinned }));
+      setNote(on ? "Pinned. It shows first on your ClockIt-Na profile." : "Unpinned from your profile.");
+      setMenu(false); setSwap(false);
+    } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't save that."); }
+    finally { setPinBusy(false); }
+  };
+  const pinRow = () => {
+    if (post.clockitPinned) return void pinTo(false);
+    if (pins && pins.pins.filter((x) => x.id !== post.id).length >= pins.max) { setMenu(false); setSwap(true); return; }
+    void pinTo(true);
+  };
+  const [deleting, setDeleting] = useState(false);
+  const remove = async () => {
+    setMenu(false);
+    if (!window.confirm("Delete this ClockIt? It goes from ClockIt-Na and your Media, with its likes, comments and views. This can't be undone.")) return;
+    setDeleting(true);
+    try { await mediaApi(`/api/media/posts/${post.id}`, { method: "DELETE", signedIn: true }); onHidden(); }
+    catch (e) { setNote(e instanceof Error ? e.message : "Couldn't delete it."); }
+    finally { setDeleting(false); }
+  };
   // The creator can take the subtitles off a video they've posted (they can't be changed after posting, as on Moments).
   const removeSubtitles = async () => {
     setMenu(false);
@@ -426,7 +460,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   };
   return (
     <>
-      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || comments || capOpen || pile || editing || spip.on}
+      <ClockitVideo player={video.player} poster={video.poster} durationSec={video.durationSec} active={active} muted={muted} paused={paused || sharing || menu || swap || comments || capOpen || pile || editing || spip.on}
         onEnded={videoEnded} onStarted={started} onPlayer={(p) => { control.current = p; }} onTime={captions || post.reel ? setHeard : undefined} />
       {/* A photo ClockIt (lib/photo-reel.ts): a bar per photo at the top, filled up to the one showing. */}
       {active && post.reel && post.reel.cuts.length > 2 && !clean && (
@@ -542,6 +576,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
         <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setMenu(false); }}>
           <div className="w-full rounded-t-[22px] bg-card p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="menu" aria-label="More">
             {post.mine && <MenuRow onClick={() => { setMenu(false); setEditing(true); }}>✎ Edit title and description<span className="block text-xs font-normal text-slate">Its sound, and who can see it.</span></MenuRow>}
+            {post.mine && post.kind === "video" && <MenuRow onClick={pinRow}>{pinBusy ? "Saving…" : post.clockitPinned ? "📌 Unpin from your profile" : "📌 Pin to the top of your profile"}<span className="block text-xs font-normal text-slate" data-clockit-pin-count>{pins ? `${pins.pins.length} of ${pins.max} ClockIt-Na pins used. ` : ""}Your Media&apos;s pins are counted apart.</span></MenuRow>}
             <MenuRow onClick={() => { setMenu(false); onClean(); }}>◌ Clear screen<span className="block text-xs font-normal text-slate">Just the video: tap Show to bring everything back.</span></MenuRow>
             {!post.mine && <MenuRow onClick={() => void hide()}>🙈 Not interested<span className="block text-xs font-normal text-slate">You&apos;ll see this video less: it leaves your feeds.</span></MenuRow>}
             {spip.supported && <MenuRow onClick={() => void startPip()}><span className="inline-flex items-center gap-2"><PipIcon on={spip.on} />{spip.on ? "Back from picture-in-picture" : "Picture-in-picture"}</span><span className="block text-xs font-normal text-slate">Keep watching in a small window while you use other apps.</span></MenuRow>}
@@ -555,7 +590,25 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
             <Link href={`/u/${owner.username}/media?post=${post.id}`} className="block rounded-xl px-4 py-3 font-ui text-sm font-semibold hover:bg-paper" role="menuitem">▦ Open on @{owner.username}&apos;s Media</Link>
             {!post.mine && <div className="flex items-center justify-between rounded-xl px-4 py-3 font-ui text-sm font-semibold"><span>Gift, block or report @{owner.username}</span>
               <PersonActions uid={owner.uid} username={owner.username} name={owner.displayName || owner.username} toKind="creator" context="media" mediaId={post.id} where="a ClockIt-Na video" text={post.caption} compact /></div>}
+            {post.mine && <MenuRow onClick={() => void remove()} danger>{deleting ? "Deleting…" : "🗑 Delete this ClockIt"}<span className="block text-xs font-normal text-slate">From ClockIt-Na and your Media, for good.</span></MenuRow>}
             <MenuRow onClick={() => setMenu(false)}>Close</MenuRow>
+          </div>
+        </div>
+      )}
+      {swap && pins && (
+        <div className="absolute inset-0 z-50 flex items-end bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setSwap(false); }} data-clockit-pin-swap>
+          <div className="w-full rounded-t-[22px] bg-card p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-ink" role="dialog" aria-label="Swap a pin">
+            <p className="font-ui text-base font-bold">📌 Pin to the top of your profile</p>
+            <p className="mt-0.5 text-sm text-slate">You&apos;ve pinned {pins.max}. Pick one to swap out:</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {pins.pins.map((x) => (
+                <button key={x.id} type="button" disabled={pinBusy} onClick={() => void pinTo(true, x.id)} className="text-left disabled:opacity-60" aria-label={`Unpin ${x.caption || "this ClockIt"} and pin this one`}>
+                  <span className="block aspect-[9/16] overflow-hidden rounded-xl bg-[#3a2228]">{x.cover && <img src={x.cover} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="mt-1 block font-ui text-sm font-bold">Unpin</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setSwap(false)} className="mt-3 w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper">Close</button>
           </div>
         </div>
       )}
@@ -592,8 +645,8 @@ function Description({ text, lang, open, onOpen }: { text: string; lang?: string
   );
 }
 
-function MenuRow({ children, onClick, href }: { children: React.ReactNode; onClick?: () => void; href?: string }) {
-  const cls = "block w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper";
+function MenuRow({ children, onClick, href, danger }: { children: React.ReactNode; onClick?: () => void; href?: string; danger?: boolean }) {
+  const cls = `block w-full rounded-xl px-4 py-3 text-left font-ui text-sm font-semibold hover:bg-paper${danger ? " text-[#c8102e]" : ""}`;
   if (href) return <Link href={href} role="menuitem" className={cls}>{children}</Link>;
   return <button type="button" role="menuitem" onClick={onClick} className={cls}>{children}</button>;
 }

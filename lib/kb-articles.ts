@@ -12,7 +12,7 @@ import { GOLD_PRICING } from "./gold";
 import { merchDeliveryKobo } from "./merch";
 import { LIFE_LIVE } from "./life/catalog";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
-import { MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
+import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
@@ -200,7 +200,9 @@ ${refMs.map((m) => `- **${m.name}:** ${m.need === 1 ? "1 friend" : `${m.need.toL
 
 **Your own profile:** **Profile** on the bar opens it, with **Edit profile**, **Share profile** (copy the link or show a QR code) and **🔴 Go live**. **📊 Analytics** opens your ClockIt-Na analytics (see below), and **Analytics · last 7 days** shows your views, new followers and gifts earned against the week before, with **Open ›** to the same page. **My fans** and **Gifts** open your own lists, and the **Saved** tab, which only you see, has the videos you saved with the bookmark. **☰** has your privacy settings and your Media studio.
 
-**Pin a video:** on your own profile, tap **📌 Pin** at the bottom of any video under **Videos**. It moves to the top with **📌 PINNED** on it, and everyone who opens your profile sees it first. Tap **Unpin** to put it back in its place. You can pin up to ${MEDIA_PINNED_MAX}; pinned posts on your #NotesApp Media count towards the same ${MEDIA_PINNED_MAX}, and what you pin here is pinned there too.
+**Pin a video:** open any of your own videos, however old, tap **⋯** and **📌 Pin to the top of your profile**. It moves to the top of **Videos** with **📌 PINNED** on it, and everyone who opens your profile sees it first. **⋯** then has **Unpin from your profile** to put it back in its place. ClockIt-Na has its own ${CLOCKIT_PINNED_MAX} pins, apart from the ${MEDIA_PINNED_MAX} on your #NotesApp Media, and your profile shows how many you've used (**2 of ${CLOCKIT_PINNED_MAX} pinned on ClockIt-Na**). When all ${CLOCKIT_PINNED_MAX} are used, Pin shows your pinned videos: tap **Unpin** under one and the new one takes its place. Videos you pinned before stay pinned.
+
+**Delete a video:** open it, tap **⋯** and **🗑 Delete this ClockIt**. It goes from ClockIt-Na and your Media, with its likes, comments and views, and can't be brought back.
 
 **Your analytics:** [ClockIt-Na analytics](/clockit/analytics) is only for you (nobody else can open yours). Pick **7 days**, **28 days** or **60 days** at the top; every figure is compared with the same length of time before it (▲ up, ▼ down, — when there was nothing before).
 - **Overview:** views, new followers, likes and gifts earned, your views day by day, and your **Top ClockIts** with their views, how many watched to the end and remixes (**All ›** opens the ClockIts tab).
