@@ -40,7 +40,9 @@
       img.src = /^https?:\/\//.test(b.avatar) ? b.avatar : base + b.avatar; img.alt = "";
       head.appendChild(img);
     } else {
-      head.appendChild(el("span", "width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:600;", b.name.slice(0, 2).toUpperCase()));
+      var mk = el("span", "width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;");
+      mk.innerHTML = '<svg viewBox="-6 -6 196 192" width="26" height="26" aria-hidden="true"><rect x="72" y="0" width="112" height="100" rx="26" fill="#F3D9E1" stroke="#F3D9E1" stroke-width="12"/><path d="M8 144H40L12 180Z" fill="#FFFFFF"/><rect x="0" y="48" width="124" height="108" rx="26" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12"/><text x="62" y="102" dy="0.35em" text-anchor="middle" font-size="60" letter-spacing="-1.6" font-weight="800" font-family="Inter, Arial, sans-serif" fill="' + c + '">na</text></svg>';
+      head.appendChild(mk);
     }
     var who = el("div", "flex:1;min-width:0;");
     who.appendChild(el("div", "font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", b.name));
@@ -64,7 +66,7 @@
 
     var btn = el("button", "width:58px;height:58px;border-radius:50%;border:4px solid rgba(255,255,255,.75);background:" + c + ";color:#fff;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0;");
     btn.setAttribute("aria-label", "Chat with " + b.name);
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg>';
+    btn.innerHTML = '<svg viewBox="-6 -6 196 192" width="34" height="34" aria-hidden="true"><rect x="72" y="0" width="112" height="100" rx="26" fill="#F3D9E1" stroke="#F3D9E1" stroke-width="12"/><path d="M8 144H40L12 180Z" fill="#FFFFFF"/><rect x="0" y="48" width="124" height="108" rx="26" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12"/><text x="62" y="102" dy="0.35em" text-anchor="middle" font-size="60" letter-spacing="-1.6" font-weight="800" font-family="Inter, Arial, sans-serif" fill="' + c + '">na</text></svg>';
 
     function toggle(open) { panel.style.display = open ? "block" : "none"; if (open) setTimeout(function () { input.focus(); }, 50); }
     btn.addEventListener("click", function () { toggle(panel.style.display === "none"); });

@@ -29,7 +29,7 @@ export default function ChatWidget({ username, base = "", place = "site", profil
         <div className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white text-[#1a1a1a] shadow-2xl ring-1 ring-black/5" role="dialog" aria-label={`Chat with ${b.name}`}>
           <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: b.colourHex }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {b.avatar ? <img src={/^https?:\/\//.test(b.avatar) ? b.avatar : `${base}${b.avatar}`} alt="" className="h-10 w-10 rounded-full bg-white object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 font-semibold">{b.name.slice(0, 2).toUpperCase()}</span>}
+            {b.avatar ? <img src={/^https?:\/\//.test(b.avatar) ? b.avatar : `${base}${b.avatar}`} alt="" className="h-10 w-10 rounded-full bg-white object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20"><NotesChatMark className="h-[26px] w-[26px]" text={b.colourHex} /></span>}
             <div className="min-w-0 flex-1"><p className="truncate font-semibold">{b.name}</p><p className="text-xs text-white/85">Replies in NotesChat</p></div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="text-xl leading-none text-white/90">×</button>
           </div>
@@ -43,8 +43,13 @@ export default function ChatWidget({ username, base = "", place = "site", profil
       )}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close chat" : `Chat with ${b.name}`} aria-expanded={open}
         className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl ring-4 ring-white/70 transition hover:scale-105" style={{ background: b.colourHex }}>
-        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M8.5 11h7M8.5 14h4" /></svg>
+        <NotesChatMark className="h-9 w-9" text={b.colourHex} />
       </button>
     </div>
   );
+}
+
+// The NotesChat mark on a coloured background (white front bubble, pale pink back), as on Moda's "NotesChat mark in use".
+function NotesChatMark({ className, text }: { className: string; text: string }) {
+  return <svg viewBox="-6 -6 196 192" className={className} aria-hidden data-noteschat-mark><rect x="72" y="0" width="112" height="100" rx="26" fill="#F3D9E1" stroke="#F3D9E1" strokeWidth="12" /><path d="M8 144H40L12 180Z" fill="#FFFFFF" /><rect x="0" y="48" width="124" height="108" rx="26" fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="12" /><text x="62" y="102" dy="0.35em" textAnchor="middle" fontSize="60" letterSpacing="-1.6" fontWeight="800" fontFamily="Inter, Arial, sans-serif" fill={text}>na</text></svg>;
 }

@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.312.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "NotesChat has its own mark: two speech bubbles, the front one with na. It's the chat button on your #NotesApp site and on other websites, and it's on the brand page with its logos, in Our brands emoji (:x-noteschat:) and in the stickers." },
+      { kind: "changed", text: "Messages is now called NotesChat in the menu and the tab bar on phones, with the NotesChat mark as its icon, in crimson when you're in it." },
+      { kind: "added", text: "A NotesChat page (notesapp.name.ng/noteschat), linked from the footer: what's in NotesChat, and how to add the chat button to your website with one line." },
+      { kind: "added", text: "Help articles can show screenshots of each step, starting with the NotesChat button article." },
+    ],
+  },
+  {
     version: "v0.311.0",
     bump: "minor",
     date: "2026-12-25",
