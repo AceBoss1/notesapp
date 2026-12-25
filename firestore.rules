@@ -1078,6 +1078,7 @@ service cloud.firestore {
       allow read, write: if false;
       match /{sub=**} { allow read, write: if false; }
     }
+    match /mediaCommentLikes/{id} { allow read, write: if false; } // likes on ClockIt-Na comments (lib/media-comments-server.ts likeMediaComment)
     match /mediaUploads/{id} { allow read, write: if false; }
     match /mediaUsage/{uid} { allow read, write: if false; }
     match /mediaSettings/{uid} { allow read, write: if false; }

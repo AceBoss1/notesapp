@@ -2,6 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
+import { tellSave } from "./clockit-notices-server";
 import {
   PAGE_SIZE, POOL_SIZE, REMIX_PILE_MAX, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, sortRemixes, startWith, withHidden, withSaved,
   type ClockitFeed, type RankInput, type RemixSort,
@@ -170,12 +171,17 @@ export async function setNotInterested(db: Firestore, viewer: Person, id: unknow
 // feed; a video that was deleted, made private or whose creator is blocked or suspended is left out (and stays on the list until it's back).
 export async function setSaved(db: Firestore, viewer: Person, id: unknown, on: boolean, now = new Date()): Promise<{ saved: boolean }> {
   if (!isPostId(id)) throw new MediaError(400, "That video wasn't found.");
-  if (on && !isClockit((await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined)) throw new MediaError(404, "That video wasn't found.");
+  const p = on ? (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined : undefined;
+  if (on && !isClockit(p)) throw new MediaError(404, "That video wasn't found.");
   const ref = db.doc(`clockitPrefs/${viewer.uid}`);
-  await db.runTransaction(async (t) => {
+  // The creator hears that someone saved it, never who, and once per member per video: saveTold remembers the ones already told.
+  const first = await db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data();
-    t.set(ref, { uid: viewer.uid, saved: withSaved(cur?.saved, id, on), updatedAt: now.toISOString() }, { merge: true });
+    const told = [cur?.saved, cur?.saveTold].some((l) => Array.isArray(l) && l.includes(id));
+    t.set(ref, { uid: viewer.uid, saved: withSaved(cur?.saved, id, on), ...(on ? { saveTold: withSaved(cur?.saveTold, id, true) } : {}), updatedAt: now.toISOString() }, { merge: true });
+    return on && !told;
   });
+  if (first && p) await tellSave(db, viewer, id, p, now);
   return { saved: on };
 }
 export async function savedIds(db: Firestore, uid: string): Promise<string[]> {

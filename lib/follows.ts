@@ -11,6 +11,7 @@ import {
 import { db } from "./firebase";
 import { MANDATORY_USERNAMES } from "./journals-directory";
 import { getJournalCounts } from "./journal-counts";
+import { api } from "./moments-client";
 
 // New collection, genuinely #NotesApp-only — Precheks has no concept
 // of following an author. Doc id is `${followerUid}_${username}` so a
@@ -57,6 +58,21 @@ export async function followJournal(
     mandatory,
   };
   await setDoc(doc(db, FOLLOWS, followId(uid, username)), follow);
+  if (!mandatory && !MANDATORY_USERNAMES.includes(username)) tellFollowed(username);
+}
+
+// The person followed hears about it (lib/clockit-notices-server.ts tellFollows, which checks the follow is there). Follows made close
+// together (the sign-up picks, a run down a list of suggestions) go in one call, and never get in the way of following.
+let toTell: string[] = [];
+let telling: ReturnType<typeof setTimeout> | null = null;
+function tellFollowed(username: string) {
+  toTell.push(username);
+  if (telling) return;
+  telling = setTimeout(() => {
+    const usernames = Array.from(new Set(toTell));
+    toTell = []; telling = null;
+    for (let i = 0; i < usernames.length; i += 20) api("/api/notify/follow", { body: { usernames: usernames.slice(i, i + 20) } }).catch(() => {});
+  }, 800);
 }
 
 // Throws if the target is one of the 3 mandatory journals — free-tier

@@ -2,7 +2,8 @@ import type { Firestore } from "firebase-admin/firestore";
 import { linkTokens } from "./linkify";
 import { hearsOnlyFromFollowed, mayReach } from "./young";
 
-// Server-only. "@ada mentioned you" bells for mentions in public places: comments on journals, journals, moments, store reviews
+// Server-only. "@ada mentioned you" bells for mentions in public places: comments on journals, journals, moments, ClockIts and their
+// comments (for everyone only), store reviews
 // and sellers' replies, and approved recommendations. Never for chats (messages, group chats, Notes Life chat): those are
 // conversations the person is already in, or not, and a mention there must not pull anyone in.
 //
@@ -10,7 +11,7 @@ import { hearsOnlyFromFollowed, mayReach } from "./young";
 // journal only tells the people who are newly mentioned. Nobody is told about their own mention, and a block either way
 // (dmBlocks) means no bell. At most MENTION_MAX people per thing. A teen (or users.keepRepliesFollowers after 18) gets a bell only
 // from someone they follow; moments go further and refuse the mention (mentionGate in lib/moments-server.ts).
-export type MentionKind = "comment" | "journal" | "moment" | "review" | "review_reply" | "recommendation";
+export type MentionKind = "comment" | "journal" | "moment" | "review" | "review_reply" | "recommendation" | "clockit" | "clockit_comment";
 export const MENTION_MAX = 10;
 const NO_INBOX = new Set(["na-notesapp"]);
 
@@ -49,6 +50,8 @@ export type MentionSource = {
   linkHref: string;
   // People who get their own bell about this thing already (the journal's author for a comment, the seller for a review).
   skipUids?: string[];
+  // More fields on the bell (ClockIt-Na's, lib/clockit-notices.ts noticeFields).
+  extra?: Record<string, unknown>;
 };
 
 export async function notifyMentions(db: Firestore, s: MentionSource, now = new Date()): Promise<{ sent: number }> {
@@ -88,7 +91,7 @@ export async function notifyMentions(db: Firestore, s: MentionSource, now = new 
       ...(s.author.username ? { actorUsername: s.author.username } : {}),
       actorDisplayName: s.author.name,
       ...(s.author.avatar ? { actorAvatar: s.author.avatar } : {}),
-      linkHref: s.linkHref, read: false, createdAt: at,
+      linkHref: s.linkHref, read: false, createdAt: at, ...(s.extra ?? {}),
     });
     sent++;
   });
