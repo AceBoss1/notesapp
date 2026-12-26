@@ -7,7 +7,7 @@ import { renderEmailHtml, sendEmail } from "./email";
 import { CONTACT_EMAIL, SITE_URL } from "./host";
 import { setting } from "./config";
 import {
-  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, CHRISTMAS_DRAFT, CHRISTMAS_SEED, ANNOUNCEMENT_BATCH, ANNOUNCEMENT_BATCH_MS, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
+  ANNIVERSARY_DRAFT, ANNIVERSARY_SEED, CHRISTMAS_DRAFT, CHRISTMAS_SEED, BOXING_DAY_DRAFT, BOXING_DAY_SEED, ANNOUNCEMENT_BATCH, ANNOUNCEMENT_BATCH_MS, absoluteUrl, announcementPath, bodyHtml, bodyText, checkAnnouncement, firstName, personalise,
   type Announcement,
 } from "./announcements";
 
@@ -66,6 +66,7 @@ async function seedDraft(db: Firestore, byUid: string, seed: string, draft: type
 }
 export const seedAnniversaryDraft = (db: Firestore, byUid: string, now = new Date()) => seedDraft(db, byUid, ANNIVERSARY_SEED, ANNIVERSARY_DRAFT, now);
 export const seedChristmasDraft = (db: Firestore, byUid: string, now = new Date()) => seedDraft(db, byUid, CHRISTMAS_SEED, CHRISTMAS_DRAFT, now);
+export const seedBoxingDayDraft = (db: Firestore, byUid: string, now = new Date()) => seedDraft(db, byUid, BOXING_DAY_SEED, BOXING_DAY_DRAFT, now);
 export async function listAnnouncements(db: Firestore): Promise<Announcement[]> {
   const snap = await db.collection("announcements").orderBy("createdAt", "desc").limit(50).get();
   return snap.docs.map((d) => ({ ...(d.data() as Announcement), id: d.id }));

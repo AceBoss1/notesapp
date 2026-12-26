@@ -40,6 +40,7 @@
     "test:feed": "npx -y tsx tests/feed/mix.test.ts",
     "test:roadmap": "npx -y tsx tests/roadmap/roadmap.test.ts",
     "test:christmas": "npx -y tsx tests/anniversary/christmas.test.ts",
+    "test:boxing-day": "npx -y tsx tests/anniversary/boxing-day.test.ts",
     "test:ventures": "ANTHROPIC_API_KEY=sk-ant-test-standin NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/ventures/ventures.emulator.ts\"",
     "test:partners": "NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/partners/partners.emulator.ts\"",
     "test:sounds": "npx -y tsx tests/sounds/sound-print.test.ts && NEXT_PUBLIC_FIREBASE_API_KEY=x NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-notesapp NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=x NEXT_PUBLIC_FIREBASE_APP_ID=x npx firebase-tools@13 emulators:exec --only firestore --project demo-notesapp \"npx -y tsx tests/sounds/sounds.emulator.ts && npx -y tsx tests/sounds/original-sounds.emulator.ts\"",
