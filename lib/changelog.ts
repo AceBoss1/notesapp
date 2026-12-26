@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.320.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "fixed", text: "The roadmap, the home page and About now give the real size of a group call: up to 30 people talking or 12 on video. They still showed the old 6 and 4, and the roadmap listed bigger group calls as still to come." },
+    ],
+  },
+  {
     version: "v0.320.0",
     bump: "minor",
     date: "2026-12-25",
