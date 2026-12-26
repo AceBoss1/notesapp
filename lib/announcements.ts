@@ -244,3 +244,53 @@ President, NotesApp Inc
 CEO/CTO, NotesApp Technologies Ltd
 http://notesapp.name.ng | http://naapp.tech`,
 };
+
+// ---- Boxing Day 2026 (owner, 25 Dec 2026): "the Christmas announcements should be renamed boxing day and themed around what boxing
+// day is and the gifts notesapp has boxed for creators.. same message, rethemed." The Christmas draft's facts, challenge and signature,
+// with what we built as gift boxes. Its own seed, so it is written once as a new draft beside the Christmas one (which the owner can
+// delete); "over 2,000" is the owner's own wording from his edit of the Christmas bell.
+export const BOXING_DAY_SEED = "boxing-day-2026";
+export const BOXING_DAY_DRAFT: AnnouncementInput = {
+  title: "Happy Boxing Day from #NotesApp",
+  bell: "Happy Boxing Day from #NotesApp 🎁 Over 2,000 of you follow us, with no ads. Thank you! We've boxed up gifts for creators: open them, and get ready for the #1MillionNairaNotesAppChallenge on 1 January 2027.",
+  subject: "Happy Boxing Day from #NotesApp 🎁 The gifts we've boxed for you",
+  preheader: "Boxing Day is for giving back. Here's everything we've boxed up for creators this year, and the ₦1m challenge starting 1 January.",
+  linkLabel: "Get ready for the challenge",
+  linkUrl: "/challenge",
+  body: `Hello {name},
+
+Happy Boxing Day from all of us at #NotesApp! 🎁
+
+Boxing Day, the day after Christmas, is when people box up gifts for the ones who made their year: the people who work, serve and show up for them all year round. For us, that's you.
+
+We launched on 1 October. Less than three months later, over 2,000 of you follow us, with no ads and no paid marketing: just people finding us and telling a friend. Thank you. Every journal, sale, course, live and chat on #NotesApp is yours.
+
+## The gifts we've boxed for creators this year
+
+- **A box for video:** **NotesCube** for long videos and premieres, **ClockIt-Na** for short videos, and **NotesDrama** for short drama series.
+- **A box for going live:** **Notes Live** for every member, with gifts, and lives anyone can watch without an account. **Media Live Studio PRO** gives your live a professional finish.
+- **A box for your people:** **NotesChat**, with chats, voice notes and free calls, chat lock and disappearing messages, and a NotesChat button for your website.
+- **A box for earning:** **Notes Market**, **Notes Academy** and **Naija Exam Prep** to sell, teach and practise, all paid in Naira.
+- **A box for getting paid to help:** **Notes Tasks**, paid tasks from verified organisations and members, with the reward held before you start.
+- **A box for business:** **TeamHub** with payroll for organisations, **NotesJob** for hiring, and **Business books** for sellers.
+- **A box for your days:** **NotesCycle** and **NotesCalendar** to plan them, and **Discover events** with paid tickets and QR check-in.
+- **A box for fun:** **Notes Arcade**, free games you can play without signing in, and **Translate with Nana** in eight languages.
+- **A box for big ideas:** **NotesApp Ventures**, our open call for ideas, and emoji packs with Afro culture drawings and flags.
+
+## The biggest box opens in January: the #1MillionNairaNotesAppChallenge
+
+[![#1MillionNairaNotesAppChallenge](/images/brand/challenge-email.jpg)](/challenge)
+
+The #1MillionNairaNotesAppChallenge for influencers starts on **1 January 2027**. Bring your audience to #NotesApp, go live, and open a ₦1,000,000 giveaway for you and for the followers who show up. Following an influencer who enters? Show up to their lives: followers share in the prize too. Read how it works and get ready now: ${HOME_URL}/challenge
+
+## One gift you can box up today
+
+Invite a friend, a sister, a cousin or a colleague. Your referral link is under Account → Referrals, and you earn 20% of what they pay for their plan for 12 months.
+
+From our family to yours: a happy Boxing Day, and a happy, prosperous New Year.
+
+Emmanuel Adams
+President, NotesApp Inc
+CEO/CTO, NotesApp Technologies Ltd
+http://notesapp.name.ng | http://naapp.tech`,
+};
