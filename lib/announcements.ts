@@ -294,3 +294,60 @@ President, NotesApp Inc
 CEO/CTO, NotesApp Technologies Ltd
 http://notesapp.name.ng | http://naapp.tech`,
 };
+
+// The New Year 2027 announcement (owner, 25 Dec 2026: "Abuja was not built in a day..."; the owner's own words, with their picks of what we
+// launched filled in, and their point that Abuja grew because everyone played their part). The graphic is our own drawing: a 1981 masterplan
+// becoming the #NotesApp skyline in January 2027 (public/images/brand/new-year-2027-email.jpg; the portrait for social is new-year-2027-social.jpg).
+export const NEW_YEAR_SEED = "new-year-2027";
+export const NEW_YEAR_DRAFT: AnnouncementInput = {
+  title: "Happy New Year from #NotesApp",
+  bell: "Happy New Year from #NotesApp 🎆 Abuja was not built in a day, and neither is #NotesApp. Vision drew the map; people built the city. Thank you for building with us. The best is still under construction.",
+  subject: "Happy New Year from #NotesApp 🎆 Abuja was not built in a day",
+  preheader: "In 1981 it was land, vision and a masterplan. Today it's a capital city, built by everyone who played their part. That's how we're building #NotesApp.",
+  linkLabel: "Join the challenge",
+  linkUrl: "/challenge",
+  body: `Hello {name},
+
+[![Abuja was not built in a day. Neither is #NotesApp.](/images/brand/new-year-2027-email.jpg)](/challenge)
+
+In 1981, it was land, vision and a masterplan. But today, January 2027, it is a capital city.
+
+But Abuja didn't flourish because one leader saw a vision. It flourished because everyone believed in that vision and played their part: the planners and engineers, the builders and artisans, the traders who opened the first shops, the families who moved in when it was still dust and cranes. Vision drew the map. People built the city.
+
+That is how we are building #NotesApp.
+
+We drew the plan. But the city is being built by you: the creator who posted when nobody was watching, the teacher who put up the first course, the seller who opened a shop on day one, the organisation that posted a paid task, the member who invited a friend. Every one of you is laying a brick.
+
+What you have seen so far is only the foundation. In 2027 and beyond, there is more in stock: more products, more opportunities, and more ways for Africa to publish, book, learn, work and get paid.
+
+## From October to December 2026, we launched
+
+- **NotesCube**, **ClockIt-Na** and **NotesDrama**, for long videos, short videos and drama series
+- **Notes Live**, so every member can go live and receive gifts, with **Media Live Studio PRO** for a professional finish
+- **NotesChat**, with chats, voice notes and free calls
+- **Notes Market**, **Notes Academy** and **Naija Exam Prep**, to sell, teach and practise, all paid in Naira
+- **Notes Tasks**, paid tasks with the reward held before you start
+- **TeamHub**, **NotesJob** and **Business books**, for workplaces, hiring and sellers
+- **NotesCycle**, **NotesCalendar** and **Discover events**, to plan your days and sell tickets
+
+And in three months, over 2,000 of you came to follow us, with no ads: just people who believed and told a friend.
+
+We are not just launching apps. We are building a digital city, together.
+
+## To every creator on #NotesApp
+
+We see you. We see the late-night posts, the lives with five viewers, the course nobody has bought yet, the shop still waiting for its first order. Don't relent. Rome wasn't built in a day, and neither was Abuja. Every journal, every video, every live is a brick. One day, jungle must mature for the hustler, and your day is coming. Keep creating.
+
+And the #1MillionNairaNotesAppChallenge has begun: bring your people and build with us. ${HOME_URL}/challenge
+
+Happy New Year from all of us at #NotesApp.
+
+Remember, the best is still under construction.
+
+Emmanuel Adams
+President, NotesApp Inc
+CEO/CTO, NotesApp Technologies Ltd
+http://notesapp.name.ng | http://naapp.tech
+
+#NotesApp #HappyNewYear #2027 #BuildingInAfrica`,
+};
