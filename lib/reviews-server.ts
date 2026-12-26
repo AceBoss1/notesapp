@@ -50,7 +50,7 @@ export async function submitReview(db: Firestore, uid: string, itemId: string, i
     });
     return summarise(sum, count);
   });
-  await notifyBell({ uid: ownerUid, type: "review", linkHref: `/shop/${itemId}`, message: `${me.name} left ${clean.rating} star${clean.rating === 1 ? "" : "s"} on ${String(item.data()!.title ?? "your item")}.` }).catch(() => {});
+  await notifyBell({ uid: ownerUid, type: "review", linkHref: `/shop/${itemId}`, message: `${me.name} left ${clean.rating} star${clean.rating === 1 ? "" : "s"} on ${String(item.data()!.title ?? "your item")}.`, actor: me }).catch(() => {});
   if (clean.text) await notifyMentions(db, { kind: "review", sourceId: ref.id, text: clean.text, author: { uid, name: me.name, username: me.username, avatar: me.avatar }, where: `in a review of ${String(item.data()!.title ?? "an item")}`, linkHref: `/shop/${itemId}`, skipUids: [ownerUid] }, now).catch(() => {});
   return { summary };
 }
@@ -128,7 +128,7 @@ export async function writeRecommendation(db: Firestore, authorUid: string, subj
     authorUid, authorName: me.name, authorUsername: me.username, authorAvatar: me.avatar, authorIsOrg: !!me.isOrg, subjectUid, ...clean,
     status: "pending" as RecommendationStatus, createdAt: old.exists ? old.data()!.createdAt : at, ...(old.exists ? { updatedAt: at } : {}),
   });
-  await notifyBell({ uid: subjectUid, type: "recommendation", linkHref: `/u/${String(subject.data()!.username)}#recommendations`, message: `${me.name} wrote you a recommendation. Approve it to show it on your profile.` }).catch(() => {});
+  await notifyBell({ uid: subjectUid, type: "recommendation", linkHref: `/u/${String(subject.data()!.username)}#recommendations`, message: `${me.name} wrote you a recommendation. Approve it to show it on your profile.`, actor: me }).catch(() => {});
 }
 
 export async function answerRecommendation(db: Firestore, subjectUid: string, id: string, action: unknown): Promise<void> {

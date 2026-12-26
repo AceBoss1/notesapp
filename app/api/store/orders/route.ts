@@ -4,6 +4,8 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, getUserEmail, verifySignedInRequest } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { notifyBell, sendEmail } from "@/lib/email";
+import { arrivedPin } from "@/lib/notice-groups";
+import { clearPins } from "@/lib/notice-pins-server";
 import { CustodyEntry, StoreOrder, cleanText, isHttpsUrl, parseCustody } from "@/lib/orders";
 import { autoReleaseAt, canActForSeller, confirmOrder, dispatchWithCourier, expireLinks, hashToken, holderUrl, newLinkToken } from "@/lib/orders-server";
 import { SITE_URL } from "@/lib/host";
@@ -74,8 +76,9 @@ export async function POST(req: NextRequest) {
       batch.update(db.doc(`ledger/${order.reference}`), { status: "disputed" });
       if (order.carrier) batch.update(db.doc(`ledger/${order.reference}_ship`), { status: "disputed" });
       await batch.commit();
+      await clearPins(db, order.buyerUid, `order_${order.reference}`);
       const to = await getUserEmail(order.sellerUid);
-      if (to) await sendEmail({ to, bell: { uid: order.sellerUid, type: "order", linkHref: "/orders" }, subject: "A buyer reported a problem with an order", text: `The buyer of ${order.itemTitle} reported a problem: "${reason}". The money stays held while #NotesApp reviews it — please keep your tracking and any proof of delivery handy and reply to our email if we contact you.\n\n#NotesApp` }).catch(() => {});
+      if (to) await sendEmail({ to, bell: { uid: order.sellerUid, type: "order", linkHref: "/orders", pin: { key: `problem_${order.reference}`, title: "A buyer reported a problem", text: `${order.itemTitle}. The money stays held while we review it.`, act: "Open" } }, subject: "A buyer reported a problem with an order", text: `The buyer of ${order.itemTitle} reported a problem: "${reason}". The money stays held while #NotesApp reviews it — please keep your tracking and any proof of delivery handy and reply to our email if we contact you.\n\n#NotesApp` }).catch(() => {});
       return NextResponse.json({ ok: true });
     }
 
@@ -132,7 +135,7 @@ export async function POST(req: NextRequest) {
       batch.update(ref, { status: "delivered", deliveredAt: now, autoReleaseAt: releaseAt });
       batch.update(parcelRef, { status: "delivered" });
       await batch.commit();
-      if (order.buyerEmail) await sendEmail({ to: order.buyerEmail, bell: { uid: order.buyerUid, type: "order", linkHref: "/orders", message: `Delivered? Please confirm: ${order.itemTitle}` }, subject: "Your #NotesApp order was marked delivered", text: `The seller marked ${order.itemTitle} as delivered. If it's with you, confirm at ${site()}/orders. If something's wrong, report it there within 7 days — after that the money is released to the seller automatically.\n\n#NotesApp`, action: { label: "Track or confirm your order", url: `${site()}/orders` } }).catch(() => {});
+      if (order.buyerEmail) await sendEmail({ to: order.buyerEmail, bell: { uid: order.buyerUid, type: "order", linkHref: "/orders", message: `Delivered? Please confirm: ${order.itemTitle}`, pin: arrivedPin(order.reference, order.itemTitle) }, subject: "Your #NotesApp order was marked delivered", text: `The seller marked ${order.itemTitle} as delivered. If it's with you, confirm at ${site()}/orders. If something's wrong, report it there within 7 days — after that the money is released to the seller automatically.\n\n#NotesApp`, action: { label: "Track or confirm your order", url: `${site()}/orders` } }).catch(() => {});
       return NextResponse.json({ ok: true });
     }
 

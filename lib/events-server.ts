@@ -199,7 +199,7 @@ export async function rsvp(db: Firestore, uid: string, id: string, status: unkno
   });
   if (r.changed && r.rsvp === "requested") {
     const p = (await db.doc(`users/${uid}`).get()).data() as UserProfile | undefined;
-    await notifyBell({ uid: e.hostUid, type: "event", linkHref: `/events/${id}?requests=1`, message: `${p?.displayName || "Someone"} asked to join ${e.title}.` }).catch(() => {});
+    await notifyBell({ uid: e.hostUid, type: "event", linkHref: `/events/${id}?requests=1`, message: `${p?.displayName || "Someone"} asked to join ${e.title}.`, ...(p?.displayName ? { actor: { username: p.username, name: p.displayName, avatar: p.avatar ?? "" } } : {}) }).catch(() => {});
   }
   return { going: r.going, interested: r.interested, requested: r.requested, rsvp: r.rsvp };
 }

@@ -55,7 +55,7 @@ export default function Masthead({ links, appLinks }: { links: L[]; appLinks: L[
           <ThemeQuick className="bg-field text-crimson" />
           {user ? (
             <>
-              <NotificationBell user={user} buttonClassName="relative flex h-10 w-10 items-center justify-center rounded-full bg-field text-lg" panelClassName="fixed inset-x-3 top-[4.25rem]" />
+              <NotificationBell user={user} page buttonClassName="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-field text-crimson" />
               <button type="button" onClick={() => setSheet(true)} aria-label="Open menu" aria-expanded={sheet} className="shrink-0 rounded-full">
                 {profile ? <Avatar src={profile.avatar} alt={profile.displayName} size={40} square={profile.accountKind === "organisation"} /> : <span className="block h-10 w-10 rounded-full bg-crimson" />}
               </button>

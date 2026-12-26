@@ -3,6 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyPublisherRequest, verifySignedInRequest } from "@/lib/firebase-admin";
 import { createTransferRecipient, resolveAccount } from "@/lib/paystack";
 import { rateLimit } from "@/lib/rate-limit";
+import { clearPins } from "@/lib/notice-pins-server";
 import { accountCryptoConfigured, encryptAccountNumber } from "@/lib/account-crypto";
 import { paylonyBankCodeFor } from "@/lib/paylony-payouts";
 
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     const paylonyBankCode = await paylonyBankCodeFor(record.bankName || String(bankName || ""));
     await db.doc(`payoutAccounts/${uid}`).set({ ...record, ...(paylonyBankCode ? { paylonyBankCode } : {}) });
+    await clearPins(db, uid, "payout_account"); // the "payout on hold, add your bank account" one is done
     if (accountCryptoConfigured()) await db.doc(`payoutSecrets/${uid}`).set({ accountNumberEnc: encryptAccountNumber(String(accountNumber)), updatedAt: record.updatedAt });
     else await db.doc(`payoutSecrets/${uid}`).delete().catch(() => {}); // never leave an old number behind for a changed account
     const username = publisherUid ? (await db.doc(`users/${uid}`).get()).data()?.username : "";

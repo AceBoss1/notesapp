@@ -162,7 +162,7 @@ export async function join(db: Firestore, uid: string, cid: string, raw: { answe
     if (status === "active") t.update(cref, { memberCount: FieldValue.increment(1) });
   });
   if (status === "pending") {
-    for (const a of (await adminsOf(db, cid)).slice(0, 20)) await notifyBell({ uid: a.uid, type: "community", linkHref: `/c/${cid}?tab=admin`, message: `${m.displayName} asked to join ${c.name}.` }).catch(() => {});
+    for (const a of (await adminsOf(db, cid)).slice(0, 20)) await notifyBell({ uid: a.uid, type: "community", linkHref: `/c/${cid}?tab=admin`, message: `${m.displayName} asked to join ${c.name}.`, actor: { username: m.username, name: m.displayName, avatar: m.avatar } }).catch(() => {});
   }
   return m;
 }

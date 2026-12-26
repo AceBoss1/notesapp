@@ -7,6 +7,8 @@ import {
 } from "./content-checks";
 import { CheckerRefused, realCheck, streamFrames, type CheckItem } from "./content-checks-ai";
 import { moderationMessage } from "./moderation-messages";
+import { pinFields, SUSPENSION_PIN, type NoticePin } from "./notice-groups";
+import { clearPins } from "./notice-pins-server";
 
 // AI content checks on the server (the rules are lib/content-checks.ts; docs/CONTENT_CHECKS.md has the plan and the owner's decisions).
 //
@@ -63,8 +65,8 @@ async function bump(db: Firestore, now: Date, f: Partial<Record<StatKey, number>
 }
 type Item = CheckItem & { key?: string };
 const hashOf = (it: Item) => createHash("sha256").update(it.key ?? (it.url !== undefined ? `i:${it.url}` : `t:${it.text}`)).digest("hex");
-async function bell(db: Firestore, uid: string, type: string, message: string, linkHref = "/profile/account#content-checks", now = new Date()) {
-  await db.collection("notifications").add({ recipientUid: uid, type, message: message.slice(0, 280), linkHref, read: false, createdAt: now.toISOString() }).catch(() => {});
+async function bell(db: Firestore, uid: string, type: string, message: string, linkHref = "/profile/account#content-checks", now = new Date(), pin?: NoticePin) {
+  await db.collection("notifications").add({ recipientUid: uid, type, message: message.slice(0, 280), linkHref, ...(pin ? pinFields(pin) : {}), read: false, createdAt: now.toISOString() }).catch(() => {});
 }
 
 // ── The gate ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -237,9 +239,9 @@ async function recordStrike(db: Firestore, uid: string, flagId: string, f: Findi
   await db.doc(`contentFlags/${flagId}`).update({ strike: true, updatedAt: at });
   await bump(db, now, { strikes: 1, ...(r.consequence === "suspend" ? { suspended: 1 } : r.consequence === "ban" ? { banned: 1 } : {}) });
   const what = `Your ${KIND_LABEL[kind]} wasn't published: our check found ${findingWords(f)}.`;
-  if (r.consequence === "suspend") await bell(db, uid, "suspended", `${what} Posting is paused on your account until ${dayWords(r.until!)}. You can still read and message, and you can appeal.`, undefined, now);
+  if (r.consequence === "suspend") await bell(db, uid, "suspended", `${what} Posting is paused on your account until ${dayWords(r.until!)}. You can still read and message, and you can appeal.`, undefined, now, { key: `check_${flagId}`, title: "Posting is paused on your account", text: `Until ${dayWords(r.until!)}. You can appeal.`, act: "See why" });
   else if (r.consequence === "ban") await closeAccount(db, uid, "Content checks: a post broke the rules again after a suspension", now);
-  else await bell(db, uid, "content_check", `${what} This is a strike. You can ask for a review.`, undefined, now);
+  else await bell(db, uid, "content_check", `${what} This is a strike. You can ask for a review.`, undefined, now, { key: `check_${flagId}`, title: `Your ${KIND_LABEL[kind]} wasn't published`, text: "This is a strike. You can ask for a review.", act: "See why" });
   if (cid) await communityStrike(db, uid, cid, flagId, s, now).catch((e) => console.error("[content-checks] community step failed", e));
   return r;
 }
@@ -251,7 +253,7 @@ async function closeAccount(db: Firestore, uid: string, reason: string, now: Dat
   if (!u) return;
   await db.doc(`suspensions/${uid}`).set({ reason, suspendedAt: now.toISOString(), suspendedByUid: "content-checks", appealStatus: "none" });
   await db.doc(`users/${uid}`).update({ suspended: true });
-  await bell(db, uid, "suspended", moderationMessage.suspended(reason), `/u/${String(u.username ?? "")}`, now);
+  await bell(db, uid, "suspended", moderationMessage.suspended(reason), `/u/${String(u.username ?? "")}`, now, SUSPENSION_PIN);
 }
 
 // Child sexual abuse material: an instant permanent ban, the Legal team's queue (they report it to NCMEC and the authorities:
@@ -314,6 +316,7 @@ async function removeStrike(db: Firestore, uid: string, flagId: string, s: Check
     if (sus?.suspendedByUid === "content-checks") {
       await db.doc(`suspensions/${uid}`).update({ appealStatus: "upheld", resolvedAt: now.toISOString(), resolvedByUid: "content-checks" });
       await db.doc(`users/${uid}`).update({ suspended: false });
+      await clearPins(db, uid, SUSPENSION_PIN.key);
     }
   }
 }
@@ -345,10 +348,11 @@ export async function reviewFlag(db: Firestore, adminUid: string, id: string, ac
     if (f.status === "csam") {
       await db.doc(`contentStanding/${f.uid}`).set({ banned: false, csam: false }, { merge: true });
       const sus = (await db.doc(`suspensions/${f.uid}`).get()).data();
-      if (sus?.suspendedByUid === "content-checks") { await db.doc(`suspensions/${f.uid}`).update({ appealStatus: "upheld", resolvedAt: now.toISOString(), resolvedByUid: adminUid }); await db.doc(`users/${f.uid}`).update({ suspended: false }); }
+      if (sus?.suspendedByUid === "content-checks") { await clearPins(db, String(f.uid), SUSPENSION_PIN.key); await db.doc(`suspensions/${f.uid}`).update({ appealStatus: "upheld", resolvedAt: now.toISOString(), resolvedByUid: adminUid }); await db.doc(`users/${f.uid}`).update({ suspended: false }); }
       await db.doc(`legalQueue/${ref.id}`).set({ status: "cleared", resolvedBy: adminUid, resolvedAt: now.toISOString() }, { merge: true });
     }
     await ref.update({ status: "restored", ...resolved });
+    await clearPins(db, String(f.uid), `check_${ref.id}`);
     await bump(db, now, { overturned: f.strike || f.status === "appealed" ? 1 : 0 });
     const what = f.kind === "community" ? `${String(f.label)} is open again` : `A person looked again at your ${KIND_LABEL[f.kind as ContentKind] ?? "post"} and it's fine`;
     await bell(db, String(f.uid), "content_check", `${what}${f.kind === "community" ? "." : published ? ": it's published now." : ": save it again and it will go straight through."}${f.strike ? " The strike is removed." : ""}`, undefined, now);
@@ -494,7 +498,7 @@ export async function recheckQueued(db: Firestore, max = 20): Promise<number> {
       await doc.ref.update({ status: "held", outcome: "hold", legal, finding, findings, updatedAt: now.toISOString() });
       if (legal) await db.collection("legalQueue").doc(doc.id).set({ flagId: doc.id, uid: f.uid, kind: f.kind, status: "open", ban: false, createdAt: now.toISOString() });
       await bump(db, now, { held: 1 });
-      await bell(db, String(f.uid), "content_check", `Your ${KIND_LABEL[f.kind as ContentKind] ?? "post"} was taken down while a person looks at it: our check wasn't sure about it. It isn't a strike.`, undefined, now);
+      await bell(db, String(f.uid), "content_check", `Your ${KIND_LABEL[f.kind as ContentKind] ?? "post"} was taken down while a person looks at it: our check wasn't sure about it. It isn't a strike.`, undefined, now, { key: `check_${doc.id}`, title: `Your ${KIND_LABEL[f.kind as ContentKind] ?? "post"} was taken down`, text: "A person is looking at it. It isn't a strike.", act: "See why" });
     } else {
       await doc.ref.update({ status: "blocked", outcome: "block", finding, findings, updatedAt: now.toISOString() });
       await bump(db, now, { blocked: 1 });
