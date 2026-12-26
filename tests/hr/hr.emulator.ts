@@ -101,6 +101,32 @@ const refused = async (p: Promise<unknown>, status: number) => { await assert.re
   await setRoleStatus(db, staff("u_sup", sup), drafted.id, "open");
   assert.ok((await openRoles(db)).some((r) => r.id === drafted.id));
 
+  // Where a role shows: Careers, NotesJob or both (owner, 26 Dec 2026). A role saved without a choice shows on both; whoever drafts
+  // it chooses, and only a super admin moves an open one. One application, whichever page they apply on.
+  {
+    assert.equal(drafted.showOn, "both");
+    const ids = async (page?: "careers" | "jobs") => (await openRoles(db, page)).map((r) => r.id);
+    assert.ok((await ids("careers")).includes("seed-care-lead") && (await ids("jobs")).includes("seed-care-lead"), "a role from before the choice is on both");
+    const form = { title: "Night editor", dept: "content", requirements: ["Writes well"] };
+    const r = await saveRole(db, staff("u_hr", hrA), undefined, { ...form, showOn: "jobs" });
+    assert.equal((await saveRole(db, staff("u_hr", hrA), r.id, { ...form, showOn: "careers" })).showOn, "careers", "a draft moves freely");
+    await saveRole(db, staff("u_hr", hrA), r.id, { ...form, showOn: "jobs" });
+    assert.ok(!(await ids()).includes(r.id), "a draft shows nowhere");
+    await setRoleStatus(db, staff("u_sup", sup), r.id, "open");
+    assert.ok((await ids("jobs")).includes(r.id) && !(await ids("careers")).includes(r.id) && (await ids()).includes(r.id));
+    await refused(saveRole(db, staff("u_hr", hrA), r.id, { ...form, showOn: "both" }), 403);
+    await refused(saveRole(db, staff("u_hr", hrA), "seed-cmo", { ...form, showOn: "careers" }), 403); // no choice saved = both
+    await refused(saveRole(db, staff("u_fin", finA), r.id, { ...form, showOn: "jobs" }), 403);
+    assert.equal((await saveRole(db, staff("u_hr", hrA), r.id, { ...form, summary: "Edits at night", showOn: "jobs" })).summary, "Edits at night", "People & HR still edits an open role");
+    assert.equal((await saveRole(db, staff("u_hr", hrA), r.id, form)).showOn, "jobs", "an edit that doesn't say leaves it where it is");
+    await apply(db, { uid: "u_ada", email: "u_ada@x.test" }, r.id, { coverNote: note, consent: true });
+    await saveRole(db, staff("u_sup", sup), r.id, { ...form, showOn: "both" });
+    assert.ok((await ids("careers")).includes(r.id));
+    await refused(apply(db, { uid: "u_ada", email: "u_ada@x.test" }, r.id, { coverNote: note, consent: true }), 409);
+    assert.equal((await hiringBoard(db, staff("u_hr", hrA))).applications.filter((a) => a.roleId === r.id).length, 1, "one list of applicants");
+    await (await import("../../lib/careers-server")).deleteRole(db, staff("u_sup", sup), r.id);
+  }
+
   // Applicants hear back; closing a role starts the 6-month clock.
   await setApplicationStatus(db, staff("u_cos", cosA), "seed-care-lead_u_ada", "interview", "Strong on rotas");
   const bells = await db.collection("notifications").where("recipientUid", "==", "u_ada").get();

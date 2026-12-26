@@ -39,6 +39,10 @@ assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/drama", "
   const own = [...accountPages({ wallet: true, media: true }).map((p) => p.href), "/profile/site", "/profile/jobs", "/profile/applications", "/profile/tasks", "/profile/boosts", "/profile/account", "/profile/family"];
   assert.deepEqual(own.filter((h) => !all.includes(h)), [], "a page of your own is missing from the menu");
   assert.ok(!accountMenu(base).sections.flatMap((s) => s.items).some((i) => i.href === "/profile/jobs"), "Jobs you post is for organisations");
+  // #NotesApp's own roles are run from there too, by whoever reviews our hiring and nobody else on staff (owner, 26 Dec 2026)
+  const jobsFor = (staff: Access) => accountMenu({ ...base, staff }).sections.find((s) => s.key === "business")!.items.some((i) => i.href === "/profile/jobs");
+  assert.ok(jobsFor({ role: "super", depts: [] }) && jobsFor({ role: "admin", depts: ["hr"] }) && jobsFor({ role: "admin", depts: ["executive"], cos: true }));
+  assert.ok(!jobsFor({ role: "admin", depts: ["finance"] }) && !jobsFor({ role: "admin", depts: ["executive"] }));
   assert.ok(!accountMenu(base).more.some((i) => i.href === "/profile/media"), "My media only when Media is on");
 }
 const hrefs = [...m.tiles, ...m.more, ...m.sections.flatMap((s) => s.items)].map((i) => i.href);

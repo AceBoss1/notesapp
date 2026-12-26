@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { saveOffer, sendOffer, withdrawOffer } from "@/lib/job-offers-server";
-import { getAdminDb } from "@/lib/firebase-admin";
+import { getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
+import { canReviewHiring } from "@/lib/admin-access";
 import { closeJob, deleteJob, firmBoard, inviteToApply, postJob, scoreApplication, setApplicationStatus, suggestedCandidates, updateJob } from "@/lib/jobs-server";
 import { JobsError } from "@/lib/jobs";
-import { jobsFail, signedIn } from "@/lib/jobs-api";
+import { bearer, jobsFail, signedIn } from "@/lib/jobs-api";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +23,16 @@ async function firmsOf(uid: string) {
   return out;
 }
 
-// GET ?org=<uid>: the firm's jobs and applications (and whether matching is on); without org, the organisations you can post for.
+// GET ?org=<uid>: the firm's jobs and applications (and whether matching is on); without org, the organisations you can post for, and
+// ownRoles: whether you review hiring for #NotesApp itself (canReviewHiring), whose roles are managed through /api/admin/hr.
 export async function GET(req: NextRequest) {
   try {
     const me = await signedIn(req, false);
     const org = req.nextUrl.searchParams.get("org");
-    if (!org) return NextResponse.json({ firms: await firmsOf(me.uid) });
+    if (!org) {
+      const [firms, staff] = await Promise.all([firmsOf(me.uid), verifyAdminAccess(bearer(req)).catch(() => null)]);
+      return NextResponse.json({ firms, ownRoles: canReviewHiring(staff?.access) });
+    }
     return NextResponse.json(await firmBoard(getAdminDb(), me, org));
   } catch (err) {
     return jobsFail(err, "Couldn't load your jobs");

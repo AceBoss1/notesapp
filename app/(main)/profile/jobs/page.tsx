@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import { api } from "@/lib/moments-client";
 import Link from "@/components/IntentLink";
@@ -9,6 +10,7 @@ import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { Scorecards } from "@/components/jobs/Scorecards";
 import { OfferEditor } from "@/components/jobs/OfferEditor";
 import type { JobOffer } from "@/lib/job-offers";
+import { OWN_ROLES } from "@/lib/careers";
 import { INDUSTRIES } from "@/lib/profile-work";
 import { TOPICS } from "@/lib/topics";
 import {
@@ -16,6 +18,9 @@ import {
   WORK_MODE_LABEL, payText, placeText, type Job, type JobApplication, type JobScore, type ScoreSummary,
   type NanaScore,
 } from "@/lib/jobs";
+
+// #NotesApp's own roles, for whoever reviews our hiring: loaded only for them.
+const HiringBoard = dynamic(() => import("@/components/admin/HiringBoard"), { loading: () => <p className="mt-6 text-sm text-slate">Loading…</p> });
 
 type Firm = { uid: string; name: string; username: string; verified: boolean; role: "owner" | "hr" };
 type App = JobApplication & { headline: string; avatar: string; scores: JobScore[]; scoreSummary: ScoreSummary; offer?: JobOffer };
@@ -28,11 +33,13 @@ const field = "mt-1 block w-full rounded-xl border border-rule bg-card px-3 py-2
 // Your jobs (Notes Jobs, for a verified organisation and its admins): post a job, see and move on applications, close or delete a job;
 // on Business and Enterprise, suggested candidates (members who switched on "I need a job" and fit) and invitations to apply.
 // Applicants' replies across every job collect in the firm's #Nana-HR inbox (./hr-inbox), which links back here with ?org=&app= to
-// open that application.
+// open that application. Whoever reviews hiring for #NotesApp (canReviewHiring) also finds #NotesApp in the list: the same board as in
+// the Team hub (components/admin/HiringBoard.tsx), so our own roles are run from here too (owner, 26 Dec 2026).
 export default function FirmJobsPage() {
   const user = useAuthUser();
   const [firms, setFirms] = useState<Firm[] | null>(null);
   const [org, setOrg] = useState("");
+  const [ownRoles, setOwnRoles] = useState(false);
   const [board, setBoard] = useState<Board | null>(null);
   const [form, setForm] = useState<typeof blank & { id?: string } | null>(null);
   const [openJob, setOpenJob] = useState<string | null>(null);
@@ -45,9 +52,10 @@ export default function FirmJobsPage() {
     if (!user) return;
     // ?org= picks the firm (the account menu and the #Nana-HR inbox link here with it); ?app= opens that application.
     const p = new URLSearchParams(window.location.search);
-    jobsApi<{ firms: Firm[] }>(user, "/api/jobs/manage").then((d) => {
-      setFirms(d.firms);
-      const pick = d.firms.find((f) => f.uid === p.get("org")) ?? d.firms[0];
+    jobsApi<{ firms: Firm[]; ownRoles?: boolean }>(user, "/api/jobs/manage").then((d) => {
+      setFirms(d.firms); setOwnRoles(d.ownRoles === true);
+      const own = d.ownRoles === true && (p.get("org") === OWN_ROLES || !d.firms.length);
+      const pick = own ? { uid: OWN_ROLES } : d.firms.find((f) => f.uid === p.get("org")) ?? d.firms[0];
       if (pick) setOrg(pick.uid);
       setFocusApp(p.get("app"));
     }).catch(() => setFirms([]));
@@ -98,11 +106,17 @@ export default function FirmJobsPage() {
         <p>Post jobs for free and hire with NotesApp. Only CAC-verified organisations can post, so members can trust what they see.</p>
       </PageHero>
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        {firms === null ? <p className="text-sm text-slate">Loading…</p> : firms.length === 0 ? (
+        {firms === null ? <p className="text-sm text-slate">Loading…</p> : firms.length === 0 && !ownRoles ? (
           <p className="text-sm text-ink">Jobs are posted by organisation accounts and their admins. <Link href="/organisation" className="text-crimson underline">Turn an account into an organisation</Link>, verify it with its CAC number, then come back here.</p>
         ) : (
           <>
-            {firms.length > 1 && <label className="text-sm">Organisation<select value={org} onChange={(e) => setOrg(e.target.value)} className={`${field} max-w-sm`}>{firms.map((f) => <option key={f.uid} value={f.uid}>{f.name}</option>)}</select></label>}
+            {(firms.length > 1 || ownRoles) && <label className="text-sm">Organisation<select value={org} onChange={(e) => setOrg(e.target.value)} className={`${field} max-w-sm`}>{firms.map((f) => <option key={f.uid} value={f.uid}>{f.name}</option>)}{ownRoles && <option value={OWN_ROLES}>#NotesApp (our own roles)</option>}</select></label>}
+            {ownRoles && org === OWN_ROLES && (
+              <>
+                <p className="mt-4 text-sm"><Link href={`/profile/jobs/hr-inbox?org=${OWN_ROLES}`} className="rounded-full border border-rule px-4 py-1.5 font-ui font-semibold text-ink hover:border-crimson">#Nana-HR inbox</Link></p>
+                <HiringBoard user={user} place="jobs" />
+              </>
+            )}
             {firm && !firm.verified && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-ink">{firm.name} isn&apos;t CAC-verified yet. Only verified organisations can post on {JOBS_BRAND}: verify it under Account → Organisation.</p>}
             {msg && <p className="mt-4 text-sm text-ink" role="status">{msg}</p>}
             {firm && <p className="mt-4 text-sm"><Link href={`/profile/jobs/hr-inbox?org=${encodeURIComponent(firm.uid)}`} className="rounded-full border border-rule px-4 py-1.5 font-ui font-semibold text-ink hover:border-crimson">#Nana-HR inbox</Link> <span className="ml-2 text-xs text-slate">every applicant&apos;s replies in one place, unread first to see</span></p>}

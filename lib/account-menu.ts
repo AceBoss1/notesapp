@@ -14,7 +14,7 @@
 // Icons are keys into components/shell/menuIcons.tsx: one line-icon set, no emoji. Our products show their own logo instead
 // (lib/brand-icons.ts, by href; owner, 25 Dec 2026).
 
-import { ADMIN_SECTIONS, canOpen, type Access } from "./admin-access";
+import { ADMIN_SECTIONS, canOpen, canReviewHiring, type Access } from "./admin-access";
 
 export type IconKey =
   | "journal" | "messages" | "calendar" | "store" | "wallet" | "saved" | "bookings" | "orders" | "live" | "tickets" | "giving" | "shipments"
@@ -102,7 +102,8 @@ export function accountMenu(c: MenuCtx): AccountMenu {
           { href: "/profile/contacts", label: "People I've met", icon: "people" }, // lib/card-contacts.ts: exchanged on a digital card
           { href: "/profile/tasks", label: "My tasks", icon: "tasks" },
           { href: "/profile/applications", label: "My job search", icon: "jobsearch" },
-          ...(c.isOrg ? [{ href: "/profile/jobs", label: "Jobs you post", icon: "jobs" as const }] : []),
+          // an organisation's own jobs, and #NotesApp's roles for whoever reviews our hiring
+          ...(c.isOrg || canReviewHiring(c.staff) ? [{ href: "/profile/jobs", label: "Jobs you post", icon: "jobs" as const }] : []),
         ],
       },
       {

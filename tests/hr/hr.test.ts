@@ -1,6 +1,6 @@
 // Careers and Nana-HR's drafts, the pure rules (lib/careers.ts, lib/hr-drafts.ts). Run: npm run test:hr → "ALL OK" (twice).
 import assert from "node:assert/strict";
-import { CareersError, SEED_ROLES, cleanApplication, cleanRole, nextStatusAllowed } from "../../lib/careers";
+import { CareersError, SEED_ROLES, cleanApplication, cleanRole, nextStatusAllowed, pageNames, rolePath, showOnOf, showsOn } from "../../lib/careers";
 import { ROLE_PRESETS, ambassadorAgreement, announcement, cleanTerms, contractorAgreement, draftsFor, offerLetter, optionGrant, presetTerms } from "../../lib/hr-drafts";
 import { COMPANY_INFO } from "../../lib/site";
 import { canSeeDoc, cleanDoc } from "../../lib/staff-ops";
@@ -9,6 +9,19 @@ import { canSeeDoc, cleanDoc } from "../../lib/staff-ops";
 assert.deepEqual(SEED_ROLES.map((r) => r.seedKey), ["cmo", "ua-lead", "partnerships-lead", "care-lead", "safety-lead", "community-strategist", "chief-of-staff", "executive-assistant", "campus-ambassador"]);
 assert.deepEqual(SEED_ROLES.map((r) => r.dept), ["marketing", "marketing", "growth", "support", "moderation", "support", "executive", "executive", "marketing"]); // CMO and UA lead in Marketing; the partnerships lead in Sales & partnerships
 for (const r of SEED_ROLES) assert.ok(r.requirements.length >= 4 && r.responsibilities.length >= 4, r.title);
+
+// Where a role shows (owner, 26 Dec 2026): Careers, NotesJob or both; a role from before the choice shows on both, and an edit that
+// doesn't say leaves it alone.
+{
+  const r = { title: "Editor", dept: "content", requirements: ["Writes well"] };
+  assert.equal(showOnOf({}), "both"); assert.equal(showOnOf({ showOn: "x" }), "both");
+  assert.ok(showsOn({}, "careers") && showsOn({}, "jobs"));
+  assert.ok(showsOn({ showOn: "jobs" }, "jobs") && !showsOn({ showOn: "jobs" }, "careers") && !showsOn({ showOn: "careers" }, "jobs"));
+  assert.deepEqual([rolePath({ id: "a" }), rolePath({ id: "a" }, "jobs"), rolePath({ id: "a", showOn: "jobs" }), rolePath({ id: "a", showOn: "careers" }, "jobs")], ["/careers/a", "/jobs/a", "/jobs/a", "/careers/a"]);
+  assert.deepEqual([pageNames({}), pageNames({ showOn: "careers" }), pageNames({ showOn: "jobs" })], ["Careers and NotesJob", "Careers", "NotesJob"]);
+  assert.equal("showOn" in cleanRole(r), false); assert.equal(cleanRole({ ...r, showOn: "jobs" }).showOn, "jobs");
+  assert.throws(() => cleanRole({ ...r, showOn: "everywhere" }), CareersError);
+}
 
 // The Campus Ambassador (9 Nov 2026): affiliate rewards and employee stock options, a contract role: no employment offer letter but
 // the Campus Ambassador Agreement (15 Nov 2026), an option grant, and a role form that keeps the arrangement.

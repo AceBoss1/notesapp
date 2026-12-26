@@ -15,7 +15,7 @@ export const revalidate = 300; // 5 minutes (was a minute): what it lists change
 // The public careers page: the roles a super admin has opened in the team hub (Nana-HR & hiring). Applying needs a NotesApp account.
 export default async function CareersPage() {
   let roles: CareerRole[] = [];
-  try { roles = await openRoles(getAdminDb()); } catch { roles = []; }
+  try { roles = await openRoles(getAdminDb(), "careers"); } catch { roles = []; }
   return (
     <>
       <PageHero eyebrow="Company / Careers" title={<>Work at #NotesApp</>}>
