@@ -19,11 +19,36 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.322.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Notes Tasks has its own logo: a clipboard with a tick for the task done, and a gold Naira coin for the reward held before you start. It's on our brand page with its app tile, emoji and stickers, and in the menus: a line logo, and the full logo on the page you're on." },
+    ],
+  },
+  {
     version: "v0.321.0",
     bump: "minor",
     date: "2026-12-25",
     changes: [
       { kind: "added", text: "For our team: a Boxing Day 2026 announcement is ready in Admin → Announcements, the Christmas message rethemed as the gifts #NotesApp has boxed up for creators, with the #1MillionNairaNotesAppChallenge on 1 January 2027. It appears as a new draft beside the Christmas one: send yourself a test, then send it to everyone." },
+    ],
+  },
+  {
+    version: "v0.320.1",
+    bump: "patch",
+    date: "2026-12-25",
+    changes: [
+      { kind: "fixed", text: "The roadmap, the home page and About now give the real size of a group call: up to 30 people talking or 12 on video. They still showed the old 6 and 4, and the roadmap listed bigger group calls as still to come." },
+    ],
+  },
+  {
+    version: "v0.320.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "The footer now links to ClockIt-Na, Notes Tasks, Set up a meeting and NotesPhone." },
+      { kind: "changed", text: "The footer's links sit in seven groups by what you came to do: Create & earn; Live, events & bookings; Work & business; Chat & community; Nana & you; Devices & play; and Company. Every link that was there is still there, and names match the brand page (Media Live Studio PRO, Discover events, Events, meetings & sessions, Notes Life)." },
     ],
   },
   {
@@ -34,6 +59,16 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "Our emails' #NotesApp logo now sits on a white tile, so it reads in dark mode too, and it wears its Christmas look from 20 December to 5 January." },
       { kind: "added", text: "For our team: announcements can show a picture from our own site on a line of its own, and the Christmas announcement shows the #1MillionNairaNotesAppChallenge graphic under its January heading and gives Notes Tasks a line of its own." },
       { kind: "fixed", text: "For our team: Send to everyone in Admin → Announcements no longer stops with \"Something went wrong\": each batch stops in time and carries on in the next, a batch that fails is tried again, and the page shows where the send has got to." },
+    ],
+  },
+  {
+    version: "v0.318.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Your notifications now have three tabs: People, Orders & money, and Updates. On a phone the bell opens a full page; on a computer it opens a panel, with See all notifications for the page and older ones." },
+      { kind: "added", text: "Needs you: the few things you shouldn't miss, like a delivery to confirm, a payout on hold, a job offer or a suspended account, sit above every tab until you open them. Mark all read leaves them there." },
+      { kind: "changed", text: "Likes on the same journal are one row with everyone's names, and ClockIt-Na, NotesCube and NotesChat take one row each. Gifts, reviews, recommendations and requests to join now show who they're from, with their picture. A gift sent anonymously stays anonymous." },
     ],
   },
   {

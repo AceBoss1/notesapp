@@ -11,7 +11,7 @@ const COMPOSE = new Set(["/messages/new", "/messages/new-group"]);
 export const isThreadRoute = (path: string) => path.startsWith("/messages/") && !COMPOSE.has(path);
 
 // Feed pages: the app frame on every address.
-const FEED = ["/journals", "/explore", "/saved"];
+const FEED = ["/journals", "/explore", "/saved", "/notifications"];
 // Pages that keep their own full layout even on the app address.
 const OWN_LAYOUT = ["/messages", "/write", "/admin", "/teams", "/console", "/life", "/login", "/signup", "/forgot-password"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);

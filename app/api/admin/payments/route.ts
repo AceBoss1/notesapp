@@ -5,6 +5,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifyAdminRequest } from "@/lib/firebase-admin";
 import { slotLockId } from "@/lib/paystack";
 import { refundPayment } from "@/lib/refunds";
+import { clearPins } from "@/lib/notice-pins-server";
 import { releaseLedgerEntry } from "@/lib/payouts";
 import type { LedgerEntry } from "@/lib/payments";
 import { BoostCancelError, cancelBoost } from "@/lib/boost-cancel";
@@ -140,6 +141,8 @@ export async function POST(req: NextRequest) {
         batch.delete(db.doc(`slotLocks/${slotLockId(b.username, b.date, b.slot)}`));
       }
       await batch.commit();
+      // What the refund settles leaves "Needs you" (the buyer's "Has it arrived?", the seller's "A buyer reported a problem").
+      await Promise.all([clearPins(db, paySnap.data()?.uid, `order_${paymentRef}`), clearPins(db, paySnap.data()?.publisherUid, `problem_${paymentRef}`)]);
       // The refund in the seller's Business books (a refund entry next to the order's sale; safe to repeat).
       if (paySnap.data()?.kind === "store") await bookOnlineOrder(db, paymentRef).catch((e) => console.error("books refund failed", paymentRef, e));
       // An unshipped store order that is refunded goes back on the shelf.
@@ -181,6 +184,7 @@ export async function POST(req: NextRequest) {
     if (action === "release") {
       const r = await releaseLedgerEntry(reference, { allowDisputed: true });
       if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      if (ledger.status === "disputed") await clearPins(db, ledger.publisherUid, `problem_${reference}`);
       if (isGiftPayout) {
         await ledgerRef.update({ approvedBy: adminUid, approvedAt: new Date().toISOString() }).catch(() => {});
         if (ledger.needsApproval) await notifyBell({ uid: ledger.publisherUid, type: "gift", linkHref: `/u/${ledger.publisherUsername}?tab=gifts`, message: `Your gift withdrawal of ${formatNaira(ledger.netKobo)} was approved and is on its way to your bank account.` }).catch(() => {});

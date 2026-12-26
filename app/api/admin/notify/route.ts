@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, verifyAdminRequest } from "@/lib/firebase-admin";
 import { moderationMessage } from "@/lib/moderation-messages";
+import { pinFields, SUSPENSION_PIN } from "@/lib/notice-groups";
+import { clearPins } from "@/lib/notice-pins-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,8 @@ export async function POST(req: NextRequest) {
     note = { type: "role_changed", message: moderationMessage.tierDecision(ok), linkHref: ok ? "/profile/publishing" : profile };
   }
   if (!note) return NextResponse.json({ error: "Nothing to tell them: that change isn't saved." }, { status: 409 });
-  await db.collection("notifications").add({ recipientUid: uid, ...note, read: false, createdAt: new Date().toISOString() });
+  if (kind !== "role_changed" && kind !== "tier_decision") await clearPins(db, uid, SUSPENSION_PIN.key); // a newer word on the suspension
+  const pin = note.type === "suspended" ? SUSPENSION_PIN : note.type === "appeal_rejected" ? { ...SUSPENSION_PIN, title: "Your appeal wasn't upheld" } : null;
+  await db.collection("notifications").add({ recipientUid: uid, ...note, ...(pin ? pinFields(pin) : {}), read: false, createdAt: new Date().toISOString() });
   return NextResponse.json({ ok: true });
 }

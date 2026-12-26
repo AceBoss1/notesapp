@@ -163,7 +163,7 @@ Apply this week to the seven that need no investor and no US company, then form 
 - [ ] Google for Startups Cloud Program, Start tier ($2,000), from an @naapp.tech address that owns the billing account
 - [ ] Paystack Small Business Programme Bundle, once we've had 10 transactions in 30 days
 - [ ] PostHog for Startups ($50,000)
-- [ ] ElevenLabs Startup Grants, for the adult product
+- [x] ElevenLabs Startup Grants, for the adult product (applied; recorded 11 October 2026, waiting for approval: `docs/FUNDING.md` §33)
 - [ ] Notion for Startups (3 months)
 - [ ] The Pitch by Deel 2027, pre-apply; and the Global Startup Awards (Edition 12, Africa) once the deck and one-pager are ready
 - [ ] Optional: Sentry, Microsoft for Startups self-serve, NVIDIA Inception

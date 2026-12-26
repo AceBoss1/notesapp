@@ -218,7 +218,7 @@ export async function afterSettle(db: Firestore, kind: HotelPayInfo["target"], i
   await bumpPulse(db, found.hotel.id, now);
   const h = found.hotel;
   if (d.late?.state === "open") {
-    await notifyBell({ uid: h.ownerUid, type: "hotel", linkHref: `/profile/hotel?h=${h.id}&tab=bookings`, message: `Money landed late for ${kind === "booking" ? `a booking (${d.roomName})` : `order ${d.number}`}: ${naira(Number(d.late.amountKobo))}. Rebook it or refund it.` }).catch(() => {});
+    await notifyBell({ uid: h.ownerUid, type: "hotel", linkHref: `/profile/hotel?h=${h.id}&tab=bookings`, message: `Money landed late for ${kind === "booking" ? `a booking (${d.roomName})` : `order ${d.number}`}: ${naira(Number(d.late.amountKobo))}. Rebook it or refund it.`, pin: { key: `late_${id}`, title: "Money landed late", text: `${naira(Number(d.late.amountKobo))} for ${kind === "booking" ? d.roomName : `order ${d.number}`}. Rebook it or refund it.`, act: "Sort it out" } }).catch(() => {});
     return;
   }
   if (kind === "booking" && d.status === "confirmed") {

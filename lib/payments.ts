@@ -1214,11 +1214,12 @@ async function notifyGift(p: PaymentRecord) {
   // On a ClockIt: the bell opens that video and shows in ClockIt-Na's notifications too, with who sent it unless they gave anonymously.
   const post = p.gift.context === "media" && p.gift.mediaId ? ((await db.doc(`mediaPosts/${p.gift.mediaId}`).get().catch(() => null))?.data() as MediaPostDoc | undefined) : undefined;
   const clockit = post?.kind === "video" && post.ownerUid === p.publisherUid ? p.gift.mediaId! : null;
-  const giver = clockit && p.uid && !p.gift.anonymous ? await noticePerson(db, p.uid).catch(() => null) : null;
+  const giver = p.uid && !p.gift.anonymous ? await noticePerson(db, p.uid).catch(() => null) : null;
   const about = p.gift.noteSlug ? " on one of your posts" : clockit ? " on your ClockIt" : cube;
   const qty = p.gift.quantity ?? 1;
   const what = p.gift.animId ? `${qty > 1 ? `${qty} × ${p.gift.animName || "gift"}` : `a ${p.gift.animName || "gift"}`} (${formatNaira(p.amountKobo)})` : `a gift of ${formatNaira(p.amountKobo)}`;
   await db.collection("notifications").add({
+    ...(giver ? { actorUsername: giver.username, actorDisplayName: who, actorAvatar: giver.avatar } : {}), // their picture beside it
     recipientUid: p.publisherUid,
     type: "gift",
     message: `${who} sent you ${what}${about}${p.gift.message ? ` — "${p.gift.message}"` : ""}`,
