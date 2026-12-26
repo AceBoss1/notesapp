@@ -16,9 +16,31 @@ export const ARRANGEMENT_LABEL: Record<Arrangement, string> = {
 export const isArrangement = (v: unknown): v is Arrangement => typeof v === "string" && v in ARRANGEMENT_LABEL;
 // Contract roles: no employment offer letter (a contractor or ambassador agreement instead), still an option grant.
 export const isContractArrangement = (a: Arrangement) => a === "options_only" || a === "affiliate_options";
+// Where a role shows (owner, 26 Dec 2026: "careers is our internal page... notejob is external and we can choose whole publishing a job to
+// post on both or only at one"): our own Careers page (/careers), NotesJob (Explore → Jobs, /jobs/{id}), or both. One role and one set of
+// applicants whichever page someone applies on (careerApplications/{roleId}_{uid}), so nobody applies twice. A role with no choice saved
+// (every role from before) shows on both, as they always did.
+export type ShowOn = "both" | "careers" | "jobs";
+export type RolePage = "careers" | "jobs";
+export const SHOW_ONS: ShowOn[] = ["both", "careers", "jobs"];
+export const SHOW_ON_LABEL: Record<ShowOn, string> = { both: "Careers and NotesJob", careers: "Careers only", jobs: "NotesJob only" };
+export const SHOW_ON_BLURB: Record<ShowOn, string> = {
+  both: "One role, one list of applicants, wherever people apply.", careers: "Our own careers page.", jobs: "The job board, with other organisations' jobs.",
+};
+export const isShowOn = (v: unknown): v is ShowOn => typeof v === "string" && (SHOW_ONS as string[]).includes(v);
+export const showOnOf = (r: { showOn?: unknown }): ShowOn => (isShowOn(r.showOn) ? r.showOn : "both");
+export const showsOn = (r: { showOn?: unknown }, page: RolePage) => showOnOf(r) === "both" || showOnOf(r) === page;
+// A role's page: on the page asked for when it shows there, otherwise on the one it does.
+export const rolePath = (r: { id: string; showOn?: unknown }, page: RolePage = "careers") => `/${showsOn(r, page) ? page : page === "careers" ? "jobs" : "careers"}/${r.id}`;
+export const PAGE_NAME: Record<RolePage, string> = { careers: "Careers", jobs: "NotesJob" };
+export const pagesOf = (r: { showOn?: unknown }): RolePage[] => (Object.keys(PAGE_NAME) as RolePage[]).filter((p) => showsOn(r, p));
+export const pageNames = (r: { showOn?: unknown }) => pagesOf(r).map((p) => PAGE_NAME[p]).join(" and "); // "Careers and NotesJob"
+// #NotesApp in the list of organisations on Your jobs (/profile/jobs), for whoever reviews our hiring. Not an account: our roles are above.
+export const OWN_ROLES = "notesapp";
 export type CareerRole = {
   id: string; title: string; dept: Dept; reportsTo: string; summary: string; about: string;
   responsibilities: string[]; requirements: string[]; hours: string; location: string; arrangement: Arrangement;
+  showOn?: ShowOn; // missing = both
   status: RoleStatus; openedAt?: string; closedAt?: string; createdAt: string; updatedAt: string; createdByUid: string; seedKey?: string;
 };
 export type AppStatus = "new" | "reviewing" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
@@ -59,10 +81,11 @@ export function cleanRole(b: Record<string, unknown>): Omit<CareerRole, "id" | "
   const arrangement: Arrangement = isArrangement(b.arrangement) ? b.arrangement : "salary_options";
   const requirements = list(b.requirements, 200, 12);
   if (!requirements.length) throw new CareersError("List the requirements: Nana-HR summarises applications against them.");
+  if (b.showOn !== undefined && !isShowOn(b.showOn)) throw new CareersError("Choose where the role shows: Careers, NotesJob or both.");
   return {
     title, dept: b.dept, reportsTo: line(b.reportsTo, 100), summary: line(b.summary, 300), about: text(b.about, 3000),
     responsibilities: list(b.responsibilities, 240, 12), requirements, hours: line(b.hours, 100) || "20 hours a week, Monday to Friday",
-    location: line(b.location, 100) || "Remote, anywhere in Nigeria", arrangement,
+    location: line(b.location, 100) || "Remote, anywhere in Nigeria", arrangement, ...(isShowOn(b.showOn) ? { showOn: b.showOn } : {}),
   };
 }
 

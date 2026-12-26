@@ -72,6 +72,10 @@ const db = getFirestore();
   assert.ok(forNana.matches.every((o) => /customer/i.test(o.title)), forNana.matches.map((o) => o.title).join(", "));
   assert.ok(jobsBlock(forNana).includes("[Customer care lead](/careers/r_care) at #NotesApp (our own team)"));
   assert.ok(jobPaths(forNana).every((p) => p.startsWith("/jobs/") || p.startsWith("/careers/")));
+  // One of ours that shows only on NotesJob opens there, and isn't counted as on /careers (owner, 26 Dec 2026)
+  await db.doc("careerRoles/r_care").update({ showOn: "jobs" });
+  const moved = await S.jobsForNana(db, "I want more remote work for customers services representative so I can apply");
+  assert.ok(moved.matches.some((o) => o.href === "/jobs/r_care") && moved.careers === forNana.careers - 1);
   assert.ok(jobsBlock(await S.jobsForNana(db, "pilot jobs")).startsWith("NOTES JOBS: no open job fits"));
 
   // suggested candidates: Business only; Bola and Chi (needs a job, fit), never the teen; no email, phone or city

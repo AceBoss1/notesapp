@@ -10,7 +10,7 @@ import {
   cleanScore, scoreSummary, type JobScore, type ScoreSummary,
   isJobAppStatus, jobsForQuestion, matchScore, openingOfJob, type Opening, type WorkMode, matchingTier, type Job, type JobApplication, type Seeker,
 } from "./jobs";
-import type { CareerRole } from "./careers";
+import { rolePath, showsOn, type CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 import type { JobOffer } from "./job-offers";
 
@@ -412,7 +412,7 @@ export async function removeJobAfterReport(db: Firestore, jobId: string, now = n
 }
 
 // ---- Nana ----
-// The openings that fit what someone asked Nana: Notes Jobs jobs and #NotesApp's own roles on /careers (lib/nana-prompt.ts jobsBlock).
+// The openings that fit what someone asked Nana: Notes Jobs jobs and #NotesApp's own roles, on whichever page they show (lib/nana-prompt.ts jobsBlock).
 export async function jobsForNana(db: Firestore, question: string, now = new Date()): Promise<{ matches: Opening[]; open: number; careers: number }> {
   const { openRoles } = await import("./careers-server"); // loaded here: careers-server reaches back to nana-server
   const [{ jobs }, roles] = await Promise.all([listJobs(db, null, now), openRoles(db).catch(() => [] as CareerRole[])]);
@@ -421,6 +421,6 @@ export async function jobsForNana(db: Firestore, question: string, now = new Dat
     mode: (/remote/i.test(r.location) ? "remote" : /hybrid/i.test(r.location) ? "hybrid" : "onsite") as WorkMode, createdAt: r.openedAt || r.createdAt,
   }));
   const fromJobs = jobsForQuestion(question, jobs).map(openingOfJob);
-  const fromUs = jobsForQuestion(question, ours, 3).map((x): Opening => ({ title: x.r.title, org: "#NotesApp (our own team)", place: x.r.location, kind: x.r.hours, pay: "", summary: x.r.summary, href: `/careers/${x.r.id}` }));
-  return { matches: [...fromJobs, ...fromUs].slice(0, 6), open: jobs.length, careers: roles.length };
+  const fromUs = jobsForQuestion(question, ours, 3).map((x): Opening => ({ title: x.r.title, org: "#NotesApp (our own team)", place: x.r.location, kind: x.r.hours, pay: "", summary: x.r.summary, href: rolePath(x.r) }));
+  return { matches: [...fromJobs, ...fromUs].slice(0, 6), open: jobs.length, careers: roles.filter((r) => showsOn(r, "careers")).length };
 }

@@ -5,11 +5,12 @@ import Link from "@/components/IntentLink";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { accessFromClaims, canReviewHiring } from "@/lib/admin-access";
+import type { RolePage } from "@/lib/careers";
 import { useTurnstile } from "@/components/Turnstile";
 
 // Applying for a role with your NotesApp account (lib/careers-server.ts apply): a short note, links, optional phone and city, and consent.
-// Someone who reviews hiring sends a test application instead, said here before they send it.
-export default function ApplyForm({ roleId, roleTitle, consentText, futureText }: { roleId: string; roleTitle: string; consentText: string; futureText: string }) {
+// The same form on Careers and on NotesJob (page: where to come back to after signing in). Someone who reviews hiring sends a test application instead, said here before they send it.
+export default function ApplyForm({ roleId, roleTitle, consentText, futureText, page = "careers" }: { roleId: string; roleTitle: string; consentText: string; futureText: string; page?: RolePage }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [coverNote, setCoverNote] = useState("");
   const [links, setLinks] = useState("");
@@ -31,7 +32,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText }
 
   if (user === undefined) return <p className="mt-4 text-sm text-slate">Loading…</p>;
   if (!user) {
-    const next = encodeURIComponent(`/careers/${roleId}`);
+    const next = encodeURIComponent(`/${page}/${roleId}`);
     return (
       <div className="mt-4 text-sm text-ink">
         <p>You apply with your NotesApp account, so we can reply to you here and see your public profile if you choose to share it.</p>

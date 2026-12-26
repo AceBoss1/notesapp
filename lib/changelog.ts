@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.324.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "NotesJob: roles at #NotesApp open on NotesJob itself, so you can read one and apply without leaving the job board. A role that is also on our Careers page takes one application from you, whichever page you use." },
+      { kind: "changed", text: "Applying to #NotesApp: the bell about your application now opens Your job search, where your application and its messages are." },
+      { kind: "added", text: "For our team: whoever reviews hiring (super admins, the Chief of Staff and People & HR) runs our own roles from Your jobs on NotesJob too: choose #NotesApp for the same roles, applications, summaries, onboarding drafts and #Nana-HR inbox as in the Team hub. Each role says where it shows: Careers and NotesJob, Careers only or NotesJob only. Roles from before stay on both. A super admin opens a role, and moves an open one between the pages." },
+    ],
+  },
+  {
     version: "v0.323.0",
     bump: "minor",
     date: "2026-12-25",

@@ -4,16 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import JobCard from "./JobCard";
 import JobsSubTabs from "./JobsSubTabs";
-import { jobsApi, useAuthUser } from "./useAuthUser";
+import { jobsApi, useAuthUser, useReviewsHiring } from "./useAuthUser";
+import { OWN_ROLES } from "@/lib/careers";
 import { JOBS_BRAND, type Job } from "@/lib/jobs";
 
-type CareerCard = { id: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string };
+type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string };
 type Data = { jobs: Job[]; forYou: (Job & { reasons: string[] })[]; careers?: CareerCard[] };
 
-// Explore → Jobs (Notes Jobs): our own open roles at #NotesApp first (featured, from /careers), "Jobs for you" for a signed-in member (Business and Enterprise jobs that fit their interests, industry,
+// Explore → Jobs (Notes Jobs): our own open roles at #NotesApp first (featured, those that show on NotesJob; whoever reviews our hiring gets Manage our roles), "Jobs for you" for a signed-in member (Business and Enterprise jobs that fit their interests, industry,
 // job title and city), then every open job, newest first. The search box above Explore filters both.
 export default function JobsTab({ query }: { query: string }) {
   const user = useAuthUser();
+  const reviewer = useReviewsHiring(user);
   const [data, setData] = useState<Data | null>(null);
   useEffect(() => {
     if (user === undefined) return;
@@ -39,12 +41,15 @@ export default function JobsTab({ query }: { query: string }) {
         <section className="mt-6 rounded-[22px] border border-crimson/30 bg-crimson/[0.04] p-4 sm:p-5" aria-label="Work at #NotesApp">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl text-ink">Work at #NotesApp</h2>
-            <Link href="/careers" className="font-ui text-sm font-semibold text-crimson">All our open roles →</Link>
+            <span className="flex flex-wrap gap-x-4 font-ui text-sm font-semibold text-crimson">
+              {reviewer && <Link href={`/profile/jobs?org=${OWN_ROLES}`} className="underline">Manage our roles</Link>}
+              <Link href="/careers">Our careers page →</Link>
+            </span>
           </div>
           <p className="mt-1 text-sm text-slate">We&apos;re hiring. Remote across Nigeria; apply with your NotesApp account.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {careers.map((r) => (
-              <Link key={r.id} href={`/careers/${r.id}`} className="card block p-5 hover:border-crimson">
+              <Link key={r.id} href={r.href} className="card block p-5 hover:border-crimson">
                 <p className="font-ui text-xs font-semibold uppercase tracking-wide text-crimson">#NotesApp{r.dept ? ` · ${r.dept}` : ""} <span className="ml-1 rounded-full bg-crimson px-2 py-0.5 text-[10px] text-paper">Featured</span></p>
                 <p className="mt-1 font-display text-xl text-ink">{r.title}</p>
                 <p className="mt-1 text-sm text-slate">{[r.location, r.hours, r.arrangement].filter(Boolean).join(" · ")}</p>

@@ -18,6 +18,15 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/clockit-na/notifications-followers.webp", caption: "New followers, each with Follow back, and suggested accounts under them.", width: 540, height: 1169 },
     { src: "/help/screenshots/clockit-na/notifications-computer.webp", caption: "The same on a computer.", width: 1280, height: 800 },
   ],
+  "notes-jobs": [
+    { src: "/help/screenshots/notes-jobs/jobs.webp", caption: "Explore, Jobs: our own roles at #NotesApp come first, then every open job.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/role.webp", caption: "Tap a role to read it. The form to apply is on the same page.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/apply.webp", caption: "Applying: a short note, links if you have them, and your agreement to how your application is kept.", width: 540, height: 1169 },
+  ],
+  "nana-hr": [
+    { src: "/help/screenshots/nana-hr/your-jobs.webp", caption: "Your jobs on NotesJob with #NotesApp chosen: the same roles and applications as in the Team hub.", width: 540, height: 1169 },
+    { src: "/help/screenshots/nana-hr/where-it-shows.webp", caption: "Where should it show? Careers and NotesJob, Careers only or NotesJob only.", width: 540, height: 1169 },
+  ],
   "noteschat-button": [
     { src: "/help/screenshots/noteschat/website-button.webp", caption: "The NotesChat button on a business's own website, in the bottom corner.", width: 1280, height: 760 },
     { src: "/help/screenshots/noteschat/website-chat-desktop.webp", caption: "A visitor taps it, reads your greeting, types a message and taps Continue in NotesChat.", width: 1280, height: 760 },

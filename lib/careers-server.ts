@@ -5,8 +5,8 @@ import { notifyBell } from "./email";
 import { gemModel, realDeps, runAi, type NanaDeps } from "./nana-server";
 import { canReviewHiring, isSuper, type Access } from "./admin-access";
 import {
-  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, nextStatusAllowed,
-  type Application, type CareerRole, type RoleStatus,
+  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, nextStatusAllowed, showOnOf, showsOn,
+  type Application, type CareerRole, type RolePage, type RoleStatus,
 } from "./careers";
 import { cleanTerms, draftsFor } from "./hr-drafts";
 
@@ -64,10 +64,11 @@ export async function seedRoles(db: Firestore, now = new Date()): Promise<number
 
 // ── Public ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export async function openRoles(db: Firestore): Promise<CareerRole[]> {
+// The open roles: all of them, or those that show on one page (Careers or NotesJob: lib/careers.ts showsOn).
+export async function openRoles(db: Firestore, page?: RolePage): Promise<CareerRole[]> {
   await seedRoles(db).catch(() => {});
   const s = await db.collection(ROLES).where("status", "==", "open").get();
-  return s.docs.map((d) => toRole(d.id, d.data())).sort((a, b) => (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
+  return s.docs.map((d) => toRole(d.id, d.data())).filter((r) => !page || showsOn(r, page)).sort((a, b) => (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
 }
 
 export async function openRole(db: Firestore, id: string): Promise<CareerRole | null> {
@@ -101,7 +102,7 @@ export async function apply(db: Firestore, me: { uid: string; email: string; rev
   });
   await notifyBell(test
     ? { uid: me.uid, type: "team", linkHref: "/admin/team/hr", message: `${TEST_PREFIX}your test application for ${role.title} is in. Review it in Team hub → Nana-HR & hiring, and clear it there when you're done.` }
-    : { uid: me.uid, type: "team", linkHref: "/careers", message: `Thanks for applying for ${role.title} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
+    : { uid: me.uid, type: "team", linkHref: "/profile/applications", message: `Thanks for applying for ${role.title} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
   return { id, test };
 }
 
@@ -149,11 +150,13 @@ export async function saveRole(db: Firestore, me: Staff, id: unknown, body: Reco
     const ref = db.doc(`${ROLES}/${id}`);
     const cur = await ref.get();
     if (!cur.exists) throw new CareersError("That role isn't there any more.", 404);
+    // Moving an open role between Careers and NotesJob puts it on, or takes it off, a public page: a super admin's, as opening one is.
+    if (cur.data()?.status === "open" && clean.showOn && clean.showOn !== showOnOf(cur.data()!)) need(isSuper(me.access), "Only a super admin can change where an open role shows.");
     await ref.update({ ...clean, updatedAt: now.toISOString() });
     return toRole(id, { ...cur.data(), ...clean });
   }
   const ref = db.collection(ROLES).doc();
-  const doc = { ...clean, status: "draft" as RoleStatus, createdAt: now.toISOString(), updatedAt: now.toISOString(), createdByUid: me.uid };
+  const doc = { ...clean, showOn: showOnOf(clean), status: "draft" as RoleStatus, createdAt: now.toISOString(), updatedAt: now.toISOString(), createdByUid: me.uid };
   await ref.set(doc);
   return toRole(ref.id, doc);
 }
@@ -175,7 +178,7 @@ export async function setRoleStatus(db: Firestore, me: Staff, id: unknown, to: u
 }
 
 // Deleting a vacancy (the owner, 5 Nov 2026). A super admin can delete any role; the Chief of Staff only a draft, since only a super
-// admin puts a role on /careers or takes it off. Its applications go with it, and anyone still in the running is told the role was
+// admin puts a role on a public page or takes it off. Its applications go with it, and anyone still in the running is told the role was
 // withdrawn; kept are a hired applicant's (the person's record) and those who asked to be considered for future roles (deleted 6 months
 // from now, as when a role closes). A deleted seeded role isn't seeded again (seedRoles' marker lists it).
 export async function deleteRole(db: Firestore, me: Staff, id: unknown, now = new Date()): Promise<{ removed: number; kept: number }> {
@@ -220,8 +223,8 @@ export async function setApplicationStatus(db: Firestore, me: Staff, id: unknown
   if (!cur) throw new CareersError("That application isn't there any more.", 404);
   await ref.update({ status, updatedAt: now.toISOString(), decidedBy: me.uid, ...(typeof notes === "string" ? { notes: notes.trim().slice(0, 2000) } : {}) });
   const tell = cur.status !== status ? TELL[status] : undefined;
-  // A test application's bell goes to the person testing (its applicant), marked Test, and opens their application.
-  if (tell) await notifyBell({ uid: String(cur.uid), type: "team", linkHref: cur.test === true ? "/profile/applications" : "/careers", message: `${cur.test === true ? TEST_PREFIX : ""}${tell(String(cur.roleTitle))}` }).catch(() => {});
+  // The bell opens their application (the role itself may not show on /careers). A test application's goes to the person testing, marked Test.
+  if (tell) await notifyBell({ uid: String(cur.uid), type: "team", linkHref: "/profile/applications", message: `${cur.test === true ? TEST_PREFIX : ""}${tell(String(cur.roleTitle))}` }).catch(() => {});
 }
 
 // Nana-HR's screening summary: each stated requirement met, not met or unclear, with the applicant's own words as evidence. No ranking,

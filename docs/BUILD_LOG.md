@@ -4303,3 +4303,20 @@ screens in `docs/mockups/three-tab-notifications-built/`.
   `/messages`. A new follower keeps a row of its own. NotesCube's own bell is unchanged. The bell and ClockIt-Na's share one listener.
 - Security notices (a sign-in method linked or removed) are still email only.
 - Tests: `npm run test:notices`, `npm run test:notices-server`, and the pins query in `tests/rules`.
+
+## Our own roles on NotesJob (v0.324.0, 27 Dec 2026)
+
+Adams, 26 Dec: "notesapp jobs on notesjob doesn't give access to NotesApp hr team or team... we need to be able to use it from Notesjob same
+way we could from careers page... we can choose whole publishing a job to post on both or only at one". Built to the sample he approved;
+screens in `docs/mockups/notesjob-roles-built/`.
+
+- **One record.** Our roles stay in `careerRoles` and their applications in `careerApplications/{roleId}_{uid}`. `showOn` ("both", "careers"
+  or "jobs"; missing means both) says where a role shows (`lib/careers.ts` showsOn, rolePath). Nothing was copied into `jobs`, so there is
+  one list of applicants and no data to move, and no rules or index change.
+- **Pages:** `/jobs/{roleId}` shows our role with the same form (`components/careers/RoleView.tsx`); a role on one page only redirects there
+  from the other. Explore, Jobs and `/api/jobs` list those on NotesJob; `/careers` and `/api/public/careers` those on Careers; Nana links to
+  the page a role is on. Saving, opening, closing or deleting a role refreshes its pages at once.
+- **Who:** unchanged, `canReviewHiring` (super admins, the Chief of Staff, People & HR), checked by `/api/admin/hr` and
+  `/api/admin/hr-inbox` on every request. Opening a role, and moving an open one, stay with super admins.
+- **One board:** `components/admin/HiringBoard.tsx`, on the Team hub's Nana-HR & hiring and on `/profile/jobs?org=notesapp`.
+- Tests: `npm run test:hr`, `npm run test:jobs`, `tests/account/account-menu.test.ts`.
