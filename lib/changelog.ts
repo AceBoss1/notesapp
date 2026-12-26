@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.322.0",
+    bump: "minor",
+    date: "2026-12-25",
+    changes: [
+      { kind: "added", text: "Notes Tasks has its own logo: a clipboard with a tick for the task done, and a gold Naira coin for the reward held before you start. It's on our brand page with its app tile, emoji and stickers, and in the menus: a line logo, and the full logo on the page you're on." },
+    ],
+  },
+  {
     version: "v0.321.0",
     bump: "minor",
     date: "2026-12-25",
