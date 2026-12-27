@@ -192,3 +192,24 @@ not on stage".
 - Screens: `components/studio/TalkbackPanel.tsx` (producers' Talkback tab), `components/studio/TalkbackOverlay.tsx` (everyone else in
   the team, including camera seats). The try-out (/studio?pro=1) has both.
 - Tests: `npm run test:talkback`; `tests/shows/talkback.emulator.ts` in `npm run test:rooms-server`.
+
+## Every camera's recording (Phase 2, v0.338.0)
+
+Owner, 27 Dec 2026: both ways ("creators with not enough space can opt to use our server"), limited per plan, download within 30 days with
+no extension for now, download only (trim-and-send to an editor later, as a paid service).
+
+- **Switch:** `communityRooms/{id}.camRec = { on, where: "server" | "phone", at, by }`, set by producers (`producesShow`) in the Camera
+  files tab (`components/studio/CameraFilesPanel.tsx`) through `POST /api/community/rooms { action: "camrec", op: "set" }`.
+- **Phone:** `components/studio/useCameraRecorder.ts` runs MediaRecorder on the camera's own stream (6 Mbps, no graphics) while it's on.
+  - `server`: pieces of 8 MiB or more; for each, `op: "part"` returns a 15-minute signed UploadPart address and the phone PUTs straight to
+    the private bucket (nothing passes through our functions). `op: "done"` lists the parts the bucket holds and completes the upload.
+  - `phone`: written to the browser's private storage (OPFS) where it can, else memory; "Save it to this phone" when it stops.
+- **Records:** `cameraRecordings/{recId}` (`lib/camera-recordings.ts` CamRecDoc), key `camrecs/{roomId}/{recId}.webm|mp4` in
+  R2_PRIVATE_BUCKET. Producers list them (`op: "list"`, no keys) and download with an hour-long signed address (`op: "url"`).
+- **Space:** plan limit `studioCameraFilesGB` (Admin → Limits; 5 / 10 / 25 / 50 / 100 GB a show), checked at start and on every piece.
+- **30 days:** `keepUntil = endedAt + 30 days`; the daily job (`app/api/cron/reminders`, job "camera-recordings") deletes due files and
+  closes recordings left open for 12 hours (a phone that died).
+- **After the show:** `/studio/recordings/{roomId}`.
+- **Setup:** the private bucket needs a CORS rule allowing `PUT` from our site's origins, or phones'
+  pieces are refused.
+- **Tests:** `npm run test:camera-recordings`; `tests/shows/camera-recordings.emulator.ts` in `test:rooms-server`.

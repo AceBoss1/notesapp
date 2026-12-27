@@ -29,7 +29,7 @@ export const SITE = {
   url: SITE_URL,
   email: CONTACT_EMAIL,
   linkedin: "https://www.linkedin.com/company/na-notesapp",
-  facebook: "https://web.facebook.com/na-notesapp",
+  facebook: "https://www.facebook.com/na.notesapp/", // @na.notesapp (owner, 27 Dec 2026)
   // Our community server, na-notesapp: help from the team and other members, the API and MCP, Notes Life, and every release
   // (lib/discord.ts posts new changelog entries to its #announcements channel).
   discord: "https://discord.gg/bbkg47stW",

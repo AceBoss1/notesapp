@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.338.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Every camera's own recording in Media Studio Pro: each camera keeps its full-quality picture and sound, without graphics, so an editor can cut the angles together later. The producer switches it on in the new Camera files tab." },
+      { kind: "added", text: "Keep the files on our server, so nothing fills the phones (5 GB a show on the free plan, up to 100 GB on Enterprise), or on each camera's phone, saved when it stops." },
+      { kind: "added", text: "The host and producers download each camera's file for 30 days after the show, from the Camera files tab or its page, and then the files are deleted for good." },
+      { kind: "added", text: "Help: Every camera's recording in Media Studio Pro." },
+      { kind: "changed", text: "Our Facebook page is now @na.notesapp (facebook.com/na.notesapp): the links in the footer, on About and on Contact go there." },
+    ],
+  },
+  {
     version: "v0.337.0",
     bump: "minor",
     date: "2026-12-27",

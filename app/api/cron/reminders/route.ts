@@ -53,6 +53,7 @@ import { monthlyBooksReports } from "@/lib/books-report-server";
 import { sweepHolds } from "@/lib/hotel-server";
 import { monthlyReferralReports } from "@/lib/referral-report-server";
 import { sweepRecordings, transcribeReplays } from "@/lib/live-recording-server";
+import { sweepCameraRecordings } from "@/lib/camera-recordings-server";
 import { publishCubeReplays } from "@/lib/cube/replays-server";
 import { cubeDeps } from "@/lib/cube/api";
 import { runDue as nanaJobsDue } from "@/lib/nana-jobs-server";
@@ -150,6 +151,7 @@ async function run() {
   // Live recordings: past their keep days (Admin → Limits → Live recording) and not published, deleted; a recording the recorder never
   // finished is finished from what arrived; queued replay transcripts, a few at a time (lib/live-recording-server.ts).
   await job("recordings", async () => { const r = await sweepRecordings(db); return r.deleted + r.finished; });
+  await job("camera-recordings", async () => { const r = await sweepCameraRecordings(db); return r.deleted + r.closed; });
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): lives that ended counted, prizes moved on or expired, influencers recounted.
   await job("challenge", () => sweepChallenge(db));
   // The Valentine creator challenge (lib/valentine-server.ts): creators counted again, the show's reminders, who watched deleted afterwards.

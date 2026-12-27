@@ -812,6 +812,23 @@ In a Media Studio Pro show, viewers see each camera as an angle, with no name un
 **Labels for your team.** In a camera's ⋯ menu, choose **Label this camera** ("Camera 2 · Couple"). Backstage, your team sees each camera's label, the person behind it and when it joined. Viewers never see labels.
 
 **Want names on every camera?** Switch on **A name on each camera** at the top of Names. The basic, free studio keeps names on, as before.`),
+    A("studio-camera-recordings", "Every camera's recording in Media Studio Pro: keep each angle and download it", "Publishing and earning", `
+In a Media Studio Pro live, every camera can keep its own recording: the full-quality picture and sound from that camera, without the studio's graphics. An editor can then cut the angles together after the show. Try the tab first on [the studio try-out](/studio?pro=1).
+
+**Switch it on (host or producer):**
+1. Open the **Camera files** tab once the live has started.
+2. Turn on **Record every camera**.
+3. Choose where the files are kept: **On our server** or **On each phone**.
+
+**On our server.** Each camera's phone sends its recording to us in pieces while it records, so nothing fills the phone. Each show has space on your plan: 5 GB on the free plan, 10 GB on Basic, 25 GB on Pro, 50 GB on Business and 100 GB on Enterprise. When it is used up, cameras can still record on their own phones.
+
+**On each phone.** Nothing is uploaded. When the camera stops, the person holding it taps **Save it to this phone**. Use this when the hall's internet is weak.
+
+**Download.** The host and producers see every camera's file in **Camera files**, during the show and on its own page afterwards. Tap **Download** next to a camera. Big files download best on Wi-Fi.
+
+**30 days, then gone.** Files on our server are kept for 30 days after the show, then deleted for good, and they can't be extended for now. Download what you want to keep. The programme (what viewers saw) stays on your live as usual.
+
+**Only your team.** Viewers never see camera files. A camera person sees a small **Recording** note on their screen while their camera records.`),
     A("studio-talkback", "Talkback in Media Studio Pro: talk to your cameras and send cues", "Publishing and earning", `
 In a Media Studio Pro live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
 

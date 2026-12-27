@@ -6,6 +6,8 @@ import ProgramDesk from "./ProgramDesk";
 import SoundPanel from "./SoundPanel";
 import PlatformComments from "./PlatformComments";
 import TalkbackPanel from "./TalkbackPanel";
+import CameraFilesPanel from "./CameraFilesPanel";
+import type { CamRecSetting, CamRecView } from "@/lib/camera-recordings";
 import TalkbackOverlay from "./TalkbackOverlay";
 import SourceMark from "@/components/lives/SourceMark";
 import { chatSourceOf } from "@/lib/live-destinations";
@@ -30,6 +32,18 @@ const PEOPLE: Record<string, { name: string; avatar: string; role: string }> = {
   p3: { name: "Camera 4 · Stage left", avatar: "", role: "Phone camera" }, p4: { name: "Camera 5 · Roaming", avatar: "", role: "Phone camera" },
 };
 // Pro mode: the team's own camera labels and when each camera joined (viewers see neither).
+// Sample camera files for the try-out's Camera files tab (a show that ended an hour ago).
+const CR_END = new Date(Date.now() - 3600_000).toISOString();
+const CR_KEEP = new Date(Date.now() - 3600_000 + 30 * 86400_000).toISOString();
+const crFile = (id: string, label: string, name: string, seconds: number, size: number, status: CamRecView["status"] = "ready"): CamRecView =>
+  ({ id, uid: id, label, name, type: "video/webm", startedAt: CR_END, endedAt: status === "ready" ? CR_END : undefined, seconds, size, status, keepUntil: status === "ready" ? CR_KEEP : undefined });
+const CR_FILES: CamRecView[] = [
+  crFile("c1", "Camera 1 · Host desk", "Tunde (MC)", 11520, 4.0e9),
+  crFile("c2", "Camera 2 · Altar wide", "Ada", 11400, 4.4e9),
+  crFile("c3", "Camera 6 · Guest chair", "Femi", 11520, 4.2e9),
+  crFile("c4", "Camera 3 · Guests", "Kwame", 7500, 2.6e9),
+  crFile("c5", "Camera 4 · DJ and band", "Bisi", 0, 1.9e9, "recording"),
+];
 const LABELS: Record<string, string> = { host: "Camera 1 · Host desk", g1: "Camera 6 · Guest chair" };
 const ADDED: Record<string, string> = { host: "16:58", g1: "17:02", g2: "17:04", g3: "17:05", p1: "17:01", p2: "17:01", p3: "17:03", p4: "17:06" };
 const SAMPLE = [
@@ -72,6 +86,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
   const [shot, setShot] = useState<string[] | null>(null);
   const [shotLayout, setShotLayout] = useState<StudioLayout | null>(null);
   const [qr, setQr] = useState(false);
+  const [crSet, setCrSet] = useState<CamRecSetting>({ on: true, where: "server", at: "", by: "host" }); // Pro mode: every camera's recording
   const [tbTalk, setTbTalk] = useState<string[] | "all" | null>(null); // Pro mode: talkback, held to whom
   const [tbCues, setTbCues] = useState<{ uid: string; text: string; at: string; ack?: string }[]>([]);
   const [tryYt, setTryYt] = useState<string | undefined>("demo"); // Pro mode: the YouTube live connected
@@ -251,6 +266,23 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
                   cue={(() => { const c = tbCues.find((x) => x.uid === "g1" && !x.ack); return c ? { text: c.text, by: "host", at: c.at } : null; })()} />
               </div>
             </div>
+          </div>
+        ) }] : []),
+        ...(pro ? [{ id: "camfiles", label: "Camera files", icon: "rec" as const, body: (
+          <div>
+            <CameraFilesPanel live allowanceGb={25} camRec={crSet} files={CR_FILES} used={CR_FILES.reduce((n, f) => n + f.size, 0)}
+              onSet={(on, where) => setCrSet({ on, where, at: new Date().toISOString(), by: "host" })}
+              onDownload={() => flash("In a real show this downloads the camera's file.")} />
+            {crSet.on && (
+              <div className="mx-3 mb-4">
+                <p className="mb-1.5 font-ui text-[11px] font-bold uppercase tracking-wide text-white/45">On {LABELS.g1}&apos;s phone</p>
+                <div className="relative h-40 overflow-hidden rounded-2xl bg-gradient-to-b from-[#5A3A1E] to-[#21140C]" data-camrec-preview>
+                  <div className="absolute left-3 top-3 max-w-[16rem] rounded-xl bg-black/70 px-3 py-2 font-ui text-[11px] text-white backdrop-blur" role="status">
+                    <p><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-[#E5122F]" />Recording {crSet.where === "server" ? "to our server" : "on this phone"} · 1.2 GB</p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) }] : []),
         ...(pro ? [{ id: "sound", label: "Sound", icon: "mic" as const, body: <SoundPanel mix={mix} people={stage.map((u) => ({ uid: u, name: PEOPLE[u].name }))} onAir={onAir} busy={false}

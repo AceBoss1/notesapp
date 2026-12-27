@@ -35,6 +35,9 @@ import ProgramDesk from "@/components/studio/ProgramDesk";
 import SoundPanel from "@/components/studio/SoundPanel";
 import { cueFor, inTeam, talkPullsFor, talkingTo, teamOf } from "@/lib/talkback";
 import TalkbackPanel from "@/components/studio/TalkbackPanel";
+import { CameraFiles } from "@/components/studio/CameraFilesPanel";
+import { useCameraRecorder } from "@/components/studio/useCameraRecorder";
+import { gb } from "@/lib/camera-recordings";
 import TalkbackOverlay from "@/components/studio/TalkbackOverlay";
 import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
@@ -925,10 +928,21 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       await talkRef.current.press(false);
     }
   };
+  // Every camera's own recording (lib/camera-recordings.ts): this phone records its camera while the producer has it switched on.
+  const camRecOn = !!room?.pro && room.status === "live" && !!room.camRec?.on && seated.includes(me);
+  const camRec = useCameraRecorder({ roomId: id, active: camRecOn, where: room?.camRec?.where ?? "server", cam: myCam, mic: micRef.current, label: room?.camLabels?.[me]?.label ?? "" });
+  const camRecLayer = (camRec.on || camRec.error || camRec.saved) ? (
+    <div className="fixed left-3 top-20 z-40 max-w-[16rem] rounded-xl bg-black/70 px-3 py-2 font-ui text-[11px] text-white backdrop-blur" role="status" data-camrec>
+      {camRec.on && <p><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-[#E5122F]" />Recording {camRec.where === "server" ? "to our server" : "on this phone"} · {gb(camRec.bytes)}</p>}
+      {camRec.error && <p className="mt-0.5 text-[#FF8A8A]">{camRec.error}</p>}
+      {camRec.saved && <p className="mt-0.5">Your recording is ready. <a href={camRec.saved.url} download={camRec.saved.name} className="font-bold underline">Save it to this phone</a> · <button type="button" onClick={camRec.dismiss} className="underline">Close</button></p>}
+    </div>
+  ) : null;
   const talkingIn = teamTalk && room ? talkingTo(room, me) : [];
   const myCue = teamTalk && room ? cueFor(room, me) : null;
   const talkLayer = teamTalk && room ? (
     <>
+      {camRecLayer}
       {Object.entries(talkStreams).filter(([u]) => talkingIn.some((t) => t.from === u)).map(([u, s]) => <RemoteAudio key={`talk-${u}`} stream={s} />)}
       {!producesShow(room, me) && <TalkbackOverlay voice={room.mode === "relay"} cueFrom={myCue ? talkName(myCue.by) : ""} cue={myCue}
         talking={talkingIn[0] ? { name: talkName(talkingIn[0].from), toAll: talkingIn[0].to.length > 1 } : null}
@@ -1115,6 +1129,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             { id: "brand", label: "Brand", icon: "brand", body: canEdit ? <BrandPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : noDesk },
             ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={desk.busy === "score" || desk.busy === "rundown"}
               onScore={(patch) => void desk.run("score", { op: "score", patch })} onRundown={(patch) => void desk.run("rundown", { op: "rundown", patch })} /> }] : []),
+            ...(room.pro && producesShow(room, me) ? [{ id: "camfiles", label: "Camera files", icon: "rec" as const, body: <CameraFiles roomId={id} canSet /> }] : []),
             ...(room.pro && producesShow(room, me) ? [{ id: "talkback", label: "Talkback", icon: "headset" as const, badge: talkingIn.length, body: <TalkbackPanel voice={room.mode === "relay"}
               people={teamOf(room).filter((u) => u !== me).map((u) => ({ uid: u, name: talkName(u), note: onAir.includes(u) ? "On air" : room.speakers.includes(u) ? "Backstage" : "Team" }))}
               talkingToMe={talkingIn.map((t) => ({ from: t.from, name: talkName(t.from), at: t.at }))}

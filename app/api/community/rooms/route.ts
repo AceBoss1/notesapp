@@ -1,3 +1,4 @@
+import { camRecStep } from "@/lib/camera-recordings-server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
@@ -116,6 +117,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await camCode(db, me.uid, body.id));
       }
       // Media Studio Pro sound (lib/rooms-server.ts mixStep): the producer's mixer, and each camera's own delay report.
+      // Media Studio Pro: every camera's own recording (lib/camera-recordings-server.ts).
+      case "camrec": {
+        const limited = await rateLimit(req, "room-camrec", me.uid, 900, 600);
+        if (limited) return limited;
+        return NextResponse.json(await camRecStep(db, me.uid, body.id, body));
+      }
       case "talk": {
         const limited = await rateLimit(req, "room-talk", me.uid, 400, 600);
         if (limited) return limited;

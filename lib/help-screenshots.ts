@@ -5,6 +5,10 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "studio-camera-recordings": [
+    { src: "/help/screenshots/studio-camera-recordings/computer.webp", caption: "The Camera files tab on a computer: record every camera, where the files are kept, how long, and a download for each camera.", width: 1280, height: 836 },
+    { src: "/help/screenshots/studio-camera-recordings/phone.webp", caption: "On a phone: switch it on, choose our server or each phone, and see how many days are left.", width: 540, height: 919 },
+  ],
   "studio-talkback": [
     { src: "/help/screenshots/studio-talkback/computer.webp", caption: "The Talkback tab on a computer: talking to Camera 6, quick cues, and a camera answering.", width: 1280, height: 708 },
     { src: "/help/screenshots/studio-talkback/phone-producer.webp", caption: "On the producer's phone: choose who hears you and hold Talk.", width: 540, height: 919 },

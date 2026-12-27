@@ -109,6 +109,8 @@ export type RoomDoc = {
   // Talkback (lib/talkback.ts): who is talking to whom right now, and each camera's latest cue. The team only; viewers never get either.
   talk?: import("./talkback").TalkState;
   cues?: import("./talkback").CueState;
+  // Every camera's own recording (lib/camera-recordings.ts): switched on by a producer, kept on our server or on each phone.
+  camRec?: import("./camera-recordings").CamRecSetting;
   // pinned: the message or announcement at the top of the chat. consentAsk: a moderator reminded a speaker to agree to the recording.
   pinned?: RoomPin | null; consentAsk?: Record<string, string>;
   // A member's own paid live (v0.141.0, lib/live-tickets.ts): hosted by the member, not a community (cid and communityName are ""). Only

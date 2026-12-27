@@ -33,7 +33,10 @@ async function readSettings(): Promise<SiteSettings> {
   const snap = await getDoc(DOC_REF());
   if (!snap.exists()) return DEFAULT_SETTINGS;
   const data = snap.data() as Partial<SiteSettings>;
-  return { ...DEFAULT_SETTINGS, ...data, social: { ...DEFAULT_SETTINGS.social, ...(data.social || {}) } };
+  const social = { ...DEFAULT_SETTINGS.social, ...(data.social || {}) };
+  // Our old Facebook address (facebook.com/na-notesapp), if Admin saved it before we moved to @na.notesapp, gives way to the new one.
+  if (/facebook\.com\/na-notesapp\/?$/i.test(social.facebook || "")) social.facebook = SITE.facebook;
+  return { ...DEFAULT_SETTINGS, ...data, social };
 }
 
 // Admin form: always fresh.

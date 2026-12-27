@@ -12,7 +12,7 @@ export const LIMIT_TIER_LABEL: Record<AccountTier, string> = { standard: "Free S
 export type LimitKey = "messageAttachmentMB" | "messageAttachmentsPerMessage" | "messageVoiceNoteSeconds" | "momentVideosPerWeek" | "momentsPerDay"
   | "mediaVideosPerWeek" | "mediaVideoMaxSeconds" | "mediaPicturePostsPerDay" | "mediaStorageGB"
   | CourseFlag | "coursesPerMember" | "coursesPerOrganisation" | "courseStorageGB" | "courseVideoHours" | "nanaOperator" | "nanaJobsPerDay" | "agentConnect"
-  | "liveRecording" | "replayPublish" | "cubeMaxHours" | "cubeUploadsWaiting" | "cubeVideoFileGB";
+  | "liveRecording" | "replayPublish" | "cubeMaxHours" | "cubeUploadsWaiting" | "cubeVideoFileGB" | "studioCameraFilesGB";
 // kind "switch": a plan flag, 1 = on and 0 = off (a tick box in Admin → Limits). noLimitAt0: 0 means "no limit" rather than "none".
 export type LimitDef = { key: LimitKey; group: string; label: string; unit: string; min: number; max: number; defaults: Record<AccountTier, number>; kind?: "switch"; noLimitAt0?: boolean };
 
@@ -52,6 +52,8 @@ export const LIMITS: LimitDef[] = [
   { key: "agentConnect", group: "Nana and connected agents", label: "Connect outside AI assistants (Connect NotesApp)", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: { standard: 1, basic: 1, pro: 1, business: 1, enterprise: 1 } },
   // Live recording and replays (lib/live-recording.ts), by the host's plan. On for everyone who can host by default (hosts are a
   // community's admins and moderators, on any plan); Admin's "record every relay room" switch records whatever these say.
+  // Media Studio Pro: every camera's own recording kept on our server, a show (lib/camera-recordings.ts). Kept 30 days, then deleted.
+  { key: "studioCameraFilesGB", group: "Audio rooms and live", label: "Every camera's files on our server, a show (Media Studio Pro)", unit: "GB", min: 0, max: 500, defaults: { standard: 5, basic: 10, pro: 25, business: 50, enterprise: 100 } },
   { key: "liveRecording", group: "Audio rooms and live", label: "Host can switch recording on before going live", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
   { key: "replayPublish", group: "Audio rooms and live", label: "Host can publish a recording as a replay", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
   // NotesCube uploads (Adams, 17 Dec 2026: "The 4 hours limits seems okay but we can add a limit setting in admin dashboard so it can be
