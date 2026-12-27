@@ -1208,7 +1208,9 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   seat: ReturnType<typeof seatAction>; handUp: boolean; askSeat: () => void; cancelSeat: () => void;
 }) {
   const [fsMsgs, setMsgs] = useState<(RoomChat & { id: string })[]>([]);
-  useEffect(() => (live.on ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on]);
+  // Only once I'm in the room: the chat is for people in it, and a listener refused before that never tries again.
+  const inside = !!room && (relay || !!room.joined[me]);
+  useEffect(() => (live.on || !inside ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on, inside]);
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.255.0): a "person" report on the host, with the live as where

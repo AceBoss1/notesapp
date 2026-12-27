@@ -224,13 +224,13 @@ export function BattleStage({ id, room, me, videos, myCam, feed, className = "" 
         const inner = (
           <>
             {stream ? <Cam stream={stream} mirror={s.uid === me} /> : (
-              <span className="absolute inset-0 grid place-items-center bg-black">
+              <span className={`absolute grid place-items-center ${feed ? "bottom-0 left-0 right-6 top-24 lg:right-0" : "inset-0"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {face ? <img src={face} alt="" className="h-20 w-20 rounded-full object-cover" /> : <span className="h-20 w-20 rounded-full bg-white/15" />}
               </span>
             )}
             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1" style={{ background: i ? CYAN : RED }} />
-            <span className={`pointer-events-none absolute flex flex-col items-start gap-1 text-left font-ui text-[11px] font-bold text-white ${feed ? "left-3 right-16 top-[calc(env(safe-area-inset-top)_+_var(--lp-below,4rem)_+_8rem)] lg:right-3" : "left-1.5 right-1.5 top-1.5"}`} data-battle-name={i}>
+            <span className={`pointer-events-none absolute flex flex-col items-start gap-1 text-left font-ui text-[11px] font-bold text-white ${feed ? "left-3 right-16 top-[calc(env(safe-area-inset-top)_+_var(--lp-below,4rem)_+_8.75rem)] lg:right-3" : "left-1.5 right-1.5 top-1.5"}`} data-battle-name={i}>
               <span className="max-w-full truncate rounded bg-black/55 px-1.5 py-0.5">{tag(s)}</span>
               {feed && tapping && mine[i] > 0 && <span className="rounded bg-black/55 px-1.5 py-0.5 tabular-nums" data-my-taps={i}>You: {num(mine[i])} {mine[i] === 1 ? "tap" : "taps"}</span>}
             </span>
