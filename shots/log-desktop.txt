@@ -1,0 +1,15 @@
+http desktop 503 /api/lives/watch {"action":"join","id":"live_ada"}
+http desktop 503 /api/lives/watch {"action":"leave","id":"live_ada"}
+ok desktop-01-guest
+ok desktop-00-signin
+ok desktop-02-home
+ok desktop-03-live
+ok desktop-04-board
+ok desktop-05-board-music
+ok desktop-06-closed
+ok desktop-07-fans
+ok desktop-09-clockit
+ok desktop-10-golive
+ok desktop-12-host-signin
+ok desktop-13-host
+ok desktop-14-host-points

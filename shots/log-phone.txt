@@ -1,0 +1,15 @@
+http phone 503 /api/lives/watch {"action":"join","id":"live_ada"}
+http phone 503 /api/lives/watch {"action":"leave","id":"live_ada"}
+ok phone-01-guest
+ok phone-00-signin
+ok phone-02-home
+ok phone-03-live
+ok phone-04-board
+ok phone-05-board-music
+ok phone-06-closed
+ok phone-07-fans
+ok phone-09-clockit
+ok phone-10-golive
+ok phone-12-host-signin
+ok phone-13-host
+ok phone-14-host-points
