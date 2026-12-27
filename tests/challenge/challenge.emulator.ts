@@ -204,6 +204,26 @@ const db = getFirestore();
   const shared = (await db.doc(`deviceAccounts/${S.hashDevice(key, dev("2"))}`).get()).data()!;
   assert.equal("v2" in shared.uids, false); assert.equal(Object.keys(shared.uids).length, 4);
 
+  // Gifts toward the win, once switched on: ₦500 or more to the host in the live counts one viewer, a watcher counts once, the cap holds.
+  await C.saveChallengeSettings(db, "admin1", { giftsCount: true, giftViewersMax: 1 }, end);
+  await db.doc("users/host5").set({ username: "host5", createdAt: old });
+  await db.doc("challengeEntries/host5").set({ uid: "host5", username: "host5", enrolledAt: T0.toISOString(), status: "unlocked", views: 99, followers: 9, followersFlagged: 0, followersHeld: 0, followersPending: 0 });
+  const room5 = { ...room, hostUid: "host5", title: "Live five", profile: { ...room.profile, hostUsername: "host5" } };
+  await db.doc("communityRooms/live5").set(room5);
+  for (const v of ["v2", "v3"]) await db.doc(`communityRooms/live5/watchTime/${v}`).set({ ms: 10 * 60_000 });
+  const gift = (ref: string, from: string, kobo: number, to = "host5") => db.doc(`gifts/${ref}`).set({ reference: ref, liveId: "live5", fromUid: from, toUid: to, amountKobo: kobo, createdAt: T4.toISOString() });
+  await gift("g1", "v4", 500_00); // gift only, but after v1 (the bigger giver) the cap of 1 is reached
+  await gift("g2", "v2", 1_000_00); // already watching: still one
+  await gift("g3", "v1", 600_00); // gift only, the biggest: counts
+  await gift("g4", "x1", 400_00); // under ₦500
+  await C.maybeCheckLive(db, "live5", room5 as never, T4, deps);
+  const r5 = (await db.doc("communityRooms/live5").get()).data()!;
+  assert.equal(r5.challengeCount, 3, "two watchers and one gifter"); assert.equal(r5.challengeByGift, 1);
+  const rows5 = Object.fromEntries((await db.collection("challengeWins/live5/viewers").get()).docs.map((d) => [d.id, d.data()]));
+  assert.equal(rows5.v1.via, "gift"); assert.equal(rows5.v4.excluded, "gift_cap"); assert.equal(rows5.v2.via, undefined); assert.equal(rows5.x1, undefined, "under ₦500");
+  assert.equal(Object.values(rows5).filter((x) => x.via === "gift" && x.verdict !== "excluded").length, 1, "the cap holds");
+  await C.saveChallengeSettings(db, "admin1", { giftsCount: false }, end);
+
   // Closed again: lives aren't counted.
   await C.saveChallengeSettings(db, "admin1", { open: false }, end);
   assert.equal(await C.challengeLiveFor(db, { hostUid: "host2" }), false);
