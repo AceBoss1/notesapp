@@ -983,7 +983,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const programme = room && !studioOn(room) && showsGameStage(room) ? (
     <GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
   ) : room && !studioOn(room) && showsBattleStage(room) ? (
-    <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} className="absolute inset-0" />
+    <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
   ) : room && studioOn(room) ? (
     <div className="w-full">
       <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
@@ -1254,7 +1254,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       sounds={Object.entries(streams).map(([u, s]) => ({ key: u, stream: s, muted: !!room && isMicMuted(room, u) }))}
       lines={lines} pinned={room?.pinned?.text} badge={challengeRoomLine(room) ?? undefined} faces={faces} loadViewers={room ? loadViewers : undefined}
       follow={hostUsername && room?.hostUid !== me ? <FollowPlus username={hostUsername} onFollow={() => void act({ action: "event", kind: "follow" })} /> : null}
-      onClose={onClose} liked={liked} onLike={() => { like(); heart(); }} corners={corners}
+      onClose={onClose} liked={liked} onLike={() => { like(); heart(); }} corners={corners} battle={showsBattleStage(room)}
       onGift={giftsOn && room ? () => setGift({ uid: room.hostUid, name: host.name, username: hostUsername || undefined, kind: "host" }) : undefined}
       onShare={() => setSharing(true)} more={more}
       comment={{ kind: "input", send, maxLength: ROOM_CHAT_MAX, note: live.you?.muted ? "The host has muted you in this chat." : live.err || slow }}
