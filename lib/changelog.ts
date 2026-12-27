@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.326.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "For our team: gifts can count toward a #1MillionNairaNotesAppChallenge win. Someone who gifts the creator ₦500 or more during a live counts as one viewer of that live, at most 500 in one live, and each person counts once. It's off until a super admin switches it on in Admin → Growth → Challenge, and the challenge page then says so." },
+    ],
+  },
+  {
     version: "v0.325.0",
     bump: "minor",
     date: "2026-12-27",

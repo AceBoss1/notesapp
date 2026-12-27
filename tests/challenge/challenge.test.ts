@@ -1,7 +1,7 @@
 // The #1MillionNairaNotesAppChallenge: the pure rules (lib/challenge.ts). Run: npm run test:challenge → "CHALLENGE OK".
 import assert from "node:assert/strict";
 import {
-  DEFAULT_CHALLENGE as D, accountSignals, cashAfterVat, addMonths, cashSendable, challengeSettingsWith, checkPicks, cleanChallengeSettings, excluded, identicalWatch,
+  DEFAULT_CHALLENGE as D, accountSignals, cashAfterVat, addMonths, cashSendable, challengeSettingsWith, checkPicks, cleanChallengeSettings, excluded, giftCandidates, identicalWatch,
   lagosMonth, linkBursts, liveReview, newFollowerKind, prizeStage, rankPicks, repeatedComments, score, unlocked, verdictFor,
 } from "../../lib/challenge";
 import { freshUids, isFreshSignup, keepDevices, networkRange, validDeviceId } from "../../lib/account-signals";
@@ -120,5 +120,18 @@ assert.equal(validDeviceId("short"), false); assert.equal(validDeviceId("x".repe
   assert.equal(isFreshSignup(new Date(now.getTime() - 25 * 3_600_000).toISOString(), now), false);
   assert.equal(isFreshSignup(undefined, now), false);
 }
+
+// Gifts toward the win (Adams, 27 Dec 2026): off by default; ₦500 from one person to the host is one viewer; a watcher counts once.
+assert.equal(D.giftsCount, false); assert.equal(D.giftViewerKobo, 500_00); assert.equal(D.giftViewersMax, 500);
+assert.equal(challengeSettingsWith({ giftsCount: true }).giftsCount, true);
+assert.match(String(cleanChallengeSettings({ giftsCount: "yes" })), /on or off/);
+assert.match(String(cleanChallengeSettings({ giftViewerKobo: 50_00 })), /between/);
+assert.deepEqual(giftCandidates([
+  { fromUid: "a", toUid: "h", kobo: 300_00 }, { fromUid: "a", toUid: "h", kobo: 200_00 }, // ₦500 in two gifts: counts
+  { fromUid: "b", toUid: "h", kobo: 400_00 }, // under ₦500
+  { fromUid: "c", toUid: "guest", kobo: 5_000_00 }, // to the guest, not the host
+  { fromUid: "d", toUid: "h", kobo: 2_000_00 }, // already counted by watching
+  { fromUid: "e", toUid: "h", kobo: 1_000_00 }, { fromUid: "h", toUid: "h", kobo: 9_000_00 },
+], "h", new Set(["d"]), D), ["e", "a"]);
 
 console.log("CHALLENGE OK");
