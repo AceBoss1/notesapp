@@ -78,6 +78,8 @@ export default async function ChallengePage() {
     "NotesApp staff, contractors and the people who live with them can't win a prize or be picked as a follower winner.",
     "If you think a count, a decision or a prize is wrong, email us at the address on our Contact page within 14 days of it, with your username and what you think is wrong. We'll look at it again and reply within 14 days.",
     "We may pause or end the challenge. If we do, we'll say so on this page first, and any win already confirmed is still granted and paid under these rules.",
+    // Gifts toward the win (Adams, 27 Dec 2026): shown only once an admin switches it on in Admin → Growth → Challenge.
+    ...(s.giftsCount ? [`Gifts count too: someone who gifts you ${naira(s.giftViewerKobo)} or more during a live counts as one viewer of that live, at most ${n(s.giftViewersMax)} in one live. Each person counts once, whether they watch, gift or both, and gifts from your own or linked accounts, or from accounts under ${plural(s.accountAgeDays, "day")} old, don't count. Watching is always free.`] : []),
   ];
 
   return (

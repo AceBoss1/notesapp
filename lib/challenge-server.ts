@@ -35,7 +35,7 @@ import type { ListenTime } from "./live-rooms-server";
 import { DEVICE_KEEP_DAYS, NETWORK_BURST_OVER, SHARED_DEVICE_OVER, freshUids } from "./account-signals";
 import {
   DEFAULT_CHALLENGE, ENTRY_TEXT, PRIZE_STATUS_TEXT, PRIZE_TEXT, SIGNAL_TEXT, accountSignals, addMonths, cashAfterVat, cashSendable, challengeSettingsWith, checkPicks,
-  cleanChallengeSettings, daysMs, excluded, identicalWatch, lagosMonth, linkBursts, liveReview, naira, newFollowerKind, prizeStage, rankPicks,
+  cleanChallengeSettings, daysMs, excluded, giftCandidates, identicalWatch, lagosMonth, linkBursts, liveReview, naira, newFollowerKind, prizeStage, rankPicks,
   repeatedComments, score, unlocked, verdictFor,
   type Account, type ChallengeSettings, type EntryStatus, type LiveReview, type PickCandidate, type PrizeKind, type PrizeStatus, type Signal, type Verdict,
 } from "./challenge";
@@ -359,7 +359,12 @@ export async function keepAtEnd(db: Firestore, roomId: string, r: RoomDoc, now: 
   await ref.update({ challengeFinal: "due" });
 }
 
-type ViewerRow = { uid: string; verdict: Verdict | "excluded"; excluded?: string; points: number; signals: Signal[]; watchMs: number; follower: boolean; shares: number; likes: number; comments: number };
+// The gifts sent during one live (gifts/{reference}, written when a gift payment is confirmed; lib/payments.ts).
+async function liveGifts(db: Firestore, roomId: string): Promise<{ fromUid: string; toUid: string; kobo: number }[]> {
+  const snap = await db.collection("gifts").where("liveId", "==", roomId).select("fromUid", "toUid", "amountKobo").limit(20_000).get();
+  return snap.docs.map((d) => ({ fromUid: String(d.data().fromUid ?? ""), toUid: String(d.data().toUid ?? ""), kobo: Number(d.data().amountKobo) || 0 }));
+}
+type ViewerRow = { uid: string; via?: "gift"; verdict: Verdict | "excluded"; excluded?: string; points: number; signals: Signal[]; watchMs: number; follower: boolean; shares: number; likes: number; comments: number };
 async function countLive(db: Firestore, roomId: string, now: Date, final: boolean, deps: ChallengeDeps = liveChallengeDeps): Promise<{ counted: number; won: boolean }> {
   const s = await challengeSettings(db);
   const ref = db.doc(`communityRooms/${roomId}`);
@@ -367,8 +372,12 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
   if (!r) return { counted: 0, won: false };
   const watch = await watchOf(db, roomId, now);
   const longEnough = [...watch.entries()].filter(([uid, w]) => uid !== r.hostUid && w.ms >= s.watchMinutes * 60_000);
-  if (!final && longEnough.length < s.liveBar) { await ref.update({ challengeRaw: longEnough.length, challengeBar: s.liveBar }); return { counted: 0, won: false }; }
-  const ids = longEnough.map(([u]) => u);
+  // Gifts toward the win, only while the switch is on: people who gifted the host enough in this live and didn't count by watching.
+  const gifted = s.giftsCount ? giftCandidates(await liveGifts(db, roomId), r.hostUid, new Set(longEnough.map(([u]) => u)), s) : [];
+  const raw = longEnough.length + Math.min(gifted.length, s.giftViewersMax);
+  if (!final && raw < s.liveBar) { await ref.update({ challengeRaw: raw, challengeBar: s.liveBar }); return { counted: 0, won: false }; }
+  const giftOnly = new Set(gifted);
+  const ids = [...longEnough.map(([u]) => u), ...gifted];
   const started = new Date(r.createdAt);
   const hostUsername = String(r.profile?.hostUsername || r.hostUsername || "");
   const [accts, bank, dev, isThrowaway, bursts, chatKept, chatLive, marks, follows] = await Promise.all([
@@ -387,10 +396,14 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
   for (const d of marks?.docs ?? []) { const at = Date.parse(String(d.data().at ?? "")); if (at >= from) lateMark.set(d.id, 1); }
   const rows: ViewerRow[] = [];
   const tally = { counted: 0, flagged: 0, held: 0, excluded: 0 };
-  for (const [uid, w] of longEnough) {
+  let byGift = 0;
+  for (const uid of ids) {
+    const w = { ms: watch.get(uid)?.ms ?? 0 };
+    const viaGift = giftOnly.has(uid);
     const a = accts.get(uid)!;
-    const ex = excluded(a, { hostUid: r.hostUid, linked: linked.has(uid), at: started, minAgeDays: s.accountAgeDays });
-    const base = { uid, watchMs: w.ms, follower: !!follows.get(`follows/${uid}_${hostUsername}`), shares: lateMark.get(`share_${uid}`) ?? 0, likes: lateMark.get(`like_${uid}`) ?? 0, comments: late[uid] ?? 0 };
+    const ex0 = excluded(a, { hostUid: r.hostUid, linked: linked.has(uid), at: started, minAgeDays: s.accountAgeDays });
+    const ex = ex0 ?? (viaGift && byGift >= s.giftViewersMax ? "gift_cap" : null);
+    const base = { uid, watchMs: w.ms, ...(viaGift ? { via: "gift" as const } : {}), follower: !!follows.get(`follows/${uid}_${hostUsername}`), shares: lateMark.get(`share_${uid}`) ?? 0, likes: lateMark.get(`like_${uid}`) ?? 0, comments: late[uid] ?? 0 };
     if (ex) { tally.excluded++; rows.push({ ...base, verdict: "excluded", excluded: ex, points: 0, signals: [] }); continue; }
     const signals = accountSignals(a, isThrowaway);
     if (bursts.has(uid)) signals.push("linkBurst");
@@ -400,10 +413,10 @@ async function countLive(db: Firestore, roomId: string, now: Date, final: boolea
     if (repeated.has(uid)) signals.push("repeatedComment");
     const points = score(signals);
     const v = verdictFor(points, s);
-    if (v === "held") tally.held++; else { tally.counted++; if (v === "flagged") tally.flagged++; }
+    if (v === "held") tally.held++; else { tally.counted++; if (v === "flagged") tally.flagged++; if (viaGift) byGift++; }
     rows.push({ ...base, verdict: v, points, signals });
   }
-  await ref.update({ challengeCount: tally.counted, challengeRaw: longEnough.length, challengeBar: s.liveBar });
+  await ref.update({ challengeCount: tally.counted, challengeRaw: raw, challengeBar: s.liveBar, ...(s.giftsCount ? { challengeByGift: byGift } : {}) });
   const winRef = db.doc(`challengeWins/${roomId}`);
   let won = (await winRef.get()).exists;
   if (!won && tally.counted >= s.liveBar) won = await recordWin(db, roomId, r, hostUsername, tally, now);

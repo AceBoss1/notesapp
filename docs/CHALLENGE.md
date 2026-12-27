@@ -132,3 +132,13 @@ The proposal as approved:
 3. **Privacy:** both are personal data under the NDPA 2023. The privacy notice needs a paragraph (fraud prevention, legitimate interest,
    what is kept and for how long), no member ever sees another member's devices or networks, and the dashboard still shows numbers only.
    Neither changes what anyone sees until the challenge uses it.
+
+### Gifts toward the win (built in v0.326.0, off by default)
+
+Adams, 27 Dec 2026: "Toward the ₦1m too", then "Build it that way" (₦500 a viewer, at most 500 of the 2,000, no self-gifting).
+With `giftsCount` on (Admin → Growth → Challenge, super admins), `countLive` also reads the gifts sent during the live
+(`gifts` where `liveId` is the room) and, with `giftCandidates`, takes everyone who gifted the host at least `giftViewerKobo` (₦500)
+and didn't already count by watching, biggest givers first. Each goes through the same account checks as a viewer (host, staff,
+linked by bank or device, new account, teen, suspended, bot score); at most `giftViewersMax` (500) count in one live, the rest are kept
+as `gift_cap`. Viewer rows carry `via: "gift"`; the room gets `challengeByGift`. /challenge shows the gifts rule only while it is on.
+Nothing to deploy beyond the app (a single-field query). A lawyer's view on FCCPC registration is advised before switching it on.
