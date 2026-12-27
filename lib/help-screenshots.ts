@@ -5,6 +5,20 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "studio-suites": [
+    { src: "/help/screenshots/studio-suites/computer.webp", caption: "The Score tab on a computer: the scoreboard and the running order, with the board in the picture.", width: 1280, height: 836 },
+    { src: "/help/screenshots/studio-suites/phone-picture.webp", caption: "What viewers see on a phone: the score, the half and the clock at the top.", width: 540, height: 919 },
+    { src: "/help/screenshots/studio-suites/phone-score.webp", caption: "The Score tab on a phone.", width: 540, height: 919 },
+  ],
+  "studio-sound": [
+    { src: "/help/screenshots/studio-sound/computer.webp", caption: "The Sound tab on a computer: Same-room sound on, each person's mic, volume and sync.", width: 1280, height: 836 },
+    { src: "/help/screenshots/studio-sound/phone.webp", caption: "The same Sound tab on a phone.", width: 540, height: 919 },
+  ],
+  "several-cameras": [
+    { src: "/help/screenshots/several-cameras/computer.webp", caption: "On a computer: the programme on top, your Preview under it with TAKE, and everyone backstage below.", width: 1280, height: 836 },
+    { src: "/help/screenshots/several-cameras/phone-preview.webp", caption: "On a phone: Preview builds the next shot while two people are on air and six wait backstage.", width: 540, height: 919 },
+    { src: "/help/screenshots/several-cameras/phone-qr.webp", caption: "Tap Phone to show the QR code. Another phone scans it and joins backstage as a camera.", width: 540, height: 919 },
+  ],
   "add-your-bank-account": [
     { src: "/help/screenshots/add-your-bank-account/payout-account.webp", caption: "Rates & payouts, Payout account: your bank, your account number, then Verify & save.", width: 540, height: 429 },
   ],

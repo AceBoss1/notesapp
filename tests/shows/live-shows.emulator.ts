@@ -39,7 +39,7 @@ const fails = async (p: Promise<unknown>, status: number) => { await assert.reje
   let asked: Record<string, unknown> = {};
   const fakeStart = (async (_db: unknown, uid: string, input: Record<string, unknown>) => {
     asked = input;
-    await db.doc("communityRooms/showroom1").set({ hostUid: uid, status: "live", title: input.title, speakers: [] });
+    await db.doc("communityRooms/showroom1").set({ hostUid: uid, status: "live", title: input.title, speakers: [], profile: { hostUsername: "showhost", audience: "everyone" } });
     return { id: "showroom1", mode: "p2p" as const };
   }) as unknown as Parameters<typeof S.airShow>[4];
   const r = await S.airShow(db, "showhost", show.id, new Date(), fakeStart);
@@ -49,7 +49,56 @@ const fails = async (p: Promise<unknown>, status: number) => { await assert.reje
   assert.deepEqual(asked.destinations, { clockit: true, cube: false, linkedin: false });
   const room = (await db.doc("communityRooms/showroom1").get()).data()!;
   assert.equal(room.studio.on, true); assert.equal(room.studio.lower.name, "Tolu & Femi Adebayo");
+  assert.equal(room.pro, true); assert.deepEqual(room.program, ["showhost"], "the host starts alone on air; the rest wait backstage");
   assert.equal((await S.readShow(db, "showhost", show.id)).show.status, "aired");
+
+  // Take (Media Studio Pro, 1B): the producer chooses who is on air; the rest wait backstage. Not for a chat moderator or a viewer.
+  const seen = new Date().toISOString();
+  const joined = Object.fromEntries(["showhost", "showed", "showother"].map((u) => [u, { name: u, avatar: "", at: seen, seen }]));
+  await db.doc("communityRooms/showroom1").update({ speakers: ["showed", "showother"], joined, mods: { showed: { name: "Ed", avatar: "", perms: ["studio"] } } });
+  let t = await R.studioStep(db, "showed", "showroom1", { op: "take", uids: ["showother", "showhost"], layout: "grid" });
+  assert.equal(t.studio.layout, "grid");
+  assert.deepEqual((await db.doc("communityRooms/showroom1").get()).data()!.program, ["showother", "showhost"]);
+  await fails(R.studioStep(db, "showother", "showroom1", { op: "take", uids: ["showother"] }), 403);
+  await fails(R.studioStep(db, "showhost", "showroom1", { op: "take", uids: ["nobody"] }), 400);
+  t = await R.studioStep(db, "showhost", "showroom1", { op: "take", uids: ["showhost"] });
+  assert.deepEqual((await db.doc("communityRooms/showroom1").get()).data()!.program, ["showhost"]);
+  // Phone cameras by QR: only the producer shows a code; a phone with it takes a camera-only seat backstage, in any stage mode.
+  await db.doc("users/showcam").set({ uid: "showcam", username: "showcam", displayName: "Cam 2", role: "publisher", accountTier: "basic", emailVerified: true });
+  await db.doc("communityRooms/showroom1").update({ stageMode: "solo", "joined.showcam": { name: "Cam 2", avatar: "", at: seen, seen: new Date().toISOString() } });
+  await fails(R.camCode(db, "showother", "showroom1"), 403);
+  const { code } = await R.camCode(db, "showed", "showroom1");
+  assert.ok(code.length >= 10);
+  await fails(R.camJoin(db, "showcam", "showroom1", "wrongcode1"), 403);
+  await R.camJoin(db, "showcam", "showroom1", code);
+  let rd = (await db.doc("communityRooms/showroom1").get()).data()!;
+  assert.ok(rd.speakers.includes("showcam")); assert.ok(rd.cams.showcam); assert.ok(!rd.program.includes("showcam"), "a new camera waits backstage");
+  const again = await R.camCode(db, "showhost", "showroom1");
+  await fails(R.camJoin(db, "showother", "showroom1", code), 403); // a new code ends the old one
+  assert.notEqual(again.code, code);
+  await R.setSpeaker(db, "showhost", "showroom1", "showcam", false);
+  rd = (await db.doc("communityRooms/showroom1").get()).data()!;
+  assert.ok(!rd.cams?.showcam, "off the stage, the camera seat goes too");
+  // The sound desk (1C): the producer's mixer, and a camera's own delay report (written only when it changes).
+  await db.doc("communityRooms/showroom1").update({ speakers: ["showed", "showother"] });
+  let mx = await R.mixStep(db, "showed", "showroom1", { op: "set", patch: { hall: true, open: ["showhost"], gain: { showother: 0.7 } } });
+  assert.equal(mx.mix.hall, true); assert.deepEqual(mx.mix.open, ["showhost"]);
+  await fails(R.mixStep(db, "showother", "showroom1", { op: "set", patch: { hall: false } }), 403);
+  mx = await R.mixStep(db, "showother", "showroom1", { op: "lat", ms: 1200 });
+  assert.equal(mx.wrote, true);
+  assert.equal((await R.mixStep(db, "showother", "showroom1", { op: "lat", ms: 1220 })).wrote, false);
+  await fails(R.mixStep(db, "stranger", "showroom1", { op: "lat", ms: 10 }), 403);
+  rd = (await db.doc("communityRooms/showroom1").get()).data()!;
+  assert.equal(rd.mix.lat.showother, 1200); assert.equal(rd.mix.gain.showother, 0.7);
+  // Suites (1D): the scoreboard and the running order (editors only, Pro lives).
+  let st = await R.studioStep(db, "showed", "showroom1", { op: "score", patch: { sport: "basketball", on: true, add: { side: "home", n: 3 } } });
+  assert.equal(st.studio.score?.home.score, 3);
+  await fails(R.studioStep(db, "showother", "showroom1", { op: "score", patch: { on: false } }), 403);
+  await fails(R.studioStep(db, "showed", "showroom1", { op: "score", patch: { add: { side: "home", n: 7 } } }), 400);
+  st = await R.studioStep(db, "showed", "showroom1", { op: "rundown", patch: { items: ["Tip-off", "Half-time"], at: 1 } });
+  assert.equal(st.studio.rundown.at, 1); assert.equal(st.studio.lower.kicker, "Half-time");
+  await db.doc("communityRooms/plainroom").set({ hostUid: "showhost", status: "live", speakers: [], joined });
+  await fails(R.studioStep(db, "showhost", "plainroom", { op: "take", uids: ["showhost"] }), 409);
   assert.equal((await S.airShow(db, "showhost", show.id, new Date(), fakeStart) as { already?: boolean }).already, true, "pressing twice doesn't start a second live");
   await fails(S.saveShow(db, "showhost", show.id, { title: "Changed" }), 409);
   assert.equal((await S.myShows(db, "showhost")).length, 0);

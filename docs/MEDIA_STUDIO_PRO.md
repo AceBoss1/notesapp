@@ -40,9 +40,9 @@ YouTube comments) and on a phone (upright with chat under the picture, or sidewa
 |---|---|---|
 | 1A | Front or back camera; Facebook, YouTube and any stream address with the creator's own key; the recorder sends one live to several places | v0.329.0 |
 | 1A+ | **Go live with Media Studio Pro**: set a show up off air with a checklist (title, suite, graphics, camera check, where it goes out, team, sound check), preview it as a viewer, then Go on air | v0.330.0 |
-| 1B | Phone cameras by QR and camera-only guest seats; 9 on stage and 12 backstage; Preview and Program for the producer, on a laptop and a phone | Next |
-| 1C | Same-room sound mode, the producer's mixer, automatic sync with a slider | After 1B |
-| 1D | Suites and scoreboards (Events, Sports, News, Podcast) | After 1C |
+| 1B | Phone cameras by QR and camera-only guest seats; 9 on stage and 12 backstage; Preview and Program for the producer, on a laptop and a phone | v0.332.0 |
+| 1C | Same-room sound mode, the producer's mixer, automatic sync with a slider | v0.333.0 |
+| 1D | Suites and scoreboards (Events, Sports, News, Podcast) | v0.334.0 |
 | 2 | Per-camera recordings kept 30 days, talkback, comments from Facebook and YouTube in the chat | Later |
 | 3 | Its own front door and subscriptions for people outside #NotesApp (with the one-account rule) | Later |
 | 4 | Instant replay highlights for bigger tiers, "Connect with" buttons once the platforms approve | Later |
@@ -81,3 +81,52 @@ should still be able to switch to basic free version of this Media Studio Pro V2
   show's graphics (when Admin → Limits lets every host use the studio; otherwise the live starts and says the graphics are saved). Pressing it
   twice never starts a second live. Followers are told only then.
 - Tests: `npm run test:live-shows` and `tests/shows/live-shows.emulator.ts` (in `npm run test:rooms-server`).
+
+## 9 on air, 12 backstage, phone cameras and TAKE (1B)
+
+- **A Pro live** is one that went on air from a show (`airShow` sets `pro: true`, `program: [host]`, `stageVideo: true`). It has
+  `PRO_SEATS_MAX` (20) camera seats besides the host: 9 on air (`PRO_ON_AIR_MAX`) and 12 backstage. Ordinary lives are unchanged (4 + host).
+- **Who receives what** (`lib/rooms.ts` `onAirOf`, `backstageOf`, `hearsFrom`): producers (the host and editors, moderators holding
+  "studio") pull every seat's sound and picture; viewers, chat moderators, backstage and the recording pull only `program`. So backstage is
+  neither seen nor heard until taken, and 21 cameras cost a viewer no more than 9. `canPull`, `pullsFor`, `canPullVideo`, `videoPullsFor`
+  and `anyVideo` all go through it; leaving the stage takes someone off air (and ends a camera seat).
+- **TAKE** (`studioStep` op `take`, "studio" permission, Pro lives only): `cleanProgram` (seats only, each once, at most 9, in order) and an
+  optional layout. The producer's Preview is on their screen only (`components/studio/ProgramDesk.tsx`); backstage tiles have Add to
+  preview, Put on air now and Take off air now.
+- **Phone cameras by QR** (`camCode`, `camJoin`; route actions `camcode` / `camjoin`): the producer shows a code (base64url, 2 hours; a new
+  one ends the old one; `components/studio/PhoneCameras.tsx` `CameraCodeSheet`). The phone opens the live with `?cam=`, signs in to
+  #NotesApp (the one-account rule), and takes a camera-only seat backstage whatever the stage mode, while a seat is free; bans and teen rules
+  still apply. `CameraSeat` shows only its picture, ON AIR or BACKSTAGE, the mic, front or back camera and Leave, and plays no programme sound,
+  so phones in one hall don't howl.
+- **Try it**: `/studio?pro=1` (StudioDemo `pro`).
+- Tests: `npm run test:on-air`; `tests/shows/live-shows.emulator.ts` (Take, camera codes).
+
+## Sound: same room, mixer and sync (1C)
+
+- `lib/studio-mix.ts` (pure): `MixState` {hall, open, gain, offset, auto, lat}, `cleanMixPatch` (seats only, clamped, people who left
+  dropped), `micLive`, `holdBack` (with Automatic on, the latest on-air camera's delay minus this one's, plus the slider, 0 to 3 s),
+  `latencyFrom` (half the round trip to the relay plus about 80 ms for the camera and encoder), `latencyChanged`.
+- `room.mix`, written only by `mixStep` (route action `mix`): `set` is the producer's mixer ("studio" permission, Pro lives); `lat` is a
+  seated camera's own report, written only when it changes by more than 40 ms.
+- Same-room: `hearsMicFrom` in `lib/rooms.ts` leaves closed microphones out of `canPull` / `pullsFor` for everyone but producers, so the
+  relay never sends them to viewers (or the recording). Pictures are unaffected.
+- Every screen: `RemoteAudio` plays each person at their volume (a browser plays a received stream at 100% at most, so the mixer goes 0 to
+  100%); sync sets each received track's `jitterBufferTarget` (Chromium; elsewhere tracks play as they come). Each seated device reports
+  its delay from its own send statistics every 20 s.
+- The desk: `components/studio/SoundPanel.tsx` (the Sound tab, laptop and phone); sliders send one change when let go.
+- Tests: `npm run test:studio-mix`; `tests/shows/live-shows.emulator.ts` (mixer and delay reports).
+
+## Suites: scoreboards and the running order (1D)
+
+- `lib/studio-score.ts` (pure): `SPORTS` (football 1 a goal, 2 halves plus extra time and penalties, clock up; basketball 1/2/3, four 10-minute
+  quarters plus overtime, clock down; boxing unscored, twelve 3-minute rounds, red and blue corners; wrestling 1 to 5, three periods),
+  `applyScore` (a new sport is a new board; points only as the sport scores; a new period stops and resets the clock; the server stamps the
+  clock, and every screen runs it from that time), `cleanRundown` (20 segments of 40 characters).
+- Both live in the studio (`StudioState.score`, `.rundown`), so every screen draws them from the room. studioStep `score` and `rundown`
+  ("studio" permission, Pro lives, allowed while the studio is off to get ready). Moving the running order puts the segment on the strap's
+  kicker.
+- `lib/live-shows.ts`: every suite has a running order, and the four sports a `sport`. `suiteStudio` fills them in, keeping a running order
+  the host wrote, and a board of the same sport.
+- The picture: `Scoreboard` in `components/studio/ProgramFrame.tsx` (the top bar), styled in `program.css`. The desk:
+  `components/studio/ScorePanel.tsx` (the Score tab).
+- Tests: `npm run test:studio-score`; `tests/shows/live-shows.emulator.ts` (score and running order steps).

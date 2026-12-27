@@ -9,24 +9,26 @@
 import { DEFAULT_STUDIO, STUDIO_MAX, cleanLine, type StudioLayout, type StudioState, type StudioTheme, type LowerStyle } from "./studio";
 import { ALL_MOD_PERMS, PROFILE_LIVE_AUDIENCES, type ModPerm, type ProfileLiveAudience } from "./rooms";
 import { STREAM_KINDS, STREAMS_MAX, type StreamKind } from "./stream-destinations";
+import { newScore, type Sport } from "./studio-score";
 
 export const SHOW_PRODUCT = "Media Studio Pro";
 export const SHOWS_MAX = 10; // shows a member keeps getting ready at once
 export const SHOW_TEAM_MAX = 10; // the same as a live's moderators (lib/rooms.ts ROOM_MODS_MAX)
 
 // Suites (owner, 27 Dec 2026: "events, sports; football, boxing, basketball, wrestling, news, podcast modes or you can call them suites"):
-// each starts the graphics in a look that suits it. Everything can still be changed. Scoreboards for the sports come in a later step.
-export type ShowSuite = { id: string; group: string; label: string; emoji: string; theme: StudioTheme; layout: StudioLayout; lower: LowerStyle; show: string; kicker: string; tickerTag: string };
+// each starts the graphics in a look that suits it. Everything can still be changed.
+// 1D: each suite also brings a running order, and each sport its own scoreboard (lib/studio-score.ts).
+export type ShowSuite = { id: string; group: string; label: string; emoji: string; theme: StudioTheme; layout: StudioLayout; lower: LowerStyle; show: string; kicker: string; tickerTag: string; rundown: readonly string[]; sport?: Sport };
 export const SHOW_SUITES: readonly ShowSuite[] = [
-  { id: "wedding", group: "Events", label: "Wedding", emoji: "💍", theme: "ivory", layout: "solo", lower: "headline", show: "OUR WEDDING", kicker: "THE GRAND ENTRANCE", tickerTag: "WELL-WISHES" },
-  { id: "church", group: "Events", label: "Church service", emoji: "⛪", theme: "ivory", layout: "solo", lower: "headline", show: "SUNDAY SERVICE", kicker: "TODAY'S MESSAGE", tickerTag: "PRAYER POINTS" },
-  { id: "event", group: "Events", label: "Conference or event", emoji: "🎤", theme: "midnight", layout: "spotlight", lower: "headline", show: "LIVE EVENT", kicker: "ON STAGE NOW", tickerTag: "PROGRAMME" },
-  { id: "football", group: "Sports", label: "Football", emoji: "⚽", theme: "midnight", layout: "pip", lower: "name", show: "MATCH DAY", kicker: "KICK-OFF", tickerTag: "SCORES" },
-  { id: "boxing", group: "Sports", label: "Boxing", emoji: "🥊", theme: "crimson", layout: "solo", lower: "name", show: "FIGHT NIGHT", kicker: "MAIN EVENT", tickerTag: "FIGHT CARD" },
-  { id: "basketball", group: "Sports", label: "Basketball", emoji: "🏀", theme: "midnight", layout: "pip", lower: "name", show: "GAME NIGHT", kicker: "TIP-OFF", tickerTag: "SCORES" },
-  { id: "wrestling", group: "Sports", label: "Wrestling", emoji: "🤼", theme: "crimson", layout: "solo", lower: "name", show: "WRESTLING LIVE", kicker: "IN THE RING", tickerTag: "BOUTS" },
-  { id: "news", group: "News", label: "News", emoji: "📰", theme: "crimson", layout: "spotlight", lower: "breaking", show: "NEWS", kicker: "BREAKING", tickerTag: "HEADLINES" },
-  { id: "podcast", group: "Podcast", label: "Podcast", emoji: "🎙️", theme: "midnight", layout: "grid", lower: "name", show: "THE PODCAST", kicker: "THIS EPISODE", tickerTag: "COMING UP" },
+  { id: "wedding", group: "Events", label: "Wedding", emoji: "💍", theme: "ivory", layout: "solo", lower: "headline", show: "OUR WEDDING", kicker: "THE GRAND ENTRANCE", tickerTag: "WELL-WISHES", rundown: ["Guests arrive","The grand entrance","Vows and rings","First dance","Speeches","Cutting the cake","Thank you"] },
+  { id: "church", group: "Events", label: "Church service", emoji: "⛪", theme: "ivory", layout: "solo", lower: "headline", show: "SUNDAY SERVICE", kicker: "TODAY'S MESSAGE", tickerTag: "PRAYER POINTS", rundown: ["Opening prayer","Praise and worship","Announcements","Today's message","Offering","Closing prayer"] },
+  { id: "event", group: "Events", label: "Conference or event", emoji: "🎤", theme: "midnight", layout: "spotlight", lower: "headline", show: "LIVE EVENT", kicker: "ON STAGE NOW", tickerTag: "PROGRAMME", rundown: ["Welcome","Opening keynote","Panel","Questions from the floor","Closing remarks"] },
+  { id: "football", group: "Sports", label: "Football", emoji: "⚽", theme: "midnight", layout: "pip", lower: "name", show: "MATCH DAY", kicker: "KICK-OFF", tickerTag: "SCORES", rundown: ["Pre-match","Kick-off","Half-time","Second half","Full-time"], sport: "football" },
+  { id: "boxing", group: "Sports", label: "Boxing", emoji: "🥊", theme: "crimson", layout: "solo", lower: "name", show: "FIGHT NIGHT", kicker: "MAIN EVENT", tickerTag: "FIGHT CARD", rundown: ["Undercard","Ring walks","Main event","The decision"], sport: "boxing" },
+  { id: "basketball", group: "Sports", label: "Basketball", emoji: "🏀", theme: "midnight", layout: "pip", lower: "name", show: "GAME NIGHT", kicker: "TIP-OFF", tickerTag: "SCORES", rundown: ["Pre-game","Tip-off","Half-time","Fourth quarter","Final buzzer"], sport: "basketball" },
+  { id: "wrestling", group: "Sports", label: "Wrestling", emoji: "🤼", theme: "crimson", layout: "solo", lower: "name", show: "WRESTLING LIVE", kicker: "IN THE RING", tickerTag: "BOUTS", rundown: ["Opening bout","Featured bout","Main event","Results"], sport: "wrestling" },
+  { id: "news", group: "News", label: "News", emoji: "📰", theme: "crimson", layout: "spotlight", lower: "breaking", show: "NEWS", kicker: "BREAKING", tickerTag: "HEADLINES", rundown: ["Headlines","Top story","Around the country","Business","Sport","Weather","Goodbye"] },
+  { id: "podcast", group: "Podcast", label: "Podcast", emoji: "🎙️", theme: "midnight", layout: "grid", lower: "name", show: "THE PODCAST", kicker: "THIS EPISODE", tickerTag: "COMING UP", rundown: ["Intro","Guest introduction","Main conversation","Listener questions","Outro"] },
 ] as const;
 export const suiteOf = (id: unknown): ShowSuite | null => SHOW_SUITES.find((s) => s.id === id) ?? null;
 
@@ -38,6 +40,9 @@ export function suiteStudio(cur: StudioState, suite: ShowSuite, title: string): 
     bug: { ...cur.bug, show: cur.bug.show && cur.bug.show !== DEFAULT_STUDIO.bug.show ? cur.bug.show : suite.show },
     lower: { ...cur.lower, on: cur.lower.on || !!(cur.lower.head || title.trim()), style: suite.lower, kicker: cur.lower.kicker || suite.kicker, head: cur.lower.head || cleanLine(title, STUDIO_MAX.head) },
     ticker: { ...cur.ticker, tag: cur.ticker.tag && cur.ticker.tag !== DEFAULT_STUDIO.ticker.tag ? cur.ticker.tag : suite.tickerTag },
+    // A running order the host hasn't changed is the suite's; a sport brings its own board (kept if it's already that sport's).
+    rundown: cur.rundown.items.length && !SHOW_SUITES.some((x) => x.rundown.join("|") === cur.rundown.items.join("|")) ? cur.rundown : { items: [...suite.rundown], at: 0 },
+    score: suite.sport ? (cur.score?.sport === suite.sport ? cur.score : { ...newScore(suite.sport), on: true }) : null,
   };
 }
 

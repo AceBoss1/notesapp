@@ -1,4 +1,4 @@
-import { ROOM_COUNT_EVERY_MS, presentIn, roomRole, stageOf, type RoomDoc, type RoomSettings } from "./rooms";
+import { ROOM_COUNT_EVERY_MS, hearsFrom, onAirOf, presentIn, roomRole, stageOf, type RoomDoc, type RoomSettings } from "./rooms";
 
 // Live mode in audio rooms (owner, 2 Nov 2026), relay rooms only. Pure and client-safe; the server side is lib/rooms-live-server.ts.
 //
@@ -27,16 +27,16 @@ export function canVideo(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "s
   return role === "host" || (role === "speaker" && r.stageVideo === true);
 }
 // Receive someone's camera: anyone here in a live relay room, from another stage member whose camera is up.
-export function canPullVideo(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "status" | "mode" | "videoOn">, uid: string, from: string, now = Date.now(), listenerHere = false): boolean {
-  return r.status === "live" && r.mode === "relay" && uid !== from && (presentIn(r, now).includes(uid) || listenerHere) && stageOf(r, now).includes(from) && !!r.videoOn?.[from];
+export function canPullVideo(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "status" | "mode" | "videoOn" | "pro" | "program" | "mods">, uid: string, from: string, now = Date.now(), listenerHere = false): boolean {
+  return r.status === "live" && r.mode === "relay" && uid !== from && (presentIn(r, now).includes(uid) || listenerHere) && hearsFrom(r, uid, now).includes(from) && !!r.videoOn?.[from];
 }
 // The cameras I should be receiving now (none on Audio only), keyed by when each went up.
-export function videoPullsFor(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "videoOn">, me: string, audioOnly: boolean, now = Date.now()): { uid: string; key: string }[] {
+export function videoPullsFor(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "videoOn" | "pro" | "program" | "mods">, me: string, audioOnly: boolean, now = Date.now()): { uid: string; key: string }[] {
   if (audioOnly) return [];
-  return stageOf(r, now).filter((u) => u !== me && r.videoOn?.[u]).map((u) => ({ uid: u, key: `${u}@${r.videoOn![u]}` }));
+  return hearsFrom(r, me, now).filter((u) => u !== me && r.videoOn?.[u]).map((u) => ({ uid: u, key: `${u}@${r.videoOn![u]}` }));
 }
 // Anyone's camera up in the room now (for the poster: shown when nobody's is).
-export const anyVideo = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "videoOn">, now = Date.now()) => stageOf(r, now).some((u) => !!r.videoOn?.[u]);
+export const anyVideo = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "videoOn" | "pro" | "program">, now = Date.now()) => onAirOf(r, now).some((u) => !!r.videoOn?.[u]);
 
 // The sender's limits, from the settings (RTCRtpEncodingParameters and getUserMedia constraints).
 export const videoEncoding = (s: Pick<RoomSettings, "videoKbps" | "videoFps">) => ({ maxBitrate: s.videoKbps * 1000, maxFramerate: s.videoFps });

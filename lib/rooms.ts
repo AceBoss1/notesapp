@@ -28,6 +28,7 @@ import { hasConsented, type RoomRecordingState } from "./live-recording";
 import type { RoomLinkedIn } from "./live-destinations";
 import type { StreamKind } from "./stream-destinations";
 
+import { micLive } from "./studio-mix";
 export const ROOM_SPEAKERS_MAX = 4; // on stage besides the host
 export const ROOM_LISTENERS_MAX_P2P = 20;
 export const ROOM_BEAT_MS = 20_000;
@@ -94,6 +95,15 @@ export type RoomDoc = {
   // the moderators the host named for this live, invitations waiting for an answer, and speakers whose microphone a host or moderator
   // turned off (they can't turn it back on; on the relay their sound isn't forwarded at all). All server-written.
   stageMode?: StageMode; mods?: Record<string, RoomModInfo>; invites?: Record<string, RoomInvite>; micMuted?: Record<string, string>;
+  // Media Studio Pro (v0.331.0, docs/MEDIA_STUDIO_PRO.md 1B): a live that went on air from a show. pro: up to PRO_SEATS_MAX camera seats
+  // besides the host. program: who is in the picture now (at most PRO_ON_AIR_MAX); everyone else with a seat waits backstage, seen and
+  // heard only by the host and the editors. Server-written by studioStep "take".
+  pro?: boolean; program?: string[];
+  // camCode: the QR code a producer shows for phone cameras (PRO_CAM_CODE_MS). cams: camera-only seats (uid → when): the phone sends
+  // picture and sound and shows nothing of the controls.
+  camCode?: { code: string; at: string; by: string }; cams?: Record<string, string>;
+  // The producer's sound (lib/studio-mix.ts, 1C): same-room mode, volumes, sync. Server-written by studioStep "mix" and "lat".
+  mix?: import("./studio-mix").MixState;
   // pinned: the message or announcement at the top of the chat. consentAsk: a moderator reminded a speaker to agree to the recording.
   pinned?: RoomPin | null; consentAsk?: Record<string, string>;
   // A member's own paid live (v0.141.0, lib/live-tickets.ts): hosted by the member, not a community (cid and communityName are ""). Only
@@ -219,7 +229,56 @@ export type RoomInvite = { at: string; by: string; byName: string; name: string;
 export const isRoomMod = (r: Pick<RoomDoc, "hostUid" | "mods">, uid: string) => !!uid && uid !== r.hostUid && !!r.mods?.[uid];
 // Who runs the stage: the host and the moderators they named (each action also needs its permission: roomCan).
 export const runsStage = (r: Pick<RoomDoc, "hostUid" | "mods">, uid: string) => uid === r.hostUid || isRoomMod(r, uid);
-export const emptySeats = (r: Pick<RoomDoc, "speakers">) => Math.max(0, ROOM_SPEAKERS_MAX - r.speakers.length);
+export const emptySeats = (r: Pick<RoomDoc, "speakers" | "pro">) => Math.max(0, seatsMax(r) - r.speakers.length);
+
+// ── Media Studio Pro: on air and backstage (owner, 27 Dec 2026: "Up to 9 cameras on stage and 12 waiting backstage") ──
+// In a Pro live every camera seat is open to the producer, but viewers (and the recording) receive only the people in the programme, so
+// backstage is neither seen nor heard until the producer takes someone on air, and 21 cameras cost viewers no more than 9.
+export const PRO_ON_AIR_MAX = 9;
+export const PRO_BACKSTAGE_MAX = 12;
+export const PRO_SEATS_MAX = PRO_ON_AIR_MAX + PRO_BACKSTAGE_MAX - 1; // besides the host
+export const seatsMax = (r: Pick<RoomDoc, "pro">) => (r.pro ? PRO_SEATS_MAX : ROOM_SPEAKERS_MAX);
+// Who produces: the host, and editors (moderators holding "studio"). They see and hear backstage.
+export const producesShow = (r: Pick<RoomDoc, "hostUid" | "mods">, uid: string) => uid === r.hostUid || !!r.mods?.[uid]?.perms?.includes("studio");
+// Who is on air now: in a Pro live the programme (in its order) among those here with a seat; otherwise the whole stage, as always.
+export function onAirOf(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "pro" | "program">, now = Date.now()): string[] {
+  const stage = stageOf(r, now);
+  if (!r.pro || !Array.isArray(r.program)) return stage;
+  const here = new Set(stage);
+  return r.program.filter((u) => here.has(u));
+}
+export const backstageOf = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "pro" | "program">, now = Date.now()) => {
+  const on = new Set(onAirOf(r, now));
+  return r.pro ? stageOf(r, now).filter((u) => !on.has(u)) : [];
+};
+// Whose sound and picture this person receives: producers get every seat; everyone else the programme.
+export const hearsFrom = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "pro" | "program" | "mods">, uid: string, now = Date.now()) =>
+  (r.pro && producesShow(r, uid) ? stageOf(r, now) : onAirOf(r, now));
+// Phone cameras by QR (owner: "Any phone is a camera. Scan a QR code"): a code lasts 2 hours; showing a new one ends the old one.
+export const PRO_CAM_CODE_MS = 2 * 3600_000;
+export const camCodeOk = (r: Pick<RoomDoc, "camCode" | "pro">, code: unknown, now = Date.now()) =>
+  !!r.pro && !!r.camCode && typeof code === "string" && code.length >= 8 && code === r.camCode.code && now - Date.parse(r.camCode.at) < PRO_CAM_CODE_MS;
+export const isCameraSeat = (r: Pick<RoomDoc, "cams" | "speakers">, uid: string) => !!r.cams?.[uid] && r.speakers.includes(uid);
+// Whose microphone this person receives: whose sound they hear (hearsFrom), less, in same-room (hall) mode, the microphones the producer
+// hasn't opened. Producers still hear everyone, on headphones.
+export const hearsMicFrom = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "pro" | "program" | "mods" | "mix">, uid: string, now = Date.now()) => {
+  const all = hearsFrom(r, uid, now);
+  if (!r.pro || !r.mix?.hall || producesShow(r, uid)) return all;
+  return all.filter((u) => micLive(r.mix!, u));
+};
+// A new programme from the producer: people with a seat (or the host), each once, at most PRO_ON_AIR_MAX, in the order given.
+export function cleanProgram(r: Pick<RoomDoc, "hostUid" | "speakers">, input: unknown): { ok: true; program: string[] } | { ok: false; error: string } {
+  if (!Array.isArray(input)) return { ok: false, error: "Choose who goes on air." };
+  const seats = new Set([r.hostUid, ...r.speakers]);
+  const out: string[] = [];
+  for (const v of input) {
+    const u = String(v ?? "");
+    if (!seats.has(u)) return { ok: false, error: "Someone you chose isn't on stage or backstage any more." };
+    if (!out.includes(u)) out.push(u);
+  }
+  if (out.length > PRO_ON_AIR_MAX) return { ok: false, error: `Up to ${PRO_ON_AIR_MAX} cameras can be on air at once. Take someone off first.` };
+  return { ok: true, program: out };
+}
 // What + on an empty seat does for this person: nothing (Solo, or no seat left in Open), send a request, or take the seat now.
 export type SeatAction = "none" | "request" | "take";
 export function seatAction(r: Pick<RoomDoc, "hostUid" | "speakers" | "stageMode">, uid: string, teen = false): SeatAction {
@@ -451,11 +510,11 @@ export function canPush(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "st
   return r.status === "live" && r.mode === "relay" && presentIn(r, now).includes(uid) && roomRole(r, uid) !== "listener" && hasConsented(r, uid) && !isMicMuted(r, uid);
 }
 // Receive (pull) someone's microphone: anyone here now in a live relay room, from someone else who is on stage and sending.
-export function canPull(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "status" | "mode" | "published" | "micMuted">, uid: string, from: string, now = Date.now(), listenerHere = false): boolean {
-  return r.status === "live" && r.mode === "relay" && uid !== from && (presentIn(r, now).includes(uid) || listenerHere) && stageOf(r, now).includes(from) && !!r.published?.[from] && !isMicMuted(r, from);
+export function canPull(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "status" | "mode" | "published" | "micMuted" | "pro" | "program" | "mods" | "mix">, uid: string, from: string, now = Date.now(), listenerHere = false): boolean {
+  return r.status === "live" && r.mode === "relay" && uid !== from && (presentIn(r, now).includes(uid) || listenerHere) && hearsMicFrom(r, uid, now).includes(from) && !!r.published?.[from] && !isMicMuted(r, from);
 }
 // What I should be receiving in a relay room now: each other stage member who is sending, keyed by when they went up (so a new
 // microphone is pulled again). Everyone pulls the stage; the stage is at most 1 + ROOM_SPEAKERS_MAX people.
-export function pullsFor(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "published" | "micMuted">, me: string, now = Date.now()): { uid: string; key: string }[] {
-  return stageOf(r, now).filter((u) => u !== me && r.published?.[u] && !isMicMuted(r, u)).map((u) => ({ uid: u, key: `${u}@${r.published![u]}` }));
+export function pullsFor(r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "published" | "micMuted" | "pro" | "program" | "mods" | "mix">, me: string, now = Date.now()): { uid: string; key: string }[] {
+  return hearsMicFrom(r, me, now).filter((u) => u !== me && r.published?.[u] && !isMicMuted(r, u)).map((u) => ({ uid: u, key: `${u}@${r.published![u]}` }));
 }

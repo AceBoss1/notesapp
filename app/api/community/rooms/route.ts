@@ -10,7 +10,7 @@ import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import { gameStep } from "@/lib/live-games-server";
 import { sendHearts } from "@/lib/live-popularity-server";
 import {
-  answerInvite, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
+  answerInvite, camCode, camJoin, mixStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
  markRoomEvent, studioStep, myAwayLive } from "@/lib/rooms-server";
 
@@ -109,6 +109,23 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await inviteToStage(db, me.uid, body.id, body.uid));
       }
       case "invited": return NextResponse.json(await answerInvite(db, me.uid, body.id, body.yes));
+      // Media Studio Pro: phone cameras by QR (lib/rooms-server.ts camCode / camJoin).
+      case "camcode": {
+        const limited = await rateLimit(req, "room-camcode", me.uid, 20, 600);
+        if (limited) return limited;
+        return NextResponse.json(await camCode(db, me.uid, body.id));
+      }
+      // Media Studio Pro sound (lib/rooms-server.ts mixStep): the producer's mixer, and each camera's own delay report.
+      case "mix": {
+        const limited = body.op === "lat" ? await rateLimit(req, "room-lat", me.uid, 120, 600) : await rateLimit(req, "room-mix", me.uid, 240, 600);
+        if (limited) return limited;
+        return NextResponse.json(await mixStep(db, me.uid, body.id, body));
+      }
+      case "camjoin": {
+        const limited = await rateLimit(req, "room-camjoin", me.uid, 20, 600);
+        if (limited) return limited;
+        return NextResponse.json(await camJoin(db, me.uid, body.id, body.code));
+      }
       case "decline": return NextResponse.json(await declineRequest(db, me.uid, body.id, body.uid));
       case "mic": return NextResponse.json(await muteSpeaker(db, me.uid, body.id, body.uid, body.on));
       case "stagemode": return NextResponse.json(await setStageMode(db, me.uid, body.id, body.mode));

@@ -16,6 +16,7 @@
 //
 // Who may switch it on: every host while Admin → Limits → "Media Live Studio PRO: every host" is on (the default, owner 25 Dec 2026);
 // with it off, only a live started on the staff test pass (lib/staff-pass.ts), as while the team tested it.
+import { isSport, type Rundown, type ScoreState } from "./studio-score";
 export const studioAllowed = (r: { staffPass?: boolean }, everyone = false) => everyone || r.staffPass === true;
 export const STUDIO_CLOSED = "Media Live Studio PRO is being tested by the #NotesApp team. It opens to everyone soon.";
 
@@ -27,6 +28,7 @@ export const STUDIO_LAYOUTS = [
   { id: "pip", label: "Picture in picture", hint: "One person full screen, the others small in the corner" },
 ] as const;
 export type StudioLayout = (typeof STUDIO_LAYOUTS)[number]["id"];
+export const isStudioLayout = (v: unknown): v is StudioLayout => STUDIO_LAYOUTS.some((l) => l.id === v);
 export const STUDIO_THEMES = [
   { id: "crimson", label: "Crimson newsroom" },
   { id: "midnight", label: "Midnight" },
@@ -79,6 +81,8 @@ export type StudioState = {
   clip: StudioClip | null; sponsor: StudioSponsor | null;
   screen: string; // who is sharing their screen ("" = nobody): their tile is shown whole, never cropped
   subs: StudioSubs; said: SubLine[]; // automatic subtitles, and the lines on screen (two at most)
+  // Media Studio Pro suites (lib/studio-score.ts, 1D): the sports scoreboard, and the show's running order.
+  score: ScoreState | null; rundown: Rundown;
   at: string;
 };
 
@@ -88,7 +92,7 @@ export const DEFAULT_STUDIO: StudioState = {
   lower: { on: false, style: "headline", kicker: "", head: "", name: "", role: "" },
   ticker: { on: false, tag: "NOTES LIVE", lines: [], speed: "normal" },
   caption: "", comment: null, queue: [], clip: null, sponsor: null, screen: "",
-  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], at: "",
+  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, at: "",
 };
 // The room's studio with every field present (a room from before, or a half-written one, reads as the defaults).
 export function studioOf(r: { studio?: Partial<StudioState> | null } | null | undefined): StudioState {
@@ -100,6 +104,8 @@ export function studioOf(r: { studio?: Partial<StudioState> | null } | null | un
     queue: Array.isArray(s.queue) ? s.queue : [], comment: s.comment ?? null, clip: s.clip ?? null, sponsor: s.sponsor ?? null,
     subs: { ...DEFAULT_STUDIO.subs, ...(s.subs ?? {}), off: Array.isArray(s.subs?.off) ? s.subs!.off : [], quiet: Array.isArray(s.subs?.quiet) ? s.subs!.quiet : [] },
     said: Array.isArray(s.said) ? s.said : [],
+    score: s.score && isSport(s.score.sport) ? s.score : null,
+    rundown: s.rundown && Array.isArray(s.rundown.items) ? { items: s.rundown.items, at: Number(s.rundown.at) || 0 } : { items: [], at: 0 },
   };
 }
 export const studioOn = (r: { studio?: Partial<StudioState> | null } | null | undefined) => r?.studio?.on === true;

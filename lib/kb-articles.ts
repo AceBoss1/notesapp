@@ -802,6 +802,51 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
+    A("studio-suites", "Suites, scoreboards and the running order in Media Studio Pro", "Publishing and earning", `
+When you set up a show with **Go live with Media Studio Pro**, the **Suite** step picks a look for it: a wedding, a church service, a conference, football, boxing, basketball, wrestling, news or a podcast. Try it first on [the studio try-out](/studio?pro=1).
+
+**What a suite brings.** The colours, the layout, the show's name in the corner, the strap and ticker words, and a **running order** of segments (for a wedding: guests arrive, the grand entrance, vows and rings, and so on). A sports suite also brings its own **scoreboard**. You can change all of it, and changing the suite never wipes what you typed.
+
+**The scoreboard** is in the **Score** tab while you're live:
+1. Tick **On air** to show it at the top of the picture.
+2. Type each side's name: a club, a team or a fighter.
+3. Score the way the sport is scored: one a goal in football; 1, 2 or 3 in basketball; 1 to 5 in wrestling. Boxing shows no score, because the judges score it. **−1** takes a point back.
+4. Choose the half, quarter, round or period, and press **Start clock**. Every viewer sees the same clock running. Football counts up; the others count down.
+5. **New game** clears the scores and keeps the names.
+
+**The running order** is under the scoreboard. Press **Next** and the next segment goes on the strap above the headline, so viewers who join late know where the show is. Tap any segment to jump to it, or open **Change the running order** to write your own, one segment a line.`),
+    A("studio-sound", "Sound in Media Studio Pro: same room, volumes and sync", "Publishing and earning", `
+In a Media Studio Pro live, the producer and editors have a **Sound** tab. Try it first on [the studio try-out](/studio?pro=1).
+
+**Same-room sound.** When most cameras are phones in one hall, their microphones hear each other and the room, and they can howl. Tick **Same-room sound**, then open only the microphones you want, usually the one nearest the speaker or a phone on the lectern. Viewers hear only the open ones. The pictures from every camera still go out as normal.
+
+**Volume.** Each person has a slider. Every viewer hears the same balance.
+
+**Sync.** Phones are not all equally quick: two phones can differ by about a tenth of a second, and a phone on Wi-Fi can be one to three seconds late. With **Automatic** on, each camera measures how late it is, and every screen waits for the latest camera *on air*, so faces and voices line up. A slow phone waiting backstage holds nobody up. If one camera still looks off, slide its **Sync** to move it by hand.
+
+**Good to know:** you hear everyone, backstage included, so wear headphones. The phones that are cameras play none of the live's sound.`),
+    A("several-cameras", "Several cameras, phone cameras and TAKE in Media Studio Pro", "Publishing and earning", `
+A live that goes on air from [Go live with Media Studio Pro](/help/go-live-media-studio-pro) can have **up to 9 cameras on air and 12 more waiting backstage**. Try it first, with nothing sent anywhere, on [the studio try-out](/studio?pro=1).
+
+**On air and backstage.** Viewers see and hear only who is on air. You and your editors see and hear everyone, so the next guest or camera can get ready backstage without anyone watching knowing.
+
+**Any phone is a camera:**
+
+1. In the studio, tap **Phone**. A QR code shows.
+2. On the other phone, scan it with the camera. It signs in to #NotesApp (or makes an account in a minute) and joins **backstage**.
+3. That phone shows only its own picture, **ON AIR** or **BACKSTAGE**, its mic, and front or back camera. It plays none of the live's sound, so phones in the same hall don't howl.
+
+A code works for 2 hours; **New code** ends the old one, so a code that got shared too widely stops working.
+
+**Preview, then TAKE:**
+
+- On anyone's tile, tap **Add to preview** to build the next shot, and pick a layout. Only you see Preview.
+- Tap **TAKE** and the whole shot goes on air at once.
+- In a hurry, **Put on air now** or **Take off air now** on a tile changes it straight away.
+
+This works on a laptop and on a phone. Who can do it: you, and the editors you name.
+
+**Coming next:** sound for cameras in the same hall, a mixer and automatic sync, then suites with scoreboards for sports.`),
     A("go-live-media-studio-pro", "Go live with Media Studio Pro: set up first, then go on air", "Publishing and earning", `
 For a bigger show, like a wedding, a church service, a match or a podcast, set everything up **off air** first, so you don't find out on air what you forgot.
 

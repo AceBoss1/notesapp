@@ -84,3 +84,13 @@
 @keyframes nls-in { from { opacity: 0; transform: translateY(1cqw); } to { opacity: 1; transform: none; } }
 @keyframes nls-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .nls-dot, .nls-l3, .nls-vc { animation: none; } .nls-tick-move { animation-duration: 120s !important; } }
+/* Media Studio Pro suites: the sports scoreboard (lib/studio-score.ts), in the top bar. */
+.nls-score { display: flex; align-items: stretch; font-family: var(--ui, inherit); font-weight: 800; font-size: 1.25cqw; line-height: 1; border-radius: 0.35cqw; overflow: hidden; box-shadow: 0 0.2cqw 0.8cqw rgba(0,0,0,.35); }
+.nls-sc-side { display: flex; align-items: center; padding: 0.55cqw 0.9cqw; background: #0d1017; color: #fff; letter-spacing: .06em; max-width: 14cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nls-score[data-sport="boxing"] .nls-sc-side[data-side="home"], .nls-score[data-sport="wrestling"] .nls-sc-side[data-side="home"] { background: #b3121f; }
+.nls-score[data-sport="boxing"] .nls-sc-side[data-side="away"], .nls-score[data-sport="wrestling"] .nls-sc-side[data-side="away"] { background: #1746a8; }
+.nls-sc-pts, .nls-sc-vs { display: flex; align-items: center; gap: 0.45cqw; padding: 0.55cqw 0.9cqw; background: #fff; color: #0d1017; font-size: 1.45cqw; font-variant-numeric: tabular-nums; }
+.nls-sc-pts i { font-style: normal; opacity: .45; }
+.nls-sc-vs { font-size: 1.05cqw; text-transform: uppercase; letter-spacing: .08em; }
+.nls-sc-time { display: flex; align-items: center; gap: 0.6cqw; padding: 0.55cqw 0.9cqw; background: var(--live); color: #fff; font-size: 1.05cqw; letter-spacing: .04em; white-space: nowrap; }
+.nls-sc-time b { font-size: 1.25cqw; font-variant-numeric: tabular-nums; }

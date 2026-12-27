@@ -5,7 +5,7 @@ import { randomBytes } from "crypto";
 import { can } from "./community";
 import { CommunityError, activeRole, memberOf, readCommunity, type Member } from "./community-server";
 import {
-  ROOM_CHAT_MAX, ROOM_GONE_MS, ROOM_PEOPLE_PAGE, awaySince, hostAwayLeft, hostHere, ROOM_SPEAKERS_MAX, canPull, canPush, chatSlowFor, chatWait, chooseRoomMode, cleanRoomOverrides, cleanRoomTitle, countDue, headcount, listenerCount,
+  PRO_SEATS_MAX, camCodeOk, cleanProgram, seatsMax, ROOM_CHAT_MAX, ROOM_GONE_MS, ROOM_PEOPLE_PAGE, awaySince, hostAwayLeft, hostHere, ROOM_SPEAKERS_MAX, canPull, canPush, chatSlowFor, chatWait, chooseRoomMode, cleanRoomOverrides, cleanRoomTitle, countDue, headcount, listenerCount,
   isFresh, listenerCap, listenerPresent, edgeFresh, presentIn, roomFigures, roomFullText, roomIsFull, roomRole, roomSettings,
   ROOM_MODS_MAX, COMMUNITY_MOD_PERMS, cleanPerms, inviteFor, isMemberLive, isMicMuted, isRoomMod, isStageMode, mayActOn, permsOf, requestsOpen, roomCan, runsStage, stageModeOf,
   type ModLogEntry, type ModPerm, type RoomPin, type RoomChat, type RoomDoc, type RoomFigures, type RoomInvite, type RoomMode, type RoomModInfo, type RoomPersonDoc, type RoomRelayRecord, type RoomSettings, type StageMode,
@@ -33,7 +33,9 @@ import { dropBattleDocs, finishBattle } from "./live-wars-server";
 import { dropGameDocs } from "./live-games-server";
 import { countInLive, dropPopularity, hostBeatScore } from "./live-popularity-server";
 import type { LiveFormat } from "./live-wars";
-import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
+import { applyScore, cleanRundown } from "./studio-score";
+import { cleanLatency, cleanMixPatch, latencyChanged, mixOf, type MixState } from "./studio-mix";
+import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, isStudioLayout, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
 // Audio rooms (lib/rooms.ts). The server opens, joins, keeps and closes them and decides who is on stage; in a phone-to-phone room the
 // phones connect through communityRooms/{id}/links, and in a relay room through Cloudflare, with every step passing through relayStep
@@ -448,7 +450,7 @@ type StageMove = { speakers: string[]; invited?: true; requested?: true };
 // Onto the stage or off it, in one transaction: the seat count, presence, the relay's listener doc and the room doc move together.
 // why: "approve" (a request, by the host or a moderator), "seat" (an open seat, by the listener: Open mode only), "invite" (an accepted
 // invitation), "down" (off the stage).
-async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference, target: string, why: "approve" | "seat" | "invite" | "down", now: Date, deps: RoomDeps): Promise<StageMove> {
+async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference, target: string, why: "approve" | "seat" | "invite" | "down" | "cam", now: Date, deps: RoomDeps): Promise<StageMove> {
   const pref = peopleOf(ref).doc(target || "x");
   const on = why !== "down";
   const x = await db.runTransaction(async (t) => {
@@ -469,7 +471,7 @@ async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference
         if (relay) t.update(ref, { [`hands.${target}`]: FieldValue.delete(), [`handInfo.${target}`]: FieldValue.delete(), ...clearStageMarks(r, target) }); // a stale hand goes
         return { error: why === "seat" || why === "invite" ? "Join the room first." : "They've left the room.", speakers: r.speakers, relay, edge: false, same: false };
       }
-      if (speakers.length >= ROOM_SPEAKERS_MAX) throw new CommunityError(409, why === "seat" || why === "invite" ? "Every seat on stage is taken. Ask for a seat, and the host can make room." : `Up to ${ROOM_SPEAKERS_MAX} people can speak at a time besides the host. Move someone back to listening first.`);
+      if (speakers.length >= seatsMax(r)) throw new CommunityError(409, why === "seat" || why === "invite" ? "Every seat on stage is taken. Ask for a seat, and the host can make room." : `Up to ${seatsMax(r)} people can ${r.pro ? "have a camera seat" : "speak at a time"} besides the host. Move someone back to ${r.pro ? "watching" : "listening"} first.`);
       speakers = [...speakers, target];
       // Relay: up from the listeners onto the stage (the room doc), out of people/.
       if (relay && !r.joined[target] && listener) { moves[`joined.${target}`] = { name: listener.name, avatar: listener.avatar, at: listener.at, seen: at }; t.delete(pref); }
@@ -479,6 +481,9 @@ async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference
       moves[`joined.${target}`] = FieldValue.delete();
       t.set(pref, { name: j.name, avatar: j.avatar, at: j.at, seen: at, ...(r.edge ? { edgeIn: true } : {}) } satisfies RoomPersonDoc);
     }
+    // Media Studio Pro: off the stage is off air too.
+    if (!on && r.program?.includes(target)) moves.program = r.program.filter((u) => u !== target);
+    if (!on && r.cams?.[target]) moves[`cams.${target}`] = FieldValue.delete();
     // Off the stage on the relay: they stop being pulled at once, and their microphone is cut at Cloudflare (below).
     t.update(ref, { speakers, [`hands.${target}`]: FieldValue.delete(), ...(relay ? { [`handInfo.${target}`]: FieldValue.delete() } : {}), ...moves, ...clearStageMarks(r, target), ...(!on && relay ? { [`published.${target}`]: FieldValue.delete() } : {}) });
     return { speakers, relay, error: "", edge: !!r.edge, same: false, invited: !!r.invites?.[target] };
@@ -579,6 +584,31 @@ export async function inviteToStage(db: Firestore, uid: string, id: unknown, who
   if (r.edge) await tellLiveRoom(ref.id, { op: "invite", uid: target, on: true, by: byName });
   await logMod(db, ref.id, { ...r, invites: { ...r.invites, [target]: invite } }, uid, "invite on stage", target);
   return { speakers: r.speakers, invited: true };
+}
+
+// Media Studio Pro, phone cameras by QR. The producer shows a code (a new one ends the old one); a signed-in phone that opens the live
+// with it takes a camera-only seat backstage, whatever the stage mode, while a seat is free. Bans and teen rules still apply.
+export async function camCode(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ code: string }> {
+  const { ref, r } = await roomOf(db, id);
+  if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+  need(r, uid, "studio");
+  if (!r.pro) throw new CommunityError(409, "Phone cameras are part of Media Studio Pro. Go live with Media Studio Pro to use them.");
+  const code = randomBytes(9).toString("base64url");
+  await ref.update({ camCode: { code, at: now.toISOString(), by: uid } });
+  await logMod(db, ref.id, r, uid, "show a phone camera code");
+  return { code };
+}
+export async function camJoin(db: Firestore, uid: string, id: unknown, code: unknown, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
+  const { ref, r } = await roomOf(db, id);
+  if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+  if (!camCodeOk(r, code, now.getTime())) throw new CommunityError(403, "That camera code has run out. Ask the producer to show a new QR code.");
+  if (uid === r.hostUid) throw new CommunityError(400, "You're the host: your own camera is already on stage.");
+  if (r.speakers.includes(uid)) { if (!r.cams?.[uid]) await ref.update({ [`cams.${uid}`]: now.toISOString() }); return { speakers: r.speakers }; }
+  const why = await stageBarred(db, r, ref.id, uid);
+  if (why) throw new CommunityError(403, why.replace("They've", "You've").replace("They're", "You're"));
+  const out = await moveStage(db, ref, uid, "cam", now, deps);
+  await ref.update({ [`cams.${uid}`]: now.toISOString() });
+  return out;
 }
 
 // The invited person answers: yes puts them on stage (if a seat is free and the invitation hasn't lapsed), no lets it go.
@@ -973,7 +1003,7 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
       }
       case "pull": {
         const video = body.video === true;
-        const want = (Array.isArray(body.uids) ? body.uids : []).map(String).slice(0, ROOM_SPEAKERS_MAX + 1);
+        const want = (Array.isArray(body.uids) ? body.uids : []).map(String).slice(0, PRO_SEATS_MAX + 1);
         const allowed = want.filter((u) => (video ? canPullVideo(r, uid, u, now.getTime(), !!listener) : canPull(r, uid, u, now.getTime(), !!listener)));
         const none = video ? "Nobody on stage has video on right now." : "Nobody on stage is sending sound right now.";
         if (!allowed.length) throw new CommunityError(409, none);
@@ -1177,6 +1207,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
   const everyone = String(body.op ?? "") === "on" && body.on === true ? (await getRoomSettings(db)).studioEveryone === 1 : false;
   let logged = "";
   let seen: RoomDoc | null = null;
+  let program: string[] | null = null;
   const studio = await db.runTransaction(async (tx) => {
     const r = (await tx.get(ref)).data() as RoomDoc | undefined;
     if (!r) throw new CommunityError(404, "That room wasn't found.");
@@ -1191,14 +1222,46 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
     } else {
       // Getting ready (owner, 25 Dec 2026): the graphics can be set while the studio is off. They are kept on the room but nobody else
       // sees them (every screen draws the studio only while it's on), so the host and editors prepare first and go on air with one tap.
-      if (!cur.on && op !== "set") throw new CommunityError(409, "The host hasn't switched the studio on.");
+      if (!cur.on && !["set", "take", "score", "rundown"].includes(op)) throw new CommunityError(409, "The host hasn't switched the studio on.");
       const stage = [r.hostUid, ...r.speakers];
       switch (op) {
+        // Media Studio Pro: Take. The producer's preview becomes the programme: who is on air, in order (the rest wait backstage).
+        case "take": {
+          need(r, uid, "studio");
+          if (!r.pro) throw new CommunityError(409, "Backstage is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+          const out = cleanProgram(r, body.uids);
+          if (!out.ok) throw new CommunityError(400, out.error);
+          program = out.program;
+          const focus = cur.focus && out.program.includes(cur.focus) ? cur.focus : "";
+          next = { ...cur, focus, layout: body.layout && isStudioLayout(body.layout) ? body.layout : cur.layout };
+          logged = "change who is on air";
+          break;
+        }
         case "set": {
           need(r, uid, "studio");
           const out = applyStudioPatch(cur, body.patch, { file, stage });
           if (!out.ok) throw new CommunityError(400, out.error);
           next = out.studio; logged = "change the studio's graphics";
+          break;
+        }
+        // Media Studio Pro suites (lib/studio-score.ts): the scoreboard, and the running order (Next puts the segment on the strap).
+        case "score": {
+          need(r, uid, "studio");
+          if (!r.pro) throw new CommunityError(409, "Scoreboards are part of Media Studio Pro. Go live with Media Studio Pro to use them.");
+          const out = applyScore(cur.score ?? undefined, body.patch, now);
+          if (!out.ok) throw new CommunityError(400, out.error);
+          next = { ...cur, score: out.score }; logged = "change the scoreboard";
+          break;
+        }
+        case "rundown": {
+          need(r, uid, "studio");
+          if (!r.pro) throw new CommunityError(409, "The running order is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+          const out = cleanRundown(cur.rundown, body.patch);
+          if (!out.ok) throw new CommunityError(400, out.error);
+          const seg = out.rundown.items[out.rundown.at] ?? "";
+          const moved = out.rundown.at !== cur.rundown.at || out.rundown.items[out.rundown.at] !== cur.rundown.items[cur.rundown.at];
+          next = { ...cur, rundown: out.rundown, lower: moved && seg ? { ...cur.lower, kicker: cleanLine(seg, STUDIO_MAX.kicker) } : cur.lower };
+          logged = "change the running order";
           break;
         }
         case "clip": {
@@ -1267,9 +1330,48 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
       }
     }
     next = { ...next, at: now.toISOString() };
-    tx.update(ref, { studio: next });
+    tx.update(ref, program ? { studio: next, program } : { studio: next });
     return next;
   });
   if (logged && seen) await logMod(db, ref.id, seen, uid, logged);
   return { studio };
+}
+
+// Media Studio Pro, sound (lib/studio-mix.ts, 1C). { op: "set", patch }: the producer's mixer ("studio"): same-room mode, open
+// microphones, volumes, automatic sync and the sync slider. { op: "lat", ms }: a camera's own device says how late it is; written only
+// when it changes by more than MIX.latStep, so a room with 21 cameras is still written a few times a minute.
+export async function mixStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>): Promise<{ mix: MixState; wrote: boolean }> {
+  const ref = db.doc(`communityRooms/${String(id ?? "")}`);
+  const op = String(body.op ?? "");
+  let logged = "";
+  let seen: RoomDoc | null = null;
+  const out = await db.runTransaction(async (tx) => {
+    const r = (await tx.get(ref)).data() as RoomDoc | undefined;
+    if (!r) throw new CommunityError(404, "That room wasn't found.");
+    if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+    if (!r.pro) throw new CommunityError(409, "The sound desk is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+    seen = r;
+    const cur = mixOf(r);
+    const seats = [r.hostUid, ...r.speakers];
+    if (op === "set") {
+      need(r, uid, "studio");
+      const res = cleanMixPatch(cur, body.patch, seats);
+      if (!res.ok) throw new CommunityError(400, res.error);
+      tx.update(ref, { mix: res.mix });
+      logged = "change the sound";
+      return { mix: res.mix, wrote: true };
+    }
+    if (op === "lat") {
+      if (!seats.includes(uid)) throw new CommunityError(403, "Only cameras on stage or backstage report their delay.");
+      const ms = cleanLatency(body.ms);
+      if (ms === null) throw new CommunityError(400, "That delay wasn't understood.");
+      if (!latencyChanged(cur.lat[uid], ms)) return { mix: cur, wrote: false };
+      const mix = { ...cur, lat: { ...cur.lat, [uid]: ms } };
+      tx.update(ref, { [`mix.lat.${uid}`]: ms, ...(r.mix ? {} : { mix }) });
+      return { mix, wrote: true };
+    }
+    throw new CommunityError(400, "Unknown sound step.");
+  });
+  if (logged && seen) await logMod(db, ref.id, seen, uid, logged);
+  return out;
 }

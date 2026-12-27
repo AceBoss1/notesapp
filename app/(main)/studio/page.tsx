@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 
 // /studio: what Media Live Studio PRO (formerly Notes Live Studio) is, with the real studio to try: the programme picture, the layouts,
 // backstage, the controls and the sidebar (nothing here is sent anywhere). docs/NOTES_LIVE_STUDIO.md.
-export default function Page() {
+export default function Page({ searchParams }: { searchParams?: { pro?: string } }) {
+  const pro = searchParams?.pro === "1";
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-10 sm:px-6">
       <p className="font-ui text-xs font-semibold uppercase tracking-eyebrow text-crimson">Media Live Studio PRO</p>
@@ -17,7 +18,10 @@ export default function Page() {
       <p className="mt-3 max-w-2xl text-slate">A studio like the big broadcast tools, inside your live: the stage in the middle, layouts under it, your guests backstage, and banners, brand and comments in the sidebar. Go live with the studio and everyone watching sees your logo, a lower third with the headline and the speaker&apos;s name, a scrolling ticker, subtitles and viewers&apos; comments on air. Play an intro, an outro or a clip in between. Give your team roles: an editor runs the graphics, moderators choose the comments.</p>
       <p className="mt-2 max-w-2xl text-sm text-slate">The #NotesApp team is testing it now, and it opens to everyone soon. Sending the same programme to LinkedIn Live at the same time is being built. <Link href="/lives/start" className="font-semibold text-crimson underline">Go live</Link> · <Link href="/help" className="font-semibold text-crimson underline">Help</Link></p>
       <p className="mt-2 max-w-2xl text-sm text-slate">Try it below: press <b>Go live</b>, pick a layout, bring Kwame on stage, show a comment, or turn your camera on (it stays on this screen).</p>
-      <div className="mt-6"><StudioDemo /></div>
+      <p className="mt-2 max-w-2xl text-sm text-slate">{pro
+        ? <>Media Studio Pro mode: up to 9 cameras on air and 12 backstage, phones joining as cameras by QR code, and Preview then <b>TAKE</b> to change who is on air. <Link href="/studio" className="font-semibold text-crimson underline">Back to the studio</Link></>
+        : <>Running a wedding, a service or a match with several cameras? <Link href="/studio?pro=1" className="font-semibold text-crimson underline">Try Media Studio Pro mode</Link>: 9 on air, 12 backstage, phone cameras by QR and Preview/Take.</>}</p>
+      <div className="mt-6"><StudioDemo key={pro ? "pro" : "studio"} pro={pro} /></div>
       <div className="mx-auto mt-10 grid max-w-6xl gap-6 sm:grid-cols-2 lg:grid-cols-5">
         {[
           ["Host", "Starts the live, switches the studio on, names the editors and moderators, and can do everything they can."],

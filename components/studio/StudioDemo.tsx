@@ -2,6 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import ProgramFrame from "./ProgramFrame";
+import ProgramDesk from "./ProgramDesk";
+import SoundPanel from "./SoundPanel";
+import ScorePanel from "./ScorePanel";
+import { applyScore, cleanRundown } from "@/lib/studio-score";
+import { DEFAULT_MIX, cleanMixPatch, type MixState } from "@/lib/studio-mix";
+import { CameraCodeSheet } from "./PhoneCameras";
+import { PRO_ON_AIR_MAX, PRO_SEATS_MAX } from "@/lib/rooms";
+import type { StudioLayout } from "@/lib/studio";
 import StudioShell, { Backstage, Icon, LayoutBar, Sheet, SettingRow, ring, type BackstagePerson, type Control } from "./StudioShell";
 import { BannersPanel, BrandPanel, EmptyNote, MediaPanel, OnAirQueue, Toggle, useDesk } from "./StudioPanels";
 import { DEFAULT_STUDIO, applyStudioPatch, cleanComment, queueWith, sayLine, subsFor, type StudioState } from "@/lib/studio";
@@ -12,6 +20,9 @@ import { DEFAULT_STUDIO, applyStudioPatch, cleanComment, queueWith, sayLine, sub
 const PEOPLE: Record<string, { name: string; avatar: string; role: string }> = {
   host: { name: "Tunde Bakare", avatar: "", role: "Host" }, g1: { name: "Dr. Naledi Mokoena", avatar: "", role: "Guest" },
   g2: { name: "Zanele Dube", avatar: "", role: "Guest" }, g3: { name: "Kwame Asante", avatar: "", role: "Guest" },
+  // Media Studio Pro mode (?pro=1): phones joined as cameras by QR code.
+  p1: { name: "Camera 2 · Wide", avatar: "", role: "Phone camera" }, p2: { name: "Camera 3 · Audience", avatar: "", role: "Phone camera" },
+  p3: { name: "Camera 4 · Stage left", avatar: "", role: "Phone camera" }, p4: { name: "Camera 5 · Roaming", avatar: "", role: "Phone camera" },
 };
 const SAMPLE = [
   { id: "c1", from: "v1", name: "Efua Addo", avatar: "", text: "We need to re-embrace our culture and survive economically, looking at the current state of affairs." },
@@ -24,6 +35,7 @@ const START: StudioState = {
   bug: { ...DEFAULT_STUDIO.bug, show: "The Emerging Voices", place: "Lagos · Johannesburg · London" },
   lower: { on: true, style: "headline", kicker: "Tonight's question", head: "African Mental Freedom: reclaiming the levers through history", name: "Dr. Naledi Mokoena", role: "Historian and author" },
   ticker: { on: true, tag: "NOTES LIVE", speed: "normal", lines: ["Join the conversation: comment and the moderators may put you on air", "Next week: the Oyo Empire and what it teaches about institutions", "The replay is on NotesApp straight after"] },
+  rundown: { items: ["Welcome", "Tonight's question", "Our guest", "Viewer questions", "Goodbye"], at: 1 },
   subs: { ...DEFAULT_STUDIO.subs, on: true },
   comment: cleanComment(SAMPLE[0], "host"),
 };
@@ -36,10 +48,17 @@ const SPEECH: [who: string, text: string][] = [
 ];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function StudioDemo() {
+export default function StudioDemo({ pro = false }: { pro?: boolean }) {
   const [studio, setStudio] = useState<StudioState>(START);
-  const [stage, setStage] = useState<string[]>(["host", "g1", "g2"]);
-  const backstage = Object.keys(PEOPLE).filter((u) => u !== "host" && !stage.includes(u));
+  const [stage, setStage] = useState<string[]>(pro ? ["host", "g1", "g2", "g3", "p1", "p2", "p3", "p4"] : ["host", "g1", "g2"]);
+  // Media Studio Pro: who is on air (the rest of the stage waits backstage), the producer's next shot, and the phone-camera QR.
+  const [onAir, setOnAir] = useState<string[]>(["host", "g1"]);
+  const [shot, setShot] = useState<string[] | null>(null);
+  const [shotLayout, setShotLayout] = useState<StudioLayout | null>(null);
+  const [qr, setQr] = useState(false);
+  // Pro mode's sound desk, with sample delays as the cameras would report them (a Wi-Fi phone a second behind).
+  const [mix, setMix] = useState<MixState>({ ...DEFAULT_MIX, lat: { host: 110, g1: 140, g2: 160, g3: 150, p1: 190, p2: 1240, p3: 210, p4: 980 } });
+  const backstage = Object.keys(PEOPLE).filter((u) => u !== "host" && !stage.includes(u) && (pro || !u.startsWith("p")));
   const stageRef = useRef(stage); stageRef.current = stage;
   const [note, setNote] = useState("");
   const flash = (m: string) => { setNote(m); setTimeout(() => setNote((n) => (n === m ? "" : n)), 3500); };
@@ -76,6 +95,13 @@ export default function StudioDemo() {
         case "unqueue": return { ...cur, queue: cur.queue.filter((q) => q.id !== body.messageId) };
         case "clip": return { ...cur, clip: null };
         case "subsfor": return subsFor(cur, String(body.uid), body.off === true);
+        case "score": { const out = applyScore(cur.score ?? undefined, body.patch, new Date()); if (!out.ok) { flash(out.error); return cur; } return { ...cur, score: out.score }; }
+        case "rundown": {
+          const out = cleanRundown(cur.rundown, body.patch);
+          if (!out.ok) { flash(out.error); return cur; }
+          const seg = out.rundown.items[out.rundown.at] ?? "";
+          return { ...cur, rundown: out.rundown, lower: seg && out.rundown.at !== cur.rundown.at ? { ...cur.lower, kicker: seg.toUpperCase() } : cur.lower };
+        }
         default: return cur;
       }
     });
@@ -105,12 +131,15 @@ export default function StudioDemo() {
     if (!on) setStudio((s) => ({ ...s, focus: s.focus === u ? "" : s.focus }));
   };
 
+  const pv = (shot ?? onAir).filter((u) => stage.includes(u));
   const people: BackstagePerson[] = [
     ...stage.map((u): BackstagePerson => ({
       uid: u, name: u === "host" ? `${PEOPLE[u].name} (you)` : PEOPLE[u].name, avatar: "", stream: u === "host" ? cam : null, mirror: u === "host" && !screen,
-      onStage: true, badge: PEOPLE[u].role, micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
+      onStage: !pro || onAir.includes(u), badge: pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : PEOPLE[u].role, micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
       primary: u === "host" ? undefined : { label: "Remove from stage", run: () => toStage(u, false) },
       actions: [
+        ...(pro ? [pv.includes(u) ? { label: "Remove from preview", run: () => setShot(pv.filter((x) => x !== u)) } : { label: "Add to preview", run: () => (pv.length < PRO_ON_AIR_MAX ? setShot([...pv, u]) : flash(`Up to ${PRO_ON_AIR_MAX} on air at once.`)) },
+          onAir.includes(u) ? { label: "Take off air now", run: () => setOnAir(onAir.filter((x) => x !== u)) } : { label: "Put on air now", run: () => setOnAir([...onAir, u]) }] : []),
         ...(stage.length > 1 ? [{ label: "Put in focus", run: () => void desk.set("focus", { focus: u === "host" ? "" : u }) }] : []),
         { label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: PEOPLE[u].name, role: PEOPLE[u].role === "Host" ? "Host" : studio.lower.role, on: true } }) },
         ...(u !== "host" ? [{ label: "Remove from stage", run: () => toStage(u, false), danger: true }] : []),
@@ -126,6 +155,7 @@ export default function StudioDemo() {
     { id: "cam", label: cam && !screen ? "Cam" : "Cam off", icon: cam && !screen ? "cam" : "camOff", off: !cam || screen, tip: cam && !screen ? "Turn your camera off" : "Turn your camera on", onClick: () => void toggleCam() },
     { id: "screen", label: screen ? "Stop share" : "Share", icon: "screen", active: screen, pressed: screen, tip: screen ? "Stop sharing your screen" : "Share your screen", onClick: () => void toggleScreen() },
     { id: "invite", label: "Invite", icon: "invite", tip: "Copy the guest link", onClick: () => flash("In a live, this copies the live's link: guests open it and ask to come on stage.") },
+    ...(pro ? [{ id: "phonecam", label: "Phone", icon: "cam" as const, tip: "Add a phone camera with a QR code", onClick: () => setQr(true) }] : []),
     { id: "settings", label: "Settings", icon: "settings", expanded: settings, tip: "Studio settings", onClick: () => setSettings(true) },
     { id: "leave", label: "Leave", icon: "leave", danger: true, tip: "Leave the studio", onClick: () => flash("In a live, this leaves the studio. This is a try-out.") },
   ];
@@ -142,9 +172,13 @@ export default function StudioDemo() {
         ? <button type="button" onClick={() => { void act({ op: "on", on: false }); flash("Broadcast ended. (A try-out: nothing was sent.)"); }} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold hover:bg-[#c90f28] ${ring}`}>End broadcast</button>
         : <button type="button" onClick={() => void act({ op: "on", on: true })} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold shadow-[0_0_0_3px_rgba(229,18,47,0.25)] hover:bg-[#c90f28] ${ring}`}>Go live</button>}
       notice={note ? <p className="rounded-lg bg-white/10 px-3 py-2 text-xs" role="status">{note}</p> : undefined}
-      stage={<ProgramFrame studio={studio} stage={stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} hideSubs={!cc} />}
+      belowStage={pro ? <ProgramDesk studio={studio} preview={pv} onAir={onAir} backstage={stage.length - onAir.length} hostUid="host" me="host" person={(u) => PEOPLE[u]}
+        videos={{}} myCam={cam} layout={shotLayout ?? studio.layout} setLayout={setShotLayout} busy={false}
+        onTake={() => { setOnAir(pv); if (shotLayout) setStudio((s) => ({ ...s, layout: shotLayout })); setShot(null); setShotLayout(null); }}
+        onClear={() => { setShot(null); setShotLayout(null); }} /> : undefined}
+      stage={<ProgramFrame studio={studio} stage={pro ? onAir : stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} hideSubs={!cc} />}
       layoutBar={<LayoutBar layout={studio.layout} busy={desk.busy === "layout"} onPick={(l) => void desk.set("layout", { layout: l })} screen={studio.screen ? PEOPLE[studio.screen]?.name : ""} />}
-      backstage={<Backstage people={people} empty={Math.max(0, SEATS + 1 - stage.length - backstage.length)} onInvite={() => flash("In a live, this copies the live's link for a guest.")} inviteHint="Invite a guest" />}
+      backstage={<Backstage people={people} empty={pro ? PRO_SEATS_MAX + 1 - stage.length : Math.max(0, SEATS + 1 - stage.length - backstage.length)} onInvite={() => flash("In a live, this copies the live's link for a guest.")} inviteHint="Invite a guest" />}
       controls={controls}
       tabs={[
         {
@@ -174,6 +208,10 @@ export default function StudioDemo() {
         },
         { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} desk={desk} tryOut /> },
         { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} /> },
+        ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}
+          onScore={(patch) => void act({ op: "score", patch })} onRundown={(patch) => void act({ op: "rundown", patch })} /> }] : []),
+        ...(pro ? [{ id: "sound", label: "Sound", icon: "mic" as const, body: <SoundPanel mix={mix} people={stage.map((u) => ({ uid: u, name: PEOPLE[u].name }))} onAir={onAir} busy={false}
+          onChange={(patch) => { const out = cleanMixPatch(mix, patch, stage); if (out.ok) setMix(out.mix); else flash(out.error); }} /> }] : []),
         { id: "media", label: "Media", icon: "media", body: <MediaPanel studio={studio} desk={desk} onError={onError} /> },
         {
           id: "recording", label: "Recording", icon: "rec", body: (
@@ -183,7 +221,7 @@ export default function StudioDemo() {
           ),
         },
       ]}
-      overlay={settings && (
+      overlay={qr ? <CameraCodeSheet link="https://www.notesapp.name.ng/live/try-out?cam=demo-code" seatsLeft={PRO_SEATS_MAX + 1 - stage.length} onNew={() => flash("In a live, this makes a new code and ends the old one.")} onClose={() => setQr(false)} /> : settings && (
         <Sheet title="Studio settings" onClose={() => setSettings(false)}>
           <SettingRow label="Subtitles on my screen" hint="Only changes what you see (CC)"><Toggle on={cc} onChange={setCc} label="Subtitles on my screen" /></SettingRow>
           <SettingRow label="Editors and moderators" hint="In a live, the host names who runs the graphics and the comments"><span className="flex items-center gap-1 text-xs text-white/50"><Icon name="lock" className="h-3.5 w-3.5" />In a live</span></SettingRow>

@@ -111,7 +111,8 @@ export async function airShow(db: Firestore, uid: string, id: unknown, now = new
   const room = db.doc(`communityRooms/${r.id}`);
   const doc = (await room.get()).data() as { staffPass?: boolean } | undefined;
   const allowed = studioAllowed(doc ?? {}, everyone);
-  if (allowed) await room.update({ studio: { ...s.studio, on: true, at: now.toISOString() } });
+  // A Pro live: 9 on air and 12 backstage; the host starts alone on air, and everyone who joins the stage waits backstage until taken.
+  await room.update({ pro: true, program: [uid], stageVideo: true, ...(allowed ? { studio: { ...s.studio, on: true, at: now.toISOString() } } : {}) });
   await ref.update({ status: "aired", roomId: r.id, updatedAt: now.toISOString() });
   const note = allowed ? r.note : `${r.note ? `${r.note} ` : ""}Your graphics are saved, but the studio isn't open to every host right now.`.trim();
   return { ...r, ...(note ? { note } : {}) };

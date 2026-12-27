@@ -11,6 +11,38 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.334.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Media Studio Pro suites now bring a scoreboard: football, basketball, boxing and wrestling each have their own, scored the way the sport is, with the period and a clock every viewer sees running." },
+      { kind: "added", text: "Every suite brings a running order (a wedding, a church service, a match, the news, a podcast). Press Next and the segment goes on the strap." },
+      { kind: "added", text: "Help: Suites, scoreboards and the running order in Media Studio Pro." },
+    ],
+  },
+  {
+    version: "v0.333.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Media Studio Pro sound: Same-room sound for cameras in one hall. The producer opens only the microphones they want, so phones next to each other don't howl, and viewers hear only those." },
+      { kind: "added", text: "The producer's mixer: a volume for each person, heard the same on every screen." },
+      { kind: "added", text: "Sync: each camera measures how late it is and every screen waits for the latest camera on air, so lips and sound line up. A slider per camera moves it by hand. A slow phone waiting backstage holds nobody up." },
+      { kind: "added", text: "Help: Sound in Media Studio Pro: same room, volumes and sync." },
+    ],
+  },
+  {
+    version: "v0.332.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: up to 9 cameras on air and 12 waiting backstage. Viewers see and hear only who is on air; the host and editors see everyone, so the next guest can get ready backstage." },
+      { kind: "added", text: "Any phone is a camera: in a Media Studio Pro live, tap Phone and the phone scans the QR code, signs in to #NotesApp and joins backstage as a camera. The phone shows only its picture, ON AIR or BACKSTAGE, the mic and front or back camera." },
+      { kind: "added", text: "Preview and TAKE: the producer builds the next shot (who is in it and the layout) on their own screen, then TAKE puts it on air for everyone. Works on a laptop and a phone. Try it on /studio?pro=1." },
+      { kind: "added", text: "Help: Several cameras, phone cameras and TAKE in Media Studio Pro." },
+    ],
+  },
+  {
     version: "v0.331.0",
     bump: "minor",
     date: "2026-12-27",

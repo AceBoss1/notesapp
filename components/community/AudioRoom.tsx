@@ -14,7 +14,7 @@ import { MicIcon } from "@/components/calls/CallViews";
 import { duration } from "@/lib/calls";
 import {
   DEFAULT_ROOM_FIGURES, ROOM_BEAT_MS, ROOM_CHAT_MAX, ROOM_SPEAKERS_MAX, linksFor, listenerCount, listenersOf, pullsFor, roomRole, stageOf,
-  COMMUNITY_MOD_PERMS, emptySeats, inviteFor, isMicMuted, isRoomMod, mayActOn, permsOf, seatAction, stageModeOf,
+  COMMUNITY_MOD_PERMS, PRO_ON_AIR_MAX, emptySeats, isCameraSeat, onAirOf, producesShow, inviteFor, isMicMuted, isRoomMod, mayActOn, permsOf, seatAction, stageModeOf,
   type ModLogEntry, type ModPerm, type RoomChat, type RoomDoc, type RoomFigures, type RoomLink, type RoomLinkKind, type RoomMode, type StageMode,
 } from "@/lib/rooms";
 import { ModSheet, ModeSwitch, Seat, StageModeChoice, type ModPick, type StaffRow } from "./StageControls";
@@ -31,11 +31,16 @@ import { SongTag } from "@/components/media/SongPicker";
 import FollowButton from "@/components/FollowButton";
 import PersonActions from "@/components/gifts/PersonActions";
 import ProgramFrame from "@/components/studio/ProgramFrame";
+import ProgramDesk from "@/components/studio/ProgramDesk";
+import SoundPanel from "@/components/studio/SoundPanel";
+import ScorePanel from "@/components/studio/ScorePanel";
+import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
 import StudioShell, { Backstage, Icon, LayoutBar, PRODUCT, Sheet, SettingRow, ring, type BackstagePerson, type Control } from "@/components/studio/StudioShell";
 import { BannersPanel, BrandPanel, EmptyNote, MediaPanel, OnAirQueue, Toggle, useDesk } from "@/components/studio/StudioPanels";
 import { useLiveSubtitles } from "@/components/studio/useLiveSubtitles";
 import { saveTidyPrefs, tidyPrefs } from "@/lib/moments-tidy-client";
-import { studioOf, studioOn } from "@/lib/studio";
+import { studioOf, studioOn, type StudioLayout } from "@/lib/studio";
+import { gainOf, holdBack, latencyFrom, mixOf } from "@/lib/studio-mix";
 import { createPortal } from "react-dom";
 import GiftButton from "@/components/GiftButton";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
@@ -154,6 +159,9 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const [secs, setSecs] = useState(0);
   const [busy, setBusy] = useState("");
   const leaveRef = useRef<(m?: string) => void>(() => {});
+  // Media Studio Pro sound (lib/studio-mix.ts): the relay connection and each received track's receiver, for sync and delay reports.
+  const rpcRef = useRef<RTCPeerConnection | null>(null);
+  const receiversRef = useRef(new Map<string, RTCRtpReceiver>());
   // The host back from stepping away (lib/rooms-server.ts joinRoom awayMs): the welcome-back sheet, and their mic starts off.
   const [back, setBack] = useState<number | null>(null);
   const backRef = useRef(false);
@@ -255,7 +263,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       over = true;
       unsubs.forEach((u) => u()); clearInterval(beat); clearInterval(tick); clearInterval(levelTimer); clearTimeout(goneTimer);
       conns.forEach((c) => c.pc.close()); conns.clear();
-      rpc?.close(); rpc = null;
+      rpc?.close(); rpc = null; rpcRef.current = null; receiversRef.current.clear();
       songEl?.pause(); songEl = null;
       rawMic?.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
@@ -376,11 +384,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         const uid = e.transceiver?.mid ? midToUid.get(e.transceiver.mid) : undefined;
         if (!uid) return;
         const st = new MediaStream([e.track]);
+        receiversRef.current.set(`${e.track.kind}:${uid}`, e.receiver);
         if (e.track.kind === "video") { videoMap.set(uid, st); showVideo(); return; }
         relayStreams.set(uid, st); meters.delete(uid); meter(uid, st); show();
       };
       pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" && !over) setNote("Lost the connection to the room's relay. Leave and join again."); };
-      rpc = pc;
+      rpc = pc; rpcRef.current = pc;
       return pc;
     };
     // On stage: my microphone goes up once.
@@ -600,7 +609,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const livePath = room?.profile ? `/live/${id}` : room?.paid ? `/lives/${room.paid.eventId}` : room?.cid ? `/c/${encodeURIComponent(room.cid)}?room=${encodeURIComponent(id)}` : `/live/${id}`;
   const act = async <T = unknown,>(body: Record<string, unknown>, tag = ""): Promise<T | null> => { setBusy(tag); try { return await capi<T>("/api/community/rooms", { id, ...body }); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); setTimeout(() => setNote(""), 3500); return null; } finally { setBusy(""); } };
   const role = room ? roomRole(room, me) : "listener";
-  const stage = room ? stageOf(room) : [];
+  // Media Studio Pro (lib/rooms.ts onAirOf): everyone with a seat is `seated`; viewers see only who is on air, producers see backstage too.
+  const seated = room ? stageOf(room) : [];
+  const producer = !!room && producesShow(room, me);
+  const onAir = room ? onAirOf(room) : [];
+  const stage = room?.pro && !producer ? onAir : seated;
+  const backstageMe = !!room?.pro && seated.includes(me) && !onAir.includes(me);
   const relayRoom = room?.mode === "relay";
   const listeners = room && !relayRoom ? listenersOf(room) : []; // phone to phone: the list; on the relay, the count and "People here"
   const listening = live.count ?? (room ? listenerCount(room) : 0);
@@ -617,15 +631,15 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   // Hands: over the socket; while it's down, the ones the worker reported (on the host's beat) with any raised through the server.
   const liveHands = live.hands ?? (edgeHands ? { ...edgeHands, ...Object.fromEntries(Object.entries(room?.handInfo ?? {}).filter(([u]) => room?.hands?.[u]).map(([u, h]) => [u, { ...h, at: room!.hands[u] }])) } : null);
   const who = (u: string) => room?.joined[u] ?? liveHands?.[u] ?? room?.handInfo?.[u];
-  const hands = liveHands ? Object.entries(liveHands).filter(([u]) => !stage.includes(u)).map(([u, h]) => [u, h.at] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]))
-    : room ? Object.entries(room.hands ?? {}).filter(([u]) => (relayRoom ? !stage.includes(u) && !!room.handInfo?.[u] : listeners.includes(u))).sort((a, b) => a[1].localeCompare(b[1])) : [];
+  const hands = liveHands ? Object.entries(liveHands).filter(([u]) => !seated.includes(u)).map(([u, h]) => [u, h.at] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]))
+    : room ? Object.entries(room.hands ?? {}).filter(([u]) => (relayRoom ? !seated.includes(u) && !!room.handInfo?.[u] : listeners.includes(u))).sort((a, b) => a[1].localeCompare(b[1])) : [];
   const handUp = live.hands ? !!live.hands[me] : !!room?.hands?.[me];
   const silenced = !!room && isMicMuted(room, me);
   const toggleMute = () => { if (silenced) return; const m = !muted; userMutedRef.current = m; micRef.current?.getAudioTracks().forEach((t) => { t.enabled = !m; }); setMuted(m); };
   // Automatic subtitles (docs/STUDIO_SUBTITLES.md): while the editor has them on and I am on stage with mine on, my own microphone
   // is written down on this device and my lines posted to the room. Muting myself is told to the room, so a lone voice has no name.
   const sub = room && studioOn(room) ? studioOf(room).subs : null;
-  const onStage = stage.includes(me);
+  const onStage = seated.includes(me);
   const subsMine = !!sub?.on && onStage && !sub.off.includes(me) && !silenced;
   const subtitles = useLiveSubtitles({ roomId: id, on: subsMine, micRef, lang: sub?.lang ?? "en", say: (text, ms) => capi("/api/community/rooms", { id, action: "studio", op: "say", text, ms }) });
   const toldQuiet = !!sub?.quiet.includes(me);
@@ -710,7 +724,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   };
 
   // What both views show: the stage's sound, the moderators sheet, an invitation to the stage, the recording question, the share sheet.
-  const audios = Object.entries(streams).map(([u, s]) => <RemoteAudio key={u} stream={s} muted={!!room && isMicMuted(room, u)} />);
+  const audios = Object.entries(streams).map(([u, s]) => <RemoteAudio key={u} stream={s} muted={!!room && isMicMuted(room, u)} volume={room?.pro ? gainOf(mixOf(room), u) : 1} />);
   const modSheet = (modsOpen && room && (
         <ModSheet staff={staff} busy={busy === "mods"} onClose={() => setModsOpen(false)}
           value={Object.entries(room.mods ?? {}).map(([u, m]) => ({ who: u, name: m.name, avatar: m.avatar, perms: m.perms ?? [] }))}
@@ -729,7 +743,9 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         </div>
       ));
   // Viewers while the host has stepped away: their picture stays, with this line (lib/rooms.ts RoomDoc.away).
-  const awayNote = room?.away && role !== "host" ? `${room.hostName || "The host"} stepped away · back soon` : "";
+  // Media Studio Pro: waiting backstage, the producer sees and hears this person; viewers don't, until they're taken on air.
+  const awayNote = backstageMe && !producer ? "You're backstage: the producer can see and hear you. Viewers see you once you're put on air."
+    : room?.away && role !== "host" ? `${room.hostName || "The host"} stepped away · back soon` : "";
   const inviteCard = (room && myInvite && role === "listener" && (
         <div className="mx-5 mb-3 rounded-2xl bg-white/[0.1] p-4" role="alertdialog" aria-label="Invitation to the stage">
           <p className="font-ui text-sm font-bold">🎙 {myInvite.byName} invited you on stage</p>
@@ -788,7 +804,56 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const deskOn = !!room && studioOn(room);
   const desk = useDesk((body) => act(body, "studio"), flash, { offAir: !deskOn, host: role === "host" });
   const mayDesk = role === "host" || may("studio") || may("onair");
+  // Media Studio Pro: the producer's next shot, on their own screen only, until Take (components/studio/ProgramDesk.tsx).
+  const [nextShot, setNextShot] = useState<string[] | null>(null);
+  const [pvLayout, setPvLayout] = useState<StudioLayout | null>(null);
+  const [camLink, setCamLink] = useState(""); // the producer's phone-camera QR (components/studio/PhoneCameras.tsx)
+  // A phone that opened the live from a producer's QR code (?cam=): take the camera seat once, then turn the camera on.
+  const camTried = useRef(false);
+  useEffect(() => {
+    if (!room?.pro || room.status !== "live" || camTried.current || typeof window === "undefined") return;
+    const code = new URLSearchParams(window.location.search).get("cam");
+    if (!code) return;
+    camTried.current = true;
+    if (room.hostUid === me) return;
+    void act({ action: "camjoin", code }, "cam");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room?.pro, room?.status]);
+  const cameraSeat = !!room && isCameraSeat(room, me) && role === "speaker";
+  // Sync (1C): hold each received camera back so all line up with the latest (holdBack), through the browser's playout delay.
+  const mixKey = room?.pro ? JSON.stringify(room.mix ?? null) + onAir.join(",") : "";
+  useEffect(() => {
+    if (!room?.pro) return;
+    const hold = holdBack(mixOf(room), onAir); // backstage isn't sent to viewers, so it doesn't set the wait
+    receiversRef.current.forEach((rcv, k) => {
+      const uid = k.slice(k.indexOf(":") + 1);
+      try { (rcv as RTCRtpReceiver & { jitterBufferTarget?: number }).jitterBufferTarget = hold[uid] ?? 0; } catch { /* not supported: plays as it comes */ }
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mixKey, videos, streams]);
+  // My own delay to the relay, reported every 20 seconds while I have a seat in a Pro live (the server writes only real changes).
+  useEffect(() => {
+    if (!room?.pro || !seated.includes(me) || room.status !== "live") return;
+    const t = setInterval(async () => {
+      const pc = rpcRef.current;
+      if (!pc) return;
+      let rtt: number | null = null;
+      (await pc.getStats().catch(() => new Map())).forEach((s: { type?: string; roundTripTime?: number; kind?: string }) => {
+        if (s.type === "remote-inbound-rtp" && typeof s.roundTripTime === "number" && (rtt === null || s.kind === "video")) rtt = s.roundTripTime;
+      });
+      const ms = latencyFrom(rtt);
+      if (ms !== null) void capi("/api/community/rooms", { id, action: "mix", op: "lat", ms }).catch(() => {});
+    }, 20_000);
+    return () => clearInterval(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room?.pro, room?.status, seated.includes(me)]);
   const showShell = !!room && mayDesk && (deskOn || role === "host") && (shellPref ?? deskOn);
+  // A camera-only seat: the phone's own picture and a few buttons, nothing else (no programme sound, so phones in one hall don't howl).
+  if (cameraSeat && room) {
+    return <CameraSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} stream={myCam} mirror={mirrorSelf(facing, false)} muted={muted || silenced}
+      busy={camBusy} canFlip={canFlip} facing={facing} onCamera={() => void toggleVideo()} onMute={toggleMute} onFlip={() => void flipCamera()}
+      onLeave={() => void act({ action: "speaker", uid: me, on: false })} note={note || (silenced ? "The producer turned your mic off." : "")} />;
+  }
   if (showShell && room) {
     const studio = studioOf(room);
     const canEdit = may("studio");
@@ -799,6 +864,15 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       catch { setSharing(true); }
     };
     const focusUid = studio.focus || room.hostUid;
+    const pro = !!room.pro && canEdit;
+    const pv = (nextShot ?? onAir).filter((u) => seated.includes(u));
+    const newCam = async () => {
+      const r = await act<{ code: string }>({ action: "camcode" }, "cam");
+      if (r?.code) setCamLink(`${window.location.origin}${livePath}${livePath.includes("?") ? "&" : "?"}cam=${encodeURIComponent(r.code)}`);
+    };
+    const take = async (uids: string[], layout?: StudioLayout) => {
+      if (await desk.run("take", { op: "take", uids, ...(layout ? { layout } : {}) })) { setNextShot(null); setPvLayout(null); }
+    };
     const focusing = deskOn && ["solo", "spotlight", "pip"].includes(studio.layout) && stage.length > 1;
     const people: BackstagePerson[] = [
       ...stage.map((u): BackstagePerson => {
@@ -808,9 +882,13 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         return {
           uid: u, name: u === me ? `${nameOf(u)} (you)` : nameOf(u), avatar: room.joined[u]?.avatar ?? "",
           stream: u === me ? myCam : audioOnly ? null : videos[u] ?? null, mirror: u === me && mirrorSelf(facing, myScreen),
-          onStage: true, badge: u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "Speaker", micOff: isMicMuted(room, u),
+          onStage: !room.pro || onAir.includes(u), badge: room.pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "Speaker", micOff: isMicMuted(room, u),
           talking: !!levels[u] && !isMicMuted(room, u), focus: focusing && focusUid === u, busy: busy === u, primary,
           actions: [
+            ...(pro ? (pv.includes(u) ? [{ label: "Remove from preview", run: () => setNextShot(pv.filter((x) => x !== u)) }]
+              : pv.length < PRO_ON_AIR_MAX ? [{ label: "Add to preview", run: () => setNextShot([...pv, u]) }] : []) : []),
+            ...(pro ? (onAir.includes(u) ? [{ label: "Take off air now", run: () => void take(onAir.filter((x) => x !== u)) }]
+              : onAir.length < PRO_ON_AIR_MAX ? [{ label: "Put on air now", run: () => void take([...onAir, u]) }] : []) : []),
             ...(canEdit && deskOn && stage.length > 1 ? [{ label: "Put in focus", run: () => void desk.set("focus", { focus: u === room.hostUid ? "" : u }) }] : []),
             ...(canEdit && deskOn ? [{ label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: nameOf(u), on: true } }) }] : []),
             ...speakerActions(u).filter((a) => !(removeAction && a.label === "Bring down")).map((a) => ({ ...a, label: a.label === "Bring down" ? "Remove from stage" : a.label, danger: /Bring down|Remove/.test(a.label) })),
@@ -842,6 +920,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       ...(mayVideo && deskOn && typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia
         ? [{ id: "screen", label: myScreen ? "Stop share" : "Share", icon: "screen", active: myScreen, pressed: myScreen, disabled: camBusy, tip: myScreen ? "Stop sharing your screen" : "Share your screen", onClick: () => void toggleScreen() }] : []),
       { id: "invite", label: "Invite", icon: "invite", tip: "Copy the guest link", onClick: () => void invite() },
+      ...(pro ? [{ id: "phonecam", label: "Phone", icon: "cam", tip: "Add a phone camera with a QR code", onClick: () => void newCam() }] : []),
       { id: "settings", label: "Settings", icon: "settings", expanded: settingsOpen, tip: "Studio settings", onClick: () => setSettingsOpen(true) },
       { id: "leave", label: "Leave", icon: "leave", danger: true, tip: "Leave the studio and the live", onClick: () => leaveRef.current() },
     ];
@@ -881,6 +960,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       role === "host" && room.note && <p key="rnote" className="rounded-lg bg-[#E5383B]/15 px-3 py-2 text-xs text-[#FFB4A2]" role="status">{room.note}</p>,
     ].filter(Boolean);
     return (
+      <>
+      {camLink && <CameraCodeSheet link={camLink} seatsLeft={emptySeats(room)} onNew={() => void newCam()} onClose={() => setCamLink("")} />}
         <StudioShell
           title={room.title ?? title ?? "Live"}
           destination={<>
@@ -901,13 +982,18 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             : may("end") ? <button type="button" onClick={() => { if (confirm("End the broadcast for everyone?")) void act({ action: "end" }); }} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold hover:bg-[#c90f28] ${ring}`}>End broadcast</button> : undefined}
           notice={notices.length ? <div className="space-y-2">{notices}</div> : undefined}
           stage={<div className="relative">
-            <ProgramFrame studio={studio} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
+            <ProgramFrame studio={studio} stage={room.pro ? onAir : stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
               person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
               sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "")} hideSubs={!cc} />
+            {room.pro && <span className="pointer-events-none absolute right-2 top-2 z-20 rounded bg-[#E5122F] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide">PROGRAM</span>}
             {/* Getting ready: what's set shows here only, until the studio goes on air. */}
             {!deskOn && <span className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-[#F5B83D] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide text-ink" data-studio-preview>ONLY YOU SEE THIS</span>}
           </div>}
-          belowStage={subsBar || (room.profile && role === "host") || room.battle || showsGameStage(room) ? <>
+          belowStage={pro || subsBar || (room.profile && role === "host") || room.battle || showsGameStage(room) ? <>
+            {pro && <ProgramDesk studio={studio} preview={pv} onAir={onAir} backstage={seated.length - onAir.length} hostUid={room.hostUid} me={me}
+              person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })} videos={audioOnly ? {} : videos} myCam={myCam}
+              layout={pvLayout ?? studio.layout} setLayout={setPvLayout} busy={desk.busy === "take"} onTake={() => void take(pv, pvLayout ?? undefined)}
+              onClear={() => { setNextShot(null); setPvLayout(null); }} />}
             {subsBar}
             {/* Stream a game: the board under the programme (the studio's programme keeps the cameras). */}
             {showsGameStage(room) && <div className="mt-2 rounded-2xl bg-[#101a15] p-3"><GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} onSetup={role === "host" ? () => setGameSheet(true) : undefined} /></div>}
@@ -933,6 +1019,10 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             },
             { id: "banners", label: "Banners", icon: "banners", body: canEdit ? <BannersPanel studio={studio} stage={stage} nameOf={nameOf} desk={desk} locked={locked} /> : noDesk },
             { id: "brand", label: "Brand", icon: "brand", body: canEdit ? <BrandPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : noDesk },
+            ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={desk.busy === "score" || desk.busy === "rundown"}
+              onScore={(patch) => void desk.run("score", { op: "score", patch })} onRundown={(patch) => void desk.run("rundown", { op: "rundown", patch })} /> }] : []),
+            ...(pro ? [{ id: "sound", label: "Sound", icon: "mic" as const, body: <SoundPanel mix={mixOf(room)} people={seated.map((u) => ({ uid: u, name: nameOf(u) }))} onAir={onAir} busy={false}
+              onChange={(patch) => void act({ action: "mix", op: "set", patch })} /> }] : []),
             { id: "media", label: "Media", icon: "media", body: <>{canEdit ? <MediaPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : !music && noDesk}{music}</> },
             {
               id: "people", label: "People", icon: "people", badge: may("approve") ? hands.length : 0, body: (
@@ -1000,6 +1090,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {audios}
           </>}
         />
+      </>
     );
   }
 
@@ -1490,9 +1581,10 @@ function MuteButton({ muted, locked, onToggle }: { muted: boolean; locked?: bool
 }
 
 // muted: a speaker the host or a moderator turned off (phone to phone, every phone leaves their sound out).
-function RemoteAudio({ stream, muted }: { stream: MediaStream; muted?: boolean }) {
+function RemoteAudio({ stream, muted, volume = 1 }: { stream: MediaStream; muted?: boolean; volume?: number }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
+  useEffect(() => { if (ref.current) ref.current.volume = Math.min(1, Math.max(0, volume)); }, [volume]);
   return <audio ref={ref} autoPlay muted={muted} className="hidden" />;
 }
 

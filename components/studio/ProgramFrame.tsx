@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TICKER_SECONDS, clipOffset, layoutFor, programTiles, shownSubs, subKey, type StudioClip, type StudioState } from "@/lib/studio";
+import { SPORTS, clockMs, clockText, periodText, type ScoreState } from "@/lib/studio-score";
 import "./program.css";
 
 // The programme: what everyone in a live sees when the host has the studio on (lib/studio.ts). The cameras (or each person's picture
@@ -48,6 +49,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
       <div className="nls-col">
         <div className="nls-top">
           {bug.live && <span className="nls-live"><span className="nls-dot" />LIVE</span>}
+          {studio.score?.on && <Scoreboard s={studio.score} />}
           {bug.place && <span className="nls-place">{bug.place}</span>}
           {bug.on && (
             <span className="nls-bug">
@@ -188,5 +190,21 @@ function Clip({ clip }: { clip: StudioClip }) {
       {clip.ad && <span className="nls-clip-tag">Advertisement</span>}
       {sound}
     </div>
+  );
+}
+
+// The sports scoreboard (lib/studio-score.ts): both sides, the score (not for boxing, scored by the judges), the period and the clock,
+// which every screen runs from the time it was started.
+function Scoreboard({ s }: { s: ScoreState }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!s.clock.running) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [s.clock.running]);
+  const scored = SPORTS[s.sport].points.length > 0;
+  return (
+    <span className="nls-score" data-sport={s.sport} aria-label={`${s.home.name} ${scored ? s.home.score : ""} ${s.away.name} ${scored ? s.away.score : ""}, ${periodText(s)}`}>
+      <span className="nls-sc-side" data-side="home">{s.home.name}</span>
+      {scored ? <span className="nls-sc-pts">{s.home.score}<i>-</i>{s.away.score}</span> : <span className="nls-sc-vs">vs</span>}
+      <span className="nls-sc-side" data-side="away">{s.away.name}</span>
+      <span className="nls-sc-time">{periodText(s)}<b>{clockText(clockMs(s, now))}</b></span>
+    </span>
   );
 }
