@@ -1,0 +1,5 @@
+ok phone-teaser
+ok phone-home
+html leaks ["kit"]
+ok phone-sign-ada
+ok phone-teaser-member

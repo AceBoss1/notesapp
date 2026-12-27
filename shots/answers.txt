@@ -1,0 +1,12 @@
+/valentine 200
+/valentine/enter 404
+/valentine/points 404
+/valentine/show 404
+/valentine/rules 404
+/valentine/about-me 404
+/valentine/judge 404
+GET /api/valentine {"phase":"teaser"}
+GET /api/valentine?me=1 signed out {"error":"Sign in first."}
+POST enter as a member {"error":"Entries aren't open yet."} 409
+GET me as a member {"error":"Not found."} 404
+sitemap: /valentine 

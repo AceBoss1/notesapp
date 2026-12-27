@@ -1,0 +1,5 @@
+ok desktop-teaser
+ok desktop-home
+html leaks ["kit"]
+ok desktop-sign-boss
+ok desktop-admin
