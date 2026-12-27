@@ -3,6 +3,7 @@ import { getAuth } from "firebase-admin/auth";
 import { createHash } from "crypto";
 import { CommunityError } from "./community-server";
 import { getAdminApp } from "./firebase-admin";
+import { setting } from "./config";
 import { checkOnly } from "./content-checks-server";
 import { addFanPoints, topFanList } from "./fans-server";
 import { onClockit } from "./live-destinations";
@@ -27,7 +28,7 @@ export type PopAuth = { emailVerified: boolean; createdAt: number };
 export type PopDeps = { auth: (uid: string) => Promise<PopAuth | null>; check: typeof checkOnly };
 const realDeps: PopDeps = {
   auth: async (uid) => {
-    if (process.env.FIRESTORE_EMULATOR_HOST && !process.env.FIREBASE_AUTH_EMULATOR_HOST) return null; // tests with no sign-in system
+    if (setting("FIRESTORE_EMULATOR_HOST") && !setting("FIREBASE_AUTH_EMULATOR_HOST")) return null; // tests with no sign-in system
     const u = await getAuth(getAdminApp()).getUser(uid).catch(() => null);
     return u ? { emailVerified: u.emailVerified === true, createdAt: Date.parse(u.metadata.creationTime) || 0 } : null;
   },
