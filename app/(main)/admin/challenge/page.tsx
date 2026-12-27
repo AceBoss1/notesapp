@@ -20,6 +20,7 @@ const NUMBERS: { key: keyof ChallengeSettings; label: string; naira?: boolean; s
   { key: "followerMinKobo", label: "Smallest follower share", naira: true }, { key: "followerMaxKobo", label: "Largest follower share", naira: true }, { key: "badgeMonths", label: "Free badge months" },
   { key: "flagAt", label: "Bot score: flagged from" }, { key: "holdAt", label: "Bot score: held out from" }, { key: "reviewShare", label: "Review a live above (share)", share: true },
   { key: "pauseShare", label: "Pause the influencer above (share)", share: true }, { key: "liveCheckMinutes", label: "Count a live every (minutes)" }, { key: "pickWindowMinutes", label: "Pick list: last minutes of the live" },
+  { key: "giftViewerKobo", label: "Gifts: amount that counts as a viewer", naira: true }, { key: "giftViewersMax", label: "Gifts: most viewers in one live" },
 ];
 
 export default function AdminChallengePage() {
@@ -65,6 +66,7 @@ export default function AdminChallengePage() {
         <div className="mt-4 flex flex-wrap gap-3">
           <button disabled={busy || !v.can.settings} onClick={() => { if (window.confirm(s.open ? "Close the challenge? New entries and counting stop." : "Open the challenge to everyone now? The banner and pages say it's on, and members can enrol.")) void act({ action: "settings", settings: { open: !s.open } }, s.open ? "The challenge is closed." : "The challenge is open."); }} className={`rounded-full px-6 py-3 font-ui text-sm font-bold disabled:opacity-50 ${s.open ? "border border-rule text-ink" : "bg-crimson text-white"}`}>{s.open ? "Close the challenge" : "Open the challenge"}</button>
           <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy || !v.can.settings} checked={s.autoGrant} onChange={(e) => void act({ action: "settings", settings: { autoGrant: e.target.checked } }, e.target.checked ? "Credits and badges now grant themselves once identity passes." : "Each credit and badge now waits for Finance.")} /> Grant credits and badges by themselves once identity passes (cash always waits for Finance)</label>
+          <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy || !v.can.settings} checked={s.giftsCount} onChange={(e) => { if (window.confirm(e.target.checked ? `Count gifts toward the win? Someone who gifts the host ${naira(s.giftViewerKobo)} or more in a live counts as one viewer, at most ${s.giftViewersMax} a live, and /challenge says so.` : "Stop counting gifts toward the win? Lives already counted keep their counts.")) void act({ action: "settings", settings: { giftsCount: e.target.checked } }, e.target.checked ? "Gifts now count toward the win." : "Gifts no longer count toward the win."); }} /> Count gifts toward the win (a gift of the set amount counts as one viewer; check with a lawyer first)</label>
         </div>
         <details className="mt-6">
           <summary className="cursor-pointer font-ui text-sm font-bold text-ink">Numbers</summary>

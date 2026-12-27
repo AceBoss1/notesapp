@@ -30,6 +30,11 @@ export type ChallengeSettings = {
   pauseShare: number; // more than this share held out: the influencer is paused pending review
   liveCheckMinutes: number; // how often a live is counted while it is on
   pickWindowMinutes: number; // the pick list ranks activity in the last this-many minutes of the live
+  // Gifts toward the win (Adams, 27 Dec 2026: "Toward the ₦1m too", "Build it that way", behind a switch that starts off): someone who
+  // gifted the host at least giftViewerKobo in one live counts as one viewer there, like watching would, at most giftViewersMax a live.
+  giftsCount: boolean;
+  giftViewerKobo: number;
+  giftViewersMax: number;
 };
 
 // The first month of the challenge (owner, 25 Dec 2026: "january 1,2027"): the Monthly Digest says "Starts 1 January 2027" until then.
@@ -61,6 +66,9 @@ export const DEFAULT_CHALLENGE: ChallengeSettings = {
   pauseShare: 0.5,
   liveCheckMinutes: 5,
   pickWindowMinutes: 5,
+  giftsCount: false,
+  giftViewerKobo: 500_00,
+  giftViewersMax: 500,
 };
 
 const NUM_LIMITS: Partial<Record<keyof ChallengeSettings, [number, number]>> = {
@@ -69,6 +77,7 @@ const NUM_LIMITS: Partial<Record<keyof ChallengeSettings, [number, number]>> = {
   creditKobo: [0, 100_000_000_00], cashKobo: [0, 100_000_000_00], vatPct: [0, 50], followersPoolKobo: [0, 100_000_000_00],
   followerMinKobo: [100_00, 100_000_000_00], followerMaxKobo: [100_00, 100_000_000_00], badgeMonths: [0, 12],
   flagAt: [1, 50], holdAt: [1, 50], reviewShare: [0, 1], pauseShare: [0, 1], liveCheckMinutes: [1, 60], pickWindowMinutes: [1, 60],
+  giftViewerKobo: [100_00, 100_000_00], giftViewersMax: [0, 1_000_000],
 };
 
 // Settings as saved (Admin → Growth → Challenge), each value checked; anything missing or out of range keeps the default.
@@ -77,6 +86,7 @@ export function challengeSettingsWith(saved: Partial<Record<string, unknown>> | 
   if (!saved) return s;
   if (typeof saved.open === "boolean") s.open = saved.open;
   if (typeof saved.autoGrant === "boolean") s.autoGrant = saved.autoGrant;
+  if (typeof saved.giftsCount === "boolean") s.giftsCount = saved.giftsCount;
   for (const [k, [lo, hi]] of Object.entries(NUM_LIMITS) as [keyof ChallengeSettings, [number, number]][]) {
     const v = Number(saved[k]);
     if (saved[k] !== undefined && Number.isFinite(v) && v >= lo && v <= hi) (s as Record<string, unknown>)[k] = k === "reviewShare" || k === "pauseShare" || k === "vatPct" ? v : Math.round(v);
@@ -91,7 +101,7 @@ export function cleanChallengeSettings(input: unknown): Partial<ChallengeSetting
   const out: Partial<ChallengeSettings> = {};
   for (const k of Object.keys(raw)) {
     if (!(k in DEFAULT_CHALLENGE)) return `Unknown setting: ${k}.`;
-    if (k === "open" || k === "autoGrant") { if (typeof raw[k] !== "boolean") return `${k} must be on or off.`; out[k] = raw[k] as boolean; continue; }
+    if (k === "open" || k === "autoGrant" || k === "giftsCount") { if (typeof raw[k] !== "boolean") return `${k} must be on or off.`; out[k] = raw[k] as boolean; continue; }
     const lim = NUM_LIMITS[k as keyof ChallengeSettings]!;
     const v = Number(raw[k]);
     if (!Number.isFinite(v) || v < lim[0] || v > lim[1]) return `${k} must be between ${lim[0]} and ${lim[1]}.`;
@@ -201,6 +211,16 @@ export function identicalWatch(ms: Map<string, number>, size = 50): Set<string> 
     if (near.length >= size) near.forEach((u) => out.add(u));
   }
   return out;
+}
+// Gifts toward the win (switch giftsCount): the people who gifted the host at least giftViewerKobo in one live, biggest givers first, who
+// didn't already count by watching (a person counts once). The caller still runs each through the account checks and the cap.
+export function giftCandidates(gifts: { fromUid: string; toUid: string; kobo: number }[], hostUid: string, watched: Set<string>, s: Pick<ChallengeSettings, "giftViewerKobo">): string[] {
+  const byUid = new Map<string, number>();
+  for (const g of gifts) {
+    if (g.toUid !== hostUid || !g.fromUid || g.fromUid === hostUid || !(g.kobo > 0)) continue;
+    byUid.set(g.fromUid, (byUid.get(g.fromUid) ?? 0) + g.kobo);
+  }
+  return [...byUid.entries()].filter(([uid, k]) => k >= s.giftViewerKobo && !watched.has(uid)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([uid]) => uid);
 }
 // The same comment text 3 or more times in one live, by the same person.
 export function repeatedComments(chat: { from: string; text: string }[]): Set<string> {
