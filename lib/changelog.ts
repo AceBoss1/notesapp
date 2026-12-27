@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.339.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "A Delete your data page: how to close your #NotesApp account, or take away only what Facebook, Instagram, Threads, Messenger or WhatsApp shared with us, and how to ask us to do it." },
+      { kind: "added", text: "Removing #NotesApp in your Facebook settings now tells us at once: we take away what Facebook shared, and you can check its confirmation code on the Delete your data page." },
+      { kind: "changed", text: "Privacy Policy: a section on Facebook, Instagram, Threads, Messenger and WhatsApp, which you only use if you choose to." },
+    ],
+  },
+  {
     version: "v0.338.0",
     bump: "minor",
     date: "2026-12-27",

@@ -82,6 +82,17 @@ export default async function PrivacyPage() {
         You can disconnect at any time from the same place, and we delete the saved permission straight away; you can also remove #NotesApp in your LinkedIn or X settings. A post you shared is a copy that lives on that network under its own terms and privacy policy: deleting the post here, or your account, does not delete it there, so remove it there yourself if you wish. If you delete your account we delete the saved permission and our record of what we shared. Your download of your data lists the accounts you connected and the posts we shared, never the saved permission.
       </p>
 
+      <h2 id="meta">Facebook, Instagram, Threads, Messenger and WhatsApp</h2>
+      <p>
+        All of this is optional and happens only when you choose it. If you use <strong>Continue with Facebook</strong>, Meta gives us your name, email,
+        profile picture and an id for you, which we use only to sign you in to your #NotesApp account. If you connect a Facebook Page, an Instagram
+        account or a Threads profile, we keep its permission encrypted and use it only for what you turned on: reading the comments on your lives so
+        they show in your studio&apos;s chat, sending your live there, posting what you choose to share, and answering messages sent to your Page from
+        your #NotesApp inbox. WhatsApp messages from us (such as reminders) go only to numbers that asked for them. We don&apos;t sell any of it or use
+        it for ads, and we never post without your say. Remove it at any time in #NotesApp or in your Meta settings; see{" "}
+        <Link href="/data-deletion" className="underline">Delete your data</Link>.
+      </p>
+
       <h2 id="my-cycle">My Cycle</h2>
       <p>
         My Cycle is optional. Because what you log there is health data (sensitive personal data under the Nigeria Data Protection Act 2023), we

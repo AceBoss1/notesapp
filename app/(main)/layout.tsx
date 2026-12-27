@@ -107,7 +107,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
   ] },
 ];
 const LEGAL: FooterLink[] = [
-  { href: "/terms", label: "Terms of Service" }, { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms of Service" }, { href: "/privacy", label: "Privacy Policy" }, { href: "/data-deletion", label: "Delete your data" },
   { href: "/content-rules", label: "Content rules" }, { href: "/security", label: "Trust & Security" },
 ];
 

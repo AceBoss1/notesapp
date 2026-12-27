@@ -113,6 +113,7 @@ export const SETTINGS = {
   LINKEDIN_CLIENT_ID: { group: "Social publishing", secret: false, about: "Publish to a member's LinkedIn (appears when both LinkedIn values are set; needs ACCOUNT_DATA_KEY). Also used for Sign In with LinkedIn unless LINKEDIN_LOGIN_CLIENT_ID is set." },
   LINKEDIN_CLIENT_SECRET: { group: "Social publishing", secret: true, about: "LinkedIn app secret." },
   LINKEDIN_API_VERSION: { group: "Social publishing", secret: false, about: "LinkedIn API version, YYYYMM (default 202606)." },
+  META_APP_SECRET: { group: "Social publishing", secret: true, about: "The Meta (Facebook) app's secret: checks the signed requests Meta sends to /api/meta/data-deletion when someone removes #NotesApp from their Facebook settings (lib/meta-deletion.ts). Unset: those requests are refused, and /data-deletion still explains how to delete." },
   X_CLIENT_ID: { group: "Social publishing", secret: false, about: "Publish to a member's X account (appears when both X values are set)." },
   X_CLIENT_SECRET: { group: "Social publishing", secret: true, about: "X app secret." },
   WHOGOHOST_RESELLER_EMAIL: { group: "Domains", secret: false, about: "Domain reseller API (Whogohost / go54), production only." },

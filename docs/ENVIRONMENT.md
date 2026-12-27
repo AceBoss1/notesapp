@@ -184,6 +184,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `LINKEDIN_CLIENT_ID` | no | Publish to a member's LinkedIn (appears when both LinkedIn values are set; needs ACCOUNT_DATA_KEY). Also used for Sign In with LinkedIn unless LINKEDIN_LOGIN_CLIENT_ID is set. |
 | `LINKEDIN_CLIENT_SECRET` | **yes** | LinkedIn app secret. |
 | `LINKEDIN_API_VERSION` | no | LinkedIn API version, YYYYMM (default 202606). |
+| `META_APP_SECRET` | **yes** | The Meta (Facebook) app's secret: checks the signed requests Meta sends to /api/meta/data-deletion when someone removes #NotesApp from their Facebook settings (lib/meta-deletion.ts). Unset: those requests are refused, and /data-deletion still explains how to delete. |
 | `X_CLIENT_ID` | no | Publish to a member's X account (appears when both X values are set). |
 | `X_CLIENT_SECRET` | **yes** | X app secret. |
 
