@@ -7,6 +7,7 @@ import { auth } from "@/lib/firebase";
 import { capi } from "@/components/community/api";
 import { useGoLive, useGoLiveWhy } from "./useGoLive";
 import { GoLiveNow } from "./ProfileLive";
+import GoLiveWays from "./GoLiveWays";
 
 type Hosted = { id: string; name: string; avatar?: string; memberCount?: number; role: string };
 type Mine = { id: string; title: string; status: string; startsAt: string };
@@ -38,6 +39,7 @@ export default function GoLive() {
       <h1 className="font-display text-4xl text-ink">🔴 Go live</h1>
       <p className="mt-2 text-slate">Choose how you want to go live. Everyone in a live can chat, send gifts and ask to come on stage.</p>
 
+      <GoLiveWays />
       <GoLiveNow />
 
       <section className="card mt-4 p-5" data-schedule-free-live>

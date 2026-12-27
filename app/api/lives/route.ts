@@ -7,6 +7,7 @@ import { blockedWith } from "@/lib/live-popularity-server";
 import { linkedinLiveStatus, syncLinkedInComments } from "@/lib/linkedin-live-server";
 import { removeStreamKey, saveStreamKey, streamsView } from "@/lib/stream-destinations-server";
 import { CommunityError } from "@/lib/community-server";
+import { airShow, createShow, deleteShow, myShows, readShow, saveShow } from "@/lib/live-shows-server";
 import { iceServers } from "@/lib/calls-server";
 import { liveVideoConfig } from "@/lib/rooms-server";
 import {
@@ -43,6 +44,11 @@ export async function GET(req: NextRequest) {
     if (q.get("streams")) {
       if (!uid) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
       return NextResponse.json(await streamsView(db, uid), { headers: { "Cache-Control": "no-store" } });
+    }
+    // Go live with Media Studio Pro (lib/live-shows-server.ts): ?shows=1 → the host's shows getting ready · ?show=<id> → one of them.
+    if (q.get("shows") || q.get("show")) {
+      if (!uid) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+      return NextResponse.json(q.get("show") ? await readShow(db, uid, q.get("show")) : { shows: await myShows(db, uid) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (q.get("golive")) {
       const gate = uid ? await goLiveCheck(db, uid).catch(() => ({ ok: false as const, why: "" })) : { ok: false as const, why: "" };
@@ -88,6 +94,11 @@ export async function POST(req: NextRequest) {
       case "start": return NextResponse.json({ ...(await startPaidLive(db, uid, b.id, undefined, undefined, { stageMode: b.stageMode, mods: b.mods })), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       // The host's room, every few seconds while a LinkedIn live is on: new LinkedIn comments into the chat (lib/linkedin-live-server.ts).
       // The host's stream keys (lib/stream-destinations-server.ts): save one (kind, key, url for another stream address) or remove it.
+      // Go live with Media Studio Pro: set a show up off air, then Go on air (opens the room like go_live, with the show's graphics on).
+      case "show_create": return NextResponse.json(await createShow(db, uid, b));
+      case "show_save": return NextResponse.json(await saveShow(db, uid, b.id, b));
+      case "show_delete": return NextResponse.json(await deleteShow(db, uid, b.id));
+      case "show_air": return NextResponse.json({ ...(await airShow(db, uid, b.id)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "stream_key_save": return NextResponse.json(await saveStreamKey(db, uid, b));
       case "stream_key_remove": return NextResponse.json(await removeStreamKey(db, uid, b.kind));
       case "linkedin_sync": return NextResponse.json(await syncLinkedInComments(db, uid, b.id));

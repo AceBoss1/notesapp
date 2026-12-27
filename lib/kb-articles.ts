@@ -800,6 +800,28 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
+    A("go-live-media-studio-pro", "Go live with Media Studio Pro: set up first, then go on air", "Publishing and earning", `
+For a bigger show, like a wedding, a church service, a match or a podcast, set everything up **off air** first, so you don't find out on air what you forgot.
+
+**Start:** on [Go live](/lives/start), tap **Set up my show** under **Go live with Media Studio Pro**. Nothing is live and nobody is told anything yet. **Go live now** is still there, free as before; from ClockIt-Na it still offers Just me, Fan wars, Tap wars, a Gifting challenge and Stream a game.
+
+**The checklist** saves as you go. Do the steps in any order:
+
+- **Title and who can watch**, what it's about, and whether to tell your followers, take gifts and record it
+- **Suite**: Wedding, Church service, Conference or event, Football, Boxing, Basketball, Wrestling, News or Podcast. It starts your graphics in a look that suits the show, and never wipes what you've typed
+- **Graphics**: your logo, the strap with names, the ticker and the theme, with the picture showing what will go out
+- **Camera check**: see yourself first, with the front or back camera on a phone
+- **Where it goes out**: #NotesApp always, ClockIt-Na, NotesCube, and your own [Facebook, YouTube or another stream address](/help/live-facebook-youtube)
+- **Team**: add a **producer**, an **editor** or **moderators** by username. They get those powers the moment you go on air
+- **Sound check**: say a few words and watch the bar move
+
+What isn't ready simply isn't used: you can go on air any time once there's a title.
+
+**Preview as a viewer** shows the picture as it will go out. **Go on air** starts your live with everything you set, puts your graphics on air and tells your followers.
+
+**Come back later:** your shows getting ready are listed on Go live under **Set up my show**. You can keep up to 10, and delete one at the bottom of its page.
+
+**Coming next:** any phone as a camera by QR code, up to 9 cameras on stage and 12 backstage, sound for cameras in the same hall, and scoreboards for the sports suites.`),
     A("live-facebook-youtube", "Go live on Facebook or YouTube at the same time", "Publishing and earning", `
 Your live on #NotesApp can go out to **Facebook**, **YouTube** or **another stream address** (X, TikTok, Twitch, your own server or a venue's encoder) at the same time. You use your own stream key, so it shows on your own channel.
 

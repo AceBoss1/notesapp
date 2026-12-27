@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.330.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Go live with Media Studio Pro: set your show up first, off air, then go on air with everything ready. A checklist saves as you go: title and who can watch, a suite (wedding, church, event, football, boxing, basketball, wrestling, news or podcast), graphics, a camera check, where it goes out, your team and a sound check. Preview it as a viewer before anyone sees it." },
+      { kind: "added", text: "Go live has two ways in: Go live now, free as before (from ClockIt-Na: Just me, Fan wars, Tap wars, a Gifting challenge or Stream a game), or Go live with Media Studio Pro." },
+      { kind: "added", text: "Your show's team: name a producer, editor or moderators by username, and they get those powers the moment you go on air." },
+      { kind: "added", text: "Help: Go live with Media Studio Pro." },
+    ],
+  },
+  {
     version: "v0.329.0",
     bump: "minor",
     date: "2026-12-27",

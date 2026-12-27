@@ -1411,6 +1411,10 @@ service cloud.firestore {
     match /streamKeys/{uid} {
       allow read, write: if false;
     }
+    // Go live with Media Studio Pro: shows being set up off air (lib/live-shows-server.ts), only through the server.
+    match /liveShows/{id} {
+      allow read, write: if false;
+    }
 
     // Paylony settings learned from tests (the accepted payout signing format) — server-only.
     match /paylonyConfig/{id} {

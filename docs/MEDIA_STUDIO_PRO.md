@@ -39,6 +39,7 @@ YouTube comments) and on a phone (upright with chat under the picture, or sidewa
 | Phase | What | Status |
 |---|---|---|
 | 1A | Front or back camera; Facebook, YouTube and any stream address with the creator's own key; the recorder sends one live to several places | v0.329.0 |
+| 1A+ | **Go live with Media Studio Pro**: set a show up off air with a checklist (title, suite, graphics, camera check, where it goes out, team, sound check), preview it as a viewer, then Go on air | v0.330.0 |
 | 1B | Phone cameras by QR and camera-only guest seats; 9 on stage and 12 backstage; Preview and Program for the producer, on a laptop and a phone | Next |
 | 1C | Same-room sound mode, the producer's mixer, automatic sync with a slider | After 1B |
 | 1D | Suites and scoreboards (Events, Sports, News, Podcast) | After 1C |
@@ -60,3 +61,23 @@ YouTube comments) and on a phone (upright with chat under the picture, or sidewa
   FLV and several through ffmpeg's `tee` muxer with `onfail=ignore`, so one platform failing doesn't stop the others. **The recorder must be
   redeployed** for several targets.
 - Tests: `npm run test:stream-destinations`.
+
+## Go live with Media Studio Pro, off air (1A+)
+
+Owner, 27 Dec 2026: "having a go live with MEDIA_STUDIO_PRO button from start will be good so one can setup important things before the
+live, else many people will end up going live to see that there are lots of things to set". Sample approved the same day, with: "clockit-na
+should still be able to switch to basic free version of this Media Studio Pro V2 and play their fan games or stream arcade or do solo".
+
+- **Two ways in** at the top of Go live (`components/lives/GoLiveWays.tsx`): **Go live now**, the basic free live exactly as before (from
+  ClockIt-Na it still offers Just me, Fan wars, Tap wars, a Gifting challenge and Stream a game), and **Go live with Media Studio Pro**.
+- **A show** is `liveShows/{id}` (`lib/live-shows.ts`, `lib/live-shows-server.ts`), only through `/api/lives` (`show_create`, `show_save`,
+  `show_delete`, `show_air`; `GET ?shows=1`, `?show=<id>`). It is the host's alone: anyone else gets "not found". Up to 10 getting ready.
+- **The checklist** (`components/lives/ShowSetup.tsx`, `/lives/show/[id]`), saved as you go: title and who can watch; suite (each starts the
+  graphics in its own look and never wipes what was typed); graphics (the studio's own Banners and Brand panels, with the programme picture);
+  camera check (front or back); where it goes out (ClockIt-Na, NotesCube, the host's own Facebook, YouTube or stream address); team (producer,
+  editor or moderator by @username, as the live's moderators with those permissions); sound check (a level meter). What isn't ready simply
+  isn't used. **Preview as a viewer** shows the programme as it will go out.
+- **Go on air** starts an ordinary profile live (`startProfileLive`) with the show's settings and team, then switches the studio on with the
+  show's graphics (when Admin → Limits lets every host use the studio; otherwise the live starts and says the graphics are saved). Pressing it
+  twice never starts a second live. Followers are told only then.
+- Tests: `npm run test:live-shows` and `tests/shows/live-shows.emulator.ts` (in `npm run test:rooms-server`).
