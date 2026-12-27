@@ -163,7 +163,7 @@ function LivesBoard({ b, isHost, links, onClose }: { b: PopBoard; isHost: boolea
   );
 }
 function LiveRow({ r, mine, link, isHost }: { r: PopRow; mine: boolean; link: boolean; isHost: boolean }) {
-  const about = [mine ? (isHost ? "Your live" : "This live") : "", r.rising ? "Rising" : "", r.category, r.state, `${n(r.watching)} watching`].filter(Boolean).join(" · ");
+  const about = [mine ? (isHost ? "Your live" : "This live") : "", r.rising ? "Rising" : "", `${n(r.watching)} watching`, r.category, r.state].filter(Boolean).join(" · ");
   const cls = `flex items-center gap-2.5 border-b border-rule px-3 py-2.5 ${mine ? "bg-[#FFF4D6] text-[#1A1210]" : link ? "hover:bg-paper" : ""}`;
   const body = (
     <>

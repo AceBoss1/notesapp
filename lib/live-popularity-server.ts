@@ -295,6 +295,8 @@ export async function currentTop(db: Firestore, now = Date.now()): Promise<{ liv
   const rules = { on: true, minPoints: settings.popTopPoints, minPeople: settings.popTopPeople, minutes: settings.popTopMinutes, perDay: settings.popTopPerDay };
   const held = Object.fromEntries(Object.entries(d.held ?? {}).filter(([id]) => still(id))), checks = Object.fromEntries(Object.entries(d.checks ?? {}).filter(([id]) => still(id)));
   const cards = all.map((l) => ({ ...l, full: l.watching >= listenerCap(l.r.mode, settings), checked: undefined as boolean | undefined }));
+  // A check that couldn't run is forgotten after a while, so the live gets another chance.
+  for (const [id, k] of Object.entries(checks)) if (!k.ok && k.at && now - k.at > CHECK_AGAIN_MS) delete checks[id];
   let top: RankedLive | null = null;
   for (let tries = 0; tries < 5; tries++) {
     for (const c of cards) { const k = checks[c.id]; if (k && k.mark === lookMark(c.r) && !k.ok) c.checked = false; }
@@ -306,8 +308,6 @@ export async function currentTop(db: Firestore, now = Date.now()): Promise<{ liv
     checks[pick.id] = { mark, ok: may === "yes", at: may === "later" ? now : 0 };
     if (may === "yes") { top = pick; break; }
   }
-  // A check that couldn't run is forgotten after a while, so the live gets another chance.
-  for (const [id, k] of Object.entries(checks)) if (!k.ok && k.at && now - k.at > CHECK_AGAIN_MS) delete checks[id];
   if (top && held[top.id] === undefined) held[top.id] = now;
   const since = top ? held[top.id] : undefined;
   await topRef(db).set({ ...(top ? { id: top.id, since } : {}), at: now, held, checks } satisfies TopDoc);
