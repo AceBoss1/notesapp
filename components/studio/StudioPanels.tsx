@@ -5,7 +5,7 @@ import { auth } from "@/lib/firebase";
 import { uploadToR2 } from "@/lib/upload";
 import {
   LOWER_STYLES, SPONSOR_SLOTS, STUDIO_CLIP_MAX, STUDIO_CLIP_TYPES, STUDIO_MAX, STUDIO_THEMES, SUB_LOOKS, SUB_LOOK_LABEL, TICKER_SPEEDS, clipKindOf,
-  type StudioClipKind, type StudioComment, type StudioPatch, type StudioState,
+  STRAPS_MAX, type StudioClipKind, type StudioComment, type StudioPatch, type StudioState,
 } from "@/lib/studio";
 import { Icon, PRODUCT, ring } from "./StudioShell";
 
@@ -101,7 +101,7 @@ export function StudioOff({ isHost, desk, onOpen }: { isHost: boolean; desk: Des
 }
 
 // ── Banners: the lower third, the ticker, the typed subtitle line and automatic subtitles. ──
-export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { studio: StudioState; stage: string[]; nameOf: (uid: string) => string; desk: Desk; tryOut?: boolean; locked?: boolean }) {
+export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked, labelOf }: { studio: StudioState; stage: string[]; nameOf: (uid: string) => string; desk: Desk; tryOut?: boolean; locked?: boolean; labelOf?: (uid: string) => string }) {
   const { busy, run, set, air } = desk;
   const showLabel = (on: boolean, again = "Update on screen") => (on && !desk.offAir ? again : desk.offAir ? (desk.host ? "Show on air" : "Ready for air") : "Show");
   // What is being typed, kept apart from what is on air until Show or Update is pressed.
@@ -115,6 +115,7 @@ export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked }: { 
   const tickerLines = lines.split("\n").map((l) => l.trim()).filter(Boolean);
   return (
     <Locked locked={locked} host={desk.host}>
+      <NamesCard studio={studio} stage={stage} nameOf={nameOf} labelOf={labelOf} desk={desk} />
       <div className={`${card} ${studio.lower.on ? "ring-1 ring-[#E5122F]/70" : ""}`}>
         <Head title="Lower third" hint="The headline and the speaker's name" right={<Toggle label="Show the lower third" on={studio.lower.on} disabled={busy === "lower" || (!studio.lower.on && !lower.head.trim() && !lower.name.trim())} onChange={(on) => void set("lower", { lower: { ...lower, on } })} />} />
         <div className="space-y-1.5">
@@ -344,6 +345,54 @@ export function EmptyNote({ icon, title, children }: { icon: string; title: stri
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white/60"><Icon name={icon} /></span>
       <p className="font-ui text-sm font-bold">{title}</p>
       <div className="mt-1 text-xs text-white/55">{children}</div>
+    </div>
+  );
+}
+
+// Camera names (owner, 27 Dec 2026): cameras carry no names unless the team chooses; names are saved here ahead, shown with one tap and
+// taken off again. A name can go with a camera, and then comes off by itself when that camera leaves air.
+function NamesCard({ studio, stage, nameOf, labelOf, desk }: { studio: StudioState; stage: string[]; nameOf: (uid: string) => string; labelOf?: (uid: string) => string; desk: Desk }) {
+  const { busy, set } = desk;
+  const [name, setName] = useState(""), [role, setRole] = useState(""), [cam, setCam] = useState("");
+  const camName = (u: string) => labelOf?.(u) || nameOf(u);
+  const showing = studio.lower.on && studio.lower.style === "name" ? studio.straps.find((s) => s.name === studio.lower.name && s.role === studio.lower.role)?.id ?? "" : "";
+  const save = () => {
+    if (!name.trim()) return;
+    void set("straps", { straps: [...studio.straps, { id: Math.random().toString(36).slice(2, 10), name, role, cam }] }).then(() => { setName(""); setRole(""); setCam(""); });
+  };
+  return (
+    <div className={card} data-names-card>
+      <Head title="Names" hint="Viewers see each camera as an angle. Save names here and show them when they're needed."
+        right={<Toggle label="A name on each camera" on={studio.tileNames} disabled={busy === "tiles"} onChange={(on) => void set("tiles", { tileNames: on })} />} />
+      <p className="-mt-1 mb-2 text-[11px] text-white/45">{studio.tileNames ? "Each camera shows its person's name." : "Cameras show no names."}</p>
+      <ul className="space-y-1.5">
+        {studio.straps.map((s) => (
+          <li key={s.id} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 ${showing === s.id ? "bg-[#E5122F]/20 ring-1 ring-[#E5122F]/70" : "bg-white/[0.04]"}`} data-strap={s.id}>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-ui text-xs font-bold">{s.name}{s.role && <span className="font-normal text-white/60"> · {s.role}</span>}</p>
+              <p className="truncate text-[10.5px] text-white/45">{s.cam ? `Goes with ${camName(s.cam)}: off when it leaves air` : "Not tied to a camera"}</p>
+            </div>
+            {showing === s.id
+              ? <button type="button" disabled={busy === "strap"} onClick={() => void set("strap", { strap: "" })} className={`rounded-full bg-[#E5122F] px-3 py-1.5 font-ui text-[11px] font-bold text-white ${ring}`}>Take off</button>
+              : <button type="button" disabled={busy === "strap"} onClick={() => void set("strap", { strap: s.id })} className={go}>Show</button>}
+            <button type="button" onClick={() => void set("straps", { straps: studio.straps.filter((x) => x.id !== s.id) })} aria-label={`Remove ${s.name}`} className={`rounded px-1 text-white/40 hover:text-white ${ring}`}>×</button>
+          </li>
+        ))}
+        {!studio.straps.length && <li className="text-[11px] text-white/40">No names saved yet. Save the people you'll name before the show.</li>}
+      </ul>
+      <div className="mt-2 space-y-1.5">
+        <div className="flex gap-1.5">
+          <input className={input} value={name} maxLength={STUDIO_MAX.name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Pastor Ade Okafor" aria-label="Name to save" />
+          <input className={input} value={role} maxLength={STUDIO_MAX.role} onChange={(e) => setRole(e.target.value)} placeholder="Who they are" aria-label="Who they are" />
+        </div>
+        <div className="flex gap-1.5">
+          <select value={cam} onChange={(e) => setCam(e.target.value)} aria-label="The camera it goes with" className={`min-w-0 flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-[11px] text-white ${ring}`}>
+            <option value="">Not tied to a camera</option>
+            {stage.map((u) => <option key={u} value={u} className="text-ink">Goes with {camName(u)}</option>)}
+          </select>
+          <button type="button" disabled={!name.trim() || busy === "straps" || studio.straps.length >= STRAPS_MAX} onClick={save} className={go}>Save name</button>
+        </div>
+      </div>
     </div>
   );
 }

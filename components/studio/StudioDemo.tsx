@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import ProgramFrame from "./ProgramFrame";
 import ProgramDesk from "./ProgramDesk";
 import SoundPanel from "./SoundPanel";
+import PlatformComments from "./PlatformComments";
+import SourceMark from "@/components/lives/SourceMark";
+import { chatSourceOf } from "@/lib/live-destinations";
 import ScorePanel from "./ScorePanel";
 import { applyScore, cleanRundown } from "@/lib/studio-score";
 import { DEFAULT_MIX, cleanMixPatch, type MixState } from "@/lib/studio-mix";
@@ -24,11 +27,18 @@ const PEOPLE: Record<string, { name: string; avatar: string; role: string }> = {
   p1: { name: "Camera 2 · Wide", avatar: "", role: "Phone camera" }, p2: { name: "Camera 3 · Audience", avatar: "", role: "Phone camera" },
   p3: { name: "Camera 4 · Stage left", avatar: "", role: "Phone camera" }, p4: { name: "Camera 5 · Roaming", avatar: "", role: "Phone camera" },
 };
+// Pro mode: the team's own camera labels and when each camera joined (viewers see neither).
+const LABELS: Record<string, string> = { host: "Camera 1 · Host desk", g1: "Camera 6 · Guest chair" };
+const ADDED: Record<string, string> = { host: "16:58", g1: "17:02", g2: "17:04", g3: "17:05", p1: "17:01", p2: "17:01", p3: "17:03", p4: "17:06" };
 const SAMPLE = [
   { id: "c1", from: "v1", name: "Efua Addo", avatar: "", text: "We need to re-embrace our culture and survive economically, looking at the current state of affairs." },
   { id: "c2", from: "v2", name: "Jabari Mwangi", avatar: "", text: "The Oyo Empire had checks on the Alaafin long before Westminster. Why is this not in our syllabus?" },
   { id: "c3", from: "v3", name: "Sade Okonkwo", avatar: "", text: "Question for Dr. Mokoena: where should a parent start with a ten-year-old?" },
   { id: "c4", from: "v4", name: "Chidi Eze", avatar: "", text: "Watching from Enugu. The sound is perfect tonight!" },
+  // Pro mode: comments from the creator's YouTube and Facebook lives, and from ClockIt-Na and NotesCube, in the same chat.
+  { id: "c5", from: "youtube:y1", name: "Amaka Obi", avatar: "", text: "Greetings from London! Can Dr. Mokoena recommend a book on the Benin Kingdom?", src: "youtube" },
+  { id: "c6", from: "facebook:f1", name: "Someone on Facebook", avatar: "", text: "My grandfather told us these stories. Thank you for this.", src: "facebook" },
+  { id: "c7", from: "v7", name: "Tobi K.", avatar: "", text: "Sharing this with my whole class 🔥", src: "clockit" },
 ];
 const START: StudioState = {
   ...DEFAULT_STUDIO, on: false,
@@ -49,13 +59,18 @@ const SPEECH: [who: string, text: string][] = [
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function StudioDemo({ pro = false }: { pro?: boolean }) {
-  const [studio, setStudio] = useState<StudioState>(START);
+  // Pro mode: cameras carry no names; the people to name are saved ahead in Banners (owner, 27 Dec 2026).
+  const [studio, setStudio] = useState<StudioState>(pro ? { ...START, tileNames: false, lower: { ...START.lower, on: false }, straps: [
+    { id: "s1", name: "Tunde Bakare", role: "Host", cam: "host" }, { id: "s2", name: "Dr. Naledi Mokoena", role: "Historian and author", cam: "g1" },
+    { id: "s3", name: "Zanele Dube", role: "Teacher, Soweto", cam: "" },
+  ] } : START);
   const [stage, setStage] = useState<string[]>(pro ? ["host", "g1", "g2", "g3", "p1", "p2", "p3", "p4"] : ["host", "g1", "g2"]);
   // Media Studio Pro: who is on air (the rest of the stage waits backstage), the producer's next shot, and the phone-camera QR.
   const [onAir, setOnAir] = useState<string[]>(["host", "g1"]);
   const [shot, setShot] = useState<string[] | null>(null);
   const [shotLayout, setShotLayout] = useState<StudioLayout | null>(null);
   const [qr, setQr] = useState(false);
+  const [tryYt, setTryYt] = useState<string | undefined>("demo"); // Pro mode: the YouTube live connected
   // Pro mode's sound desk, with sample delays as the cameras would report them (a Wi-Fi phone a second behind).
   const [mix, setMix] = useState<MixState>({ ...DEFAULT_MIX, lat: { host: 110, g1: 140, g2: 160, g3: 150, p1: 190, p2: 1240, p3: 210, p4: 980 } });
   const backstage = Object.keys(PEOPLE).filter((u) => u !== "host" && !stage.includes(u) && (pro || !u.startsWith("p")));
@@ -135,7 +150,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
   const people: BackstagePerson[] = [
     ...stage.map((u): BackstagePerson => ({
       uid: u, name: u === "host" ? `${PEOPLE[u].name} (you)` : PEOPLE[u].name, avatar: "", stream: u === "host" ? cam : null, mirror: u === "host" && !screen,
-      onStage: !pro || onAir.includes(u), badge: pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : PEOPLE[u].role, micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
+      onStage: !pro || onAir.includes(u), badge: pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : PEOPLE[u].role, ...(pro ? { label: LABELS[u], added: ADDED[u] } : {}), micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
       primary: u === "host" ? undefined : { label: "Remove from stage", run: () => toStage(u, false) },
       actions: [
         ...(pro ? [pv.includes(u) ? { label: "Remove from preview", run: () => setShot(pv.filter((x) => x !== u)) } : { label: "Add to preview", run: () => (pv.length < PRO_ON_AIR_MAX ? setShot([...pv, u]) : flash(`Up to ${PRO_ON_AIR_MAX} on air at once.`)) },
@@ -174,7 +189,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
       notice={note ? <p className="rounded-lg bg-white/10 px-3 py-2 text-xs" role="status">{note}</p> : undefined}
       belowStage={pro ? <ProgramDesk studio={studio} preview={pv} onAir={onAir} backstage={stage.length - onAir.length} hostUid="host" me="host" person={(u) => PEOPLE[u]}
         videos={{}} myCam={cam} layout={shotLayout ?? studio.layout} setLayout={setShotLayout} busy={false}
-        onTake={() => { setOnAir(pv); if (shotLayout) setStudio((s) => ({ ...s, layout: shotLayout })); setShot(null); setShotLayout(null); }}
+        onTake={() => { setOnAir(pv); setStudio((s) => ({ ...s, layout: shotLayout ?? s.layout, ...(s.strapCam && !pv.includes(s.strapCam) ? { lower: { ...s.lower, on: false }, strapCam: "" } : {}) })); setShot(null); setShotLayout(null); }}
         onClear={() => { setShot(null); setShotLayout(null); }} /> : undefined}
       stage={<ProgramFrame studio={studio} stage={pro ? onAir : stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} hideSubs={!cc} />}
       layoutBar={<LayoutBar layout={studio.layout} busy={desk.busy === "layout"} onPick={(l) => void desk.set("layout", { layout: l })} screen={studio.screen ? PEOPLE[studio.screen]?.name : ""} />}
@@ -182,15 +197,16 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
       controls={controls}
       tabs={[
         {
-          id: "comments", label: "Comments", icon: "comments", badge: SAMPLE.length, body: (
+          id: "comments", label: "Comments", icon: "comments", badge: SAMPLE.filter((m) => pro || !("src" in m)).length, body: (
             <div className="space-y-3 p-3">
               <OnAirQueue studio={studio} desk={desk} />
               <ul className="space-y-2">
-                {SAMPLE.map((m) => {
+                {pro && <PlatformComments connected={{ youtube: tryYt }} status={{ youtube: true, facebook: false }} onConnect={async (p, link) => { if (p === "youtube") setTryYt(link ? "demo" : undefined); }} />}
+                {SAMPLE.filter((m) => pro || !("src" in m)).map((m) => {
                   const airing = studio.comment?.id === m.id;
                   return (
                     <li key={m.id} className={`rounded-lg p-3 text-sm ${airing ? "bg-[#E5122F]/15 ring-1 ring-[#E5122F]" : "bg-white/[0.05]"}`}>
-                      <b className="font-ui text-xs">{m.name}</b>
+                      <p className="font-ui text-xs">{pro && <SourceMark src={chatSourceOf(m)} className="mr-1.5" />}<b>{m.name}</b></p>
                       <p className="mt-0.5 text-white/85">{m.text}</p>
                       <div className="mt-2 flex gap-2 text-[11px]">
                         {airing
@@ -206,7 +222,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
             </div>
           ),
         },
-        { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} desk={desk} tryOut /> },
+        { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} labelOf={(u) => (pro ? LABELS[u] ?? "" : "")} desk={desk} tryOut /> },
         { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} /> },
         ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}
           onScore={(patch) => void act({ op: "score", patch })} onRundown={(patch) => void act({ op: "rundown", patch })} /> }] : []),

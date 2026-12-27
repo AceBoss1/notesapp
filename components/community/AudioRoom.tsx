@@ -33,6 +33,7 @@ import PersonActions from "@/components/gifts/PersonActions";
 import ProgramFrame from "@/components/studio/ProgramFrame";
 import ProgramDesk from "@/components/studio/ProgramDesk";
 import SoundPanel from "@/components/studio/SoundPanel";
+import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
 import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
 import StudioShell, { Backstage, Icon, LayoutBar, PRODUCT, Sheet, SettingRow, ring, type BackstagePerson, type Control } from "@/components/studio/StudioShell";
@@ -148,6 +149,8 @@ type Conn = { pc: RTCPeerConnection; kind: RoomLinkKind; peerAt: string; stream:
 // skin "feed": inside Notes Live's swipe feed (components/lives/LiveFeed.tsx). Viewers get the full-screen TikTok-style player
 // (components/lives/LivePlayer.tsx); the host, speakers, moderators and anyone invited up get this room as it has always been.
 // preview: the live's card from the feed, shown while the room loads. onClose: the feed's ×. onDone gets why the room closed.
+// "17:02": when a camera joined, for the team's backstage tiles.
+const clock = (iso?: string) => { const t = iso ? new Date(iso) : null; return t && !isNaN(t.getTime()) ? t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : undefined; };
 export type FeedPreview = { hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number };
 // startNote: something the server said as the live opened (it isn't recorded, so it isn't going out to a channel the host chose).
 export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, startNote }: { id: string; me: string; title?: string; onDone: (message?: string) => void; skin?: "feed"; preview?: FeedPreview; onClose?: () => void; startNote?: string }) {
@@ -884,13 +887,18 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           stream: u === me ? myCam : audioOnly ? null : videos[u] ?? null, mirror: u === me && mirrorSelf(facing, myScreen),
           onStage: !room.pro || onAir.includes(u), badge: room.pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "Speaker", micOff: isMicMuted(room, u),
           talking: !!levels[u] && !isMicMuted(room, u), focus: focusing && focusUid === u, busy: busy === u, primary,
+          ...(pro ? { label: room.camLabels?.[u]?.label, added: clock(room.cams?.[u] ?? room.joined[u]?.at) } : {}),
           actions: [
             ...(pro ? (pv.includes(u) ? [{ label: "Remove from preview", run: () => setNextShot(pv.filter((x) => x !== u)) }]
               : pv.length < PRO_ON_AIR_MAX ? [{ label: "Add to preview", run: () => setNextShot([...pv, u]) }] : []) : []),
             ...(pro ? (onAir.includes(u) ? [{ label: "Take off air now", run: () => void take(onAir.filter((x) => x !== u)) }]
               : onAir.length < PRO_ON_AIR_MAX ? [{ label: "Put on air now", run: () => void take([...onAir, u]) }] : []) : []),
             ...(canEdit && deskOn && stage.length > 1 ? [{ label: "Put in focus", run: () => void desk.set("focus", { focus: u === room.hostUid ? "" : u }) }] : []),
-            ...(canEdit && deskOn ? [{ label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: nameOf(u), on: true } }) }] : []),
+            ...(pro ? [{ label: room.camLabels?.[u] ? "Change this camera's label" : "Label this camera", run: () => {
+              const v = window.prompt("A label only your team sees, e.g. Camera 2 · Couple", room.camLabels?.[u]?.label ?? "");
+              if (v !== null) void desk.run("label", { op: "label", uid: u, label: v });
+            } }] : []),
+            ...(canEdit && deskOn && !pro ? [{ label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: nameOf(u), on: true } }) }] : []),
             ...speakerActions(u).filter((a) => !(removeAction && a.label === "Bring down")).map((a) => ({ ...a, label: a.label === "Bring down" ? "Remove from stage" : a.label, danger: /Bring down|Remove/.test(a.label) })),
           ],
         };
@@ -1013,11 +1021,13 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
               id: "comments", label: "Comments", icon: "comments", body: (
                 <div className="flex min-h-0 flex-1 flex-col">
                   {may("onair") && deskOn && <div className="flex-none border-b border-white/10 p-3"><OnAirQueue studio={studio} desk={desk} /></div>}
+                  {(role === "host" || may("onair")) && room.profile && <div className="flex-none border-b border-white/10 p-3"><PlatformComments connected={{ youtube: room.profile.youtube?.videoId, facebook: room.profile.facebook?.videoId }}
+                    onConnect={(platform, link) => capi("/api/lives", { action: "comments_connect", id, platform, link })} /></div>}
                   <RoomChatPanel embedded id={id} me={me} room={room} relay={relayRoom} live={live} perms={[...perms, ...(live.you?.mod ? COMMUNITY_MOD_PERMS : [])]} act={act} open onClose={() => {}} onNew={() => {}} remove={(mid) => act({ action: "unchat", messageId: mid })} />
                 </div>
               ),
             },
-            { id: "banners", label: "Banners", icon: "banners", body: canEdit ? <BannersPanel studio={studio} stage={stage} nameOf={nameOf} desk={desk} locked={locked} /> : noDesk },
+            { id: "banners", label: "Banners", icon: "banners", body: canEdit ? <BannersPanel studio={studio} stage={stage} nameOf={nameOf} desk={desk} locked={locked} labelOf={(u) => room.camLabels?.[u]?.label ?? ""} /> : noDesk },
             { id: "brand", label: "Brand", icon: "brand", body: canEdit ? <BrandPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : noDesk },
             ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={desk.busy === "score" || desk.busy === "rundown"}
               onScore={(patch) => void desk.run("score", { op: "score", patch })} onRundown={(patch) => void desk.run("rundown", { op: "rundown", patch })} /> }] : []),
@@ -1404,7 +1414,7 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
   // Notes Live Studio (lib/studio.ts): put this comment on the programme, or keep it in the on-air queue.
   const canAir = perms.includes("onair") && studioOn(room);
   const onAirId = room.studio?.comment?.id;
-  const air = (m: { id: string; from: string; name: string; avatar: string; text: string }, op: "comment" | "queue") => void act({ action: "studio", op, message: { id: m.id, from: m.from, name: m.name, avatar: m.avatar, text: m.text } });
+  const air = (m: { id: string; from: string; name: string; avatar: string; text: string; src?: string }, op: "comment" | "queue") => void act({ action: "studio", op, message: { id: m.id, from: m.from, name: m.name, avatar: m.avatar, text: m.text, src: m.src } });
   const over = (u: string) => mayActOn(room, me, u, perms);
   const [pinText, setPinText] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
@@ -1423,6 +1433,16 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
   const msgs = [...(live.on ? live.msgs : fsMsgs), ...slowLines].sort((a, b) => a.at.localeCompare(b.at));
   // LinkedIn Live (docs/CUBE_LIVE.md): the host's chat brings new LinkedIn comments in every 10 seconds (our server reads LinkedIn).
   const linkedinOn = room.status === "live" && room.hostUid === me && !!room.profile?.linkedin?.postUrn;
+  // Media Studio Pro: YouTube and Facebook comments (lib/platform-comments-server.ts). The host's and the team's chats ask; the server reads
+  // each platform at most as often as it allows, whoever asks, so several producers never bring a comment in twice.
+  const platformsOn = room.status === "live" && (room.hostUid === me || perms.includes("onair")) && !!(room.profile?.youtube || room.profile?.facebook);
+  useEffect(() => {
+    if (!platformsOn) return;
+    const pull = () => { void capi("/api/lives", { action: "comments_sync", id }).catch(() => {}); };
+    pull();
+    const t = window.setInterval(pull, 8_000);
+    return () => window.clearInterval(t);
+  }, [platformsOn, id]);
   useEffect(() => {
     if (!linkedinOn) return;
     const pull = () => { void capi("/api/lives", { action: "linkedin_sync", id }).catch(() => {}); };
@@ -1497,7 +1517,7 @@ function RoomChatPanel({ id, me, room, relay, live, perms, act, open, onClose, o
           <div key={m.id} className="group flex gap-2.5">
             <Avatar src={m.avatar} alt="" size={30} className="!h-[30px] !w-[30px] shrink-0 rounded-full" />
             <div className="min-w-0 flex-1">
-              <p className="font-ui text-xs">{showsSources(room.profile) && <SourceMark src={chatSourceOf(m)} className="mr-1.5" />}<span className="font-bold text-white/90">{m.from === me ? "You" : m.name}</span>{m.from !== me && room.profile?.gifts !== false && !m.from.startsWith("linkedin:") && <span className="ml-1 inline-block align-middle"><PersonActions uid={m.from} name={m.name} toKind={m.from === room.hostUid ? "host" : room.speakers.includes(m.from) ? "speaker" : "commenter"} context="live" liveId={id} where="a live's chat" text={m.text} dark compact /></span>}{badge(m.from) && <span className="ml-1.5 rounded bg-white/10 px-1.5 py-px text-[10px] uppercase tracking-wide text-white/60">{badge(m.from)}</span>}<span className="ml-1.5 text-white/35">{ago(m.at)}</span></p>
+              <p className="font-ui text-xs">{showsSources(room.profile) && <SourceMark src={chatSourceOf(m)} className="mr-1.5" />}<span className="font-bold text-white/90">{m.from === me ? "You" : m.name}</span>{m.from !== me && room.profile?.gifts !== false && !/^(linkedin|youtube|facebook):/.test(m.from) && <span className="ml-1 inline-block align-middle"><PersonActions uid={m.from} name={m.name} toKind={m.from === room.hostUid ? "host" : room.speakers.includes(m.from) ? "speaker" : "commenter"} context="live" liveId={id} where="a live's chat" text={m.text} dark compact /></span>}{badge(m.from) && <span className="ml-1.5 rounded bg-white/10 px-1.5 py-px text-[10px] uppercase tracking-wide text-white/60">{badge(m.from)}</span>}<span className="ml-1.5 text-white/35">{ago(m.at)}</span></p>
               <p className="whitespace-pre-line break-words text-sm text-white/85">{m.text}</p>
             </div>
             {(canPin || canAir || (m.from !== me && over(m.from) && (canRemove || canMute || canBan))) && (

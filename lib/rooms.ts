@@ -25,7 +25,7 @@
 // slow mode once the room passes the chatSlowAbove setting. Phone-to-phone rooms work as before (everyone in `joined`).
 
 import { hasConsented, type RoomRecordingState } from "./live-recording";
-import type { RoomLinkedIn } from "./live-destinations";
+import type { RoomFacebook, RoomLinkedIn, RoomYouTube } from "./live-destinations";
 import type { StreamKind } from "./stream-destinations";
 
 import { micLive } from "./studio-mix";
@@ -46,7 +46,7 @@ export const ROOM_CHAT_MAX = 500;
 // src: where it was typed, in a live that goes out to more than #NotesApp (lib/live-destinations.ts): "cube" on NotesCube, "clockit" in a
 // live opened from ClockIt-Na, "linkedin" a
 // LinkedIn comment brought in by our server; none is #NotesApp.
-export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "clockit" | "linkedin" };
+export type RoomChat = { from: string; name: string; avatar: string; text: string; at: string; ev?: RoomEventKind; teen?: boolean; src?: "cube" | "clockit" | "linkedin" | "youtube" | "facebook" };
 // battle: a live war or gifting challenge started, reached its goal or ended (lib/live-wars-server.ts). game: a streamed game started or
 // ended (lib/live-games-server.ts).
 export const ROOM_EVENT_KINDS = ["join", "share", "like", "gift", "follow", "burst", "slow", "battle", "game"] as const;
@@ -104,6 +104,8 @@ export type RoomDoc = {
   camCode?: { code: string; at: string; by: string }; cams?: Record<string, string>;
   // The producer's sound (lib/studio-mix.ts, 1C): same-room mode, volumes, sync. Server-written by studioStep "mix" and "lat".
   mix?: import("./studio-mix").MixState;
+  // Camera labels for the production team (studioStep "label"): viewers see only the picture.
+  camLabels?: Record<string, { label: string; at: string; by: string }>;
   // pinned: the message or announcement at the top of the chat. consentAsk: a moderator reminded a speaker to agree to the recording.
   pinned?: RoomPin | null; consentAsk?: Record<string, string>;
   // A member's own paid live (v0.141.0, lib/live-tickets.ts): hosted by the member, not a community (cid and communityName are ""). Only
@@ -123,7 +125,7 @@ export type RoomDoc = {
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
   // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
   challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeByGift?: number; challengeFinal?: "due" | "done";
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn; streams?: StreamKind[]; category?: string; state?: string };
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn; youtube?: RoomYouTube; facebook?: RoomFacebook; streams?: StreamKind[]; category?: string; state?: string };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;

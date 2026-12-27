@@ -1202,12 +1202,13 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
   let sent = op === "comment" || op === "queue" ? cleanComment(body.message, uid) : null;
   if (sent) {
     const kept = (await ref.collection("chat").doc(sent.id).get().catch(() => null))?.data() as RoomChat | undefined;
-    if (kept && !kept.ev) sent = cleanComment({ id: sent.id, from: kept.from, name: kept.name, avatar: kept.avatar, text: kept.text }, uid);
+    if (kept && !kept.ev) sent = cleanComment({ id: sent.id, from: kept.from, name: kept.name, avatar: kept.avatar, text: kept.text, src: kept.src }, uid);
   }
   const everyone = String(body.op ?? "") === "on" && body.on === true ? (await getRoomSettings(db)).studioEveryone === 1 : false;
   let logged = "";
   let seen: RoomDoc | null = null;
   let program: string[] | null = null;
+  let labelPatch: Record<string, unknown> | null = null;
   const studio = await db.runTransaction(async (tx) => {
     const r = (await tx.get(ref)).data() as RoomDoc | undefined;
     if (!r) throw new CommunityError(404, "That room wasn't found.");
@@ -1222,7 +1223,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
     } else {
       // Getting ready (owner, 25 Dec 2026): the graphics can be set while the studio is off. They are kept on the room but nobody else
       // sees them (every screen draws the studio only while it's on), so the host and editors prepare first and go on air with one tap.
-      if (!cur.on && !["set", "take", "score", "rundown"].includes(op)) throw new CommunityError(409, "The host hasn't switched the studio on.");
+      if (!cur.on && !["set", "take", "score", "rundown", "label"].includes(op)) throw new CommunityError(409, "The host hasn't switched the studio on.");
       const stage = [r.hostUid, ...r.speakers];
       switch (op) {
         // Media Studio Pro: Take. The producer's preview becomes the programme: who is on air, in order (the rest wait backstage).
@@ -1234,6 +1235,8 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
           program = out.program;
           const focus = cur.focus && out.program.includes(cur.focus) ? cur.focus : "";
           next = { ...cur, focus, layout: body.layout && isStudioLayout(body.layout) ? body.layout : cur.layout };
+          // A saved name that goes with a camera comes off with it (owner, 27 Dec 2026).
+          if (cur.strapCam && !out.program.includes(cur.strapCam)) next = { ...next, lower: { ...next.lower, on: false }, strapCam: "" };
           logged = "change who is on air";
           break;
         }
@@ -1262,6 +1265,17 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
           const moved = out.rundown.at !== cur.rundown.at || out.rundown.items[out.rundown.at] !== cur.rundown.items[cur.rundown.at];
           next = { ...cur, rundown: out.rundown, lower: moved && seg ? { ...cur.lower, kicker: cleanLine(seg, STUDIO_MAX.kicker) } : cur.lower };
           logged = "change the running order";
+          break;
+        }
+        // Media Studio Pro: a camera's own label ("Camera 2 · Couple"), for the production team only; viewers see just the picture.
+        case "label": {
+          need(r, uid, "studio");
+          if (!r.pro) throw new CommunityError(409, "Camera labels are part of Media Studio Pro.");
+          const who = String(body.uid ?? "");
+          if (!stage.includes(who)) throw new CommunityError(400, "That camera isn't in the studio.");
+          const label = cleanLine(body.label, 40);
+          labelPatch = { [`camLabels.${who}`]: label ? { label, at: now.toISOString(), by: uid } : FieldValue.delete() };
+          logged = label ? "label a camera" : "clear a camera's label";
           break;
         }
         case "clip": {
@@ -1330,7 +1344,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
       }
     }
     next = { ...next, at: now.toISOString() };
-    tx.update(ref, program ? { studio: next, program } : { studio: next });
+    tx.update(ref, { ...(labelPatch ?? {}), ...(program ? { studio: next, program } : { studio: next }) });
     return next;
   });
   if (logged && seen) await logMod(db, ref.id, seen, uid, logged);

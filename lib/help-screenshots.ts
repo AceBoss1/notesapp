@@ -5,6 +5,15 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "comments-every-platform": [
+    { src: "/help/screenshots/comments-every-platform/computer.webp", caption: "A YouTube comment on air, marked \"on YouTube\", with Comments from other platforms in the Comments tab.", width: 1280, height: 694 },
+    { src: "/help/screenshots/comments-every-platform/phone.webp", caption: "On a phone: YouTube connected, Facebook waiting for Meta, and each comment's mark.", width: 540, height: 919 },
+  ],
+  "camera-names": [
+    { src: "/help/screenshots/camera-names/computer.webp", caption: "No names on the cameras. A name saved in Banners → Names is on screen; Take off removes it.", width: 1280, height: 836 },
+    { src: "/help/screenshots/camera-names/phone-names.webp", caption: "Banners → Names on a phone: saved names, each with Show, and the camera it goes with.", width: 540, height: 919 },
+    { src: "/help/screenshots/camera-names/labels.webp", caption: "Backstage, your team sees each camera's label, the person and when it joined. Viewers never do.", width: 1280, height: 300 },
+  ],
   "studio-suites": [
     { src: "/help/screenshots/studio-suites/computer.webp", caption: "The Score tab on a computer: the scoreboard and the running order, with the board in the picture.", width: 1280, height: 836 },
     { src: "/help/screenshots/studio-suites/phone-picture.webp", caption: "What viewers see on a phone: the score, the half and the clock at the top.", width: 540, height: 919 },

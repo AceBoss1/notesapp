@@ -43,7 +43,7 @@ YouTube comments) and on a phone (upright with chat under the picture, or sidewa
 | 1B | Phone cameras by QR and camera-only guest seats; 9 on stage and 12 backstage; Preview and Program for the producer, on a laptop and a phone | v0.332.0 |
 | 1C | Same-room sound mode, the producer's mixer, automatic sync with a slider | v0.333.0 |
 | 1D | Suites and scoreboards (Events, Sports, News, Podcast) | v0.334.0 |
-| 2 | Per-camera recordings kept 30 days, talkback, comments from Facebook and YouTube in the chat | Later |
+| 2 | Camera names and labels (v0.335.0); comments from YouTube, ClockIt-Na, NotesCube and Facebook in one chat; talkback; per-camera recordings kept 30 days | In progress |
 | 3 | Its own front door and subscriptions for people outside #NotesApp (with the one-account rule) | Later |
 | 4 | Instant replay highlights for bigger tiers, "Connect with" buttons once the platforms approve | Later |
 
@@ -130,3 +130,45 @@ should still be able to switch to basic free version of this Media Studio Pro V2
 - The picture: `Scoreboard` in `components/studio/ProgramFrame.tsx` (the top bar), styled in `program.css`. The desk:
   `components/studio/ScorePanel.tsx` (the Score tab).
 - Tests: `npm run test:studio-score`; `tests/shows/live-shows.emulator.ts` (score and running order steps).
+
+## Phase 2: the owner's answers (27 Dec 2026)
+
+- **Camera names** (with the samples): "not every camera input needs a name below it ... viewers see it as just a camera angle, then when name is
+  needed, it must have been pre-saved in banners". Built first (v0.335.0, below).
+- **Comments**: "start with YouTube and build them at once. #NotesApp #ClockIt-Na #NotesCube #YouTube #Facebook". One chat with every source's
+  comments; Facebook is built at the same time and switches on once Meta approves the app.
+- **Recordings for each camera**: both: on the phone and uploaded after, or on our server for creators without space. Files are limited per plan
+  and can be downloaded any time in the 30 days; no paid extension for now.
+- **Trimming**: download only for now. Trimming a part and sending it to a standby editor is worth it, as a paid service, later.
+- **Talkback**: the host, producers, editors, and camera handlers and presenters who aren't on stage.
+
+## Camera names and labels (Phase 2, v0.335.0)
+
+- `StudioState.tileNames`: each camera's own name strap in the picture. `airShow` sets it off for every Media Studio Pro show; the basic studio
+  keeps it on. A switch in Banners → Names changes it.
+- `StudioState.straps` (20 at most) and `strapCam`: names saved ahead; `{ strap: id }` puts one on screen as a name strap, `{ strap: "" }` takes it
+  off. A name tied to a camera comes off when a TAKE leaves that camera out (studioStep "take").
+- `room.camLabels`: the team's own label for each camera (studioStep "label", the "studio" permission), shown with when it joined on the
+  backstage tiles. Viewers' screens never draw it.
+- Tests: `npm run test:camera-names`; `tests/shows/live-shows.emulator.ts`.
+
+## Comments from every platform (Phase 2, v0.336.0)
+
+Owner, 27 Dec 2026: "start with YouTube and build them at once. #NotesApp #ClockIt-Na #NotesCube #YouTube #Facebook".
+
+- #NotesApp, ClockIt-Na and NotesCube comments were already in one chat, each marked (`lib/live-destinations.ts` ChatSource). YouTube and
+  Facebook are added as sources `youtube` and `facebook`.
+- The host or a team member with the "onair" permission pastes their own live's link in Comments → **Comments from other platforms**
+  (`components/studio/PlatformComments.tsx`, route `/api/lives` actions `comments_status`, `comments_connect`, `comments_sync`). It is stored
+  on the room as `profile.youtube { videoId, chatId, page, next }` / `profile.facebook { videoId, since, next }`.
+- Their chats ask every 8 seconds; the server (`lib/platform-comments-server.ts`) takes a short lease on the room (`next`) so several
+  producers never bring a comment in twice, reads the platform, and writes each comment as a chat line with a fixed id (a hash of the
+  platform's comment id), `from: "youtube:<id>"`, `src: "youtube"`. Edge rooms are told too.
+- **YouTube**: needs `YOUTUBE_API_KEY` (YouTube Data API v3) in Vercel. Quota: 10,000 units a day per Google project; a chat read costs
+  about 5, so a room reads at most every 8 seconds (or as YouTube's `pollingIntervalMillis` asks): about 450 reads an hour, so roughly
+  4 hours of one live a day on the default quota. Ask Google for more quota before many shows use it. The first read keeps only the last
+  3 minutes of backlog.
+- **Facebook**: needs `FACEBOOK_LIVE_COMMENTS_TOKEN` (a Page token from a Meta app approved for live comments). Until then the card says
+  "Switches on once Meta approves #NotesApp" and never shows Facebook as connected.
+- A comment put on air keeps its source (`StudioComment.src`), so the card on air says "on YouTube".
+- Tests: `npm run test:platform-comments`, and `tests/shows/platform-comments.emulator.ts` in `npm run test:rooms-server`.

@@ -97,6 +97,20 @@ const fails = async (p: Promise<unknown>, status: number) => { await assert.reje
   await fails(R.studioStep(db, "showed", "showroom1", { op: "score", patch: { add: { side: "home", n: 7 } } }), 400);
   st = await R.studioStep(db, "showed", "showroom1", { op: "rundown", patch: { items: ["Tip-off", "Half-time"], at: 1 } });
   assert.equal(st.studio.rundown.at, 1); assert.equal(st.studio.lower.kicker, "Half-time");
+  // Camera names (owner, 27 Dec 2026): a Pro show starts with no names on the cameras; a name tied to a camera comes off with it on TAKE;
+  // camera labels are for the team (editors only).
+  assert.equal((await db.doc("communityRooms/showroom1").get()).data()!.studio.tileNames, false);
+  await R.studioStep(db, "showed", "showroom1", { op: "set", patch: { straps: [{ id: "n1", name: "Pastor Ade", role: "Host", cam: "showother" }] } });
+  await R.studioStep(db, "showed", "showroom1", { op: "take", uids: ["showhost", "showother"] });
+  st = await R.studioStep(db, "showed", "showroom1", { op: "set", patch: { strap: "n1" } });
+  assert.equal(st.studio.strapCam, "showother");
+  st = await R.studioStep(db, "showed", "showroom1", { op: "take", uids: ["showhost"] });
+  assert.equal(st.studio.lower.on, false); assert.equal(st.studio.strapCam, "");
+  await R.studioStep(db, "showed", "showroom1", { op: "label", uid: "showother", label: "Camera 2 · Couple" });
+  assert.equal((await db.doc("communityRooms/showroom1").get()).data()!.camLabels.showother.label, "Camera 2 · Couple");
+  await fails(R.studioStep(db, "showother", "showroom1", { op: "label", uid: "showother", label: "x" }), 403);
+  await R.studioStep(db, "showed", "showroom1", { op: "label", uid: "showother", label: "" });
+  assert.equal((await db.doc("communityRooms/showroom1").get()).data()!.camLabels?.showother, undefined);
   await db.doc("communityRooms/plainroom").set({ hostUid: "showhost", status: "live", speakers: [], joined });
   await fails(R.studioStep(db, "showhost", "plainroom", { op: "take", uids: ["showhost"] }), 409);
   assert.equal((await S.airShow(db, "showhost", show.id, new Date(), fakeStart) as { already?: boolean }).already, true, "pressing twice doesn't start a second live");

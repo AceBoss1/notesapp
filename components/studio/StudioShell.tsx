@@ -88,6 +88,8 @@ export type BackstagePerson = {
   uid: string; name: string; avatar: string; stream: MediaStream | null; mirror?: boolean;
   onStage: boolean; badge?: string; micOff?: boolean; talking?: boolean; focus?: boolean; waiting?: string;
   primary?: Action; actions: Action[]; busy?: boolean;
+  // Media Studio Pro: the team's own label for this camera, and when it joined (only the team sees these; viewers see just the picture).
+  label?: string; added?: string;
 };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "•";
 
@@ -151,7 +153,8 @@ function PersonTile({ p }: { p: BackstagePerson }) {
       </div>
       <Menu label={`More for ${p.name}`} actions={p.actions} className="absolute right-1.5 top-1.5 z-10" />
       <div className="px-2 pb-2 pt-1.5">
-        <p className="truncate font-ui text-xs font-bold" title={p.name}>{p.name}</p>
+        <p className="truncate font-ui text-xs font-bold" title={p.label ? `${p.label} (${p.name})` : p.name}>{p.label || p.name}</p>
+        {(p.label || p.added) && <p className="truncate text-[10.5px] text-white/60" data-cam-meta>{p.label ? p.name : ""}{p.label && p.added ? " · " : ""}{p.added ? `added ${p.added}` : ""}</p>}
         <p className="truncate text-[10.5px] text-white/50">{p.badge || " "}</p>
         {p.primary && (
           <button type="button" disabled={p.busy} onClick={p.primary.run}

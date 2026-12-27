@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TICKER_SECONDS, clipOffset, layoutFor, programTiles, shownSubs, subKey, type StudioClip, type StudioState } from "@/lib/studio";
 import { SPORTS, clockMs, clockText, periodText, type ScoreState } from "@/lib/studio-score";
+import { CHAT_SOURCE_LABEL, chatSourceOf } from "@/lib/live-destinations";
 import "./program.css";
 
 // The programme: what everyone in a live sees when the host has the studio on (lib/studio.ts). The cameras (or each person's picture
@@ -39,7 +40,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
   const streamOf = (u: string) => (u === me ? myCam : videos[u] ?? null);
   const tile = (u: string) => (
     <Tile key={u} name={u === me ? `${person(u).name} (you)` : person(u).name} avatar={person(u).avatar} sub={sub?.(u) ?? ""} stream={streamOf(u)}
-      mirror={u === me && studio.screen !== u} whole={studio.screen === u} talking={!!talking?.[u]} />
+      mirror={u === me && studio.screen !== u} whole={studio.screen === u} talking={!!talking?.[u]} named={studio.tileNames} />
   );
   const cols = layout === "row" ? (tiles.length === 3 ? "1.25fr 1fr 1fr" : `repeat(${tiles.length}, 1fr)`) : layout === "grid" ? `repeat(${tiles.length <= 4 ? 2 : 3}, 1fr)` : undefined;
   const { bug, lower, ticker } = studio;
@@ -86,7 +87,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
             )}
             {studio.comment && (
               <div className="nls-vc" key={studio.comment.id}>
-                <div className="nls-vc-h"><span>VIEWER COMMENT</span><span>on NotesApp</span></div>
+                <div className="nls-vc-h"><span>VIEWER COMMENT</span><span>on {CHAT_SOURCE_LABEL[chatSourceOf(studio.comment)].replace("#", "")}</span></div>
                 <div className="nls-vc-b">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {studio.comment.avatar ? <img src={studio.comment.avatar} alt="" /> : <span>{initials(studio.comment.name)}</span>}
@@ -104,7 +105,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
   );
 }
 
-function Tile({ name, avatar, sub, stream, mirror, whole, talking }: { name: string; avatar: string; sub: string; stream: MediaStream | null; mirror: boolean; whole: boolean; talking: boolean }) {
+function Tile({ name, avatar, sub, stream, mirror, whole, talking, named = true }: { name: string; avatar: string; sub: string; stream: MediaStream | null; mirror: boolean; whole: boolean; talking: boolean; named?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
   return (
@@ -113,7 +114,7 @@ function Tile({ name, avatar, sub, stream, mirror, whole, talking }: { name: str
         ? <video ref={ref} autoPlay playsInline muted data-fit={whole ? "contain" : "cover"} style={mirror ? { transform: "scaleX(-1)" } : undefined} />
         // eslint-disable-next-line @next/next/no-img-element
         : <div className="nls-face">{avatar ? <img src={avatar} alt="" /> : <span>{initials(name)}</span>}</div>}
-      <div className="nls-strap"><b>{name}</b>{sub && <i>{sub}</i>}</div>
+      {named && <div className="nls-strap"><b>{name}</b>{sub && <i>{sub}</i>}</div>}
     </div>
   );
 }

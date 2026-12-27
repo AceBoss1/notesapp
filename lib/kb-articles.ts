@@ -802,6 +802,28 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
+    A("camera-names", "Camera names and labels in Media Studio Pro", "Publishing and earning", `
+In a Media Studio Pro show, viewers see each camera as an angle, with no name under it. This is the same in every suite: weddings, church services, conferences, sports, news and podcasts. Try it first on [the studio try-out](/studio?pro=1).
+
+**Show a name only when it's needed.** Open **Banners → Names** before the show and save the people you'll name, with who they are: "Pastor Ade Okafor · Senior pastor". During the show, press **Show** and the name goes on screen; press **Take off** to remove it.
+
+**A name can go with a camera.** When you save a name, choose the camera it goes with. Press TAKE to a camera that doesn't show that person, and the name comes off by itself.
+
+**Labels for your team.** In a camera's ⋯ menu, choose **Label this camera** ("Camera 2 · Couple"). Backstage, your team sees each camera's label, the person behind it and when it joined. Viewers never see labels.
+
+**Want names on every camera?** Switch on **A name on each camera** at the top of Names. The basic, free studio keeps names on, as before.`),
+    A("comments-every-platform", "Comments from YouTube, Facebook, ClockIt-Na and NotesCube in one chat", "Publishing and earning", `
+In a Media Studio Pro live, comments from everywhere your live is seen come into one chat, each with a mark saying where it was written: **#NotesApp**, **ClockIt-Na**, **NotesCube**, **YouTube** or **Facebook**. Try it first on [the studio try-out](/studio?pro=1).
+
+**#NotesApp, ClockIt-Na and NotesCube** comments come in by themselves.
+
+**YouTube:** start your live on YouTube with its live chat on (send it there with your stream key in **Go live with Media Studio Pro**). Then in the **Comments** tab, under **Comments from other platforms**, paste your YouTube live's link (youtube.com/live/… or youtu.be/…) and press **Connect**. New YouTube comments and Super Chats come in every few seconds. Press **Stop** to stop bringing them in.
+
+**Facebook:** the same, with your Facebook live video's link. Facebook comments switch on once Meta approves #NotesApp; until then the card says so, and your live still goes out to Facebook.
+
+**On air.** Put any comment on air, from any platform. The card viewers see says where it came from, for example "on YouTube".
+
+**Who can do it:** the host, and the team members who may put comments on air.`),
     A("studio-suites", "Suites, scoreboards and the running order in Media Studio Pro", "Publishing and earning", `
 When you set up a show with **Go live with Media Studio Pro**, the **Suite** step picks a look for it: a wedding, a church service, a conference, football, boxing, basketball, wrestling, news or a podcast. Try it first on [the studio try-out](/studio?pro=1).
 

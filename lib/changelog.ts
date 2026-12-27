@@ -11,6 +11,28 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.336.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: comments from your own YouTube live come into the same chat as #NotesApp, ClockIt-Na and NotesCube comments, each marked with where it was written. Paste your YouTube live's link in the Comments tab." },
+      { kind: "added", text: "Facebook comments are built in the same way and switch on once Meta approves #NotesApp." },
+      { kind: "changed", text: "A comment on air now says where it came from, for example \"on YouTube\"." },
+      { kind: "added", text: "Help: Comments from YouTube, Facebook, ClockIt-Na and NotesCube in one chat." },
+    ],
+  },
+  {
+    version: "v0.335.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "changed", text: "Media Studio Pro: viewers see each camera as an angle, with no name under it, in every suite (events, worship, sports, news and podcasts). A switch in Banners puts names back on the cameras for a show that wants them." },
+      { kind: "added", text: "Names saved ahead: in Banners → Names, save the people you'll name, then Show or Take off with one tap. A name can go with a camera and comes off by itself when you TAKE to another camera." },
+      { kind: "added", text: "Camera labels for your team: label each camera (\"Camera 2 · Couple\") and see when it joined. Only the team sees them." },
+      { kind: "added", text: "Help: Camera names and labels in Media Studio Pro." },
+    ],
+  },
+  {
     version: "v0.334.0",
     bump: "minor",
     date: "2026-12-27",

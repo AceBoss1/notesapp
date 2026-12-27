@@ -49,9 +49,14 @@ export const STUDIO_MAX = { kicker: 40, head: 110, name: 60, role: 90, show: 40,
 // The logo and the LIVE badge at the top of the picture. logo "": the NotesApp mark.
 export type StudioBug = { on: boolean; logo: string; show: string; place: string; live: boolean; clock: boolean };
 export type StudioLower = { on: boolean; style: LowerStyle; kicker: string; head: string; name: string; role: string };
+// A name strap saved ahead (owner, 27 Dec 2026: "when name is needed, it must have been pre-saved in banners ... so producer or editor
+// or owner makes it show on screen and takes it out"). cam: the camera it goes with ("" none); it goes off when that camera leaves air.
+export type StudioStrap = { id: string; name: string; role: string; cam: string };
+export const STRAPS_MAX = 20;
 export type StudioTicker = { on: boolean; tag: string; lines: string[]; speed: TickerSpeed };
 // A viewer's comment on air (or waiting in the queue). by: the moderator who chose it.
-export type StudioComment = { id: string; from: string; name: string; avatar: string; text: string; by: string };
+// src: where it was written (lib/live-destinations.ts ChatSource; none = #NotesApp), so the card on air says "on YouTube".
+export type StudioComment = { id: string; from: string; name: string; avatar: string; text: string; by: string; src?: string };
 // A clip playing for everyone: an intro, an outro, a video or a sound in between, or a picture (a slide, a title card). `at` is when
 // it started, so someone who joins half way sees it from the right place. ad: a full-screen sponsor's video, marked as an advertisement.
 export type StudioClipKind = "video" | "audio" | "image";
@@ -83,6 +88,10 @@ export type StudioState = {
   subs: StudioSubs; said: SubLine[]; // automatic subtitles, and the lines on screen (two at most)
   // Media Studio Pro suites (lib/studio-score.ts, 1D): the sports scoreboard, and the show's running order.
   score: ScoreState | null; rundown: Rundown;
+  // Camera names (owner, 27 Dec 2026: "not every camera input needs a name below it ... viewers see it as just a camera angle"). tileNames:
+  // each camera's own name strap in the picture (Media Studio Pro shows are set up with it off). straps: names saved ahead; strapCam: the
+  // camera the name on screen goes with.
+  tileNames: boolean; straps: StudioStrap[]; strapCam: string;
   at: string;
 };
 
@@ -92,7 +101,7 @@ export const DEFAULT_STUDIO: StudioState = {
   lower: { on: false, style: "headline", kicker: "", head: "", name: "", role: "" },
   ticker: { on: false, tag: "NOTES LIVE", lines: [], speed: "normal" },
   caption: "", comment: null, queue: [], clip: null, sponsor: null, screen: "",
-  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, at: "",
+  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, tileNames: true, straps: [], strapCam: "", at: "",
 };
 // The room's studio with every field present (a room from before, or a half-written one, reads as the defaults).
 export function studioOf(r: { studio?: Partial<StudioState> | null } | null | undefined): StudioState {
@@ -106,6 +115,7 @@ export function studioOf(r: { studio?: Partial<StudioState> | null } | null | un
     said: Array.isArray(s.said) ? s.said : [],
     score: s.score && isSport(s.score.sport) ? s.score : null,
     rundown: s.rundown && Array.isArray(s.rundown.items) ? { items: s.rundown.items, at: Number(s.rundown.at) || 0 } : { items: [], at: 0 },
+    tileNames: s.tileNames !== false, straps: Array.isArray(s.straps) ? s.straps : [], strapCam: typeof s.strapCam === "string" ? s.strapCam : "",
   };
 }
 export const studioOn = (r: { studio?: Partial<StudioState> | null } | null | undefined) => r?.studio?.on === true;
@@ -139,7 +149,7 @@ export const clipKindOf = (url: string): StudioClipKind => (/\.(mp4|webm|mov)(\?
 
 // What an editor sent for the graphics, laid over the studio as it stands. Only the fields named here change; anything unknown is
 // dropped. `file`: checks an address (ownStudioFile, bound to the storage and the editor by the server).
-export type StudioPatch = Partial<Pick<StudioState, "layout" | "theme" | "focus" | "caption">> & { subs?: Partial<Pick<StudioSubs, "on" | "look" | "names" | "lang">>; bug?: Partial<StudioBug>; lower?: Partial<StudioLower>; ticker?: Partial<StudioTicker>; sponsor?: Partial<StudioSponsor> | null };
+export type StudioPatch = Partial<Pick<StudioState, "layout" | "theme" | "focus" | "caption" | "tileNames">> & { straps?: unknown; strap?: unknown } & { subs?: Partial<Pick<StudioSubs, "on" | "look" | "names" | "lang">>; bug?: Partial<StudioBug>; lower?: Partial<StudioLower>; ticker?: Partial<StudioTicker>; sponsor?: Partial<StudioSponsor> | null };
 export function applyStudioPatch(cur: StudioState, input: unknown, opts: { file: (url: unknown) => string | null; stage: readonly string[] }): { ok: true; studio: StudioState } | { ok: false; error: string } {
   const p = obj(input);
   const next: StudioState = { ...cur, bug: { ...cur.bug }, lower: { ...cur.lower }, ticker: { ...cur.ticker, lines: [...cur.ticker.lines] } };
@@ -147,6 +157,24 @@ export function applyStudioPatch(cur: StudioState, input: unknown, opts: { file:
   if ("theme" in p) next.theme = pick(p.theme, STUDIO_THEMES.map((t) => t.id), cur.theme);
   if ("focus" in p) { const f = String(p.focus ?? ""); next.focus = f && opts.stage.includes(f) ? f : ""; }
   if ("caption" in p) next.caption = cleanLine(p.caption, STUDIO_MAX.caption);
+  if ("tileNames" in p) next.tileNames = bool(p.tileNames, cur.tileNames);
+  if ("straps" in p) {
+    if (!Array.isArray(p.straps)) return { ok: false, error: "That list of names wasn't understood." };
+    const seen = new Set<string>();
+    next.straps = p.straps.map(obj).map((x) => ({ id: cleanLine(x.id, 40), name: cleanLine(x.name, STUDIO_MAX.name), role: cleanLine(x.role, STUDIO_MAX.role), cam: cleanLine(x.cam, 128) }))
+      .filter((x) => x.id && x.name && !seen.has(x.id) && (seen.add(x.id), true)).slice(0, STRAPS_MAX);
+  }
+  // { strap: id } puts a saved name on screen (as a name strap), and remembers its camera; { strap: "" } takes it off.
+  if ("strap" in p) {
+    const id = String(p.strap ?? "");
+    if (!id) { next.lower = { ...next.lower, on: false }; next.strapCam = ""; }
+    else {
+      const st = next.straps.find((x) => x.id === id);
+      if (!st) return { ok: false, error: "Save that name in Banners first." };
+      next.lower = { ...next.lower, on: true, style: "name", name: st.name, role: st.role };
+      next.strapCam = st.cam;
+    }
+  } else if ("lower" in p) next.strapCam = "";
   if ("subs" in p) {
     const b = obj(p.subs);
     next.subs = { ...cur.subs, on: bool(b.on, cur.subs.on), look: pick(b.look, SUB_LOOKS, cur.subs.look), names: bool(b.names, cur.subs.names), lang: pick(b.lang, SUB_LANGS, cur.subs.lang) };
@@ -197,7 +225,8 @@ export function cleanComment(input: unknown, by: string): StudioComment | null {
   const id = cleanLine(c.id, 80), text = cleanLine(c.text, STUDIO_MAX.comment), from = cleanLine(c.from, 128);
   if (!id || !text || !from) return null;
   const avatar = String(c.avatar ?? "");
-  return { id, from, name: cleanLine(c.name, STUDIO_MAX.name) || "A viewer", avatar: /^https:\/\/[^\s"'<>]{1,500}$/.test(avatar) ? avatar : "", text, by };
+  const src = ["cube", "clockit", "linkedin", "youtube", "facebook"].includes(String(c.src)) ? String(c.src) : undefined;
+  return { id, from, name: cleanLine(c.name, STUDIO_MAX.name) || "A viewer", avatar: /^https:\/\/[^\s"'<>]{1,500}$/.test(avatar) ? avatar : "", text, by, ...(src ? { src } : {}) };
 }
 export function queueWith(queue: readonly StudioComment[], c: StudioComment): StudioComment[] {
   return [...queue.filter((q) => q.id !== c.id), c].slice(-STUDIO_MAX.queue);

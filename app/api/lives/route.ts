@@ -5,6 +5,7 @@ import { goLiveCheck, liveNow, profileLiveLobby, profileLiveOf, profileLiveSumma
 import { rateLimit } from "@/lib/rate-limit";
 import { blockedWith } from "@/lib/live-popularity-server";
 import { linkedinLiveStatus, syncLinkedInComments } from "@/lib/linkedin-live-server";
+import { connectPlatformComments, platformCommentsStatus, syncPlatformComments } from "@/lib/platform-comments-server";
 import { removeStreamKey, saveStreamKey, streamsView } from "@/lib/stream-destinations-server";
 import { CommunityError } from "@/lib/community-server";
 import { airShow, createShow, deleteShow, myShows, readShow, saveShow } from "@/lib/live-shows-server";
@@ -102,6 +103,18 @@ export async function POST(req: NextRequest) {
       case "stream_key_save": return NextResponse.json(await saveStreamKey(db, uid, b));
       case "stream_key_remove": return NextResponse.json(await removeStreamKey(db, uid, b.kind));
       case "linkedin_sync": return NextResponse.json(await syncLinkedInComments(db, uid, b.id));
+      // Media Studio Pro: comments from the creator's YouTube and Facebook lives (lib/platform-comments-server.ts).
+      case "comments_status": return NextResponse.json(platformCommentsStatus());
+      case "comments_connect": {
+        const limited = await rateLimit(req, "comments-connect", uid, 20, 600);
+        if (limited) return limited;
+        return NextResponse.json(await connectPlatformComments(db, uid, b.id, b.platform, b.link));
+      }
+      case "comments_sync": {
+        const limited = await rateLimit(req, "comments-sync", uid, 240, 600);
+        if (limited) return limited;
+        return NextResponse.json(await syncPlatformComments(db, uid, b.id));
+      }
       case "enter": return NextResponse.json(await enterPaidLive(db, uid, b.id));
       case "cancel": return NextResponse.json(await cancelLiveEvent(db, uid, b.id));
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
