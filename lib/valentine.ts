@@ -3,9 +3,16 @@
 // the leading creators meet in fan battles (lib/live-wars.ts). Pure: the settings, the phases, the tags, the points, the winners and the
 // prizes. lib/valentine-server.ts does the reads and writes.
 //
+<<<<<<< HEAD
 // Nothing here opens it. Two switches in Admin → Growth → Valentine challenge both start off: `shown` (the public pages exist at all) and
 // `open` (entries, between the dates). The prizes aren't announced before the regulator has registered the promotion, so with `shown` off
 // every public page answers "not found" and nothing on the site mentions it.
+=======
+// Three switches in Admin → Growth → Valentine challenge. `shown` (on since 27 Dec 2026, Adams: "the valentine challenge page should be
+// visible only not available for anyone to start yet"): /valentine says what's coming, and nobody can enter. `details`: the prizes, dates,
+// points, rules and the other pages, off until the lawyer has checked the rules and the regulator has registered the promotion. `open`:
+// entries, between the dates. With `shown` off every public page answers "not found" and nothing on the site mentions it.
+>>>>>>> push/valentine-visible
 
 export const VALENTINE_TAGS = ["NaLoveDoAm", "ForMyDayOnes", "NaMyPersonBeThis"] as const;
 export type ValentineTag = (typeof VALENTINE_TAGS)[number];
@@ -28,7 +35,11 @@ export type ValentineShow = {
   champion: string; // the uid that won the last battle
 };
 export type ValentineSettings = {
+<<<<<<< HEAD
   shown: boolean; open: boolean;
+=======
+  shown: boolean; details: boolean; open: boolean;
+>>>>>>> push/valentine-visible
   million: boolean; // the pages may mention the ₦1m challenge
   opensAt: string; closesAt: string; countEndsAt: string; winnersAt: string; showAt: string;
   maxEntries: number; minMembers: number; risingUnder: number; returnDays: number; thankYouPlaces: number;
@@ -38,7 +49,11 @@ export type ValentineSettings = {
   show: ValentineShow;
 };
 export const DEFAULT_VALENTINE: ValentineSettings = {
+<<<<<<< HEAD
   shown: false, open: false, million: false,
+=======
+  shown: true, details: false, open: false, million: false,
+>>>>>>> push/valentine-visible
   opensAt: "2027-02-05T00:00:00+01:00", closesAt: "2027-02-21T23:59:59+01:00", countEndsAt: "2027-02-28T23:59:59+01:00",
   winnersAt: "2027-03-05T12:00:00+01:00", showAt: "2027-02-21T20:30:00+01:00",
   maxEntries: 3, minMembers: 5, risingUnder: 500, returnDays: 2, thankYouPlaces: 30,
@@ -51,7 +66,11 @@ const NUMBERS: Partial<Record<keyof ValentineSettings, [number, number]>> = {
   pointsWatch: [0, 1000], pointsLike: [0, 1000], pointsComment: [0, 1000], pointsMember: [0, 1000], liveMinutes: [1, 120], flagAt: [1, 50], holdAt: [1, 50],
 };
 const DATES = ["opensAt", "closesAt", "countEndsAt", "winnersAt", "showAt"] as const;
+<<<<<<< HEAD
 const SWITCHES = ["shown", "open", "million"] as const;
+=======
+const SWITCHES = ["shown", "details", "open", "million"] as const;
+>>>>>>> push/valentine-visible
 const words = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const cleanShow = (v: unknown): ValentineShow => {
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
@@ -95,6 +114,7 @@ export function cleanValentineSettings(input: unknown, now: ValentineSettings): 
   const m = { ...now, ...out };
   if (!(Date.parse(m.opensAt) < Date.parse(m.closesAt) && Date.parse(m.closesAt) <= Date.parse(m.countEndsAt) && Date.parse(m.countEndsAt) <= Date.parse(m.winnersAt))) return "The dates must run in order: opening, closing, the end of counting, then the winners.";
   if (m.flagAt >= m.holdAt) return "The flag score must be below the hold-out score.";
+<<<<<<< HEAD
   if (m.open && !m.shown) return "Show the pages before you open entries.";
   return out;
 }
@@ -104,6 +124,20 @@ export function cleanValentineSettings(input: unknown, now: ValentineSettings): 
 export type ValentinePhase = "hidden" | "soon" | "open" | "counting" | "checking" | "done";
 export function phaseOf(s: Pick<ValentineSettings, "shown" | "open" | "opensAt" | "closesAt" | "countEndsAt" | "winnersAt">, now: Date): ValentinePhase {
   if (!s.shown) return "hidden";
+=======
+  if (m.details && !m.shown) return "Show the page before you show the prizes, dates and rules. To hide everything, hide those first.";
+  if (m.open && !m.details) return "Show the prizes, dates and rules before you open entries. To hide them, close entries first.";
+  return out;
+}
+
+// Where the challenge stands. hidden: nothing public. teaser: only /valentine, saying what's coming, whatever the dates say. soon: the pages are up, entries aren't open (or the switch is off). open: entries.
+// counting: closed, and the last new members still have time to come back. checking: counted, until the winners' day. done.
+export type ValentinePhase = "hidden" | "teaser" | "soon" | "open" | "counting" | "checking" | "done";
+export const notYet = (p: ValentinePhase): boolean => p === "hidden" || p === "teaser"; // nothing to enter, read or ask about yet
+export function phaseOf(s: Pick<ValentineSettings, "shown" | "details" | "open" | "opensAt" | "closesAt" | "countEndsAt" | "winnersAt">, now: Date): ValentinePhase {
+  if (!s.shown) return "hidden";
+  if (!s.details) return "teaser";
+>>>>>>> push/valentine-visible
   const t = now.getTime();
   if (t > Date.parse(s.winnersAt)) return "done";
   if (t > Date.parse(s.countEndsAt)) return "checking";

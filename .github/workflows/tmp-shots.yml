@@ -36,7 +36,7 @@ jobs:
       # The challenge runs in February: only its own files read the day as 47 days ahead (12 February 2027) for the pictures.
       - name: Draw it as on 12 February
         run: |
-          grep -rl "new Date()" lib/valentine*.ts components/valentine "app/(main)/valentine" | tr '\n' '\0' | xargs -0 sed -i "s/new Date()/new Date(Date.UTC(2027, 1, 12, 11))/g"
+          echo "the page as it is today"
           sed -i "s/^const nextConfig = {/const nextConfig = {\n  reactStrictMode: false,/" next.config.js && grep -n reactStrictMode next.config.js
       - name: Take the pictures
         run: |

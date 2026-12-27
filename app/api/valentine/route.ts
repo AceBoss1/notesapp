@@ -2,12 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ValentineError, askAbout, enter, judgeList, judgeMark, myValentine, publicValentine, recountMine, remindMe, withdraw } from "@/lib/valentine-server";
+<<<<<<< HEAD
+=======
+import { notYet } from "@/lib/valentine";
+>>>>>>> push/valentine-visible
 import { ChallengeError, enrol } from "@/lib/challenge-server";
 
 export const dynamic = "force-dynamic";
 
+<<<<<<< HEAD
 // The Valentine creator challenge (lib/valentine-server.ts). While its pages are switched off, GET says only { phase: "hidden" } and
 // everything else answers 404.
+=======
+// The Valentine creator challenge (lib/valentine-server.ts). While its pages are switched off, or only say what's coming, GET says only
+// { phase: "hidden" } or { phase: "teaser" } (never the prizes, dates or numbers), nobody can enter, and everything else answers 404.
+>>>>>>> push/valentine-visible
 // GET                     → the public state: phase, dates, contenders, champion, announced winners (cached a minute)
 // GET ?me=1   (signed in) → my numbers, my entries and what I could enter
 // GET ?judge=1            → the entries to mark (the challenge's judges only)
@@ -34,7 +43,11 @@ export async function GET(req: NextRequest) {
     if (q.get("me") === "1") return NextResponse.json(await myValentine(db, (await me(req)).uid), own);
     if (q.get("judge") === "1") return NextResponse.json({ entries: await judgeList(db, (await me(req)).uid) }, own);
     const p = await publicValentine(db);
+<<<<<<< HEAD
     return NextResponse.json(p.phase === "hidden" ? { phase: "hidden" } : p, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
+=======
+    return NextResponse.json(notYet(p.phase) ? { phase: p.phase } : p, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
+>>>>>>> push/valentine-visible
   } catch (e) {
     return fail(e);
   }

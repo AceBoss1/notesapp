@@ -32,6 +32,34 @@ export const Million = ({ title, children }: { title: string; children: ReactNod
 );
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
+<<<<<<< HEAD
+=======
+// ── /valentine, while it only says what's coming ──
+// No prizes, dates, points or rules here: those wait for the lawyer and the regulator. Nobody can enter, so the button does nothing.
+export function TeaserView() {
+  return (
+    <div className="mx-auto max-w-5xl sm:px-6 sm:pt-8" data-valentine-teaser>
+      <Hero eyebrow="Valentine challenge · Coming soon" title="Love did what?">
+        <p>Tell us what love made you do. The best decision of your life, or the worst one.</p>
+        <p className="mt-4 flex flex-wrap gap-2">{VALENTINE_TAGS.map((t) => <Tag key={t} tag={t} dark />)}</p>
+        <button type="button" disabled className="mt-5 w-full cursor-not-allowed rounded-full bg-white/10 px-10 py-3.5 font-ui text-[15px] font-bold text-white/70 sm:w-auto">Entries aren&apos;t open yet</button>
+        <p className="mt-3 text-sm">Nobody can enter yet. How it works will be on this page before entries open.</p>
+      </Hero>
+      <div className="grid gap-9 px-5 pb-16 pt-7 sm:px-0 lg:grid-cols-[1.2fr_1fr]">
+        <section aria-labelledby="stories">
+          <h2 id="stories" className="font-display text-2xl text-ink">Which story will you tell?</h2>
+          <div className="mt-3 grid gap-3">{VALENTINE_TAGS.map((t) => <Card key={t} title={`#${t}`}>{TAG_HINT[t]}</Card>)}</div>
+        </section>
+        <div className="space-y-4">
+          <Note rose><strong>Posting with a tag now doesn&apos;t enter you.</strong> Keep your story ready until entries open.</Note>
+          <Note><strong>Telling a hard one?</strong> Change names, hide your face or use only your voice. If other people are in it, ask them first.</Note>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+>>>>>>> push/valentine-visible
 // ── /valentine ──
 export function ChallengeView({ p, now }: { p: PublicValentine; now: Date }) {
   const s = p.settings;

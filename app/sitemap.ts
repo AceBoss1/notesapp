@@ -14,7 +14,11 @@ import { valentineSettings } from "@/lib/valentine-server";
 import { sitemapTournaments, withTimeout } from "@/lib/arcade/tournament-share-server";
 
 // The Valentine challenge's pages, only once they are switched on.
+<<<<<<< HEAD
 const valentineShown = async () => { try { return (await valentineSettings(getAdminDb())).shown; } catch { return false; } };
+=======
+const valentinePaths = async () => { try { const s = await valentineSettings(getAdminDb()); return !s.shown ? [] : s.details ? ["", "/show", "/rules"] : [""]; } catch { return []; } };
+>>>>>>> push/valentine-visible
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${SITE.url}/`, changeFrequency: "weekly", priority: 1 },
@@ -53,7 +57,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/help`, changeFrequency: "weekly", priority: 0.5 },
     { url: `${SITE.url}/nana`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/challenge`, changeFrequency: "monthly", priority: 0.4 },
+<<<<<<< HEAD
     ...(await valentineShown() ? ["", "/show", "/rules"].map((p) => ({ url: `${SITE.url}/valentine${p}`, changeFrequency: "daily" as const, priority: 0.5 })) : []),
+=======
+    ...(await valentinePaths()).map((p) => ({ url: `${SITE.url}/valentine${p}`, changeFrequency: "daily" as const, priority: 0.5 })),
+>>>>>>> push/valentine-visible
     { url: `${SITE.url}/certificates`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/calls`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/life`, changeFrequency: "weekly", priority: 0.6 },

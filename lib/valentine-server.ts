@@ -21,7 +21,11 @@ import { accountSignals, addMonths, excluded, score, verdictFor, type Account, t
 import { accountsOf, deviceSignals, getMany, isStaffRole, linkSignups, linkedTo, liveChallengeDeps, standingReasons, throwawayCheck, watchOf, type ChallengeDeps } from "./challenge-server";
 import {
   PRIZES, REQUEST_HOURS, REQUEST_MAX, allPromised, averageMark, byPoints, cleanMark, cleanValentineSettings, contendersOf, entryHref, entryId, isEntryKind, mergeEngaged, missingFor,
+<<<<<<< HEAD
   parseEntryId, phaseOf, rankOf, tagsIn, tally, valentineSettingsWith, winnersOf,
+=======
+  notYet, parseEntryId, phaseOf, rankOf, tagsIn, tally, valentineSettingsWith, winnersOf,
+>>>>>>> push/valentine-visible
   type Engaged, type Entrant, type EntryKind, type Judged, type Mark, type Missing, type PrizeId, type RequestStatus, type Tally, type ValentinePhase, type ValentineSettings, type ValentineTag, type Winner,
 } from "./valentine";
 
@@ -108,7 +112,11 @@ export async function enter(db: Firestore, me: Me, input: { kind?: unknown; ref?
   const s = await valentineSettings(db);
   const phase = phaseOf(s, now);
   if (phase === "hidden") throw new ValentineError(404, "Not found.");
+<<<<<<< HEAD
   if (phase === "soon") throw new ValentineError(409, "Entries aren't open yet.");
+=======
+  if (phase === "teaser" || phase === "soon") throw new ValentineError(409, "Entries aren't open yet.");
+>>>>>>> push/valentine-visible
   if (phase !== "open") throw new ValentineError(409, "Entries have closed.");
   if (!isEntryKind(input.kind) || !/^[A-Za-z0-9_-]{1,80}$/.test(String(input.ref ?? ""))) throw new ValentineError(400, "Choose a video or live to enter.");
   if (!allPromised(input.promises)) throw new ValentineError(400, "Tick all three boxes to enter.");
@@ -299,7 +307,11 @@ const RECOUNT_MS = 3 * 3_600_000;
 export async function sweepValentine(db: Firestore, now = new Date(), deps: ChallengeDeps = liveChallengeDeps, max = 15): Promise<number> {
   const s = await valentineSettings(db);
   const phase = phaseOf(s, now);
+<<<<<<< HEAD
   if (phase === "hidden" || phase === "soon") return 0;
+=======
+  if (notYet(phase) || phase === "soon") return 0;
+>>>>>>> push/valentine-visible
   let n = 0;
   if (phase !== "done") {
     const list = (await db.collection("valentineEntrants").get()).docs.map((d) => d.data() as EntrantDoc);
@@ -343,7 +355,11 @@ export async function publicValentine(db: Firestore, now = new Date()): Promise<
   const s = await valentineSettings(db);
   const { judges: _j, flagAt: _f, holdAt: _h, ...settings } = s; // eslint-disable-line @typescript-eslint/no-unused-vars
   const phase = phaseOf(s, now);
+<<<<<<< HEAD
   if (phase === "hidden") return { phase, settings, creators: 0, contenders: [], champion: null, winners: [] };
+=======
+  if (notYet(phase)) return { phase, settings, creators: 0, contenders: [], champion: null, winners: [] };
+>>>>>>> push/valentine-visible
   const [list, contenders, champion, prizes] = await Promise.all([
     board(db), peopleOf(db, s.show.contenders), s.show.champion ? peopleOf(db, [s.show.champion]).then((p) => p[0] ?? null) : null,
     db.collection("valentinePrizes").where("announced", "==", true).get(),
@@ -366,7 +382,11 @@ export type MyValentine = {
 export async function myValentine(db: Firestore, uid: string, now = new Date()): Promise<MyValentine> {
   const s = await valentineSettings(db);
   const pub = await publicValentine(db, now);
+<<<<<<< HEAD
   if (pub.phase === "hidden") throw new ValentineError(404, "Not found.");
+=======
+  if (notYet(pub.phase)) throw new ValentineError(404, "Not found.");
+>>>>>>> push/valentine-visible
   const [u, me, entries, can, list, rem, prizes] = await Promise.all([
     db.doc(`users/${uid}`).get().then((d) => d.data()), entrantRef(db, uid).get().then((d) => d.data() as EntrantDoc | undefined),
     db.collection("valentineEntries").where("uid", "==", uid).get(), pub.phase === "open" ? enterable(db, uid, s) : [], board(db), db.doc(`valentineReminders/${uid}`).get(),
@@ -390,7 +410,11 @@ export async function recountMine(db: Firestore, uid: string, now = new Date(), 
   return {};
 }
 export async function remindMe(db: Firestore, uid: string, now = new Date()): Promise<void> {
+<<<<<<< HEAD
   if (phaseOf(await valentineSettings(db), now) === "hidden") throw new ValentineError(404, "Not found.");
+=======
+  if (notYet(phaseOf(await valentineSettings(db), now))) throw new ValentineError(404, "Not found.");
+>>>>>>> push/valentine-visible
   const ref = db.doc(`valentineReminders/${uid}`);
   if (!(await ref.get()).exists) await ref.set({ uid, sent: false, at: now.toISOString() });
 }
@@ -398,7 +422,11 @@ export async function remindMe(db: Firestore, uid: string, now = new Date()): Pr
 // ── "This story is about me" ──
 export type RequestDoc = { id: string; entry: string; entryTitle: string; ownerUid: string; ownerUsername: string; name: string; contact: string; why: string; byUid?: string; at: string; dueAt: string; status: RequestStatus; note?: string; decidedBy?: string; decidedAt?: string; prev?: string };
 export async function askAbout(db: Firestore, input: { entry?: unknown; name?: unknown; contact?: unknown; why?: unknown }, byUid: string | null, now = new Date()): Promise<{ id: string }> {
+<<<<<<< HEAD
   if (phaseOf(await valentineSettings(db), now) === "hidden") throw new ValentineError(404, "Not found.");
+=======
+  if (notYet(phaseOf(await valentineSettings(db), now))) throw new ValentineError(404, "Not found.");
+>>>>>>> push/valentine-visible
   const e = parseEntryId(input.entry) ? ((await entryRef(db, String(input.entry)).get()).data() as EntryDoc | undefined) : undefined;
   if (!e || e.status === "withdrawn") throw new ValentineError(404, "That story isn't in the challenge.");
   const name = line(input.name).slice(0, 80), contact = line(input.contact), why = String(input.why ?? "").trim().slice(0, REQUEST_MAX);
@@ -451,7 +479,11 @@ export async function judgeList(db: Firestore, uid: string): Promise<JudgeRow[]>
 export async function judgeMark(db: Firestore, uid: string, id: unknown, marks: unknown, now = new Date()): Promise<Mark> {
   const s = await valentineSettings(db);
   await judgeName(db, uid, s);
+<<<<<<< HEAD
   if (["soon", "hidden", "done"].includes(phaseOf(s, now))) throw new ValentineError(409, "Judging isn't open.");
+=======
+  if (["soon", "teaser", "hidden", "done"].includes(phaseOf(s, now))) throw new ValentineError(409, "Judging isn't open.");
+>>>>>>> push/valentine-visible
   const m = cleanMark(marks);
   if (typeof m === "string") throw new ValentineError(400, m);
   const e = parseEntryId(id) ? ((await entryRef(db, String(id)).get()).data() as EntryDoc | undefined) : undefined;

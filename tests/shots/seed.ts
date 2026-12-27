@@ -12,7 +12,7 @@ const CONT = ["v_tunde", "v_kunle", "v_ada", "v_bisi"];
 (async () => {
   if (process.argv[2] === "on") { await db.doc("serverConfig/valentine").set({ shown: true, open: true, million: true, judges: ["judgeamina", "judgeobi", "judgesade"], show: { singer: "", roomId: "", contenders: CONT, champion: "" } }); process.exit(0); }
   if (process.argv[2] === "champion") { await db.doc("serverConfig/valentine").set({ show: { champion: "v_ada" } }, { merge: true }); await db.doc("users/v_ada").update({ fansChampion: "Valentine 2027" }); process.exit(0); }
-  await db.doc("serverConfig/valentine").set({ shown: false, open: false });
+  
   const b = db.batch(), auth = getAuth();
   const P: [string, string, string, string, string?][] = [["v_tunde", "tundetells", "Tunde", "#2b3a8c"], ["v_kunle", "kunlecooks", "Kunle", "#3d5a45"], ["v_ada", "adaeze", "Adaeze", "#a6093d", "ada"], ["v_bisi", "bisivlogs", "Bisi", "#8a4a1f"], ["v_judge", "judgeamina", "Amina", "#5c534e", "judge"],
     ["v_host1", "lovedidwhat", "Love did what?", "#7a0328", "host1"], ["v_host2", "lovelive", "Love did what?", "#7a0328", "host2"], ["v_fan", "kemi", "Kemi", "#b35c00", "fan"], ["v_boss", "boss", "Admin", "#5c534e", "boss"]];
