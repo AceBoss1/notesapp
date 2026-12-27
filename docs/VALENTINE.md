@@ -4,13 +4,18 @@ Adams, 27 Dec 2026: a promotion that gives creators useful things and grows a re
 bad"; a closing show with a musician and fan battles; "Build it". The plan, the samples he approved and the lawyer's questions are in his
 document "Valentine creator challenge: the plan".
 
-## Before anything is switched on
-Everything is off. `shown` off: every /valentine page answers "not found", and the home page, About, the roadmap and the sitemap say nothing.
-1. A lawyer checks the draft rules (`lib/valentine-rules.ts`) and says how the promotion is registered. Showing the pages announces the
+## What's on now
+`shown` is on (Adams, 27 Dec 2026: "the valentine challenge page should be visible only not available for anyone to start yet"): /valentine
+says what's coming, and one line on the home page, About and the roadmap links to it. Nobody can enter: the page has no way in and
+`enter` refuses it. It names no prizes, dates, points or rules, and GET /api/valentine doesn't send them; every other /valentine page answers
+"not found". Off (Admin → Growth → Valentine challenge → **Hide the page**), nothing on the site mentions it.
+
+## Before the prizes, dates and rules are shown
+1. A lawyer checks the draft rules (`lib/valentine-rules.ts`) and says how the promotion is registered. Showing the details announces the
    prizes, so registration comes first.
 2. Three judges are named (Admin → Growth → Valentine challenge → Dates, numbers and judges). Judges can't enter.
 3. Call each number in `components/valentine/Help.tsx`. They were read on 27 Dec 2026 from the Lagos agency's own page and findahelpline.com.
-4. A super admin presses **Show the pages**, then **Open entries**. **Mention the ₦1m challenge** is a third switch: use it once that one is open.
+4. A super admin presses **Show the prizes, dates and rules**, then **Open entries**. **Mention the ₦1m challenge** is a third switch: use it once that one is open.
 
 ## How it works
 - **Enter** (`/valentine/enter`): a ClockIt or NotesCube video or a live, by its creator, that everyone can see, with one of the three tags, from
