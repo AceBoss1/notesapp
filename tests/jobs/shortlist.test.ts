@@ -2,7 +2,7 @@
 // Run: npm run test:shortlist → "ALL OK".
 import assert from "node:assert/strict";
 import { SEED_ROLES } from "../../lib/careers";
-import { checked, cleanMust, estimateTokens, groupOf, isForPeople, parseCheck, redact, shortlistPrompt, splitRequirements, type NanaCheck } from "../../lib/shortlist";
+import { checked, cleanMust, covers, estimateTokens, groupOf, isForPeople, parseCheck, redact, shortlistPrompt, splitRequirements, type NanaCheck } from "../../lib/shortlist";
 
 // Requirements about who someone is are left to people; skills, experience, places and languages are checked
 for (const r of ["Aged 18 or over, with a NIN", "Female candidates only", "Not older than 30", "Between 22 and 28 years old", "Must be a Christian", "Single ladies preferred", "Indigene of Ogun State", "Physically fit and presentable", "Must be over 25", "A Nigerian bank account"]) assert.ok(isForPeople(r), r);
@@ -44,4 +44,10 @@ assert.equal(groupOf({ at: "t", items: [], why: "", unread: true }, ask), "yours
 assert.ok(checked(c, ask) && !checked(c, [...ask, "New one"]) && checked(c, ask.slice(1)) && !checked(undefined, ask), "a new requirement needs another look; a dropped one doesn't");
 assert.deepEqual(cleanMust(["Can work Saturdays", "Not theirs"], ask), ["Can work Saturdays"]); assert.deepEqual(cleanMust([], ask), ask); assert.deepEqual(cleanMust("x", ask), ask);
 assert.ok(estimateTokens(4000, 5).input_tokens > estimateTokens(1000, 5).input_tokens);
+// What one press reads: the button says this number, never more than is paid for
+const free = (freeLeft: number, creditKobo = 0) => ({ mode: "free" as const, freeLeft, creditKobo, estKobo: 420, resets: "t" }), plan = (leftKobo: number, creditKobo = 0) => ({ mode: "plan" as const, leftKobo, creditKobo, estKobo: 5200, resets: "t" });
+assert.deepEqual(covers(free(16), 22), { n: 16, about: false }); assert.deepEqual(covers(free(16), 9), { n: 9, about: false }); assert.deepEqual(covers(free(0), 22), { n: 0, about: false });
+assert.deepEqual(covers(free(16, 210), 22), { n: 19, about: true }); assert.deepEqual(covers(free(16, 5000), 22), { n: 22, about: false }); assert.deepEqual(covers(free(0, 1), 22), { n: 1, about: true });
+assert.deepEqual(covers(plan(69000), 52), { n: 52, about: false }); assert.deepEqual(covers(plan(1000, 1000), 52), { n: 20, about: true }); assert.deepEqual(covers(plan(0), 52), { n: 0, about: false });
+assert.deepEqual([covers({ mode: "own" }, 400), covers({ mode: "team" }, 400)], [{ n: 400, about: false }, { n: 400, about: false }]);
 console.log("ALL OK");

@@ -5,7 +5,7 @@ import type { User } from "firebase/auth";
 import Link from "@/components/IntentLink";
 import { jobsApi } from "./useAuthUser";
 import {
-  FREE_MONTHLY, GROUPS, GROUP_LABEL, groupOf,
+  covers, FREE_MONTHLY, GROUPS, GROUP_LABEL, groupOf,
   type Bill, type Group, type RunResult, type ShortlistKind, type ShortlistPerson, type ShortlistState,
 } from "@/lib/shortlist";
 
@@ -35,7 +35,7 @@ function BillLine({ bill, toRead, org }: { bill: Bill; toRead: number; org: stri
   else if (bill.mode === "plan") text = <>about {naira(bill.estKobo)} for {people(toRead)}. {org} has {naira(bill.leftKobo)} left until {day(bill.resets)}{bill.creditKobo > 0 ? `, and ${naira(bill.creditKobo)} of Nana credit` : ""}.</>;
   else if (bill.mode === "free") {
     const over = Math.max(0, toRead - bill.freeLeft);
-    text = <>{bill.freeLeft} of this month&apos;s {FREE_MONTHLY} free applications left.{over > 0 && <> The other {over.toLocaleString("en-GB")} need about {naira(bill.estKobo)} of Nana credit ({org} has {naira(bill.creditKobo)}), or wait for {FREE_MONTHLY} more on {day(bill.resets)}.</>}</>;
+    text = <>{bill.freeLeft || "none"} of this month&apos;s {FREE_MONTHLY} free applications left.{over > 0 && <> {bill.freeLeft ? "The other" : "These"} {over.toLocaleString("en-GB")} need about {naira(bill.estKobo)} of Nana credit ({org} has {naira(bill.creditKobo)}), or wait for {FREE_MONTHLY} more on {day(bill.resets)}.</>}</>;
   }
   return (
     <p className="mt-3 rounded-lg bg-field p-3 text-xs text-ink"><strong>Nana allowance:</strong> {text}{short && <> To add credit, open <Link href="/nana#credit" className="text-crimson underline">Nana credit</Link> signed in as {org}{bill.mode === "free" ? <>, or <Link href="/pricing" className="text-crimson underline">see the plans</Link></> : null}.</>}</p>
@@ -74,14 +74,14 @@ export function NanaShortlist({ user, kind, jobId, onShortlist, onRead }: {
     const runId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
       await jobsApi(user, url, { action: "must", kind, id: jobId, must });
-      const of = state?.toRead ?? 0;
+      const of = state ? covers(state.bill, state.toRead).n : 0; // what's paid for: the rest wait
       let read = 0;
       if (of) {
         setProgress({ read: 0, of });
         for (;;) {
           const r = await jobsApi<RunResult>(user, url, { action: "run", kind, id: jobId, runId });
           read += r.read;
-          setProgress({ read, of: Math.max(of, read + r.left) });
+          setProgress({ read, of: Math.max(of, read) });
           if (r.stopped) { setMsg(r.stopped); break; }
           if (!r.left || pause.current) break;
           if (!r.read) { setMsg("Nana-HR stopped before the end. Press the button to carry on: what she has read is kept."); break; }
@@ -99,6 +99,8 @@ export function NanaShortlist({ user, kind, jobId, onShortlist, onRead }: {
 
   if (!state) return msg ? <p className="text-xs text-red-700" role="alert">{msg}</p> : null;
   if (!state.people.length) return null;
+  const now = covers(state.bill, state.toRead);
+  const checkLabel = now.n >= state.toRead ? `Check ${people(state.toRead)}` : `Check ${now.about ? "about " : ""}${now.n.toLocaleString("en-GB")} of ${people(state.toRead)}`;
   const readable = state.people.filter((p) => !p.off).length;
   const done = state.people.filter((p) => p.check);
   const alert = msg && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-ink" role="status">{msg}</p>;
@@ -147,7 +149,7 @@ export function NanaShortlist({ user, kind, jobId, onShortlist, onRead }: {
         </>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        {state.ask.length > 0 && <button type="button" className={btn} disabled={busy || !must.length} onClick={() => void run()}>{state.toRead ? `Check ${people(state.toRead)}` : "Show the list"}</button>}
+        {state.ask.length > 0 && <button type="button" className={btn} disabled={busy || !must.length || (!now.n && !done.length)} onClick={() => void run()}>{now.n || !done.length ? checkLabel : "Show the list"}</button>}
         <button type="button" className={ghost} disabled={busy} onClick={() => setView(done.length ? "list" : "closed")}>Cancel</button>
       </div>
       <p className="mt-2 text-xs text-slate">Nobody is messaged, moved or turned down.</p>

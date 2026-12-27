@@ -130,6 +130,16 @@ export type Bill =
   | { mode: "team" }
   | { mode: "free"; freeLeft: number; creditKobo: number; estKobo: number; resets: string }
   | { mode: "plan"; leftKobo: number; creditKobo: number; estKobo: number; resets: string };
+// How many of the unread applications one press can read, so the button never promises more than is paid for. Free's included ones are
+// exact; what credit or an allowance covers is an estimate ("about"), and never less than one while there's anything left to pay with.
+export function covers(bill: Bill, toRead: number): { n: number; about: boolean } {
+  if (bill.mode === "own" || bill.mode === "team") return { n: toRead, about: false };
+  const free = bill.mode === "free" ? Math.min(toRead, bill.freeLeft) : 0, rest = toRead - free;
+  const has = bill.creditKobo + (bill.mode === "plan" ? bill.leftKobo : 0);
+  if (!rest || has <= 0) return { n: free, about: false };
+  const n = Math.min(rest, Math.max(1, Math.floor(has / Math.max(bill.estKobo / rest, 0.01))));
+  return { n: free + n, about: n < rest };
+}
 export type ShortlistState = { org: string; people: ShortlistPerson[]; ask: string[]; forPeople: string[]; must: string[] | null; toRead: number; bill: Bill };
 export type RunResult = { read: number; left: number; stopped?: string };
 
