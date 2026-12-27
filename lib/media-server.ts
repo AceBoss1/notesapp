@@ -171,6 +171,7 @@ export function toView(id: string, p: MediaPostDoc, viewerUid: string | null, de
     ...(p.download && p.allowDownloads && (mine || p.download.state === "ready") ? { videoDownload: downloadView(p.download) } : {}),
     ...(mine && p.download?.state === "failed" && p.download.why ? { videoDownloadWhy: p.download.why } : {}),
     ...(p.fullLive?.cubeVideoId ? { fullLive: { href: cubeWatchHref(p.fullLive.cubeVideoId) } } : {}),
+    ...(p.valentine ? { valentine: true } : {}),
     ...(p.kind === "video" && p.captions?.words?.length ? { captions: p.captions } : {}),
     ...(p.kind === "video" && p.reel ? { reel: p.reel } : {}),
   };

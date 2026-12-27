@@ -44,6 +44,8 @@ import { captionLook } from "@/lib/caption-prefs";
 import { downloadMediaVideo, mediaApi } from "@/lib/media-client";
 import { slideAt } from "@/lib/photo-reel";
 import { clockitProfileHref } from "@/lib/clockit-profile";
+import { creatorLink } from "@/lib/referrals";
+import StoryNote from "@/components/valentine/StoryNote";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
 // sooner. Tabs: For you, Following, Trending. ?u=<username> is one creator's videos (from their profile), ?v=<post> opens on a video.
@@ -436,7 +438,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
   const subtitles = !!captions?.words.length && cap.show;
   // The creator's picture and name open their ClockIt-Na profile (Adams, 21 Dec 2026), which links on to their #NotesApp profile.
   const href = clockitProfileHref(owner.username);
-  const link = typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`;
+  const link = creatorLink(typeof window === "undefined" ? clockitHref({ start: post.id }) : `${window.location.origin}${clockitHref({ start: post.id })}`, owner.username);
   const login = (then: string) => `/login?next=${encodeURIComponent(then)}`;
 
   // Counted once it starts playing on screen (signed-in members, once each; never your own): the view, and your reaction back.
@@ -613,6 +615,7 @@ function Slide({ item, active, paused, muted, signedIn, uid, saved, onSaved, jus
           <p className="font-ui text-[15px] font-bold"><Link href={href} className="hover:underline">@{owner.username}</Link>{owner.displayName && owner.displayName !== owner.username ? <span className="ml-1.5 font-normal text-white/70">{owner.displayName}</span> : null}{post.createdAt && <time dateTime={post.createdAt} title={new Date(post.createdAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "full", timeStyle: "short" })} className="ml-1.5 text-[13px] font-normal text-white/60">· {clockitWhen(post.createdAt)}</time>}</p>
           {item.why && <p className="font-ui text-[11px] font-semibold text-white/60">{item.why}</p>}
           {post.fullLive && <p className="text-xs text-white/85">🔴 Highlight from a live · <a href={post.fullLive.href} className="font-semibold text-white underline underline-offset-2">{FULL_LIVE_LABEL}</a></p>}
+          {post.valentine && !post.mine && <StoryNote kind="clockit" id={post.id} />}
           {post.title && <p className="font-ui text-[15px] font-extrabold leading-snug" lang={tr.lang ?? undefined}>{tr.out?.[1] || post.title}</p>}
           {/* The description (Adams, 21 Dec 2026): three lines, then "Show more"; the whole of it scrolls in its own space, then "Show less" (wording, Adams 22 Dec). */}
           {post.caption && <Description text={tr.out?.[0] || post.caption} lang={tr.lang ?? undefined} open={moreCaption} onOpen={setMoreCaption} />}

@@ -6,6 +6,7 @@ import { PHOTO_REEL_MAX, PHOTO_SECONDS, PHOTO_SECONDS_DEFAULT, TRANSITIONS, TRAN
 import { useSong } from "@/lib/sounds-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
+import EnterPrompt from "@/components/valentine/EnterPrompt";
 import BlockedNotice from "@/components/content-checks/BlockedNotice";
 import RulesCard from "@/components/content-checks/RulesCard";
 import { contentCheckOf, type CheckDetail } from "@/lib/content-checks";
@@ -706,6 +707,7 @@ export default function ClockitStudio() {
         <p className="mx-auto mt-2 max-w-xs text-sm text-white/75">
           {posted?.status === "ready" ? `Your video is live on your Media and in ${CLOCKIT_NAME}.` : `Cloudflare is adding the NotesApp mark, usually within a minute. Then your video shows on your Media and in ${CLOCKIT_NAME}.`}
         </p>
+        {posted && <EnterPrompt kind="clockit" id={posted.id} text={`${posted.title ?? ""} ${posted.caption}`} />}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Link href={CLOCKIT_PATH} className="rounded-full bg-crimson px-5 py-2.5 font-ui font-bold">Watch {CLOCKIT_NAME}</Link>
           <Link href="/profile/media" className="rounded-full bg-white/15 px-5 py-2.5 font-ui font-bold">My Media</Link>

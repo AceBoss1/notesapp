@@ -4342,3 +4342,8 @@ needed to continue using it or wait for next month". Built to the sample he appr
   `NANA_SHORTLIST_DAILY` (default 5000) caps our account across the site, apart from `NANA_DAILY_LIMIT`.
 - The new collections are server-only; Firestore refuses a path with no rule, so nothing waits for the rules deploy.
 - Tests: `npm run test:shortlist`.
+
+**The Valentine creator challenge (v0.328.0, 27 Dec 2026)**: Adams asked for a Valentine promotion that gives creators kits, ads credit and plans
+and brings in real members, with good and bad love stories, three tags, and a closing show where the leaders' fans battle. Built from the
+approved samples and left switched off: `docs/VALENTINE.md` has how it works and what has to happen before the switch. Two parts are on for
+everyone: share links on videos and lives credit the creator (`creatorLink`), and a host can present a battle (`pickSides`).

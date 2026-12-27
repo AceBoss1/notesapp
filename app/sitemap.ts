@@ -10,8 +10,11 @@ import { CUBE_HOME_URL, PREP_URL } from "@/lib/host";
 import { EXAM_IDS } from "@/lib/exam-prep";
 import { ARCADE_GAMES } from "@/lib/arcade/catalogue";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { valentineSettings } from "@/lib/valentine-server";
 import { sitemapTournaments, withTimeout } from "@/lib/arcade/tournament-share-server";
 
+// The Valentine challenge's pages, only once they are switched on.
+const valentineShown = async () => { try { return (await valentineSettings(getAdminDb())).shown; } catch { return false; } };
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${SITE.url}/`, changeFrequency: "weekly", priority: 1 },
@@ -50,6 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/help`, changeFrequency: "weekly", priority: 0.5 },
     { url: `${SITE.url}/nana`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/challenge`, changeFrequency: "monthly", priority: 0.4 },
+    ...(await valentineShown() ? ["", "/show", "/rules"].map((p) => ({ url: `${SITE.url}/valentine${p}`, changeFrequency: "daily" as const, priority: 0.5 })) : []),
     { url: `${SITE.url}/certificates`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/calls`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/life`, changeFrequency: "weekly", priority: 0.6 },

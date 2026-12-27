@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.328.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "ClockIt-Na lives: present a battle. Bring two people on stage and run a Fan war or Tap war between them while you host, or set a gift goal for one of them. Gifts go to the person they're sent to." },
+      { kind: "changed", text: "Sharing a creator's ClockIt, NotesCube video, Media post or live now credits that creator: if someone joins #NotesApp from the link, it counts as the creator's invite, the same as their own link." },
+      { kind: "changed", text: "Privacy Policy: what we keep when a creator challenge counts real people, and when it's deleted." },
+      { kind: "added", text: "For our team: Admin → Growth has a Valentine page for preparing and previewing a creator challenge. It's switched off, and nothing shows to members until we announce it." },
+    ],
+  },
+  {
     version: "v0.326.0",
     bump: "minor",
     date: "2026-12-27",

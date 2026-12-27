@@ -108,7 +108,7 @@ export const liveChallengeDeps: ChallengeDeps = {
     return out;
   },
 };
-async function getMany(db: Firestore, paths: string[]): Promise<Map<string, FirebaseFirestore.DocumentData | undefined>> {
+export async function getMany(db: Firestore, paths: string[]): Promise<Map<string, FirebaseFirestore.DocumentData | undefined>> {
   const out = new Map<string, FirebaseFirestore.DocumentData | undefined>();
   for (let i = 0; i < paths.length; i += 300) {
     const snaps = await db.getAll(...paths.slice(i, i + 300).map((p) => db.doc(p)));
@@ -116,7 +116,7 @@ async function getMany(db: Firestore, paths: string[]): Promise<Map<string, Fire
   }
   return out;
 }
-async function accountsOf(db: Firestore, uids: string[], deps: ChallengeDeps): Promise<Map<string, Account>> {
+export async function accountsOf(db: Firestore, uids: string[], deps: ChallengeDeps): Promise<Map<string, Account>> {
   const [users, auth] = await Promise.all([getMany(db, uids.map((u) => `users/${u}`)), deps.auth(uids)]);
   const out = new Map<string, Account>();
   for (const uid of uids) {
@@ -130,13 +130,13 @@ async function accountsOf(db: Firestore, uids: string[], deps: ChallengeDeps): P
   }
   return out;
 }
-const throwawayCheck = async (db: Firestore) => {
+export const throwawayCheck = async (db: Firestore) => {
   const list = (await blocklist(db).catch(() => ({ domains: [] as string[] }))).domains;
   return (domain: string) => !!blockedBy(`x@${domain}`, list);
 };
 // Linked to the influencer: the same payout bank account (bank, last four digits and name), or a shared device (deviceSignals below).
 // A shared phone, recovery email or card would count too, but the platform doesn't keep those per account (docs/CHALLENGE.md).
-async function linkedTo(db: Firestore, hostUid: string, uids: string[]): Promise<Set<string>> {
+export async function linkedTo(db: Firestore, hostUid: string, uids: string[]): Promise<Set<string>> {
   const host = (await db.doc(`payoutAccounts/${hostUid}`).get()).data();
   if (!host?.accountLast4) return new Set();
   const key = (d: FirebaseFirestore.DocumentData | undefined) => (d?.accountLast4 ? `${d.bankCode ?? ""}|${d.accountLast4}|${String(d.accountName ?? "").trim().toLowerCase()}` : "");
@@ -147,7 +147,7 @@ async function linkedTo(db: Firestore, hostUid: string, uids: string[]): Promise
 // The scrambled devices and sign-up networks (lib/account-signals-server.ts): linked to the influencer by a shared device (not counted),
 // "same device as more than 3 accounts" and "more than 5 accounts from one network range" the same day. Accounts with no record (made
 // or last seen before these were kept) simply have none of these signals.
-async function deviceSignals(db: Firestore, hostUid: string, uids: string[], now: Date): Promise<{ linked: Set<string>; shared: Set<string>; burst: Set<string> }> {
+export async function deviceSignals(db: Firestore, hostUid: string, uids: string[], now: Date): Promise<{ linked: Set<string>; shared: Set<string>; burst: Set<string> }> {
   const out = { linked: new Set<string>(), shared: new Set<string>(), burst: new Set<string>() };
   if (!uids.length) return out;
   const devs = await getMany(db, [hostUid, ...uids].map((u) => `accountDevices/${u}`));
@@ -172,8 +172,8 @@ const keepDevicesFresh = (devices: Record<string, string> | undefined, now: Date
   Object.fromEntries(Object.entries(devices ?? {}).filter(([, at]) => now.getTime() - Date.parse(at) <= DEVICE_KEEP_DAYS * 86_400_000));
 // NotesApp staff can't win (Adams, 23 Dec 2026). Team access sets the profile's role (lib/admin-access-server.ts). Contractors and
 // households aren't marked on accounts: the rules say so, and a person checks before any prize is paid.
-const isStaffRole = (role: unknown) => role === "admin" || role === "staff";
-async function linkSignups(db: Firestore, hostUid: string): Promise<Set<string>> {
+export const isStaffRole = (role: unknown) => role === "admin" || role === "staff";
+export async function linkSignups(db: Firestore, hostUid: string): Promise<Set<string>> {
   const s = await db.collection("referrals").where("referredBy", "==", hostUid).select("referredAt").limit(50_000).get();
   return linkBursts(s.docs.map((d) => ({ uid: d.id, at: Date.parse(String(d.data().referredAt ?? "")) })));
 }
@@ -304,7 +304,7 @@ export async function keepWatchTime(db: Firestore, roomId: string, uid: string, 
 }
 
 type Watch = { ms: number; first?: number };
-async function watchOf(db: Firestore, roomId: string, now: Date): Promise<Map<string, Watch>> {
+export async function watchOf(db: Firestore, roomId: string, now: Date): Promise<Map<string, Watch>> {
   const ref = db.doc(`communityRooms/${roomId}`);
   const [lt, wt, ppl] = await Promise.all([ref.collection("listenTime").get(), ref.collection("watchTime").get(), ref.collection("people").select("watchMs", "at").get()]);
   const out = new Map<string, Watch>();

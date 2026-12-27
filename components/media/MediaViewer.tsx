@@ -12,6 +12,7 @@ import Link from "@/components/IntentLink";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import PersonActions from "@/components/gifts/PersonActions";
+import { creatorLink } from "@/lib/referrals";
 
 // One item on a creator's Media, full screen: a post (pictures you swipe through with ‹ ›, or a video on Cloudflare Stream's player), a
 // site picture, or the profile picture album. A creator's videos open in the swipe feed instead (components/media/SwipeFeed.tsx).
@@ -148,7 +149,7 @@ export function MediaPanel({ item, username, ownerUid, ownerName, videoSlot, pic
                   ))}
                 </div>
               )}
-              {sharing && <ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={typeof window === "undefined" ? `/u/${username}/media?post=${post.id}` : `${window.location.origin}/u/${username}/media?post=${post.id}`} title={post.caption.split("\n")[0] || `@${username} on #NotesApp`} onClose={() => setSharing(false)} />}
+              {sharing && <ShareMenu shareRef={post.audience === "everyone" ? { kind: "media", id: post.id } : null} url={creatorLink(typeof window === "undefined" ? `/u/${username}/media?post=${post.id}` : `${window.location.origin}/u/${username}/media?post=${post.id}`, username)} title={post.caption.split("\n")[0] || `@${username} on #NotesApp`} onClose={() => setSharing(false)} />}
               {/* Every picture and video carries the NotesApp mark, so a download is the same file. A video: once Stream has made its MP4. */}
               {post.allowDownloads && (post.kind === "pictures" || post.videoDownload === "ready" ? null : post.mine && post.videoDownload === "preparing" ? <p className="text-xs text-white/60">{VIDEO_DL_PREPARING}</p>
                 : post.mine && post.videoDownload === "failed" ? <p className="text-xs text-amber-300">{post.videoDownloadWhy || "The download file couldn't be made."}</p> : null)}

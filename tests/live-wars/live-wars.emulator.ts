@@ -129,6 +129,26 @@ async function main() {
   assert.equal(r.battle!.sides[0].score, 2); assert.ok(r.battle!.goal!.reachedAt);
   assert.ok((await lines(id)).some((l) => /Goal reached: 2 Kola Nuts for @emma! Now: I'll dance/.test(l)));
 
+  // ── The host presents (the Valentine closing show): two people on stage play, and a challenge can be for one of them ──
+  await battleStep(db, "emma", id, { op: "finish" }); await battleStep(db, "emma", id, { op: "clear" });
+  await inviteToStage(db, "emma", id, "bola"); await answerInvite(db, "bola", id, true);
+  await rejects(battleStep(db, "emma", id, { op: "start", kind: "taps", minutes: 5, sides: ["amaka", "ada"] }), 400, /need to be on stage/);
+  const { battle: p1 } = await battleStep(db, "emma", id, { op: "start", kind: "taps", minutes: 5, gifts: true, sides: ["amaka", "bola"] });
+  assert.deepEqual(p1!.sides.map((s) => s.uid), ["amaka", "bola"]);
+  await rejects(sendTaps(db, "bola", id, 1, 5), 403, /can't tap for yourself/);
+  assert.equal((await sendTaps(db, "ada", id, 0, 5)).took, 5);
+  await send("chidi", "bola", "kola", id); // ₦1,000: 100 points to Bola
+  assert.equal((await countBattleGift(db, { liveId: id, reference: "HOSTGIFT", fromUid: "chidi", toUid: "emma", kobo: 100_000, animId: "kola" })).counted, 0, "a gift to the presenter isn't in the round");
+  const { battle: p2 } = await battleStep(db, "emma", id, { op: "finish" });
+  assert.deepEqual(p2!.sides.map((s) => s.score), [5, 100]); assert.equal(p2!.winner, "bola");
+  await battleStep(db, "emma", id, { op: "start", kind: "goal", minutes: 5, guest: "amaka", goal: { giftId: "kola", target: 1 } });
+  assert.ok((await lines(id)).some((l) => /Gifting challenge for @amaka: 1 Kola Nut in 5 minutes/.test(l)));
+  await send("chidi", "amaka", "kola", id);
+  assert.ok((await room(id)).battle!.goal!.reachedAt);
+  await battleStep(db, "emma", id, { op: "finish" });
+  await battleStep(db, "emma", id, { op: "start", kind: "goal", minutes: 5, goal: { giftId: "kola", target: 1 } });
+  await send("bola", "emma", "kola", id);
+
   // The live ends with the challenge still on: counted, kept on the room, and the rounds' working documents go.
   await endRoom(db, id);
   r = await room(id);

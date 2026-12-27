@@ -238,6 +238,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
   await deleteAll(db, mediaComments.docs.map((d) => d.ref));
   await deleteAll(db, ["mediaUsage", "mediaSettings", "clockitPrefs"].map((c) => db.doc(`${c}/${uid}`)));
   counts.media = media.size;
+  // The Valentine creator challenge (lib/valentine-server.ts): their entries and counts.
+  await (await import("./valentine-server")).dropValentine(db, uid).catch((e) => console.error("[account] valentine", e));
   // Passkeys: the account's sign-in keys go with it (lib/passkeys-server.ts).
   const passkeys = await db.collection("passkeys").where("uid", "==", uid).get();
   await deleteAll(db, passkeys.docs.map((d) => d.ref));

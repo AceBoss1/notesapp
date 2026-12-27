@@ -92,6 +92,7 @@ export type CubeChannel = {
 
 export type CubeVideoDoc = {
   id: string;
+  valentine?: boolean; // entered in the Valentine creator challenge (lib/valentine-server.ts)
   channelUid: string;
   title: string;
   description: string;

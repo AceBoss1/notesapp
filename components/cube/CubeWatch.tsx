@@ -22,6 +22,8 @@ import { ChannelTick, CubeEmpty, CubeError, RowSkeletons, VideoRow } from "./ui"
 import { SaveDialog } from "./CubePlaylists";
 import { useIncognito } from "./useIncognito";
 import { UpcomingStage, isWaiting } from "./CubeUpcoming";
+import { creatorLink } from "@/lib/referrals";
+import StoryNote from "@/components/valentine/StoryNote";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
 // count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the AI summary, the comments, and Up next
@@ -261,7 +263,7 @@ function Actions({ part, video, me, signedIn, onLikes, onSaved, onGift }: {
         </>}
         {part === "keep" && <>
         <button type="button" onClick={share} aria-label="Share" className="cube-btn cube-btn-ghost shrink-0 max-sm:!px-2.5"><CubeIcon name="share" size={20} /><span className="max-sm:hidden"> Share</span></button>
-        {sharing && <ShareMenu shareRef={video.visibility === "public" && !video.ageRestricted ? { kind: "cube", id: video.id } : null} url={`${location.origin}${cubeHref.watch(video.id)}`} title={video.title} onShared={shared} onClose={() => setSharing(false)} />}
+        {sharing && <ShareMenu shareRef={video.visibility === "public" && !video.ageRestricted ? { kind: "cube", id: video.id } : null} url={creatorLink(`${location.origin}${cubeHref.watch(video.id)}`, video.channel.username)} title={video.title} onShared={shared} onClose={() => setSharing(false)} />}
         <button type="button" onClick={save} aria-haspopup="dialog" aria-expanded={saving} aria-label={me?.watchLater ? "Saved" : "Save"} className="cube-btn cube-btn-ghost shrink-0 max-sm:!px-2.5">
           <CubeIcon name={me?.watchLater ? "check" : "playlist"} size={20} className={me?.watchLater ? "text-[#d4a64a]" : ""} /><span className="max-sm:hidden"> {me?.watchLater ? "Saved" : "Save"}</span>
         </button>
@@ -293,6 +295,7 @@ function Description({ video, scheduled }: { video: CubeVideoView; scheduled?: b
         {!open && video.tags.slice(0, 3).map((t) => <span key={t} className="ml-2 font-normal text-[#e8c77d]">#{t.replace(/\s+/g, "")}</span>)}
       </p>
       <div className={`mt-1 whitespace-pre-wrap break-words leading-relaxed ${open ? "" : "line-clamp-3"}`}>{video.description || <span className="text-[#8f8f8f]">No description.</span>}</div>
+      {video.valentine && <div className="mt-2"><StoryNote kind="cube" id={video.id} /></div>}
       {open && (
         <dl className="mt-3 grid gap-1 text-[13px] text-[#bdbdbd]">
           <div><dt className="inline font-semibold text-white">Category: </dt><dd className="inline"><Link href={cubeHref.home("home", video.category)} className="cube-focus rounded text-[#e8c77d] hover:underline">{video.category}</Link></dd></div>

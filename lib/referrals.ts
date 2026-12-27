@@ -49,6 +49,15 @@ export function referralLink(origin: string, username: string, to?: string): str
   const base = `${origin.replace(/\/$/, "")}/r/${encodeURIComponent(username)}`;
   return to ? `${base}?to=${encodeURIComponent(to)}` : base;
 }
+// A share link that says whose work it is: ?by=<username>, which the middleware remembers like their /r/ link, so someone who joins from
+// a shared ClockIt, NotesCube video or live counts as brought by its creator (Adams, 27 Dec 2026, the Valentine creator challenge).
+// The rest of the address stays as it is; no username, no change.
+export function creatorLink(url: string, username: string | null | undefined): string {
+  const u = String(username ?? "").toLowerCase();
+  if (!/^[a-z0-9_-]{2,30}$/.test(u) || /[?&]by=/.test(url)) return url;
+  const [page, hash] = url.split("#", 2);
+  return `${page}${page.includes("?") ? "&" : "?"}by=${u}${hash !== undefined ? `#${hash}` : ""}`;
+}
 // Where a link may send someone: a path on #NotesApp only (never another site).
 export const safeTarget = (to: unknown): string => {
   const s = typeof to === "string" ? to : "";

@@ -122,6 +122,7 @@ export async function markSeen(db: Firestore, uid: string, r: unknown, now = new
     if (week >= 1 && week <= 4) update.weeks = FieldValue.arrayUnion(week);
     const trigger: Trigger = cleanTrigger(r);
     update[`returns.${trigger}`] = FieldValue.increment(1);
+    update.seenDays = FieldValue.arrayUnion(day); // which days they came back (at most five weeks of them): the Valentine challenge counts these
   }
   await ref.update(update);
   return { marked: true, ...(week !== undefined ? { week } : {}) };

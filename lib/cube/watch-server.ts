@@ -7,6 +7,7 @@ import { CUBE_CAPTION_LANG, nearest } from "./ai";
 import { meaningPool, videoVector } from "./ai-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
+import { keepCubeViewer } from "../valentine-server";
 import { bumpCube, recordWatch, type CubeSource } from "./analytics-server";
 
 // The watch page and everything a viewer does there (owner, 2 Dec 2026): the video, my state, Up next, views, likes, history (private:
@@ -100,6 +101,8 @@ export async function countView(
   const patch: Record<string, unknown> = { views: FieldValue.increment(1), [`viewsByDay.${o.day}`]: FieldValue.increment(1), lastViewedAt: now.toISOString() };
   for (const d of staleViewDays(v.viewsByDay, o.day)) patch[`viewsByDay.${d}`] = FieldValue.delete();
   await db.doc(`cubeVideos/${id}`).update(patch);
+  // Entered in the Valentine challenge: a signed-in viewer counts once for its creator (lib/valentine-server.ts).
+  if (viewer && v.valentine) await keepCubeViewer(db, id, viewer.uid, now).catch(() => {});
   // The creator's analytics (lib/cube/analytics-server.ts): never fails the view.
   await bumpCube(db, db, v.channelUid, id, { views: 1, [viewer ? "members" : "guests"]: 1 }, now, o.source ?? "external").catch(() => {});
   return { counted: true };

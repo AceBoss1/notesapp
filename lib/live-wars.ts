@@ -13,6 +13,9 @@
 // - Gifting challenge: the host alone sets a goal (a number of one catalogue gift, e.g. 50 Jollof Plates, or a naira total), a time limit
 //   (5, 10 or 15 minutes) and, if they like, what they'll do when it's reached. Gifts to the host fill the bar.
 //
+// A presenter's round (Adams, 27 Dec 2026, the Valentine closing show): the host may leave themselves out and put any two people on stage
+// against each other, or set a gifting challenge for someone on stage. The gifts go to the people playing, never to the presenter.
+//
 // Every side keeps its top three fans (who gave it the most points). Scores only go up, so keeping the top three as each gift or batch
 // arrives is exact.
 
@@ -94,6 +97,25 @@ export function newBattle(setup: CleanSetup, sides: { uid: string; name: string;
     sides: sides.map((s) => ({ ...s, score: 0, fans: [] })),
     ...(setup.forfeit ? { forfeit: setup.forfeit } : {}), ...(setup.gifts !== undefined ? { gifts: setup.gifts } : {}), ...(setup.goal ? { goal: setup.goal } : {}),
   };
+}
+
+// Who plays a round: what the host asked for (guest: one person on stage; sides: two of them, with the host presenting), checked against
+// who is on stage. Without either, the host plays (against the only other person up, in a war). Returns the uids, or why not.
+export function pickSides(kind: BattleKind, hostUid: string, stage: readonly string[], ask: { guest?: unknown; sides?: unknown }): { ok: true; sides: string[] } | { ok: false; error: string } {
+  const others = stage.filter((u) => u !== hostUid);
+  const guest = String(ask.guest ?? "");
+  if (kind === "goal") {
+    if (!guest || guest === hostUid) return { ok: true, sides: [hostUid] };
+    return others.includes(guest) ? { ok: true, sides: [guest] } : { ok: false, error: "They need to be on stage for the challenge." };
+  }
+  if (Array.isArray(ask.sides) && ask.sides.length) {
+    const two = ask.sides.map(String);
+    if (two.length !== 2 || two[0] === two[1]) return { ok: false, error: "Choose the two people who play." };
+    return two.every((u) => u === hostUid || others.includes(u)) ? { ok: true, sides: two } : { ok: false, error: "Both of them need to be on stage for the round." };
+  }
+  const one = guest || (others.length === 1 ? others[0] : "");
+  if (!one) return { ok: false, error: others.length ? "Choose who you're playing against." : "Invite another creator on stage first." };
+  return others.includes(one) ? { ok: true, sides: [hostUid, one] } : { ok: false, error: "They need to be on stage for the round." };
 }
 
 export const sideIndex = (b: Pick<LiveBattle, "sides">, uid: string) => b.sides.findIndex((s) => s.uid === uid);

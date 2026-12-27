@@ -1,4 +1,5 @@
 import { sweepChallenge } from "@/lib/challenge-server";
+import { sweepValentine } from "@/lib/valentine-server";
 import { sweepPaidLives } from "@/lib/live-tickets-server";
 import { sweepPpm } from "@/lib/ppm-server";
 import { sweepTasks } from "@/lib/tasks-server";
@@ -149,6 +150,8 @@ async function run() {
   await job("recordings", async () => { const r = await sweepRecordings(db); return r.deleted + r.finished; });
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): lives that ended counted, prizes moved on or expired, influencers recounted.
   await job("challenge", () => sweepChallenge(db));
+  // The Valentine creator challenge (lib/valentine-server.ts): creators counted again, the show's reminders, who watched deleted afterwards.
+  await job("valentine", () => sweepValentine(db));
   await job("replayTranscripts", () => transcribeReplays(db));
   // Public replays saved to NotesCube: published once Stream has them ready, content checks first (lib/cube/replays-server.ts).
   await job("cubeReplays", () => publishCubeReplays(db, cubeDeps()));
