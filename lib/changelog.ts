@@ -30,7 +30,6 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "Small lives in the full-screen player: viewers now see the comments, which could stay hidden if the live opened before they had joined." },
       { kind: "changed", text: "Sharing a creator's ClockIt, NotesCube video, Media post or live now credits that creator: if someone joins #NotesApp from the link, it counts as the creator's invite, the same as their own link." },
       { kind: "changed", text: "Privacy Policy: what we keep when a creator challenge counts real people, and when it's deleted." },
-      { kind: "added", text: "For our team: Admin → Growth has a Valentine page for preparing and previewing a creator challenge. It's switched off, and nothing shows to members until we announce it." },
     ],
   },
   {
