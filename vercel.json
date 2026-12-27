@@ -1,10 +1,6 @@
 {
   "git": {
-    "deploymentEnabled": {
-      "claude/*": false,
-      "push/*": false,
-      "main": true
-    }
+    "deploymentEnabled": false
   },
   "ignoreCommand": "bash scripts/vercel-ignore-build.sh"
 }

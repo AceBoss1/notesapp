@@ -1,0 +1,52 @@
+# Temporary, on tmp/valentine-shots only and never merged (Adams, 27 Dec 2026: "Take them"): pictures of the Valentine screens with
+# made-up accounts on the emulators, saved to this same branch. The branch is deleted afterwards. vercel.json on it tells Vercel to skip it.
+name: Valentine pictures (temporary)
+on: { push: { branches: [tmp/valentine-shots] } }
+permissions: { contents: write }
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_FIREBASE_API_KEY: x
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-notesapp
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: x
+      NEXT_PUBLIC_FIREBASE_APP_ID: x
+      GCLOUD_PROJECT: demo-notesapp
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      NEXT_PUBLIC_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The same throwaway service account as ci.yml's smoke test (the emulators don't check it).
+      - name: Dummy service account
+        run: |
+          openssl genrsa 2048 > key.pem
+          node -e 'const fs=require("fs");fs.writeFileSync("sa.json",JSON.stringify({type:"service_account",project_id:"demo-notesapp",private_key_id:"x",private_key:fs.readFileSync("key.pem","utf8"),client_email:"ci@demo-notesapp.iam.gserviceaccount.com",client_id:"1",token_uri:"https://oauth2.googleapis.com/token"}))'
+          echo "FIREBASE_SERVICE_ACCOUNT_KEY=$(cat sa.json)" >> "$GITHUB_ENV"; rm key.pem sa.json
+      # The challenge runs in February: only its own files read the day as 47 days ahead (12 February 2027) for the pictures.
+      - name: Draw it as on 12 February
+        run: |
+          grep -rl "new Date()" lib/valentine*.ts components/valentine "app/(main)/valentine" | tr '\n' '\0' | xargs -0 sed -i "s/new Date()/new Date(Date.UTC(2027, 1, 12, 11))/g"
+          sed -i "s/^const nextConfig = {/const nextConfig = {\n  reactStrictMode: false,/" next.config.js && grep -n reactStrictMode next.config.js
+      - name: Take the pictures
+        run: |
+          (npx next dev -p 3000 > next.log 2>&1 &)
+          npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-notesapp "npx -y tsx scripts/seed-demo.ts && npx -y tsx tests/shots/seed.ts && npx -y wait-on@8 -t 240000 http://127.0.0.1:3000/robots.txt && bash tests/shots/both.sh"
+      - name: Server log
+        if: always()
+        run: tail -n 60 next.log
+      - name: Save the pictures to this branch
+        if: always()
+        run: |
+          git config user.name "Emmanuel Adams | Adams Consults"; git config user.email "emmanuel@adams.com.ng"
+          git add -f shots && git commit -q -m "Valentine: pictures of the screens (temporary)" -m "Authored-By: Emmanuel Adams of Adams Consults (https://www.adams.com.ng) <emmanuel@adams.com.ng>" -- shots
+          git push -q origin HEAD:refs/heads/tmp/valentine-shots
