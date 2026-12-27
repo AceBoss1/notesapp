@@ -147,6 +147,10 @@ export async function deletionBlockers(db: Firestore, uid: string, opts: { isAdm
   const coWritten = (await docs(db, "notes", "authorUid", uid)).filter((n) => Array.isArray(n.coAuthorUids) && n.coAuthorUids.length > 0);
   if (coWritten.length) out.push(`${coWritten.length} post${coWritten.length === 1 ? " has" : "s have"} co-authors — remove the co-authors first (a post shared with other people can't be erased with you).`);
 
+  // Members would be left in a community nobody could run or delete (lib/community-owner-server.ts).
+  const run = await docs(db, "communities", "ownerUid", uid);
+  if (run.length) out.push(`You own ${run.length === 1 ? `the community ${String(run[0].name ?? "")}` : `${run.length} communities`}. Hand ${run.length === 1 ? "it" : "each one"} to another member or delete it first, in its Admin tab.`);
+
   if (u?.accountKind === "organisation") {
     const members = await db.collection("orgMembers").where("orgUid", "==", uid).limit(1).get();
     if (!members.empty) out.push("Your organisation still has team members — remove them first.");

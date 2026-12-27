@@ -9,8 +9,11 @@ import {
   listComments, listMembers, listPosts, pinPost, removeComment, removeMember, removePost, rotateInvite, setCircleMembers, setRole, unban,
   updateSettings, viewCommunity,
 } from "@/lib/community-server";
+import { answerCommunityOffer, cancelCommunityOffer, deleteCommunity, deletePreview, offerCommunity, ownerCard } from "@/lib/community-owner-server";
+import { deleteObject, privateFilesConfigured } from "@/lib/private-files";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // deleting a big community clears its posts and files; the cron finishes one that needs longer
 const viewer = async (req: NextRequest) => (await verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null))?.uid ?? null;
 const fail = (err: unknown, what: string) => {
   const cc = checkReply(err);
@@ -28,6 +31,7 @@ const ok = (body: unknown) => NextResponse.json(body, { headers: { "Cache-Contro
 //   GET ?id=&posts=<channel>  → { posts }
 //   GET ?comments=<postId>    → { comments }
 //   GET ?id=&members=active|pending|banned → { members }
+//   GET ?id=&owner=1 → { offer } · ?id=&deleting=1 → { preview } what deleting it would take (the owner only)
 //   GET ?id=&insights=1 · ?id=&circles=1 · ?run=1 → { communities } I own or help run (for linking one to my site)
 export async function GET(req: NextRequest) {
   try {
@@ -44,6 +48,7 @@ export async function GET(req: NextRequest) {
     if (q.get("posts")) return ok(await listPosts(db, uid, id, q.get("posts")!, as));
     if (q.get("members")) return ok({ members: await listMembers(db, uid, id, as, q.get("members") as "active" | "pending" | "banned") });
     if (q.get("insights")) { if (!uid) return ok({ error: "Sign in first." }); return ok({ insights: await insights(db, uid, id) }); }
+    if (q.get("owner") || q.get("deleting")) { if (!uid) return ok({ error: "Sign in first." }); return ok(q.get("owner") ? await ownerCard(db, uid, id) : { preview: await deletePreview(db, uid, id) }); }
     if (q.get("circles")) { if (!uid) return ok({ circles: [] }); return ok({ circles: await listCircles(db, uid, id) }); }
     return ok(await viewCommunity(db, id, uid, as));
   } catch (err) {
@@ -52,7 +57,8 @@ export async function GET(req: NextRequest) {
 }
 
 // POST { action, … } (signed in): create · settings · invite_rotate · join · leave · decide · role · remove · ban · unban · post ·
-// remove_post · pin · like · comment · remove_comment · circle · circle_members
+// remove_post · pin · like · comment · remove_comment · circle · circle_members · handover { to } · handover_cancel · handover_answer
+// { accept } · delete { name } (the owner: lib/community-owner-server.ts)
 export async function POST(req: NextRequest) {
   try {
     const uid = await viewer(req);
@@ -81,6 +87,10 @@ export async function POST(req: NextRequest) {
       case "remove_comment": await removeComment(db, uid, String(b.commentId)); return ok({ ok: true });
       case "circle": return ok({ circle: await createCircle(db, uid, id, b) });
       case "circle_members": await setCircleMembers(db, uid, id, String(b.circleId), b.memberUids); return ok({ ok: true });
+      case "handover": await offerCommunity(db, uid, id, b.to); return ok({ ok: true });
+      case "handover_cancel": await cancelCommunityOffer(db, uid, id); return ok({ ok: true });
+      case "handover_answer": return ok(await answerCommunityOffer(db, uid, id, b.accept));
+      case "delete": await deleteCommunity(db, uid, id, b.name, privateFilesConfigured() ? deleteObject : undefined); return ok({ ok: true });
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }
   } catch (err) {

@@ -78,6 +78,14 @@ const db = getFirestore();
   assert.ok(moved.matches.some((o) => o.href === "/jobs/r_care") && moved.careers === forNana.careers - 1);
   assert.ok(jobsBlock(await S.jobsForNana(db, "pilot jobs")).startsWith("NOTES JOBS: no open job fits"));
 
+  // Nana knows which job is on the person's screen ("how much is this role?"): ours with how it's paid, a firm's with its page, nothing else
+  const { pageJobBlock } = await import("../../lib/nana-prompt");
+  const onOurs = await S.jobOnPage(db, "/jobs/r_care");
+  assert.equal(onOurs?.opening.pay, "Salary"); assert.equal(onOurs?.opening.place, "Remote (Nigeria)");
+  assert.match(pageJobBlock(onOurs!), /Pay: Salary/); assert.match(pageJobBlock(onOurs!), /3\+ years in customer support/);
+  assert.equal((await S.jobOnPage(db, `/jobs/${j1.id}`))?.opening.href, `/jobs/${j1.id}`);
+  for (const p of ["/jobs", "/careers", "/jobs/none", "/u/ada", undefined]) assert.equal(await S.jobOnPage(db, p), null, String(p));
+
   // suggested candidates: Business only; Bola and Chi (needs a job, fit), never the teen; no email, phone or city
   await refused(S.suggestedCandidates(db, { uid: "org_free" }, j2.id), 403);
   const cands = await S.suggestedCandidates(db, { uid: "u_admin" }, j1.id);

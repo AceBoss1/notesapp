@@ -11,6 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.331.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Delete a group chat you made. In Group settings, tap Delete group and type its name: its messages, photos and files go for every member, and they're told who deleted it." },
+      { kind: "added", text: "Hand a group chat to someone else: tap Make owner beside a member. They can then delete it or hand it on, and you stay an admin. Leaving a group you own asks who takes over first." },
+      { kind: "added", text: "Communities: the owner can hand theirs to another member, who has 14 days to accept, or delete it. Both are at the end of the Admin tab. A live room, or tickets sold to a coming event, stops it being deleted." },
+      { kind: "added", text: "Help articles on deleting or handing over a group chat or a community, adding your bank account, deleting your account and what happens after you apply for a job. Nana answers from them too." },
+      { kind: "fixed", text: "Nana reads the job that's open on your screen, so she can answer questions about its place, hours and pay, and says so when the advert doesn't give them." },
+      { kind: "fixed", text: "The members panel in a group chat scrolls when the group is large, has a Done button to close it, and fits a phone's width." },
+      { kind: "changed", text: "Deleting your account asks you to hand over or delete any community you own first, so its members aren't left with one nobody runs." },
+    ],
+  },
+  {
     version: "v0.330.0",
     bump: "minor",
     date: "2026-12-27",

@@ -10,7 +10,7 @@ import {
   cleanScore, scoreSummary, type JobScore, type ScoreSummary,
   isJobAppStatus, jobsForQuestion, matchScore, openingOfJob, type Opening, type WorkMode, matchingTier, type Job, type JobApplication, type Seeker,
 } from "./jobs";
-import { rolePath, showsOn, type CareerRole } from "./careers";
+import { ARRANGEMENT_LABEL, rolePath, showsOn, type CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 import type { JobOffer } from "./job-offers";
 
@@ -413,6 +413,21 @@ export async function removeJobAfterReport(db: Firestore, jobId: string, now = n
 }
 
 // ---- Nana ----
+// One of our own roles as Nana is given it. A role says how it's paid (salary, stock options), never an amount.
+const openingOfRole = (r: CareerRole): Opening => ({ title: r.title, org: "#NotesApp (our own team)", place: r.location, kind: r.hours, pay: ARRANGEMENT_LABEL[r.arrangement] ?? "", summary: r.summary, href: rolePath(r) });
+
+// The open job someone is reading when they ask Nana ("how much is this role?", "is it open to people abroad?"), from the page the chat
+// is on: /jobs/{id} for either kind, /careers/{id} for ours. Null on any other page, or when the job has closed. (Nana's gaps, 27 Dec 2026.)
+export async function jobOnPage(db: Firestore, page: string | undefined, now = new Date()): Promise<{ opening: Opening; requirements: string[] } | null> {
+  const m = /^\/(jobs|careers)\/([A-Za-z0-9_-]{1,128})\/?$/.exec(page ?? "");
+  if (!m) return null;
+  const job = m[1] === "jobs" ? await getJob(db, m[2]) : null;
+  if (job) return isOpen(job, now) ? { opening: openingOfJob(job), requirements: job.requirements.slice(0, 12) } : null;
+  const { openRole } = await import("./careers-server");
+  const role = await openRole(db, m[2]);
+  return role ? { opening: openingOfRole(role), requirements: role.requirements.slice(0, 12) } : null;
+}
+
 // The openings that fit what someone asked Nana: Notes Jobs jobs and #NotesApp's own roles, on whichever page they show (lib/nana-prompt.ts jobsBlock).
 export async function jobsForNana(db: Firestore, question: string, now = new Date()): Promise<{ matches: Opening[]; open: number; careers: number }> {
   const { openRoles } = await import("./careers-server"); // loaded here: careers-server reaches back to nana-server
@@ -422,6 +437,6 @@ export async function jobsForNana(db: Firestore, question: string, now = new Dat
     mode: (/remote/i.test(r.location) ? "remote" : /hybrid/i.test(r.location) ? "hybrid" : "onsite") as WorkMode, createdAt: r.openedAt || r.createdAt,
   }));
   const fromJobs = jobsForQuestion(question, jobs).map(openingOfJob);
-  const fromUs = jobsForQuestion(question, ours, 3).map((x): Opening => ({ title: x.r.title, org: "#NotesApp (our own team)", place: x.r.location, kind: x.r.hours, pay: "", summary: x.r.summary, href: rolePath(x.r) }));
+  const fromUs = jobsForQuestion(question, ours, 3).map((x): Opening => openingOfRole(x.r));
   return { matches: [...fromJobs, ...fromUs].slice(0, 6), open: jobs.length, careers: roles.filter((r) => showsOn(r, "careers")).length };
 }

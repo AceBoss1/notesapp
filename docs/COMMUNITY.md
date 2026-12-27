@@ -40,6 +40,25 @@ members. Phase 1 is live (v0.74.0); audio rooms and the group-style feed came in
    - Live streaming through Cloudflare Stream Live: RTMPS or SRT from OBS or a phone, WHIP from the browser, HLS to viewers, and the recording kept as a replay in the members-only Space. Cost is per minute watched, so it is the add-on.
    - Group video meetings need an SFU (LiveKit, Cloudflare Realtime, Daily).
 
+## Handing over and deleting (owner, 27 Dec 2026)
+
+"people should be able to delete a group they created or a group ownership was handed over to them by the creator". Built to the approved
+sample, for communities and for group chats.
+
+- **Only the owner**, checked on the server in the same transaction that changes anything. An admin, or an owner who has handed it over, can't.
+- **Communities** (`lib/community-owner-server.ts`, the "Hand over or delete" card at the end of Admin). Handing over is an offer
+  (`communityHandovers/{cid}`) the member accepts within 14 days, because gifts reach the owner's bank account. On accepting, `ownerUid`,
+  the two roles and the verified tick move; earlier gifts stay with whoever owned it then. Not to a teen or child account, or past 5 owned.
+- **Deleting a community**: the name typed; stopped by a live room or by tickets sold to a coming event. The community document goes first,
+  then members (each bell in the same batch as the membership it ends), coming events are cancelled, Circles with messages and files, posts,
+  comments and likes. Kept: `communityGifts`, tickets, ledger, reports, ended rooms and replays. `deletedCommunities/{cid}` keeps the address for
+  its last owner (nobody, if it was closed for breaking the rules).
+- **Group chats** (`lib/group-owner-server.ts`): the owner is `ownerUid`, else `createdBy`, while they're still in the group (`groupOwnerOf`).
+  "Make owner" is instant. Nobody removes, bans or demotes the owner, and an owner picks who takes over before leaving. Team, meeting and
+  interview rooms have no owner.
+- A clearing cut short is finished by the reminders cron (`sweepDeletedCommunities`, `sweepDeletedGroups`). Account deletion waits until the
+  person's communities are handed over or deleted (`deletionBlockers`).
+
 ## Giving: charges (approved by the owner, 19 Oct 2026)
 
 - **From the wallet:** a flat charge in bands, as for a Nigerian bank transfer: ₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above.

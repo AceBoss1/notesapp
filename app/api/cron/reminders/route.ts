@@ -21,6 +21,8 @@ import { sweepMessageUploads } from "@/lib/messages-server";
 import { sweepMessageRequests } from "@/lib/message-edits";
 import { deleteObject, privateFilesConfigured } from "@/lib/private-files";
 import { sweepDisappeared } from "@/lib/disappearing-server";
+import { sweepDeletedGroups } from "@/lib/group-owner-server";
+import { sweepDeletedCommunities } from "@/lib/community-owner-server";
 import { sendReportsDigest, liftExpiredSuspensions } from "@/lib/reports-server";
 import { recheckQueued } from "@/lib/content-checks-server";
 import { publishScheduledNotes } from "@/lib/scheduled-posts-server";
@@ -196,6 +198,8 @@ async function run() {
   await job("meetingReminders", () => sendMeetingReminders(db)); // meetings: a day and an hour before, to everyone with a seat
   // Disappearing messages: each message whose timer is up goes, with its files and kept copies (lib/disappearing-server.ts).
   await job("disappearing", async () => (await sweepDisappeared(db, new Date(), privateFilesConfigured() ? deleteObject : undefined)).deleted);
+  // Groups and communities their owner deleted, whose clearing was cut short (lib/group-owner-server.ts, lib/community-owner-server.ts).
+  await job("deletedGroups", async () => { const rm = privateFilesConfigured() ? deleteObject : undefined; return (await sweepDeletedCommunities(db, rm)) + (await sweepDeletedGroups(db, rm)); });
   await job("scheduledCalls", () => sendScheduledCallReminders(db)); // calls scheduled in Messages: one reminder in the 15 minutes before (lib/scheduled-calls-server.ts)
   await job("inviteJobs", () => sendInviteJobs(db)); // event and meeting invitations still to send, in batches
   await job("interviewReminders", () => sendInterviewReminders(db)); // job interviews: a day and an hour before (lib/interviews-server.ts)

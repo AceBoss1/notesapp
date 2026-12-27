@@ -13,10 +13,19 @@ export const conversationId = (a: string, b: string) => [a, b].sort().join("_");
 export const GROUP_TITLE_MAX = 60;
 export const GROUP_MEMBERS_MAX = 50;
 export type GroupScope = "public" | "team";
-export type GroupInfo = { title: string; scope: GroupScope; memberUids: string[]; adminUids: string[]; createdBy: string; meetingId?: string; avatar?: string; sendLocked?: boolean; bannedUids?: string[] };
+export type GroupInfo = { title: string; scope: GroupScope; memberUids: string[]; adminUids: string[]; createdBy: string; ownerUid: string; meetingId?: string; avatar?: string; sendLocked?: boolean; bannedUids?: string[] };
 // A group's id never looks like the two-uids id of a direct conversation.
 export const newGroupId = (rand: string) => `g_${rand}`;
 export const isGroupId = (id: string) => id.startsWith("g_") || id.startsWith("meeting_") || id === "team_room";
+
+// Who owns a group: the person who made it, or whoever they handed it to, while they're in it. Only the owner hands it over or deletes it
+// (lib/group-owner-server.ts). "" = nobody: they left before owners existed, or it's a room that isn't a member's own group (a team room, a
+// meeting, a job interview).
+export function groupOwnerOf(c: { scope?: unknown; meetingId?: unknown; interviewId?: unknown; ownerUid?: unknown; createdBy?: unknown; participants?: unknown }): string {
+  if (c.scope === "team" || c.meetingId || c.interviewId) return "";
+  const owner = String(c.ownerUid || c.createdBy || "");
+  return Array.isArray(c.participants) && c.participants.includes(owner) ? owner : "";
+}
 
 export type MomentRef = { momentId: string; expiresAt: string };
 export type ThreadMessage = {

@@ -8,9 +8,9 @@ import {
   NANA_HISTORY_MAX, NANA_TRANSCRIPT_MAX, NANA_USER_MAX, NanaError, cleanVisitor, parseReply, type NanaMsg,
 } from "./nana";
 import { kbReply } from "./nana-kb";
-import { STAFF_PAGES, buildSystem, jobPaths, jobsBlock, knowledgeBlock, knownPaths, pickArticles, visitorBlock, withJobsArticle } from "./nana-prompt";
+import { STAFF_PAGES, buildSystem, jobPaths, jobsBlock, knowledgeBlock, pageJobBlock, knownPaths, pickArticles, visitorBlock, withJobsArticle } from "./nana-prompt";
 import { jobIntent } from "./jobs";
-import { jobsForNana } from "./jobs-server";
+import { jobOnPage, jobsForNana } from "./jobs-server";
 import { setting } from "@/lib/config";
 import type { Effort, Gem, Usage } from "./nana-gems";
 import { EFFORT_INFO, pickEffort, pickGem } from "./nana-gems";
@@ -205,7 +205,9 @@ export async function chat(db: Firestore, input: ChatInput, deps: NanaDeps = rea
   // A real job search: the open Notes Jobs that fit it go to Nana (live listings, so the answer isn't banked) with the Notes Jobs article.
   const jobQ = !hub && jobIntent(asked);
   const jobsFound = jobQ ? await jobsForNana(db, asked, now).catch(() => null) : null;
-  const bankQ = !hub && !jobsFound && bankDays() > 0 ? bankQuestion(messages) : null;
+  // Reading a job when they ask: that job goes to Nana too, so "how much is this role?" has an answer (never banked: it's about one page).
+  const pageJob = !hub ? await jobOnPage(db, page, now).catch(() => null) : null;
+  const bankQ = !hub && !jobsFound && !pageJob && bankDays() > 0 ? bankQuestion(messages) : null;
   const key = bankQ ? bankKey(bankQ, !!who.uid, helpCentre) : null;
   const banked = key ? await bankGet(db, key, gem, now).catch(() => null) : null;
   const system: SystemBlock[] = [
@@ -217,6 +219,7 @@ export async function chat(db: Firestore, input: ChatInput, deps: NanaDeps = rea
     // Only the articles that match this conversation, in full (lib/nana-prompt.ts pickArticles).
     { type: "text", text: knowledgeBlock(withJobsArticle(pickArticles(articles, messages.filter((m) => m.role === "user").map((m) => String(m.content))), articles, jobQ)) },
     ...(jobsFound ? [{ type: "text" as const, text: jobsBlock(jobsFound) }] : []),
+    ...(pageJob ? [{ type: "text" as const, text: pageJobBlock(pageJob) }] : []),
     { type: "text", text: visitorBlock(key ? { name: "there", signedIn: !!who.uid } : { name: who.name, signedIn: !!who.uid, page }) + (input.hubContext ? `\n\n${input.hubContext}` : "") + (input.hr ? `\n\n${input.hr.records}` : "") },
   ];
 
@@ -225,7 +228,7 @@ export async function chat(db: Firestore, input: ChatInput, deps: NanaDeps = rea
   const lite = canLite ? (liteDep === undefined ? await liveLiteChat(db) : liteDep) : null;
   const tryLite = async (): Promise<string | null> => {
     if (!lite || !who.uid || !(await lite.count(who.uid, now))) return null;
-    const knowledge = knowledgeBlock(withJobsArticle(pickArticles(articles, messages.filter((m) => m.role === "user").map((m) => String(m.content))), articles, jobQ));
+    const knowledge = (pageJob ? `${pageJobBlock(pageJob)}\n\n` : "") + knowledgeBlock(withJobsArticle(pickArticles(articles, messages.filter((m) => m.role === "user").map((m) => String(m.content))), articles, jobQ));
     try {
       const out = await lite.call({ system: liteChatSystem(knowledge, visitorBlock({ name: who.name, signedIn: true, page })), user: `${liteTurns(messages)}\n\nNANA:`, maxTokens: LITE_REPLY_TOKENS });
       return out.text.trim() || null;
@@ -254,6 +257,7 @@ export async function chat(db: Firestore, input: ChatInput, deps: NanaDeps = rea
   }
   const paths = knownPaths(articles);
   if (jobsFound) for (const p of jobPaths(jobsFound)) paths.add(p); // the job pages Nana was given
+  if (pageJob) paths.add(pageJob.opening.href);
   if (staffKb.length) for (const p of STAFF_PAGES) paths.add(p); // inside the hub, Nana may link to the admin pages she explains
   const reply = sanitizeLinks(parsed.text, paths) || "Sorry, I didn't catch that. Could you say it another way?";
   // A fresh AI answer to a general question goes in the bank (not a refusal, a hand-off or a gap in the help centre).

@@ -2,7 +2,7 @@ import { queueMessageEvent } from "./agents/events-server";
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomBytes } from "crypto";
-import { MESSAGE_MAX, QUICK_COUNT, cleanQuickReactions, packCodesIn, attachmentLabel, attachmentTypeOf, conversationId, type GroupInfo, type GroupScope, type MessageAttachment, type MomentRef, type ThreadMessage } from "./messages-rules";
+import { MESSAGE_MAX, QUICK_COUNT, cleanQuickReactions, packCodesIn, attachmentLabel, attachmentTypeOf, conversationId, groupOwnerOf, type GroupInfo, type GroupScope, type MessageAttachment, type MomentRef, type ThreadMessage } from "./messages-rules";
 import { isMomentExpired } from "./moments-rules";
 import { notifyBell, sendEmail } from "./email";
 import { getAdminDb, getUserEmail } from "./firebase-admin";
@@ -339,7 +339,7 @@ export async function getThread(db: Firestore, uid: string, cid: string, now = n
 }
 
 export function groupInfoOf(conv: FirebaseFirestore.DocumentData): GroupInfo {
-  return { title: String(conv.title ?? "Group"), scope: conv.scope === "team" ? "team" : "public", memberUids: conv.participants as string[], adminUids: (conv.adminUids as string[] | undefined) ?? [], createdBy: String(conv.createdBy ?? ""), ...(conv.meetingId ? { meetingId: String(conv.meetingId) } : {}), ...(conv.avatar ? { avatar: String(conv.avatar) } : {}), ...(conv.sendLocked === true ? { sendLocked: true } : {}), bannedUids: (conv.bannedUids as string[] | undefined) ?? [] };
+  return { title: String(conv.title ?? "Group"), scope: conv.scope === "team" ? "team" : "public", memberUids: conv.participants as string[], adminUids: (conv.adminUids as string[] | undefined) ?? [], createdBy: String(conv.createdBy ?? ""), ownerUid: groupOwnerOf(conv), ...(conv.meetingId ? { meetingId: String(conv.meetingId) } : {}), ...(conv.avatar ? { avatar: String(conv.avatar) } : {}), ...(conv.sendLocked === true ? { sendLocked: true } : {}), bannedUids: (conv.bannedUids as string[] | undefined) ?? [] };
 }
 
 // Who you have bookings or store orders with (either side), so the inbox can show those chats under Bookings and Orders. Four one-field

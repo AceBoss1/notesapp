@@ -5,6 +5,30 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "add-your-bank-account": [
+    { src: "/help/screenshots/add-your-bank-account/payout-account.webp", caption: "Rates & payouts, Payout account: your bank, your account number, then Verify & save.", width: 540, height: 429 },
+  ],
+  "delete-your-account": [
+    { src: "/help/screenshots/delete-your-account/blocked.webp", caption: "If something is still open, it says what to finish first.", width: 540, height: 540 },
+    { src: "/help/screenshots/delete-your-account/confirm.webp", caption: "Type your username and your password. This can't be undone.", width: 540, height: 692 },
+  ],
+  "after-you-apply": [
+    { src: "/help/screenshots/after-you-apply/status.webp", caption: "Your job search: each application with its status, and Messages for writing with the hiring team.", width: 540, height: 381 },
+  ],
+  "delete-a-group-chat": [
+    { src: "/help/screenshots/delete-a-group-chat/settings.webp", caption: "Group settings: the owner sees Make owner beside each member, and Delete group at the end.", width: 540, height: 1101 },
+    { src: "/help/screenshots/delete-a-group-chat/delete.webp", caption: "It says what goes and what's kept. Type the group's name to turn the button on.", width: 540, height: 1169 },
+    { src: "/help/screenshots/delete-a-group-chat/hand-over.webp", caption: "Make owner: they own the group straight away, and you stay an admin.", width: 540, height: 1169 },
+    { src: "/help/screenshots/delete-a-group-chat/leaving.webp", caption: "Leaving a group you own: choose who takes over first, or delete it.", width: 540, height: 1169 },
+    { src: "/help/screenshots/delete-a-group-chat/computer.webp", caption: "On a computer, tap Manage at the top of the group.", width: 1280, height: 654 },
+  ],
+  "delete-a-community": [
+    { src: "/help/screenshots/delete-a-community/admin.webp", caption: "The end of the Admin tab, which only the owner sees.", width: 540, height: 665 },
+    { src: "/help/screenshots/delete-a-community/offered.webp", caption: "Once you've offered it, you can take the offer back until they answer.", width: 540, height: 665 },
+    { src: "/help/screenshots/delete-a-community/offer.webp", caption: "What the member you chose sees on the community's page.", width: 540, height: 706 },
+    { src: "/help/screenshots/delete-a-community/delete.webp", caption: "Deleting: what goes, what's kept, and the community's name to type.", width: 540, height: 1169 },
+    { src: "/help/screenshots/delete-a-community/computer.webp", caption: "The same on a computer.", width: 1280, height: 300 },
+  ],
   "go-live-media-studio-pro": [
     { src: "/help/screenshots/go-live-media-studio-pro/ways.webp", caption: "Go live has two ways in: Go live now (free, as before) or Go live with Media Studio Pro.", width: 540, height: 919 },
     { src: "/help/screenshots/go-live-media-studio-pro/graphics.webp", caption: "Setting up off air on a phone: the steps along the top, each ticked when it's ready.", width: 540, height: 919 },

@@ -4355,3 +4355,8 @@ everyone: share links on videos and lives credit the creator (`creatorLink`), an
 **The Valentine page says what's coming (27 Dec 2026)**: Adams asked for the page to be visible with nobody able to start. /valentine shows the
 idea and the three tags, and a button that does nothing; the server refuses entries. The prizes, dates, points and rules wait behind a third
 switch (`details`), because showing them announces the promotion before the lawyer and the regulator have seen it.
+
+**Deleting and handing over groups, and Nana's gaps (v0.331.0, 27 Dec 2026)**: Adams asked that the gaps in Nana's answers be checked and fixed, and
+that people can delete a group they made or were handed. `docs/COMMUNITY.md` "Handing over and deleting" has the rules. The gaps became help
+articles, and Nana is now given the job that's open on the person's screen (`jobOnPage`); `tests/help/nana-gaps.test.ts` keeps each question
+answered.

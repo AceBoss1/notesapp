@@ -21,10 +21,10 @@ export type Member = { cid: string; uid: string; username: string; displayName: 
 export type Post = { id: string; cid: string; channel: string; authorUid: string; authorName: string; authorUsername: string; authorAvatar: string; text: string; image: string; pinned: boolean; likes: number; comments: number; public: boolean; createdAt: string };
 export type Comment = { id: string; postId: string; cid: string; authorUid: string; authorName: string; authorUsername: string; authorAvatar?: string; text: string; createdAt: string };
 
-const MAX_OWNED = 5;
+export const MAX_OWNED = 5;
 const userOf = async (db: Firestore, uid: string) => (await db.doc(`users/${uid}`).get()).data() as UserProfile | undefined;
 const tierOf = (p: UserProfile) => effectiveTier({ username: p.username ?? "", role: p.role ?? "reader", accountTier: p.accountTier ?? "standard" });
-const isVerified = (p: UserProfile | undefined) => !!p && (orgVerified(p) || p.verified === true || !!p.goldBadge);
+export const isVerified = (p: UserProfile | undefined) => !!p && (orgVerified(p) || p.verified === true || !!p.goldBadge);
 // A community counts as verified when #NotesApp verified it (communities/{id}.verified) or the account that owns it is: an organisation
 // whose registration is confirmed (org.rcStatus "verified"), a verified account, or a gold badge. Giving is capped until then.
 export async function communityVerified(db: Firestore, c: Pick<Community, "verified" | "ownerUid">): Promise<boolean> {
@@ -68,7 +68,11 @@ export async function createCommunity(db: Firestore, uid: string, raw: { name?: 
     inviteCode: randomBytes(6).toString("base64url"), memberCount: 1, verified: isVerified(p), createdAt: at,
   };
   await db.runTransaction(async (t) => {
-    if ((await t.get(db.doc(`communities/${id}`))).exists) throw new CommunityError(409, "That address is taken. Try another.");
+    const [there, gone] = await Promise.all([t.get(db.doc(`communities/${id}`)), t.get(db.doc(`deletedCommunities/${id}`))]);
+    // A deleted community's address is only ever its last owner's to use again (lib/community-owner-server.ts), once it's cleared.
+    const was = gone.data();
+    if (there.exists || (was && (was.ownerUid !== uid || was.closed === true || was.done !== true))) throw new CommunityError(409, "That address is taken. Try another.");
+    if (was) t.delete(gone.ref);
     t.set(db.doc(`communities/${id}`), c);
     t.set(memberRef(db, id, uid), { cid: id, uid, username: p.username ?? "", displayName: p.displayName ?? "", avatar: p.avatar ?? "", role: "owner", status: "active", joinedAt: at } satisfies Member);
   });
@@ -83,7 +87,10 @@ export async function viewCommunity(db: Firestore, cid: string, viewerUid: strin
   const role = effectiveRole(real, asked);
   const owner = await userOf(db, c.ownerUid);
   const member = !!role;
+  // Someone the owner has offered it to sees the offer on its page (lib/community-owner-server.ts).
+  const offer = real && real !== "owner" ? (await db.doc(`communityHandovers/${cid}`).get()).data() : undefined;
   return {
+    ...(offer?.toUid === viewerUid && String(offer?.expiresAt) > new Date().toISOString() ? { offered: { fromName: String(offer!.fromName), expiresAt: String(offer!.expiresAt), giving: !!c.giving?.enabled } } : {}),
     community: {
       id: c.id, name: c.name, tagline: c.tagline, avatar: c.avatar, cover: c.cover, joinMode: c.joinMode, questions: c.questions,
       memberCount: c.memberCount, verified: c.verified || isVerified(owner), slowModeSec: c.slowModeSec, spaces: c.spaces.filter((s) => member || s.visibility === "public"),
@@ -169,7 +176,7 @@ export async function join(db: Firestore, uid: string, cid: string, raw: { answe
 export async function leave(db: Firestore, uid: string, cid: string) {
   const me = await memberOf(db, cid, uid);
   if (!me) return;
-  if (me.role === "owner") throw new CommunityError(409, "You own this community. Give it to another admin first.");
+  if (me.role === "owner") throw new CommunityError(409, "You own this community. Hand it to another member or delete it first, in the Admin tab.");
   const batch = db.batch();
   batch.delete(memberRef(db, cid, uid));
   if (me.status === "active") batch.update(db.doc(`communities/${cid}`), { memberCount: FieldValue.increment(-1) });

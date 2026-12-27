@@ -3,14 +3,17 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { MessageError } from "@/lib/messages-server";
 import { addGroupMembers, banGroupMember, removeGroupMember, removeGroupMessage, renameGroup, setGroupAdmin, setGroupAvatar, setSendLocked } from "@/lib/groups-server";
+import { deleteGroup, makeGroupOwner } from "@/lib/group-owner-server";
 import { authed, fail } from "@/lib/moments-api";
 import { deleteObject, privateFilesConfigured } from "@/lib/private-files";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // deleting a long group clears its messages and files; the cron finishes one that needs longer
 
 // POST { action: "rename", title } | { action: "add", usernames } | { action: "remove", uid } (an admin removes someone) | { action: "leave" } |
 // { action: "admin", uid, admin: boolean } | { action: "avatar", url } | { action: "lock", locked } (only admins can write) | { action: "ban", uid, ban } |
-// { action: "remove_message", messageId } (an admin takes a message out)
+// { action: "remove_message", messageId } (an admin takes a message out) | { action: "owner", uid } (the owner hands the group over) |
+// { action: "delete", name } (the owner deletes it for everyone; name is the group's name, typed)
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const me = await authed(req, "messages", true);
@@ -18,6 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (limited) return limited;
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
+    const files = privateFilesConfigured() ? deleteObject : undefined;
     switch (body.action) {
       case "rename": await renameGroup(db, me.uid, params.id, body.title); break;
       case "add": {
@@ -28,12 +32,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         break;
       }
       case "remove": await removeGroupMember(db, me.uid, params.id, String(body.uid ?? "")); break;
-      case "leave": await removeGroupMember(db, me.uid, params.id, me.uid); break;
+      case "leave": await removeGroupMember(db, me.uid, params.id, me.uid, files); break;
+      case "owner": await makeGroupOwner(db, me.uid, params.id, String(body.uid ?? "")); break;
+      case "delete": await deleteGroup(db, me.uid, params.id, body.name, files); break;
       case "admin": await setGroupAdmin(db, me.uid, params.id, String(body.uid ?? ""), body.admin === true); break;
       case "avatar": await setGroupAvatar(db, me.uid, params.id, body.url); break;
       case "lock": await setSendLocked(db, me.uid, params.id, body.locked === true); break;
       case "ban": await banGroupMember(db, me.uid, params.id, String(body.uid ?? ""), body.ban !== false); break;
-      case "remove_message": await removeGroupMessage(db, me.uid, params.id, String(body.messageId ?? ""), privateFilesConfigured() ? deleteObject : undefined); break;
+      case "remove_message": await removeGroupMessage(db, me.uid, params.id, String(body.messageId ?? ""), files); break;
       default: throw new MessageError(400, "Unknown action.");
     }
     return NextResponse.json({ ok: true });

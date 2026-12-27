@@ -6,15 +6,20 @@ import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { GROUP_MEMBERS_MAX, type GroupInfo } from "@/lib/messages-rules";
 import { uploadToR2 } from "@/lib/upload";
+import { ConfirmDelete, OwnerDialog, dangerButton } from "@/components/ConfirmDelete";
 import GroupAvatar from "./GroupAvatar";
 
 export type GroupMember = { uid: string; username: string; displayName: string; avatar: string; admin: boolean };
 
 // Who is in a group, and the controls the viewer is allowed: an admin renames the group, adds people (usernames), removes people and makes
-// others admins; anyone can leave. Team rooms follow the team automatically, so they only list who is in.
-export default function GroupMembers({ cid, group, members, banned = [], meUid, onChanged, onLeft }: { cid: string; group: GroupInfo; members: GroupMember[]; banned?: GroupMember[]; meUid: string; onChanged: () => void; onLeft: () => void }) {
+// others admins; anyone can leave. The owner (who made it, or was handed it) also makes someone else the owner or deletes the group, and
+// chooses who takes over before leaving (lib/group-owner-server.ts). Team rooms follow the team automatically, so they only list who is in.
+export default function GroupMembers({ cid, group, members, banned = [], meUid, onChanged, onLeft, onClose }: { cid: string; group: GroupInfo; members: GroupMember[]; banned?: GroupMember[]; meUid: string; onChanged: () => void; onLeft: () => void; onClose?: () => void }) {
   const isAdmin = group.adminUids.includes(meUid);
   const team = group.scope === "team";
+  const isOwner = !!group.ownerUid && group.ownerUid === meUid;
+  const [heir, setHeir] = useState<GroupMember | null>(null); // the member I'm about to make the owner
+  const [ask, setAsk] = useState<"" | "delete" | "leave">("");
   const [title, setTitle] = useState(group.title);
   const [names, setNames] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,21 +31,28 @@ export default function GroupMembers({ cid, group, members, banned = [], meUid, 
     catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
     finally { setBusy(false); }
   }
+  const others = members.filter((m) => m.uid !== meUid);
+  const first = (m: GroupMember) => m.displayName.split(/\s+/)[0] || m.displayName;
   const small = "rounded border border-rule px-2 py-0.5 text-[11px] font-semibold hover:border-crimson hover:text-crimson disabled:opacity-50";
 
   return (
-    <section className="mb-4 rounded-lg border border-rule bg-card p-4 text-sm" aria-label="Group members">
+    <section className="mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-rule bg-card p-4 text-sm" aria-label="Group members">
+      {/* It scrolls inside itself, so the buttons at the end are in reach however many members there are. */}
+      {onClose && <button type="button" onClick={onClose} className="float-right -mr-1 -mt-1 rounded-full px-3 py-1.5 font-ui text-xs font-bold text-crimson hover:bg-paper">Done</button>}
       <p className="font-ui font-bold text-ink">{members.length} member{members.length === 1 ? "" : "s"}{team ? " · the team" : ` (up to ${GROUP_MEMBERS_MAX})`}</p>
       <ul className="mt-2 divide-y divide-rule">
         {members.map((m) => (
           <li key={m.uid} className="flex flex-wrap items-center gap-2 py-2">
             <Avatar src={m.avatar} alt={m.displayName} size={28} />
-            <span className="min-w-0 flex-1"><span className="font-bold text-ink">{m.displayName}{m.uid === meUid ? " (you)" : ""}</span><NameBadgeIcons username={m.username} size={13} /> <span className="text-slate">@{m.username}</span>{m.admin && <span className="ml-2 rounded bg-crimson/10 px-1.5 py-0.5 text-[10px] font-bold text-crimson">{team ? "team" : "admin"}</span>}</span>
-            {isAdmin && !team && m.uid !== meUid && (
-              <span className="flex gap-1">
+            <span className="min-w-0 flex-1"><span className="font-bold text-ink">{m.displayName}{m.uid === meUid ? " (you)" : ""}</span><NameBadgeIcons username={m.username} size={13} /> <span className="text-slate">@{m.username}</span>{m.uid === group.ownerUid ? <span className="ml-2 rounded bg-crimson-deep px-1.5 py-0.5 text-[10px] font-bold text-white">owner</span> : m.admin && <span className="ml-2 rounded bg-crimson/10 px-1.5 py-0.5 text-[10px] font-bold text-crimson">{team ? "team" : "admin"}</span>}</span>
+            {(isAdmin || isOwner) && !team && m.uid !== meUid && m.uid !== group.ownerUid && (
+              <span className="flex basis-full flex-wrap gap-1 pl-9 sm:basis-auto sm:shrink-0 sm:pl-0">
+                {isOwner && <button disabled={busy} onClick={() => { setError(""); setHeir(m); }} className={small}>Make owner</button>}
+                {isAdmin && <>
                 <button disabled={busy} onClick={() => act({ action: "admin", uid: m.uid, admin: !m.admin })} className={small}>{m.admin ? "Remove admin" : "Make admin"}</button>
                 <button disabled={busy} onClick={() => { if (confirm(`Remove ${m.displayName} from the group?`)) void act({ action: "remove", uid: m.uid }); }} className={small}>Remove</button>
                 {!m.admin && <button disabled={busy} onClick={() => { if (confirm(`Ban ${m.displayName}? They are removed and can't be added back until you unban them.`)) void act({ action: "ban", uid: m.uid, ban: true }); }} className={`${small} text-red-700`}>Ban</button>}
+                </>}
               </span>
             )}
           </li>
@@ -95,7 +107,42 @@ export default function GroupMembers({ cid, group, members, banned = [], meUid, 
           <p className="text-[11px] text-slate sm:col-span-2">You can add people you follow or who follow you.</p>
         </div>
       )}
-      {!team && <button disabled={busy} onClick={() => { if (confirm("Leave this group? You won't see its messages any more.")) void act({ action: "leave" }, onLeft); }} className="mt-3 text-xs text-slate underline">Leave group</button>}
+      {!team && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-rule pt-4">
+          <button type="button" disabled={busy} onClick={() => { setError(""); if (isOwner && others.length) setAsk("leave"); else if (confirm(others.length ? "Leave this group? You won't see its messages any more." : "Leave this group? You're the only one in it, so it will be deleted.")) void act({ action: "leave" }, onLeft); }} className="btn-ghost !px-5 !py-2.5">Leave group</button>
+          {isOwner && <button type="button" disabled={busy} onClick={() => { setError(""); setAsk("delete"); }} className={dangerButton}>Delete group</button>}
+        </div>
+      )}
+      {heir && (
+        <OwnerDialog title={`Make ${first(heir)} the owner?`} busy={busy} onClose={() => setHeir(null)}>
+          <p className="mt-2 text-sm text-slate">{heir.displayName} will own {group.title} and can delete it. {ask === "leave" ? "You can then leave. You won't be able to take it back." : "You stay an admin, but you won't be able to delete it or take it back."}</p>
+          {error && <p className="mt-2 text-sm text-red-700" role="alert">{error}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => void act({ action: "owner", uid: heir.uid }, () => { setHeir(null); setAsk(""); onChanged(); })} className="btn-primary !px-5 !py-2.5">Make {first(heir)} the owner</button>
+            <button type="button" disabled={busy} onClick={() => setHeir(null)} className="btn-ghost !px-5 !py-2.5">Cancel</button>
+          </div>
+        </OwnerDialog>
+      )}
+      {ask === "leave" && !heir && (
+        <OwnerDialog title="Leaving a group you own" onClose={() => setAsk("")}>
+          <p className="mt-2 text-sm text-slate">You own {group.title}. Choose who takes over before you leave, or delete it.</p>
+          <ul className="mt-2 divide-y divide-rule">
+            {others.map((m) => (
+              <li key={m.uid} className="flex items-center gap-3 py-2.5"><Avatar src={m.avatar} alt="" size={32} /><span className="min-w-0 flex-1 truncate font-ui text-sm font-bold text-ink">{m.displayName}</span><button type="button" onClick={() => setHeir(m)} className={small}>Make owner</button></li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setAsk("delete")} className={`${dangerButton} mt-3`}>Delete group</button>
+        </OwnerDialog>
+      )}
+      {ask === "delete" && (
+        <ConfirmDelete
+          name={group.title} lead="This can't be undone." goesTitle={members.length > 1 ? `Deleted for all ${members.length} members` : "Deleted"}
+          goes={["Every message, photo, video and file in the group", "Copies members kept from it", "Its scheduled calls"]}
+          kept={["Anything reported to #NotesApp, so our team can finish checking it"]}
+          onDelete={async (name) => { await api(`/api/messages/groups/${cid}`, { body: { action: "delete", name } }); onLeft(); }}
+          onClose={() => setAsk("")}
+        />
+      )}
     </section>
   );
 }

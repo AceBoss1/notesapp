@@ -692,7 +692,9 @@ Publishers set a session price (${money(LIMITS.sessionMinKobo)} to ${money(LIMIT
 
 **What #NotesApp takes:** ${SESSION_RATES()} of each paid session; the same rate as subscriptions and gifts (see [commission rates](/help/commission-rates)). Your own rate shows under Rates & payouts and on My bookings.
 
-To earn from sessions, add a verified bank account under Rates & payouts. Manage your own bookings on [My bookings](/bookings). More at [Booking](/booking).
+**If you miss a session you booked:** once the time has passed it can't be moved or cancelled, and there's no automatic refund, even when it was your internet. Send the publisher a message: they may agree another time with you. If something went wrong with the session itself, such as the publisher not turning up, open [My bookings](/bookings) and tap **Report a problem** within ${PAYOUT_HOLD_HOURS} hours of the session ending. That pauses the publisher's payout while our team looks into it and decides.
+
+To earn from sessions, add a [verified bank account](/help/add-your-bank-account) under Rates & payouts. Manage your own bookings on [My bookings](/bookings). More at [Booking](/booking).
 
 **Paid by the minute instead:** publishers can also offer [pay-per-minute sessions](/help/pay-per-minute): voice or video calls at a price per minute, booked in the same weekly times, where the caller holds minutes from their NotesApp Credit and pays only what the call uses.`),
     A("subscriptions", "Subscriptions: Premium, VIP and VVIP", "Publishing and earning", `
@@ -935,8 +937,23 @@ On the 1st of each month, if you published anything the month before, a bell tel
 **Organisations:** teammates with store access can switch to the organisation's analytics.
 
 **How visits are counted:** once per visitor per page every 30 minutes (store items and courses once a day), never your own, and only from the day analytics started. Apps such as WhatsApp often hide where a visit came from; add \`?utm_source=whatsapp\` (or instagram, facebook…) to links you share so those visits are counted right. Customers' details are for running your orders only.`),
+    A("add-your-bank-account", "Adding or changing your bank account, step by step", "Publishing and earning", `
+Your bank account is where your earnings go. You add it once, under **Rates & payouts**.
+
+1. Sign in and open [Rates & payouts](/profile/publishing) (it's also under **My account → Money**).
+2. Go down to **Payout account**.
+3. Choose your bank from the list and type your **10-digit account number**.
+4. Tap **Verify & save**. We ask your bank for the name on the account and show it as **Verified**, followed by that name. Check that it's yours.
+
+**To change it later:** use the same boxes with the new account and tap **Replace**. Money that's still waiting goes to the account that's saved when it's paid.
+
+**Don't see Payout account?** Free Standard accounts can't publish or earn, so the page shows **Start publishing to start earning** instead. Apply for Free Basic there (it's free, and our team reviews it) or choose a paid plan. A member who only has referral earnings adds their bank account on [Referrals](/profile/referrals).
+
+**If it won't verify:** check the bank and all 10 digits, then try again. You can try up to 5 times an hour. It has to be a Nigerian bank account.
+
+We never ask for your PIN, your card number, your password or a one-time code to add a bank account. When each kind of earning is paid is in [Getting paid](/help/payouts).`),
     A("payouts", "Getting paid: payouts and when money is released", "Publishing and earning", `
-Add a bank account under Rates & payouts. We verify the account name first and store only the account name, bank and last four digits. Then:
+Add a bank account under Rates & payouts ([step by step](/help/add-your-bank-account)). We verify the account name first and store only the account name, bank and last four digits. Then:
 - **Sessions:** paid 24 hours after the session ends.
 - **Subscriptions:** released after 7 days.
 - **Gifts:** ready 7 days after each gift; withdraw them from the **Gifts** tab on your profile. ${withdrawRuleText()}
@@ -1017,7 +1034,7 @@ At the top of every conversation is the person's picture, their name with any ba
 
 **Edit or delete a message:** open the **⋯** menu on your own message. While nobody has read it, **Edit** and **Delete** happen straight away. Once it has been read (✔✔), everyone who read it gets a request to **Allow** or **Decline**; the change happens only when all of them allow it, and you can **Withdraw** the request. A request nobody answers is wiped after 30 days, like a draft (this doesn't affect journal drafts). Edited messages say "edited"; deleted ones show "This message was deleted", and their files are removed.
 
-**Group chats:** start a group from Messages with up to 50 people you follow or who follow you. The top of a group shows its picture and how many members it has. Group admins see a **⚙️ Manage** button at the top of the group. From there they can rename it, set the group picture, add and remove people, make others admin, **switch member messages off** (then only admins can write and everyone else can still read) and back on, and **ban** someone who misbehaves: they are removed and can't be added back until an admin unbans them. Admins can also tap **Remove** under any message to take it out of the group: everyone then sees "Message removed by a group admin" in its place, and any files in it are deleted. If you don't see these options, you aren't an admin of that group: the members list marks who is. Anyone can leave or mute a group, and any message from someone else can be reported to #NotesApp; if we act on a report, the message is removed ("Message removed by #NotesApp").` : ""}
+**Group chats:** start a group from Messages with up to 50 people you follow or who follow you. The top of a group shows its picture and how many members it has. Group admins see a **⚙️ Manage** button at the top of the group (on a phone, tap **⋮** and **Group settings**). From there they can rename it, set the group picture, add and remove people, make others admin, **switch member messages off** (then only admins can write and everyone else can still read) and back on, and **ban** someone who misbehaves: they are removed and can't be added back until an admin unbans them. Admins can also tap **Remove** under any message to take it out of the group: everyone then sees "Message removed by a group admin" in its place, and any files in it are deleted. If you don't see these options, you aren't an admin of that group: the members list marks who is. Anyone can leave or mute a group, and any message from someone else can be reported to #NotesApp; if we act on a report, the message is removed ("Message removed by #NotesApp").` : ""} The person who made the group is its **owner**, and can [delete it or hand it to someone else](/help/delete-a-group-chat).
 
 ${MOMENTS_LIVE ? `**Moments:** share a picture, a video of up to 90 seconds or a line of text on your profile picture for 24, 48 or 72 hours. Followers see them in the Moments row on [Journals](/journals); you choose whether only followers, or everyone, can see yours. In teen mode a moment is seen only by people you follow who follow you back, never publicly and never by anyone signed out; only people you follow can reply to it or @mention you in theirs, and nobody can reshare it. Pictures and videos in moments carry the [NotesApp mark](/help/notesapp-mark) and your @username, added as they upload. A moment is not your profile picture: to change your picture, tap + on your own picture and choose **Update profile picture**, or go to [Edit profile](/profile/edit).
 
@@ -1025,6 +1042,29 @@ ${MOMENTS_LIVE ? `**Moments:** share a picture, a video of up to 90 seconds or a
 
 **Share to Moments:** on a journal, a course, a shop item, a service (someone's 1:1 sessions or a service on their site), a public event, a certificate, a coupon or a public community post, tap **Share** and choose **Share to Moments**. You see its card (title, cover, the price for an item or a service, and who made it), can add a caption, pick 24, 48 or 72 hours and tap **Post**. The moment links to the item and credits its creator ("Shared from @name"); the same people see it as your other moments, it counts towards your moments for the day, and in teen mode it is only for people you follow back. It isn't offered on drafts, members-only posts or anything you can't see.` : ""}`)]
       : []),
+    A("delete-a-group-chat", "Delete a group chat, or hand it to someone else", "Publishing and earning", `
+**You can delete a group chat you made**, or one its owner handed to you. A church, school or club page with a member list is a community: see [Delete or hand over a community](/help/delete-a-community).
+
+**Delete a group**
+
+1. Open the group in [Messages](/messages). On a phone, tap **⋮** at the top, then **Group settings**. On a computer, tap **⚙️ Manage**.
+2. Tap **Delete group**, at the end of the panel.
+3. Read what goes, type the group's name, then tap **Delete for everyone**.
+
+**What goes:** every message, photo, video and file in the group, copies members kept from it, and its scheduled calls. It goes for every member, not only you, and it can't be undone. The other members get a notification saying who deleted it. Anything someone reported stays with our team until they've checked it.
+
+**Hand it to someone else**
+
+1. In the same place, find them in the member list and tap **Make owner**.
+2. Confirm. It's theirs straight away, and they get a notification.
+
+They can now delete the group or hand it on. You stay an admin, but you can't delete it or take it back.
+
+**Who the owner is:** whoever made the group, until they hand it over. The member list shows **owner** beside their name. Other admins can't delete the group, or remove, ban or demote its owner.
+
+**Leaving a group you own:** choose who takes over first, or delete it. If you're the only one left in it, leaving deletes it.
+
+**No Delete group button?** You're not the owner. Ask the person marked **owner**, or tap **Leave group** to take yourself out. If nobody is marked owner, the person who made it has left: nobody can delete that one, and it goes when the last member leaves. Team rooms, meeting chats and job interview rooms can't be deleted this way.`),
     ...(MESSAGES_LIVE
       ? [A("chat-photos-and-media", "Photos, videos, links and docs in a chat", "Publishing and earning", `
 **Photos and videos** in a chat show as pictures only, like WhatsApp. Tap a photo (or the full-screen button on a video) to open it full screen inside #NotesApp.
@@ -1761,7 +1801,7 @@ It costs the same on every plan: ${money(GOLD_PRICING.personal.monthlyKobo)} a m
 
 **Being found:** a community anyone can join, or ask to join, is listed in the Community directory, in **Explore → Communities** and, when it's busy, in **Trending → Communities** (ranked by new members, then posts, then comments, for today, 7 days or 30 days). A community joined **only by invite link** is private: it isn't listed anywhere except for its own members.
 
-**Admin tools (Admin tab):** approve or decline requests with their answers; settings (name, logo and cover, about, contact, how people join, what non-members see, slow mode, Spaces); the invite link; banned members; and **insights** (members, new joins this week and month, posts, comments, active members, the most active). On the Members tab, admins make moderators, the owner makes admins, and moderators and admins remove or ban those below them. Moderators and admins pin and remove posts. **Slow mode** makes members wait between posts and comments (moderators and admins aren't slowed).
+**Admin tools (Admin tab):** approve or decline requests with their answers; settings (name, logo and cover, about, contact, how people join, what non-members see, slow mode, Spaces); the invite link; banned members; and **insights** (members, new joins this week and month, posts, comments, active members, the most active). The owner can also [hand it over or delete it](/help/delete-a-community) there. On the Members tab, admins make moderators, the owner makes admins, and moderators and admins remove or ban those below them. Moderators and admins pin and remove posts. **Slow mode** makes members wait between posts and comments (moderators and admins aren't slowed).
 
 **View as:** admins can preview the community as a non-member, a member or a moderator (the owner, as an admin too) before changing anything. Nothing you do while previewing changes your role.
 
@@ -1832,6 +1872,36 @@ Selling tickets to your community's events? See [Paid event tickets and check-in
 **Setting them up:** Admin tab → **Spaces**: add a Space with its name, public or members only, and who posts. Rename or remove them any time. Pinning, removing and slow mode work as in [General](/help/community-general).
 
 **Need a small private group instead?** That's a [Circle](/help/community-circles).`),
+    A("delete-a-community", "Delete or hand over a community", "Teams and organisations", `
+**Only a community's owner can delete it or hand it over**: the person who started it, or whoever they handed it to. Want to delete a group in Messages instead? See [Delete a group chat](/help/delete-a-group-chat).
+
+Both are at the end of your community's **Admin** tab, under **Hand over or delete**.
+
+**Hand it to another member**
+
+1. Type their @username. They must already be a member.
+2. Tap **Offer it to them**. They have 14 days to accept or say no, on the community's page. You can take the offer back until they answer.
+
+Until they accept, it's still yours. Once they do:
+- they own it, and can delete it or hand it on; you stay on as an admin
+- new [gifts](/help/giving) are paid to their bank account, and gifts from before stay with you
+- their plan sets how many members it can have, and whether it has Circles
+- the verified tick stays only if their own account is verified
+
+Someone in teen mode can't take over a community, and one account can own up to 5.
+
+**Delete it**
+
+1. Tap **Delete**, with your community's name on the button.
+2. Read what goes, type the community's name, then tap **Delete for everyone**.
+
+It can't be undone. **What goes:** its page, posts and comments, its [Circles](/help/community-circles) with their messages and files, and the member list. Coming events are cancelled and the people going are told. Every member gets a notification.
+
+**What's kept:** receipts for gifts and tickets, money you've earned, anything reported to our team, and replays its hosts published, which are theirs. Nobody else can take its address; you can use it again yourself, unless the community had been closed for breaking the rules.
+
+**"You can't delete it yet":** a room is live, or people have bought tickets to an event that hasn't happened. End the room, or wait until after the event.
+
+**Only want to leave?** A member or admin taps **Leave** at the top of the community. An owner hands it over first.`),
     A("community-circles", "Circles: private group chats in your community", "Teams and organisations", `
 A **Circle** is a private group chat inside a [community](/help/community) for the few people who work together: the choir, the ushers, the youth leaders, the board. See it with pictures on [the Circles page](/community/circles).
 
@@ -1843,7 +1913,9 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
 
 **What's in it:** a full group chat in [Messages](/messages): text, photos, videos, voice notes, documents, stickers, replies, reactions, pins, and **Media, links and docs** in its ⋮ menu. Tap the phone or camera at the top for a free **group call**: phone to phone for up to ${GROUP_DIRECT_MAX.audio} talking or ${GROUP_DIRECT_MAX.video} on video, and through our relay for bigger calls (up to ${GROUP_RELAY_MAX.audio} talking, or ${GROUP_RELAY_MAX.video} on video), end-to-end encrypted either way.
 
-**Who sees it:** members see the Circles they're in on the Circles tab, with **Open chat**. Admins see every Circle in the community. Nobody else sees a Circle or what's said in it.`),
+**Who sees it:** members see the Circles they're in on the Circles tab, with **Open chat**. Admins see every Circle in the community. Nobody else sees a Circle or what's said in it.
+
+**Deleting one:** open the Circle's chat, tap **⋮**, then **Group settings**. Whoever set it up can delete it or make someone else its owner, as in [any group chat](/help/delete-a-group-chat). Deleting the community deletes its Circles too.`),
     A("community-audio-rooms", "Audio rooms: live talks with a chat, like Clubhouse", "Teams and organisations", `
 **Audio rooms** let a [community](/help/community) talk live: a Bible study, a Q&A with the principal, a town hall. See them with pictures on [the Audio rooms page](/community/audio-rooms).
 
@@ -2052,6 +2124,25 @@ Under each application:
 - **Schedule interview:** choose the date and time (Lagos time), the length, video or voice, and up to a few more interviewers from your hiring team. The interview gets its own room in [Messages](/messages) with the applicant and the interviewers, where you hold the call; the link goes into the conversation with a **Join** button, the application moves to Interview, and everyone gets a reminder a day and an hour before. Nana-HR only ever uses this NotesApp link in her drafts, never one she makes up.
 
 Nana-HR's summaries and drafts use the Nana allowance of the person who asks. The same messages work for roles at #NotesApp itself, on the [careers page](/careers).`),
+    A("after-you-apply", "After you apply for a job: replies, status and whether you're selected", "Teams and organisations", `
+**Where to look:** open [Your job search](/profile/applications). Every job you applied for is there with its status, for jobs from other organisations and for roles on our own team at #NotesApp. If it isn't there, it was sent from another account, or the job closed more than 6 months ago.
+
+**What each status means:**
+- **New:** it was received, and nobody has moved it on yet.
+- **Reviewing:** the hiring team is reading it.
+- **Shortlisted:** you're through to the next step.
+- **Interview:** they want to talk to you. The time and the **Join** button are in the conversation under your application.
+- **Offer:** you've been sent an offer to read, and to accept or decline.
+- **Hired:** you got the job.
+- **Not taken forward:** they chose not to go on with your application.
+
+**How you'll hear:** you get a bell on #NotesApp when you're shortlisted, invited to interview, made an offer, hired or not taken forward. No bell means nothing has been decided yet. We don't set how long an organisation takes to reply, and Nana can't see your application or tell you what they've decided. When they've written to you, you can answer under your application.
+
+**The pay, and working from another country:** each job's own page shows where it can be done from, and the pay if the organisation gave it. A role marked "anywhere in Nigeria" is done from Nigeria. If the page doesn't say, ask in your application, and get the pay in writing before you accept anything.
+
+**Asked to follow accounts, pay a fee or send a code?** That is not part of applying for a job on #NotesApp. Never pay to apply, and never share your password or a code. Tap **Report** on the job, or [tell our team](/contact).
+
+How to find a job and apply is in [Notes Jobs](/help/notes-jobs).`),
     A("nana-jobs", "Nana Jobs: your own AI, a daily shortlist", "Teams and organisations", `
 **Nana Jobs** is the third tab in Jobs, beside the job board and your applications: open [Jobs → Nana Jobs](/jobs/nana). You connect your own AI; Nana then collects openings from Notes Jobs and public job boards, drops the ones that don't fit, scores the rest against what you've actually done, and gives you a short ranked list every morning. Each job shows why it fits and the strongest reason you might not get it. **It finds and ranks. It never applies for you.** It's free on every plan, for members 18 and up with a personal account (teens keep the normal job board; organisations post jobs instead). See [how it works](/nana-jobs).
 
@@ -2335,8 +2426,23 @@ Accounts can be suspended for a set time or until lifted. A suspended member see
 Our trust & safety team keeps the list of blocked domains; an address at any part of a blocked domain (for example mail.example.com when example.com is blocked) is refused too.`),
     A("payment-safety", "How your money is kept safe", "Safety and your data", `
 Payments run through Paystack's hosted checkout, so card and bank details never touch our servers. Money is held until it is earned: store payments until delivery is confirmed, session earnings for 24 hours after the session, and subscriptions, gifts and downloads for a short dispute window. You need a verified email to pay. Refund rules are shown before you pay and in the [Terms](/terms). The full picture is on [Trust & security](/security).`),
+    A("delete-your-account", "Deleting your account, step by step", "Safety and your data", `
+You delete your own account, and it can't be undone.
+
+1. Sign in and open [Account settings](/profile/account), then go down to **Your data**.
+2. If you'd like a copy first, tap **Download my data**.
+3. Tap **Delete my account**. We check that nothing is still open.
+4. Type your username and your password, then tap **Delete my account for good**.
+
+**Signed up with Google or LinkedIn?** Your account has no password until you set one. Use [Reset password](/forgot-password) first, then come back and use the new password in step 4.
+
+**If it says you can't delete it yet,** it lists what to finish first. That can be earnings that haven't been paid out, an open order, a session that's coming up, a paid plan or subscription, NotesApp Credit you haven't spent, an advert or boost that's running, a post with co-authors, a [community you own](/help/delete-a-community), or an organisation that still has team members.
+
+**What goes and what stays:** your profile, posts, comments, store items, follows and notifications are removed. Payment, payout and order records stay without your name, email, address or phone number, because the law requires them. More in [Downloading or deleting your data](/help/your-data).
+
+**Only want to stop paying or stop emails?** You don't need to delete the account: tap **Cancel auto-renewal** under [Rates & payouts](/profile/publishing), and emails have their own switches in [Account settings](/profile/account).`),
     A("your-data", "Downloading or deleting your data", "Safety and your data", `
-You can download a copy of your data or delete your account yourself from [Account settings](/profile/account). Deleting an account removes your profile, and payment and order records are kept only without your name, email, address or phone number, as the law requires. If you are in a group chat, you leave it; your connected LinkedIn or X access is removed. Read the [Privacy Policy](/privacy) for details.`),
+You can download a copy of your data or delete your account yourself from [Account settings](/profile/account) ([deleting it, step by step](/help/delete-your-account)). Deleting an account removes your profile, and payment and order records are kept only without your name, email, address or phone number, as the law requires. If you are in a group chat, you leave it; your connected LinkedIn or X access is removed. Read the [Privacy Policy](/privacy) for details.`),
     A("staff-and-your-details", "Who at #NotesApp can see your email and phone", "Safety and your data", `
 Our staff see only what their job needs. In our admin pages your email address and phone number are hidden by default (for example a•••i@gmail.com and ••• ••• 4567). Customer care, finance and the few others who may need one to help you must give a reason to show it, such as replying to your message, a refund or delivering an order. Every time, we record who looked, when and why, and the founder and our legal team review that record.
 

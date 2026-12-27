@@ -893,6 +893,9 @@ service cloud.firestore {
     match /communityPosts/{id} { allow read, write: if false; }
     match /communityComments/{id} { allow read, write: if false; }
     match /communityLikes/{id} { allow read, write: if false; }
+    match /communityHandovers/{id} { allow read, write: if false; } // one offered to another member (lib/community-owner-server.ts)
+    match /deletedCommunities/{id} { allow read, write: if false; } // still being cleared, and the address kept for its last owner
+    match /deletedGroups/{id} { allow read, write: if false; } // group chats still being cleared (lib/group-owner-server.ts)
     match /events/{id} { allow read, write: if false; }
     match /eventRsvps/{id} { allow read, write: if false; }
     // Giving and paid tickets (lib/giving-server.ts, lib/tickets-server.ts): receipts, ticket types with their sold counts, and the

@@ -82,6 +82,23 @@ export async function cancelEvent(db: Firestore, uid: string, id: string) {
   await db.doc(`events/${id}`).update({ cancelled: true, nextStartAt: null });
   await tellAttendees(db, e, id, `${e.title} has been cancelled.`);
 }
+// A community's events that are still to come (or on now): when it's deleted, ones with tickets sold stop it, and the rest are cancelled
+// and their guests told (lib/community-owner-server.ts).
+export async function comingCommunityEvents(db: Firestore, cid: string, now = new Date()): Promise<{ id: string; title: string; sold: number }[]> {
+  const snap = await db.collection("events").where("cid", "==", cid).limit(1000).get();
+  const coming = snap.docs.filter((d) => { const e = d.data() as EventDoc; const next = e.cancelled ? null : nextOccurrence(e, now); return !!next && next.end > now; });
+  const tickets = coming.length ? await db.getAll(...coming.map((d) => db.doc(`eventTickets/${d.id}`))) : [];
+  return coming.map((d, i) => ({ id: d.id, title: String(d.data().title ?? "Event"), sold: ((tickets[i]?.data()?.types ?? []) as TicketType[]).reduce((n, t) => n + Number(t.sold ?? 0), 0) }));
+}
+export async function cancelCommunityEvents(db: Firestore, cid: string, now = new Date()): Promise<number> {
+  const free = (await comingCommunityEvents(db, cid, now)).filter((e) => !e.sold);
+  for (const { id } of free) {
+    const e = await eventOf(db, id);
+    await db.doc(`events/${id}`).update({ cancelled: true, nextStartAt: null });
+    await tellAttendees(db, e, id, `${e.title} has been cancelled.`);
+  }
+  return free.length;
+}
 async function tellAttendees(db: Firestore, e: EventDoc, id: string, message: string) {
   const rs = await db.collection("eventRsvps").where("eventId", "==", id).limit(2000).get();
   for (const d of rs.docs) await notifyBell({ uid: d.data().uid, type: "event", linkHref: `/events/${id}`, message }).catch(() => {});

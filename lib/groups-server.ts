@@ -91,7 +91,7 @@ export async function createGroup(
   const lastRef = db.doc(`groupCreates/${creatorUid}`);
   return db.runTransaction(async (t) => {
     const last = (await t.get(lastRef)).data();
-    if (last && last.key === key && now.getTime() - Date.parse(String(last.at)) < GROUP_REPEAT_MS) return { id: String(last.id) };
+    if (last && last.key === key && now.getTime() - Date.parse(String(last.at)) < GROUP_REPEAT_MS && (await t.get(db.doc(`conversations/${last.id}`))).exists) return { id: String(last.id) };
     const id = newGroupId(randomBytes(8).toString("hex"));
     t.set(db.doc(`conversations/${id}`), doc(id));
     t.set(lastRef, { key, id, at: createdAt });
@@ -183,6 +183,7 @@ export async function banGroupMember(db: Firestore, uid: string, cid: string, ta
   if (info.scope === "team") throw new MessageError(400, "The team room follows the team automatically.");
   if (targetUid === uid) throw new MessageError(400, "You can't ban yourself.");
   if (!ban) { await ref.update({ bannedUids: FieldValue.arrayRemove(targetUid) }); return; }
+  if (targetUid === info.ownerUid) throw new MessageError(403, "The group's owner can't be banned.");
   if (info.adminUids.includes(targetUid)) throw new MessageError(400, "Remove their admin role first, then ban them.");
   const left = info.memberUids.filter((u) => u !== targetUid);
   await ref.update({
@@ -252,13 +253,16 @@ export async function addGroupMembers(db: Firestore, uid: string, cid: string, n
 }
 
 // An admin removes someone, or anyone leaves. A group always keeps an admin (the longest-standing member takes over), and an empty group is deleted.
-export async function removeGroupMember(db: Firestore, uid: string, cid: string, targetUid: string): Promise<void> {
+// Nobody removes the owner, and an owner with others still in the group hands it over or deletes it before leaving (lib/group-owner-server.ts).
+export async function removeGroupMember(db: Firestore, uid: string, cid: string, targetUid: string, deleteFile?: (key: string) => Promise<void>, now = new Date()): Promise<void> {
   const { ref, info } = await groupOf(db, cid, uid);
   if (info.scope === "team") throw new MessageError(400, "The team room is kept in step with the team automatically.");
   if (targetUid !== uid) requireAdmin(info, uid);
   if (!info.memberUids.includes(targetUid)) return;
+  if (targetUid === info.ownerUid && targetUid !== uid) throw new MessageError(403, "The group's owner can't be removed.");
   const left = info.memberUids.filter((u) => u !== targetUid);
-  if (!left.length) { await ref.delete(); return; }
+  if (!left.length) { const { eraseEmptyGroup } = await import("./group-owner-server"); await eraseEmptyGroup(db, cid, deleteFile, now); return; }
+  if (targetUid === info.ownerUid) throw new MessageError(409, "You own this group. Choose who takes over, or delete it, before you leave.");
   let admins = info.adminUids.filter((u) => u !== targetUid);
   if (!admins.length) admins = [left[0]];
   await ref.update({ participants: left, adminUids: admins, [`unread.${targetUid}`]: FieldValue.delete(), [`readMarker.${targetUid}`]: FieldValue.delete() });
@@ -268,6 +272,7 @@ export async function setGroupAdmin(db: Firestore, uid: string, cid: string, tar
   const { ref, info } = await groupOf(db, cid, uid);
   requireAdmin(info, uid);
   if (!info.memberUids.includes(targetUid)) throw new MessageError(404, "That member isn't in the group.");
+  if (!admin && targetUid === info.ownerUid) throw new MessageError(403, "The group's owner is always an admin.");
   if (!admin && info.adminUids.length <= 1) throw new MessageError(400, "A group needs at least one admin.");
   await ref.update({ adminUids: admin ? FieldValue.arrayUnion(targetUid) : FieldValue.arrayRemove(targetUid) });
 }

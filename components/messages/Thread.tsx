@@ -605,8 +605,8 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
               <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "audio" })} aria-label={`Group voice call in ${group.title}`} title={`Group voice call (free, up to ${GROUP_RELAY_MAX.audio} people)`} className={HEADER_BUTTON}><PhoneIcon size={22} /></button>
               <button type="button" onClick={() => openGroupCall({ cid, title: group.title, kind: "video" })} aria-label={`Group video call in ${group.title}`} title={`Group video call (free, up to ${GROUP_RELAY_MAX.video} people)`} className={HEADER_BUTTON}><VideoIcon size={24} /></button>
             </>)}
-            {group.adminUids.includes(user?.uid ?? "") && group.scope !== "team" && (
-            <button type="button" onClick={() => setShowMembers(true)} title="Manage the group: members, admins, bans, who can send, picture" className="hidden shrink-0 rounded-full border border-rule px-4 py-2 font-ui text-xs font-semibold text-crimson hover:bg-paper sm:inline-flex">⚙️ Manage</button>
+            {(group.adminUids.includes(user?.uid ?? "") || (!!user && group.ownerUid === user.uid)) && group.scope !== "team" && (
+            <button type="button" onClick={() => setShowMembers(true)} title="Manage the group: members, admins, bans, who can send, picture, handing it over or deleting it" className="hidden shrink-0 rounded-full border border-rule px-4 py-2 font-ui text-xs font-semibold text-crimson hover:bg-paper sm:inline-flex">⚙️ Manage</button>
             )}
           </span>}
           items={[
@@ -617,7 +617,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
             { label: "Select messages", icon: "☑️", onClick: () => setSelected([]) },
             { label: "Chat background", icon: "🖼️", href: "/profile/account#chat-background" },
             { label: "Members", icon: "👥", onClick: () => setShowMembers(true) },
-            { label: group.adminUids.includes(user?.uid ?? "") && group.scope !== "team" ? "Group settings" : "", icon: "⚙️", onClick: () => setShowMembers(true), hidden: !(group.adminUids.includes(user?.uid ?? "") && group.scope !== "team") },
+            { label: (group.adminUids.includes(user?.uid ?? "") || (!!user && group.ownerUid === user.uid)) && group.scope !== "team" ? "Group settings" : "", icon: "⚙️", onClick: () => setShowMembers(true), hidden: !((group.adminUids.includes(user?.uid ?? "") || (!!user && group.ownerUid === user.uid)) && group.scope !== "team") },
             { label: "Create group", icon: "➕", href: "/messages/new-group", divider: true },
             { label: muted ? "Unmute notifications" : "Mute notifications", icon: muted ? "🔔" : "🔕", onClick: toggleMute },
             { label: disappear ? `Disappearing messages: ${DISAPPEAR[disappear].label}` : "Disappearing messages", icon: "⏱", onClick: () => setPickTimer(true), hidden: !cid || group.scope === "team" || !group.adminUids.includes(user?.uid ?? "") },
@@ -658,7 +658,7 @@ export default function Thread({ id, to, embedded = false }: { id?: string; to?:
       ) : (
         <p className="shrink-0 border-b border-rule bg-card px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] font-ui text-sm text-slate lg:rounded-t-xl2 lg:px-7 lg:pt-5"><Link href="/messages" className="font-semibold text-crimson hover:underline">← Messages</Link>{to ? ` · @${to}` : ""}</p>
       )}
-      {group && showMembers && cid && user && <GroupMembers cid={cid} group={group} members={group.members} banned={banned} meUid={user.uid} onChanged={loadMeta} onLeft={() => { window.location.href = "/messages"; }} />}
+      {group && showMembers && cid && user && <GroupMembers cid={cid} group={group} members={group.members} banned={banned} meUid={user.uid} onChanged={loadMeta} onLeft={() => { window.location.href = "/messages"; }} onClose={() => setShowMembers(false)} />}
       {searchOpen && (
         <div className="flex shrink-0 items-center gap-2 border-b border-rule bg-card px-3 py-2 lg:px-7" role="search">
           <input autoFocus type="search" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setHit((h) => (searchHits.length ? (h - 1 + searchHits.length) % searchHits.length : 0)); } if (e.key === "Escape") { setSearchOpen(false); setSearchQ(""); } }}

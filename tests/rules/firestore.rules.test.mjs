@@ -1640,9 +1640,14 @@ test("communities and events: read and written only through the server, which ch
     await setDoc(doc(f, "communityMembers/grace_pub"), { cid: "grace", uid: "pub", role: "owner", status: "active" });
     await setDoc(doc(f, "communityPosts/p1"), { cid: "grace", channel: "members", text: "members only" });
     await setDoc(doc(f, "events/e1"), { title: "Service", visibility: "members", cid: "grace" });
+    await setDoc(doc(f, "communityHandovers/grace"), { cid: "grace", fromUid: "pub", toUid: "alice" });
+    await setDoc(doc(f, "deletedCommunities/old"), { ownerUid: "pub", done: true });
+    await setDoc(doc(f, "deletedGroups/g_old"), { at: "x" });
   });
   const owner = as("pub");
-  for (const path of ["communities/grace", "communityMembers/grace_pub", "communityPosts/p1", "events/e1"]) {
+  await assertFails(deleteDoc(doc(owner, "communities/grace")));
+  await assertFails(getDoc(doc(as("alice"), "communityHandovers/grace")));
+  for (const path of ["communities/grace", "communityMembers/grace_pub", "communityPosts/p1", "events/e1", "communityHandovers/grace", "deletedCommunities/old", "deletedGroups/g_old"]) {
     await assertFails(getDoc(doc(owner, path)));
     await assertFails(getDoc(doc(anon(), path)));
   }

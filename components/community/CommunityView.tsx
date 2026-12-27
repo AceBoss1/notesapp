@@ -14,6 +14,7 @@ import { communityUrl, mainHref, useCommunityPlace } from "./place";
 import Feed from "./Feed";
 import Members, { Circles, useMembers } from "./Members";
 import Admin from "./Admin";
+import { OfferBanner, type Offered } from "./OwnerCard";
 import { GiveButton, type GivingView } from "./Give";
 import { RoomScreen, RoomsCard } from "./AudioRoom";
 import { EventList, NewEventButton } from "@/components/events/Events";
@@ -30,6 +31,7 @@ type View = {
   notice: string; role: Role | null; realRole: Role | null; status: string | null; viewingAs: boolean; tabs: Tab[];
   channels: { id: string; name: string; canPost: boolean }[]; canJoin: boolean;
   giving: GivingView | null; givingSettings?: { enabled: boolean; funds: string[] };
+  offered?: Offered; // its owner has offered it to me (lib/community-owner-server.ts)
 };
 const TAB_NAMES: Record<Tab, string> = { home: "Home", general: "General", spaces: "Spaces", events: "Events", members: "Members", about: "About", contact: "Contact", circles: "Circles", admin: "Admin" };
 
@@ -77,7 +79,7 @@ export default function CommunityView({ id }: { id: string }) {
           <div className="min-w-0 flex-1 sm:pt-3">
             <h1 className="font-display text-3xl text-ink sm:text-4xl">{c.name}{c.verified && <span className="ml-2 align-middle text-base text-crimson" title="Verified">✔</span>}</h1>
             {c.tagline && <p className="mt-1 text-slate">{c.tagline}</p>}
-            <p className="mt-1 text-xs text-slate">{c.memberCount.toLocaleString()} {c.memberCount === 1 ? "member" : "members"} · run by <Link href={mainHref(`/u/${c.ownerUsername}`)} className="underline">{c.ownerName}</Link>{v.realRole ? ` · you're ${v.realRole === "member" ? "a member" : `${v.realRole === "admin" || v.realRole === "owner" ? "an" : "a"} ${roleName(v.realRole).toLowerCase()}`}` : ""}</p>
+            <p className="mt-1 text-xs text-slate">{c.memberCount.toLocaleString()} {c.memberCount === 1 ? "member" : "members"} · run by <Link href={mainHref(`/u/${c.ownerUsername}`)} className="underline">{c.ownerName}</Link>{v.realRole ? ` · you're ${v.realRole === "owner" ? "the owner" : `${v.realRole === "admin" ? "an" : "a"} ${roleName(v.realRole).toLowerCase()}`}` : ""}</p>
           </div>
           <div className="flex flex-wrap items-start gap-2 sm:pt-4">
             {v.giving && !v.viewingAs && <GiveButton cid={c.id} name={c.name} giving={v.giving} signedIn={!!user} loginHref={`/login?next=${encodeURIComponent(place.path)}`} />}
@@ -97,6 +99,7 @@ export default function CommunityView({ id }: { id: string }) {
           tabClass={(on) => `shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${on ? "border-crimson text-ink" : "border-transparent text-slate hover:text-ink"}`} />
       </div>
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        {v.offered && !v.viewingAs && <OfferBanner cid={id} name={c.name} offered={v.offered} onChange={load} />}
         {(c.closedForRules || c.rulesWarning) && (
           <p role="status" className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-ink">
             {c.closedForRules
@@ -117,7 +120,7 @@ export default function CommunityView({ id }: { id: string }) {
         </>}
         {shownTab === "contact" && <p className="card whitespace-pre-line p-6 text-sm text-ink">{c.contact}</p>}
         {shownTab === "circles" && <Circles cid={id} role={v.viewingAs ? null : v.role} allowed={c.circlesAllowed} as={as} me={user?.uid ?? null} />}
-        {shownTab === "admin" && v.role && <Admin cid={id} role={v.role} questions={c.questions} inviteCode={c.inviteCode} onSaved={load} giving={v.givingSettings} verified={c.verified}
+        {shownTab === "admin" && v.role && <Admin cid={id} name={c.name} role={v.role} questions={c.questions} inviteCode={c.inviteCode} onSaved={load} giving={v.givingSettings} verified={c.verified}
           initial={c.publicView ? { name: c.name, tagline: c.tagline, about: c.about, contact: c.contact, avatar: c.avatar, cover: c.cover, joinMode: c.joinMode, questions: c.questions, publicView: c.publicView, slowModeSec: c.slowModeSec, spaces: c.allSpaces ?? c.spaces } : null} />}
       </div>
     </div>
