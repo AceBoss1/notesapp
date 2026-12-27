@@ -84,7 +84,7 @@ const HEART_HUES = ["#FE2C55", "#FF6B8B", "#FFB4C6", "#FF8A3D", "#E8B23A", "#C86
 
 export default function LivePlayer({
   title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, badge, follow, faces = [],
-  loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, corners, children,
+  loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, corners, battle, children,
 }: {
   title: string;
   host: { name: string; username: string; avatar: string };
@@ -106,6 +106,7 @@ export default function LivePlayer({
   status?: string;
   idle?: boolean; // a live scrolled past or not yet in view: the picture and the names, nothing that acts
   corners?: PopCorners | null; // a ClockIt-Na live: its popularity (top left) and the creator's fans (top right), and the board they open
+  battle?: boolean; // a live war is on: the action column leaves out Go live and Gift (the bar has a gift for each side), clear of the bar and the names
   notice?: ReactNode; // a line under the header (guests: "watching as a guest")
   children?: ReactNode;
 }) {
@@ -312,7 +313,7 @@ export default function LivePlayer({
       {/* Right: the action column (outside the video on a computer). */}
       {!idle && (
         <div className="lp-rail absolute bottom-[calc(env(safe-area-inset-bottom)_+_4.5rem)] right-2 flex flex-col items-center gap-3 lg:-right-[4.75rem] lg:bottom-2">
-          {goLive && (
+          {goLive && !battle && (
             <span className="flex flex-col items-center lg:hidden">
               <Link href="/lives/start" aria-label="Go live" className="flex h-11 w-11 items-center justify-center rounded-full text-lg text-white shadow-md" style={{ background: LIVE_RED }}>🔴</Link>
               <span className={label}>Go live</span>
@@ -322,7 +323,7 @@ export default function LivePlayer({
             <button type="button" onClick={() => like()} aria-pressed={!!liked} aria-label={`Like the live${likes ? `, ${likes} likes` : ""}`} className={icon} style={liked ? { color: LIVE_RED } : undefined}>{liked ? "♥" : "♡"}</button>
             <span className={label}>{fmt(likes)}</span>
           </span>
-          {onGift && (
+          {onGift && !battle && (
             <span className="flex flex-col items-center">
               <button type="button" onClick={onGift} aria-label="Send a gift" className={icon}>🎁</button>
               <span className={label}>Gift</span>
