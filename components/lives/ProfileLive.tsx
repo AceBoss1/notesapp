@@ -17,6 +17,7 @@ import { FormatPicker } from "./LiveWars";
 import type { LiveFormat } from "@/lib/live-wars";
 import { DEFAULT_GAME, GameSetupFields } from "./LiveGames";
 import type { GameSetup } from "@/lib/live-games";
+import { LIVE_CATEGORIES, LIVE_STATES } from "@/lib/live-popularity";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
 // since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
@@ -66,6 +67,13 @@ export function GoLiveNow() {
     if (q.get("from") === "clockit") { setToClockit(true); setFromClockit(true); }
   }, []);
   useEffect(() => { if (format === "fans" || format === "goal") setGifts(true); }, [format]);
+  // The popularity board (lib/live-popularity.ts): what the live is about, and the state only when they ask to be ranked there. The last
+  // choice of category is offered again on this device; the state never is.
+  const [category, setCategory] = useState("");
+  const [allCats, setAllCats] = useState(false);
+  const [byState, setByState] = useState(false);
+  const [state, setState] = useState("");
+  useEffect(() => { try { const c = localStorage.getItem("na-live-category"); if (c && (LIVE_CATEGORIES as readonly string[]).includes(c)) setCategory(c); } catch { /* private window */ } }, []);
   // Going live from a NotesCube scheduled live (?scheduled=<id>; lib/cube/upcoming-server.ts): its title and cover, for Everyone, on NotesCube.
   const [scheduled, setScheduled] = useState<{ id: string; title: string; cover: string } | null>(null);
   useEffect(() => {
@@ -90,7 +98,9 @@ export function GoLiveNow() {
       const r = await capi<{ id: string }>("/api/lives", {
         action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
         destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(fromClockit && format === "game" ? { game } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
+        ...(category ? { category } : {}), ...(audience === "everyone" && byState && state ? { state } : {}),
       });
+      try { if (category) localStorage.setItem("na-live-category", category); } catch { /* private window */ }
       setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
     finally { setBusy(false); }
@@ -112,6 +122,15 @@ export function GoLiveNow() {
       {fromClockit && !scheduled && format === "game" && <div className="mt-3 rounded-xl border border-rule bg-paper p-3"><GameSetupFields value={game} onChange={setGame} /></div>}
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="What's it about? e.g. Sunday chat" aria-label="Title"
         className="mt-4 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
+      <p id="golive-about" className="mt-4 text-xs font-bold text-ink">What&apos;s your live about?</p>
+      <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-labelledby="golive-about" data-live-category>
+        {(allCats ? LIVE_CATEGORIES : LIVE_CATEGORIES.filter((c, i) => i < 7 || c === category)).map((c) => (
+          <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? "" : c)}
+            className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${category === c ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{c}</button>
+        ))}
+        {!allCats && <button type="button" onClick={() => setAllCats(true)} className="rounded-full border border-dashed border-rule px-3.5 py-1.5 font-ui text-xs font-semibold text-slate">More</button>}
+      </div>
+      {category && <p className="mt-1.5 text-xs text-slate">You&apos;re also ranked with the other {category} lives.</p>}
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
         {PROFILE_LIVE_AUDIENCES.map((a) => (
@@ -119,6 +138,16 @@ export function GoLiveNow() {
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}
       </div>
+      {audience === "everyone" ? (
+        <div className="mt-4 rounded-xl border border-rule p-3" data-live-state>
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink"><input type="checkbox" checked={byState} onChange={(e) => setByState(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" />
+            <span><b>Show my state and rank me there</b><span className="block text-xs text-slate">Off unless you choose it. #NotesApp never fills this in from your phone or your details, and shows only the state.</span></span></label>
+          {byState && <select value={state} onChange={(e) => setState(e.target.value)} aria-label="Your state" className="mt-2 w-full rounded-xl border border-rule bg-card px-3 py-2.5 text-sm outline-none focus:border-crimson">
+            <option value="">Choose your state</option>{LIVE_STATES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>}
+          <p className="mt-2 border-t border-rule pt-2 text-xs text-slate">A live for Everyone climbs the popularity board as people tap, comment, react, share and send gifts, and the top ones show first across #NotesApp.</p>
+        </div>
+      ) : <p className="mt-2 text-xs text-slate">A live for your {audience} stays off the popularity board.</p>}
       {/* A light panel, as StageModeChoice is drawn for light cards: on the old black box its unpicked choices were ink on ink (blank) and its notes grey on black. */}
       <div className="mt-4 rounded-xl border border-rule bg-paper p-3 text-ink"><p className="text-xs font-bold">Stage</p><StageModeChoice value={stageMode} onChange={setStageMode} /></div>
       {!scheduled && <div className="mt-4"><PosterChoice light value={poster} onChange={setPoster} onError={setErr} /></div>}
@@ -247,7 +276,8 @@ export function LiveNowStrip({ className = "" }: { className?: string }) {
           <li key={l.id} className="shrink-0"><Link href={`/live/${l.id}`} className="flex w-20 flex-col items-center text-center" title={l.title}>
             <LiveRing avatar={l.hostAvatar} size={64} />
             <span className="mt-2 w-full truncate font-ui text-xs font-semibold text-ink">{l.hostUsername}</span>
-            <span className="text-[10px] text-slate">{l.watching.toLocaleString("en-GB")} watching</span>
+            <span className="text-[10px] text-slate">{l.points ? `${l.points.toLocaleString("en-GB")} points` : `${l.watching.toLocaleString("en-GB")} watching`}</span>
+            {(l.rising || l.place) && <span className={`mt-0.5 rounded-full px-1.5 py-px font-ui text-[10px] font-extrabold ${l.rising ? "bg-[#EAF3EC] text-[#2F4A37]" : "bg-[#FBEFEF] text-[#7A0328]"}`}>{l.rising ? "Rising" : `#${l.place}`}</span>}
           </Link></li>
         ))}
       </ul>

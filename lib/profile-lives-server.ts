@@ -11,6 +11,8 @@ import { linkedinLiveStatus } from "./linkedin-live-server";
 import { linkScheduledLive, scheduledLiveFor } from "./cube/upcoming-server";
 import { isLiveFormat } from "./live-wars";
 import { cleanGameSetup, type GameSetupIn } from "./live-games";
+import { rankedLives, resetRankedLives, type RankedLive } from "./live-popularity-server";
+import { cleanCategory, cleanState } from "./live-popularity";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
@@ -50,9 +52,10 @@ export async function mayStartProfileLive(db: Firestore, uid: string, now = new 
 // is what sends it to LinkedIn). NotesCube needs an Everyone live (NotesCube is public).
 // format: the kind of live chosen on ClockIt-Na (lib/live-wars.ts: solo, fans, taps, goal, game); Fan wars and a Gifting challenge need gifts on.
 // game: with format "game", the game the host streams (lib/live-games.ts: { id, mode, pip, variant }), started as the live opens.
+// category, state: where it stands on the popularity board (lib/live-popularity.ts): the state only when the host asked to be ranked there.
 // scheduled: a NotesCube scheduled live this live is (lib/cube/upcoming-server.ts): it goes out to NotesCube for Everyone, its cover is the
 // poster unless the host picked another, its title is the default, and its page sends people into the live.
-export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown; format?: unknown; game?: unknown };
+export type ProfileLiveInput = { title?: unknown; audience?: unknown; stageMode?: unknown; mods?: unknown; gifts?: unknown; record?: unknown; notify?: unknown; guests?: unknown; poster?: { source?: unknown; url?: unknown }; destinations?: unknown; linkedinPost?: unknown; scheduled?: unknown; format?: unknown; game?: unknown; category?: unknown; state?: unknown };
 
 export async function startProfileLive(db: Firestore, uid: string, input: ProfileLiveInput, now = new Date(), deps?: RoomDeps, tell = tellFollowers): Promise<{ id: string; mode: RoomMode; note?: string; recording?: boolean; told?: number }> {
   const gate = await goLiveCheck(db, uid, now);
@@ -74,13 +77,14 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   const postUrn = dest.linkedin ? linkedinPostUrn(input.linkedinPost) : null;
   const format = isLiveFormat(input.format) ? input.format : undefined;
   if ((format === "fans" || format === "goal") && input.gifts === false) throw new CommunityError(400, "Fan wars and a Gifting challenge need gifts on.");
+  const category = cleanCategory(input.category), state = audience === "everyone" ? cleanState(input.state) : undefined;
   const game = format === "game" ? cleanGameSetup(input.game && typeof input.game === "object" ? input.game as GameSetupIn : null) : null;
   if (game && !game.ok) throw new CommunityError(400, game.error);
   const r = await startProfileRoom(db, uid, {
     title, poster, record: input.record === true || dest.linkedin, ...(format ? { format } : {}),
     profile: {
       audience, hostUsername, gifts: input.gifts !== false, notified: notify, ...(audience === "everyone" ? { guests: input.guests !== false } : {}),
-      ...(dest.cube ? { cube: true } : {}), clockit: dest.clockit, ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
+      ...(dest.cube ? { cube: true } : {}), clockit: dest.clockit, ...(category ? { category } : {}), ...(state ? { state } : {}), ...(dest.linkedin ? { linkedin: postUrn ? { postUrn, since: now.getTime() - 5 * 60_000 } : {} } : {}),
     },
   }, now, deps, { stageMode: isStageMode(input.stageMode) ? input.stageMode : "approve", mods: input.mods });
   // Stream a game: the game goes on the room as it opens (a vs game waits for the host to invite someone on stage).
@@ -121,32 +125,29 @@ export type LiveCard = { id: string; title: string; hostUid: string; hostName: s
   // 3 Dec 2026: "the NotesCube content and LIVE can also be audio with cover image").
   audio: boolean;
   // Goes out to ClockIt-Na (lib/live-destinations.ts onClockit): ClockIt-Na lists only these.
-  clockit: boolean };
+  clockit: boolean;
+  // Popularity (lib/live-popularity.ts), in the lists of lives on now: its points, its place among them, and whether it's shown as Rising.
+  points?: number; place?: number; rising?: boolean; category?: string; state?: string };
 export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
   audio: Object.keys(r.videoOn ?? {}).length === 0, clockit: onClockit(r.profile),
+  ...(r.profile!.category ? { category: r.profile!.category } : {}), ...(r.profile!.state ? { state: r.profile!.state } : {}),
 });
+export const rankedCard = (l: RankedLive): LiveCard => ({ ...cardOf(l.id, l.r, l.avatar), ...(l.points > 0 ? { points: l.points, place: l.place } : {}), ...(l.rising ? { rising: true } : {}) });
 export async function avatars(db: Firestore, uids: string[]): Promise<Record<string, { avatar: string; hidden: boolean }>> {
   if (!uids.length) return {};
   const docs = await db.getAll(...uids.map((u) => db.doc(`users/${u}`)));
   return Object.fromEntries(docs.map((d) => [d.id, { avatar: String(d.data()?.avatar ?? ""), hidden: keptOffLists((d.data() ?? {}) as Record<string, unknown>) || d.data()?.suspended === true }]));
 }
 
-// Live now (the feed and Explore): public profile lives on right now, the busiest first. Members kept off lists (teen mode) are left out.
-let liveNowCache: { at: number; data: LiveCard[] } | null = null;
+// Live now (the feed, Explore, ClockIt-Na and Notes Live): public profile lives on right now, the most popular first (lib/live-popularity.ts;
+// by how many are watching when the points are off or nobody has any). Members kept off lists (teen mode) are left out.
+// Read at most every 15 seconds on each server (lib/live-popularity-server.ts rankedLives).
 export async function liveNow(db: Firestore, limit = 20, now = Date.now()): Promise<LiveCard[]> {
-  if (liveNowCache && now - liveNowCache.at < 15_000) return liveNowCache.data.slice(0, limit);
-  liveNowCache = { at: now, data: await readLiveNow(db) };
-  return liveNowCache.data.slice(0, limit);
+  return (await rankedLives(db, now)).slice(0, limit).map(rankedCard);
 }
-export const resetLiveNowCache = () => { liveNowCache = null; };
-async function readLiveNow(db: Firestore, limit = 50): Promise<LiveCard[]> {
-  const snap = await db.collection("communityRooms").where("status", "==", "live").limit(200).get();
-  const rooms = snap.docs.map((d) => ({ id: d.id, r: d.data() as RoomDoc })).filter((x) => x.r.profile?.audience === "everyone");
-  const av = await avatars(db, [...new Set(rooms.map((x) => x.r.hostUid))]);
-  return rooms.filter((x) => !av[x.r.hostUid]?.hidden).map((x) => cardOf(x.id, x.r, av[x.r.hostUid]?.avatar ?? "")).sort((a, b) => b.watching - a.watching).slice(0, limit);
-}
+export const resetLiveNowCache = resetRankedLives;
 
 // The live a member is in right now from their profile, if this viewer may watch it (the LIVE ring and Join the live on the profile).
 export async function profileLiveOf(db: Firestore, hostUsername: string, viewerUid: string | null): Promise<(LiveCard & { canJoin: boolean }) | null> {

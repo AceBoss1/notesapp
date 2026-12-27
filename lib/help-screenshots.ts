@@ -5,6 +5,15 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "live-popularity": [
+    { src: "/help/screenshots/live-popularity/corners.webp", caption: "A live on ClockIt-Na: its points and place at the top left, and the creator's top fans at the top right.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/popular-lives.webp", caption: "Tap the points: Popular lives opens over the live, which keeps playing. The live you're in is marked, and a small, very active one shows as Rising.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/category.webp", caption: "Choose the category or state to see the lives there only.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/fans.webp", caption: "Tap the cup: the creator's top fans on ClockIt-Na, and your own place under them.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/go-live.webp", caption: "Going live: choose what it's about. Showing your state is off unless you choose it.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/your-points.webp", caption: "Hosts: tap your points to see what brought them in.", width: 540, height: 1099 },
+    { src: "/help/screenshots/live-popularity/computer.webp", caption: "The same on a computer.", width: 1280, height: 806 },
+  ],
   "notifications": [
     { src: "/help/screenshots/notifications/people.webp", caption: "People: who liked, commented, mentioned you or sent a gift. Needs you sits above every tab.", width: 540, height: 1246 },
     { src: "/help/screenshots/notifications/orders-and-money.webp", caption: "Orders & money: sales, deliveries, bookings, payouts and your wallet.", width: 540, height: 1246 },

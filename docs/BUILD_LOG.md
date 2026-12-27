@@ -4343,6 +4343,10 @@ needed to continue using it or wait for next month". Built to the sample he appr
 - The new collections are server-only; Firestore refuses a path with no rule, so nothing waits for the rules deploy.
 - Tests: `npm run test:shortlist`.
 
+**Live popularity (v0.327.0, 27 Dec 2026)**: Adams asked that a live's taps, comments, reactions, shares and gifts decide how widely it shows,
+that a ClockIt-Na live has its place at the top left and its own fans at the top right, and that both boards float over the live only when
+tapped. Built from the approved sample; `docs/LIVE_POPULARITY.md` has the points, the guards and what's kept where.
+
 **The Valentine creator challenge (v0.328.0, 27 Dec 2026)**: Adams asked for a Valentine promotion that gives creators kits, ads credit and plans
 and brings in real members, with good and bad love stories, three tags, and a closing show where the leaders' fans battle. Built from the
 approved samples and left switched off: `docs/VALENTINE.md` has how it works and what has to happen before the switch. Two parts are on for

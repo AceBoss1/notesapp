@@ -1,7 +1,7 @@
 "use client";
 
 import { challengeRoomLine } from "@/lib/challenge";
-import { chatSourceOf, clientChatSource, showsSources } from "@/lib/live-destinations";
+import { chatSourceOf, clientChatSource, onClockit, showsSources } from "@/lib/live-destinations";
 import SourceMark from "@/components/lives/SourceMark";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
@@ -40,6 +40,7 @@ import { createPortal } from "react-dom";
 import GiftButton from "@/components/GiftButton";
 import GiftShowWatcher from "@/components/GiftShowWatcher";
 import ReportDialog from "@/components/moments/ReportDialog";
+import { useHearts, usePopCorners } from "@/components/lives/LivePopularity";
 import LivePlayer, { FollowPlus, type PlayerLine, type PlayerMore, type PlayerPerson } from "@/components/lives/LivePlayer";
 import { BattleBar, BattleSetup, BattleStage, showsBattleStage, type BattleGiftTo } from "@/components/lives/LiveWars";
 import { FORMAT_LABEL, isBattleKind } from "@/lib/live-wars";
@@ -743,6 +744,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   // Who sees it: the host (also while the studio is off, as a preview with Go live with studio), and while it's on, editors ("studio")
   // and moderators who put comments on air ("onair"). Everyone else keeps the room as it was; the server still checks every step.
   const [classic, setClassic] = useState(false); // Notes Live feed: "Full room view" (before any early return: hooks keep their order)
+  // A ClockIt-Na live's popularity and fans (components/lives/LivePopularity.tsx) on this screen and in the studio; the feed's player has its own.
+  const corners = usePopCorners({ id, on: !!room?.profile && !room.profile.meetingId && onClockit(room.profile) && room.status === "live" && (skin !== "feed" || role !== "listener" || classic), host: room?.hostName ?? "", username: room?.profile?.hostUsername ?? "", crew: role !== "listener", isHost: role === "host", float: "page" });
   // ClockIt-Na live wars (components/lives/LiveWars.tsx): the host's Start a round sheet, and the side a viewer chose to gift.
   const [battleSetup, setBattleSetup] = useState(false);
   const [battleGift, setBattleGift] = useState<Parameters<BattleGiftTo>[0] | null>(null);
@@ -861,6 +864,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           </>}
           status={{ live: true, time: duration(secs), viewers: `${listening.toLocaleString("en-GB")} watching`, recording: isRecorded(room) }}
           topExtra={<>
+            {corners && <span className="flex items-center gap-2">{corners.left}{corners.right}{corners.sheet}</span>}
             {!deskOn && <span className="rounded-full border border-[#F5B83D]/50 px-2.5 py-1 font-ui text-[11px] font-bold text-[#FFD98A]">Studio preview · graphics off air</span>}
             {!!room.likes && <span className="text-[11px] text-white/60" aria-label={`${room.likes} likes`}>❤️ {room.likes.toLocaleString("en-GB")}</span>}
             <button type="button" onClick={() => void shareLive()} aria-label="Share the live" title="Share the live" className={`rounded-lg bg-white/10 p-2 hover:bg-white/20 ${ring}`}><Icon name="share" className="h-4 w-4" /></button>
@@ -974,6 +978,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
 
   // Notes Live's feed: a viewer watches in the full-screen player. Anyone with a job in the room (on stage, a moderator, invited up)
   // gets the room as it has always been, and so does a viewer who taps "Full room view".
+  const popBar = corners && <div className="flex items-center justify-between gap-2 px-5 pt-3" data-pop-corners><span className="min-w-0">{corners.left}</span><span className="shrink-0">{corners.right}</span>{corners.sheet}</div>;
   const feedView = skin === "feed" && !classic && (!room || (role === "listener" && !perms.length && !live.you?.mod && !myInvite));
   const programme = room && !studioOn(room) && showsGameStage(room) ? (
     <GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
@@ -1020,6 +1025,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           {skin === "feed" && classic && role === "listener" && <button type="button" onClick={() => setClassic(false)} className="shrink-0 rounded-full bg-white px-4 py-2 font-ui text-xs font-bold text-ink">↩ Back to Notes Live</button>}
         </span>
       </header>
+      {popBar}
 
       <div className="flex-1 overflow-y-auto px-5 pb-6 pt-6">
         {role === "host" && prompt && !(prompt.kind === "drop" && myCam) && !(prompt.kind !== "drop" && !videoUp) && (
@@ -1229,6 +1235,10 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
     const r = await capi<{ people: { uid: string; name: string; avatar: string }[] }>("/api/community/rooms", { action: "people", id, after: null });
     return r.people.map((p) => ({ key: p.uid, name: p.uid === me ? "You" : p.name, avatar: p.avatar }));
   };
+  // Popularity (components/lives/LivePopularity.tsx): the two corners and the board they open, and this viewer's hearts, sent in batches.
+  const popOn = !!room?.profile && !room.profile.meetingId;
+  const corners = usePopCorners({ id, on: popOn && onClockit(room?.profile), host: host.name, username: hostUsername });
+  const heart = useHearts(id, popOn && !!room && room.hostUid !== me);
   const slow = relay && (live.status === "live" ? live.slow : room?.chatSlow ?? 0) > 0 ? `Slow mode: one comment every ${live.status === "live" ? live.slow : room?.chatSlow} seconds.` : "";
   const more: PlayerMore[] = [
     ...(handUp ? [{ label: "✋ Seat requested · cancel", onClick: cancelSeat }] : seat === "take" ? [{ label: "＋ Take a seat on stage", onClick: askSeat }] : seat === "request" ? [{ label: "✋ Ask to come on stage", onClick: askSeat }] : []),
@@ -1244,7 +1254,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       sounds={Object.entries(streams).map(([u, s]) => ({ key: u, stream: s, muted: !!room && isMicMuted(room, u) }))}
       lines={lines} pinned={room?.pinned?.text} badge={challengeRoomLine(room) ?? undefined} faces={faces} loadViewers={room ? loadViewers : undefined}
       follow={hostUsername && room?.hostUid !== me ? <FollowPlus username={hostUsername} onFollow={() => void act({ action: "event", kind: "follow" })} /> : null}
-      onClose={onClose} liked={liked} onLike={like}
+      onClose={onClose} liked={liked} onLike={() => { like(); heart(); }} corners={corners}
       onGift={giftsOn && room ? () => setGift({ uid: room.hostUid, name: host.name, username: hostUsername || undefined, kind: "host" }) : undefined}
       onShare={() => setSharing(true)} more={more}
       comment={{ kind: "input", send, maxLength: ROOM_CHAT_MAX, note: live.you?.muted ? "The host has muted you in this chat." : live.err || slow }}
@@ -1255,7 +1265,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       </div> : null}>
       {room && <LiveEntrance entrance={room.entrance} />}
       {/* ClockIt-Na live wars: the bar under the header; a viewer picks a side by gifting it (components/lives/LiveWars.tsx). */}
-      {room?.battle && <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_4rem)] z-10"><BattleBar id={id} room={room} me={me} onGift={giftsOn ? (s) => setGift({ uid: s.uid, name: s.name, username: s.username || undefined, kind: s.kind }) : undefined} /></div>}
+      {room?.battle && <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_var(--lp-below,4rem))] z-10"><BattleBar id={id} room={room} me={me} onGift={giftsOn ? (s) => setGift({ uid: s.uid, name: s.name, username: s.username || undefined, kind: s.kind }) : undefined} /></div>}
       {room && <GiftShowWatcher uid={room.hostUid} toName={host.name} />}
       {gift && createPortal(<GiftButton sheetOnly onClose={() => setGift(null)} publisherUid={gift.uid} username={gift.username} toName={gift.name} toKind={gift.kind} context="live" liveId={id} />, document.body)}
       {reporting && room && createPortal(<ReportDialog kind="person" targetId={room.hostUid} extra={{ where: "a live", href: livePath, text: room.title }} onClose={() => setReporting(false)} />, document.body)}

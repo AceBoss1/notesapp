@@ -6,8 +6,8 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { FAN_ACTIONS, KOBO_PER_POINT, VEHICLE_LABEL, firstName, rankBadge, type Vehicle } from "@/lib/fans";
 import type { FanBoard } from "@/lib/fans-server";
-import { RankChip, TierChip } from "@/components/fans/FanBadges";
-import Avatar from "@/components/Avatar";
+import { RankChip } from "@/components/fans/FanBadges";
+import FanList from "@/components/fans/FanList";
 
 // A creator's Top fans (mockup approved 3 Nov 2026): the podium, places 4–99, and the viewer's own fan level with how points are earned,
 // plus, for a top-three fan, the pick of their live entrance vehicle.
@@ -36,36 +36,13 @@ export default function TopFans({ username }: { username: string }) {
   if (err) return <p className="mx-auto max-w-3xl px-4 py-16 text-sm text-crimson">{err}</p>;
   if (!b) return <p className="mx-auto max-w-3xl px-4 py-16 text-sm text-slate">Loading…</p>;
   const fn = firstName(b.creator.displayName);
-  const pod = [b.rows.find((r) => r.place === 2), b.rows.find((r) => r.place === 1), b.rows.find((r) => r.place === 3)];
-  const rest = b.rows.filter((r) => r.place > 3);
-  const podBg: Record<number, string> = { 1: "bg-[#FFF4D6]", 2: "bg-[#F1F2F5]", 3: "bg-[#F8E7DA]" };
   return (
     <section className="mx-auto max-w-[1080px] px-4 pb-16 pt-6 sm:px-6">
       <p className="font-ui text-[11px] font-bold uppercase tracking-[0.12em] text-slate"><Link href={`/u/${b.creator.username}`} className="hover:text-crimson">{b.creator.displayName}</Link> · Fans</p>
       <h1 className="mb-4 mt-1 font-display text-4xl text-ink">Top fans</h1>
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="min-w-0 rounded-2xl border border-rule bg-card">
-          {b.hidden ? <p className="p-6 text-sm text-slate">{fn} keeps their Top fans list private. Fan badges still show next to names in {fn}&apos;s space.</p>
-            : !b.rows.length ? <p className="p-6 text-sm text-slate">No fans on the list yet. Subscribing, gifts, comments, reactions and shares all count.</p>
-            : <>
-              <div className="grid grid-cols-3 items-end gap-2 p-3 sm:gap-3 sm:p-4">
-                {pod.map((r, i) => r ? (
-                  <Link key={r.uid} href={`/u/${r.username}`} className={`min-w-0 rounded-2xl px-1.5 py-3 text-center ${podBg[r.place]} ${i === 1 ? "pt-5" : ""}`}>
-                    <span className="mx-auto block w-fit"><Avatar src={r.avatar} alt={r.displayName} size={i === 1 ? 56 : 42} /></span>
-                    <b className="mt-1 block truncate font-ui text-sm text-ink">{r.displayName}</b>
-                    <span className="mt-1 flex flex-col items-center gap-1 [&>span]:whitespace-normal [&>span]:text-center"><RankChip rank={r.badge} />{r.tier && <TierChip tier={r.tier} />}</span>
-                  </Link>
-                ) : <span key={i} />)}
-              </div>
-              {rest.map((r) => (
-                <Link key={r.uid} href={`/u/${r.username}`} className="flex items-center gap-3 border-t border-rule px-4 py-2.5 hover:bg-paper">
-                  <span className="w-7 text-center font-ui font-extrabold text-slate">{r.place}</span>
-                  <Avatar src={r.avatar} alt={r.displayName} size={36} />
-                  <span className="min-w-0 flex-1"><b className="block truncate font-ui text-sm text-ink">{r.displayName}</b><span className="flex flex-wrap gap-1"><RankChip rank={r.badge} />{r.tier && <TierChip tier={r.tier} />}</span></span>
-                  <span className="font-ui font-extrabold text-crimson">{r.points.toLocaleString("en-NG")}</span>
-                </Link>
-              ))}
-            </>}
+          <FanList b={b} links />
         </div>
         <div className="space-y-3">
           {b.me && (

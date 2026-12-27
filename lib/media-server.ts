@@ -24,6 +24,7 @@ import { isAutoFollowed } from "./journals-directory";
 import { MENTION_BLOCKED, hearsOnlyFromFollowed, mayReach } from "./young";
 import { mentionedUsernames, notifyMentions } from "./mentions-server";
 import { noticeFields, noticePerson, tellLike } from "./clockit-notices-server";
+import { addFanPoints } from "./fans-server";
 import { isPictureUrl } from "./profile-pictures";
 import { listPinnedMoments, type MomentDeps, type MomentView } from "./moments-server";
 import { replaysFor } from "./media-replays";
@@ -703,6 +704,8 @@ export async function reactMediaPost(db: Firestore, viewer: Person, id: string, 
   });
   // ClockIt-Na's notifications: the creator hears about a like, not about a change of emoji.
   if (first) await tellLike(db, viewer, id, p);
+  // ClockIt-Na's own fan list (lib/fans-server.ts): a reaction to a creator's video, with the daily cap.
+  if (first && p.kind === "video") await addFanPoints(db, p.ownerUid, viewer.uid, { action: "reaction" }, new Date(), "clockit").catch(() => 0);
   return out;
 }
 export async function myMediaReaction(db: Firestore, viewer: Person | null, id: string): Promise<{ reaction: string | null; reactions: Record<string, number> }> {
