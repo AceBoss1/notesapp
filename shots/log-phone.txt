@@ -1,0 +1,27 @@
+ok phone-00-home
+ok phone-01-page
+ok phone-05-show
+ok phone-04-about-me
+ok phone-sign-ada
+ok phone-02-enter
+ok phone-02b-entered
+ok phone-03-points
+ok phone-sign-judge
+ok phone-11-judge
+ok phone-sign-host
+ok phone-06a-host
+ok phone-06-present
+FAIL phone-07a-started locator.click: Error: strict mode violation: getByRole('dialog').getByRole('button', { name: /^Start/ }) resolved to 2 elements:
+    1) <button type="button" class="rounded-full bg-white px-3 py-1.5 font-ui text-xs font-bold text-ink">Start a round</button> aka getByRole('button', { name: 'Start a round' })
+    2) <button type="button" class="mt-5 w-full rounded-full py-2.5 font-ui text-sm font-bold text-white disabled:opacity-50">Start Tap wars</button> aka getByRole('button', { name: 'Start Ta
+FAIL phone-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok phone-sign-fan
+FAIL phone-07-battle-fan locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok phone-08-champion
+ok phone-09-crown

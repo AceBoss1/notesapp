@@ -1,0 +1,26 @@
+ok desktop-00-home
+ok desktop-01-page
+ok desktop-05-show
+ok desktop-04-about-me
+ok desktop-sign-ada
+ok desktop-02-enter
+ok desktop-02b-entered
+ok desktop-03-points
+ok desktop-sign-judge
+ok desktop-11-judge
+ok desktop-sign-host
+ok desktop-06a-host
+ok desktop-06-present
+FAIL desktop-07a-started locator.click: Error: strict mode violation: getByRole('dialog').getByRole('button', { name: /^Start/ }) resolved to 2 elements:
+    1) <button type="button" class="rounded-full bg-white px-3 py-1.5 font-ui text-xs font-bold text-ink">Start a round</button> aka getByRole('button', { name: 'Start a round' })
+    2) <button type="button" class="mt-5 w-full rounded-full py-2.5 font-ui text-sm font-bold text-white disabled:opacity-50">Start Tap wars</button> aka getByRole('button', { name: 'Start Ta
+FAIL desktop-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok desktop-sign-boss
+ok desktop-12-admin
+ok desktop-13-admin-preview
+ok desktop-08-champion
+http 404 /api/drama 
+ok desktop-09-crown
