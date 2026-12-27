@@ -5,6 +5,11 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "studio-talkback": [
+    { src: "/help/screenshots/studio-talkback/computer.webp", caption: "The Talkback tab on a computer: talking to Camera 6, quick cues, and a camera answering.", width: 1280, height: 708 },
+    { src: "/help/screenshots/studio-talkback/phone-producer.webp", caption: "On the producer's phone: choose who hears you and hold Talk.", width: 540, height: 919 },
+    { src: "/help/screenshots/studio-talkback/phone-camera.webp", caption: "On a camera's phone: who is talking, the cue in big letters, Got it and Hold to answer.", width: 540, height: 919 },
+  ],
   "comments-every-platform": [
     { src: "/help/screenshots/comments-every-platform/computer.webp", caption: "A YouTube comment on air, marked \"on YouTube\", with Comments from other platforms in the Comments tab.", width: 1280, height: 694 },
     { src: "/help/screenshots/comments-every-platform/phone.webp", caption: "On a phone: YouTube connected, Facebook waiting for Meta, and each comment's mark.", width: 540, height: 919 },

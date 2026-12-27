@@ -5,6 +5,8 @@ import ProgramFrame from "./ProgramFrame";
 import ProgramDesk from "./ProgramDesk";
 import SoundPanel from "./SoundPanel";
 import PlatformComments from "./PlatformComments";
+import TalkbackPanel from "./TalkbackPanel";
+import TalkbackOverlay from "./TalkbackOverlay";
 import SourceMark from "@/components/lives/SourceMark";
 import { chatSourceOf } from "@/lib/live-destinations";
 import ScorePanel from "./ScorePanel";
@@ -70,6 +72,8 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
   const [shot, setShot] = useState<string[] | null>(null);
   const [shotLayout, setShotLayout] = useState<StudioLayout | null>(null);
   const [qr, setQr] = useState(false);
+  const [tbTalk, setTbTalk] = useState<string[] | "all" | null>(null); // Pro mode: talkback, held to whom
+  const [tbCues, setTbCues] = useState<{ uid: string; text: string; at: string; ack?: string }[]>([]);
   const [tryYt, setTryYt] = useState<string | undefined>("demo"); // Pro mode: the YouTube live connected
   // Pro mode's sound desk, with sample delays as the cameras would report them (a Wi-Fi phone a second behind).
   const [mix, setMix] = useState<MixState>({ ...DEFAULT_MIX, lat: { host: 110, g1: 140, g2: 160, g3: 150, p1: 190, p2: 1240, p3: 210, p4: 980 } });
@@ -226,6 +230,29 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
         { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} /> },
         ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}
           onScore={(patch) => void act({ op: "score", patch })} onRundown={(patch) => void act({ op: "rundown", patch })} /> }] : []),
+        ...(pro ? [{ id: "talkback", label: "Talkback", icon: "headset" as const, badge: 1, body: (
+          <div>
+            <TalkbackPanel voice people={stage.filter((u) => u !== "host").map((u) => ({ uid: u, name: LABELS[u] ?? PEOPLE[u].name }))}
+              talkingToMe={[{ from: "p3", name: PEOPLE.p3?.name ?? "Camera 3", at: "" }]}
+              cues={tbCues.map((c) => ({ ...c, name: LABELS[c.uid] ?? PEOPLE[c.uid]?.name ?? "Camera" }))}
+              onPress={async (on, to) => { setTbTalk(on ? to : null); }}
+              onCue={async (to, text) => {
+                const at = new Date().toISOString();
+                const list = (to === "all" ? stage.filter((u) => u !== "host") : to);
+                setTbCues((cur) => [...list.map((uid) => ({ uid, text, at })), ...cur.filter((c) => !list.includes(c.uid))]);
+                // The other cameras tap Got it after a moment; Camera 6's phone, shown below, waits for you to tap it there.
+                window.setTimeout(() => setTbCues((cur) => cur.map((c) => (c.at === at && c.uid !== "g1" ? { ...c, ack: new Date().toISOString() } : c))), 2500);
+              }} />
+            <div className="mx-3 mb-4">
+              <p className="mb-1.5 font-ui text-[11px] font-bold uppercase tracking-wide text-white/45">On {LABELS.g1}&apos;s phone</p>
+              <div className="relative h-80 overflow-hidden rounded-2xl bg-gradient-to-b from-[#5A3A1E] to-[#21140C]" data-camera-preview>
+                <TalkbackOverlay inline voice cueFrom={PEOPLE.host.name} onAnswer={async () => {}} onAck={() => setTbCues((cur) => cur.map((c) => (c.uid === "g1" ? { ...c, ack: new Date().toISOString() } : c)))}
+                  talking={tbTalk && (tbTalk === "all" || tbTalk.includes("g1")) ? { name: PEOPLE.host.name, toAll: tbTalk === "all" } : null}
+                  cue={(() => { const c = tbCues.find((x) => x.uid === "g1" && !x.ack); return c ? { text: c.text, by: "host", at: c.at } : null; })()} />
+              </div>
+            </div>
+          </div>
+        ) }] : []),
         ...(pro ? [{ id: "sound", label: "Sound", icon: "mic" as const, body: <SoundPanel mix={mix} people={stage.map((u) => ({ uid: u, name: PEOPLE[u].name }))} onAir={onAir} busy={false}
           onChange={(patch) => { const out = cleanMixPatch(mix, patch, stage); if (out.ok) setMix(out.mix); else flash(out.error); }} /> }] : []),
         { id: "media", label: "Media", icon: "media", body: <MediaPanel studio={studio} desk={desk} onError={onError} /> },

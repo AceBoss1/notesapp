@@ -106,6 +106,9 @@ export type RoomDoc = {
   mix?: import("./studio-mix").MixState;
   // Camera labels for the production team (studioStep "label"): viewers see only the picture.
   camLabels?: Record<string, { label: string; at: string; by: string }>;
+  // Talkback (lib/talkback.ts): who is talking to whom right now, and each camera's latest cue. The team only; viewers never get either.
+  talk?: import("./talkback").TalkState;
+  cues?: import("./talkback").CueState;
   // pinned: the message or announcement at the top of the chat. consentAsk: a moderator reminded a speaker to agree to the recording.
   pinned?: RoomPin | null; consentAsk?: Record<string, string>;
   // A member's own paid live (v0.141.0, lib/live-tickets.ts): hosted by the member, not a community (cid and communityName are ""). Only
@@ -303,7 +306,8 @@ export const isMicMuted = (r: Pick<RoomDoc, "micMuted">, uid: string) => !!r.mic
 export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean; watchMs?: number }; // watchMs: time watched, from beats (the challenge)
 // Server-only (communityRooms/{id}/relay/{uid}): the person's Cloudflare session and the microphone track they send, if any.
 // video: the camera track they send (Live mode), if any.
-export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null };
+// talk: the talkback voice (lib/talkback.ts), a second microphone track only the people talked to may pull.
+export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null; talk?: { trackName: string; mid: string } | null };
 // "stage": two people on stage, both ways. "listen": the host sending the stage's sound to one listener.
 export type RoomLinkKind = "stage" | "listen";
 export type RoomLink = { from: string; to: string; at: string; kind: RoomLinkKind; offer?: { type: string; sdp: string }; answer?: { type: string; sdp: string } };

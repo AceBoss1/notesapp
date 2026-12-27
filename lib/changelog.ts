@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.337.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Talkback in Media Studio Pro: producers hold Talk to speak to one camera, a few or the whole team, on stage or not. Viewers, the recording and YouTube or Facebook never hear it, and the producer's own microphone goes off air while they talk back." },
+      { kind: "added", text: "Quick cues: \"Go wider\", \"Stand by\", \"Wrap up\" or your own words appear in big letters on a camera's screen until they tap Got it. They need no earphones." },
+      { kind: "added", text: "Camera people and presenters see who is talking to them and hold Answer to reply. Only the producers hear them." },
+      { kind: "added", text: "Help: Talkback in Media Studio Pro." },
+    ],
+  },
+  {
     version: "v0.336.0",
     bump: "minor",
     date: "2026-12-27",

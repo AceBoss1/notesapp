@@ -10,7 +10,7 @@ import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import { gameStep } from "@/lib/live-games-server";
 import { sendHearts } from "@/lib/live-popularity-server";
 import {
-  answerInvite, camCode, camJoin, mixStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
+  answerInvite, camCode, camJoin, mixStep, talkStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
  markRoomEvent, studioStep, myAwayLive } from "@/lib/rooms-server";
 
@@ -116,6 +116,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await camCode(db, me.uid, body.id));
       }
       // Media Studio Pro sound (lib/rooms-server.ts mixStep): the producer's mixer, and each camera's own delay report.
+      case "talk": {
+        const limited = await rateLimit(req, "room-talk", me.uid, 400, 600);
+        if (limited) return limited;
+        return NextResponse.json(await talkStep(db, me.uid, body.id, body));
+      }
       case "mix": {
         const limited = body.op === "lat" ? await rateLimit(req, "room-lat", me.uid, 120, 600) : await rateLimit(req, "room-mix", me.uid, 240, 600);
         if (limited) return limited;

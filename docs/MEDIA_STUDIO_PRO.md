@@ -172,3 +172,23 @@ Owner, 27 Dec 2026: "start with YouTube and build them at once. #NotesApp #Clock
   "Switches on once Meta approves #NotesApp" and never shows Facebook as connected.
 - A comment put on air keeps its source (`StudioComment.src`), so the card on air says "on YouTube".
 - Tests: `npm run test:platform-comments`, and `tests/shows/platform-comments.emulator.ts` in `npm run test:rooms-server`.
+
+## Talkback (Phase 2, v0.337.0)
+
+Owner, 27 Dec 2026, on who gets talkback: "host, producers, editors and camera handlers that are not on stage, even presenters that are
+not on stage".
+
+- The team (`lib/talkback.ts` teamOf): the host, everyone with a seat (on air or backstage) and everyone with a role, on stage or not.
+  Producers: the host and the studio role (`producesShow`).
+- **Voice**: each talker's own second relay track (`talkup`, stored as `talk` in their relay record, named `<uid>-talk-…`). It goes up
+  once and carries silence until Talk is pressed. `room.talk[uid] = { to, at }` says who it is for while pressed (route action `talk`,
+  ops `on` / `off`). Only those people may pull it (`pull { talk: true }`, `canPullTalk`), only while it's there (at most a minute if
+  never let go). Viewers and the recorder pull microphones only, so it never reaches the programme, the recording or YouTube/Facebook.
+  A producer talks to "all" or chosen people; anyone else in the team always reaches the producers ("Hold to answer"). While someone
+  talks back, their own on-air microphone is muted on their device.
+- **Cues** (ops `cue` / `ack`): `room.cues[uid] = { text, by, at, ack? }`. Big yellow text on the camera's screen until Got it, or 20
+  seconds. They need no earphones (phones on speaker in a hall).
+- Phone-to-phone lives: cues only; talking needs the relay.
+- Screens: `components/studio/TalkbackPanel.tsx` (producers' Talkback tab), `components/studio/TalkbackOverlay.tsx` (everyone else in
+  the team, including camera seats). The try-out (/studio?pro=1) has both.
+- Tests: `npm run test:talkback`; `tests/shows/talkback.emulator.ts` in `npm run test:rooms-server`.

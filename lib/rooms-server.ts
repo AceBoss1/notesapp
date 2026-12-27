@@ -10,6 +10,8 @@ import {
   ROOM_MODS_MAX, COMMUNITY_MOD_PERMS, cleanPerms, inviteFor, isMemberLive, isMicMuted, isRoomMod, isStageMode, mayActOn, permsOf, requestsOpen, roomCan, runsStage, stageModeOf,
   type ModLogEntry, type ModPerm, type RoomPin, type RoomChat, type RoomDoc, type RoomFigures, type RoomInvite, type RoomMode, type RoomModInfo, type RoomPersonDoc, type RoomRelayRecord, type RoomSettings, type StageMode,
 } from "./rooms";
+import { canPullTalk, cleanCue, inTeam, talkTargets } from "./talkback";
+import { producesShow } from "./rooms";
 import { mayReach } from "./young";
 import { openToGuests } from "./live-guests";
 import { RelayError, cleanSdp, relayClient, relayConfigured, type RelayClient } from "./rooms-relay-server";
@@ -954,7 +956,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
 //                                               session; refused when Live mode is off or this live's video minutes are used up
 //   unvideo              → { ok, host? }        camera off, back to sound only (no reconnecting); its minutes stop counting
 //   pull { uids, video: true }                  receive cameras instead of microphones (a viewer on Audio only never asks)
-export type RelayStepResult = { answer?: { type: string; sdp: string }; offer?: { type: string; sdp: string } | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" }[]; ok?: true; host?: HostLive };
+export type RelayStepResult = { answer?: { type: string; sdp: string }; offer?: { type: string; sdp: string } | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk" }[]; ok?: true; host?: HostLive };
 
 export async function relayStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date(), deps: RoomDeps = defaultDeps): Promise<RelayStepResult> {
   const { ref, r } = await roomOf(db, id);
@@ -1001,7 +1003,39 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
         await stopPush(db, ref.id, uid, deps);
         return { ok: true };
       }
+      // Talkback (lib/talkback.ts): my talkback voice goes up once, as its own track; it carries silence until I press Talk, and only the
+      // people I'm talking to may pull it (pull { talk: true }). Never the programme: viewers and the recorder pull microphones only.
+      case "talkup": {
+        if (!r.pro || !inTeam(r, uid)) throw new CommunityError(403, "Talkback is for the team of a Media Studio Pro live.");
+        const offer = cleanSdp(body.offer, "offer");
+        const mid = String(body.mid ?? "").slice(0, 32);
+        if (!offer || !mid) throw new CommunityError(400, "The talkback offer is missing.");
+        const sessionId = await session();
+        const trackName = `${uid.slice(0, 40)}-talk-${now.getTime().toString(36)}`;
+        const res = await relay.push(sessionId, offer, [{ mid, trackName }]);
+        await mineRef.set({ talk: { trackName, mid } }, { merge: true });
+        await noteRelay(db, null, now);
+        return { answer: res.answer };
+      }
       case "pull": {
+        if (body.talk === true) {
+          const want = (Array.isArray(body.uids) ? body.uids : []).map(String).slice(0, 30);
+          const allowed = want.filter((u) => canPullTalk(r, uid, u, now.getTime(), !!listener));
+          if (!allowed.length) throw new CommunityError(409, "Nobody is talking to you right now.");
+          const records = await db.getAll(...allowed.map((u) => ref.collection("relay").doc(u)));
+          const from = records.flatMap((d, i) => {
+            const rec = d.data() as RoomRelayRecord | undefined;
+            return rec?.sessionId && rec.talk?.trackName ? [{ uid: allowed[i], sessionId: rec.sessionId, trackName: rec.talk.trackName }] : [];
+          });
+          if (!from.length) throw new CommunityError(409, "Nobody is talking to you right now.");
+          const sessionId = await session();
+          const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName })));
+          const tracks = res.tracks.flatMap((t) => {
+            const f = from.find((x) => x.trackName === t.trackName);
+            return f && t.mid && !t.errorCode ? [{ uid: f.uid, mid: t.mid, kind: "talk" as const }] : [];
+          });
+          return { offer: res.offer, renegotiate: res.renegotiate, tracks };
+        }
         const video = body.video === true;
         const want = (Array.isArray(body.uids) ? body.uids : []).map(String).slice(0, PRO_SEATS_MAX + 1);
         const allowed = want.filter((u) => (video ? canPullVideo(r, uid, u, now.getTime(), !!listener) : canPull(r, uid, u, now.getTime(), !!listener)));
@@ -1061,6 +1095,7 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
         await relay.close(cur.sessionId, mids);
         if (cur.push && mids.includes(cur.push.mid)) { await mineRef.set({ push: null }, { merge: true }); await ref.update({ [`published.${uid}`]: FieldValue.delete() }); }
         if (cur.video && mids.includes(cur.video.mid)) { await mineRef.set({ video: null }, { merge: true }); await markVideoOff(db, ref.id, [uid], now); }
+        if (cur.talk && mids.includes(cur.talk.mid)) await mineRef.set({ talk: null }, { merge: true });
         return { ok: true };
       }
       default: throw new CommunityError(400, "Unknown relay step.");
@@ -1388,4 +1423,47 @@ export async function mixStep(db: Firestore, uid: string, id: unknown, body: Rec
   });
   if (logged && seen) await logMod(db, ref.id, seen, uid, logged);
   return out;
+}
+
+// ── Talkback (lib/talkback.ts) ──
+//   on { to }       I'm talking now: a producer to "all" or the people chosen; anyone else in the team to the producers
+//   off             I let go
+//   cue { to, text } a producer puts big text on cameras' screens ("Go wider"); to is a uid, a list, or "all"
+//   ack             the camera taps Got it
+export async function talkStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date()): Promise<{ ok: true; to?: string[] }> {
+  const ref = db.doc(`communityRooms/${String(id ?? "")}`);
+  const at = now.toISOString();
+  return db.runTransaction(async (tx) => {
+    const r = (await tx.get(ref)).data() as RoomDoc | undefined;
+    if (!r) throw new CommunityError(404, "That room wasn't found.");
+    if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+    if (!r.pro) throw new CommunityError(409, "Talkback is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+    if (!inTeam(r, uid)) throw new CommunityError(403, "Only the team can use talkback.");
+    switch (body.op) {
+      case "on": {
+        const t = talkTargets(r, uid, body.to);
+        if (!t.ok) throw new CommunityError(400, t.error);
+        tx.update(ref, { [`talk.${uid}`]: { to: t.to, at } });
+        return { ok: true, to: t.to };
+      }
+      case "off":
+        tx.update(ref, { [`talk.${uid}`]: FieldValue.delete() });
+        return { ok: true };
+      case "cue": {
+        if (!producesShow(r, uid)) throw new CommunityError(403, "Only the producers send cues.");
+        const text = cleanCue(body.text);
+        if (!text) throw new CommunityError(400, "Choose a cue.");
+        const t = talkTargets(r, uid, body.to);
+        if (!t.ok) throw new CommunityError(400, t.error);
+        tx.update(ref, Object.fromEntries(t.to.map((u) => [`cues.${u}`, { text, by: uid, at }])));
+        return { ok: true, to: t.to };
+      }
+      case "ack": {
+        if (!r.cues?.[uid]) return { ok: true };
+        tx.update(ref, { [`cues.${uid}.ack`]: at });
+        return { ok: true };
+      }
+      default: throw new CommunityError(400, "Unknown talkback step.");
+    }
+  });
 }

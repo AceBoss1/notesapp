@@ -33,6 +33,9 @@ import PersonActions from "@/components/gifts/PersonActions";
 import ProgramFrame from "@/components/studio/ProgramFrame";
 import ProgramDesk from "@/components/studio/ProgramDesk";
 import SoundPanel from "@/components/studio/SoundPanel";
+import { cueFor, inTeam, talkPullsFor, talkingTo, teamOf } from "@/lib/talkback";
+import TalkbackPanel from "@/components/studio/TalkbackPanel";
+import TalkbackOverlay from "@/components/studio/TalkbackOverlay";
 import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
 import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
@@ -65,7 +68,7 @@ import { creatorLink } from "@/lib/referrals";
 
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
 type Card = { id: string; title: string; hostName: string; listening: number; speakers: string[]; recorded?: boolean; faces: { name: string; avatar: string }[] };
-type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" }[]; host?: HostLive };
+type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk" }[]; host?: HostLive };
 type VideoCfg = { on: boolean; kbps: number; fps: number; height: number };
 // Audio only, from this device's choice or its connection (lib/rooms-live.ts chooseAudioOnly). Storage can be missing: then the default.
 const readAudioOnly = () => {
@@ -209,6 +212,9 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const songs = useSongs(); // house songs and approved artist songs
   const songsRef = useRef(songs); songsRef.current = songs;
   const songRef = useRef<{ play: (id: string) => boolean; stop: () => void; volume: (v: number) => void }>({ play: () => false, stop: () => {}, volume: () => {} });
+  // Talkback (lib/talkback.ts): my talkback voice on the relay (press: on while held), and the voices talking to me.
+  const talkRef = useRef<{ press: (on: boolean) => Promise<void> }>({ press: async () => {} });
+  const [talkStreams, setTalkStreams] = useState<Record<string, MediaStream>>({});
   const liveRef = useRef<{ startVideo: (screen?: boolean | MediaStream) => Promise<void>; stopVideo: (tell?: boolean) => Promise<void>; flip: () => Promise<void>; resync: () => void }>({ startVideo: async () => {}, stopVideo: async () => {}, flip: async () => {}, resync: () => {} });
   const tookLive = useCallback((h: HostLive | undefined) => { if (!h) return; setHostLive(h); if (h.prompt) setPrompt(h.prompt); }, []);
   useEffect(() => { const a = readAudioOnly(); audioOnlyRef.current = a; setAudioOnly(a); }, []);
@@ -229,6 +235,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     // Relay rooms: my one connection to Cloudflare, what I send, and what I receive (by the mid Cloudflare gave each track).
     let relayMode = false, rpc: RTCPeerConnection | null = null, fresh = true, pushed: RTCRtpTransceiver | null = null;
     const relayStreams = new Map<string, MediaStream>();
+    // Talkback: my own talk track (silent until I press Talk), and the talk voices I receive, by mid.
+    let talkTx: RTCRtpTransceiver | null = null, talkTrack: MediaStreamTrack | null = null, talking = false;
+    const talkMids = new Set<string>();
+    const tpulled = new Map<string, { uid: string; mid: string }>();
+    const talkMap = new Map<string, MediaStream>();
+    const showTalk = () => setTalkStreams(Object.fromEntries(talkMap));
     // Relay rooms: a listener is in the room while their people doc exists (lib/rooms.ts); the stage is in the room doc. Moving on or off
     // stage swaps one for the other, so "gone from both" is only believed after a few seconds.
     let meHere = false, goneTimer: ReturnType<typeof setTimeout> | undefined;
@@ -271,6 +283,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       rawMic?.getTracks().forEach((t) => t.stop());
       mic?.getTracks().forEach((t) => t.stop());
       cam?.getTracks().forEach((t) => t.stop()); cam = null;
+      talkTrack?.stop(); talkTrack = null;
       void ctx?.close().catch(() => {});
       setNote(message || "You left the room.");
       setTimeout(() => onDone(message), message ? 1800 : 300);
@@ -387,6 +400,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         const uid = e.transceiver?.mid ? midToUid.get(e.transceiver.mid) : undefined;
         if (!uid) return;
         const st = new MediaStream([e.track]);
+        if (talkMids.has(e.transceiver.mid!)) { talkMap.set(uid, st); showTalk(); return; } // a talkback voice: heard, never mixed or recorded
         receiversRef.current.set(`${e.track.kind}:${uid}`, e.receiver);
         if (e.track.kind === "video") { videoMap.set(uid, st); showVideo(); return; }
         relayStreams.set(uid, st); meters.delete(uid); meter(uid, st); show();
@@ -509,6 +523,51 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       facingRef.current = next; setFacing(next);
       try { localStorage.setItem(FACING_KEY, next); } catch { /* private window */ }
     });
+    // Talkback: my talk track goes up once (silent), then each press opens it; my own microphone on air goes quiet while I talk back.
+    const ensureTalk = () => serial(async () => {
+      if (talkTx || over || !relayMode) return;
+      const track = rawMic?.getAudioTracks()[0]?.clone() ?? (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })).getAudioTracks()[0];
+      track.enabled = false;
+      const pc = relayPc();
+      const tx = pc.addTransceiver(track, { direction: "sendonly" });
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        const r = await relay({ op: "talkup", offer: { type: offer.type, sdp: offer.sdp ?? "" }, mid: tx.mid });
+        if (r.answer) await pc.setRemoteDescription(r.answer);
+        talkTx = tx; talkTrack = track;
+      } catch (e) { await tx.sender.replaceTrack(null).catch(() => {}); track.stop(); throw e; }
+    });
+    talkRef.current = {
+      press: async (on) => {
+        if (on) {
+          if (!relayMode) throw new Error("Talking needs the relay. Use cues instead.");
+          await ensureTalk();
+          if (!talkTrack) throw new Error("Allow the microphone to talk back.");
+          talking = true; talkTrack.enabled = true;
+          rawMic?.getAudioTracks().forEach((t) => { t.enabled = false; }); // off air while I talk back
+        } else if (talking) {
+          talking = false; if (talkTrack) talkTrack.enabled = false;
+          if (!userMutedRef.current && !silencedRef.current) rawMic?.getAudioTracks().forEach((t) => { t.enabled = true; });
+        }
+      },
+    };
+    // The talk voices aimed at me now (lib/talkback.ts talkPullsFor): pulled when someone presses Talk to me, let go when they stop.
+    const talkSync = (r: RoomDoc) => serial(async () => {
+      if (over || !r.pro) return;
+      const want = talkPullsFor(r, me);
+      const keys = new Set(want.map((w) => w.key));
+      const gone = [...tpulled].filter(([k]) => !keys.has(k));
+      for (const [k, v] of gone) { tpulled.delete(k); midToUid.delete(v.mid); talkMids.delete(v.mid); talkMap.delete(v.uid); }
+      if (gone.length) { showTalk(); await relay({ op: "close", mids: gone.map(([, v]) => v.mid) }).catch(() => {}); }
+      const add = want.filter((w) => !tpulled.has(w.key));
+      if (!add.length) return;
+      relayPc();
+      const res = await relay({ op: "pull", uids: add.map((a) => a.uid), talk: true }).catch(() => null);
+      if (!res?.tracks?.length) return;
+      for (const t of res.tracks) { const w = add.find((a) => a.uid === t.uid); if (w) { tpulled.set(w.key, t); midToUid.set(t.mid, t.uid); talkMids.add(t.mid); } }
+      await takeOffer(res);
+    }).catch(() => {});
     liveRef.current = { startVideo, stopVideo, flip, resync: () => { if (latest && relayMode) void videoSync(latest); } };
     const relayReconcile = async (r: RoomDoc) => {
       // A recorded room: a speaker's microphone waits for their one-tap agreement (the server refuses it until then too).
@@ -524,6 +583,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       if (camTx && Date.now() - camAt > 5000 && !r.videoOn?.[me]) void stopVideo(false);
       void relaySync(r);
       void videoSync(r);
+      void talkSync(r);
     };
 
     // The connections I should have now (lib/rooms.ts linksFor): wrong ones are closed, missing ones I start are offered; the ones the
@@ -851,11 +911,35 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.pro, room?.status, seated.includes(me)]);
   const showShell = !!room && mayDesk && (deskOn || role === "host") && (shellPref ?? deskOn);
+  // Talkback (lib/talkback.ts): the voices talking to me play here (never mixed or recorded); a team member who isn't producing sees who is
+  // talking, the producer's cue and Hold to answer; producers have the Talkback tab instead.
+  const teamTalk = !!room?.pro && room.status === "live" && inTeam(room, me);
+  const talkName = (u: string) => (room?.camLabels?.[u]?.label || room?.joined[u]?.name) ?? (u === room?.hostUid ? room?.hostName ?? "The host" : "Someone");
+  const talkPress = async (on: boolean, to: string[] | "all" = "all") => {
+    if (on) {
+      await talkRef.current.press(true);
+      try { await capi("/api/community/rooms", { action: "talk", id, op: "on", to }); }
+      catch (e) { await talkRef.current.press(false); throw e; }
+    } else {
+      await capi("/api/community/rooms", { action: "talk", id, op: "off" }).catch(() => {});
+      await talkRef.current.press(false);
+    }
+  };
+  const talkingIn = teamTalk && room ? talkingTo(room, me) : [];
+  const myCue = teamTalk && room ? cueFor(room, me) : null;
+  const talkLayer = teamTalk && room ? (
+    <>
+      {Object.entries(talkStreams).filter(([u]) => talkingIn.some((t) => t.from === u)).map(([u, s]) => <RemoteAudio key={`talk-${u}`} stream={s} />)}
+      {!producesShow(room, me) && <TalkbackOverlay voice={room.mode === "relay"} cueFrom={myCue ? talkName(myCue.by) : ""} cue={myCue}
+        talking={talkingIn[0] ? { name: talkName(talkingIn[0].from), toAll: talkingIn[0].to.length > 1 } : null}
+        onAnswer={(on) => talkPress(on)} onAck={() => void capi("/api/community/rooms", { action: "talk", id, op: "ack" }).catch(() => {})} />}
+    </>
+  ) : null;
   // A camera-only seat: the phone's own picture and a few buttons, nothing else (no programme sound, so phones in one hall don't howl).
   if (cameraSeat && room) {
-    return <CameraSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} stream={myCam} mirror={mirrorSelf(facing, false)} muted={muted || silenced}
+    return <><CameraSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} stream={myCam} mirror={mirrorSelf(facing, false)} muted={muted || silenced}
       busy={camBusy} canFlip={canFlip} facing={facing} onCamera={() => void toggleVideo()} onMute={toggleMute} onFlip={() => void flipCamera()}
-      onLeave={() => void act({ action: "speaker", uid: me, on: false })} note={note || (silenced ? "The producer turned your mic off." : "")} />;
+      onLeave={() => void act({ action: "speaker", uid: me, on: false })} note={note || (silenced ? "The producer turned your mic off." : "")} />{talkLayer}</>;
   }
   if (showShell && room) {
     const studio = studioOf(room);
@@ -1031,6 +1115,11 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             { id: "brand", label: "Brand", icon: "brand", body: canEdit ? <BrandPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : noDesk },
             ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={desk.busy === "score" || desk.busy === "rundown"}
               onScore={(patch) => void desk.run("score", { op: "score", patch })} onRundown={(patch) => void desk.run("rundown", { op: "rundown", patch })} /> }] : []),
+            ...(room.pro && producesShow(room, me) ? [{ id: "talkback", label: "Talkback", icon: "headset" as const, badge: talkingIn.length, body: <TalkbackPanel voice={room.mode === "relay"}
+              people={teamOf(room).filter((u) => u !== me).map((u) => ({ uid: u, name: talkName(u), note: onAir.includes(u) ? "On air" : room.speakers.includes(u) ? "Backstage" : "Team" }))}
+              talkingToMe={talkingIn.map((t) => ({ from: t.from, name: talkName(t.from), at: t.at }))}
+              cues={Object.entries(room.cues ?? {}).filter(([, c]) => c.by === me).map(([u, c]) => ({ uid: u, name: talkName(u), ...c })).sort((a, b) => b.at.localeCompare(a.at))}
+              onPress={talkPress} onCue={(to, text) => capi("/api/community/rooms", { action: "talk", id, op: "cue", to, text })} /> }] : []),
             ...(pro ? [{ id: "sound", label: "Sound", icon: "mic" as const, body: <SoundPanel mix={mixOf(room)} people={seated.map((u) => ({ uid: u, name: nameOf(u) }))} onAir={onAir} busy={false}
               onChange={(patch) => void act({ action: "mix", op: "set", patch })} /> }] : []),
             { id: "media", label: "Media", icon: "media", body: <>{canEdit ? <MediaPanel studio={studio} desk={desk} onError={flash} locked={locked} /> : !music && noDesk}{music}</> },
@@ -1098,6 +1187,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {modSheet}
             <LiveEntrance entrance={room.entrance} />
             {audios}
+            {talkLayer}
           </>}
         />
       </>
@@ -1278,6 +1368,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       </div>
 
       {audios}
+      {talkLayer}
       {modSheet}
       {awayNote && <p data-away-note className="mx-5 mb-3 rounded-2xl bg-white/[0.1] px-4 py-3 text-center font-ui text-sm font-semibold">🌙 {awayNote}</p>}
       {welcomeCard}

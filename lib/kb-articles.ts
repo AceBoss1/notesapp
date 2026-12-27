@@ -812,6 +812,23 @@ In a Media Studio Pro show, viewers see each camera as an angle, with no name un
 **Labels for your team.** In a camera's ⋯ menu, choose **Label this camera** ("Camera 2 · Couple"). Backstage, your team sees each camera's label, the person behind it and when it joined. Viewers never see labels.
 
 **Want names on every camera?** Switch on **A name on each camera** at the top of Names. The basic, free studio keeps names on, as before.`),
+    A("studio-talkback", "Talkback in Media Studio Pro: talk to your cameras and send cues", "Publishing and earning", `
+In a Media Studio Pro live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
+
+**Who is in the team:** the host, everyone with a seat (on air or backstage) and everyone you gave a role, even if they are not on stage. The producers are the host and anyone with the studio role.
+
+**Talk to a camera:**
+1. Open the **Talkback** tab.
+2. Choose who hears you: **Whole team**, or tap one or more people.
+3. Hold **Talk** (or hold **T** on a keyboard) and speak. Let go to stop. Tick **Latch** to tap on and tap off instead.
+
+While you talk back, your own microphone is off air, so viewers don't hear you giving directions.
+
+**Quick cues.** Tap **Stand by**, **Go wider**, **Wrap up** and the others, or type your own. The words appear in big letters on that camera's screen until they tap **Got it**, and you see that they did. Cues need no earphones, so use them for phones on speaker in the hall, where your voice would leak into another microphone.
+
+**For camera people and presenters:** put earphones in. When a producer talks to you, a green banner says who it is. To answer, hold **Hold to answer** on your screen: only the producers hear you, and your microphone on air goes quiet while you hold it.
+
+**Phone to phone lives.** Talking needs the relay; in a live that runs phone to phone, cues still work.`),
     A("comments-every-platform", "Comments from YouTube, Facebook, ClockIt-Na and NotesCube in one chat", "Publishing and earning", `
 In a Media Studio Pro live, comments from everywhere your live is seen come into one chat, each with a mark saying where it was written: **#NotesApp**, **ClockIt-Na**, **NotesCube**, **YouTube** or **Facebook**. Try it first on [the studio try-out](/studio?pro=1).
 
