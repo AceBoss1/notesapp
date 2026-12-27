@@ -28,16 +28,14 @@ for (const kind of [process.argv[2]]) {
   await g.context().close();
   const p = await make(kind);
   await step(`${kind}-00-signin`, p, () => signIn(p, phone ? "reader@demo.notesapp" : "tari@demo.notesapp"));
-  await step(`${kind}-02-home`, p, async () => { await go(p, `${B}/`); await p.waitForSelector("[data-top-live]", { timeout: 90_000 }); });
+  await step(`${kind}-02-home`, p, async () => { await go(p, `${B}/`); await p.click("text=Don't ask again", { timeout: 20_000 }).catch(() => {}); await p.waitForSelector("[data-top-live]", { timeout: 90_000 }); });
   await step(`${kind}-03-live`, p, async () => { await go(p, live); await p.waitForSelector(points, { timeout: 90_000 }); await p.waitForTimeout(3000); });
   await step(`${kind}-04-board`, p, async () => { await p.click(points); await p.waitForSelector("[data-pop-mine]"); });
   await step(`${kind}-05-board-music`, p, () => p.click("[data-pop-sheet] button:has-text('Music')"));
   await step(`${kind}-06-closed`, p, async () => { await p.keyboard.press("Escape"); await p.waitForSelector("[data-pop-sheet]", { state: "detached" }); });
   await step(`${kind}-07-fans`, p, async () => { await p.click("[data-pop-corner=fans]"); await p.waitForSelector("[data-pop-sheet] :text('Kemi')"); await p.waitForTimeout(1500); });
-  await step(`${kind}-08-fans-page`, p, async () => { await go(p, `${B}/u/adasings/fans`); await p.waitForSelector("text=Kemi", { timeout: 90_000 }); });
   await step(`${kind}-09-clockit`, p, async () => { await go(p, `${B}/clockit`); await p.waitForSelector("[data-clockit-live]", { timeout: 90_000 }); await p.waitForTimeout(6000); });
   await step(`${kind}-10-golive`, p, async () => { await go(p, `${B}/lives/start?from=clockit`); await p.waitForSelector("[data-live-category]", { timeout: 90_000 }); await p.click("[data-live-category] button:has-text('Music')"); await p.click("[data-live-state] input"); await p.selectOption("[data-live-state] select", "Lagos"); await p.evaluate(() => document.querySelector("[data-live-category]").scrollIntoView({ block: "center" })); });
-  await step(`${kind}-11-golive-state`, p, () => p.evaluate(() => document.querySelector("[data-live-state]").scrollIntoView({ block: "center" })));
   await p.context().close();
   const h = await make(kind);
   await step(`${kind}-12-host-signin`, h, () => signIn(h, phone ? "kola@demo.notesapp" : "ife@demo.notesapp"));
