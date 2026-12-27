@@ -1,0 +1,10 @@
+ok phone-sign-host
+ok phone-06a-host
+ok phone-06-present
+ok phone-07a-started
+FAIL phone-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok phone-sign-fan
+ok phone-07-battle-fan

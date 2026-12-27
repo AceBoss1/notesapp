@@ -1,0 +1,8 @@
+ok desktop-sign-host
+ok desktop-06a-host
+ok desktop-06-present
+ok desktop-07a-started
+FAIL desktop-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
