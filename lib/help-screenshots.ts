@@ -22,6 +22,9 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/notes-jobs/jobs.webp", caption: "Explore, Jobs: our own roles at #NotesApp come first, then every open job.", width: 540, height: 1169 },
     { src: "/help/screenshots/notes-jobs/role.webp", caption: "Tap a role to read it. The form to apply is on the same page.", width: 540, height: 1169 },
     { src: "/help/screenshots/notes-jobs/apply.webp", caption: "Applying: a short note, links if you have them, and your agreement to how your application is kept.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/shortlist-must.webp", caption: "Shortlist with Nana-HR: tick the must-haves. It says what she reads and what it uses before you start.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/shortlist.webp", caption: "Who to look at first, listed by the day they applied, with everyone else in a group that says why.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/shortlist-why.webp", caption: "See why: each requirement with the applicant's own words. Only a person can press Shortlist.", width: 540, height: 1169 },
   ],
   "nana-hr": [
     { src: "/help/screenshots/nana-hr/your-jobs.webp", caption: "Your jobs on NotesJob with #NotesApp chosen: the same roles and applications as in the Team hub.", width: 540, height: 1169 },

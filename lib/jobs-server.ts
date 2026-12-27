@@ -139,6 +139,7 @@ export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<
     await (await import("./app-replies-server")).deleteRepliesFor(db, "job", [a.id]); // loaded here: app-replies-server imports this file
     removed++;
   }
+  await db.doc(`shortlistRuns/job_${ref.id}`).delete();
   await ref.delete();
   return { removed };
 }
@@ -181,7 +182,7 @@ export async function applyToJob(db: Firestore, me: { uid: string }, jobId: unkn
   if (prev && prev.status !== "withdrawn") throw new JobsError("You've already applied for this job.", 409);
   await ref.set({
     jobId: job.id, jobTitle: job.title, orgUid: job.orgUid, uid: me.uid, name: String(user.displayName || user.username), username: String(user.username),
-    ...clean, consentAt: now.toISOString(), status: "new", createdAt: now.toISOString(), updatedAt: now.toISOString(),
+    ...clean, consentAt: now.toISOString(), ...(clean.noNana ? {} : { nanaOk: now.toISOString() }), status: "new", createdAt: now.toISOString(), updatedAt: now.toISOString(),
   });
   if (!prev) await db.doc(`${JOBS}/${job.id}`).update({ applicationCount: FieldValue.increment(1) });
   await notifyBell({ uid: job.orgUid, type: "job", linkHref: "/profile/jobs", message: `New application for ${job.title} from ${String(user.displayName || user.username)}.` }).catch(() => {});
@@ -194,9 +195,9 @@ export async function myApplications(db: Firestore, uid: string): Promise<MyAppl
   const [snap, offers] = await Promise.all([db.collection(APPS).where("uid", "==", uid).get(), db.collection(OFFERS).where("uid", "==", uid).get()]);
   // The applicant sees an offer once it's sent (never a draft), without who on the hiring team wrote or sent it.
   const offerFor = new Map(offers.docs.map((d) => toOffer(d.id, d.data())).filter((o) => o.status !== "draft").map(({ updatedBy: _u, sentBy: _s, ...o }) => [o.applicationId, o as JobOffer]));
-  // The applicant's own list: without the hiring team's Nana-HR summary and scores or its read stamp (#Nana-HR inbox).
+  // The applicant's own list: without the hiring team's Nana-HR summary, scores and shortlist check or its read stamp (#Nana-HR inbox).
   return snap.docs.map((d) => {
-    const { summary: _s, nanaScore: _n, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string };
+    const { summary: _s, nanaScore: _n, shortlist: _l, hrReadAt: _r, hrReadBy: _b, ...a } = toApp(d.id, d.data()) as JobApplication & { hrReadAt?: string; hrReadBy?: string };
     const offer = offerFor.get(d.id);
     return (offer ? { ...a, offer } : a) as MyApplication;
   }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));

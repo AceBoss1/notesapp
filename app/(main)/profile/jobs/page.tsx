@@ -8,6 +8,7 @@ import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
 import { Scorecards } from "@/components/jobs/Scorecards";
+import { NanaShortlist } from "@/components/jobs/NanaShortlist";
 import { OfferEditor } from "@/components/jobs/OfferEditor";
 import type { JobOffer } from "@/lib/job-offers";
 import { OWN_ROLES } from "@/lib/careers";
@@ -186,9 +187,10 @@ export default function FirmJobsPage() {
                                 )}
                               </div>
                             )}
+                            {user && board.canManage && apps.length > 0 && <NanaShortlist user={user} kind="job" jobId={j.id} onShortlist={(id) => setStatus(id, "shortlisted")} onRead={(id) => document.getElementById(`app-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} />}
                             {apps.length === 0 ? <p className="text-sm text-slate">No applications yet.</p> : (
                               <ul className="space-y-3">{apps.map((a) => (
-                                <li key={a.id} id={`app-${a.id}`} className="rounded-lg border border-rule p-4 text-sm">
+                                <li key={a.id} id={`app-${a.id}`} className="scroll-mt-24 rounded-lg border border-rule p-4 text-sm">
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div><Link href={`/u/${a.username}`} className="font-semibold text-crimson">{a.name}</Link> <span className="text-slate">@{a.username}</span>{a.headline && <p className="text-xs text-ink">{a.headline}</p>}<p className="text-xs text-slate">{[a.city, a.phone].filter(Boolean).join(" · ")} · applied {new Date(a.createdAt).toLocaleDateString("en-GB")}</p></div>
                                     <select value={a.status} disabled={busy || a.status === "withdrawn" || !board.canManage} onChange={(e) => { if (e.target.value === "hired" && !confirm(`Mark ${a.name} as Hired? They're told, and invited to join your team as staff.`)) return; void setStatus(a.id, e.target.value); }} className="rounded-lg border border-rule bg-card px-2 py-1 text-xs">{Object.entries(JOB_APP_STATUS_LABEL).filter(([k]) => k !== "withdrawn").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -196,13 +198,13 @@ export default function FirmJobsPage() {
                                   <p className="mt-2 whitespace-pre-wrap text-ink">{a.coverNote}</p>
                                   {a.links.length > 0 && <p className="mt-2 text-xs">{a.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="mr-3 text-crimson underline">{l.replace(/^https:\/\//, "").slice(0, 40)}</a>)}</p>}
                                   <p className="mt-2 text-xs text-slate">Reply below as HR, as {firm.name} or with a Nana-HR draft (the applicant never sees which of you sent it); moving it to Shortlisted, Interview, Offer, Hired or Not taken forward tells them too, and Hired invites them to your team. Their profile: <Link href={`/u/${a.username}`} className="underline">@{a.username}</Link></p>
-                                  {a.summary ? (
+                                  {a.noNana ? <p className="mt-3 text-xs text-slate">This application is read by people only, so Nana-HR doesn&apos;t check it.</p> : a.summary ? (
                                     <div className="mt-3 rounded bg-paper p-3"><p className="eyebrow">Nana-HR summary · {new Date(a.summary.at).toLocaleDateString("en-GB")}</p><p className="mt-1 whitespace-pre-wrap text-xs text-ink">{a.summary.text}</p><p className="mt-1 text-[11px] text-slate">Checked against your stated requirements only. A person decides: Nana-HR never recommends hiring or rejecting anyone.</p></div>
                                   ) : (
                                     <button disabled={busy} className="mt-3 rounded-full border border-rule px-3 py-1.5 text-xs font-semibold" onClick={async () => { setBusy(true); try { const r = await api<{ summary: { text: string; at: string } }>("/api/applications/replies", { body: { action: "summarise", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, summary: r.summary } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't summarise that."); } finally { setBusy(false); } }}>Nana-HR: check against the requirements</button>
                                   )}
                                   {user && <Scorecards key={`${a.id}-${a.scores.length}`} requirements={j.requirements} scores={a.scores} summary={a.scoreSummary} myUid={user.uid} onSave={(score) => act({ action: "score", id: a.id, score }, "Scores saved.")}
-                                    nanaScore={a.nanaScore} onNanaScore={async () => { try { const r = await api<{ nanaScore: NanaScore }>("/api/applications/replies", { body: { action: "nanaScore", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, nanaScore: r.nanaScore } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't score that."); } }} />}
+                                    nanaScore={a.nanaScore} onNanaScore={a.noNana ? undefined : async () => { try { const r = await api<{ nanaScore: NanaScore }>("/api/applications/replies", { body: { action: "nanaScore", id: a.id } }); setBoard((b) => (b ? { ...b, applications: b.applications.map((x) => (x.id === a.id ? { ...x, nanaScore: r.nanaScore } : x)) } : b)); } catch (e) { setMsg(e instanceof Error ? e.message : "Nana-HR couldn't score that."); } }} />}
                                   {board.canManage && ["new", "reviewing", "shortlisted", "interview", "offer", "hired"].includes(a.status) && (a.status !== "hired" || a.offer) && (
                                     <OfferEditor key={`${a.id}-${a.offer?.status ?? "none"}-${a.offer?.updatedAt ?? ""}`} job={j} candidateName={a.name || a.username} offer={a.offer} orgName={j.orgName}
                                       call={(action, extra) => act({ action, id: a.id, ...extra }, action === "offerSend" ? `Offer sent to ${a.name || a.username}.` : action === "offerWithdraw" ? "Offer withdrawn." : "Offer saved as a draft. Read it, then send it.")} />

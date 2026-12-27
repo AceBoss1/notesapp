@@ -256,6 +256,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await db.collection("appReplies").where("orgUid", "==", uid).get()).docs.map((d) => d.ref), // and on an organisation's
     ...(await db.collection("interviews").where("applicantUid", "==", uid).get()).docs.map((d) => d.ref), // interview bookings
     ...(await db.collection("interviews").where("orgUid", "==", uid).get()).docs.map((d) => d.ref),
+    ...(await db.collection("shortlistRuns").where("orgUid", "==", uid).get()).docs.map((d) => d.ref), // an organisation's shortlists and its month's count
+    ...(await db.collection("shortlistUsage").where("orgUid", "==", uid).get()).docs.map((d) => d.ref),
     db.doc(`jobSeekers/${uid}`),
   ];
   await deleteAll(db, jobRefs);

@@ -39,7 +39,7 @@ export default async function CareersPage() {
           </ul>
         )}
         <section className="mt-12 grid gap-6 sm:grid-cols-3">
-          <div><h3 className="font-display text-xl text-ink">How we hire</h3><p className="mt-2 text-sm text-slate">A person reads every application. Nana-HR, our AI helper, checks it against the role&apos;s stated requirements; she never ranks or rejects anyone. Interviews are on NotesApp calls.</p></div>
+          <div><h3 className="font-display text-xl text-ink">How we hire</h3><p className="mt-2 text-sm text-slate">A person reads every application. Nana-HR, our AI helper, checks what you wrote against the role&apos;s stated requirements and may suggest who we look at first; she never ranks or rejects anyone, and you can choose to have people only read yours. Interviews are on NotesApp calls.</p></div>
           <div><h3 className="font-display text-xl text-ink">How we work</h3><p className="mt-2 text-sm text-slate">Remote across Nigeria, usually 20 hours a week, Monday to Friday. Hours are tracked in our team hub, with no screenshots and no keystroke logging.</p></div>
           <div><h3 className="font-display text-xl text-ink">You&apos;ll hear back</h3><p className="mt-2 text-sm text-slate">Every applicant hears from us, yes or no. Your application is deleted 6 months after the role closes, unless you ask us to keep it.</p></div>
         </section>

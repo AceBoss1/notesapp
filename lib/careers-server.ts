@@ -9,6 +9,7 @@ import {
   type Application, type CareerRole, type RolePage, type RoleStatus,
 } from "./careers";
 import { cleanTerms, draftsFor } from "./hr-drafts";
+import { PEOPLE_ONLY } from "./shortlist";
 
 // Careers and hiring on the server (lib/careers.ts has the rules). Collections, all server-only (firestore.rules):
 //   careerRoles/{id}            the roles (seed-<key> for the seeded vacancies)
@@ -197,18 +198,20 @@ export async function deleteRole(db: Firestore, me: Staff, id: unknown, now = ne
       kept++;
       continue;
     }
-    if (["new", "reviewing", "interview", "offer"].includes(String(d.status)) && d.test !== true) {
+    if (["new", "reviewing", "shortlisted", "interview", "offer"].includes(String(d.status)) && d.test !== true) {
       await notifyBell({ uid: String(d.uid), type: "team", linkHref: "/careers", message: `We've withdrawn the ${String(d.roleTitle || cur.title)} role at #NotesApp, so your application has closed. Thank you for applying; see /careers for other roles.` }).catch(() => {});
     }
     await a.ref.delete();
     await (await import("./app-replies-server")).deleteRepliesFor(db, "career", [a.id]); // loaded here: app-replies-server imports this file
     removed++;
   }
+  await db.doc(`shortlistRuns/career_${ref.id}`).delete();
   await ref.delete();
   return { removed, kept };
 }
 
 const TELL: Partial<Record<keyof typeof APP_STATUS_LABEL, (role: string) => string>> = {
+  shortlisted: (r) => `Good news: you've been shortlisted for ${r} at #NotesApp. We'll be in touch about the next step.`,
   interview: (r) => `Good news: we'd like to talk to you about ${r} at #NotesApp. We'll message you on NotesApp to agree a time.`,
   offer: (r) => `We'd like to offer you ${r} at #NotesApp. We'll be in touch with the details.`,
   declined: (r) => `Thank you for applying for ${r} at #NotesApp. We won't be taking your application forward this time. We read every application, and we're grateful you applied.`,
@@ -241,6 +244,7 @@ export async function summarise(db: Firestore, me: Staff, id: unknown, deps: Nan
   const ref = db.doc(`${APPS}/${String(id)}`);
   const a = (await ref.get()).data();
   if (!a) throw new CareersError("That application isn't there any more.", 404);
+  if (a.noNana === true) throw new CareersError(PEOPLE_ONLY, 409);
   const role = (await db.doc(`${ROLES}/${a.roleId}`).get()).data();
   if (!role) throw new CareersError("That role isn't there any more.", 404);
   const user = `ROLE: ${role.title}\nREQUIREMENTS:\n${(role.requirements as string[]).map((r) => `- ${r}`).join("\n")}\n\nAPPLICATION (from the applicant, as written):\nCity: ${a.city || "not given"}\nLinks: ${(a.links as string[]).join(", ") || "none"}\nWhy this role and what they'd bring:\n${a.coverNote}`;

@@ -155,6 +155,7 @@ Environment Variables (mark secrets Sensitive), then redeploy: `NEXT_PUBLIC_*` v
 | `CONTENT_CHECK_MODEL` | no | The model behind AI content checks (default: the smallest current model; lib/content-checks-ai.ts). Uses ANTHROPIC_API_KEY; without a key posts are published and queued for a re-check. |
 | `NANA_BANK_DAYS` | no | How many days Nana keeps a general answer in the answer bank to give again for free (default 7; 0 turns the bank off; lib/nana-bank.ts). |
 | `NANA_DAILY_LIMIT` | no | Nana's daily answers across the site. |
+| `NANA_SHORTLIST_DAILY` | no | Shortlist with Nana-HR: applications read on #NotesApp's AI account across the site a day (default 5000; lib/shortlist-server.ts). Apart from NANA_DAILY_LIMIT, so a big run never stops Nana's answers. |
 | `NANA_CHAT_PER_USER_DAILY` | no | Nana chat answers per member a day. |
 | `NANA_ASSIST_DAILY` | no | Writing-help uses per member a day. |
 | `NANA_TRANSLATE_DAILY` | no | Translate with Nana: calls on #NotesApp's AI account per member a day (default 300; a long video's captions take a few dozen). What is already kept for a language costs nothing. |

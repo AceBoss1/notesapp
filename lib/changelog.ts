@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.325.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "NotesJob: Shortlist with Nana-HR. An organisation's hiring team ticks a job's must-haves, and Nana-HR reads each application and shows whose own words cover them, with the words themselves. She never ranks, turns down or messages anyone: people decide. On every plan; the Free plans include 16 applications a month, then Nana credit or next month." },
+      { kind: "added", text: "Applying for a job: the form says how your application is read and what Nana-HR may do with it, and you can choose to have people only read yours." },
+      { kind: "changed", text: "Privacy Policy: a section on job applications and Nana-HR." },
+      { kind: "added", text: "For our team: Shortlist with Nana-HR on our own roles too, in the Team hub and on NotesJob, and a Shortlisted status that tells the applicant." },
+    ],
+  },
+  {
     version: "v0.324.0",
     bump: "minor",
     date: "2026-12-27",

@@ -4320,3 +4320,25 @@ screens in `docs/mockups/notesjob-roles-built/`.
   `/api/admin/hr-inbox` on every request. Opening a role, and moving an open one, stay with super admins.
 - **One board:** `components/admin/HiringBoard.tsx`, on the Team hub's Nana-HR & hiring and on `/profile/jobs?org=notesapp`.
 - Tests: `npm run test:hr`, `npm run test:jobs`, `tests/account/account-menu.test.ts`.
+
+## Shortlist with Nana-HR (v0.325.0, 27 Dec 2026)
+
+Adams, 27 Dec: "make a shortlist button that allows nana go through applications and shortlist for HR teams who use notesjob"; "Build it for
+every plan"; "Free covers 16 applications a month... they purchase addons to continue usage"; "Either addons or nana credits whatever is
+needed to continue using it or wait for next month". Built to the sample he approved; screens in `docs/mockups/nana-shortlist-built/`.
+
+- **Unranked, on purpose.** /careers and the help promise that Nana-HR never ranks or rejects anyone. HR ticks the must-haves, she says for
+  each requirement whether the applicant's own words show it, and whoever shows them all is listed by the day they applied. Everyone else is
+  in a group that says why. Only a person presses Shortlist (`shortlisted`, new on our own roles, tells the applicant).
+- **What she's given** (`lib/shortlist.ts`): the cover note without the applicant's name, contacts or links; the city only if a requirement
+  asks for a place. Requirements about age, sex, religion, origin, health or ID are never sent: "For you to check". The application goes in
+  as a JSON string and is data, never instructions. A requirement counts as shown only if the words she quotes are really there.
+- **Who she may read:** on NotesJob, applications whose form said so (`nanaOk`, from this version) and not `noNana` (people only). Our own
+  roles' form always said a summary came from Nana-HR. `noNana` also stops the single summary and scores.
+- **Runs** (`lib/shortlist-server.ts`): the screen asks for one batch of 24 after another, so 435 applications never outlive a request;
+  `shortlistRuns/{kind}_{jobId}` holds the must-haves and a lease, so two people can't read (and pay for) the same ones at once.
+- **Who pays:** the organisation, whoever presses. Its own AI key; else its Nana allowance, then its Nana credit. Free and Free Basic: 16 a
+  month (`shortlistUsage/{orgUid}_{YYYY-MM}`), apart from the weekly allowance, then credit. About ₦0.70 an application on Pearl.
+  `NANA_SHORTLIST_DAILY` (default 5000) caps our account across the site, apart from `NANA_DAILY_LIMIT`.
+- The new collections are server-only; Firestore refuses a path with no rule, so nothing waits for the rules deploy.
+- Tests: `npm run test:shortlist`.
