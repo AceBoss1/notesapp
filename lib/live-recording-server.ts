@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { linkedinRtmpTarget } from "./linkedin-live-server";
+import { streamTargetsFor } from "./stream-destinations-server";
 import { viewsByKind } from "./page-view-buckets";
 import { randomBytes } from "crypto";
 import { setting } from "@/lib/config";
@@ -215,13 +216,16 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
   };
   await recRef(db, st.rid).set(rec);
   const token = recorderToken(secret(), { rid: st.rid, roomId }, now.getTime(), hours * 3600 + 3600);
+  const li = room.profile?.linkedin ? linkedinRtmpTarget() : null;
+  const targets = [...(li ? [li] : []), ...(await streamTargetsFor(db, room.hostUid, room.profile?.streams).catch(() => [] as string[]))];
   try {
     await deps.recorder().start({
       rid: st.rid, roomId, maxSeconds: hours * 3600, chunkSeconds: 10,
       pageUrl: `${SITE_URL}/rooms/record/${encodeURIComponent(roomId)}?token=${encodeURIComponent(token)}`,
       uploadUrl: `${SITE_URL}/api/rooms/recorder`,
-      // LinkedIn Live (docs/CUBE_LIVE.md): the recorder also sends the room's picture to LinkedIn's stream address, while it records.
-      ...(room.profile?.linkedin ? (() => { const t = linkedinRtmpTarget(); return t ? { restream: t } : {}; })() : {}),
+      // LinkedIn Live (docs/CUBE_LIVE.md), and Facebook, YouTube or another stream address (docs/MEDIA_STUDIO_PRO.md): the recorder also
+      // sends the room's picture to each address, while it records. restream (the first) is kept for a recorder from before restreams.
+      ...(targets.length ? { restream: targets[0], restreams: targets } : {}),
       // NotesCube: an MP3 of the sound too, for a voice-only replay saved as NotesCube audio (it plays on older iPhones, WebM may not).
       ...(room.profile?.cube ? { mp3: true } : {}),
     });

@@ -2,6 +2,8 @@
 
 Owner, 3 Dec 2026: "build the Live features on that branch". A NotesCube live is a Notes Live room. There is no second live system.
 
+Going out to Facebook, YouTube or any stream address with the host's own key, and the Media Studio Pro plan: [MEDIA_STUDIO_PRO.md](MEDIA_STUDIO_PRO.md).
+
 ## Going live
 
 - **Go live** in NotesCube Studio (`components/cube/CubeGoLive.tsx`) opens Notes Live's setup on the main site (`/lives/start?to=cube`). NotesCube is already ticked.

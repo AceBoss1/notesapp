@@ -26,6 +26,7 @@
 
 import { hasConsented, type RoomRecordingState } from "./live-recording";
 import type { RoomLinkedIn } from "./live-destinations";
+import type { StreamKind } from "./stream-destinations";
 
 export const ROOM_SPEAKERS_MAX = 4; // on stage besides the host
 export const ROOM_LISTENERS_MAX_P2P = 20;
@@ -105,13 +106,14 @@ export type RoomDoc = {
   // guests: whether people without an account can watch (docs/GUEST_LIVES.md; only for an Everyone live; absent means yes).
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
   // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
-  // ClockIt-Na (missing counts as on).
+  // ClockIt-Na (missing counts as on). streams: Facebook, YouTube or another stream address the host chose (lib/stream-destinations.ts,
+  // docs/MEDIA_STUDIO_PRO.md): only the kinds, never the keys.
   // category, state: chosen by the host as they go live, for the popularity board (lib/live-popularity.ts); state only when they ask for it.
   valentine?: boolean; // entered in the Valentine creator challenge (lib/valentine-server.ts): who watched, liked and chatted is kept when it ends
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
   // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
   challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeByGift?: number; challengeFinal?: "due" | "done";
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn; category?: string; state?: string };
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn; streams?: StreamKind[]; category?: string; state?: string };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;

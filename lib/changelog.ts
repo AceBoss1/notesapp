@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.329.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Go live: send your live to Facebook, YouTube or any stream address at the same time as #NotesApp. Paste your own stream key once under Where it goes out; it's kept encrypted and only its last four characters are shown. A live sent out is recorded, because the recorder is what sends it." },
+      { kind: "added", text: "Lives on a phone: switch between the front and back camera while you're live. The back camera is no longer shown mirrored, and your choice is remembered." },
+      { kind: "added", text: "Help: Go live on Facebook or YouTube, with where to find each stream key." },
+    ],
+  },
+  {
     version: "v0.328.0",
     bump: "minor",
     date: "2026-12-27",
@@ -20,7 +30,6 @@ export const CHANGELOG: Release[] = [
       { kind: "fixed", text: "Small lives in the full-screen player: viewers now see the comments, which could stay hidden if the live opened before they had joined." },
       { kind: "changed", text: "Sharing a creator's ClockIt, NotesCube video, Media post or live now credits that creator: if someone joins #NotesApp from the link, it counts as the creator's invite, the same as their own link." },
       { kind: "changed", text: "Privacy Policy: what we keep when a creator challenge counts real people, and when it's deleted." },
-      { kind: "added", text: "For our team: Admin → Growth has a Valentine page for preparing and previewing a creator challenge. It's switched off, and nothing shows to members until we announce it." },
     ],
   },
   {

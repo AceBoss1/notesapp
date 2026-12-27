@@ -18,7 +18,7 @@ import {
   type ModLogEntry, type ModPerm, type RoomChat, type RoomDoc, type RoomFigures, type RoomLink, type RoomLinkKind, type RoomMode, type StageMode,
 } from "@/lib/rooms";
 import { ModSheet, ModeSwitch, Seat, StageModeChoice, type ModPick, type StaffRow } from "./StageControls";
-import { AUDIO_ONLY_KEY, CHALLENGE_POSTER, anyVideo, canVideo, chooseAudioOnly, minutesLeftText, videoConstraints, videoEncoding, videoPullsFor, type HostLive, type NetInfo, type PosterSource } from "@/lib/rooms-live";
+import { AUDIO_ONLY_KEY, CHALLENGE_POSTER, anyVideo, canVideo, chooseAudioOnly, minutesLeftText, videoConstraints, videoEncoding, FACING_KEY, mirrorSelf, otherFacing, storedFacing, type Facing, videoPullsFor, type HostLive, type NetInfo, type PosterSource } from "@/lib/rooms-live";
 import { uploadToR2 } from "@/lib/upload";
 import { ago, capi, field } from "./api";
 import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
@@ -144,12 +144,13 @@ type Conn = { pc: RTCPeerConnection; kind: RoomLinkKind; peerAt: string; stream:
 // (components/lives/LivePlayer.tsx); the host, speakers, moderators and anyone invited up get this room as it has always been.
 // preview: the live's card from the feed, shown while the room loads. onClose: the feed's ×. onDone gets why the room closed.
 export type FeedPreview = { hostName: string; hostUsername: string; hostAvatar: string; poster: string; watching: number };
-export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { id: string; me: string; title?: string; onDone: (message?: string) => void; skin?: "feed"; preview?: FeedPreview; onClose?: () => void }) {
+// startNote: something the server said as the live opened (it isn't recorded, so it isn't going out to a channel the host chose).
+export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, startNote }: { id: string; me: string; title?: string; onDone: (message?: string) => void; skin?: "feed"; preview?: FeedPreview; onClose?: () => void; startNote?: string }) {
   const [room, setRoom] = useState<RoomDoc | null>(null);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [levels, setLevels] = useState<Record<string, boolean>>({});
   const [muted, setMuted] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(startNote ?? "");
   const [secs, setSecs] = useState(0);
   const [busy, setBusy] = useState("");
   const leaveRef = useRef<(m?: string) => void>(() => {});
@@ -186,13 +187,18 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const [shellPref, setShellPref] = useState<boolean | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [myScreen, setMyScreen] = useState(false);
+  // Front or back camera (lib/rooms-live.ts Facing): the last choice on this device; Flip shows once the phone has more than one camera.
+  const [facing, setFacing] = useState<Facing>("user");
+  const facingRef = useRef<Facing>("user"); facingRef.current = facing;
+  const [canFlip, setCanFlip] = useState(false);
+  useEffect(() => { try { setFacing(storedFacing(localStorage.getItem(FACING_KEY))); } catch { /* private window */ } }, []);
   const [songOn, setSongOn] = useState("");
   const [songVol, setSongVol] = useState(0.5);
   const songVolRef = useRef(0.5); songVolRef.current = songVol;
   const songs = useSongs(); // house songs and approved artist songs
   const songsRef = useRef(songs); songsRef.current = songs;
   const songRef = useRef<{ play: (id: string) => boolean; stop: () => void; volume: (v: number) => void }>({ play: () => false, stop: () => {}, volume: () => {} });
-  const liveRef = useRef<{ startVideo: (screen?: boolean | MediaStream) => Promise<void>; stopVideo: (tell?: boolean) => Promise<void>; resync: () => void }>({ startVideo: async () => {}, stopVideo: async () => {}, resync: () => {} });
+  const liveRef = useRef<{ startVideo: (screen?: boolean | MediaStream) => Promise<void>; stopVideo: (tell?: boolean) => Promise<void>; flip: () => Promise<void>; resync: () => void }>({ startVideo: async () => {}, stopVideo: async () => {}, flip: async () => {}, resync: () => {} });
   const tookLive = useCallback((h: HostLive | undefined) => { if (!h) return; setHostLive(h); if (h.prompt) setPrompt(h.prompt); }, []);
   useEffect(() => { const a = readAudioOnly(); audioOnlyRef.current = a; setAudioOnly(a); }, []);
 
@@ -449,7 +455,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
       // game and the host's camera drawn together, since phones can't share their screen).
       const screen = src === true;
       const stream = typeof src === "object" ? src : screen ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: vcfg.fps || 15 }, audio: false })
-        : await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }) });
+        : await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }, facingRef.current) });
       const pc = relayPc();
       const tx = pc.addTransceiver(stream.getVideoTracks()[0], { direction: "sendonly", streams: [stream], sendEncodings: [videoEncoding({ videoKbps: vcfg.kbps, videoFps: vcfg.fps })] });
       try {
@@ -458,6 +464,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
         const r = await relay({ op: "video", offer: { type: offer.type, sdp: offer.sdp ?? "" }, mid: tx.mid });
         if (r.answer) await pc.setRemoteDescription(r.answer);
         cam = stream; camTx = tx; camAt = Date.now(); setMyCam(stream); tookLive(r.host);
+        // A second camera on this device: offer Flip (the labels only fill in once the camera is allowed, as it now is).
+        if (!screen && typeof src !== "object") void navigator.mediaDevices.enumerateDevices().then((d) => setCanFlip(d.filter((x) => x.kind === "videoinput").length > 1)).catch(() => {});
         camScreen = screen; setMyScreen(screen);
         if (screen) {
           stream.getVideoTracks()[0].addEventListener("ended", () => { void stopVideo(); }); // "Stop sharing" in the browser's own bar
@@ -477,7 +485,19 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
       if (camScreen) { camScreen = false; setMyScreen(false); if (!over) void capi("/api/community/rooms", { action: "studio", id, op: "screen", on: false }).catch(() => {}); }
       if (tell && !over) tookLive((await relay({ op: "unvideo" }).catch(() => null as RelayRes | null))?.host);
     });
-    liveRef.current = { startVideo, stopVideo, resync: () => { if (latest && relayMode) void videoSync(latest); } };
+    // Front ↔ back: the new camera's track takes the old one's place on the same sender, so nobody reconnects and the live doesn't blink off.
+    const flip = () => serial(async () => {
+      if (!camTx || !cam || camScreen || over) return;
+      const next = otherFacing(facingRef.current);
+      const fresh = await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }, next) });
+      try { await camTx.sender.replaceTrack(fresh.getVideoTracks()[0]); }
+      catch (e) { fresh.getTracks().forEach((t) => t.stop()); throw e; }
+      cam.getTracks().forEach((t) => t.stop());
+      cam = fresh; setMyCam(fresh);
+      facingRef.current = next; setFacing(next);
+      try { localStorage.setItem(FACING_KEY, next); } catch { /* private window */ }
+    });
+    liveRef.current = { startVideo, stopVideo, flip, resync: () => { if (latest && relayMode) void videoSync(latest); } };
     const relayReconcile = async (r: RoomDoc) => {
       // A recorded room: a speaker's microphone waits for their one-tap agreement (the server refuses it until then too).
       // A speaker whose microphone the host or a moderator turned off doesn't send it (the server refuses it and unpublishes it too).
@@ -663,6 +683,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
     catch (e) { flash(e instanceof Error && /Permission|NotAllowed/i.test(e.name + e.message) ? "Allow the camera to turn video on." : e instanceof Error ? e.message : "Couldn't turn video on."); }
     finally { setCamBusy(false); }
   };
+  const flipCamera = async () => {
+    setCamBusy(true);
+    try { await liveRef.current.flip(); }
+    catch (e) { flash(e instanceof Error && /Permission|NotAllowed/i.test(e.name + e.message) ? "Allow the camera to switch it." : "Couldn't switch the camera."); }
+    finally { setCamBusy(false); }
+  };
   // Notes Live Studio: my screen in place of my camera, on the same video track (one or the other at a time).
   const toggleScreen = async () => {
     setCamBusy(true);
@@ -781,7 +807,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           : removeAction ? { label: "Remove from stage", run: () => void act({ action: "speaker", uid: u, on: false }, u) } : undefined;
         return {
           uid: u, name: u === me ? `${nameOf(u)} (you)` : nameOf(u), avatar: room.joined[u]?.avatar ?? "",
-          stream: u === me ? myCam : audioOnly ? null : videos[u] ?? null, mirror: u === me && !myScreen,
+          stream: u === me ? myCam : audioOnly ? null : videos[u] ?? null, mirror: u === me && mirrorSelf(facing, myScreen),
           onStage: true, badge: u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "Speaker", micOff: isMicMuted(room, u),
           talking: !!levels[u] && !isMicMuted(room, u), focus: focusing && focusUid === u, busy: busy === u, primary,
           actions: [
@@ -812,6 +838,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
         : seat !== "none" ? [{ id: "seat", label: seat === "take" ? "Take seat" : "Ask seat", icon: "plus", tip: seat === "take" ? "Take a seat on stage" : "Ask for a seat on stage", disabled: busy === "seat", onClick: () => void askSeat() }]
         : []),
       ...(mayVideo ? [{ id: "cam", label: camOn ? "Cam" : "Cam off", icon: camOn ? "cam" : "camOff", off: !camOn, pressed: camOn, disabled: camBusy, tip: camOn ? "Turn your camera off" : "Turn your camera on", onClick: () => void camClick() }] : []),
+      ...(camOn && canFlip ? [{ id: "flip", label: facing === "user" ? "Back cam" : "Front cam", icon: "flip", disabled: camBusy, tip: facing === "user" ? "Switch to the back camera" : "Switch to the front camera", onClick: () => void flipCamera() }] : []),
       ...(mayVideo && deskOn && typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia
         ? [{ id: "screen", label: myScreen ? "Stop share" : "Share", icon: "screen", active: myScreen, pressed: myScreen, disabled: camBusy, tip: myScreen ? "Stop sharing your screen" : "Share your screen", onClick: () => void toggleScreen() }] : []),
       { id: "invite", label: "Invite", icon: "invite", tip: "Copy the guest link", onClick: () => void invite() },
@@ -1062,7 +1089,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           </div>
         )}
         {room && !studioOn(room) && !showsBattleStage(room) && !showsGameStage(room) && (relayRoom || room.poster) && (
-          <LiveScreen videos={videos} myCam={myCam} poster={room.poster ?? ""} audioOnly={audioOnly} videoUp={videoUp} nameOf={(u) => (u === me ? "You" : room.joined[u]?.name ?? "")} />
+          <LiveScreen mirrorMe={mirrorSelf(facing, myScreen)} videos={videos} myCam={myCam} poster={room.poster ?? ""} audioOnly={audioOnly} videoUp={videoUp} nameOf={(u) => (u === me ? "You" : room.joined[u]?.name ?? "")} />
         )}
         {room && (role === "host" || may("poster") || may("video") || may("studio") || may("onair")) && (
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
@@ -1168,6 +1195,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           <>
             <MuteButton muted={muted || silenced} locked={silenced} onToggle={toggleMute} />
             {mayVideo && <button type="button" disabled={camBusy} onClick={() => void toggleVideo()} aria-pressed={!!myCam} className={`rounded-full px-4 py-3 font-ui text-sm font-semibold ${myCam ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"} disabled:opacity-40`}>{myCam && !myScreen ? "🎥 Video off" : "🎥 Video"}</button>}
+            {myCam && !myScreen && canFlip && <button type="button" disabled={camBusy} onClick={() => void flipCamera()} aria-label={facing === "user" ? "Switch to the back camera" : "Switch to the front camera"} className="rounded-full bg-white/10 px-4 py-3 font-ui text-sm font-semibold hover:bg-white/20 disabled:opacity-40">🔄 {facing === "user" ? "Back" : "Front"}</button>}
             {mayVideo && room && studioOn(room) && typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && <button type="button" disabled={camBusy} onClick={() => void toggleScreen()} aria-pressed={myScreen} className={`rounded-full px-4 py-3 font-ui text-sm font-semibold ${myScreen ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"} disabled:opacity-40`}>{myScreen ? "🖥 Stop sharing" : "🖥 Share screen"}</button>}
             {role === "speaker" && <button type="button" onClick={() => act({ action: "speaker", uid: me, on: false })} className="rounded-full bg-white/10 px-4 py-3 font-ui text-sm hover:bg-white/20">Back to listening</button>}
           </>
@@ -1491,12 +1519,12 @@ export function Person({ name, avatar, big, talking, badge, hand, micOff, action
 }
 
 // Live mode: the cameras up on stage, or the poster while none is (or on Audio only). A poster is only a picture.
-function LiveScreen({ videos, myCam, poster, audioOnly, videoUp, nameOf }: { videos: Record<string, MediaStream>; myCam: MediaStream | null; poster: string; audioOnly: boolean; videoUp: boolean; nameOf: (uid: string) => string }) {
+function LiveScreen({ mirrorMe, videos, myCam, poster, audioOnly, videoUp, nameOf }: { mirrorMe: boolean; videos: Record<string, MediaStream>; myCam: MediaStream | null; poster: string; audioOnly: boolean; videoUp: boolean; nameOf: (uid: string) => string }) {
   const tiles = [...Object.entries(videos), ...(myCam ? [["me", myCam] as [string, MediaStream]] : [])];
   if (tiles.length && !(audioOnly && !myCam)) {
     return (
       <div className={`mb-6 grid gap-2 ${tiles.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {tiles.map(([u, st]) => <VideoTile key={u} stream={st} mine={u === "me"} label={u === "me" ? "You" : nameOf(u)} />)}
+        {tiles.map(([u, st]) => <VideoTile key={u} stream={st} mine={u === "me" && mirrorMe} label={u === "me" ? "You" : nameOf(u)} />)}
       </div>
     );
   }

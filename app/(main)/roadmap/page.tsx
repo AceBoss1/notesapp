@@ -148,8 +148,8 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
   {
     title: "Media Live Studio PRO: a broadcast studio for your live",
     tag: "Social",
-    body: "Open to every host: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture. Get every graphic ready before you go on air (only you and your editors see it), then put it on air in one tap.",
-    detail: "Automatic subtitles from what each speaker says are already in the studio. Next: sending the same programme to LinkedIn Live at the same time, the studio's graphics in replays, and background blur.",
+    body: "Live now: send your live to Facebook, YouTube or any stream address at the same time, with your own stream key (kept encrypted), and switch between the front and back camera on a phone. Open to every host: your logo, a lower third with the headline and the speaker's name, a scrolling ticker, subtitles, viewers' comments on air, intro and outro clips, a sponsor spot and screen sharing, with roles for an editor and moderators. Everyone watching sees the same picture. Get every graphic ready before you go on air (only you and your editors see it), then put it on air in one tap.",
+    detail: "Automatic subtitles from what each speaker says are already in the studio, and LinkedIn Live too. Next, Media Studio Pro becomes its own product, for anyone to subscribe to with their #NotesApp account: any phone as a camera by QR code or a guest seat for one camera, up to 9 cameras on stage and 12 waiting backstage, producing and editing from a phone, sound for cameras in the same hall with automatic sync, and suites for events and weddings, football, boxing, basketball, wrestling, news and podcasts.",
     link: { href: "/studio", label: "Try the studio →" },
   },
   {

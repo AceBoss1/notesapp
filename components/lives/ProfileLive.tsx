@@ -18,6 +18,8 @@ import type { LiveFormat } from "@/lib/live-wars";
 import { DEFAULT_GAME, GameSetupFields } from "./LiveGames";
 import type { GameSetup } from "@/lib/live-games";
 import { LIVE_CATEGORIES, LIVE_STATES } from "@/lib/live-popularity";
+import StreamChannels from "./StreamChannels";
+import type { StreamKind } from "@/lib/stream-destinations";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md; the approved mockups are docs/mockups/go-live/1–6). Starting is open to every member
 // since v0.255.0 (the server checks: lib/profile-lives-server.ts goLiveCheck); joining follows the host's choice of who can watch.
@@ -55,6 +57,8 @@ export function GoLiveNow() {
   const [toLinkedIn, setToLinkedIn] = useState(false);
   const [linkedinPost, setLinkedinPost] = useState("");
   const [li, setLi] = useState<{ stream: boolean; comments: boolean } | null>(null);
+  // Facebook, YouTube or another stream address (Media Studio Pro, docs/MEDIA_STUDIO_PRO.md): the host's own saved stream keys.
+  const [streams, setStreams] = useState<StreamKind[]>([]);
   // Going live from ClockIt-Na (?from=clockit): the kind of live first (lib/live-wars.ts): Just me, Fan wars, Tap wars, a Gifting
   // challenge or Stream a game. Fan wars and a challenge are paid in gifts, so gifts stay on for them. Stream a game asks which game, who
   // you play and what sits in the corner (lib/live-games.ts; screen 3 of the ClockIt-Na live mockups).
@@ -91,21 +95,22 @@ export function GoLiveNow() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [room, setRoom] = useState<string | null>(null);
+  const [startNote, setStartNote] = useState("");
   const [ended, setEnded] = useState<string | null>(null);
   const start = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await capi<{ id: string }>("/api/lives", {
-        action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn, guests, poster: { source: poster.source, url: poster.url },
-        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(fromClockit && format === "game" ? { game } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
+      const r = await capi<{ id: string; note?: string }>("/api/lives", {
+        action: "go_live", title, audience, stageMode, notify, gifts, record: record || toLinkedIn || streams.length > 0, guests, poster: { source: poster.source, url: poster.url },
+        destinations: { cube: toCube, clockit: toClockit, linkedin: toLinkedIn }, ...(toLinkedIn ? { linkedinPost } : {}), ...(streams.length ? { streams } : {}), ...(fromClockit && format !== "solo" ? { format } : {}), ...(fromClockit && format === "game" ? { game } : {}), ...(scheduled ? { scheduled: scheduled.id } : {}),
         ...(category ? { category } : {}), ...(audience === "everyone" && byState && state ? { state } : {}),
       });
       try { if (category) localStorage.setItem("na-live-category", category); } catch { /* private window */ }
-      setRoom(r.id);
+      setStartNote(r.note ?? ""); setRoom(r.id);
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't go live."); }
     finally { setBusy(false); }
   };
-  if (room && user) return <RoomScreen id={room} me={user.uid} title={title} onDone={() => { setEnded(room); setRoom(null); }} />;
+  if (room && user) return <RoomScreen id={room} me={user.uid} title={title} startNote={startNote || undefined} onDone={() => { setEnded(room); setRoom(null); }} />;
   if (ended) return <Summary id={ended} />;
   return (
     <section className="card mt-6 border-crimson p-5" aria-labelledby="golive-now">
@@ -172,12 +177,13 @@ export function GoLiveNow() {
           </span>
         </label>
         {toLinkedIn && li?.comments && <input value={linkedinPost} onChange={(e) => setLinkedinPost(e.target.value)} placeholder="LinkedIn live post link (linkedin.com/feed/update/urn:li:…)" aria-label="LinkedIn live post link" className="mt-2 w-full rounded-xl border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson" />}
+        <StreamChannels value={streams} onChange={setStreams} />
       </div>
       <div className="mt-3">
         <Toggle label="🔔 Tell my followers" on={notify} set={setNotify} />
         <Toggle label="🎁 Gifts" on={gifts} set={(v) => setGifts(v || format === "fans" || format === "goal")} />
         {audience === "everyone" && <Toggle label="👀 People without an account can watch (they can't chat, gift or come on stage)" on={guests} set={setGuests} />}
-        <Toggle label="⏺ Record for a replay (everyone in the live is told)" on={record} set={setRecord} />
+        <Toggle label={streams.length ? "⏺ Recorded: the recorder sends your live to the channels you chose (everyone in the live is told)" : "⏺ Record for a replay (everyone in the live is told)"} on={record || streams.length > 0} set={(v) => setRecord(v || streams.length > 0)} />
       </div>
       {err && <p className="mt-2 text-sm text-crimson" role="alert">{err}</p>}
       <button type="button" disabled={busy || title.trim().length < 3} onClick={start} className="btn-primary mt-3 w-full disabled:opacity-50">{busy ? "Going live…" : "🔴 Go live"}</button>

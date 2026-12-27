@@ -7,6 +7,9 @@
 //   POST /start  { rid, roomId, pageUrl, uploadUrl, maxSeconds, chunkSeconds, restream? }   (signed)  → 202
 //   restream (LinkedIn Live, docs/CUBE_LIVE.md): an rtmp(s):// address with its key. The picture-and-sound file ("stage") is also piped,
 //   as it is made, into ffmpeg, which sends it there. Never logged.
+//   restreams (Media Studio Pro, docs/MEDIA_STUDIO_PRO.md): up to 4 such addresses (LinkedIn, Facebook, YouTube, another stream address).
+//   ffmpeg encodes once and sends the same picture to every one (its tee output); one that fails doesn't stop the others. When given,
+//   restreams wins over restream (the app still sends restream too, for a recorder from before this).
 //   mp3 (a live sent to NotesCube): the sound-only file ("audio", WebM/Opus) is also piped into a second ffmpeg that makes an MP3 as
 //   it records; the MP3 is uploaded as its own file ("mp3", ~1 MB chunks) and its last chunk goes up before the recording is finalized.
 //   A voice-only NotesCube replay is saved from it, so it plays on older iPhones too (docs/CUBE_LIVE.md).
@@ -53,21 +56,32 @@ async function toApp(url, body, contentType) {
 }
 const appJson = (rec, obj) => toApp(rec.uploadUrl, JSON.stringify(obj), "application/json");
 
+// The addresses to send the live to: restreams (up to 4), else restream. Only rtmp(s):// addresses without | [ ] \ or spaces (they would
+// break ffmpeg's list), each once.
+const RTMP_RE = /^rtmps?:\/\/[^\s|[\]\\]+$/i;
+function restreamTargets(job) {
+  const list = Array.isArray(job.restreams) && job.restreams.length ? job.restreams : typeof job.restream === "string" ? [job.restream] : [];
+  return [...new Set(list.filter((t) => typeof t === "string" && RTMP_RE.test(t)))].slice(0, 4);
+}
+
 async function startRecording(job) {
   const ctx = await (await getBrowser()).newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   const rec = { page, context: ctx, uploadUrl: job.uploadUrl, finished: false, ff: null };
   // LinkedIn Live: ffmpeg reads the stage file (WebM, as MediaRecorder makes it) and sends H.264/AAC over RTMP. If it stops, the
   // recording carries on.
-  if (typeof job.restream === "string" && /^rtmps?:\/\/[^\s]+$/i.test(job.restream)) {
+  const targets = restreamTargets(job);
+  if (targets.length) {
+    // One address: plain FLV. Several: the tee output, each marked to carry on if another fails.
+    const out = targets.length === 1 ? ["-f", "flv", targets[0]] : ["-map", "0:v?", "-map", "0:a?", "-f", "tee", targets.map((t) => `[f=flv:onfail=ignore]${t}`).join("|")];
     const ff = spawn("ffmpeg", ["-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-b:v", "2500k", "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-f", "flv", job.restream],
+      "-b:v", "2500k", "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", ...out],
       { stdio: ["pipe", "ignore", "pipe"] });
     ff.stderr.on("data", (d) => log("restream", job.rid, String(d).replace(/rtmps?:\/\/\S+/g, "[address]").slice(0, 300)));
     ff.on("exit", (code) => { log("restream ended", job.rid, code); rec.ff = null; });
     ff.stdin.on("error", () => { rec.ff = null; });
     rec.ff = ff;
-    log("restreaming", job.rid);
+    log("restreaming", job.rid, targets.length);
   }
   if (job.mp3 === true) rec.mp3 = startMp3(job);
   running.set(job.rid, rec);

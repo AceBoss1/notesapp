@@ -5,6 +5,7 @@ import { goLiveCheck, liveNow, profileLiveLobby, profileLiveOf, profileLiveSumma
 import { rateLimit } from "@/lib/rate-limit";
 import { blockedWith } from "@/lib/live-popularity-server";
 import { linkedinLiveStatus, syncLinkedInComments } from "@/lib/linkedin-live-server";
+import { removeStreamKey, saveStreamKey, streamsView } from "@/lib/stream-destinations-server";
 import { CommunityError } from "@/lib/community-server";
 import { iceServers } from "@/lib/calls-server";
 import { liveVideoConfig } from "@/lib/rooms-server";
@@ -37,6 +38,12 @@ export async function GET(req: NextRequest) {
     // 7 Nov 2026: "only for the team after I turn it on in admin"). Everyone else doesn't see it yet.
     // ?destinations=1 → where a live can go out (docs/CUBE_LIVE.md): NotesCube always; LinkedIn only once it's connected.
     if (q.get("destinations")) return NextResponse.json({ cube: true, linkedin: linkedinLiveStatus() }, { headers: { "Cache-Control": "no-store" } });
+    // ?streams=1 → the host's own Facebook, YouTube and other stream channels (docs/MEDIA_STUDIO_PRO.md): which have a saved key (shown as
+    // its last four only), and whether they can be used yet.
+    if (q.get("streams")) {
+      if (!uid) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+      return NextResponse.json(await streamsView(db, uid), { headers: { "Cache-Control": "no-store" } });
+    }
     if (q.get("golive")) {
       const gate = uid ? await goLiveCheck(db, uid).catch(() => ({ ok: false as const, why: "" })) : { ok: false as const, why: "" };
       return NextResponse.json(gate.ok ? { show: true } : { show: false, ...(gate.why ? { why: gate.why } : {}) }, { headers: { "Cache-Control": "no-store" } });
@@ -80,6 +87,9 @@ export async function POST(req: NextRequest) {
       case "go_live": return NextResponse.json({ ...(await startProfileLive(db, uid, b)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "start": return NextResponse.json({ ...(await startPaidLive(db, uid, b.id, undefined, undefined, { stageMode: b.stageMode, mods: b.mods })), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       // The host's room, every few seconds while a LinkedIn live is on: new LinkedIn comments into the chat (lib/linkedin-live-server.ts).
+      // The host's stream keys (lib/stream-destinations-server.ts): save one (kind, key, url for another stream address) or remove it.
+      case "stream_key_save": return NextResponse.json(await saveStreamKey(db, uid, b));
+      case "stream_key_remove": return NextResponse.json(await removeStreamKey(db, uid, b.kind));
       case "linkedin_sync": return NextResponse.json(await syncLinkedInComments(db, uid, b.id));
       case "enter": return NextResponse.json(await enterPaidLive(db, uid, b.id));
       case "cancel": return NextResponse.json(await cancelLiveEvent(db, uid, b.id));

@@ -5,6 +5,12 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "live-facebook-youtube": [
+    { src: "/help/screenshots/live-facebook-youtube/where.webp", caption: "Go live → Where it goes out: Facebook, YouTube and Another stream address sit under #NotesApp, ClockIt-Na, NotesCube and LinkedIn.", width: 540, height: 919 },
+    { src: "/help/screenshots/live-facebook-youtube/form.webp", caption: "Tap Add key: where to find the key on that platform, and a box to paste it. It's kept encrypted.", width: 540, height: 919 },
+    { src: "/help/screenshots/live-facebook-youtube/chosen.webp", caption: "Once saved, only the last four characters show. Tick it to send this live there too.", width: 540, height: 919 },
+    { src: "/help/screenshots/live-facebook-youtube/computer.webp", caption: "The same on a computer.", width: 1280, height: 847 },
+  ],
   "live-popularity": [
     { src: "/help/screenshots/live-popularity/corners.webp", caption: "A live on ClockIt-Na: its points and place at the top left, and the creator's top fans at the top right.", width: 540, height: 1099 },
     { src: "/help/screenshots/live-popularity/popular-lives.webp", caption: "Tap the points: Popular lives opens over the live, which keeps playing. The live you're in is marked, and a small, very active one shows as Rising.", width: 540, height: 1099 },
