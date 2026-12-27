@@ -106,7 +106,7 @@ export default function LivePlayer({
   status?: string;
   idle?: boolean; // a live scrolled past or not yet in view: the picture and the names, nothing that acts
   corners?: PopCorners | null; // a ClockIt-Na live: its popularity (top left) and the creator's fans (top right), and the board they open
-  battle?: boolean; // a live war is on: the action column leaves out Go live and Gift (the bar has a gift for each side), clear of the bar and the names
+  battle?: boolean; // a live war is on: the action column leaves out Go live and Gift (the bar has a gift for each side), and sits closer (a short phone also leaves out Mini), clear of the bar
   notice?: ReactNode; // a line under the header (guests: "watching as a guest")
   children?: ReactNode;
 }) {
@@ -312,7 +312,7 @@ export default function LivePlayer({
 
       {/* Right: the action column (outside the video on a computer). */}
       {!idle && (
-        <div className="lp-rail absolute bottom-[calc(env(safe-area-inset-bottom)_+_4.5rem)] right-2 flex flex-col items-center gap-3 lg:-right-[4.75rem] lg:bottom-2">
+        <div className="lp-rail absolute bottom-[calc(env(safe-area-inset-bottom)_+_4.5rem)] right-2 flex flex-col items-center lg:-right-[4.75rem] lg:bottom-2" style={{ gap: battle ? 4 : 12 }}>
           {goLive && !battle && (
             <span className="flex flex-col items-center lg:hidden">
               <Link href="/lives/start" aria-label="Go live" className="flex h-11 w-11 items-center justify-center rounded-full text-lg text-white shadow-md" style={{ background: LIVE_RED }}>🔴</Link>
@@ -337,7 +337,7 @@ export default function LivePlayer({
           )}
           {/* On phones, picture-in-picture and full screen sit in the column (the header has no room); on a computer, in the header. */}
           {pip.supported && (
-            <span className="flex flex-col items-center lg:hidden">
+            <span className={`flex flex-col items-center lg:hidden ${battle ? "[@media(max-height:700px)]:hidden" : ""}`}>
               <button type="button" onClick={pip.toggle} aria-pressed={pip.on} aria-label={pip.on ? "Leave picture-in-picture" : "Picture-in-picture"} className={icon} data-pip-button><PipIcon on={pip.on} className="h-[22px] w-[22px]" /></button>
               <span className={label}>{pip.on ? "Back" : "Mini"}</span>
             </span>
