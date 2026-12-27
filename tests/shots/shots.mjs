@@ -48,7 +48,8 @@ await step("07-battle-fan", k, async () => {
   await go(k, `/live/${room}?via=clockit`); await k.locator("[data-battle]").first().waitFor({ timeout: 120_000 }); await k.waitForTimeout(4000);
   await tap(0, 12); await tap(1, 5);
   for (const t of ["Bisi all the way!", "Tap, tap, tap"]) { await k.getByLabel("Add a comment").fill(t); await k.keyboard.press("Enter"); await k.waitForTimeout(1500); }
-  await k.waitForTimeout(2500); await look(k, "pixel");
+  await tap(0, 2); await k.waitForTimeout(3500); await look(k, "pixel");
 });
+await step("07-comments", k, async () => { await k.locator(".lp-line", { hasText: "Bisi all the way!" }).first().waitFor({ timeout: 15_000 }); });
 for (const [n, w, hh] of [["small", 360, 640], ["se", 375, 667], ["iphone", 390, 844], ["computer", 1366, 860]]) await step(`07-battle-fan-${n}`, k, async () => { await k.setViewportSize({ width: w, height: hh }); await k.waitForTimeout(1500); await look(k, n); });
 await browser.close();
