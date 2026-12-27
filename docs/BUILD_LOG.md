@@ -4351,10 +4351,7 @@ tapped. Built from the approved sample; `docs/LIVE_POPULARITY.md` has the points
 and brings in real members, with good and bad love stories, three tags, and a closing show where the leaders' fans battle. Built from the
 approved samples and left switched off: `docs/VALENTINE.md` has how it works and what has to happen before the switch. Two parts are on for
 everyone: share links on videos and lives credit the creator (`creatorLink`), and a host can present a battle (`pickSides`).
-<<<<<<< HEAD
-=======
 
 **The Valentine page says what's coming (27 Dec 2026)**: Adams asked for the page to be visible with nobody able to start. /valentine shows the
 idea and the three tags, and a button that does nothing; the server refuses entries. The prizes, dates, points and rules wait behind a third
 switch (`details`), because showing them announces the promotion before the lawyer and the regulator have seen it.
->>>>>>> push/valentine-visible

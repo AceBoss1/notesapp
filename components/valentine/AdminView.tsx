@@ -4,11 +4,7 @@ import type { ReactNode } from "react";
 import Link from "@/components/IntentLink";
 import EnterForm from "@/components/valentine/EnterForm";
 import RulesView from "@/components/valentine/RulesView";
-<<<<<<< HEAD
-import { ChallengeView, PointsView, ShowView } from "@/components/valentine/Views";
-=======
 import { ChallengeView, PointsView, ShowView, TeaserView } from "@/components/valentine/Views";
->>>>>>> push/valentine-visible
 import { MISSING_TEXT, PRIZES, REQUEST_TEXT, naira, type PrizeId, type ValentineSettings } from "@/lib/valentine";
 import type { AdminValentine, MemberRow, PrizeDoc } from "@/lib/valentine-server";
 import { SAMPLE_MINE, samplePublic } from "@/lib/valentine-sample";
@@ -34,11 +30,7 @@ const main = "rounded-full bg-crimson px-4 py-2 font-ui text-sm font-bold text-w
 const box = "mt-1 w-full rounded-lg border border-rule bg-card px-2.5 py-1.5 text-sm text-ink";
 const Block = ({ id, title, sub, children }: { id: string; title: string; sub?: ReactNode; children: ReactNode }) => <section className="mt-9" aria-labelledby={id}><h2 id={id} className="font-display text-2xl text-ink">{title}</h2>{sub && <p className="mt-1 max-w-3xl text-sm text-slate">{sub}</p>}<div className="mt-3">{children}</div></section>;
 
-<<<<<<< HEAD
-export type Preview = "" | "page" | "enter" | "points" | "show" | "rules";
-=======
 export type Preview = "" | "teaser" | "page" | "enter" | "points" | "show" | "rules";
->>>>>>> push/valentine-visible
 export type Props = {
   v: View; msg: string; busy: boolean; edit: Record<string, string>; setEdit: (f: (x: Record<string, string>) => Record<string, string>) => void; act: (body: Record<string, unknown>, done: string) => Promise<boolean>;
   members: Record<string, MemberRow[]>; openMembers: (uid: string) => void; preview: Preview; setPreview: (p: Preview) => void;
@@ -46,11 +38,7 @@ export type Props = {
 export default function AdminView({ v, msg, busy, edit, setEdit, act, members, openMembers, preview, setPreview }: Props) {
   const s = v.settings, can = v.can;
   const name = (uid: string) => { const e = v.entrants.find((x) => x.uid === uid); return e ? `@${e.username}` : uid; };
-<<<<<<< HEAD
-  const flip = (key: "shown" | "open" | "million", on: string, off: string, warnOn: string) => (
-=======
   const flip = (key: "shown" | "details" | "open" | "million", on: string, off: string, warnOn: string) => (
->>>>>>> push/valentine-visible
     <button disabled={busy || !can.settings} className={s[key] ? btn : main} onClick={() => { if (window.confirm(s[key] ? `${off}?` : warnOn)) void act({ action: "settings", settings: { [key]: !s[key] } }, s[key] ? "Switched off." : "Switched on."); }}>{s[key] ? off : on}</button>
   );
   const save = () => {
@@ -68,14 +56,6 @@ export default function AdminView({ v, msg, busy, edit, setEdit, act, members, o
     <section className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6">
       <p className="font-mono text-[11px] uppercase tracking-eyebrow text-crimson-bright">Growth</p>
       <h1 className="font-display text-3xl text-ink">Valentine challenge</h1>
-<<<<<<< HEAD
-      <p className="mt-1 text-sm text-slate">Pages: <strong className="text-ink">{s.shown ? "shown" : "hidden from everyone"}</strong> · Entries: <strong className="text-ink">{v.phase === "open" ? "open" : "not open"}</strong> · {v.entrants.length} creators · {v.entries.filter((e) => e.status === "in").length} stories{s.shown && <> · <Link href="/valentine" className="text-crimson underline">See the page</Link></>}</p>
-      {msg && <p className="mt-3 text-sm text-crimson" role="status">{msg}</p>}
-
-      <Block id="switches" title="The switches" sub="Keep the pages hidden until the lawyer has checked the rules and the consumer regulator has registered the promotion: showing them announces the prizes. Entries open only between the dates below.">
-        <div className="card flex flex-wrap gap-3 p-5">
-          {flip("shown", "Show the pages", "Hide the pages", "Show the pages to everyone? This announces the challenge and its prizes. Has the lawyer checked the rules, and is the promotion registered?")}
-=======
       <p className="mt-1 text-sm text-slate">Pages: <strong className="text-ink">{!s.shown ? "hidden from everyone" : s.details ? "shown, with the prizes, dates and rules" : "only says what's coming"}</strong> · Entries: <strong className="text-ink">{v.phase === "open" ? "open" : "not open"}</strong> · {v.entrants.length} creators · {v.entries.filter((e) => e.status === "in").length} stories{s.shown && <> · <Link href="/valentine" className="text-crimson underline">See the page</Link></>}</p>
       {msg && <p className="mt-3 text-sm text-crimson" role="status">{msg}</p>}
 
@@ -83,7 +63,6 @@ export default function AdminView({ v, msg, busy, edit, setEdit, act, members, o
         <div className="card flex flex-wrap gap-3 p-5">
           {flip("shown", "Show the page", "Hide the page", "Show everyone that the challenge is coming? No prizes, dates or rules, and nobody can enter.")}
           {flip("details", "Show the prizes, dates and rules", "Hide the prizes, dates and rules", "Show the prizes, dates and rules to everyone? This announces the promotion. Has the lawyer checked the rules, and is the promotion registered?")}
->>>>>>> push/valentine-visible
           {flip("open", "Open entries", "Close entries", "Open entries? Creators can enter between the dates below.")}
           {flip("million", "Mention the ₦1m challenge", "Stop mentioning the ₦1m challenge", "Mention the ₦1m challenge on these pages?")}
         </div>
@@ -100,18 +79,11 @@ export default function AdminView({ v, msg, busy, edit, setEdit, act, members, o
 
       <Block id="previews" title="See the pages first" sub="The real screens, with made-up names and numbers. Only the team sees them here.">
         <div className="flex flex-wrap gap-2">
-<<<<<<< HEAD
-          {(["page", "enter", "points", "show", "rules"] as const).map((k) => <button key={k} className={preview === k ? main : btn} aria-pressed={preview === k} onClick={() => setPreview(preview === k ? "" : k)}>{{ page: "Challenge page", enter: "Entering a story", points: "Points", show: "Closing show", rules: "Rules" }[k]}</button>)}
-        </div>
-        {preview && (
-          <div className="mt-4 overflow-hidden rounded-xl2 border border-rule bg-paper" data-preview={preview}>
-=======
           {(["teaser", "page", "enter", "points", "show", "rules"] as const).map((k) => <button key={k} className={preview === k ? main : btn} aria-pressed={preview === k} onClick={() => setPreview(preview === k ? "" : k)}>{{ teaser: "Coming soon", page: "Challenge page", enter: "Entering a story", points: "Points", show: "Closing show", rules: "Rules" }[k]}</button>)}
         </div>
         {preview && (
           <div className="mt-4 overflow-hidden rounded-xl2 border border-rule bg-paper" data-preview={preview}>
             {preview === "teaser" && <TeaserView />}
->>>>>>> push/valentine-visible
             {preview === "page" && <ChallengeView p={samplePublic(s)} now={new Date(Date.parse(s.opensAt) + 7 * 86_400_000)} />}
             {preview === "show" && <ShowView p={samplePublic(s)} now={new Date(s.opensAt)} remind={<span className="btn-primary w-full !bg-crimson-bright">Remind me</span>} />}
             {preview === "rules" && <RulesView settings={s} />}

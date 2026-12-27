@@ -32,8 +32,6 @@ export const Million = ({ title, children }: { title: string; children: ReactNod
 );
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-<<<<<<< HEAD
-=======
 // ── /valentine, while it only says what's coming ──
 // No prizes, dates, points or rules here: those wait for the lawyer and the regulator. Nobody can enter, so the button does nothing.
 export function TeaserView() {
@@ -59,7 +57,6 @@ export function TeaserView() {
   );
 }
 
->>>>>>> push/valentine-visible
 // ── /valentine ──
 export function ChallengeView({ p, now }: { p: PublicValentine; now: Date }) {
   const s = p.settings;

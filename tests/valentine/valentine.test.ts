@@ -2,25 +2,11 @@
 // contenders, marks and winners. Run: npm run test:valentine.
 import assert from "node:assert/strict";
 import {
-<<<<<<< HEAD
-  DEFAULT_VALENTINE as D, PRIZES, allPromised, averageMark, byPoints, cleanMark, cleanValentineSettings, contendersOf, daysLeft, entryHref, entryId, mergeEngaged, missingFor, parseEntryId, phaseOf, rankOf, showTime, tagsIn, tally,
-=======
   DEFAULT_VALENTINE as D, PRIZES, allPromised, averageMark, byPoints, cleanMark, cleanValentineSettings, contendersOf, daysLeft, entryHref, entryId, mergeEngaged, missingFor, notYet, parseEntryId, phaseOf, rankOf, showTime, tagsIn, tally,
->>>>>>> push/valentine-visible
   valentineSettingsWith, weekdayOf, winnersOf, type Engaged, type Entrant,
 } from "../../lib/valentine";
 import { valentineRules } from "../../lib/valentine-rules";
 
-<<<<<<< HEAD
-// Off until someone switches it on, twice.
-assert.equal(D.shown, false); assert.equal(D.open, false); assert.equal(D.million, false);
-assert.equal(phaseOf(D, new Date("2027-02-10T12:00:00Z")), "hidden", "the dates alone never show it");
-assert.equal(phaseOf({ ...D, shown: true }, new Date("2027-02-10T12:00:00Z")), "soon", "shown, entries still off");
-const on = { ...D, shown: true, open: true };
-assert.equal(phaseOf(on, new Date("2027-02-04T22:59:00Z")), "soon"); assert.equal(phaseOf(on, new Date("2027-02-04T23:00:00Z")), "open", "midnight in Lagos");
-assert.equal(phaseOf(on, new Date("2027-02-21T23:30:00Z")), "counting"); assert.equal(phaseOf(on, new Date("2027-03-01T09:00:00Z")), "checking"); assert.equal(phaseOf(on, new Date("2027-03-06T09:00:00Z")), "done");
-assert.match(String(cleanValentineSettings({ open: true }, D)), /Show the pages/); assert.match(String(cleanValentineSettings({ closesAt: "2027-01-01T00:00:00Z" }, D)), /order/);
-=======
 // The page says what's coming; the prizes, dates and rules, and then entries, are each switched on by hand.
 assert.equal(D.shown, true); assert.equal(D.details, false); assert.equal(D.open, false); assert.equal(D.million, false);
 for (const d of ["2026-12-28", "2027-02-10", "2027-03-10"]) { assert.equal(phaseOf(D, new Date(`${d}T12:00:00Z`)), "teaser", "the dates alone never open it"); assert.equal(phaseOf({ ...D, open: true }, new Date(`${d}T12:00:00Z`)), "teaser"); }
@@ -31,7 +17,6 @@ const on = { ...D, details: true, open: true };
 assert.equal(phaseOf(on, new Date("2027-02-04T22:59:00Z")), "soon"); assert.equal(phaseOf(on, new Date("2027-02-04T23:00:00Z")), "open", "midnight in Lagos");
 assert.equal(phaseOf(on, new Date("2027-02-21T23:30:00Z")), "counting"); assert.equal(phaseOf(on, new Date("2027-03-01T09:00:00Z")), "checking"); assert.equal(phaseOf(on, new Date("2027-03-06T09:00:00Z")), "done");
 assert.match(String(cleanValentineSettings({ open: true }, D)), /Show the prizes, dates and rules before/); assert.match(String(cleanValentineSettings({ shown: false }, on)), /hide those first/); assert.deepEqual(cleanValentineSettings({ details: true }, D), { details: true }); assert.match(String(cleanValentineSettings({ closesAt: "2027-01-01T00:00:00Z" }, D)), /order/);
->>>>>>> push/valentine-visible
 assert.match(String(cleanValentineSettings({ pointsMember: -4 }, D)), /between/); assert.match(String(cleanValentineSettings({ nope: 1 }, D)), /Unknown/);
 assert.deepEqual(cleanValentineSettings({ judges: ["@Ada", "ada", "b!"] }, D), { judges: ["ada"] });
 assert.equal(valentineSettingsWith({ minMembers: 9999, risingUnder: 300, shown: "yes" }).minMembers, 5); assert.equal(valentineSettingsWith({ risingUnder: 300 }).risingUnder, 300);
