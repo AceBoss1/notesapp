@@ -1407,6 +1407,10 @@ service cloud.firestore {
     match /payoutSecrets/{uid} {
       allow read, write: if false;
     }
+    // A host's stream keys for Facebook, YouTube and another stream address (lib/stream-destinations-server.ts), encrypted: server only.
+    match /streamKeys/{uid} {
+      allow read, write: if false;
+    }
 
     // Paylony settings learned from tests (the accepted payout signing format) — server-only.
     match /paylonyConfig/{id} {

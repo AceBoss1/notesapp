@@ -87,3 +87,18 @@ Every new or changed help article (`lib/kb-articles.ts`) gets screenshots of its
 `lib/help-screenshots.ts` under the article's slug, with the files in `public/help/screenshots/<article>/` (.webp, real screens, no private
 details). Past articles are being given screenshots too, a few at a time.
 
+
+## One #NotesApp account behind every brand's sign-up (owner, 27 Dec 2026)
+
+Owner: "as a rule, any public page we are offering for any of our brand or product that offers google/email also signups up notesapp
+account same time and should also tell users that as well as allow any existing notesapp account to sign in without creating fresh
+accounts".
+
+Every public page for any of our brands or products (Media Studio Pro, NotesChat, Notes Tasks, ClockIt-Na and the rest) that offers
+"Continue with Google" or email sign-up:
+
+- **Creates a #NotesApp account at the same time**, using the same Firebase sign-in. There is never a separate account system per brand.
+- **Says so on the page**, next to the buttons, in plain words: for example "This also makes you a #NotesApp account, so one sign-in works
+  everywhere".
+- **Lets anyone with a #NotesApp account sign straight in**, with "Already on #NotesApp? Sign in", without making a fresh account. An email
+  already on #NotesApp signs in; it is never refused or duplicated.

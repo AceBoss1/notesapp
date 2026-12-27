@@ -800,6 +800,26 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
+    A("live-facebook-youtube", "Go live on Facebook or YouTube at the same time", "Publishing and earning", `
+Your live on #NotesApp can go out to **Facebook**, **YouTube** or **another stream address** (X, TikTok, Twitch, your own server or a venue's encoder) at the same time. You use your own stream key, so it shows on your own channel.
+
+**1. Get your stream key** (once, a minute or two):
+
+- **YouTube:** YouTube Studio → Create → Go live → Stream, and copy the stream key. The first time, YouTube can take up to 24 hours to switch live streaming on for your channel.
+- **Facebook:** Live Producer (facebook.com/live/producer) → Streaming software, and copy the stream key. Choose a persistent key if you want the same one every time.
+- **Another address:** the service gives you a stream address (starting rtmp:// or rtmps://) and a key.
+
+**2. Save it:** on [Go live](/lives/start), under **Where it goes out**, tap **Add key** next to the platform, paste the key and tap **Save**. It's kept encrypted, #NotesApp only uses it to send your lives, and only its last four characters are ever shown. Tap **Change** to replace it or remove it.
+
+**3. Tick it and go live.** You can send to up to 3 at once. A live sent out is always **recorded**, because the recorder is what sends it; everyone in the live is told it's recorded.
+
+**Comments** from every place come into one chat, each marked with where it came from.
+
+**Front or back camera:** on a phone, tap **🔄 Back** (or **Back cam** in Media Live Studio PRO) while your camera is on to switch to the back camera, and again to come back. The back camera isn't shown mirrored, and your choice is remembered next time.
+
+**If it isn't offered yet:** sending lives out needs our recorder to be running. Until it is, Go live says so and the boxes can't be ticked.
+
+**Later:** "Connect with YouTube" and "Connect with Facebook" buttons, so you sign in once instead of pasting a key.`),
     A("live-popularity", "Live popularity: how lives climb, and your fans on ClockIt-Na", "Publishing and earning", `
 When you go live for **Everyone**, your live earns **popularity points**. The more points it has, the higher it shows in the feed, on Explore, [ClockIt-Na](/help/clockit-na), Notes Live and NotesCube.
 

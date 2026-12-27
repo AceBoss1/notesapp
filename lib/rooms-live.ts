@@ -40,7 +40,16 @@ export const anyVideo = (r: Pick<RoomDoc, "hostUid" | "speakers" | "joined" | "v
 
 // The sender's limits, from the settings (RTCRtpEncodingParameters and getUserMedia constraints).
 export const videoEncoding = (s: Pick<RoomSettings, "videoKbps" | "videoFps">) => ({ maxBitrate: s.videoKbps * 1000, maxFramerate: s.videoFps });
-export const videoConstraints = (s: Pick<RoomSettings, "videoHeight" | "videoFps">) => ({ height: { ideal: s.videoHeight, max: s.videoHeight }, frameRate: { ideal: s.videoFps, max: s.videoFps }, facingMode: "user" });
+// facing: the front camera ("user", the default) or the back one ("environment"), for a phone (owner, 27 Dec 2026: "currently it doesnt
+// support chooses front or back camera... have it work on media studio pro"). Asked as ideal, so a laptop with one camera still opens it.
+export type Facing = "user" | "environment";
+export const videoConstraints = (s: Pick<RoomSettings, "videoHeight" | "videoFps">, facing: Facing = "user") => ({ height: { ideal: s.videoHeight, max: s.videoHeight }, frameRate: { ideal: s.videoFps, max: s.videoFps }, facingMode: { ideal: facing } });
+// The camera chosen last on this device, kept between lives.
+export const FACING_KEY = "rooms.facing";
+export const storedFacing = (v: string | null | undefined): Facing => (v === "environment" ? "environment" : "user");
+export const otherFacing = (f: Facing): Facing => (f === "user" ? "environment" : "user");
+// Only the front camera is shown mirrored to the person holding the phone (as in a mirror); the back camera shows the world as it is.
+export const mirrorSelf = (f: Facing, screen: boolean) => !screen && f === "user";
 
 // ── Audio only (viewers) ──
 export const AUDIO_ONLY_KEY = "rooms.audioOnly";

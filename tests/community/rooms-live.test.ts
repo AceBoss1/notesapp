@@ -55,7 +55,8 @@ assert.deepEqual(videoPullsFor(withVideo, "l1", false, now), [{ uid: "h", key: `
 assert.deepEqual(videoPullsFor(withVideo, "l1", true, now), [], "Audio only pulls no video");
 assert.equal(anyVideo(withVideo, now), true); assert.equal(anyVideo(room(), now), false);
 assert.deepEqual(videoEncoding(S), { maxBitrate: 600_000, maxFramerate: 24 });
-assert.deepEqual(videoConstraints(S), { height: { ideal: 480, max: 480 }, frameRate: { ideal: 24, max: 24 }, facingMode: "user" });
+assert.deepEqual(videoConstraints(S), { height: { ideal: 480, max: 480 }, frameRate: { ideal: 24, max: 24 }, facingMode: { ideal: "user" } });
+assert.deepEqual(videoConstraints(S, "environment").facingMode, { ideal: "environment" });
 
 // ── Audio only: on by itself on slow connections or Save-Data, and the device's own choice wins ──
 for (const t of ["slow-2g", "2g", "3g"]) assert.equal(audioOnlyDefault({ effectiveType: t }), true, t);
