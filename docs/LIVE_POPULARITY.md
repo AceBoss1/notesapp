@@ -67,4 +67,6 @@ out, so the board never gives the sender away. The Top fans page and live entran
 `firebase deploy --only firestore:rules,firestore:indexes`. Until then it works: Firestore already refuses a path with no rule, and the fan
 list is sorted by the server until its index is ready.
 
+Pictures of the real screens: `docs/mockups/live-popularity-built` and `public/help/screenshots/live-popularity`.
+
 Tests: `npm run test:live-popularity`, `npm run test:live-popularity-server` (emulator).
