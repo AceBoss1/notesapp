@@ -302,7 +302,7 @@ export function BattleSetup({ id, room, onClose }: { id: string; room: RoomDoc; 
             <p className="text-xs font-bold">Your part</p>
             <div className="mt-1.5 flex flex-wrap gap-2">
               <button type="button" onClick={() => setPresent(false)} aria-pressed={!present} className={chip(!present)}>I&apos;m playing</button>
-              <button type="button" onClick={() => setPresent(true)} aria-pressed={present} className={chip(present)}>I&apos;m presenting</button>
+              <button type="button" onClick={() => { setPresent(true); if (!present && guest === stage[0] && stage[1]) { setRival(stage[0]); setGuest(stage[1]); } }} aria-pressed={present} className={chip(present)}>I&apos;m presenting</button>
             </div>
             {present && <p className="mt-1 text-[11px] text-white/55">{kind === "goal" ? "The gifts go to the person you choose." : "Two people on your stage play each other. Gifts go to them."}</p>}
           </div>

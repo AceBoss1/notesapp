@@ -107,7 +107,7 @@ export default async function Home() {
   return (
     <>
       <IndependenceDoodle />
-      <ValentineStrip className="mx-4 mt-3 sm:mx-6" />
+      <ValentineStrip className="mx-4 my-3 sm:mx-6" />
       <ChallengeHero />
       {/* Hero */}
       <section className="relative overflow-hidden">
