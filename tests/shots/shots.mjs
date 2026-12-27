@@ -31,12 +31,24 @@ const h = await make(), room = `val_${kind}`;
 await step("sign-host", h, () => signIn(h, phone ? "host1" : "host2"));
 await step("06a-host", h, async () => { await go(h, `/live/${room}?back=${room}`); await h.locator("button:has-text('Start a round'), [data-live-wars]").first().waitFor({ timeout: 90_000 }); await h.waitForTimeout(3000); });
 await step("06-present", h, async () => { await h.locator("button:has-text('Start a round'), [data-live-wars]").first().click(); await h.getByRole("radio", { name: /Tap wars/ }).click(); await h.getByRole("button", { name: "I'm presenting" }).click(); await h.getByRole("button", { name: "Taps and gifts" }).click(); });
-await step("07a-started", h, async () => { await h.getByRole("button", { name: "Start Tap wars" }).click(); await h.locator("[data-battle]").first().waitFor({ timeout: 60_000 }); await h.waitForTimeout(3000); });
-const f = await make();
-await step("07b-battle-guest", f, async () => { await go(f, `/live/${room}?via=clockit`); await f.locator("[data-battle]").first().waitFor({ timeout: 120_000 }); await f.waitForTimeout(4000); });
-if (phone) {
-  const k = await make();
-  await step("sign-fan", k, () => signIn(k, "fan"));
-  await step("07-battle-fan", k, async () => { await go(k, `/live/${room}?via=clockit`); await k.locator("[data-battle]").first().waitFor({ timeout: 120_000 }); await k.waitForTimeout(4000); for (let i = 0; i < 12; i++) { await k.mouse.click(90, 430); await k.waitForTimeout(120); } await k.waitForTimeout(3000); });
-}
+await step("07a-started", h, async () => { await h.getByRole("button", { name: "Start Tap wars" }).click(); await h.locator("[data-battle]").first().waitFor({ timeout: 60_000 }); });
+// What must not sit on what, as boxes on the screen.
+const boxes = (p) => p.evaluate(() => {
+  const all = (q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round));
+  const out = { header: all("[data-live-player] > header"), corners: all("[data-pop-corner]"), bar: all("[data-battle]"), names: all("[data-battle-name] > span:first-child"), taps: all("[data-my-taps]"), faces: all("[data-battle-stage] img"), rail: all(".lp-rail button, .lp-rail a"), comment: all("[data-live-player] form"), lines: all(".lp-line") };
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], bad = [], ks = Object.keys(out);
+  ks.forEach((x, i) => ks.slice(i + 1).forEach((y) => { if (x === "header" && y === "corners") return; for (const a of out[x]) for (const b of out[y]) if (hit(a, b)) bad.push(`${x}/${y} ${a} ${b}`); }));
+  return { bad, out };
+});
+const look = async (p, name) => { const r = await boxes(p); log("boxes", name, JSON.stringify(r.out)); log(r.bad.length ? "OVERLAP" : "clear", name, r.bad.join(" ; ")); };
+const k = await make();
+await step("sign-fan", k, () => signIn(k, "fan"));
+const tap = async (side, n) => { const b = await k.locator(`[data-battle-stage] img`).nth(side).boundingBox(); for (let i = 0; i < n; i++) { await k.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await k.waitForTimeout(110); } };
+await step("07-battle-fan", k, async () => {
+  await go(k, `/live/${room}?via=clockit`); await k.locator("[data-battle]").first().waitFor({ timeout: 120_000 }); await k.waitForTimeout(4000);
+  await tap(0, 12); await tap(1, 5);
+  for (const t of ["Bisi all the way!", "Tap, tap, tap"]) { await k.getByLabel("Add a comment").fill(t); await k.keyboard.press("Enter"); await k.waitForTimeout(1500); }
+  await k.waitForTimeout(2500); await look(k, "pixel");
+});
+for (const [n, w, hh] of [["small", 360, 640], ["se", 375, 667], ["iphone", 390, 844], ["computer", 1366, 860]]) await step(`07-battle-fan-${n}`, k, async () => { await k.setViewportSize({ width: w, height: hh }); await k.waitForTimeout(1500); await look(k, n); });
 await browser.close();
