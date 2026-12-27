@@ -1301,6 +1301,9 @@ service cloud.firestore {
       // ClockIt-Na live wars (lib/live-wars-server.ts): each round's fans, tap counters and counted gifts. Server-only: the bar, the timer
       // and the top fans everyone sees are on the room doc, which only the server writes.
       match /wars/{rest=**} { allow read, write: if false; }
+      // Live popularity (lib/live-popularity-server.ts): what each person added in the last ten minutes and the live's counters. Server-only.
+      match /pop/{uid} { allow read, write: if false; }
+      match /popShards/{shard} { allow read, write: if false; }
       // Stream a game (lib/live-games-server.ts): who voted on each move and the vote counters. Server-only: the top votes, the moves
       // and the result everyone sees are on the room doc, which only the server writes.
       match /games/{rest=**} { allow read, write: if false; }
@@ -1623,6 +1626,21 @@ service cloud.firestore {
     // Fan levels (lib/fans-server.ts): each fan's points with a creator, and the vehicles they picked for live entrances. Server-only:
     // the Top fans page and the badges are served by /api/fans/*, which apply teen mode and the creator's choice to hide the list.
     match /fanScores/{id} {
+      allow read, write: if false;
+    }
+    // ClockIt-Na's own fan list, kept the same way, and which creators' earlier gifts have been counted into it.
+    match /clockitFanScores/{id} {
+      allow read, write: if false;
+    }
+    match /clockitFanSeeds/{uid} {
+      allow read, write: if false;
+    }
+    // Live popularity (lib/live-popularity-server.ts): each live's points now, and whose turn it is to be shown to members online.
+    // Server-only: /api/lives/popularity serves the board, without anybody's private live on it.
+    match /liveScores/{roomId} {
+      allow read, write: if false;
+    }
+    match /liveRanking/{doc} {
       allow read, write: if false;
     }
     match /fanPrefs/{uid} {

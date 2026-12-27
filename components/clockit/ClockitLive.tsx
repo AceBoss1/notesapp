@@ -12,7 +12,7 @@ import { ReplayRing, useRecentReplays } from "@/components/replays/ReplaysStrip"
 // places"). The lives are Notes Live's own profile lives (lib/profile-lives-server.ts), so going live from here opens the usual setup
 // (/lives/start?from=clockit, with ClockIt-Na ticked as always) and watching opens the live itself (/live/<id>?via=clockit, so what
 // people type there is marked ClockIt-Na in the host's chat). Only lives whose host left ClockIt-Na ticked show here (Adams, 19 Dec 2026).
-// - ClockitLiveRow: under the tabs, who is live now as rings (the busiest first), with 🔴 Go live first for whoever may go live, then the
+// - ClockitLiveRow: under the tabs, who is live now as rings (the most popular first, lib/live-popularity.ts), with 🔴 Go live first for whoever may go live, then the
 //   newest replays of lives (v0.262.0, components/replays/ReplaysStrip.tsx).
 // - ClockitGoLiveChip: LIVE beside Record and Upload in the studio.
 // - ClockitCreatorLive: on one creator's videos (?u=), "LIVE now · Join" when that creator is live and the viewer may join.
@@ -57,8 +57,9 @@ export function ClockitLiveRow() {
         </Link></li>
       )}
       {lives.slice(0, 12).map((l) => (
-        <li key={l.id} className="shrink-0"><Link href={clockitLiveHref(l.id)} className="flex w-14 flex-col items-center text-center" title={l.title} aria-label={`@${l.hostUsername} is live: ${l.title}`}>
-          <Ring avatar={l.hostAvatar} name={l.hostUsername} />
+        <li key={l.id} className="shrink-0"><Link href={clockitLiveHref(l.id)} className="flex w-14 flex-col items-center text-center" title={l.title} aria-label={`@${l.hostUsername} is live: ${l.title}${l.rising ? ", rising" : l.place ? `, number ${l.place} live now` : ""}`}>
+          <span className="relative"><Ring avatar={l.hostAvatar} name={l.hostUsername} />
+            {(l.rising || (l.place && l.place <= 10)) && <span aria-hidden className="absolute -right-1.5 -top-1 rounded-full bg-white px-1 py-px font-ui text-[9px] font-extrabold text-[#A50F33] shadow">{l.rising ? "↗" : `#${l.place}`}</span>}</span>
           <span className="mt-1.5 w-full truncate font-ui text-[10px] font-bold">{l.hostUsername}</span>
         </Link></li>
       ))}

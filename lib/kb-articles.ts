@@ -1,3 +1,4 @@
+import { COMMENT_POINTS, POP_CAP, TAPS_PER_POINT, giftPopPoints } from "./live-popularity";
 import { APP_HOST, APP_URL, LIFE_HOST, LIFE_URL, PREP_HOST, PREP_URL, ROOT_DOMAIN } from "./host";
 import { AD_PACKAGES } from "./ad-packages";
 import { SQUARE_IMAGE } from "./ad-config";
@@ -799,6 +800,30 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
+    A("live-popularity", "Live popularity: how lives climb, and your fans on ClockIt-Na", "Publishing and earning", `
+When you go live for **Everyone**, your live earns **popularity points**. The more points it has, the higher it shows in the feed, on Explore, [ClockIt-Na](/help/clockit-na), Notes Live and NotesCube.
+
+**What counts,** from different people, in the last 10 minutes:
+
+- **Comments**: ${COMMENT_POINTS} points each, up to ${POP_CAP.comments} a person. The same words again don't count
+- **Taps**: 1 point for ${TAPS_PER_POINT} hearts or taps, up to ${POP_CAP.taps} a person
+- **Reaction**: ${POP_CAP.reactions} points for the ❤️ on the live
+- **Share**: ${POP_CAP.shares} points
+- **Gifts**: ${giftPopPoints(1)} to ${POP_CAP.gifts} points a person, however much they send. All gifts together are a small part of a live's points, so many people taking part always beat one large gift
+
+You, the people on your stage and your moderators don't add points to your own live. Accounts with an email that isn't confirmed don't count, and new accounts count for less.
+
+**See your place:** in a ClockIt-Na live, the points and place are at the **top left**. Tap them for **Popular lives**: everyone, lives in the same category, or lives in the same state. It opens over the live, which keeps playing. If it's your live, it opens on **Your points**: what brought them in, and how many more you need for the next place.
+
+**Rising:** every fourth place goes to a smaller live whose viewers are very active, so you can be seen before you're big.
+
+**Your top fans on ClockIt-Na:** tap the cup at the **top right**. It looks like your [Top fans](/help/fan-levels) list, and counts what people do for you on ClockIt-Na only: comments, reactions, shares and gifts there. An anonymous gift isn't counted, so nobody is given away.
+
+**Category and state:** when you go live, choose what your live is about to be ranked with others like it. **Show my state and rank me there** is off unless you switch it on. We never work it out from your phone, and only the state is shown.
+
+**The top live** is offered in a small bar to members on #NotesApp, at most twice a day each, never as a notification.
+
+**Private lives:** a live for your followers or subscribers has points but no place, and never shows on anyone's board.`),
     A("paid-lives", "Paid lives: tickets, prices and the door", "Publishing and earning", `
 A **paid live** is a live of your own (not a community's) that people buy a ticket for. It runs in the same room as [audio rooms](/help/community-audio-rooms), with video, the poster and the chat. See what's coming up on [Paid lives](/lives/paid).
 

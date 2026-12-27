@@ -8,6 +8,7 @@ import { consentToRecording, recordingChoice } from "@/lib/live-recording-server
 import { mintLiveToken } from "@/lib/live-rooms-server";
 import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import { gameStep } from "@/lib/live-games-server";
+import { sendHearts } from "@/lib/live-popularity-server";
 import {
   answerInvite, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
@@ -136,6 +137,12 @@ export async function POST(req: NextRequest) {
         const limited = await rateLimit(req, "room-taps", me.uid, 400, 300);
         if (limited) return limited;
         return NextResponse.json(await sendTaps(db, me.uid, body.id, body.side, body.n));
+      }
+      // Popularity (lib/live-popularity-server.ts): { action: "hearts", id, n }, a viewer's hearts in a batch about every ten seconds.
+      case "hearts": {
+        const limited = await rateLimit(req, "room-hearts", me.uid, 90, 600);
+        if (limited) return limited;
+        return NextResponse.json(await sendHearts(db, me.uid, body.id, body.n));
       }
       // Stream a game (lib/live-games-server.ts): { action: "game", id, op, … }. A viewer's vote has its own allowance (one counts per move
       // anyway); Nana's reply runs the Arcade's search, so it's kept to a pace a real game never reaches.

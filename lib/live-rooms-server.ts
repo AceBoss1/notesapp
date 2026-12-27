@@ -8,6 +8,7 @@ import { acceptedSource } from "./live-destinations";
 import { EDGE_DOC_COUNT_MS, chatSlowFor, isMemberLive, isRoomMod, listenerPresent, presentIn, roomRole, stageModeOf, stageOf, type RoomChat, type RoomDoc, type RoomPersonDoc } from "./rooms";
 import { NOT_IN_TEXT, getRoomSettings, mayEnterRoom, modPermsMap } from "./rooms-server";
 import { noteListenerSample } from "./rooms-live-server";
+import { countComments } from "./live-popularity-server";
 
 // The live-rooms worker, our server's half (lib/live-rooms.ts explains the design). Firestore stays the source of truth for who may be
 // in a room and who is on stage: a token is minted only for someone the room already let in (joinRoom holds the cap), with the role the
@@ -69,6 +70,7 @@ export async function ingestLive(db: Firestore, raw: string, sig: string | null,
   if (!r || !r.edge) return { ok: true, wrote: 0, removed: 0, counted: false, ignored: "not a live-rooms room" };
   const live = r.status === "live";
   let wrote = 0, removed = 0, counted = false;
+  const said: { from: string; text: string }[] = []; // for the live's popularity points (lib/live-popularity.ts)
   const w = new Writes(db);
   // The chat's record: only while the room is on (the chat goes with the room when it ends, as before).
   if (live) {
@@ -77,6 +79,7 @@ export async function ingestLive(db: Firestore, raw: string, sig: string | null,
       if (!isLiveChatId(m?.id) || !str(m.from, 128) || !text) continue;
       const src = acceptedSource(m.src, r.profile);
       w.b().set(ref.collection("chat").doc(m.id), { from: str(m.from, 128), name: str(m.name, 80), avatar: str(m.avatar, 500), text, at: str(m.at, 40) || now.toISOString(), ...(src ? { src } : {}) } satisfies RoomChat);
+      said.push({ from: str(m.from, 128), text });
       wrote++;
     }
     for (const mid of (Array.isArray(b.removed) ? b.removed : []).slice(0, 200)) if (isLiveChatId(mid)) { w.b().delete(ref.collection("chat").doc(mid)); removed++; }
@@ -120,6 +123,7 @@ export async function ingestLive(db: Firestore, raw: string, sig: string | null,
   if (Object.keys(st).length) w.b().set(edgeState(db, roomId), st, { merge: true });
   const sessions = await applySessions(db, ref, w, Array.isArray(b.sessions) ? b.sessions.slice(0, 1000) : [], live);
   await w.commit();
+  if (said.length) await countComments(db, roomId, r, said, now).catch((e) => console.error("[live] popularity", e));
   // The room ended: anyone still marked as connected is closed at the end.
   if (b.final) await closeOpenSessions(db, ref, Date.parse(r.endedAt ?? "") || now.getTime());
   return { ok: true, wrote, removed, counted, sessions };

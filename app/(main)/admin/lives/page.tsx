@@ -16,7 +16,7 @@ export default function AdminLivesPage() {
   return (
     <ContentProductPage product="lives" blurb="Notes Live is members' own scheduled, ticketed lives: early bird, normal and late tickets, run in an audio room with video when the host turns it on."
       settings={(user, access) => (
-        <ProductSettings user={user} access={access} limitGroups={["Audio rooms and live"]} roomGroups={["paid", "guests", "live", ""]}
+        <ProductSettings user={user} access={access} limitGroups={["Audio rooms and live"]} roomGroups={["paid", "pop", "guests", "live", ""]}
           elsewhere={[
             { href: "/admin/recordings", label: "Live recordings", note: "every live recording, for safety review (Trust & safety)" },
             { href: "/admin/pricing#gifts", label: "Pricing → Gifts", note: "the commission on tickets (super admins)" },

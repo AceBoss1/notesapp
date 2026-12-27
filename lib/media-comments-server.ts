@@ -7,6 +7,7 @@ import { clockitHref } from "./clockit";
 import { commentsHref } from "./clockit-notices";
 import { noticeFields, noticePerson } from "./clockit-notices-server";
 import { notifyMentions } from "./mentions-server";
+import { addFanPoints } from "./fans-server";
 import {
   MEDIA_COMMENTS_PAGE, MediaCommentError, cleanMediaComment, mediaCommentCursor, mediaCommentRefusal,
   type MediaComment, type MediaCommentThread,
@@ -113,6 +114,8 @@ export async function addMediaComment(db: Firestore, viewer: CommentViewer, id: 
   await gateContent(db, { uid: viewer.uid, kind: "media_comment", label: text, text, path: ref.path, restore: { set: comment }, takedown: { update: { removed: true } }, where: { href } });
   await ref.set(comment);
   await db.doc(`mediaPosts/${x.id}`).update({ commentsCount: FieldValue.increment(1) });
+  // ClockIt-Na's own fan list (lib/fans-server.ts): a comment on a creator's video, with the daily cap.
+  if (x.p.kind === "video") await addFanPoints(db, x.p.ownerUid, viewer.uid, { action: "comment" }, now, "clockit").catch(() => 0);
   const what = x.p.kind === "video" ? "video" : "post";
   const about = { postId: x.id, commentId: ref.id, post: x.p, text };
   if (x.p.ownerUid !== viewer.uid && x.p.ownerUid !== parentUid) await bell(db, { uid: x.p.ownerUid, type: "comment", message: `${actor.name} commented on your ${what}: “${text.slice(0, 80)}”`, linkHref: open, actor, extra: noticeFields("comment", about) }, now);

@@ -19,7 +19,8 @@ import { getBoostPackage } from "./boost-config";
 import { periodEndFrom, cancelBadgeIfCovered, findPaystackSubscription } from "./tier-billing";
 import { tierOf, tierRate, type SubTier } from "./fans";
 import { codesOf, findSubscriptionDocs, subEventOf, type PaystackSubEvent } from "./paystack-subscriptions";
-import { addFanPoints, getFanSettings } from "./fans-server";
+import { addFanPoints, countClockitGift, getFanSettings } from "./fans-server";
+import { countGiftInLive } from "./live-popularity-server";
 import { cubeShowVideoId, readCubeGift, writeCubeGift } from "./cube/gifts-server";
 import { cubeWatchHref } from "./cube/rules";
 import { ESCROW_PLACEHOLDER_DAYS, newParcelId, phoneLast4 } from "./orders";
@@ -873,6 +874,8 @@ export async function fulfillRenewal(data: {
 // Paystack subscription so the fan isn't charged twice (best effort: a renewal of the old plan still finds the record by planCode).
 async function afterFanPayment(db: FirebaseFirestore.Firestore, p: PaymentRecord) {
   if ((p.kind === "subscription" || p.kind === "gift") && p.publisherUid) await addFanPoints(db, p.publisherUid, p.uid, { kobo: p.amountKobo });
+  // A gift on a ClockIt-Na video or in a live there also counts on ClockIt-Na's own fan list (lib/fans-server.ts).
+  if (p.kind === "gift" && (p.gift?.liveId || p.gift?.mediaId)) await countClockitGift(db, p.reference).catch((e) => console.error("ClockIt-Na fan points failed", e));
   if (p.kind === "subscription" && p.subscription) {
     const s = (await db.doc(`subscriptions/${p.uid}_${p.subscription.username}`).get()).data();
     const old = s?.previousPlanCode ? String(s.previousPlanCode) : "";
@@ -1201,6 +1204,8 @@ async function notifyGift(p: PaymentRecord) {
     // ClockIt-Na live wars (lib/live-wars-server.ts): a gift to one side of a round running now adds to that side (once per payment).
     await countBattleGift(db, { liveId: p.gift.liveId, reference: p.reference, fromUid: p.uid, toUid: p.publisherUid, kobo: p.amountKobo, animId: p.gift.animId, quantity: p.gift.quantity, anonymous: p.gift.anonymous, senderName: p.gift.senderName })
       .catch((e) => console.error("[gifts] live battle", e));
+    // The live's popularity points: 10 to 20 for this person, however much was sent (lib/live-popularity.ts).
+    await countGiftInLive(db, { liveId: p.gift.liveId, fromUid: p.uid, kobo: p.amountKobo }).catch((e) => console.error("[gifts] live popularity", e));
   }
   // A grand gift: everyone on the app sees it announced, with a link to the live (lib/gifts-server.ts). Never blocks the rest.
   if (p.gift.animId) {
