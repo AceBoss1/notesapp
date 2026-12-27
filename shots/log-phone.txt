@@ -1,0 +1,37 @@
+ok phone-00-home
+ok phone-01-page
+ok phone-05-show
+ok phone-10-rules
+ok phone-04-about-me
+ok phone-sign-ada
+ok phone-02-enter
+ok phone-02b-entered
+ok phone-03-points
+ok phone-sign-judge
+ok phone-11-judge
+ok phone-sign-host
+http 404 /api/community/rooms {"action":"join","id":"val_phone"}
+FAIL phone-06a-host locator.waitFor: Timeout 90000ms exceeded.
+Call log:
+  - waiting for locator('button:has-text(\'Start a round\'), [data-live-wars]').first() to be visible
+
+FAIL phone-06-present locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('button:has-text(\'Start a round\'), [data-live-wars]').first()
+
+FAIL phone-07a-started locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('dialog').getByRole('button', { name: /^Start/ })
+
+FAIL phone-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok phone-sign-fan
+http 404 /api/community/rooms {"action":"join","id":"val_phone"}
+FAIL phone-07-battle-fan locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok phone-08-champion
+ok phone-09-crown

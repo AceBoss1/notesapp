@@ -1,0 +1,38 @@
+ok desktop-00-home
+ok desktop-01-page
+ok desktop-05-show
+ok desktop-10-rules
+ok desktop-04-about-me
+ok desktop-sign-ada
+ok desktop-02-enter
+ok desktop-02b-entered
+ok desktop-03-points
+ok desktop-sign-judge
+ok desktop-11-judge
+ok desktop-sign-host
+http 404 /api/community/rooms {"action":"join","id":"val_desktop"}
+FAIL desktop-06a-host locator.waitFor: Timeout 90000ms exceeded.
+Call log:
+  - waiting for locator('button:has-text(\'Start a round\'), [data-live-wars]').first() to be visible
+
+FAIL desktop-06-present locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('button:has-text(\'Start a round\'), [data-live-wars]').first()
+
+FAIL desktop-07a-started locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('dialog').getByRole('button', { name: /^Start/ })
+
+FAIL desktop-07b-battle-guest locator.waitFor: Timeout 120000ms exceeded.
+Call log:
+  - waiting for locator('[data-battle]').first() to be visible
+
+ok desktop-sign-boss
+pageerror FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state
+pageerror FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state
+pageerror FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state
+pageerror FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state
+ok desktop-12-admin
+ok desktop-13-admin-preview
+ok desktop-08-champion
+ok desktop-09-crown

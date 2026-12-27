@@ -1,0 +1,11 @@
+hidden /valentine 404
+hidden /valentine/enter 404
+hidden /valentine/points 404
+hidden /valentine/show 404
+hidden /valentine/rules 404
+hidden /valentine/about-me 404
+hidden /valentine/judge 404
+home mentions while hidden: 0
+sitemap mentions while hidden: 0
+shown /valentine 200
+shown /valentine/show 200
