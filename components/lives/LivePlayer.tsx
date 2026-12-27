@@ -231,7 +231,7 @@ export default function LivePlayer({
             <p className="max-w-[7.5rem] truncate font-ui text-[13px] font-bold sm:max-w-[12rem]">{host.name}</p>
             <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-white/85">
               <span className="rounded-[4px] px-1 py-px font-ui text-[10px] font-extrabold tracking-wide text-white" style={{ background: ended ? "#555" : LIVE_RED }}>{ended ? "ENDED" : "LIVE"}</span>
-              {corners && !idle ? <button type="button" onClick={() => void openViewers()} aria-label={`Viewers: ${watching} watching`} className="underline decoration-white/40 underline-offset-2">{fmt(watching)} watching</button>
+              {corners && !idle ? <button type="button" onClick={() => void openViewers()} aria-label={`Viewers: ${watching} watching`} className="truncate underline decoration-white/40 underline-offset-2">{fmt(watching)}<span className="hidden lg:inline"> watching</span></button>
                 : <span aria-label={`${watching} watching`}>{fmt(watching)} watching</span>}
             </p>
           </div>
