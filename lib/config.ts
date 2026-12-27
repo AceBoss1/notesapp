@@ -94,6 +94,7 @@ export const SETTINGS = {
   CONTENT_CHECK_MODEL: { group: "AI (Nana)", secret: false, about: "The model behind AI content checks (default: the smallest current model; lib/content-checks-ai.ts). Uses ANTHROPIC_API_KEY; without a key posts are published and queued for a re-check." },
   NANA_BANK_DAYS: { group: "AI (Nana)", secret: false, about: "How many days Nana keeps a general answer in the answer bank to give again for free (default 7; 0 turns the bank off; lib/nana-bank.ts)." },
   NANA_DAILY_LIMIT: { group: "AI (Nana)", secret: false, about: "Nana's daily answers across the site." },
+  NANA_SHORTLIST_DAILY: { group: "AI (Nana)", secret: false, about: "Shortlist with Nana-HR: applications read on #NotesApp's AI account across the site a day (default 5000; lib/shortlist-server.ts). Apart from NANA_DAILY_LIMIT, so a big run never stops Nana's answers." },
   NANA_CHAT_PER_USER_DAILY: { group: "AI (Nana)", secret: false, about: "Nana chat answers per member a day." },
   NANA_ASSIST_DAILY: { group: "AI (Nana)", secret: false, about: "Writing-help uses per member a day." },
   NANA_TRANSLATE_DAILY: { group: "AI (Nana)", secret: false, about: "Translate with Nana: calls on #NotesApp's AI account per member a day (default 300; a long video's captions take a few dozen). What is already kept for a language costs nothing." },

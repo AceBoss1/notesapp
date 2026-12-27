@@ -1,9 +1,11 @@
 import { isDept, type Dept } from "./admin-access";
+import type { NanaCheck } from "./shortlist";
 import { PLAN_MONTHS, PLAN_SHARE } from "./referrals";
 
 // Careers and hiring (owner, 3 Nov 2026: "Nana-HR Spec is OK, build into team hub"). Roles are written in the team hub, opened by a
 // super admin, and listed on the public careers page (/careers); people apply with their NotesApp account; Nana-HR summarises each
-// application against the role's stated requirements. People make every decision: Nana-HR never ranks, scores or rejects anyone.
+// application against the role's stated requirements. People make every decision: Nana-HR never ranks, scores or rejects anyone
+// (for a shortlist she says who shows the must-haves, unranked: lib/shortlist.ts).
 
 export type RoleStatus = "draft" | "open" | "closed";
 export type Arrangement = "salary" | "salary_options" | "options_only" | "affiliate_options";
@@ -43,14 +45,16 @@ export type CareerRole = {
   showOn?: ShowOn; // missing = both
   status: RoleStatus; openedAt?: string; closedAt?: string; createdAt: string; updatedAt: string; createdByUid: string; seedKey?: string;
 };
-export type AppStatus = "new" | "reviewing" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
+export type AppStatus = "new" | "reviewing" | "shortlisted" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
 export const APP_STATUS_LABEL: Record<AppStatus, string> = {
-  new: "New", reviewing: "Reviewing", interview: "Interview", offer: "Offer", hired: "Hired", declined: "Not taken forward", withdrawn: "Withdrawn",
+  new: "New", reviewing: "Reviewing", shortlisted: "Shortlisted", interview: "Interview", offer: "Offer", hired: "Hired", declined: "Not taken forward", withdrawn: "Withdrawn",
 };
 export const isAppStatus = (s: unknown): s is AppStatus => typeof s === "string" && s in APP_STATUS_LABEL;
 export type Application = {
   id: string; roleId: string; roleTitle: string; uid: string; name: string; email: string; phone: string; city: string;
   coverNote: string; links: string[]; consentAt: string; futureRoles: boolean; status: AppStatus; createdAt: string; updatedAt: string;
+  noNana?: boolean; // they asked that people only read it (lib/shortlist.ts NO_NANA_TEXT): Nana-HR never checks or summarises it
+  shortlist?: NanaCheck; // Nana-HR's check against the requirements for a shortlist (lib/shortlist-server.ts), for the hiring team only
   summary?: { text: string; at: string }; notes?: string; decidedBy?: string; purgeAt?: unknown;
   // A test application (owner, 14 Dec 2026: "this job was posted by me, it should allow me test the features"): sent by someone who
   // reviews hiring, to try the whole flow on a live role. Marked Test wherever it's listed, left out of a role's application count,
@@ -64,7 +68,7 @@ export class CareersError extends Error {
 
 // Applications are kept 6 months after their role closes, then deleted (TTL on purgeAt), unless the applicant agreed to be kept.
 export const KEEP_DAYS = 183;
-export const CONSENT_TEXT = "I agree that #NotesApp keeps my application, my answers and my public NotesApp profile to consider me for this role, that a person reads it with a summary from Nana-HR, our AI helper, and that it's deleted 6 months after the role closes unless I tick the box below.";
+export const CONSENT_TEXT = "I agree that #NotesApp keeps my application, my answers and my public NotesApp profile to consider me for this role, that a person reads it with help from Nana-HR, our AI helper, as described above, and that it's deleted 6 months after the role closes unless I tick the box below.";
 export const FUTURE_TEXT = "Keep my application for future roles at #NotesApp.";
 // What a test application's bells start with, so the person testing never mistakes one for a real applicant's.
 export const TEST_PREFIX = "Test: ";
@@ -89,12 +93,12 @@ export function cleanRole(b: Record<string, unknown>): Omit<CareerRole, "id" | "
   };
 }
 
-export function cleanApplication(b: Record<string, unknown>): Pick<Application, "phone" | "city" | "coverNote" | "links" | "futureRoles"> {
+export function cleanApplication(b: Record<string, unknown>): Pick<Application, "phone" | "city" | "coverNote" | "links" | "futureRoles" | "noNana"> {
   const coverNote = text(b.coverNote, 4000);
   if (coverNote.length < 40) throw new CareersError("Tell us in a few sentences why this role, and what you'd bring to it.");
   if (b.consent !== true) throw new CareersError("Please read and agree to how we handle your application.");
   const links = list(b.links, 300, 5).filter((l) => /^https:\/\/[^\s]+\.[^\s]+/i.test(l));
-  return { phone: line(b.phone, 30), city: line(b.city, 80), coverNote, links, futureRoles: b.futureRoles === true };
+  return { phone: line(b.phone, 30), city: line(b.city, 80), coverNote, links, futureRoles: b.futureRoles === true, ...(b.noNana === true ? { noNana: true } : {}) };
 }
 
 // Who decides a role's status: a super admin opens (approves) and closes it; the Chief of Staff drafts and edits it.

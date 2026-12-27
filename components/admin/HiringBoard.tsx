@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import Link from "@/components/IntentLink";
 import { ApplicationThread } from "@/components/ApplicationThread";
+import { NanaShortlist } from "@/components/jobs/NanaShortlist";
 import { DEPARTMENTS, type Dept } from "@/lib/admin-access";
 import {
   APP_STATUS_LABEL, ARRANGEMENT_LABEL, SHOW_ONS, SHOW_ON_BLURB, SHOW_ON_LABEL, isContractArrangement, PAGE_NAME, pageNames, pagesOf, rolePath, showOnOf,
@@ -150,7 +151,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
       {error && <p className="mt-4 text-sm text-red-700" role="alert">{error}</p>}
       {note && <p className="mt-4 text-sm text-green-700" role="status">{note}</p>}
       <h2 className={`${place === "jobs" ? "mt-8" : "mt-12"} font-display text-2xl text-ink`}>{place === "jobs" ? "Our own roles" : "Hiring"}</h2>
-      <p className="mt-1 text-sm text-slate">Roles are drafted here and opened by a super admin, then listed on <Link href="/careers" className="text-crimson underline">Careers</Link>, on <Link href="/explore?tab=jobs" className="text-crimson underline">NotesJob</Link>, or both.{place === "jobs" ? " This is the same list as in the Team hub." : ""} A person reads every application; Nana-HR&apos;s summary only checks it against the role&apos;s stated requirements. Applicants hear from us when they&apos;re invited to interview, offered the role or not taken forward.</p>
+      <p className="mt-1 text-sm text-slate">Roles are drafted here and opened by a super admin, then listed on <Link href="/careers" className="text-crimson underline">Careers</Link>, on <Link href="/explore?tab=jobs" className="text-crimson underline">NotesJob</Link>, or both.{place === "jobs" ? " This is the same list as in the Team hub." : ""} A person reads every application; Nana-HR only checks it against the role&apos;s stated requirements. Applicants hear from us when they&apos;re shortlisted, invited to interview, offered the role or not taken forward.</p>
       <div className="mt-4 flex gap-2">
         {!roleForm && <button className={btn} onClick={() => setRoleForm({ ...blankRole })}>Add a role</button>}
         {!terms && <button className={ghost} onClick={() => openTerms({ ...blankTerms })}>Draft onboarding documents</button>}
@@ -214,12 +215,15 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
                   <button className={ghost} onClick={() => setOpenRole(openRole === r.id ? null : r.id)}>{openRole === r.id ? "Hide applications" : "Applications"}</button>
                   {(data.canOpen || r.status === "draft") && (
                     <button className={`${ghost} !text-red-700`} disabled={busy} onClick={() => {
-                      const live = mine.filter((a) => !a.test && ["new", "reviewing", "interview", "offer"].includes(a.status)).length;
+                      const live = mine.filter((a) => !a.test && ["new", "reviewing", "shortlisted", "interview", "offer"].includes(a.status)).length;
                       if (confirm(`Delete ${r.title}? It comes off every page and out of the team hub for good, with its applications${live ? `; ${live} applicant${live === 1 ? " is" : "s are"} still in the running and will be told it was withdrawn` : ""}. Hired applicants and those who asked to be kept for future roles are kept.`)) run({ action: "deleteRole", id: r.id }, "Role deleted.");
                     }}>Delete</button>
                   )}
                 </div>
               </div>
+              {openRole === r.id && mine.length > 0 && (
+                <div className="mt-4"><NanaShortlist user={user} kind="career" jobId={r.id} onShortlist={(id) => run({ action: "appStatus", id, status: "shortlisted" }, "Shortlisted. They've been told.")} onRead={(id) => bringIntoView(document.getElementById(`app-${id}`))} /></div>
+              )}
               {openRole === r.id && (
                 <ul className="mt-4 space-y-3">
                   {mine.length === 0 && <li className="text-sm text-slate">No applications yet.</li>}
@@ -242,7 +246,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
                       )}
                       <p className="mt-2 whitespace-pre-wrap text-ink">{a.coverNote}</p>
                       {a.links.length > 0 && <p className="mt-2 text-xs">{a.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer" className="mr-3 text-crimson underline">{l}</a>)}</p>}
-                      {a.summary ? (
+                      {a.noNana ? <p className="mt-3 text-xs text-slate">This application is read by people only, so Nana-HR doesn&apos;t check it.</p> : a.summary ? (
                         <div className="mt-3 rounded bg-paper p-3"><p className="eyebrow">Nana-HR summary · {day(a.summary.at)}</p><p className="mt-1 whitespace-pre-wrap text-xs text-ink">{a.summary.text}</p></div>
                       ) : (
                         <button className={`${ghost} mt-3`} disabled={busy} onClick={() => run({ action: "summarise", id: a.id }, "Summary ready.")}>Summarise against the requirements</button>

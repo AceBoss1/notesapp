@@ -8,6 +8,7 @@ import { hiringTeamFor } from "./jobs-server";
 import { parseNanaScore, scoreCriteria, type NanaScore } from "./jobs";
 import { SCREEN_SYSTEM } from "./careers-server";
 import { TEST_PREFIX } from "./careers";
+import { PEOPLE_ONLY } from "./shortlist";
 import {
   INTENT_MAX, REPLIES_MAX, REPLY_DRAFT_SYSTEM, cleanReplyText, draftPrompt, messagesCopyText, sendAsAllowed, senderLabel,
   type AppKind, type Reply, type ReplyFrom,
@@ -226,6 +227,7 @@ export async function nanaScoreJobApplication(db: Firestore, v: Viewer, appId: u
   const a = (await ref.get()).data();
   if (!a) throw new RepliesError("That application isn't there any more.", 404);
   await hiringTeamFor(db, { uid: v.uid }, a.orgUid).catch(() => { throw new RepliesError("Only the organisation's hiring team can do that.", 403); });
+  if (a.noNana === true) throw new RepliesError(PEOPLE_ONLY, 409);
   const job = (await db.doc(`jobs/${a.jobId}`).get()).data();
   if (!job) throw new RepliesError("That job isn't there any more.", 404);
   const criteria = scoreCriteria((job.requirements as string[]) ?? []);
@@ -252,6 +254,7 @@ export async function summariseJobApplication(db: Firestore, v: Viewer, appId: u
   const a = (await ref.get()).data();
   if (!a) throw new RepliesError("That application isn't there any more.", 404);
   await hiringTeamFor(db, { uid: v.uid }, a.orgUid).catch(() => { throw new RepliesError("Only the organisation's hiring team can do that.", 403); });
+  if (a.noNana === true) throw new RepliesError(PEOPLE_ONLY, 409);
   const job = (await db.doc(`jobs/${a.jobId}`).get()).data();
   if (!job) throw new RepliesError("That job isn't there any more.", 404);
   const user = `ROLE: ${job.title}\nREQUIREMENTS:\n${(job.requirements as string[]).map((r) => `- ${r}`).join("\n")}\n\nAPPLICATION (from the applicant, as written):\nCity: ${a.city || "not given"}\nLinks: ${((a.links as string[]) ?? []).join(", ") || "none"}\nWhy this job and what they'd bring:\n${a.coverNote}`;

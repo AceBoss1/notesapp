@@ -6,6 +6,8 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { accessFromClaims, canReviewHiring } from "@/lib/admin-access";
 import type { RolePage } from "@/lib/careers";
+import { HowItsRead } from "@/components/jobs/HowItsRead";
+import { APPLICATION_NOTE, NO_NANA_TEXT } from "@/lib/shortlist";
 import { useTurnstile } from "@/components/Turnstile";
 
 // Applying for a role with your NotesApp account (lib/careers-server.ts apply): a short note, links, optional phone and city, and consent.
@@ -18,6 +20,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText, 
   const [city, setCity] = useState("");
   const [consent, setConsent] = useState(false);
   const [futureRoles, setFutureRoles] = useState(false);
+  const [noNana, setNoNana] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -55,7 +58,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText, 
       const r = await fetch("/api/careers/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user!.getIdToken()}` },
-        body: JSON.stringify({ roleId, coverNote, links: links.split("\n"), phone, city, consent, futureRoles, ...check.field }),
+        body: JSON.stringify({ roleId, coverNote, links: links.split("\n"), phone, city, consent, futureRoles, noNana, ...check.field }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Couldn't send your application");
@@ -70,8 +73,10 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText, 
       <label>Links to your work (one per line, https)<textarea rows={3} value={links} onChange={(e) => setLinks(e.target.value)} className={field} placeholder="https://www.linkedin.com/in/…" /></label>
       <label>Phone (optional)<input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} /></label>
       <label>City (optional)<input value={city} onChange={(e) => setCity(e.target.value)} className={field} /></label>
+      <HowItsRead lines={APPLICATION_NOTE("#NotesApp")} />
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" required /> <span>{consentText}</span></label>
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={futureRoles} onChange={(e) => setFutureRoles(e.target.checked)} className="mt-0.5" /> <span>{futureText}</span></label>
+      <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={noNana} onChange={(e) => setNoNana(e.target.checked)} className="mt-0.5" /> <span>{NO_NANA_TEXT}</span></label>
       {check.box}
       {error && <p className="text-red-700" role="alert">{error}</p>}
       <button disabled={busy || !consent} className="rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper disabled:opacity-50">{busy ? "Sending…" : reviewer ? "Send a test application" : "Send my application"}</button>

@@ -1134,6 +1134,9 @@ service cloud.firestore {
     match /jobApplications/{id} { allow read, write: if false; } // also the firm's #Nana-HR inbox read stamp (hrReadAt/hrReadBy): never the applicant's to read
     match /jobOffers/{id} { allow read, write: if false; } // offer letters and contracts (lib/job-offers-server.ts): through the server only
     match /jobScores/{id} { allow read, write: if false; } // the hiring team's interview scorecards (TTL purgeAt): never the applicant's to read
+    // Shortlist with Nana-HR (lib/shortlist-server.ts): a job's must-haves and who is running it, and an organisation's count this month.
+    match /shortlistRuns/{id} { allow read, write: if false; }
+    match /shortlistUsage/{id} { allow read, write: if false; }
     match /jobSeekers/{id} { allow read, write: if false; }
     // Nana Jobs (lib/nana-jobs-server.ts): the scoring profile, the shortlist and statuses, the CV (encrypted), the watched company
     // boards and the shared pool of openings are written and read only by the server. Firms never see any of it.

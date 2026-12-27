@@ -4,6 +4,7 @@
 // matches, and the firm sees those members as suggested candidates. Pure rules here; the server side is lib/jobs-server.ts.
 import type { AccountTier } from "./users";
 import { INDUSTRY_LABEL, isIndustry } from "./profile-work";
+import type { NanaCheck } from "./shortlist";
 import { cleanTopics, topicLabel } from "./topics";
 
 export const JOBS_BRAND = "Notes Jobs";
@@ -50,6 +51,9 @@ export type JobApplication = {
   id: string; jobId: string; jobTitle: string; orgUid: string; uid: string; name: string; username: string;
   phone: string; city: string; coverNote: string; links: string[]; consentAt: string; status: JobAppStatus;
   createdAt: string; updatedAt: string; purgeAt?: string;
+  nanaOk?: string; // when they agreed to the wording that says Nana-HR may check it (27 Dec 2026); a shortlist leaves out any without it
+  noNana?: boolean; // they asked that people only read it (lib/shortlist.ts NO_NANA_TEXT): Nana-HR never checks, summarises or scores it
+  shortlist?: NanaCheck; // Nana-HR's check for a shortlist (lib/shortlist-server.ts), for the firm's hiring team only
   summary?: { text: string; at: string }; // Nana-HR's screening summary, for the firm's hiring team only (never sent to the applicant)
   nanaScore?: NanaScore; // Nana-HR's scores on the written application, for the firm's hiring team only (never sent to the applicant)
 };
@@ -151,7 +155,7 @@ export class JobsError extends Error {
 }
 
 export const consentText = (orgName: string) =>
-  `I agree that ${orgName} sees my application, my answers and my public NotesApp profile to consider me for this job, that #NotesApp keeps it, and that it's deleted 6 months after the job closes. My email address isn't shared.`;
+  `I agree that ${orgName} sees my application, my answers and my public NotesApp profile to consider me for this job, with help from Nana-HR as described above, that #NotesApp keeps it, and that it's deleted 6 months after the job closes. My email address isn't shared.`;
 
 const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const para = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
@@ -208,7 +212,7 @@ export function cleanJobApplication(b: Record<string, unknown>) {
   if (coverNote.length < 40) throw new JobsError("Tell them in a few sentences why this job, and what you'd bring to it.");
   if (b.consent !== true) throw new JobsError("Please read and agree to how your application is shared.");
   const links = list(b.links, 300, 5).filter((l) => /^https:\/\/[^\s]+\.[^\s]+/i.test(l));
-  return { phone: line(b.phone, 30), city: line(b.city, 80), coverNote, links };
+  return { phone: line(b.phone, 30), city: line(b.city, 80), coverNote, links, ...(b.noNana === true ? { noNana: true } : {}) };
 }
 
 // Matching runs for Business and Enterprise organisations' jobs.

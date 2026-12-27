@@ -13,7 +13,9 @@ import {
 // Members with their own AI key are never metered. Visitors (not signed in) use Pearl, count toward the site's month, and keep the
 // daily caps they always had.
 
-export type Meter = { uid?: string; tier: AccountTier; gem: Gem; effort: Effort };
+// pay: "included" is a use the plan gives outside the allowance (Free's 16 shortlisted applications a month: lib/shortlist-server.ts): it
+// counts toward the site's month and takes nothing from the member. "credit" is paid from bought credit only, never the allowance.
+export type Meter = { uid?: string; tier: AccountTier; gem: Gem; effort: Effort; pay?: "included" | "credit" };
 export type NanaStatus = Standing & {
   tier: AccountTier; gems: Gem[]; efforts: Effort[]; resetEvery: "day" | "week" | "month"; resetsAt: string;
   allowanceGems: "all" | "pearl"; packs: { id: string; name: string; priceKobo: number; creditKobo: number }[];
@@ -49,9 +51,10 @@ export async function meterCheck(db: Firestore, m: Meter, now: Date): Promise<Ch
   const [spent, acc] = await Promise.all([db.collection("nanaSpend").doc(month(now)).get(), m.uid ? account(db, m.uid).get() : Promise.resolve(null)]);
   const ceilingHit = (Number(spent.data()?.allowanceKobo) || 0) >= n.siteCeilingKobo;
   const when = nextReset(now, n.resetEvery).toLocaleString("en-GB", { weekday: "long", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
+  if (m.pay === "included") return ceilingHit ? { ok: false, reason: "ceiling", notice: "Nana's free allowance is paused for everyone until next month." } : { ok: true };
   if (!m.uid) return ceilingHit ? { ok: false, reason: "ceiling", notice: "Nana's AI is resting until next month, so I answered from the help centre." } : { ok: true };
   const s = standing(acc?.data() as Partial<NanaAccount> | undefined, periodKey(now, n.resetEvery), allowanceFor(m.tier));
-  const allowanceOk = covers(m.gem) && !ceilingHit;
+  const allowanceOk = m.pay !== "credit" && covers(m.gem) && !ceilingHit;
   if (canStart(s, allowanceOk)) return { ok: true };
   if (ceilingHit && s.leftKobo > 0) return { ok: false, reason: "ceiling", notice: "Nana's free allowance is paused for everyone until next month. Nana credit still works: top up on the Nana page." };
   return { ok: false, reason: "allowance", notice: covers(m.gem)
@@ -65,7 +68,7 @@ export async function meterCharge(db: Firestore, m: Meter, usage: Usage | undefi
   const n = currentPricing().nana;
   const cost = costKobo(usage ?? {}, n.rates[m.gem], n.usdKobo, CACHE_READ[m.gem]);
   const site = db.collection("nanaSpend").doc(month(now));
-  if (!m.uid) {
+  if (!m.uid || m.pay === "included") {
     await site.set({ allowanceKobo: FieldValue.increment(cost), calls: FieldValue.increment(1), month: month(now) }, { merge: true });
     return { costKobo: cost, fromAllowance: cost, fromCredit: 0 };
   }
@@ -74,7 +77,7 @@ export async function meterCharge(db: Firestore, m: Meter, usage: Usage | undefi
     const [a, sp] = await Promise.all([t.get(ref), t.get(site)]);
     const ceilingHit = (Number(sp.data()?.allowanceKobo) || 0) >= n.siteCeilingKobo;
     const s = standing(a.data() as Partial<NanaAccount> | undefined, period, allowanceFor(m.tier));
-    const out = spend(s, cost, covers(m.gem) && !ceilingHit);
+    const out = spend(s, cost, m.pay !== "credit" && covers(m.gem) && !ceilingHit);
     t.set(ref, { period, usedKobo: out.usedKobo, creditKobo: out.creditKobo, updatedAt: now.toISOString(), spentKobo: FieldValue.increment(cost) }, { merge: true });
     t.set(site, { allowanceKobo: FieldValue.increment(out.fromAllowance), creditKobo: FieldValue.increment(out.fromCredit), calls: FieldValue.increment(1), month: month(now) }, { merge: true });
     return { costKobo: cost, fromAllowance: out.fromAllowance, fromCredit: out.fromCredit };

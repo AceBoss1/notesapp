@@ -166,6 +166,8 @@ jobs:
       - run: npm run test:hr
       # Admin → #Nana-HR inbox: applicants' replies on our own roles, read and answered by the hiring team
       - run: npm run test:hr-inbox
+      # Shortlist with Nana-HR: what she is given, who pays, the Free plans' 16 a month, and that only a person moves or tells anyone
+      - run: npm run test:shortlist
       - run: npm run test:leads
       - run: npm run test:maintenance
       - run: npm run test:ops-server

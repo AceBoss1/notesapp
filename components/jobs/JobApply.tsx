@@ -5,16 +5,19 @@ import Link from "@/components/IntentLink";
 import { jobsApi, useAuthUser } from "./useAuthUser";
 import { REPORT_REASONS, REPORT_REASON_LABEL } from "@/lib/moments-rules";
 import { JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";
+import { HowItsRead } from "@/components/jobs/HowItsRead";
+import { APPLICATION_NOTE, NO_NANA_TEXT } from "@/lib/shortlist";
 import { useTurnstile } from "@/components/Turnstile";
 
 // Applying for a Notes Jobs job with your NotesApp account, and reporting a job that looks wrong.
-export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobTitle: string; consent: string }) {
+export function JobApplyForm({ jobId, jobTitle, org, consent }: { jobId: string; jobTitle: string; org: string; consent: string }) {
   const user = useAuthUser();
   const [coverNote, setCoverNote] = useState("");
   const [links, setLinks] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [agree, setAgree] = useState(false);
+  const [noNana, setNoNana] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -47,7 +50,7 @@ export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobT
     if (!check.ready) { setError(check.waitMessage); return; }
     setBusy(true); setError("");
     try {
-      await jobsApi(user, "/api/jobs/apply", { jobId, coverNote, links: links.split("\n"), phone, city, consent: agree, ...check.field });
+      await jobsApi(user, "/api/jobs/apply", { jobId, coverNote, links: links.split("\n"), phone, city, consent: agree, noNana, ...check.field });
       setDone(true);
     } catch (err) { setError(err instanceof Error ? err.message : "Couldn't send your application"); }
     finally { setBusy(false); check.reset(); }
@@ -58,7 +61,9 @@ export function JobApplyForm({ jobId, jobTitle, consent }: { jobId: string; jobT
       <label>Links to your work or CV (one per line, https)<textarea rows={3} value={links} onChange={(e) => setLinks(e.target.value)} className={field} placeholder="https://…" /></label>
       <label>Phone (optional; shared with this organisation)<input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} /></label>
       <label>City (optional)<input value={city} onChange={(e) => setCity(e.target.value)} className={field} /></label>
+      <HowItsRead lines={APPLICATION_NOTE(org)} />
       <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" required /> <span>{consent}</span></label>
+      <label className="flex items-start gap-2 text-xs text-slate"><input type="checkbox" checked={noNana} onChange={(e) => setNoNana(e.target.checked)} className="mt-0.5" /> <span>{NO_NANA_TEXT}</span></label>
       {check.box}
       {error && <p className="text-red-700" role="alert">{error}</p>}
       <button disabled={busy || !agree} className="rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper disabled:opacity-50">{busy ? "Sending…" : "Send my application"}</button>
