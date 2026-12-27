@@ -18,26 +18,25 @@ const signIn = async (page, email, at = "/login") => {
   await page.fill("input[type=email]", `${email}@demo.notesapp`); await page.fill("input[type=password]", "demo-password-1");
   await page.press("input[type=password]", "Enter"); await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 120_000 });
 };
-const step = async (name, page, f, full) => { const n = `${kind}-${name}`; try { await f(); await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/${n}.png`, fullPage: !!full }); log("ok", n); } catch (e) { log("FAIL", n, String(e.message).slice(0, 500)); await page.screenshot({ path: `${OUT}/${n}-FAIL.png` }).catch(() => {}); } };
+const step = async (name, page, f, tall) => { const n = `${kind}-${name}`; try { await f(); await page.getByText("Don't ask again").first().click({ timeout: 1500 }).catch(() => {}); if (tall) { await page.setViewportSize({ width: phone ? 412 : 1366, height: tall }); await page.evaluate(() => scrollTo(0, 0)); } await page.waitForTimeout(1500); await page.screenshot({ path: `${OUT}/${n}.png` }); if (tall) await page.setViewportSize(phone ? { width: 412, height: 839 } : { width: 1366, height: 860 }); log("ok", n); } catch (e) { log("FAIL", n, String(e.message).slice(0, 500)); await page.screenshot({ path: `${OUT}/${n}-FAIL.png` }).catch(() => {}); } };
 const go = (p, u) => p.goto(`${B}${u}`, { waitUntil: "domcontentloaded" });
 const see = (p, u, text) => async () => { await go(p, u); await p.getByText(text, { exact: false }).first().waitFor({ timeout: 120_000 }); await p.waitForTimeout(1500); };
 const g = await make();
 if (phase === "after") {
-  await step("08-champion", g, see(g, "/valentine/show", "Adaeze wins the final"), true);
+  await step("08-champion", g, see(g, "/valentine/show", "Adaeze wins the final"), phone ? 1000 : 860);
   await step("09-crown", g, see(g, "/u/adaeze", "champion, Valentine 2027"));
   await browser.close(); process.exit(0);
 }
 await step("00-home", g, see(g, "/", "Love did what?"));
-await step("01-page", g, see(g, "/valentine", "Three ways to win"), true);
-await step("05-show", g, see(g, "/valentine/show", "The four contenders"), true);
-await step("10-rules", g, see(g, "/valentine/rules", "Who can enter"), true);
+await step("01-page", g, see(g, "/valentine", "Three ways to win"), phone ? 2120 : 1560);
+await step("05-show", g, see(g, "/valentine/show", "The four contenders"), phone ? 1420 : 1240);
 await step("04-about-me", g, async () => { await see(g, "/valentine/about-me?entry=clockit_s1", "This story is about me")(); await g.locator("input[autocomplete=name]").fill("Example person"); });
 await g.context().close();
 const a = await make();
 await step("sign-ada", a, () => signIn(a, "ada"));
-await step("02-enter", a, async () => { await see(a, `/valentine/enter?kind=clockit&ref=${phone ? "p1" : "p2"}`, "Enter this story?")(); for (const c of await a.locator("form input[type=checkbox]").all()) { const t = await c.locator("xpath=..").innerText(); if (!t.includes("₦1m")) await c.check(); } }, true);
+await step("02-enter", a, async () => { await see(a, `/valentine/enter?kind=clockit&ref=${phone ? "p1" : "p2"}`, "Enter this story?")(); for (const c of await a.locator("form input[type=checkbox]").all()) { const t = await c.locator("xpath=..").innerText(); if (!t.includes("₦1m")) await c.check(); } }, phone ? 1500 : 1240);
 await step("02b-entered", a, async () => { await a.getByRole("button", { name: "Enter the challenge" }).click(); await a.getByText("You're in").waitFor(); });
-await step("03-points", a, see(a, "/valentine/points", "Your love story points"), true);
+await step("03-points", a, see(a, "/valentine/points", "Your love story points"), phone ? 1720 : 1500);
 await a.context().close();
 const j = await make();
 await step("sign-judge", j, () => signIn(j, "judge"));
@@ -57,7 +56,7 @@ if (phone) {
 } else {
   const b = await make();
   await step("sign-boss", b, () => signIn(b, "boss", "/admin/login"));
-  await step("12-admin", b, async () => { await see(b, "/admin/valentine", "The switches")(); await b.getByText("Dates, numbers and judges").click(); }, true);
+  await step("12-admin", b, async () => { await see(b, "/admin/valentine", "The switches")(); await b.getByText("Dates, numbers and judges").click(); }, 2060);
   await step("13-admin-preview", b, async () => { await b.getByRole("button", { name: "Points", exact: true }).click(); await b.locator("[data-preview]").scrollIntoViewIfNeeded(); });
 }
 await browser.close();
