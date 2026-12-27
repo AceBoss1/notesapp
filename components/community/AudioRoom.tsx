@@ -976,7 +976,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
 
   // Notes Live's feed: a viewer watches in the full-screen player. Anyone with a job in the room (on stage, a moderator, invited up)
   // gets the room as it has always been, and so does a viewer who taps "Full room view".
-  const popBar = corners && <span className="flex flex-wrap items-center gap-2" data-pop-corners>{corners.left}{corners.right}{corners.sheet}</span>;
+  const popBar = corners && <div className="flex items-center justify-between gap-2 px-5 pt-3" data-pop-corners><span className="min-w-0">{corners.left}</span><span className="shrink-0">{corners.right}</span>{corners.sheet}</div>;
   const feedView = skin === "feed" && !classic && (!room || (role === "listener" && !perms.length && !live.you?.mod && !myInvite));
   const programme = room && !studioOn(room) && showsGameStage(room) ? (
     <GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
@@ -1008,7 +1008,6 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.25em] text-white/55">{room?.communityName || (room?.profile ? `@${room.profile.hostUsername}` : room?.paid ? "Paid live" : "Audio room")} · <span className="text-[#FF6B6B]">● Live</span> {room ? duration(secs) : ""}</p>
           <h1 className="mt-1 font-display text-2xl leading-tight sm:text-3xl">{room?.title ?? title ?? "Joining…"}</h1>
           <p className="mt-1 text-xs text-white/50" aria-live="polite">{note || (room ? `${stage.length} on stage · ${listening.toLocaleString("en-GB")}${cap ? ` of ${cap.toLocaleString("en-GB")}` : ""} listening${room?.guests ? ` · ${room.guests.toLocaleString("en-GB")} as guests` : ""}${full ? " (full)" : ""} · ${mode === "relay" ? "through the relay" : "phone to phone"}${room && isRecorded(room) ? "" : ", nothing recorded"}` : "Connecting…")}</p>
-          {popBar && <div className="mt-2">{popBar}</div>}
           {challengeRoomLine(room) ? <p className="mt-1 text-xs text-white/70">🏆 {challengeRoomLine(room)}</p> : null}
           {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
@@ -1024,6 +1023,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           {skin === "feed" && classic && role === "listener" && <button type="button" onClick={() => setClassic(false)} className="shrink-0 rounded-full bg-white px-4 py-2 font-ui text-xs font-bold text-ink">↩ Back to Notes Live</button>}
         </span>
       </header>
+      {popBar}
 
       <div className="flex-1 overflow-y-auto px-5 pb-6 pt-6">
         {role === "host" && prompt && !(prompt.kind === "drop" && myCam) && !(prompt.kind !== "drop" && !videoUp) && (

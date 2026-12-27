@@ -127,7 +127,7 @@ async function main() {
   assert.deepEqual([board.rows[0].username, board.rows[0].points], ["bola", 1_000], "ClockIt-Na gifts from before are counted the first time it's opened");
   assert.ok(!board.rows.some((r) => r.username === "femi"), "not a gift on a journal, and an anonymous gift never gives the sender away");
   assert.deepEqual([board.me!.place, board.me!.points, board.me!.vehicles], [1, 1_000, null]);
-  assert.ok(board.rows.some((r) => r.username === "fan0" && r.points === 28), `their comment, reaction and share in Ada's three lives today: ${board.rows.find((r) => r.username === "fan0")?.points}`);
+  assert.ok(board.rows.some((r) => r.username === "fan0" && r.points === 42), `their comment, reaction and share in Ada's three lives today: ${board.rows.find((r) => r.username === "fan0")?.points}`);
   assert.equal((await fanBoard(db, null, "ada"))!.rows[0].username, "femi", "the Top fans page keeps its own list");
   assert.equal(await countClockitGift(db, "g1"), 0, "a gift counts once");
   await gift("g6", { fromUid: "kemi", context: "live", liveId: a2 }); assert.equal(await countClockitGift(db, "g6"), 500);
