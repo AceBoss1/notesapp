@@ -6,7 +6,7 @@ permissions: { contents: write }
 jobs:
   shots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: 1
       NEXT_PUBLIC_FIREBASE_API_KEY: x
@@ -34,8 +34,9 @@ jobs:
           echo "FIREBASE_SERVICE_ACCOUNT_KEY=$(cat sa.json)" >> "$GITHUB_ENV"; rm key.pem sa.json
       - name: Take the pictures
         run: |
+          sed -i "s/^const nextConfig = {/const nextConfig = {\n  reactStrictMode: false,/" next.config.js && grep -n reactStrictMode next.config.js
           (npx next dev -p 3000 > next.log 2>&1 &)
-          npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-notesapp "npx -y tsx scripts/seed-demo.ts && npx -y tsx tests/shots/seed.ts && npx -y wait-on@8 -t 240000 http://127.0.0.1:3000/robots.txt && timeout 1500 node tests/shots/shots.mjs"
+          npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-notesapp "npx -y tsx scripts/seed-demo.ts && npx -y tsx tests/shots/seed.ts && npx -y wait-on@8 -t 240000 http://127.0.0.1:3000/robots.txt && bash tests/shots/both.sh"
       - name: Server log, if something failed
         if: always()
         run: tail -n 60 next.log

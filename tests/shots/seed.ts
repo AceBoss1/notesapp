@@ -24,7 +24,7 @@ const FANS: [string, string, string, number, string?][] = [["f_kemi", "Kemi", "#
   for (const h of HOSTS) {
     b.set(db.doc(`users/${h.uid}`), { uid: h.uid, username: h.u, displayName: h.n, avatar: face(h.n[0], h.c), bio: "", role: "reader", accountTier: "pro", createdAt: iso(now - 90 * DAY), suspended: false }); b.set(db.doc(`usernames/${h.u}`), { uid: h.uid });
     b.set(db.doc(`communityRooms/${h.id}`), {
-      cid: "", communityName: "", title: h.title, hostUid: h.uid, hostName: h.n, hostBooks: false, speakers: [], hands: {}, joined: { [h.uid]: { name: h.n, avatar: face(h.n[0], h.c), at: iso(now - 42 * 60_000), seen: soon } }, status: "live", mode: h.id === "live_kola" ? "p2p" : "relay", countedAt: soon, chatSlow: 0, published: {}, videoOn: {}, handInfo: {}, stageVideo: false, createdAt: iso(now - 42 * 60_000), peak: h.w,
+      cid: "", communityName: "", title: h.title, hostUid: h.uid, hostName: h.n, hostBooks: false, speakers: [], hands: {}, joined: { [h.uid]: { name: h.n, avatar: face(h.n[0], h.c), at: iso(now - 42 * 60_000), seen: soon } }, status: "live", mode: ["live_kola", "live_ife"].includes(h.id) ? "p2p" : "relay", countedAt: soon, chatSlow: 0, published: {}, videoOn: {}, handInfo: {}, stageVideo: false, createdAt: iso(now - 42 * 60_000), peak: h.w,
       listening: h.w, likes: 742, stageMode: "approve", mods: {}, invites: {}, micMuted: {}, poster: h.id === "live_ada" ? poster : face(h.n[0], h.c),
       profile: { audience: "everyone", hostUsername: h.u, gifts: true, notified: true, guests: true, clockit: true, category: h.cat, ...(h.st ? { state: h.st } : {}) },
     });
@@ -33,8 +33,8 @@ const FANS: [string, string, string, number, string?][] = [["f_kemi", "Kemi", "#
   // DJ Kola's counters too, since their heartbeat adds them up (the host's own view): the same points every minute, for the next hour.
   const m0 = Math.floor(now / 60_000), by: Record<string, Record<string, object>> = {};
   for (let m = m0 - 10; m < m0 + 60; m++) (by[`${Math.floor(m / 10)}_0`] ??= {})[String(m)] = { comments: 82, taps: 72, gifts: 41, reactions: 28, shares: 25 };
-  for (const [id, d] of Object.entries(by)) b.set(db.doc(`communityRooms/live_kola/popShards/${id}`), d);
-  for (let i = 0; i < 212; i++) b.set(db.doc(`communityRooms/live_kola/pop/p${i}`), { w: "full", wAt: now, last: now, act: now + 3_600_000 });
+  for (const l of ["live_kola", "live_ife"]) for (const [id, d] of Object.entries(by)) b.set(db.doc(`communityRooms/${l}/popShards/${id}`), d);
+  for (const [l, n] of [["live_kola", 212], ["live_ife", 60]] as const) for (let i = 0; i < n; i++) b.set(db.doc(`communityRooms/${l}/pop/p${i}`), { w: "full", wAt: now, last: now, act: now + 3_600_000 });
   b.set(db.doc("serverConfig/rooms"), { overrides: { relayListeners: 10_000 } });
   await b.commit();
   const c = db.batch();
@@ -48,6 +48,6 @@ const FANS: [string, string, string, number, string?][] = [["f_kemi", "Kemi", "#
   chat.forEach(([from, name, text, ev], i) => c.set(db.doc(`communityRooms/live_ada/chat/c${i}`), { from, name, avatar: "", text, at: iso(now - (60 - i) * 1000), ...(ev ? { ev } : {}) }));
   c.set(db.doc("liveRanking/top"), { id: "live_tobi", since: now, at: now + DAY, held: { live_tobi: now }, checks: {} });
   await c.commit();
-  await auth.createUser({ uid: "h_kola", email: "kola@demo.notesapp", password: "demo-password-1", displayName: "DJ Kola", emailVerified: true }).catch(() => {});
+for (const [uid, email, displayName] of [["h_kola", "kola", "DJ Kola"], ["h_ife", "ife", "Ife Strings"], ["f_tari", "tari", "Tari"]]) await auth.createUser({ uid, email: `${email}@demo.notesapp`, password: "demo-password-1", displayName, emailVerified: true }).catch(() => {});
   console.log("seeded lives"); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
