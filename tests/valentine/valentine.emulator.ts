@@ -1,4 +1,4 @@
-// The Valentine creator challenge end to end (lib/valentine-server.ts): hidden until switched on; entering; what counts and what doesn't;
+// The Valentine creator challenge end to end (lib/valentine-server.ts): only what's coming until the details are switched on; entering; what counts and what doesn't;
 // new members who stay; a live and a NotesCube entry; "This story is about me"; the judges; the show; winners named once, announced and
 // given once; what's kept is deleted. Run: npm run test:valentine-server.
 import assert from "node:assert/strict";
@@ -20,14 +20,18 @@ const db = getFirestore();
   await clip("m1", "ada");
   const ada = { uid: "ada", emailVerified: true };
 
-  // Hidden: nothing public, nothing can be entered, the cron does nothing.
-  assert.equal((await V.publicValentine(db, t("06T10:00:00Z"))).phase, "hidden");
-  await assert.rejects(V.enter(db, ada, { kind: "clockit", ref: "m1", promises: yes }, t("06T10:00:00Z")), /Not found/);
-  await assert.rejects(V.myValentine(db, "ada", t("06T10:00:00Z")), /Not found/);
-  await assert.rejects(V.askAbout(db, { entry: "clockit_m1", name: "X", contact: "x@y.zz", why: "that is me in it" }, null, t("06T10:00:00Z")), /Not found/);
-  assert.equal(await V.sweepValentine(db, t("06T10:00:00Z"), deps), 0);
-  await assert.rejects(V.saveValentineSettings(db, "boss", { open: true }), /Show the pages/);
-  await V.saveValentineSettings(db, "boss", { shown: true, open: true, minMembers: 1, judges: ["judy"] });
+  // Only saying what's coming (as it starts), then hidden: on any day nothing can be entered, read or asked, and the cron does nothing.
+  for (const phase of ["teaser", "hidden"] as const) {
+    if (phase === "hidden") await V.saveValentineSettings(db, "boss", { shown: false });
+    assert.equal((await V.publicValentine(db, t("06T10:00:00Z"))).phase, phase);
+    await assert.rejects(V.enter(db, ada, { kind: "clockit", ref: "m1", promises: yes }, t("06T10:00:00Z")), phase === "teaser" ? /aren't open yet/ : /Not found/);
+    assert.equal((await db.collection("valentineEntries").get()).size, 0); assert.equal((await db.collection("valentineEntrants").get()).size, 0);
+    await assert.rejects(V.myValentine(db, "ada", t("06T10:00:00Z")), /Not found/); await assert.rejects(V.remindMe(db, "ada", t("06T10:00:00Z")), /Not found/);
+    await assert.rejects(V.askAbout(db, { entry: "clockit_m1", name: "X", contact: "x@y.zz", why: "that is me in it" }, null, t("06T10:00:00Z")), /Not found/);
+    assert.equal(await V.sweepValentine(db, t("06T10:00:00Z"), deps), 0);
+  }
+  await assert.rejects(V.saveValentineSettings(db, "boss", { shown: true, open: true }), /prizes, dates and rules before/);
+  await V.saveValentineSettings(db, "boss", { shown: true, details: true, open: true, minMembers: 1, judges: ["judy"] });
 
   // Entering.
   const go = (me: { uid: string; emailVerified: boolean }, ref: string, promises: unknown = yes, kind = "clockit") => V.enter(db, me, { kind, ref, promises }, t("06T12:00:00Z"));
