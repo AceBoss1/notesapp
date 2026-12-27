@@ -11,6 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.327.0",
+    bump: "minor",
+    date: "2026-12-27",
+    changes: [
+      { kind: "added", text: "Live popularity: a live earns points from its viewers' taps, comments, reactions, shares and gifts in the last 10 minutes. The more people take part, the higher it shows in the feed, on Explore, ClockIt-Na, Notes Live and NotesCube. Every fourth place goes to a smaller live with very active viewers, marked Rising." },
+      { kind: "added", text: "ClockIt-Na lives: tap the points at the top left for Popular lives, with everyone, the same category or the same state. Tap the cup at the top right for the creator's top fans on ClockIt-Na. Both open over the live, which keeps playing." },
+      { kind: "added", text: "Hosts: tap your points to see what brought them in and how many more you need for the next place." },
+      { kind: "added", text: "Go live: choose what your live is about, and, if you like, show your state to be ranked there. Your state is off unless you choose it." },
+      { kind: "added", text: "The top live is offered in a small bar at the top of the page while you're on #NotesApp, at most twice a day." },
+      { kind: "changed", text: "Lives by someone you blocked, or who blocked you, no longer show in your lists of lives." },
+      { kind: "added", text: "For our team: Admin → Limits → Live popularity has the switches and numbers for the points, Rising and the top live." },
+    ],
+  },
+  {
     version: "v0.325.0",
     bump: "minor",
     date: "2026-12-27",

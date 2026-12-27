@@ -5,6 +5,7 @@ import Link from "@/components/IntentLink";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import { GUEST_BEAT_MS, GUEST_NO_TEXT } from "@/lib/live-guests";
 import type { GuestView } from "@/lib/live-guests-server";
+import { usePopCorners } from "./LivePopularity";
 import LivePlayer, { FeedGate, FollowPlus } from "./LivePlayer";
 
 // Watching a live without an account (docs/GUEST_LIVES.md; the approved mockups are docs/mockups/guest-lives). The live plays, with
@@ -117,6 +118,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   }, [feed, v]);
   const askedOnHeart = useRef(false);
 
+  const corners = usePopCorners({ id, on: !!feed && !!v && !v.no, host: v?.host.name ?? "", username: v?.host.username ?? "" });
   const back = `/live/${id}?from=guest`;
   const joinSheet = sheet && v ? (
     <div className="absolute inset-0 z-30 flex items-end bg-black/45" role="dialog" aria-modal="true" aria-label="Join #NotesApp" onClick={() => setSheet(null)}>
@@ -161,6 +163,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
         onGift={() => setSheet("gift")} onShare={() => setShare(true)}
         more={[{ label: "Sign in", href: `/login?next=${encodeURIComponent(back)}` }, { label: "Join #NotesApp free", href: `/signup?next=${encodeURIComponent(back)}` }, { label: "🎟 Paid lives", href: "/lives/paid" }]}
         comment={{ kind: "prompt", label: "Sign in to comment…", onClick: () => setSheet("chat") }}
+        corners={corners}
         status={watching && !Object.keys(sounds).length && !lead ? "Connecting…" : ""}
         notice={note ? (
           <div className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs text-ink" role="note">

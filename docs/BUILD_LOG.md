@@ -4342,3 +4342,7 @@ needed to continue using it or wait for next month". Built to the sample he appr
   `NANA_SHORTLIST_DAILY` (default 5000) caps our account across the site, apart from `NANA_DAILY_LIMIT`.
 - The new collections are server-only; Firestore refuses a path with no rule, so nothing waits for the rules deploy.
 - Tests: `npm run test:shortlist`.
+
+**Live popularity (v0.327.0, 27 Dec 2026)**: Adams asked that a live's taps, comments, reactions, shares and gifts decide how widely it shows,
+that a ClockIt-Na live has its place at the top left and its own fans at the top right, and that both boards float over the live only when
+tapped. Built from the approved sample; `docs/LIVE_POPULARITY.md` has the points, the guards and what's kept where.

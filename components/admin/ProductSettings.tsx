@@ -16,7 +16,7 @@ import { CORNER_LABEL, WATERMARK_CORNERS, WATERMARK_SETTINGS, type WatermarkSett
 export type RoomGroup = NonNullable<RoomSettingDef["group"]> | "";
 export type Elsewhere = { href: string; label: string; note: string };
 export type Fact = { label: string; value: string };
-const ROOM_HEADING: Record<RoomGroup, string> = { "": "Audio rooms", live: "Live mode (video in relay rooms)", paid: "Paid lives", ppm: "Pay-per-minute sessions", guests: "Guests in lives (watching without an account)" };
+const ROOM_HEADING: Record<RoomGroup, string> = { "": "Audio rooms", live: "Live mode (video in relay rooms)", paid: "Paid lives", ppm: "Pay-per-minute sessions", guests: "Guests in lives (watching without an account)", pop: "Live popularity" };
 
 export default function ProductSettings({ user, access, limitGroups = [], roomGroups = [], watermark = false, elsewhere = [], facts = [], none, children }: {
   user: User; access: Access | null; limitGroups?: string[]; roomGroups?: RoomGroup[]; watermark?: boolean; elsewhere?: Elsewhere[]; facts?: Fact[];

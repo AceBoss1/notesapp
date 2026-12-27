@@ -5,6 +5,7 @@ import { stageOf, type RoomDoc } from "./rooms";
 import { postRoomEvent } from "./room-events-server";
 import { findGift } from "./gift-catalogue";
 import { studioOf, studioOn } from "./studio";
+import { countInLive } from "./live-popularity-server";
 import {
   FORMAT_LABEL, TAP_SHARDS, addToSide, battleOn, cleanSetup, finished, giftPoints, goalReached, goalText, newBattle, refreshDue, resultLine, sideIndex, takeTaps, timeUp, withFan,
   type BattleFan, type LiveBattle, type TapBucket,
@@ -175,6 +176,7 @@ export async function sendTaps(db: Firestore, uid: string, id: unknown, sideIn: 
     return { took: take, mine };
   });
   if (refreshDue(b, now.getTime())) await refreshTaps(db, ref.id, b.round, now).catch((e) => console.error("[battle] tap count", e));
+  if (res.took) await countInLive(db, ref.id, r, uid, "taps", { n: res.took }, now); // they count for the live's popularity too
   return res;
 }
 

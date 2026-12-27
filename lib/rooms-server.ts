@@ -30,6 +30,7 @@ import { beatWatchMs, keepAtEnd, keepWatchTime, maybeCheckLive } from "./challen
 import type { LiveRecordChoice } from "./live-tickets";
 import { dropBattleDocs, finishBattle } from "./live-wars-server";
 import { dropGameDocs } from "./live-games-server";
+import { countInLive, dropPopularity, hostBeatScore } from "./live-popularity-server";
 import type { LiveFormat } from "./live-wars";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
@@ -316,6 +317,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   else await ref.update({ [`joined.${uid}.seen`]: now.toISOString(), ...(uid === r.hostUid && r.away ? { away: FieldValue.delete() } : {}) });
   if (r.mode === "relay" && countDue(r, now.getTime())) await recount(db, ref.id, now).catch(() => null);
   if (uid === r.hostUid) await flushJoins(db, ref.id, now).catch(() => {}); // joins grouped during a rush (lib/room-events-server.ts)
+  if (uid === r.hostUid) await hostBeatScore(db, ref.id, r, now).catch((e) => console.error("[rooms] popularity", e)); // the live's points (lib/live-popularity.ts)
   // Live mode: the host's beat brings their minutes and prompts (and enforces the budget); a speaker sending video enforces it too.
   // Listeners' beats never touch it, so a big room costs nothing more.
   // On the live-rooms worker the host also gets the raised hands it reported (so they still show if the host's socket is down).
@@ -776,6 +778,7 @@ export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text
     const m: RoomChat = { from: uid, name: r.joined[uid].name, avatar: r.joined[uid].avatar, text: t, at, ...mark };
     await msg.set(m);
     await edge(m);
+    await countInLive(db, ref.id, r, uid, "comments", { text: t }, now);
     return { ok: true };
   }
   let sent: RoomChat | null = null;
@@ -790,6 +793,7 @@ export async function sendRoomChat(db: Firestore, uid: string, id: unknown, text
     tx.update(pref, { chatAt: at });
   });
   if (sent) await edge(sent);
+  if (sent) await countInLive(db, ref.id, r, uid, "comments", { text: t }, now); // popularity (lib/live-popularity.ts)
   return { ok: true };
 }
 
@@ -884,6 +888,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   if (ended.battle) await dropBattleDocs(db, id).catch((e) => console.error("[rooms] battle docs", e));
   // Stream a game: the votes go (the last game stays on the room doc, for its highlight's caption).
   if (ended.game) await dropGameDocs(db, id).catch((e) => console.error("[rooms] game docs", e));
+  // Its popularity points and counters go.
+  if (ended.profile) await dropPopularity(db, id).catch((e) => console.error("[rooms] popularity docs", e));
   // Relay rooms: the Cloudflare session records and the listeners go (the sessions themselves close when the browsers do).
   for (const sub of ["relay", "people", "live"]) {
     for (let more = true; more;) {
@@ -1137,6 +1143,7 @@ export async function markRoomEvent(db: Firestore, uid: string, id: unknown, kin
     const host = hostHandle ? `@${hostHandle}` : r.hostName;
     const text = kind === "like" ? `${who} liked the live` : kind === "share" ? `${who} shared the live` : `${who} followed ${host}`;
     await postRoomEvent(db, ref.id, kind, text, now, r);
+    if (kind !== "follow") await countInLive(db, ref.id, r, uid, kind === "like" ? "reactions" : "shares", {}, now);
   }
   const likes = kind === "like" ? Number(((await ref.get()).data() as RoomDoc | undefined)?.likes ?? 0) : undefined;
   return { ok: true, posted: first, ...(likes !== undefined ? { likes } : {}) };

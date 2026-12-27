@@ -3,6 +3,7 @@ import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { goLiveCheck, liveNow, profileLiveLobby, profileLiveOf, profileLiveSummary, startProfileLive } from "@/lib/profile-lives-server";
 import { rateLimit } from "@/lib/rate-limit";
+import { blockedWith } from "@/lib/live-popularity-server";
 import { linkedinLiveStatus, syncLinkedInComments } from "@/lib/linkedin-live-server";
 import { CommunityError } from "@/lib/community-server";
 import { iceServers } from "@/lib/calls-server";
@@ -43,7 +44,11 @@ export async function GET(req: NextRequest) {
     // Free lives from profiles (lib/profile-lives-server.ts): ?live_now=1 (public ones on now) · ?profile=<username> (that member's live, if
     // any, and whether this viewer may join) · ?live=<roomId> (its lobby) · ?summary=<roomId> (the host's summary).
     const noStore = { headers: { "Cache-Control": "no-store" } };
-    if (q.get("live_now")) return NextResponse.json({ lives: await liveNow(db) }, noStore);
+    if (q.get("live_now")) {
+      // Nobody sees a live by someone they blocked, or who blocked them.
+      const [lives, hidden] = await Promise.all([liveNow(db, 50), uid ? blockedWith(db, uid).catch(() => new Set<string>()) : new Set<string>()]);
+      return NextResponse.json({ lives: lives.filter((l) => !hidden.has(l.hostUid)).slice(0, 20) }, noStore);
+    }
     if (q.get("profile")) return NextResponse.json({ live: await profileLiveOf(db, String(q.get("profile")), uid) }, noStore);
     if (q.get("live")) {
       const l = await profileLiveLobby(db, String(q.get("live")), uid);

@@ -8,6 +8,7 @@ export type { Entrance } from "./fans";
 
 // Server side of fan levels and subscription tiers (lib/fans.ts). Collections, all server-only in firestore.rules:
 //   fanScores/{creatorUid}_{fanUid}  a fan's all-time points with one creator, and today's counted actions (the daily caps)
+//   clockitFanScores/{creatorUid}_{fanUid}  the same, for what the fan did on ClockIt-Na only (v0.327.0, "ClockIt-Na's own fans" below)
 //   fanPrefs/{fanUid}                the vehicles a fan picked for their live entrances
 //   serverConfig/fans                Admin → Limits → Subscriptions and fans (tier price ranges and the VIP/VVIP commission shares)
 // A subscriber's tier is on their subscriptions/{uid}_{username} record (public, as before), Premium when missing.
@@ -32,16 +33,20 @@ export async function saveFanSettings(db: Firestore, input: unknown, adminUid: s
   topCache.clear();
   return settingsCache.data;
 }
-export const resetFanCaches = () => { settingsCache = null; topCache.clear(); };
+export const resetFanCaches = () => { settingsCache = null; topCache.clear(); seeded.clear(); };
 
 // ── Points ──
+// Two lists, kept the same way: "all" is a creator's Top fans across #NotesApp; "clockit" is ClockIt-Na's own (Adams, 27 Dec 2026: "it
+// should look exactly like the current NotesApp fan leadedboard but it should be ClockIt-Na"), shown floating over a ClockIt-Na live.
+export type FanList = "all" | "clockit";
+const FAN_COLL: Record<FanList, string> = { all: "fanScores", clockit: "clockitFanScores" };
 const lagosDay = (d: Date) => new Date(d.getTime() + 3_600_000).toISOString().slice(0, 10);
 export type FanScore = { creatorUid: string; fanUid: string; points: number; day: string; dayCounts: Partial<Record<FanAction, number>>; updatedAt: string };
 
 // Adds points for an action (within today's cap) or money paid (kobo). Never for a member and themselves. Returns the points added.
-export async function addFanPoints(db: Firestore, creatorUid: string | null | undefined, fanUid: string | null | undefined, what: { action: FanAction } | { kobo: number }, now = new Date()): Promise<number> {
+export async function addFanPoints(db: Firestore, creatorUid: string | null | undefined, fanUid: string | null | undefined, what: { action: FanAction } | { kobo: number }, now = new Date(), listed: FanList = "all"): Promise<number> {
   if (!creatorUid || !fanUid || creatorUid === fanUid) return 0;
-  const ref = db.doc(`fanScores/${creatorUid}_${fanUid}`);
+  const ref = db.doc(`${FAN_COLL[listed]}/${creatorUid}_${fanUid}`);
   const day = lagosDay(now);
   const added = await db.runTransaction(async (t) => {
     const prev = (await t.get(ref)).data() as FanScore | undefined;
@@ -58,7 +63,7 @@ export async function addFanPoints(db: Firestore, creatorUid: string | null | un
     t.set(ref, { creatorUid, fanUid, points: (prev?.points ?? 0) + pts, day, dayCounts: counts, updatedAt: now.toISOString() } satisfies FanScore);
     return pts;
   });
-  if (added > 0) topCache.delete(creatorUid);
+  if (added > 0) topCache.delete(`${listed}:${creatorUid}`);
   return added;
 }
 // For callers that know the creator by username (shares carry the creator's handle).
@@ -72,12 +77,17 @@ export async function addFanPointsByUsername(db: Firestore, creatorUsername: str
 type Top = { uid: string; points: number }[];
 const topCache = new Map<string, { at: number; list: Top }>();
 const TOP_TTL = 60_000;
-export async function topFanList(db: Firestore, creatorUid: string, now = Date.now()): Promise<Top> {
-  const hit = topCache.get(creatorUid);
+export async function topFanList(db: Firestore, creatorUid: string, now = Date.now(), listed: FanList = "all"): Promise<Top> {
+  const key = `${listed}:${creatorUid}`;
+  const hit = topCache.get(key);
   if (hit && now - hit.at < TOP_TTL) return hit.list;
-  const snap = await db.collection("fanScores").where("creatorUid", "==", creatorUid).orderBy("points", "desc").limit(TOP_FANS).get();
-  const list = snap.docs.map((d) => ({ uid: String(d.data().fanUid), points: Number(d.data().points) || 0 })).filter((r) => r.points > 0);
-  topCache.set(creatorUid, { at: now, list });
+  const all = db.collection(FAN_COLL[listed]).where("creatorUid", "==", creatorUid);
+  const best = all.orderBy("points", "desc").limit(TOP_FANS);
+  // ClockIt-Na's list before its index is deployed (firestore.indexes.json): sorted here instead.
+  const docs = listed === "all" ? (await best.get()).docs
+    : await best.get().then((s) => s.docs).catch(async () => (await all.limit(5_000).get()).docs.sort((a, b) => (Number(b.data().points) || 0) - (Number(a.data().points) || 0)).slice(0, TOP_FANS));
+  const list = docs.map((d) => ({ uid: String(d.data().fanUid), points: Number(d.data().points) || 0 })).filter((r) => r.points > 0);
+  topCache.set(key, { at: now, list });
   return list;
 }
 // A place on the list, ties sharing the higher place's order as Firestore returned it (most points first).
@@ -122,7 +132,8 @@ export type FanBoard = {
   rows: FanRow[];
   me: { points: number; place: number | null; fans: number; tier: SubTier | null; next: { place: number; needed: number } | null; vehicles: Vehicle[] | null; picks: Partial<Record<string, Vehicle>> } | null;
 };
-export async function fanBoard(db: Firestore, viewer: { uid: string; username?: string } | null, creatorUsername: string): Promise<FanBoard | null> {
+// listed "clockit": ClockIt-Na's own list, the same board and badges (no entrance vehicles: those go by the list across #NotesApp).
+export async function fanBoard(db: Firestore, viewer: { uid: string; username?: string } | null, creatorUsername: string, listed: FanList = "all"): Promise<FanBoard | null> {
   const claim = (await db.doc(`usernames/${creatorUsername}`).get()).data();
   if (!claim?.uid) return null;
   const creatorUid = String(claim.uid);
@@ -132,7 +143,8 @@ export async function fanBoard(db: Firestore, viewer: { uid: string; username?: 
   const name = String(creator.displayName || creatorUsername);
   const self = viewer?.uid === creatorUid;
   const hidden = !self && (pub.data()?.fansHidden === true || keptOffLists(creator));
-  const list = await topFanList(db, creatorUid);
+  if (listed === "clockit") await seedClockitFans(db, creatorUid).catch((e) => console.error("[fans] ClockIt-Na gifts from before", e));
+  const list = await topFanList(db, creatorUid, Date.now(), listed);
   const rows: FanRow[] = [];
   if (!hidden) {
     const users = await Promise.all(list.map((r) => db.doc(`users/${r.uid}`).get()));
@@ -150,20 +162,67 @@ export async function fanBoard(db: Firestore, viewer: { uid: string; username?: 
   }
   let me: FanBoard["me"] = null;
   if (viewer && !self) {
-    const mine = (await db.doc(`fanScores/${creatorUid}_${viewer.uid}`).get()).data();
+    const scores = db.collection(FAN_COLL[listed]).where("creatorUid", "==", creatorUid);
+    const mine = (await db.doc(`${FAN_COLL[listed]}/${creatorUid}_${viewer.uid}`).get()).data();
     const points = Number(mine?.points) || 0;
     let place = placeIn(list, viewer.uid);
-    if (!place && points > 0) place = (await db.collection("fanScores").where("creatorUid", "==", creatorUid).where("points", ">", points).count().get()).data().count + 1;
-    const fans = (await db.collection("fanScores").where("creatorUid", "==", creatorUid).count().get()).data().count;
+    if (!place && points > 0) place = await scores.where("points", ">", points).count().get().then((c) => c.data().count + 1).catch(() => null);
+    const fans = (await scores.count().get()).data().count;
     const tier = await activeTier(db, viewer.uid, creatorUsername).catch(() => null);
     const prefs = (await db.doc(`fanPrefs/${viewer.uid}`).get()).data()?.vehicles ?? {};
     me = {
       points, place: points > 0 ? place : null, fans, tier,
       next: nextBand(points > 0 ? place : null, points, (p) => (list[p - 1] ? list[p - 1].points : null)),
-      vehicles: entranceChoices(place, tier), picks: prefs,
+      vehicles: listed === "all" ? entranceChoices(place, tier) : null, picks: prefs,
     };
   }
   return { creator: { uid: creatorUid, username: creatorUsername, displayName: name }, hidden, rows, me };
+}
+
+// ── ClockIt-Na's own fans ──
+// What counts: comments and reactions on a creator's ClockIt-Na videos, and comments, the ❤️ and shares in their lives on ClockIt-Na, with
+// the same points and daily caps as the main list (from v0.327.0 on); and gifts on ClockIt-Na, 1 point per ₦100, the ones from before
+// included. A gift is counted once (gifts/{id}.clockitFan). An anonymous gift is left out, so the board never gives the sender away.
+type GiftDoc = { toUid?: string; fromUid?: string; amountKobo?: number; anonymous?: boolean; context?: string; mediaId?: string; liveId?: string; clockitFan?: boolean };
+async function onClockitNa(db: Firestore, g: GiftDoc): Promise<boolean> {
+  if (g.liveId) {
+    const p = (await db.doc(`communityRooms/${g.liveId}`).get()).data()?.profile;
+    return !!p && p.clockit !== false && !p.meetingId;
+  }
+  return g.context === "media" && !!g.mediaId && (await db.doc(`mediaPosts/${g.mediaId}`).get()).data()?.kind === "video";
+}
+export async function countClockitGift(db: Firestore, giftId: string, now = new Date()): Promise<number> {
+  const ref = db.doc(`gifts/${giftId}`);
+  const g0 = (await ref.get()).data() as GiftDoc | undefined;
+  if (!g0 || g0.clockitFan !== undefined || !g0.toUid) return 0;
+  const counts = g0.anonymous !== true && !!g0.fromUid && g0.fromUid !== g0.toUid && (await onClockitNa(db, g0));
+  const sref = counts ? db.doc(`${FAN_COLL.clockit}/${g0.toUid}_${g0.fromUid}`) : null;
+  const added = await db.runTransaction(async (t) => {
+    const [g, s] = await Promise.all([t.get(ref), sref ? t.get(sref) : null]);
+    if (g.data()?.clockitFan !== undefined) return 0;
+    const pts = counts ? moneyPoints(Number(g0.amountKobo) || 0) : 0;
+    t.update(ref, { clockitFan: counts });
+    if (!sref || pts <= 0) return 0;
+    const prev = s?.data() as FanScore | undefined;
+    t.set(sref, { creatorUid: g0.toUid!, fanUid: g0.fromUid!, points: (prev?.points ?? 0) + pts, day: prev?.day ?? lagosDay(now), dayCounts: prev?.dayCounts ?? {}, updatedAt: now.toISOString() } satisfies FanScore);
+    return pts;
+  });
+  if (added) topCache.delete(`clockit:${g0.toUid}`);
+  return added;
+}
+// A creator's ClockIt-Na gifts from before this list, counted the first time their board is opened (clockitFanSeeds/{uid} says it's done).
+const seeded = new Set<string>();
+export async function seedClockitFans(db: Firestore, creatorUid: string, now = new Date()): Promise<number> {
+  if (seeded.has(creatorUid)) return 0;
+  const mark = db.doc(`clockitFanSeeds/${creatorUid}`);
+  if ((await mark.get()).exists) { seeded.add(creatorUid); return 0; }
+  const snap = await db.collection("gifts").where("toUid", "==", creatorUid).limit(3_000).get();
+  const todo = snap.docs.filter((d) => { const g = d.data() as GiftDoc; return g.clockitFan === undefined && (g.context === "media" || !!g.liveId); });
+  let n = 0;
+  for (let i = 0; i < todo.length; i += 10) n += (await Promise.all(todo.slice(i, i + 10).map((d) => countClockitGift(db, d.id, now)))).filter((x) => x > 0).length;
+  await mark.set({ at: now.toISOString(), gifts: n });
+  seeded.add(creatorUid);
+  return n;
 }
 
 // A fan picks one of their two vehicles for a place (1, 2 or 3).

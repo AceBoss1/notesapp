@@ -9,6 +9,7 @@ import { auth } from "@/lib/firebase";
 import { followJournal, isFollowing } from "@/lib/follows";
 import { isAutoFollowed } from "@/lib/journals-directory";
 import { useGoLive } from "./useGoLive";
+import type { PopCorners } from "./LivePopularity";
 import { FullIcon, ModeButtons, PipIcon, useFullscreen, useVideoPip } from "@/components/video/ScreenModes";
 
 // Notes Live, TikTok style (owner, 21 Nov 2026: "I need it to look like tiktok using old live"): the full-screen player one live fills.
@@ -83,7 +84,7 @@ const HEART_HUES = ["#FE2C55", "#FF6B8B", "#FFB4C6", "#FF8A3D", "#E8B23A", "#C86
 
 export default function LivePlayer({
   title, host, ended, watching, likes, video, mirror, poster, extraVideos = [], screen, sounds = [], lines = [], pinned, badge, follow, faces = [],
-  loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, children,
+  loadViewers, onClose, liked, onLike, onGift, onShare, more = [], comment, status, idle, notice, corners, children,
 }: {
   title: string;
   host: { name: string; username: string; avatar: string };
@@ -104,6 +105,7 @@ export default function LivePlayer({
   comment?: PlayerComment;
   status?: string;
   idle?: boolean; // a live scrolled past or not yet in view: the picture and the names, nothing that acts
+  corners?: PopCorners | null; // a ClockIt-Na live: its popularity (top left) and the creator's fans (top right), and the board they open
   notice?: ReactNode; // a line under the header (guests: "watching as a guest")
   children?: ReactNode;
 }) {
@@ -177,7 +179,7 @@ export default function LivePlayer({
   const label = "mt-1 font-ui text-[11px] font-semibold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.6)]";
 
   return (
-    <div ref={frame} className="relative h-full w-full text-white" data-live-player>
+    <div ref={frame} className="relative h-full w-full text-white" style={{ ["--lp-below" as string]: corners?.left ? "7.25rem" : "4.25rem" }} data-live-player>
       <style>{`
 .lp-heart{position:absolute;pointer-events:none;font-size:30px;animation:lp-up 1.6s ease-out forwards;will-change:transform,opacity}
 @keyframes lp-up{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}12%{transform:translate(-50%,-60%) scale(1.15);opacity:1}100%{transform:translate(calc(-50% + var(--drift)),-260px) scale(.9);opacity:0}}
@@ -219,7 +221,8 @@ export default function LivePlayer({
 
       {/* Top left: the host, LIVE and the count, Follow. Top right: who is watching, and close. */}
       <header className="absolute inset-x-0 top-0 flex items-start gap-2 px-3 pt-[calc(env(safe-area-inset-top)_+_0.75rem)]">
-        <div className="flex min-w-0 items-center gap-2 rounded-full bg-black/35 py-1 pl-1 pr-1.5 backdrop-blur-sm">
+        <div className="flex min-w-0 flex-col items-start gap-2">
+        <div className="flex min-w-0 max-w-full items-center gap-2 rounded-full bg-black/35 py-1 pl-1 pr-1.5 backdrop-blur-sm">
           <Link href={host.username ? `/u/${host.username}` : "#"} className="shrink-0" aria-label={`${host.name}'s profile`} tabIndex={idle ? -1 : 0}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {host.avatar ? <img src={host.avatar} alt="" className="h-9 w-9 rounded-full object-cover ring-2" style={{ ["--tw-ring-color" as string]: LIVE_RED }} /> : <span className="block h-9 w-9 rounded-full bg-white/20" />}
@@ -228,14 +231,17 @@ export default function LivePlayer({
             <p className="max-w-[7.5rem] truncate font-ui text-[13px] font-bold sm:max-w-[12rem]">{host.name}</p>
             <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-white/85">
               <span className="rounded-[4px] px-1 py-px font-ui text-[10px] font-extrabold tracking-wide text-white" style={{ background: ended ? "#555" : LIVE_RED }}>{ended ? "ENDED" : "LIVE"}</span>
-              <span aria-label={`${watching} watching`}>{fmt(watching)} watching</span>
+              {corners && !idle ? <button type="button" onClick={() => void openViewers()} aria-label={`Viewers: ${watching} watching`} className="underline decoration-white/40 underline-offset-2">{fmt(watching)} watching</button>
+                : <span aria-label={`${watching} watching`}>{fmt(watching)} watching</span>}
             </p>
           </div>
           {!idle && follow}
         </div>
+        {!idle && corners?.left}
+        </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {!idle && <ModeButtons pip={pip} full={full} tone="bg-black/35 hover:bg-black/55" className="hidden lg:flex" />}
-          {!idle && (
+          {!idle && (corners ? corners.right : (
             <button type="button" onClick={() => void openViewers()} className="flex items-center rounded-full bg-black/35 py-1 pl-1 pr-2.5 backdrop-blur-sm" aria-label={`Viewers: ${watching} watching`}>
               <span className="flex -space-x-2">
                 {faces.slice(0, 3).map((f) => (
@@ -245,11 +251,11 @@ export default function LivePlayer({
               </span>
               <span className="ml-1.5 font-ui text-xs font-bold">{fmt(watching)}</span>
             </button>
-          )}
+          ))}
           {onClose && <button type="button" onClick={onClose} aria-label="Close Notes Live" className="flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-2xl leading-none backdrop-blur-sm lg:hidden">×</button>}
         </div>
       </header>
-      {notice && !idle && <div className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_4.25rem)]">{notice}</div>}
+      {notice && !idle && <div className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_var(--lp-below))]">{notice}</div>}
 
       {/* Guests on stage with a camera: small tiles on the right, like a multi-guest live. */}
       {extraVideos.length > 0 && !idle && (
@@ -398,6 +404,7 @@ export default function LivePlayer({
         </Sheet>
       )}
       <Sounds sounds={sounds} onBlocked={setBlocked} />
+      {!idle && corners?.sheet}
       {children}
     </div>
   );

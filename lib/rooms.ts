@@ -106,10 +106,11 @@ export type RoomDoc = {
   // meetingId: a meeting's room (lib/meetings-server.ts startMeetingRoom): only the host and people with a seat get in.
   // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
   // ClockIt-Na (missing counts as on).
+  // category, state: chosen by the host as they go live, for the popularity board (lib/live-popularity.ts); state only when they ask for it.
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
   // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
   challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeFinal?: "due" | "done";
-  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn };
+  profile?: { audience: ProfileLiveAudience; hostUsername: string; gifts: boolean; notified: boolean; guests?: boolean; meetingId?: string; cube?: boolean; clockit?: boolean; linkedin?: RoomLinkedIn; category?: string; state?: string };
   // Guests watching now (counted from guests/, like listening) and when; guestJoins: guests who joined #NotesApp from this live, and
   // guestSignIns: guests who signed in to an account they already had.
   guests?: number; guestsCountedAt?: string; guestJoins?: number; guestSignIns?: number;
@@ -296,11 +297,12 @@ export type RoomSettingKey = "relayOn" | "relayListeners" | "p2pListeners" | "ch
   | "dropPercent" | "dropWindowMinutes" | "videoKbps" | "videoFps" | "videoHeight"
   | "lateWindowMin" | "liveDiscountMaxPct" | "paidNoShowMin"
   | "ppmMinMinutes" | "ppmMaxMinutes" | "ppmGraceSec" | "ppmTopUpWaitSec" | "ppmNoShowMin"
-  | "guestsOn" | "guestsPerLive" | "goLiveEveryone" | "studioEveryone" | "hostAwayOn" | "hostAwayMinutes";
+  | "guestsOn" | "guestsPerLive" | "goLiveEveryone" | "studioEveryone" | "hostAwayOn" | "hostAwayMinutes"
+  | "popOn" | "popGiftPct" | "popSmallMax" | "popTopOn" | "popTopPoints" | "popTopPeople" | "popTopMinutes" | "popTopPerDay";
 // group "live": Live mode (lib/rooms-live.ts), shown under its own heading in Admin → Limits → Audio rooms. group "paid": paid lives
 // (lib/live-tickets.ts), under theirs. group "ppm": pay-per-minute sessions (lib/ppm.ts), under their own heading in Admin → Limits (they
 // are one-to-one calls, not rooms, but share this saved config so the help and the forms read them the same way).
-export type RoomSettingDef = { key: RoomSettingKey; label: string; unit: string; min: number; max: number; def: number; kind?: "switch"; group?: "live" | "paid" | "ppm" | "guests" };
+export type RoomSettingDef = { key: RoomSettingKey; label: string; unit: string; min: number; max: number; def: number; kind?: "switch"; group?: "live" | "paid" | "ppm" | "guests" | "pop" };
 export const ROOM_LISTENERS_MAX_RELAY = 500;
 // What the listener setting may be raised to. Rooms are planned for 10,000 listeners (owner, 2 Nov 2026): nothing writes once per
 // listener or sends everyone the full list (people/ and the count, above); the default stays at 500 until the owner raises it.
@@ -351,6 +353,15 @@ export const ROOM_SETTINGS: RoomSettingDef[] = [
   { key: "guestsOn", label: "Guests: people without an account can watch public lives (the host can still keep a live to members)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "guests" },
   { key: "guestsPerLive", label: "Guests: the most guests in one live (0 lets none in)", unit: "guests", min: 0, max: ROOM_LISTENERS_CEILING, def: 300, group: "guests" },
   { key: "ppmNoShowMin", label: "Pay-per-minute: a session whose call hasn't started this long after its time ends, and the hold goes back", unit: "minutes", min: 10, max: 720, def: 60, group: "ppm" },
+  // Live popularity (lib/live-popularity.ts, docs/LIVE_POPULARITY.md): the points that order lives, and the top live shown to members online.
+  { key: "popOn", label: "Order lives by popularity points (off: by how many are watching, as before)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "pop" },
+  { key: "popGiftPct", label: "Gifts: the most of a live's points that can come from gifts (0: gifts don't count)", unit: "%", min: 0, max: 90, def: 20, group: "pop" },
+  { key: "popSmallMax", label: "Rising: a live counts as small up to this many watching (every fourth place goes to a small, very active live)", unit: "watching", min: 0, max: 500, def: 30, group: "pop" },
+  { key: "popTopOn", label: "Show the top live to members online (a bar on the page, never a notification)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch", group: "pop" },
+  { key: "popTopPoints", label: "Top live: the fewest points to be shown", unit: "points", min: 1, max: 1_000_000, def: 1_000, group: "pop" },
+  { key: "popTopPeople", label: "Top live: the fewest different people active in the last 10 minutes", unit: "people", min: 1, max: 10_000, def: 50, group: "pop" },
+  { key: "popTopMinutes", label: "Top live: how long one live is shown before the next one's turn", unit: "minutes", min: 1, max: 240, def: 15, group: "pop" },
+  { key: "popTopPerDay", label: "Top live: the most times a member sees the bar in a day", unit: "times", min: 0, max: 20, def: 2, group: "pop" },
 ];
 export type RoomSettings = Record<RoomSettingKey, number>;
 export type RoomOverrides = Partial<RoomSettings>;
