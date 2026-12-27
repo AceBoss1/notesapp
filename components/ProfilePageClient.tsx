@@ -390,6 +390,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
           ) : (
             <p className="font-mono text-xs uppercase tracking-eyebrow text-crimson-bright">@{profile.username} · {profile.roleLabel}</p>
           )}
+          {!suspended && realProfile?.fansChampion && <p className="mt-1 inline-block rounded-full bg-crimson/10 px-2.5 py-0.5 font-ui text-xs font-bold text-crimson" data-fans-champion>👑 Fans&apos; champion, {realProfile.fansChampion}</p>}
           {viewer && realProfile && viewer.uid !== realProfile.uid && <PresenceText status={presence.statuses[realProfile.uid]} className="mt-1" />}
         </>}
         views={views && { ...views, name: profile.displayName, own: isOwnProfile }}

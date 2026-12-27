@@ -114,7 +114,7 @@ export function BattleBar({ id, room, me, onGift, onNextRound, dark = true }: { 
 
   if (b.status === "done") {
     const w = b.sides.find((s) => s.uid === b.winner);
-    const rematch = () => step({ op: "start", kind: b.kind, minutes: b.minutes, ...(b.sides[1] ? { guest: b.sides[1].uid } : {}), ...(b.forfeit ? { forfeit: b.forfeit } : {}), ...(b.kind === "taps" ? { gifts: !!b.gifts } : {}), ...(b.goal ? { goal: { giftId: b.goal.giftId, target: b.goal.target, promise: b.goal.promise } } : {}) }, "rematch");
+    const rematch = () => step({ op: "start", kind: b.kind, minutes: b.minutes, ...(b.kind === "goal" ? (b.sides[0].uid !== room.hostUid ? { guest: b.sides[0].uid } : {}) : { sides: b.sides.map((x) => x.uid) }), ...(b.forfeit ? { forfeit: b.forfeit } : {}), ...(b.kind === "taps" ? { gifts: !!b.gifts } : {}), ...(b.goal ? { goal: { giftId: b.goal.giftId, target: b.goal.target, promise: b.goal.promise } } : {}) }, "rematch");
     return (
       <section className={shell} aria-label={`${FORMAT_LABEL[b.kind]} result`} data-battle-result>
         <p className="text-center text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">{FORMAT_LABEL[b.kind]} · round {b.round}</p>
@@ -161,7 +161,7 @@ export function BattleBar({ id, room, me, onGift, onNextRound, dark = true }: { 
           <span>{b.goal?.reachedAt ? "🎉 Goal reached!" : `${pct}%`}{b.goal?.promise ? ` · When we hit it: ${b.goal.promise}` : ""}</span>
           {s.fans[0] && <span>🥇 {s.fans[0].name}</span>}
         </p>
-        {giftable && !host && on && onGift && <button type="button" onClick={() => onGift({ uid: s.uid, name: s.name, username: s.username, kind: "host" })} className="mt-1.5 w-full rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: RED }}>🎁 Gift {b.goal?.giftName ? `a ${b.goal.giftName}` : tag(s)}</button>}
+        {giftable && s.uid !== me && on && onGift && <button type="button" onClick={() => onGift({ uid: s.uid, name: s.name, username: s.username, kind: s.uid === room.hostUid ? "host" : "speaker" })} className="mt-1.5 w-full rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: RED }}>🎁 Gift {b.goal?.giftName ? `a ${b.goal.giftName}` : tag(s)}</button>}
       </section>
     );
   }
@@ -187,10 +187,10 @@ export function BattleBar({ id, room, me, onGift, onNextRound, dark = true }: { 
       </div>
       {giftable && !isSide && on && onGift && (
         <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs font-bold">
-          {[a, c].map((s, i) => <button key={s.uid} type="button" onClick={() => onGift({ uid: s.uid, name: s.name, username: s.username, kind: i ? "speaker" : "host" })} className="truncate rounded-full px-2 py-1.5" style={{ background: i ? CYAN : RED, color: i ? "#111" : "#fff" }}>🎁 Gift {tag(s)}</button>)}
+          {[a, c].map((s, i) => <button key={s.uid} type="button" onClick={() => onGift({ uid: s.uid, name: s.name, username: s.username, kind: s.uid === room.hostUid ? "host" : "speaker" })} className="truncate rounded-full px-2 py-1.5" style={{ background: i ? CYAN : RED, color: i ? "#111" : "#fff" }}>🎁 Gift {tag(s)}</button>)}
         </div>
       )}
-      {b.kind === "taps" && !isSide && on && <p className="mt-1 text-center text-[11px] text-white/80">Tap your creator&apos;s half of the screen. Every tap is a point.</p>}
+      {b.kind === "taps" && !isSide && on && <p className="mt-1 text-center text-[11px] text-white/80">Tap your creator&apos;s half. Every tap is a point.</p>}
       {err && <p className="mt-1.5 text-center text-xs text-[#FFB4A2]" role="alert">{err}</p>}
       {host && on && <button type="button" disabled={!!busy} onClick={() => { if (confirm("End this round now?")) void step({ op: "finish" }, "finish"); }} className="mt-1.5 w-full text-center text-[11px] text-white/60 underline">End the round now</button>}
     </section>
@@ -198,7 +198,9 @@ export function BattleBar({ id, room, me, onGift, onNextRound, dark = true }: { 
 }
 
 // The two creators side by side while a war runs (their cameras, or their picture). In Tap wars each half is a tap target for viewers.
-export function BattleStage({ id, room, me, videos, myCam, className = "" }: { id: string; room: RoomDoc; me: string; videos: Record<string, MediaStream>; myCam: MediaStream | null; className?: string }) {
+// feed: in the full-screen player the header covers the top of the picture and the comment box the bottom, so each half's name and the
+// viewer's own taps sit together just under the battle bar (--lp-below is where LivePlayer's header ends).
+export function BattleStage({ id, room, me, videos, myCam, feed, className = "" }: { id: string; room: RoomDoc; me: string; videos: Record<string, MediaStream>; myCam: MediaStream | null; feed?: boolean; className?: string }) {
   const b = room.battle;
   const { mine, tap } = useTaps(id, b);
   const [pops, setPops] = useState<{ k: number; x: number; y: number; side: number }[]>([]);
@@ -222,14 +224,17 @@ export function BattleStage({ id, room, me, videos, myCam, className = "" }: { i
         const inner = (
           <>
             {stream ? <Cam stream={stream} mirror={s.uid === me} /> : (
-              <span className="absolute inset-0 grid place-items-center bg-black">
+              <span className={`absolute grid place-items-center ${feed ? "bottom-0 left-0 right-6 top-24 lg:right-0" : "inset-0"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {face ? <img src={face} alt="" className="h-20 w-20 rounded-full object-cover" /> : <span className="h-20 w-20 rounded-full bg-white/15" />}
               </span>
             )}
             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1" style={{ background: i ? CYAN : RED }} />
-            <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 font-ui text-[11px] font-bold text-white">{tag(s)}</span>
-            {tapping && mine[i] > 0 && <span className="pointer-events-none absolute inset-x-0 bottom-2 text-center font-ui text-[11px] font-bold text-white drop-shadow">You: {num(mine[i])} taps for {tag(s)}</span>}
+            <span className={`pointer-events-none absolute flex flex-col items-start gap-1 text-left font-ui text-[11px] font-bold text-white ${feed ? "left-3 right-16 top-[calc(env(safe-area-inset-top)_+_var(--lp-below,4rem)_+_8.75rem)] lg:right-3" : "left-1.5 right-1.5 top-1.5"}`} data-battle-name={i}>
+              <span className="max-w-full truncate rounded bg-black/55 px-1.5 py-0.5">{tag(s)}</span>
+              {feed && tapping && mine[i] > 0 && <span className="rounded bg-black/55 px-1.5 py-0.5 tabular-nums" data-my-taps={i}>You: {num(mine[i])} {mine[i] === 1 ? "tap" : "taps"}</span>}
+            </span>
+            {!feed && tapping && mine[i] > 0 && <span className="pointer-events-none absolute inset-x-0 bottom-2 text-center font-ui text-[11px] font-bold text-white drop-shadow">You: {num(mine[i])} taps for {tag(s)}</span>}
             {pops.filter((p) => p.side === i).map((p) => <span key={p.k} className="bw-pop" style={{ left: p.x, top: p.y }}>+1</span>)}
           </>
         );
@@ -256,6 +261,11 @@ export function BattleSetup({ id, room, onClose }: { id: string; room: RoomDoc; 
   const [kind, setKind] = useState<BattleKind>(isBattleKind(room.format) ? room.format : last?.kind ?? "fans");
   const stage = stageOf(room).filter((u) => u !== room.hostUid);
   const [guest, setGuest] = useState(last?.sides[1]?.uid && stage.includes(last.sides[1].uid) ? last.sides[1].uid : stage[0] ?? "");
+  // Presenting: the host leaves themselves out, and two people on stage play (or the challenge is for one of them).
+  const wasPresenting = !!last && last.sides.length > 0 && !last.sides.some((s) => s.uid === room.hostUid);
+  const [present, setPresent] = useState(wasPresenting);
+  const [rival, setRival] = useState(wasPresenting && last?.sides[0] && stage.includes(last.sides[0].uid) ? last.sides[0].uid : stage.find((u) => u !== guest) ?? "");
+  const presenting = present && (kind === "goal" ? stage.length > 0 : stage.length > 1);
   const [minutes, setMinutes] = useState(BATTLE_MINUTES[kind][BATTLE_MINUTES[kind].length - 1]);
   const [forfeit, setForfeit] = useState(last?.forfeit ?? "");
   const [gifts, setGifts] = useState(!!last?.gifts);
@@ -272,12 +282,18 @@ export function BattleSetup({ id, room, onClose }: { id: string; room: RoomDoc; 
     try {
       await capi("/api/community/rooms", {
         action: "battle", id, op: "start", kind, minutes,
-        ...(kind === "goal" ? { goal: { ...(goalGift ? { giftId: goalGift } : {}), target: Number(target), promise } } : { guest, forfeit, ...(kind === "taps" ? { gifts } : {}) }),
+        ...(kind === "goal" ? { goal: { ...(goalGift ? { giftId: goalGift } : {}), target: Number(target), promise }, ...(presenting ? { guest } : {}) } : { ...(presenting ? { sides: [rival, guest] } : { guest }), forfeit, ...(kind === "taps" ? { gifts } : {}) }),
       });
       onClose();
     } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't start the round."); } finally { setBusy(false); }
   };
   const chip = (on: boolean) => `rounded-full px-3 py-1.5 font-ui text-xs font-semibold ${on ? "bg-white text-ink" : "bg-white/10 text-white hover:bg-white/20"}`;
+  const Who = ({ label, value, onPick }: { label: string; value: string; onPick: (u: string) => void }) => (
+    <div className="mt-4">
+      <p className="text-xs font-bold">{label}</p>
+      <div className="mt-1.5 flex flex-wrap gap-2">{stage.map((u) => <button key={u} type="button" onClick={() => onPick(u)} aria-pressed={value === u} className={chip(value === u)}>{room.joined[u]?.name ?? "On stage"}{room.videoOn?.[u] ? " 🎥" : ""}</button>)}</div>
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-[160] flex items-end justify-center bg-black/60 sm:items-center" role="dialog" aria-modal="true" aria-label="Start a round" onClick={onClose}>
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#1d1716] p-5 text-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
@@ -286,14 +302,19 @@ export function BattleSetup({ id, room, onClose }: { id: string; room: RoomDoc; 
           {(["fans", "taps", "goal"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={chip(kind === k)}>{FORMAT_ROWS.find((f) => f.id === k)?.icon} {FORMAT_LABEL[k]}</button>)}
         </div>
         <p className="mt-2 text-xs text-white/65">{FORMAT_ROWS.find((f) => f.id === kind)?.hint}</p>
-        {kind !== "goal" && (
-          <div className="mt-4">
-            <p className="text-xs font-bold">Against</p>
-            {stage.length ? (
-              <div className="mt-1.5 flex flex-wrap gap-2">{stage.map((u) => <button key={u} type="button" onClick={() => setGuest(u)} aria-pressed={guest === u} className={chip(guest === u)}>{room.joined[u]?.name ?? "On stage"}{room.videoOn?.[u] ? " 🎥" : ""}</button>)}</div>
-            ) : <p className="mt-1 text-xs text-[#FFB4A2]">Invite another creator on stage first (tap an empty seat, or their name in People). Once they&apos;re up with their camera on, start the round.</p>}
+        {(kind === "goal" ? stage.length > 0 : stage.length > 1) && (
+          <div className="mt-4" data-battle-who>
+            <p className="text-xs font-bold">Your part</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setPresent(false)} aria-pressed={!present} className={chip(!present)}>I&apos;m playing</button>
+              <button type="button" onClick={() => { setPresent(true); if (!present && guest === stage[0] && stage[1]) { setRival(stage[0]); setGuest(stage[1]); } }} aria-pressed={present} className={chip(present)}>I&apos;m presenting</button>
+            </div>
+            {present && <p className="mt-1 text-[11px] text-white/55">{kind === "goal" ? "The gifts go to the person you choose." : "Two people on your stage play each other. Gifts go to them."}</p>}
           </div>
         )}
+        {kind !== "goal" && !stage.length && <p className="mt-4 text-xs text-[#FFB4A2]">Invite another creator on stage first (tap an empty seat, or their name in People). Once they&apos;re up with their camera on, start the round.</p>}
+        {kind !== "goal" && presenting && <Who label="On the left" value={rival} onPick={(u) => { if (u === guest) setGuest(rival); setRival(u); }} />}
+        {stage.length > 0 && (kind !== "goal" || presenting) && <Who label={kind === "goal" ? "For" : presenting ? "On the right" : "Against"} value={guest} onPick={(u) => { if (presenting && u === rival) setRival(guest); setGuest(u); }} />}
         <p className="mt-4 text-xs font-bold">How long</p>
         <div className="mt-1.5 flex gap-2">{BATTLE_MINUTES[kind].map((m) => <button key={m} type="button" onClick={() => setMinutes(m)} aria-pressed={minutes === m} className={chip(minutes === m)}>{m} min</button>)}</div>
         {kind === "taps" && (
@@ -328,7 +349,7 @@ export function BattleSetup({ id, room, onClose }: { id: string; room: RoomDoc; 
         )}
         {giftsOff && kind !== "taps" && <p className="mt-3 text-xs text-[#FFB4A2]">Gifts are off in this live, so only Tap wars with taps only can run.</p>}
         {err && <p className="mt-3 text-sm text-[#FFB4A2]" role="alert">{err}</p>}
-        <button type="button" disabled={busy || (kind !== "goal" && !guest)} onClick={() => void start()} className="mt-5 w-full rounded-full py-2.5 font-ui text-sm font-bold text-white disabled:opacity-50" style={{ background: RED }}>{busy ? "Starting…" : `Start ${FORMAT_LABEL[kind]}`}</button>
+        <button type="button" disabled={busy || (kind !== "goal" && !guest) || (presenting && kind !== "goal" && (!rival || rival === guest))} onClick={() => void start()} className="mt-5 w-full rounded-full py-2.5 font-ui text-sm font-bold text-white disabled:opacity-50" style={{ background: RED }}>{busy ? "Starting…" : `Start ${FORMAT_LABEL[kind]}`}</button>
       </div>
     </div>
   );

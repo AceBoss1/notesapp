@@ -1,9 +1,10 @@
 // ClockIt-Na live wars (lib/live-wars.ts): the go-live choices, the host's setup, what a gift is worth to a side, the top fans, the winner,
 // the tap bucket and the result lines. Pure; no network, no database. Run: npm run test:live-wars → "LIVE WARS OK".
 import assert from "node:assert/strict";
+import { creatorLink } from "../../lib/referrals";
 import {
   BATTLE_MINUTES, FORMAT_ROWS, TAP_BATCH_MAX, TAP_BURST, TAP_RATE, TAP_REFRESH_MS, addToSide, battleOn, clock, cleanSetup, finished, giftPoints, goalReached, highlightCaptionFor,
-  isBattleKind, isLiveFormat, newBattle, refreshDue, resultLine, secondsLeft, sideIndex, takeTaps, timeUp, warForHighlight, winnerOf, withFan, type LiveBattle,
+  isBattleKind, isLiveFormat, newBattle, pickSides, refreshDue, resultLine, secondsLeft, sideIndex, takeTaps, timeUp, warForHighlight, winnerOf, withFan, type LiveBattle,
 } from "../../lib/live-wars";
 
 const T0 = new Date("2026-12-21T18:00:00Z");
@@ -104,5 +105,24 @@ g = addToSide(g, 0, 1, { uid: "ada", name: "@ada", total: 50 });
 assert.ok(goalReached(g)); assert.equal(winnerOf(g), "emma");
 assert.equal(resultLine(finished(g, T0)), "🎯 Gifting challenge: @emmanuel reached 50 Jollof Plates!");
 assert.ok(!warForHighlight(finished(g, T0)), "a challenge is one creator: no second highlight");
+
+// ── Who plays: the host, or two people on stage while the host presents (the Valentine closing show, 27 Dec 2026) ──
+const stage3 = ["emma", "amaka", "bola"];
+assert.deepEqual(pickSides("taps", "emma", stage3, { guest: "bola" }), { ok: true, sides: ["emma", "bola"] });
+assert.deepEqual(pickSides("fans", "emma", ["emma", "amaka"], {}), { ok: true, sides: ["emma", "amaka"] }, "the only other person up");
+assert.deepEqual(pickSides("taps", "emma", stage3, { sides: ["amaka", "bola"] }), { ok: true, sides: ["amaka", "bola"] }, "the host presents");
+assert.deepEqual(pickSides("taps", "emma", stage3, { sides: ["emma", "bola"] }), { ok: true, sides: ["emma", "bola"] }, "a rematch names both");
+for (const [ask, re] of [[{ sides: ["amaka", "amaka"] }, /two people/], [{ sides: ["amaka"] }, /two people/], [{ sides: ["amaka", "zed"] }, /on stage/], [{ guest: "zed" }, /on stage/], [{}, /Choose who/]] as const) {
+  const r = pickSides("taps", "emma", stage3, ask); assert.ok(!r.ok && re.test(r.error), JSON.stringify(ask));
+}
+assert.deepEqual(pickSides("goal", "emma", stage3, {}), { ok: true, sides: ["emma"] });
+assert.deepEqual(pickSides("goal", "emma", stage3, { guest: "amaka" }), { ok: true, sides: ["amaka"] }, "a challenge for someone on stage");
+assert.ok(!pickSides("goal", "emma", stage3, { guest: "zed" }).ok);
+
+// ── A share link carries its creator's name (lib/referrals.ts creatorLink) ──
+assert.equal(creatorLink("https://x.ng/clockit?v=1", "Ada"), "https://x.ng/clockit?v=1&by=ada");
+assert.equal(creatorLink("https://x.ng/live/1#t=3", "ada"), "https://x.ng/live/1?by=ada#t=3");
+assert.equal(creatorLink("https://x.ng/live/1?by=bola", "ada"), "https://x.ng/live/1?by=bola", "never two names");
+assert.equal(creatorLink("https://x.ng/live/1", ""), "https://x.ng/live/1");
 
 console.log("LIVE WARS OK");

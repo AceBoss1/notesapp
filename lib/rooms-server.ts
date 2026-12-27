@@ -27,6 +27,7 @@ import { liveEntrance } from "./fans-server";
 import { holdsLiveTicket, markLiveEnded } from "./live-door-server";
 import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./room-events-server";
 import { beatWatchMs, keepAtEnd, keepWatchTime, maybeCheckLive } from "./challenge-server";
+import { keepLive } from "./valentine-server";
 import type { LiveRecordChoice } from "./live-tickets";
 import { dropBattleDocs, finishBattle } from "./live-wars-server";
 import { dropGameDocs } from "./live-games-server";
@@ -351,7 +352,7 @@ export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = n
     await stopVideo(db, ref.id, uid, deps.relay, now).catch(() => {});
     await ref.collection("relay").doc(uid).delete().catch(() => {});
     // A challenge live: the time they watched is kept (lib/challenge-server.ts), since their people doc goes.
-    if (r.challenge === true) await keepWatchTime(db, ref.id, uid, Number(((await peopleOf(ref).doc(uid).get()).data() as RoomPersonDoc | undefined)?.watchMs) || 0).catch(() => {});
+    if (r.challenge === true || r.valentine) await keepWatchTime(db, ref.id, uid, Number(((await peopleOf(ref).doc(uid).get()).data() as RoomPersonDoc | undefined)?.watchMs) || 0).catch(() => {});
     await peopleOf(ref).doc(uid).delete().catch(() => {});
     await recount(db, ref.id, now).catch(() => null);
   }
@@ -875,6 +876,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   if (ended.edge) await tellLiveRoom(id, { op: "end" });
   // A recorded room: the recorder stops and sends what's left; the 30-day keep timer starts (lib/live-recording-server.ts).
   if (ended.recording?.on) await stopRoomRecording(db, ended, now, deps.recording).catch((e) => console.error("[rooms] recording didn't stop", e));
+  // A live entered in the Valentine challenge: who watched, liked and chatted is kept, before keepAtEnd moves the watch time.
+  if (ended.valentine) await keepLive(db, id, now).catch((e) => console.error("[rooms] valentine end", e));
   // A challenge live: watch time and comment counts are kept before people/ and chat/ go; the cron counts it (lib/challenge-server.ts).
   if (ended.challenge) await keepAtEnd(db, id, ended, now).catch((e) => console.error("[rooms] challenge end", e));
   // A recorded profile live on ClockIt-Na: how busy its chat was, kept before the chat goes, to pick its highlight (lib/live-highlights.ts).

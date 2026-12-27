@@ -7,6 +7,7 @@ import { GUEST_BEAT_MS, GUEST_NO_TEXT } from "@/lib/live-guests";
 import type { GuestView } from "@/lib/live-guests-server";
 import { usePopCorners } from "./LivePopularity";
 import LivePlayer, { FeedGate, FollowPlus } from "./LivePlayer";
+import { creatorLink } from "@/lib/referrals";
 
 // Watching a live without an account (docs/GUEST_LIVES.md; the approved mockups are docs/mockups/guest-lives). The live plays, with
 // the chat to read, the count and the likes; chatting, hearts, gifts and following open a sheet to join, which brings them back here.
@@ -179,7 +180,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
           </div>
         )}
         {joinSheet}
-        {share && <ShareMenu shareRef={null} url={`${window.location.origin}/live/${id}`} title={`${v.host.name} is live: ${v.title}`} onClose={() => setShare(false)} />}
+        {share && <ShareMenu shareRef={null} url={creatorLink(`${window.location.origin}/live/${id}`, v.host.username)} title={`${v.host.name} is live: ${v.title}`} onClose={() => setShare(false)} />}
       </LivePlayer>
     );
   }
@@ -272,7 +273,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
       </div>
 
       {joinSheet}
-      {share && <ShareMenu shareRef={null} url={`${window.location.origin}/live/${id}`} title={`${v.host.name} is live: ${v.title}`} onClose={() => setShare(false)} />}
+      {share && <ShareMenu shareRef={null} url={creatorLink(`${window.location.origin}/live/${id}`, v.host.username)} title={`${v.host.name} is live: ${v.title}`} onClose={() => setShare(false)} />}
     </div>
   );
 }

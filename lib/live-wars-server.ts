@@ -7,7 +7,7 @@ import { findGift } from "./gift-catalogue";
 import { studioOf, studioOn } from "./studio";
 import { countInLive } from "./live-popularity-server";
 import {
-  FORMAT_LABEL, TAP_SHARDS, addToSide, battleOn, cleanSetup, finished, giftPoints, goalReached, goalText, newBattle, refreshDue, resultLine, sideIndex, takeTaps, timeUp, withFan,
+  FORMAT_LABEL, TAP_SHARDS, addToSide, battleOn, cleanSetup, finished, giftPoints, goalReached, goalText, newBattle, pickSides, refreshDue, resultLine, sideIndex, takeTaps, timeUp, withFan,
   type BattleFan, type LiveBattle, type TapBucket,
 } from "./live-wars";
 
@@ -39,7 +39,8 @@ async function roomOf(db: Firestore, id: unknown) {
 }
 
 // { action: "battle", id, op, … } (app/api/community/rooms):
-//   start  { kind, minutes, guest?, forfeit?, gifts?, goal? }  host: a round of Fan wars or Tap wars with a creator on stage, or a challenge
+//   start  { kind, minutes, guest?, sides?, forfeit?, gifts?, goal? }  host: a round of Fan wars or Tap wars with a creator on stage, or a
+//          challenge. sides: two people on stage play while the host presents; guest with a challenge: it's for them.
 //   finish                                                     host any time (ends it now); anyone once the time is up
 //   clear                                                      host: the result card goes
 export async function battleStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date()): Promise<{ battle: LiveBattle | null }> {
@@ -63,14 +64,10 @@ export async function battleStep(db: Firestore, uid: string, id: unknown, body: 
   if (!clean.ok) throw new CommunityError(400, clean.error);
   const s = clean.setup;
   if ((s.kind === "fans" || s.kind === "goal" || s.gifts) && r.profile.gifts === false) throw new CommunityError(400, "Gifts are off in this live, so it can only be Tap wars with taps only.");
-  const sides = [r.hostUid];
-  if (s.kind !== "goal") {
-    const stage = stageOf(r, now.getTime()).filter((u) => u !== r.hostUid);
-    const guest = String(body.guest ?? "") || (stage.length === 1 ? stage[0] : "");
-    if (!guest) throw new CommunityError(400, stage.length ? "Choose who you're playing against." : "Invite another creator on stage first.");
-    if (!stage.includes(guest)) throw new CommunityError(400, "They need to be on stage for the round.");
-    sides.push(guest);
-  }
+  // The host plays, or presents: two people on stage against each other, or a challenge for someone on stage (lib/live-wars.ts pickSides).
+  const picked = pickSides(s.kind, r.hostUid, stageOf(r, now.getTime()), { guest: body.guest, sides: body.sides });
+  if (!picked.ok) throw new CommunityError(400, picked.error);
+  const sides = picked.sides;
   const people = await Promise.all(sides.map(async (u) => ({ uid: u, ...(await handle(db, u)) })));
   const battle = await db.runTransaction(async (t) => {
     const cur = (await t.get(ref)).data() as RoomDoc | undefined;
@@ -84,7 +81,7 @@ export async function battleStep(db: Firestore, uid: string, id: unknown, body: 
   });
   const names = people.map(fanName);
   const line = s.kind === "goal"
-    ? `🎯 Gifting challenge: ${goalText(battle)} in ${s.minutes} minutes${battle.goal?.promise ? `. When we hit it: ${battle.goal.promise}` : ""}`
+    ? `🎯 Gifting challenge${sides[0] === r.hostUid ? "" : ` for ${names[0]}`}: ${goalText(battle)} in ${s.minutes} minutes${battle.goal?.promise ? `. When we hit it: ${battle.goal.promise}` : ""}`
     : `⚔️ ${FORMAT_LABEL[s.kind]}: ${names[0]} vs ${names[1]} · ${s.minutes} minutes${s.kind === "fans" ? ". Gift your side!" : ". Tap your side!"}${s.forfeit ? ` Forfeit: ${s.forfeit}` : ""}`;
   await postRoomEvent(db, ref.id, "battle", line, now).catch(() => false);
   return { battle };

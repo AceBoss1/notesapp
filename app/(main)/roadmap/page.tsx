@@ -1,3 +1,4 @@
+import ValentineStrip from "@/components/valentine/ValentineStrip";
 import { APP_HOST, LIFE_HOST, PREP_HOST } from "@/lib/host";
 import Link from "@/components/IntentLink";
 import NotesLifeCard from "@/components/NotesLifeCard";
@@ -63,7 +64,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "👌 ClockIt-Na: short videos, full screen",
     tag: "Live · Video",
     body: "Live now: short videos one at a time, full screen, in For you, Following and Trending. Record in clips with a timer and looks, or upload, add a NotesApp Sound, and turn on subtitles that light up word by word as you speak. Post one photo or up to 10 with a sound and transitions. Remix as a Duet, top and bottom, picture in picture, a Stitch (up to 5 seconds of theirs first) or sound only, and swap places with the original. Every video shows its date, and Share has Download video when the creator allows it. Comment, like a comment, save, share, go live from ClockIt-Na, and watch in picture-in-picture or full screen. The bell at the top opens ClockIt-Na's own notifications: Activity, with a filter for likes and saves, comments or mentions, Like and Reply right there, and New followers with Follow back. Views from people without an account count too.",
-    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days and how many of your 3 ClockIt-Na pins you've used (apart from your Media's pins). Pin, Unpin (with a swap when all 3 are used) and Delete are in ⋯ on each of your videos, however old. Next: streaming a game and playing a friend live.",
+    detail: "ClockIt-Na has its own tab in the bar along the bottom of your phone, on Explore and on Trending, and a Live row shows who is live now. A sponsored slide comes after every 5 videos. Lives go out to ClockIt-Na unless you untick it, and a recorded live leaves a short highlight there that links to the full live on NotesCube. Going live from ClockIt-Na offers Fan wars, Tap wars and a Gifting challenge, for you or for two people you present, and a war's highlight goes to both creators. Each creator has a ClockIt-Na profile with their videos, lives, remixes, sounds, top fans, gifts and follow lists, and your own shows your last 7 days and how many of your 3 ClockIt-Na pins you've used (apart from your Media's pins). Pin, Unpin (with a swap when all 3 are used) and Delete are in ⋯ on each of your videos, however old. Next: streaming a game and playing a friend live.",
     link: { href: "/clockit", label: "Open ClockIt-Na →" },
   },
   {
@@ -357,6 +358,7 @@ export default async function RoadmapPage() {
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
 
       <NotesLifeCard className="mt-10" />
+      <ValentineStrip className="mt-6" />
 
       {/* Fed from the public changelog (lib/roadmap.ts), so the newest releases show here the day they ship. */}
       {shipped.length > 0 && (

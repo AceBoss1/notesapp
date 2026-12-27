@@ -35,6 +35,7 @@ import ClockitBell from "./ClockitBell";
 import { CLOCKIT_GO_LIVE_PATH } from "./ClockitLive";
 import { DarkFollow, FansList, GiftKindsRow, GiftsList, PeopleList, card, chip, useFanBoard } from "./ClockitProfileLists";
 import PlatformLinks from "@/components/profile/PlatformLinks";
+import { creatorLink } from "@/lib/referrals";
 
 // 👌 A ClockIt-Na profile (Adams, 21 Dec 2026; mockups in docs/mockups/clockit-profile, lib/clockit-profile.ts). Dark, like the feed. Opened
 // from the picture or name on any ClockIt and from Profile on ClockIt-Na's bar:
@@ -96,7 +97,7 @@ export default function ClockitProfile({ username, view: firstView, tab: firstTa
   }, []);
 
   const back = () => (window.history.length > 1 ? router.back() : router.push(CLOCKIT_PATH));
-  const url = typeof window === "undefined" ? clockitProfileHref(username) : `${window.location.origin}${clockitProfileHref(username)}`;
+  const url = creatorLink(typeof window === "undefined" ? clockitProfileHref(username) : `${window.location.origin}${clockitProfileHref(username)}`, username);
 
   async function block() {
     setMenu(false);

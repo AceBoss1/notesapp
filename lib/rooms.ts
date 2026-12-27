@@ -107,6 +107,7 @@ export type RoomDoc = {
   // cube / clockit / linkedin: where else the live goes out (lib/live-destinations.ts, docs/CUBE_LIVE.md). clockit false: the host unticked
   // ClockIt-Na (missing counts as on).
   // category, state: chosen by the host as they go live, for the popularity board (lib/live-popularity.ts); state only when they ask for it.
+  valentine?: boolean; // entered in the Valentine creator challenge (lib/valentine-server.ts): who watched, liked and chatted is kept when it ends
   // #1MillionNairaNotesAppChallenge (lib/challenge-server.ts): whether this is a challenge live (decided on the host's first beat),
   // when it was last counted, the viewers counted so far (and the raw number watching long enough), and the count after it ends.
   challenge?: boolean; challengeAt?: string; challengeCount?: number; challengeRaw?: number; challengeBar?: number; challengeByGift?: number; challengeFinal?: "due" | "done";

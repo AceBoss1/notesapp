@@ -8,6 +8,7 @@ import { readCaptionPrefs } from "@/lib/caption-prefs-client";
 import { CUBE_CAPTION_LANG } from "@/lib/cube/ai";
 import { streamPosterUrl } from "@/lib/screen-modes";
 import { TRANSLATE_LANGUAGES } from "@/lib/translate";
+import { creatorLink } from "@/lib/referrals";
 
 // The NotesCube player (owner, 2 Dec 2026). Videos live on Cloudflare Stream like Media's (lib/media-rules streamPlayer/streamPoster),
 // so this is Stream's own player in an iframe: adaptive quality for slow networks, captions and full screen come with it, and our server
@@ -281,7 +282,7 @@ function TapControls({ video, st, ctl, box, cc, onCc, onShown, track, langs, onT
   const langName = (l: string) => (TRANSLATE_LANGUAGES as Record<string, string>)[l] ?? l.toUpperCase();
   const item = (on: boolean) => `block w-full rounded px-2 py-1 text-left text-xs ${on ? "bg-[#7A0328] text-white" : "text-white/85 hover:bg-white/10"}`;
   const fullscreen = () => { const b = box.current; if (!b) return; if (document.fullscreenElement) void document.exitFullscreen(); else void b.requestFullscreen?.().catch(() => undefined); keep(true); };
-  const share = async () => { const url = window.location.href; try { if (navigator.share) await navigator.share({ title: video.title, url }); else await navigator.clipboard.writeText(url); } catch { /* cancelled */ } keep(true); };
+  const share = async () => { const url = creatorLink(window.location.href, video.channel?.username); try { if (navigator.share) await navigator.share({ title: video.title, url }); else await navigator.clipboard.writeText(url); } catch { /* cancelled */ } keep(true); };
 
   // A tap anywhere that isn't a button: show or hide; two quick taps on a side: skip.
   const onTap = (e: React.PointerEvent<HTMLDivElement>) => {

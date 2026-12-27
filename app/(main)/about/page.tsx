@@ -1,3 +1,4 @@
+import ValentineStrip from "@/components/valentine/ValentineStrip";
 import PageHero from "@/components/PageHero";
 import { SITE, VISION, MISSION, MISSION_PILLARS, VALUES, WHAT_IS_INTRO, WHAT_IS_NOTESAPP, WHAT_YOU_CAN_DO, WHAT_IS_FREE, WHAT_IS_TIERS } from "@/lib/site";
 import FeatureMosaic from "@/components/FeatureMosaic";
@@ -36,7 +37,7 @@ const LIVE = [
   ...(MOMENTS_LIVE ? [{ href: "/journals", title: "Moments", copy: "Share a picture, a video of up to 90 seconds or text, with an optional voice-over, on your profile picture for 24, 48 or 72 hours. See them in the Moments row on Journals, like WhatsApp Status, with a crimson ring on the pictures of people who have one up; you choose whether only your followers or everyone can see yours." }] : []),
   ...(MEDIA_LIVE ? [{ href: "/help/media", title: "Media", copy: "A Media tab on every profile for your own videos and pictures, kept until you delete them: everyone, followers or subscribers for each post, pinned posts and moments at the top, your site's pictures and your past profile pictures, every picture and video carrying the NotesApp mark, and downloads only if you allow them. Teens' Media is for people who follow each other with them." }] : []),
   { href: "/cube", title: "NotesCube", copy: "Long videos, films and audio up to 4 hours, with captions made from what's said, a summary and chapters under each video, playlists and Watch later, and scheduled lives and premieres with a cover and a link. Free videos play without an account." },
-  { href: "/clockit", title: "👌 ClockIt-Na", copy: "Short videos, full screen, one after another, in For you, Following and Trending. Make your own with clips, a timer, looks and a NotesApp Sound, add subtitles that light up word by word, post photos with a sound, remix as a Duet or a Stitch, and go live from ClockIt-Na with Fan wars, Tap wars and gifting challenges. Every creator has a ClockIt-Na profile with their pinned videos, top fans and gifts. ClockIt-Na has its own 3 pins, apart from your Media's, and Pin, Unpin and Delete are in ⋯ on each of your videos. The bell opens its own notifications: likes, saves, comments, mentions, remixes and gifts, and new followers with Follow back." },
+  { href: "/clockit", title: "👌 ClockIt-Na", copy: "Short videos, full screen, one after another, in For you, Following and Trending. Make your own with clips, a timer, looks and a NotesApp Sound, add subtitles that light up word by word, post photos with a sound, remix as a Duet or a Stitch, and go live from ClockIt-Na with Fan wars, Tap wars and gifting challenges, playing yourself or presenting two people on stage. Every creator has a ClockIt-Na profile with their pinned videos, top fans and gifts. ClockIt-Na has its own 3 pins, apart from your Media's, and Pin, Unpin and Delete are in ⋯ on each of your videos. The bell opens its own notifications: likes, saves, comments, mentions, remixes and gifts, and new followers with Follow back." },
   { href: "/help/notifications", title: "Notifications", copy: "One bell, three tabs: People, Orders & money, and Updates. What a member shouldn't miss waits above every tab until it's opened." },
   { href: "/help/total-views", title: "Total views", copy: "Every profile shows one total for everything its owner publishes, with each platform's own count a tap away: ClockIt-Na, NotesCube, NotesDrama, pictures, and journals, shop and courses." },
   { href: "/drama", title: "NotesDrama", copy: "Short drama series in seasons, with Listen mode reading every line in a voice for each character. Part 1 is free; later episodes unlock with short ads or NotesApp Credit, and writers earn from every unlock, with a writer profile and their own analytics." },
@@ -137,6 +138,7 @@ export default async function AboutPage() {
       <ArcadeVenturesCards className="mt-6" />
 
       <div className="mt-12 space-y-12 font-body text-ink">
+        <ValentineStrip />
         <section id="vision">
           <p className="eyebrow">Our vision</p>
           <h2 className="mt-2 font-display text-4xl leading-tight text-crimson sm:text-5xl">{VISION}</h2>

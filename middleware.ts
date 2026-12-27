@@ -227,7 +227,9 @@ function firstTouch(req: NextRequest, res: NextResponse) {
     const creatorLink = /^[a-z0-9_-]{2,30}$/.test(by) || /^\/r\/[A-Za-z0-9_-]{2,30}\/?$/.test(pathname);
     if (creatorLink) ping += "o";
     if (/^[a-z0-9_-]{2,30}$/.test(by)) {
-      res.cookies.set(REFERRAL_COOKIE, by, { path: "/", maxAge: REFERRAL_COOKIE_DAYS * 86_400, sameSite: "lax", secure, httpOnly: true });
+      // On NotesCube's, the app's or another of our addresses the name is kept for the whole family, since people sign up on the main one.
+      const shared = fam && roleOf(fam) !== "main" ? { domain: `.${fam.root}` } : {};
+      res.cookies.set(REFERRAL_COOKIE, by, { path: "/", maxAge: REFERRAL_COOKIE_DAYS * 86_400, sameSite: "lax", secure, httpOnly: true, ...shared });
     }
     if (!req.cookies.get(FIRST_TOUCH_COOKIE)?.value) {
       let refHost = "";

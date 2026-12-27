@@ -106,6 +106,7 @@ export type MediaPostDoc = {
   remixOf?: { id: string; ownerUid: string; ownerUsername: string; kind?: RemixKind }; remixCount?: number;
   // A live's highlight (lib/live-highlights-server.ts): a clip of the replay on NotesCube, which it links to at its end.
   fullLive?: { cubeVideoId: string; roomId: string };
+  valentine?: boolean; // entered in the Valentine creator challenge (lib/valentine-server.ts)
   // Subtitles on a video (👌 ClockIt-Na, Adams 19 Dec 2026): the Moments captions (lib/moments-tidy.ts), the words said and their times,
   // checked by the creator before posting. Drawn by the player, so viewers can turn them off and the creator can take them off.
   captions?: Captions;
@@ -137,6 +138,7 @@ export type MediaPostView = {
   videoDownload?: VideoDownloadView; videoDownloadWhy?: string;
   // A live's highlight: where the full live is (its NotesCube page).
   fullLive?: { href: string };
+  valentine?: boolean; // in the Valentine challenge: shows its tag and "This story is about me"
   captions?: Captions; // a video's subtitles (MediaPostDoc.captions)
   reel?: { cuts: number[]; songIn: boolean }; // a photo ClockIt (MediaPostDoc.reel)
 };

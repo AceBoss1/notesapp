@@ -45,6 +45,7 @@ import LivePlayer, { FollowPlus, type PlayerLine, type PlayerMore, type PlayerPe
 import { BattleBar, BattleSetup, BattleStage, showsBattleStage, type BattleGiftTo } from "@/components/lives/LiveWars";
 import { FORMAT_LABEL, isBattleKind } from "@/lib/live-wars";
 import { GameCapture, GameSheet, GameStage, showsGameStage } from "@/components/lives/LiveGames";
+import { creatorLink } from "@/lib/referrals";
 
 // Audio rooms (lib/rooms.ts): the live rooms on a community's Home, and the room itself. A room runs in the mode it opened with:
 // - "p2p": on stage, phones connect to each other; each listener connects to the host, whose phone mixes the stage (Web Audio) into the
@@ -575,6 +576,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   // The usual share sheet (components/share/ShareToNotesApp.tsx ShareMenu): another app or the link. A live has no Moments/Journals card.
   const [sharing, setSharing] = useState(false);
   const shareLive = async () => setSharing(true);
+  const liveHost = room?.profile ? room.profile.hostUsername || room.hostUsername : undefined; // their name goes on the links they share (creatorLink)
   const livePath = room?.profile ? `/live/${id}` : room?.paid ? `/lives/${room.paid.eventId}` : room?.cid ? `/c/${encodeURIComponent(room.cid)}?room=${encodeURIComponent(id)}` : `/live/${id}`;
   const act = async <T = unknown,>(body: Record<string, unknown>, tag = ""): Promise<T | null> => { setBusy(tag); try { return await capi<T>("/api/community/rooms", { id, ...body }); } catch (e) { setNote(e instanceof Error ? e.message : "Couldn't do that."); setTimeout(() => setNote(""), 3500); return null; } finally { setBusy(""); } };
   const role = room ? roomRole(room, me) : "listener";
@@ -724,7 +726,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
           </div>
         </div>
       ));
-  const shareMenu = sharing && <ShareMenu shareRef={null} url={typeof window === "undefined" ? livePath : `${window.location.origin}${livePath}`} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />;
+  const shareMenu = sharing && <ShareMenu shareRef={null} url={creatorLink(typeof window === "undefined" ? livePath : `${window.location.origin}${livePath}`, liveHost)} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />;
   const subsBar = sub?.on && (
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3 py-2 text-xs text-white/75">
       {onStage ? (
@@ -765,7 +767,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
     const studio = studioOf(room);
     const canEdit = may("studio");
     const nameOf = (u: string) => room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest");
-    const guestLink = typeof window === "undefined" ? livePath : `${window.location.origin}${livePath}`;
+    const guestLink = creatorLink(typeof window === "undefined" ? livePath : `${window.location.origin}${livePath}`, liveHost);
     const invite = async () => {
       try { await navigator.clipboard.writeText(guestLink); flash("Guest link copied. Guests open it and ask for a seat; you add them to the stage."); }
       catch { setSharing(true); }
@@ -981,7 +983,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose }: { 
   const programme = room && !studioOn(room) && showsGameStage(room) ? (
     <GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
   ) : room && !studioOn(room) && showsBattleStage(room) ? (
-    <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} className="absolute inset-0" />
+    <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
   ) : room && studioOn(room) ? (
     <div className="w-full">
       <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
@@ -1206,7 +1208,9 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   seat: ReturnType<typeof seatAction>; handUp: boolean; askSeat: () => void; cancelSeat: () => void;
 }) {
   const [fsMsgs, setMsgs] = useState<(RoomChat & { id: string })[]>([]);
-  useEffect(() => (live.on ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on]);
+  // Only once I'm in the room: the chat is for people in it, and a listener refused before that never tries again.
+  const inside = !!room && (relay || !!room.joined[me]);
+  useEffect(() => (live.on || !inside ? undefined : onSnapshot(query(collection(db, "communityRooms", id, "chat"), orderBy("at"), limitToLast(60)), (s) => setMsgs(s.docs.map((d) => ({ ...(d.data() as RoomChat), id: d.id }))), () => {})), [id, live.on, inside]);
   const [gift, setGift] = useState<{ uid: string; name: string; username?: string; kind: "host" | "speaker" } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [reporting, setReporting] = useState(false); // 🚩 Report this live (v0.255.0): a "person" report on the host, with the live as where
@@ -1252,7 +1256,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       sounds={Object.entries(streams).map(([u, s]) => ({ key: u, stream: s, muted: !!room && isMicMuted(room, u) }))}
       lines={lines} pinned={room?.pinned?.text} badge={challengeRoomLine(room) ?? undefined} faces={faces} loadViewers={room ? loadViewers : undefined}
       follow={hostUsername && room?.hostUid !== me ? <FollowPlus username={hostUsername} onFollow={() => void act({ action: "event", kind: "follow" })} /> : null}
-      onClose={onClose} liked={liked} onLike={() => { like(); heart(); }} corners={corners}
+      onClose={onClose} liked={liked} onLike={() => { like(); heart(); }} corners={corners} battle={showsBattleStage(room)}
       onGift={giftsOn && room ? () => setGift({ uid: room.hostUid, name: host.name, username: hostUsername || undefined, kind: "host" }) : undefined}
       onShare={() => setSharing(true)} more={more}
       comment={{ kind: "input", send, maxLength: ROOM_CHAT_MAX, note: live.you?.muted ? "The host has muted you in this chat." : live.err || slow }}
@@ -1267,7 +1271,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
       {room && <GiftShowWatcher uid={room.hostUid} toName={host.name} />}
       {gift && createPortal(<GiftButton sheetOnly onClose={() => setGift(null)} publisherUid={gift.uid} username={gift.username} toName={gift.name} toKind={gift.kind} context="live" liveId={id} />, document.body)}
       {reporting && room && createPortal(<ReportDialog kind="person" targetId={room.hostUid} extra={{ where: "a live", href: livePath, text: room.title }} onClose={() => setReporting(false)} />, document.body)}
-      {sharing && <ShareMenu shareRef={null} url={`${window.location.origin}${livePath}`} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />}
+      {sharing && <ShareMenu shareRef={null} url={creatorLink(`${window.location.origin}${livePath}`, room?.profile ? room.profile.hostUsername || room.hostUsername : undefined)} title={room?.title ?? "Live on #NotesApp"} onClose={() => setSharing(false)} onShared={() => void act({ action: "event", kind: "share" })} />}
     </LivePlayer>
   );
 }
