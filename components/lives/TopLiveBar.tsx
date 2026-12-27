@@ -57,7 +57,7 @@ export default function TopLiveBar() {
     <div className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)_+_0.5rem)] z-[150] flex justify-center px-3" role="status" aria-live="polite" data-top-live>
       <div className="top-live flex w-full max-w-lg items-center gap-3 rounded-2xl bg-ink px-3 py-2.5 text-white shadow-2xl ring-1 ring-[#FE2C55]/60">
         <span className="relative shrink-0 rounded-full ring-2 ring-[#FE2C55]"><Avatar src={top.avatar} alt="" size={42} /></span>
-        <p className="min-w-0 flex-1 leading-snug"><b className="block truncate font-ui text-sm">{top.name}</b><span className="block truncate text-xs text-white/75">{["Top live now", `${top.watching.toLocaleString("en-GB")} watching`, top.category].filter(Boolean).join(" · ")}</span></p>
+        <p className="min-w-0 flex-1 leading-snug"><b className="block truncate font-ui text-sm">{top.name}</b><span className="block truncate text-xs text-white/75">{["Top live", `${top.watching.toLocaleString("en-GB")} watching`, top.category].filter(Boolean).join(" · ")}</span></p>
         <Link href={top.clockit ? clockitLiveHref(top.id) : `/live/${top.id}`} onClick={() => setTop(null)} className="shrink-0 rounded-full bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold text-white hover:bg-[#c90f28]">Watch</Link>
         <button type="button" onClick={() => setTop(null)} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/75 hover:text-white">✕</button>
       </div>
