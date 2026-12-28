@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.339.2",
+    bump: "patch",
+    date: "2026-12-28",
+    changes: [
+      { kind: "fixed", text: "Media Live Studio PRO's page said our team was still testing it. It now says it's open to every host, how to start, and where your live can go out." },
+      { kind: "fixed", text: "The roadmap said LinkedIn Live was already in the studio. It isn't connected yet, and now says so." },
+    ],
+  },
+  {
     version: "v0.339.1",
     bump: "patch",
     date: "2026-12-28",
