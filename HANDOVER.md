@@ -1782,4 +1782,4 @@ Notesville Naira is never cashed out.
     (pure) and `tests/book-call/book-call.emulator.ts` in `test:messages`.
 - **NotesChat button (v0.307.0):** chat button on sites, business and organisation pages and any website (`public/chat.js`), guests leave name and number, organisation admins answer as the organisation. See `docs/CHAT-BUTTON.md`.
 
-- **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell on the 1st. See `docs/RECAP.md`.
+- **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell two days before the month ends (v0.339.3; it was the 1st). See `docs/RECAP.md`.

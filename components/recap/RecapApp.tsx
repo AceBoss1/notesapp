@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { useMember } from "@/lib/member-client";
-import { isYearPeriod, MONTHS, n, periodLabel, quiet, type Recap } from "@/lib/recap";
+import { isYearPeriod, lastDay, MONTHS, n, periodLabel, quiet, recapReady, type Recap } from "@/lib/recap";
 import { drawCard } from "./draw";
 
 const RecapVideo = dynamic(() => import("./RecapVideo"), { ssr: false });
@@ -70,7 +70,7 @@ export default function RecapApp() {
   return (
     <>
       <PageHero eyebrow="My account" title={r ? (year ? `Your ${r.label} on #NotesApp` : `Your ${r.label.split(" ")[0]} on #NotesApp`) : "Your recap"}>
-        <p>Your views, new followers, reactions and what you published{r?.partial ? ", so far" : ""}. Only you see this until you share it.</p>
+        <p>Your views, new followers, reactions and what you published{r?.partial ? ", so far" : ""}. {r?.partial && recapReady(r.period) ? `It's ready to share, and keeps counting until the end of ${lastDay(r.period)}. ` : ""}Only you see this until you share it.</p>
       </PageHero>
       <section className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
         {data && (

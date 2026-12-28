@@ -66,6 +66,32 @@ export function defaultPeriod(now = new Date()): string {
   }
   return monthOf(now);
 }
+
+// When a recap is ready (owner, 28 Dec 2026: "available and ready 2 days before not on the new date", "2 days before the end of the period
+// the recap is for"): RECAP_READY_DAYS before the month or year ends, at 9 AM in Lagos. So 30 December for December and for the year, 29
+// November, 27 February (28 in a leap year). It keeps counting until the period ends, marked "so far".
+export const RECAP_READY_DAYS = 2;
+const LAGOS_9AM_UTC = 8 * 3_600_000;
+const RECAP_BELL_DAYS_AFTER = 3; // the bells go on this many days into the next month: late publishers, and a run that was cut short
+export const recapReadyAt = (p: string): Date => new Date(new Date(periodRange(p).to).getTime() - RECAP_READY_DAYS * 86_400_000 + LAGOS_9AM_UTC);
+export const recapReady = (p: string, now = new Date()) => now >= recapReadyAt(p);
+// The last day a period counts: "31 December".
+export function lastDay(p: string): string {
+  const d = new Date(new Date(periodRange(p).to).getTime() - 86_400_000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+// Which month's bells go out now, or null. One pass a day, each from 9 AM in Lagos to 9 AM the next day: `pass` is its day, and `over`
+// says the month had ended when the pass began, so that pass reaches everyone who published in it and is the last one needed.
+export function recapBellPass(now = new Date()): { month: string; pass: string; over: boolean } | null {
+  const day = new Date(now.getTime() - LAGOS_9AM_UTC);
+  const pass = day.toISOString().slice(0, 10);
+  const month = monthOf(day);
+  if (month >= RECAP_FIRST_MONTH && recapReady(month, now)) return { month, pass, over: false };
+  const last = monthOf(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() - 1, 1)));
+  if (last >= RECAP_FIRST_MONTH && day.getUTCDate() <= RECAP_BELL_DAYS_AFTER) return { month: last, pass, over: true };
+  return null;
+}
+
 export function canOpen(p: unknown, now = new Date()): p is string {
   const { months, years } = periodsFor(now);
   return (isMonthPeriod(p) && months.includes(p)) || (isYearPeriod(p) && years.includes(p));

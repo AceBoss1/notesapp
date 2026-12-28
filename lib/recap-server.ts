@@ -5,7 +5,7 @@ import { mediaPostHref } from "./media-comments-server";
 import { cubeWatchHref } from "./cube/rules";
 import { topicsOf } from "./topics";
 import {
-  canOpen, daysIn, isMonthPeriod, monthOf, monthsOfYear, periodLabel, periodRange, sumYear, type Recap, type RecapTop,
+  canOpen, daysIn, isMonthPeriod, lastDay, monthOf, monthsOfYear, periodLabel, periodRange, recapBellPass, sumYear, type Recap, type RecapTop,
 } from "./recap";
 
 // The numbers behind a creator's recap (lib/recap.ts), read from what #NotesApp already keeps; nothing new is counted to make it:
@@ -160,17 +160,17 @@ export async function recapPictures(db: Firestore, uid: string, recap: Recap, ma
   return [...out].slice(0, max);
 }
 
-// The bell on the 1st (and, on 1 January, the year's too): "Your December on #NotesApp is ready", to everyone who published anything
-// in the month that just ended. From 9 AM Lagos on the 1st, for three days, in batches across the reminders runs; each bell has a fixed
-// id, so nobody gets one twice. Run from /api/cron/reminders.
+// The bell when a recap is ready (lib/recap.ts recapBellPass): "Your December on #NotesApp is ready", two days before the month ends (and,
+// for December, the year's too), from 9 AM Lagos, to everyone who has published anything in the month. The next days' passes reach those
+// who first published after that: the last one is on the 1st, once the month is over. In batches across the reminders runs; each bell has
+// a fixed id and a member can't delete a bell, so nobody gets one twice. Run from /api/cron/reminders.
 export async function sendRecapBells(db: Firestore, now = new Date(), batch = 400): Promise<number> {
-  const day = now.getUTCDate();
-  if (day > 3 || (day === 1 && now.getUTCHours() < 8)) return 0;
-  const month = monthOf(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)));
-  if (month < "2026-01") return 0;
+  const due = recapBellPass(now);
+  if (!due) return 0;
+  const { month, pass, over } = due;
   const runRef = db.doc(`recapRuns/${month}`);
   const run = (await runRef.get()).data() ?? {};
-  if (run.done) return 0;
+  if (run.done || (run.pass === pass && run.passDone)) return 0; // everyone told, or everyone so far until tomorrow's pass
   const r = periodRange(month);
   const [notes, posts, videos] = await Promise.all([
     db.collection("notes").where("date", ">=", r.from).where("date", "<", r.to).select("authorUid", "status").get().catch(() => null),
@@ -182,16 +182,22 @@ export async function sendRecapBells(db: Firestore, now = new Date(), batch = 40
   for (const d of posts?.docs ?? []) if (d.data().status === "ready" && d.data().ownerUid) who.add(String(d.data().ownerUid));
   for (const d of videos?.docs ?? []) if (d.data().status === "ready" && d.data().channelUid) who.add(String(d.data().channelUid));
   const all = [...who].sort();
-  const from = String(run.cursor ?? "");
+  const from = run.pass === pass ? String(run.cursor ?? "") : ""; // a new day starts from the top, for those who published since
   const next = all.filter((u) => u > from).slice(0, batch);
-  const label = periodLabel(month);
-  const newYear = month.endsWith("-12");
-  let sent = 0;
-  for (const uid of next) {
+  const name = periodLabel(month).split(" ")[0];
+  const year = month.endsWith("-12") ? month.slice(0, 4) : null;
+  const counting = now.toISOString() >= r.to ? "" : ` It keeps counting until the end of ${lastDay(month)}.`;
+  const bells = next.flatMap((uid) => {
     const base = { recipientUid: uid, type: "recap", read: false, createdAt: now.toISOString(), actorUsername: "na-notesapp", actorDisplayName: "#NotesApp", actorAvatar: "" };
-    await db.doc(`notifications/recap_${month}_${uid}`).create({ ...base, message: `Your ${label.split(" ")[0]} on #NotesApp is ready: views, new followers, reactions and what you published. Make a picture or video of it.`, linkHref: `/profile/recap?period=${month}` }).then(() => { sent++; }, () => {});
-    if (newYear) await db.doc(`notifications/recap_${month.slice(0, 4)}_${uid}`).create({ ...base, message: `Your ${month.slice(0, 4)} on #NotesApp is ready. See your year, and make a video of it with a #NotesApp sound.`, linkHref: `/profile/recap?period=${month.slice(0, 4)}` }).catch(() => {});
-  }
-  await runRef.set({ cursor: next.length ? next[next.length - 1] : from, done: next.length < batch, at: now.toISOString() }, { merge: true });
-  return sent;
+    return [
+      { ref: db.doc(`notifications/recap_${month}_${uid}`), bell: { ...base, message: `Your ${name} on #NotesApp is ready: views, new followers, reactions and what you published. Make a picture or video of it.${counting}`, linkHref: `/profile/recap?period=${month}` } },
+      ...(year ? [{ ref: db.doc(`notifications/recap_${year}_${uid}`), bell: { ...base, message: `Your ${year} on #NotesApp is ready. See your year, and make a video of it with a #NotesApp sound.${counting}`, linkHref: `/profile/recap?period=${year}` } }] : []),
+    ];
+  });
+  const have = bells.length ? await db.getAll(...bells.map((b) => b.ref), { fieldMask: ["type"] }) : []; // told by an earlier pass
+  const told = new Set<string>();
+  for (const [i, { ref, bell }] of bells.entries()) if (!have[i].exists) await ref.create(bell).then(() => { told.add(bell.recipientUid); }, () => {});
+  const passDone = next.length < batch;
+  await runRef.set({ pass, cursor: next.length ? next[next.length - 1] : from, passDone, done: over && passDone, at: now.toISOString() }, { merge: true });
+  return told.size;
 }

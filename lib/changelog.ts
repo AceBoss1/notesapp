@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.339.3",
+    bump: "patch",
+    date: "2026-12-28",
+    changes: [
+      { kind: "changed", text: "Your recap is ready two days before the month ends, not on the 1st: a bell tells you that morning, and on 30 December you get one for your year too. It keeps counting until the last day, and if you first publish in those last two days your bell comes the next morning." },
+    ],
+  },
+  {
     version: "v0.339.2",
     bump: "patch",
     date: "2026-12-28",

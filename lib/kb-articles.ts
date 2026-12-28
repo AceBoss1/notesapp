@@ -1025,7 +1025,7 @@ Tap **Month** or **Year** and choose which one. This month and this year show wh
 
 **Share as a picture** makes a portrait picture of your recap for any app. **Make my recap video** makes a 15 or 30 second video from up to 12 of your own pictures (your top posts are picked first, and you can swap any) with a #NotesApp sound you choose. It's made on your phone or computer, nothing is uploaded, and you can download it or share it straight to WhatsApp, Instagram, TikTok or ClickIt-Na. Keep the page open while it records.
 
-On the 1st of each month, if you published anything the month before, a bell tells you your recap is ready. On 1 January you also get one for your year.`),
+Your recap is ready **two days before the month ends**. If you published anything that month, a bell tells you that morning (on 30 December for December, and for your year too). It keeps counting until the last day, marked **so far**, and shows the final numbers from the 1st. If you first publish in those last two days, your bell comes the next morning.`),
     A("analytics", "Your analytics", "Publishing and earning", `
 [Analytics](/profile/analytics), under My account, shows how you're doing in one place.
 

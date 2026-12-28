@@ -19,6 +19,10 @@ Owner, 24 Dec 2026: monthly and yearly creator recap, shared as a picture or a s
   (same-site, so WebAudio can record it), 15 or 30 s, 720 × 1280, canvas + MediaRecorder (H.264 MP4 where the browser can, else
   WebM). Nothing is uploaded; Share opens the phone's share sheet (WhatsApp, Instagram, TikTok, ClickIt-Na), or Download.
   Posting straight into ClickIt-Na from the recap is not built yet: they share or upload the file.
-- **Bell:** `sendRecapBells` in the reminders cron (`recapBells` job): from 9 AM Lagos on the 1st, for 3 days, to everyone who published
-  in the month; on 1 January also the year's. Fixed ids `recap_<period>_<uid>`, progress in `recapRuns/{yyyy-mm}`.
+- **Bell:** `sendRecapBells` in the reminders cron (`recapBells` job): from 9 AM Lagos two days before the month ends
+  (`RECAP_READY_DAYS` in `lib/recap.ts`: 30 December, 29 November, 27 February or 28 in a leap year), to everyone who has published in
+  the month; with December's also the year's. Owner, 28 Dec 2026: "available and ready 2 days before not on the new date". One pass a
+  day (`recapBellPass`), so those who first publish after it hear the next morning, the last of them on the 1st. The numbers stay live
+  and marked "so far" until the month ends. Fixed ids `recap_<period>_<uid>`, so never twice; progress in `recapRuns/{yyyy-mm}`
+  (`pass`, `cursor`, `passDone`, `done`).
 - **Tests:** `npm run test:recap`, `npm run test:recap-server` (both in CI).

@@ -43,7 +43,7 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     title: "Your month and your year on #NotesApp",
     tag: "Live · Creators",
     body: "Live now: a recap of your month, and of your year, with your views on journals, your profile, ClickIt-Na and NotesCube, new followers, reactions, what you published and the accounts you followed, plus your top three. Only you see it until you share it.",
-    detail: "Share it as a picture, or make a 15 or 30 second video in your browser from your own pictures with a #NotesApp sound you choose, then download it or share it to WhatsApp, Instagram, TikTok or ClickIt-Na. A bell tells you on the 1st of each month when last month's recap is ready, and on 1 January for the year.",
+    detail: "Share it as a picture, or make a 15 or 30 second video in your browser from your own pictures with a #NotesApp sound you choose, then download it or share it to WhatsApp, Instagram, TikTok or ClickIt-Na. A bell tells you when your recap is ready, two days before the month ends, and on 30 December for the year. It keeps counting until the last day.",
     link: { href: "/profile/recap", label: "See your recap →" },
   },
   {

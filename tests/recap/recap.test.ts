@@ -1,7 +1,7 @@
 // The recap's rules (lib/recap.ts): which months and years can be opened, the period's dates, the default period, adding a year up.
 // Run: npm run test:recap → "ALL OK".
 import assert from "node:assert/strict";
-import { canOpen, daysIn, defaultPeriod, monthsOfYear, periodLabel, periodRange, periodsFor, quiet, recapLines, recapTitle, sumYear, type Recap } from "../../lib/recap";
+import { canOpen, daysIn, defaultPeriod, lastDay, monthsOfYear, periodLabel, periodRange, periodsFor, quiet, recapBellPass, recapLines, recapReady, recapReadyAt, recapTitle, sumYear, type Recap } from "../../lib/recap";
 
 const now = new Date("2026-12-25T10:00:00Z");
 assert.deepEqual(periodRange("2026-12"), { from: "2026-12-01T00:00:00.000Z", to: "2027-01-01T00:00:00.000Z" });
@@ -18,6 +18,25 @@ assert.ok(canOpen("2026-06", now) && canOpen("2026", now));
 assert.ok(!canOpen("2025-12", now) && !canOpen("2027-01", now) && !canOpen("2026-13", now) && !canOpen("../x", now));
 assert.equal(monthsOfYear("2026", now).length, 12);
 assert.equal(monthsOfYear("2026", new Date("2026-03-05T00:00:00Z")).length, 3);
+
+// Ready two days before the period ends, at 9 AM in Lagos (08:00 UTC), whatever the month's length.
+for (const [p, at] of [["2026-12", "2026-12-30"], ["2026", "2026-12-30"], ["2027-01", "2027-01-30"], ["2027-02", "2027-02-27"], ["2028-02", "2028-02-28"], ["2027-04", "2027-04-29"]])
+  assert.equal(recapReadyAt(p).toISOString(), `${at}T08:00:00.000Z`);
+assert.ok(!recapReady("2026-12", new Date("2026-12-30T07:59:59Z")) && recapReady("2026-12", new Date("2026-12-30T08:00:00Z")) && recapReady("2026", new Date("2026-12-30T08:00:00Z")));
+assert.equal(lastDay("2026-12"), "31 December"); assert.equal(lastDay("2026"), "31 December"); assert.equal(lastDay("2028-02"), "29 February");
+assert.equal(defaultPeriod(new Date("2026-12-30T08:00:00Z")), "2026-12");
+const pass = (iso: string) => recapBellPass(new Date(iso));
+assert.equal(pass("2026-12-28T22:00:00Z"), null);
+assert.equal(pass("2026-12-30T07:59:00Z"), null);
+assert.deepEqual(pass("2026-12-30T08:00:00Z"), { month: "2026-12", pass: "2026-12-30", over: false });
+assert.deepEqual(pass("2026-12-31T07:59:00Z"), { month: "2026-12", pass: "2026-12-30", over: false }); // a long pass goes on overnight
+assert.deepEqual(pass("2026-12-31T08:00:00Z"), { month: "2026-12", pass: "2026-12-31", over: false });
+assert.deepEqual(pass("2027-01-01T07:59:00Z"), { month: "2026-12", pass: "2026-12-31", over: false });
+assert.deepEqual(pass("2027-01-01T08:00:00Z"), { month: "2026-12", pass: "2027-01-01", over: true }); // the last one needed
+assert.deepEqual(pass("2027-01-04T07:59:00Z"), { month: "2026-12", pass: "2027-01-03", over: true });
+assert.equal(pass("2027-01-04T08:00:00Z"), null);
+assert.deepEqual(pass("2027-02-27T08:00:00Z"), { month: "2027-02", pass: "2027-02-27", over: false });
+assert.equal(pass("2026-01-02T09:00:00Z"), null); // nothing before #NotesApp's first year
 
 const m = (period: string, views: number, top: Recap["top"] = [], topic: string | null = null): Recap => ({
   period, label: periodLabel(period), partial: false, views: { pages: views, clockit: 0, cube: 0, total: views }, followersGained: 2, followed: 1, reactions: 3,

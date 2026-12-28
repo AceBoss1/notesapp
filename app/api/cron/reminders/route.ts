@@ -190,7 +190,8 @@ async function run() {
   // The first week of each month from 5 PM Lagos on the 1st, in batches across runs, within the month's email limit, once it's switched
   // on (lib/digest-server.ts).
   await job("monthlyDigest", () => sendMonthlyDigests(db));
-  // Recaps: on the 1st, "Your December on #NotesApp is ready" to everyone who published in the month (and the year, on 1 January).
+  // Recaps: from 9 AM Lagos two days before the month ends, "Your December on #NotesApp is ready" to everyone who published in it (and
+  // the year, with December's); those who first publish after that hear the next morning, the last of them on the 1st.
   await job("recapBells", () => sendRecapBells(db));
   // Admin → Announcements: one more batch of an announcement left half-sent (the admin closed the page), until it's done.
   await job("announcements", () => continueAnnouncements(db));
