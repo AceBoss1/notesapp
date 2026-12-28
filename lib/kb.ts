@@ -87,7 +87,7 @@ const SYN: Record<string, string> = {
   sell: "selling", sells: "selling", shop: "selling", store: "selling", stores: "selling", product: "selling", products: "selling", download: "selling", downloads: "selling",
   book: "booking", books: "booking", booked: "booking", session: "booking", sessions: "booking", appointment: "booking", calendar: "booking",
   tick: "badge", verified: "badge", verification: "badge", gold: "gold", endorsement: "gold", endorsed: "gold",
-  login: "signin", "log-in": "signin", password: "signin", account: "account", delete: "delete", deleting: "delete", remove: "delete",
+  login: "signin", "log-in": "signin", password: "signin", account: "account", delete: "delete", deleting: "delete", remove: "delete", deactivate: "delete", deactivating: "delete", deactivation: "delete",
   chat: "message", chats: "message", messages: "message", messaging: "message", dm: "message", group: "message", groups: "message",
   ad: "ads", advert: "ads", adverts: "ads", advertise: "ads", advertising: "ads", advertisement: "ads", boosts: "boost", boosting: "boost", promote: "boost",
   org: "organisation", organization: "organisation", organisations: "organisation", organizations: "organisation", company: "organisation", ngo: "organisation", team: "organisation", seats: "organisation", seat: "organisation",

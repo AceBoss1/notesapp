@@ -1054,7 +1054,7 @@ Your bank account is where your earnings go. You add it once, under **Rates & pa
 
 We never ask for your PIN, your card number, your password or a one-time code to add a bank account. When each kind of earning is paid is in [Getting paid](/help/payouts).`),
     A("payouts", "Getting paid: payouts and when money is released", "Publishing and earning", `
-Add a bank account under Rates & payouts ([step by step](/help/add-your-bank-account)). We verify the account name first and store only the account name, bank and last four digits. Then:
+Add a bank account under Rates & payouts: open [Rates & payouts](/profile/publishing), go down to **Payout account**, choose your bank, type your 10-digit account number and tap **Verify & save** ([step by step](/help/add-your-bank-account), with what to do if it won't verify). We verify the account name first and store only the account name, bank and last four digits. Then:
 - **Sessions:** paid 24 hours after the session ends.
 - **Subscriptions:** released after 7 days.
 - **Gifts:** ready 7 days after each gift; withdraw them from the **Gifts** tab on your profile. ${withdrawRuleText()}
@@ -2527,8 +2527,8 @@ Accounts can be suspended for a set time or until lifted. A suspended member see
 Our trust & safety team keeps the list of blocked domains; an address at any part of a blocked domain (for example mail.example.com when example.com is blocked) is refused too.`),
     A("payment-safety", "How your money is kept safe", "Safety and your data", `
 Payments run through Paystack's hosted checkout, so card and bank details never touch our servers. Money is held until it is earned: store payments until delivery is confirmed, session earnings for 24 hours after the session, and subscriptions, gifts and downloads for a short dispute window. You need a verified email to pay. Refund rules are shown before you pay and in the [Terms](/terms). The full picture is on [Trust & security](/security).`),
-    A("delete-your-account", "Deleting your account, step by step", "Safety and your data", `
-You delete your own account, and it can't be undone.
+    A("delete-your-account", "Deleting or closing your account, step by step", "Safety and your data", `
+You delete (close) your own account, and it can't be undone. There is no separate "deactivate": deleting is how you close it.
 
 1. Sign in and open [Account settings](/profile/account), then go down to **Your data**.
 2. If you'd like a copy first, tap **Download my data**.

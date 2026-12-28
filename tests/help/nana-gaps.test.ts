@@ -28,11 +28,20 @@ const gaps: [question: string, slug: string][] = [
   ["What about MCP?", "mcp-ai-assistants"],
   ["How much is a dollar in naira today?", "currency-and-exchange-rates"],
   ["Who is Emmanuel Adams?", "who-is-emmanuel-adams"],
+  // Checked 28 Dec 2026: the bank account, deleting and bookings questions again, in other words.
+  ["Help me set up my bank account step by step", "add-your-bank-account"],
+  ["Show me how to set up the account my money goes to", "add-your-bank-account"],
+  ["I want to close my NotesApp account for good", "delete-your-account"],
+  ["How do I deactivate my account?", "delete-your-account"],
+  ["What happens with refunds when I cancel a booking?", "paid-sessions"],
 ];
 for (const [q, slug] of gaps) {
   const got = pickArticles(all, [q]).map((a) => a.slug);
   assert.ok(got.includes(slug), `${q} → ${got.join(", ")}`);
 }
+// The follow-up after a question about getting paid brings up the bank account steps, and Getting paid carries the short version too.
+assert.ok(pickArticles(all, ["How do I get paid?", "Now walk me through setting up my bank account"]).some((a) => a.slug === "add-your-bank-account"));
+assert.match(all.find((a) => a.slug === "payouts")!.body, /Payout account.*Verify & save/);
 // Every page the new articles link to is one Nana may link to (any other link is taken out of her answer).
 const paths = knownPaths(all);
 for (const slug of ["add-your-bank-account", "delete-your-account", "after-you-apply", "delete-a-group-chat", "delete-a-community"]) {

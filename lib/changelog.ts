@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.339.1",
+    bump: "patch",
+    date: "2026-12-28",
+    changes: [
+      { kind: "fixed", text: "Nana finds the steps for deleting your account when you ask to close or deactivate it." },
+      { kind: "changed", text: "Getting paid now gives the short steps for adding your bank account, so Nana can walk you through it from there." },
+    ],
+  },
+  {
     version: "v0.339.0",
     bump: "minor",
     date: "2026-12-27",
