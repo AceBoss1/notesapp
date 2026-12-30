@@ -24,6 +24,7 @@
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { ARGS, FULL, VIEW } from "./browser.mjs";
 import { startHls } from "./hls.mjs";
 import { SIGNATURE_HEADER, signBody, verifySignature } from "./sign.mjs";
 
@@ -39,7 +40,8 @@ const running = new Map(); // rid → { page, context, uploadUrl, done, stopTime
 let browser = null;
 const getBrowser = async () => {
   if (browser?.isConnected()) return browser;
-  browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--disable-dev-shm-usage"] });
+  // The page falls back to drawing the cameras itself where the full browser isn't there.
+  browser = await chromium.launch({ channel: FULL, args: ARGS }).catch((e) => { log("full browser:", String(e).slice(0, 200)); return chromium.launch({ args: ARGS }); });
   return browser;
 };
 
@@ -69,7 +71,7 @@ function restreamTargets(job) {
 }
 
 async function startRecording(job) {
-  const ctx = await (await getBrowser()).newContext({ viewport: { width: 1280, height: 800 } });
+  const ctx = await (await getBrowser()).newContext({ viewport: VIEW, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const rec = { page, context: ctx, uploadUrl: job.uploadUrl, finished: false, ff: null };
   // LinkedIn Live: ffmpeg reads the stage file (WebM, as MediaRecorder makes it) and sends H.264/AAC over RTMP. If it stops, the
@@ -137,6 +139,8 @@ async function startRecording(job) {
   });
   await page.exposeFunction("recorderEvent", async (type, detail) => {
     log("page", job.rid, type, detail || "");
+    // A browser only lets a page capture its tab after a click, so the page asks for one.
+    if (type === "tap") await page.mouse.click(2, 2).catch(() => {});
     if (type === "recording") await appJson(rec, { action: "status", rid: job.rid, status: "recording" }).catch((e) => log("status failed", String(e)));
   });
   await page.exposeFunction("recorderDone", (info) => finish(info));
