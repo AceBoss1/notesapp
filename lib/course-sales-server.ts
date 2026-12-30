@@ -1,3 +1,4 @@
+import { FREE_REF, certificateFree } from "./field-reporting-server";
 import { FieldValue, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { digitalCommissionRateFor, type CustomRates } from "./tiers";
 import { cleanLearnerName, AcademyError } from "./certificates";
@@ -152,6 +153,12 @@ export async function claimIncludedCertificate(db: Firestore, uid: string, cours
   const [cs, es] = await Promise.all([db.doc(`courses/${courseId}`).get(), db.doc(`enrolments/${courseId}_${uid}`).get()]);
   const c = cs.exists ? courseOf(cs.id, cs.data()!) : null;
   const e = es.exists ? enrolmentOf(es.data()!) : null;
+  // Our reporting course: free for people the team selected (lib/field-reporting-server.ts).
+  if (c && e && (await certificateFree(db, uid, c, e))) {
+    if (!e.completedAt) throw new AcademyError("Finish every lesson first, then claim your certificate.", 409);
+    if (e.certificateId) return e.certificateId;
+    return db.runTransaction((t) => issueInTransaction(t, db, { uid, reference: `${FREE_REF}${c.id}_${uid}`, certificate: { courseId: c.id, learnerName: name } }, now));
+  }
   if (!c || !c.certificateIncluded || !isPaid(c)) throw new AcademyError("This course's certificate isn't included in its price.", 409);
   if (!e?.purchaseRef) throw new AcademyError("Buy the course first.", 402);
   if (!e.completedAt) throw new AcademyError("Finish every lesson first, then claim your certificate.", 409);

@@ -591,6 +591,11 @@ service cloud.firestore {
     // The election observers' portal (lib/election-observers-server.ts): people's details and our team's decisions. Server-only.
     match /electionObservers/{uid} { allow read, write: if false; }
     match /electionObserversLog/{id} { allow read, write: if false; }
+    // Our reporting course's Volunteer Appreciation Pack (lib/field-reporting-server.ts): who opened one, one for each phone number, and what a
+    // super admin changed. Server-only.
+    match /volunteerPacks/{uid} { allow read, write: if false; }
+    match /volunteerPackPhones/{id} { allow read, write: if false; }
+    match /volunteerPackLog/{id} { allow read, write: if false; }
     // Granola (team hub): each staff member's encrypted tokens, one-time sign-in states and our registered client id. Server-only.
     // Referrals and affiliates (lib/referrals-server.ts): who brought whom, earnings, withdrawals and products open to affiliates. Server-only.
     match /referrals/{id} { allow read, write: if false; }

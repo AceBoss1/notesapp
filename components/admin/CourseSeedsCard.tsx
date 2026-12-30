@@ -16,7 +16,7 @@ const ACTION: Record<SeedPlan["action"], string> = {
 const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 // Admin → Academy: "Seed courses" (lib/course-seeds.ts, POST /api/admin/course-seeds). The prepared courses, grouped by who they
-// belong to: Emmanuel's own two (@emmanuel) and LWB Academy's seven on AI (the @lwb organisation, made by @emmanuel). A dry run first
+// belong to: Emmanuel's own three (@emmanuel) and LWB Academy's seven on AI (the @lwb organisation, made by @emmanuel). A dry run first
 // (what each will create or rewrite, its lessons and videos, or why it can't be seeded), then one tap to confirm each, or "Seed all"
 // for a group. Super admins and the owner only; the card hides itself for anyone else.
 export default function CourseSeedsCard({ user }: { user: User }) {

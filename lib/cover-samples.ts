@@ -15,4 +15,5 @@ export const SAMPLE_COVERS = [
   S("AI for NGOs, Churches and Public Organisations", { template: "stripes", palette: "teal", pattern: "kente", icon: "people", subline: "Serve your people better with AI", tag: "Beginner course", layout: "left" }),
   S("AI Careers and Freelancing in Africa", { template: "poster", palette: "ink", pattern: "diamonds", icon: "rocket", subline: "Find work, win clients and get paid with AI skills", tag: "Career course", layout: "left" }),
   S("AI for Professionals", { template: "band", palette: "crimson", pattern: "diamonds", icon: "laptop", subline: "Write, analyse and plan faster at work", tag: "Intermediate course", layout: "right" }),
+  S("Live Field Reporting", { template: "split", palette: "crimson", pattern: "adire", icon: "megaphone", subline: "Elections and public events, with the phone in your pocket", tag: "Free course", layout: "left" }),
 ];

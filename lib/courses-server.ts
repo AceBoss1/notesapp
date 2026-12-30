@@ -1,6 +1,7 @@
 import { FieldValue, type DocumentReference, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { getAdminDb } from "./firebase-admin";
 import { ensureMany } from "./subtopics-server";
+import { isReportingCourse, recordingsOf } from "./course-media";
 import { ttlCache } from "./ttl-cache";
 import { sellerCurrency } from "./global-sales-server";
 import type { Subtopic } from "./subtopics";
@@ -55,6 +56,7 @@ export function courseOf(id: string, d: FirebaseFirestore.DocumentData): Course 
     tutors: Array.isArray(d.tutors) ? (d.tutors as Tutor[]) : [], tutorUids: strings(d.tutorUids),
     isOrg: d.isOrg === true, createdByUid: String(d.createdByUid ?? d.ownerUid ?? ""),
     ...(d.tutorOn === true ? { tutorOn: true } : {}),
+    ...(typeof d.seedKey === "string" ? { seedKey: d.seedKey } : {}), ...(d.recordings ? { recordings: recordingsOf(d.recordings) } : {}),
     ...(d.isOrg === true && d.madeByName ? { madeByName: String(d.madeByName), madeByUsername: String(d.madeByUsername ?? "") } : {}),
   };
 }
@@ -89,7 +91,7 @@ function withKey(l: Lesson, key: QuizKey | null): Lesson {
 export const enrolmentOf = (d: FirebaseFirestore.DocumentData): Enrolment => ({
   courseId: String(d.courseId), uid: String(d.uid), enrolledAt: String(d.enrolledAt ?? ""), done: d.done && typeof d.done === "object" ? d.done : {},
   lastLessonId: d.lastLessonId ? String(d.lastLessonId) : null, completedAt: d.completedAt ? String(d.completedAt) : null,
-  ...(d.certificateId ? { certificateId: String(d.certificateId) } : {}), ...(d.purchaseRef ? { purchaseRef: String(d.purchaseRef) } : {}),
+  ...(d.certificateId ? { certificateId: String(d.certificateId) } : {}), ...(d.purchaseRef ? { purchaseRef: String(d.purchaseRef) } : {}), ...(d.volunteer === true ? { volunteer: true } : {}),
 });
 export const outlineOf = (l: Lesson): OutlineItem => ({
   id: l.id, title: l.title, kind: l.kind, ...(l.minutes ? { minutes: l.minutes } : {}), ...(l.preview ? { preview: true } : {}), ...(l.moduleId ? { moduleId: l.moduleId } : {}),
@@ -821,7 +823,10 @@ async function learnerIn(db: Firestore, t: Transaction, uid: string, courseId: s
   if (c.status !== "published" && !access) throw new CourseError("That course isn't open.", 404);
   if (!es.exists) throw new CourseError(isPaid(c) ? "Buy the course to start it." : "Enrol first (it's free).", 403);
   if (!c.lessonIds.includes(lessonId)) throw new CourseError("That lesson isn't in this course any more.", 404);
-  return { c, e: enrolmentOf(es.data()!), eref };
+  // Our reporting course: who the team selected as volunteers keeps the free certificate (lib/field-reporting-server.ts certificateFree).
+  const e = enrolmentOf(es.data()!);
+  const selected = !e.volunteer && isReportingCourse(c) && (await t.get(db.doc(`electionObservers/${uid}`))).data()?.status === "chosen";
+  return { c, e: selected ? { ...e, volunteer: true } : e, eref };
 }
 // Writes the tick (after every read of the transaction). Completed when every lesson the course has now is done.
 function tick(t: Transaction, c: Course, e: Enrolment, eref: DocumentReference, lessonId: string, done: boolean, now: Date): Enrolment {
@@ -829,7 +834,7 @@ function tick(t: Transaction, c: Course, e: Enrolment, eref: DocumentReference, 
   if (done) map[lessonId] = map[lessonId] || iso(now); else delete map[lessonId];
   const complete = c.lessonIds.length > 0 && c.lessonIds.every((id) => !!map[id]);
   const next: Enrolment = { ...e, done: map, lastLessonId: lessonId, completedAt: complete ? e.completedAt || iso(now) : null };
-  t.set(eref, { done: map, lastLessonId: lessonId, completedAt: next.completedAt }, { merge: true });
+  t.set(eref, { done: map, lastLessonId: lessonId, completedAt: next.completedAt, ...(complete && e.volunteer ? { volunteer: true } : {}) }, { merge: true });
   return next;
 }
 async function kindIn(db: Firestore, t: Transaction, c: Course, lessonId: string): Promise<string> {
