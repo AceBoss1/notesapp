@@ -2,13 +2,9 @@
 // The callers' part of Media Studio Pro to try with sample people, nothing sent anywhere: CallersTryPanel is the Callers tab on /studio?pro=1,
 // CallersTry is /studio/callers, the screens a caller, a volunteer, the call phone and the drone's frame show. The real components, drawn
 // with made-up names. A phone's box holds "fixed" screens inside it because it has a transform.
-<<<<<<< HEAD
 import SendingSize from "./SendingSize";
 import { sendingText } from "@/lib/picture-size";
-import { useState } from "react";
-=======
 import { useState, useEffect } from "react";
->>>>>>> origin/push/studio-dji-feed
 import { FULL_CROP, isFullCrop, type CallerWant, type Crop, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import type { CrewView, InviteView } from "@/lib/studio-crew-server";
 import { CallerSeat, WaitingCard, WantForm } from "./CallIn";
