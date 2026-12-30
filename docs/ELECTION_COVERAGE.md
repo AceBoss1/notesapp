@@ -57,7 +57,8 @@ is open to everyone (never a paid, followers', subscribers', community or teen's
 - **`/live/{id}`** sends people without an account to `/watch/{id}` once the first piece has arrived. Members still go into the live itself, over the
   relay, up to 10,000. Share the `/watch` link: it costs far less.
 - **Under the picture** (`lib/crowd-promos.ts`): the invitation to join (no account, after two minutes, closed for a day with one tap) and our own
-  programmes, ticked in Admin. The challenge and Love did what? say "On now" or "Coming soon" from their own switches. No party's or candidate's message.
+  programmes, ticked in Admin. They take turns in one box during a live; between lives the election's page gives each its own box, one below
+  the other. The challenge and the Valentine challenge say "On now" or "Coming soon" from their own switches. No party's or candidate's message.
 - **The address:** shared links use `ELECTION_SITE` (www.notesapp.name.ng) and `ELECTION_TAG` (#NigeriaDecides2027). People signed in on naapp.tech sign
   in once more there. The search engines' address and every other link stay on the primary domain.
 - **The backup page** is one file, `live/watch.html`, in the public bucket: it opens when the app doesn't. It is written when the links are saved and
