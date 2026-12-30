@@ -5,6 +5,11 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "watch-a-big-live": [
+    { src: "/help/screenshots/watch-a-big-live/live.webp", caption: "A big live: tap the play button to watch. The same live's other channels and the comments are below it. Sample words.", width: 585, height: 1827 },
+    { src: "/help/screenshots/watch-a-big-live/full.webp", caption: "When NotesApp is full: the same live on our other channels, or try again.", width: 585, height: 1376 },
+    { src: "/help/screenshots/watch-a-big-live/waiting.webp", caption: "Nigeria Decides 2027 between lives: both votes, and when our live opens. It starts there by itself.", width: 585, height: 1377 },
+  ],
   "studio-callers": [
     { src: "/help/screenshots/studio-callers/waiting.webp", caption: "The Callers tab: who can call in, the safety questions, where it's heavy, and each caller with what you can do for them. Sample people.", width: 540, height: 1161 },
     { src: "/help/screenshots/studio-callers/call-in.webp", caption: "What a viewer sees after tapping Call in: video and sound, sound only or video only.", width: 540, height: 700 },
