@@ -2,12 +2,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { DEFAULT_STUDIO } from "../../lib/studio";
-import { ARGS, FULL, VIEW } from "../../services/room-recorder/browser.mjs";
+import { ARGS, FULL, fitWindow } from "../../services/room-recorder/browser.mjs";
 
 // What goes out to YouTube, Facebook and the crowd page (app/rooms/record, services/room-recorder): the recorder page is opened in the very
 // browser the service starts, with the room's answers made up here, and what it records is read back with ffmpeg: the studio's own picture
 // with its graphics, 1280×720, moving smoothly. A frame is kept with the run ("screens").
-test.use({ channel: FULL, viewport: VIEW, deviceScaleFactor: 1, isMobile: false, hasTouch: false, launchOptions: { channel: FULL, args: ARGS } });
+// No made-up screen: the window itself is sized (fitWindow). An option is only taken away, not put back to the project's, when it's given this way.
+const none = async ({}: object, use: (v: never) => Promise<void>) => { await use(undefined as never); };
+test.use({ channel: FULL, viewport: null, deviceScaleFactor: none, isMobile: none, hasTouch: none, launchOptions: { channel: FULL, args: ARGS } });
 
 test("the recorder films the studio's picture, smoothly", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one browser is enough");
@@ -20,7 +22,7 @@ test("the recorder films the studio's picture, smoothly", async ({ page }, info)
     await route.fulfill({ json: b.action === "state" ? { live, mode: "relay", title: "Results night", communityName: "", hostName: "Host", hostUid: "h", poster: "", stage: [{ uid: "h", name: "Host", avatar: "", sub: "Host" }, { uid: "a", name: "Amina Yusuf", avatar: "" }], pulls: [], videoPulls: [], studio } : { ok: true } });
   });
   await page.exposeFunction("recorderChunk", async (file: string, _n: number, b64: string) => { if (file === "stage") chunks.push(Buffer.from(b64, "base64")); });
-  await page.exposeFunction("recorderEvent", async (type: string, detail: string) => { said.push(`${type} ${detail}`.trim()); if (type === "tap") await page.mouse.click(2, 2); });
+  await page.exposeFunction("recorderEvent", async (type: string, detail: string) => { said.push(`${type} ${detail}`.trim()); if (type === "tap") await page.mouse.click(2, 2); if (type === "fit") said.push(await fitWindow(page).catch((e) => String(e))); });
   await page.exposeFunction("recorderDone", async () => { done = true; });
   await page.goto("/rooms/record/test?token=x&ms=1000");
   await expect.poll(() => said.some((s) => s.startsWith("recording")), { timeout: 20_000 }).toBe(true);
@@ -37,6 +39,8 @@ test("the recorder films the studio's picture, smoothly", async ({ page }, info)
   console.log(`recorder: ${video.nb_read_frames} frames in about 8 seconds, ${video.width}x${video.height}; ${said.join(" | ")}`);
   expect([video.width, video.height]).toEqual([1280, 720]);
   expect(read.streams.some((s) => s.codec_type === "audio")).toBe(true);
+  const sizes = new Set(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "frame=width,height", "-of", "csv=p=0", file]).toString().split("\n").map((l) => l.replace(/,+$/, "")).filter(Boolean));
+  expect([...sizes], "the same size from the first picture to the last").toEqual(["1280,720"]);
   execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", "4", "-i", file, "-frames:v", "1", info.outputPath("screen-recorder-frame.png")]);
   expect(Number(video.nb_read_frames), "at least 12 pictures a second on a shared machine").toBeGreaterThan(96);
 });

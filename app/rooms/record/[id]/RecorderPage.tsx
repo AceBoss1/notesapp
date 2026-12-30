@@ -103,6 +103,19 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       }, { once: true });
       event("tap");
     });
+    // Starting the capture can change the window: wait until the picture really is 1280×720 (the service resizes the window on "fit").
+    const rightSize = async (stream: MediaStream) => {
+      const v = document.createElement("video"); v.muted = true; v.srcObject = stream; void v.play().catch(() => {});
+      let right = 0;
+      for (let i = 0; i < 20 && right < 3 && !over; i++) {
+        const ok = v.videoWidth === 1280 && v.videoHeight === 720 && window.innerHeight === 720;
+        right = ok ? right + 1 : 0;
+        if (!ok && i % 2 === 0) event("fit", `${v.videoWidth}x${v.videoHeight}`);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (right < 3) event("picture-size", `${v.videoWidth}x${v.videoHeight}`);
+      v.srcObject = null;
+    };
     const pick = (types: string[]) => types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
     const make = (picture: MediaStream) => ({
       stage: new MediaRecorder(new MediaStream([...picture.getVideoTracks(), mixedTrack]), { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? 3_000_000 : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
@@ -113,6 +126,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     let sending: Promise<void> = Promise.resolve(); // chunks go one at a time, in order
     const start = async () => {
       if (goesOut) tab = await captureTab();
+      if (tab) await rightSize(tab);
       if (over) return;
       const sound = tab?.getAudioTracks() ?? [];
       if (sound.length) ctx.createMediaStreamSource(new MediaStream(sound)).connect(mixOut); // clips play in the page; everyone's microphones don't
