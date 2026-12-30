@@ -129,6 +129,8 @@ jobs:
       - run: npm run test:rooms
       # Media Studio Pro's callers, waiting line, reporters' links and the drone's frame
       - run: npm run test:studio-crew
+      - run: npm run test:studio-safety
+      - run: npm run test:studio-moments
       - run: npm run test:fans
       - run: npm run test:global
       - run: npm run test:throwaway
@@ -232,6 +234,8 @@ jobs:
       # audio rooms against the emulator: the relay and Live mode (video on/off, the budget) with a stand-in Cloudflare
       - run: npm run test:rooms-server
       - run: npm run test:studio-crew-server
+      - run: npm run test:studio-safety-server
+      - run: npm run test:studio-moments-server
       - run: npm run test:fans-server
       - run: npm run test:recording-server
       - run: npm run test:live-rooms-server

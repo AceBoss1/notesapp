@@ -1,5 +1,6 @@
 "use client";
 
+import ReporterBadgeSwitch from "@/components/studio/ReporterBadge";
 import WorkFields from "@/components/WorkFields";
 import RolesFields from "@/components/RolesFields";
 import { cleanExperience, cleanWork, type Experience, type Work } from "@/lib/profile-work";
@@ -134,6 +135,7 @@ export default function ProfileEditPage() {
       <div className="mt-6">
         <BadgeCard />
       </div>
+      <ReporterBadgeSwitch className="mt-6" />
       <SiteReminder profile={profile} className="mt-6" />
 
       <form onSubmit={handleSubmit} className={`relative mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 ${avatarDrop.dragging ? DROP_RING : ""}`} {...avatarDrop.bind}>

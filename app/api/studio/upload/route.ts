@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getR2Client, R2_BUCKET, r2PublicUrl } from "@/lib/r2";
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
     if (!me.emailVerified) return NextResponse.json({ error: "Verify your email first." }, { status: 403 });
     const uid = await verifyAvatarUploadRequest(idToken);
     if ((await getRoomSettings(getAdminDb())).studioEveryone !== 1 && !(await hasStaffPass(getAdminDb(), uid))) return NextResponse.json({ error: STUDIO_CLOSED }, { status: 403 });
-    const limited = await rateLimit(req, "studio-upload", uid, 20, 3600);
+    const limited = await rateLimit(req, "studio-upload", uid, 120, 3600);
     if (limited) return limited;
     const { filename, contentType, size } = await req.json().catch(() => ({}));
     const type = STUDIO_CLIP_TYPES[String(contentType ?? "")];
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `That file is too large (at most ${Math.round(STUDIO_CLIP_MAX[type.kind] / 1048576)} MB for a ${type.kind === "video" ? "video" : "sound"}).` }, { status: 413 });
     }
     const name = String(filename ?? "clip").replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "clip";
-    const key = `${STUDIO_FOLDER}/${uid}/${Date.now()}-${name}.${type.ext}`;
+    const key = `${STUDIO_FOLDER}/${uid}/${Date.now()}-${randomBytes(9).toString("hex")}-${name}.${type.ext}`;
     // The length is signed into the address: storage refuses a body of any other size.
     const uploadUrl = await getSignedUrl(getR2Client(), new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, ContentType: String(contentType), ContentLength: size }), { expiresIn: 300 });
     return NextResponse.json({ uploadUrl, publicUrl: r2PublicUrl(key) });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import ProgramFrame from "@/components/studio/ProgramFrame";
 import type { StudioState } from "@/lib/studio";
+import { reelAt } from "@/lib/studio-moments";
 
 // The recorder page (lib/live-recording-server.ts, docs/RECORDER.md). Run by the room recorder service in headless Chromium, never on a
 // phone. With its room token it joins the relay as a silent, receive-only participant (the server allows only pull, answer and close),
@@ -15,7 +16,7 @@ import type { StudioState } from "@/lib/studio";
 // window.recorderDone({ hadVideo, seconds }) tells the service to finalize.
 
 type Pull = { uid: string; key: string };
-type State = { live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string }[]; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
+type State = { live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string; badge?: boolean }[]; pro?: boolean; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
 type RelayRes = { offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "video" }[] };
 declare global {
   interface Window {
@@ -58,6 +59,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     const ctx = new AudioContext();
     const mixOut = ctx.createMediaStreamDestination();
     const silent = ctx.createConstantSource(); silent.offset.value = 0; silent.connect(mixOut); silent.start(); // keeps the track alive with nobody talking
+    const mics = ctx.createGain(); mics.connect(mixOut); // everyone's microphones, off while quiet hours play (lib/studio-moments.ts)
     const sources = new Map<string, MediaStreamAudioSourceNode>();
     // Picture: 1280×720, a few frames a second (a still picture most of the time; full rate while there's video).
     const canvas = canvasRef.current!; canvas.width = 1280; canvas.height = 720;
@@ -159,7 +161,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
         return;
       }
       sources.get(uid)?.disconnect();
-      const src = ctx.createMediaStreamSource(new MediaStream([e.track])); src.connect(mixOut); sources.set(uid, src);
+      const src = ctx.createMediaStreamSource(new MediaStream([e.track])); src.connect(mics); sources.set(uid, src);
     };
     const relay = async (body: Record<string, unknown>) => { const r = await call<RelayRes>({ action: "relay", ...body, ...(fresh ? { fresh: true } : {}) }); fresh = false; return r; };
     let queue: Promise<unknown> = Promise.resolve();
@@ -206,7 +208,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       try {
         const s = await call<State>({ action: "state" });
         state = s;
-        if (goesOut) setView(s);
+        if (goesOut) { setView(s); mics.gain.value = tab && s.pro && reelAt(s.studio?.reel) ? 0 : 1; }
         if (s.poster && s.poster !== posterSrc) { posterSrc = s.poster; poster.src = s.poster; }
         if (!s.live) { void stop(); return; }
         if (!started) { started = true; void start().catch((e) => event("start-failed", String(e))); }
@@ -228,7 +230,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       {out && view?.studio && (
         <div style={{ position: "absolute", inset: 0 }}>
           <ProgramFrame studio={view.studio} stage={people.map((p) => p.uid)} hostUid={view.hostUid} me="" myCam={null} videos={videos}
-            person={(u) => ({ name: who(u)?.name ?? "Guest", avatar: who(u)?.avatar ?? "" })} sub={(u) => who(u)?.sub ?? ""} />
+            person={(u) => ({ name: who(u)?.name ?? "Guest", avatar: who(u)?.avatar ?? "" })} sub={(u) => who(u)?.sub ?? ""} badge={(u) => !!who(u)?.badge} pro={!!view.pro} reelSound />
         </div>
       )}
       {/* A tab that doesn't change sends no pictures: one point that always moves keeps them coming. */}

@@ -8,8 +8,15 @@ import type { CrewView, InviteView } from "@/lib/studio-crew-server";
 import { CallerSeat, WaitingCard, WantForm } from "./CallIn";
 import { CallPhoneView } from "./CallPhone";
 import CallersPanel, { type SeatedCaller } from "./CallersPanel";
+import { DangerCard, HiddenSeatView, SafetyDock, SafetyForm } from "./Safety";
+import type { SafetyRow } from "@/lib/studio-safety";
 import { CrewJoinView } from "./CrewJoin";
 import { CrewManagerView } from "./CrewManager";
+import { ReporterBadgeCard } from "./ReporterBadge";
+import MomentsPanel, { type MarkCam } from "./MomentsPanel";
+import StandbyPanel from "./StandbyPanel";
+import type { MomentRow, StudioReel } from "@/lib/studio-moments";
+import type { StandbyRow } from "@/lib/studio-standby";
 import { CropBar, CropFrame } from "./InputFeeds";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -24,9 +31,9 @@ const TEAM: CrewRow[] = [
   row("t6", "Farouk Bello", "Kaduna", "Unit 051, Zaria", "", false, "", "updates"),
 ];
 const LINE: LineRow[] = [
-  { uid: "t1", name: "Amina Yusuf", avatar: "", want: "both", place: "Unit 102, Dala", at: ago(6), state: "waiting", team: true, device: "KAN-007, phone and tripod", stops: "11:30 Unit 104, 14:00 collation centre" },
-  { uid: "w1", name: "Ngozi Umeh", avatar: "", want: "audio", place: "Unit 011, Onitsha", at: ago(4), state: "waiting" },
-  { uid: "t3", name: "Chika Obi", avatar: "", want: "both", place: "Ward 4, Nsukka", at: ago(2), state: "called", calledAt: ago(0), team: true, device: "ENU-003, phone" },
+  { uid: "t1", name: "Amina Yusuf", avatar: "", want: "both", place: "Unit 102, Dala", at: ago(6), state: "waiting", region: "Kano", safety: { around: "violence", camera: "no", sound: "whisper" }, team: true, device: "KAN-007, phone and tripod", stops: "11:30 Unit 104, 14:00 collation centre" },
+  { uid: "w1", name: "Ngozi Umeh", avatar: "", want: "audio", place: "Unit 011, Onitsha", at: ago(4), state: "waiting", region: "Anambra", safety: { around: "tense", camera: "hidden", sound: "talk" } },
+  { uid: "t3", name: "Chika Obi", avatar: "", want: "both", place: "Ward 4, Nsukka", at: ago(2), state: "called", calledAt: ago(0), region: "Enugu", safety: { around: "calm", camera: "open", sound: "talk" }, team: true, device: "ENU-003, phone" },
   { uid: "w2", name: "Segun Ajayi", avatar: "", want: "video", place: "Unit 027, Ibadan", at: ago(1), state: "waiting" },
 ];
 const UPDATES: UpdateRow[] = [
@@ -34,18 +41,47 @@ const UPDATES: UpdateRow[] = [
   { id: "u2", uid: "t4", name: "Dayo Peters", place: "Unit 033, Yaba", text: "Materials arrived 40 minutes late. Counting tables are being set up now.", at: ago(9), from: "team" },
   { id: "u3", uid: "t5", name: "Ebiere Tamuno", place: "Unit 008, Obio", text: "Rain here. People are waiting under the school roof.", at: ago(21), from: "team", done: ago(15) },
 ];
+const HOT: SafetyRow[] = [
+  { uid: "d1", name: "Musa Bello", place: "Unit 044", state: "Kano", around: "violence", camera: "no", sound: "no", at: ago(0), hot: true, danger: new Date(Date.now() - 12_000).toISOString(), wasOn: true },
+  { uid: "t1", name: "Amina Yusuf", place: "Unit 102, Dala", state: "Kano", around: "violence", camera: "no", sound: "whisper", at: ago(5), hot: true },
+  { uid: "w1", name: "Ngozi Umeh", place: "Unit 011, Onitsha", state: "Anambra", around: "tense", camera: "hidden", sound: "talk", at: ago(3), hot: true },
+  { uid: "h1", name: "Yusuf Danladi", place: "Unit 077, Fagge", state: "Kano", around: "tense", camera: "hidden", sound: "talk", at: ago(8), hot: true, seat: "h-1" },
+];
 const GROUPS = [{ cid: "g1", title: "Lagos reporters", members: 42 }, { cid: "g2", title: "Kano reporters", members: 38 }];
 
 export function CallersTryPanel({ onShow, flash, start }: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) {
   const [open, setOpen] = useState<LineOpen>("everyone"), [line, setLine] = useState(LINE), [updates, setUpdates] = useState(UPDATES);
+  const [safety, setSafety] = useState(true), [hot, setHot] = useState(HOT);
   const [seated, setSeated] = useState<SeatedCaller[]>([{ uid: "t2", name: "Bayo Adeleke", place: "Unit 019, Mushin", onAir: false }]);
   const drop = (uid: string) => setLine((l) => l.filter((e) => e.uid !== uid));
   return <CallersPanel start={start} open={open} n={line.length + 23} line={line} updates={updates} people={TEAM} groups={GROUPS} seated={seated} seatsFree={12} mayStage mayShow host busy="" err=""
+    safety={safety} hot={safety ? hot : []} onSafety={setSafety} onHiddenDown={(seat) => setHot((l) => l.filter((h) => h.seat !== seat))}
+    onQuiet={async (uid, b) => { if (b.seen) setHot((l) => l.filter((h) => h.uid !== uid)); else flash(b.ask ? "In a live, the three questions open on their screen, silently." : "In a live, this shows on their screen without a sound."); return true; }}
     onOpen={setOpen} onDrop={drop} onView={() => {}} onTeam={() => flash("In a live, this opens your team: links, requests and groups. See it on the callers' page.")}
     onUp={(uid) => { const e = line.find((x) => x.uid === uid); if (e) { drop(uid); setSeated((s) => [...s, { uid, name: e.name, place: e.place, onAir: false }]); } }}
     onBack={(uid) => { const c = seated.find((x) => x.uid === uid); setSeated((s) => s.filter((x) => x.uid !== uid)); if (c) setLine((l) => [{ uid, name: c.name, avatar: "", want: "both", place: c.place, at: ago(0), state: "waiting", team: true }, ...l]); }}
     onCall={(uid) => { const m = TEAM.find((x) => x.uid === uid); if (m && !line.some((e) => e.uid === uid)) setLine((l) => [...l, { uid, name: m.name, avatar: "", want: "both", place: m.place, at: ago(0), state: "called", calledAt: ago(0), team: true, device: m.device }]); flash("In a live, their phone rings like a NotesChat call. They come backstage when they answer."); }}
     onShow={onShow} onDone={(u, done) => setUpdates((l) => l.map((x) => (x.id === u.id ? { ...x, done: done ? ago(0) : undefined } : x)))} onAsk={async () => { flash("In a live, this goes to your NotesChat groups."); return true; }} />;
+}
+
+const STANDBY: StandbyRow[] = [
+  { uid: "s1", name: "Tunde Bakare", avatar: "", role: "presenter", topic: "Until 2 PM", state: "air", seconds: 5400 }, { uid: "s2", name: "Ruth Danjuma", avatar: "", role: "presenter", topic: "From 2 PM", state: "ready", seconds: 0 },
+  { uid: "s3", name: "Dr. Ify Nwosu", avatar: "", role: "commentator", topic: "Results and turnout", state: "ready", seconds: 0 }, { uid: "s4", name: "Musa Garba", avatar: "", role: "commentator", topic: "Law, back at 4 PM", state: "away", seconds: 0 },
+  { uid: "s5", name: "A. Bello", avatar: "", role: "party", party: "Party A", state: "ready", seconds: 720 }, { uid: "s6", name: "C. Eze", avatar: "", role: "party", party: "Party B", state: "ready", seconds: 720 }, { uid: "s7", name: "D. Ojo", avatar: "", role: "party", party: "Party C", state: "ready", seconds: 240 },
+];
+export function StandbyTryPanel({ flash }: { flash: (m: string) => void }) {
+  const [people, setPeople] = useState(STANDBY);
+  return <StandbyPanel people={people} mayStage host quiet={false} busy="" err="" onTeam={() => flash("In a live, this opens your team. Set someone's part in the show there.")} onCall={(uid) => { setPeople((l) => l.map((x) => (x.uid === uid ? { ...x, state: "called" as const } : x))); flash("In a live, their phone rings. They come backstage when they answer."); }} />;
+}
+const moment = (id: string, h: number, tag: string, where: string, note: string, camera: string, seconds: number, shown = false): MomentRow => ({ id, url: "sample", byName: "", camera, tag, where, note, at: ago(h * 60), seconds, from: 0, to: seconds, size: 0, created: ago(h * 60), keepUntil: ago(-40_000), ...(shown ? { shownAt: ago(30) } : {}) });
+const MOMENTS = [moment("m1", 1.1, "Counting", "Kano", "Agents check the first ballot papers", "Camera 4", 90), moment("m2", 2.4, "Long line", "Enugu", "Drone over the school", "Drone", 45), moment("m3", 3.2, "Interview", "Lagos", "First-time voter", "Camera 2", 62), moment("m4", 5, "Good picture", "Rivers", "Sunrise over the creek", "Camera 6", 30, true)];
+const TRY_CAMS: MarkCam[] = [{ uid: "c4", label: "Camera 4 · Dala", where: "Kano", video: true }, { uid: "c2", label: "Camera 2 · Mushin", where: "Lagos", video: true }, { uid: "dr", label: "Drone", where: "Enugu", video: true }];
+export function MomentsTryPanel({ flash }: { flash: (m: string) => void }) {
+  const [cam, setCam] = useState("c4"), [list, setList] = useState(MOMENTS), [quiet, setQuiet] = useState(["m3", "m2"]), [loop, setLoop] = useState(true), [reel, setReel] = useState<StudioReel | null>(null);
+  return <MomentsPanel cams={TRY_CAMS} cam={cam} onCam={setCam} picture={<Scene />} held={30} recorded saving={[]} moments={list} quiet={quiet} loop={loop} reel={reel} mayPlay busy="" err=""
+    onMark={(m) => { setList((l) => [{ ...moment(`n${l.length}`, 0, m.tag, m.where, m.note, TRY_CAMS.find((c) => c.uid === m.cam)!.label, 90) }, ...l]); flash("In a live, this keeps the last 30 seconds and the next minute."); }} onQuiet={(ids, on) => { setQuiet(ids); setLoop(on); }}
+    onTrim={(m, from, to) => setList((l) => l.map((x) => (x.id === m.id ? { ...x, from, to } : x)))} onDelete={(m) => setList((l) => l.filter((x) => x.id !== m.id))} onDownload={() => flash("In a live, the file saves to your computer.")}
+    onPlay={() => { setReel({ items: quiet.flatMap((id) => { const m = list.find((x) => x.id === id); return m ? [{ id, url: "", label: "", from: m.from, to: m.to }] : []; }), at: ago(0), loop, by: "" }); flash("In a live, everyone watching now sees these, marked Recorded earlier."); }} onStop={() => setReel(null)} />;
 }
 
 function Phone({ title, children, dark, id }: { title: string; children: React.ReactNode; dark?: boolean; id: string }) {
@@ -81,6 +117,7 @@ const CREW: CrewView = {
 export default function CallersTry() {
   const [inv, setInv] = useState<InviteView>(INVITE), [want, setWant] = useState<CallerWant | null>(null), [seatWant, setSeatWant] = useState<CallerWant>("audio"), [muted, setMuted] = useState(false), [air, setAir] = useState(false);
   const [on, setOn] = useState(true), [label, setLabel] = useState("Phone line"), [vol, setVol] = useState(0.8), [crop, setCrop] = useState<Crop>({ x: 0.08, y: 0.1, w: 0.82, h: 0.8 }), [note, setNote] = useState("");
+  const [danger, setDanger] = useState(false);
   const said = () => setNote("This is a try-out: nothing is changed or sent.");
   return (
     <div className="space-y-14">
@@ -91,6 +128,15 @@ export default function CallersTry() {
           <Phone id="seat" title={air ? "On air by sound" : "Backstage by sound"} dark><CallerSeat title="Nigeria Decides" onAir={air} want={seatWant} stream={null} mirror={false} muted={muted} silenced={false} busy={false} canFlip={false} onWant={setSeatWant} onMute={() => setMuted((m) => !m)} onFlip={() => {}} onUpdate={async () => {}} onLeave={() => setAir((a) => !a)} /></Phone>
         </div>
         {note && <p className="mt-3 text-center text-sm text-slate" role="status">{note}</p>}
+      </section>
+      <section><h2 className="font-display text-2xl text-ink">Safety first</h2>
+        <p className="mt-1 text-slate">Three taps say how it is where they are. Only the producers see it, and nothing on the reporter&apos;s phone ever makes a sound.</p>
+        <div className="mt-5 grid justify-items-center gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          <Phone id="safety" title={danger ? "After “I'm in danger”" : "Waiting or backstage"}><div className="h-full overflow-y-auto bg-white p-4 text-ink">{danger ? <DangerCard sent seen msg={{ text: "We see you. Stay out of sight.", at: ago(0) }} onSafe={() => setDanger(false)} /> : <SafetyForm mine={{ around: "tense", camera: "hidden", sound: "talk" }} state="Kano" busy={false} err="" recorded onSave={said} onDanger={() => setDanger(true)} />}</div></Phone>
+          <Phone id="hidden" title="On air, hidden" dark><HiddenSeatView label="Reporter in Kano" onAir cam={false} mic muted={muted} hears={false} stream={null} onMute={() => setMuted((m) => !m)} onHear={said} onLeave={said}
+            dock={<SafetyDock mine={{ around: "tense", camera: "hidden", sound: "talk" }} msg={{ text: "Go on. We hear you well.", at: ago(1) }} onForm={said} onDanger={said} />} /></Phone>
+          <Phone id="badge" title="The election reporter's badge"><div className="h-full overflow-y-auto p-3"><div className="card p-4"><ReporterBadgeCard b={{ offered: true, id: "passed", approved: true, badge: true, tookPart: true, mayShow: false, show: false }} host="The Emerging Voices" busy={false} onCheck={said} onShow={said} /></div></div></Phone>
+        </div>
       </section>
       <section className="grid items-start gap-10 lg:grid-cols-2">
         <div data-try="crop"><h2 className="font-display text-2xl text-ink">A drone&apos;s picture, without its marks</h2>

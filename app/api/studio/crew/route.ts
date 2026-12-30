@@ -6,20 +6,28 @@ import { authed, fail as failOther } from "@/lib/moments-api";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import {
   answerCallUp, askGroups, callUp, crewView, joinCrew, joinLine, leaveLine, lineStep, lineView, linkGroup, makeLink, myLine, readInvite, reportersFor, sendUpdate, setLineOpen,
-  setMember, setReady, unlinkGroup, updateDone, withdrawLink,
+  answerSafety, inDanger, quietly, reporterId, setMember, setReady, setSafety, unlinkGroup, updateDone, updateShown, withdrawLink,
 } from "@/lib/studio-crew-server";
+import { momentsView } from "@/lib/studio-moments-server";
+import { standbyView } from "@/lib/studio-standby-server";
+import { myBadge, showBadge } from "@/lib/election-badge-server";
+import { removeInput } from "@/lib/rooms-server";
 
 export const dynamic = "force-dynamic";
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const fail = (err: unknown, what: string) => (err instanceof CommunityError || err instanceof MessageError ? NextResponse.json({ error: err.message }, { status: err.status }) : failOther(err, what));
 
 // Media Studio Pro's callers, waiting line and reporters' team (lib/studio-crew-server.ts; who may do what is checked there).
+// (view=moments → producers: saved moments and quiet hours, lib/studio-moments-server.ts)
 // GET ?code= → what a volunteer's private link offers (works signed out: only the host's name, the access and whether it still works)
 //     ?mine=1 → the host's links, requests, team and NotesChat groups
-//     ?room=&view=line → producers: who is waiting, and the situation updates · view=people → producers: the team · view=me → my place in the line
+//     ?room=&view=line → producers: who is waiting, and the situation updates · view=people → producers: the team · view=me → my place in the line · view=standby → producers: standby guests
+//     and their time on air · view=badge → my election badge
 // POST { action, … } → the host: link_make, link_off { code, out }, member { uid, do, … }, group_link { cid }, group_off { cid }
 //      a volunteer: join { code, state, place, device, stops }, ready { code, on }
 //      in a live (id): line_open { open } · line_join { want, place } · line_leave · line_up / line_drop / line_back { uid } · call_up { uid } ·
+//      safety_on { on } · safety { around, camera, sound, state } · danger · quiet { uid, text?, ask?, seen? } · hidden_down { seat } (lib/studio-safety.ts)
+//      id_check { code } · badge_show { on } (lib/election-badge.ts) · update_shown { updateId }
 //      answer { callId, yes } · update { text, photo, place } · update_done { updateId, done } · ask { text, cid? }
 export async function GET(req: NextRequest) {
   try {
@@ -36,6 +44,9 @@ export async function GET(req: NextRequest) {
     switch (q.get("view")) {
       case "line": return NextResponse.json(await lineView(db, me.uid, room), noStore);
       case "people": return NextResponse.json(await reportersFor(db, me.uid, room), noStore);
+      case "moments": return NextResponse.json(await momentsView(db, me.uid, room), noStore);
+      case "standby": return NextResponse.json(await standbyView(db, me.uid, room), noStore);
+      case "badge": return NextResponse.json(await myBadge(db, me.uid), noStore);
       case "me": return NextResponse.json(await myLine(db, me.uid, room), noStore);
       default: throw new CommunityError(400, "Unknown view.");
     }
@@ -46,7 +57,7 @@ export async function GET(req: NextRequest) {
 
 // How often each step may be taken, per member (times, seconds).
 const PACE: Record<string, [number, number]> = {
-  link_make: [40, 3600], join: [20, 600], group_link: [20, 3600], line_join: [20, 600], call_up: [120, 600], update: [30, 600], ask: [12, 600],
+  link_make: [40, 3600], join: [20, 600], group_link: [20, 3600], line_join: [20, 600], call_up: [120, 600], update: [30, 600], ask: [12, 600], id_check: [6, 3600],
 };
 export async function POST(req: NextRequest) {
   try {
@@ -75,6 +86,14 @@ export async function POST(req: NextRequest) {
       case "call_up": return NextResponse.json(await callUp(db, uid, b.id, b.uid));
       case "answer": return NextResponse.json(await answerCallUp(db, uid, b.callId, b.yes !== false));
       case "update": return NextResponse.json(await sendUpdate(db, uid, b.id, b));
+      case "update_shown": return NextResponse.json(await updateShown(db, uid, b.id, b.updateId));
+      case "safety_on": return NextResponse.json(await setSafety(db, uid, b.id, b.on));
+      case "safety": return NextResponse.json(await answerSafety(db, uid, b.id, b));
+      case "danger": return NextResponse.json(await inDanger(db, uid, b.id));
+      case "quiet": return NextResponse.json(await quietly(db, uid, b.id, b.uid, { text: b.text, ask: b.ask === true, seen: b.seen === true }));
+      case "hidden_down": return NextResponse.json(await removeInput(db, uid, b.id, b.seat));
+      case "id_check": return NextResponse.json(await reporterId(db, uid, b.code));
+      case "badge_show": return NextResponse.json(await showBadge(db, uid, b.on));
       case "update_done": return NextResponse.json(await updateDone(db, uid, b.id, b.updateId, b.done));
       case "ask": return NextResponse.json(await askGroups(db, uid, b.id, b.text, b.cid));
       default: throw new CommunityError(400, "Unknown action.");

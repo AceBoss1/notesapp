@@ -49,13 +49,16 @@ export type LineState = "waiting" | "called" | "declined";
 export type LineEntry = {
   name: string; avatar: string; want: CallerWant; place: string; at: string; state: LineState;
   team?: boolean; device?: string; stops?: string; calledAt?: string; callId?: string;
+  // region: their state, for "Reporter in Kano". safety: a copy of their answers (lib/studio-safety.ts). quiet: called without a ring.
+  region?: string; safety?: import("./studio-safety").Safety; quiet?: boolean;
 };
 export type LineRow = LineEntry & { uid: string; noAnswer?: boolean };
 // communityRooms/{id}/updates/{id}, server-only.
-export type SituationUpdate = { uid: string; name: string; place: string; text: string; photo?: string; at: string; from: "line" | "backstage" | "air" | "team"; done?: string };
+export type SituationUpdate = { uid: string; name: string; place: string; text: string; photo?: string; at: string; from: "line" | "backstage" | "air" | "team"; done?: string; screen?: string; shown?: string };
+// screen: the place viewers may be told, when the exact one stays with the producers (someone hidden or near trouble). shown: when it went on screen.
 export type UpdateRow = SituationUpdate & { id: string };
 // On the room doc: a caller with a seat (how they came in), and an input feed's owner.
-export type RoomCaller = { want: CallerWant; place: string; at: string };
+export type RoomCaller = { want: CallerWant; place: string; at: string; badge?: boolean; standby?: import("./studio-standby").StandbyInfo }; // badge: a checked election reporter (lib/election-badge.ts); standby: their part (lib/studio-standby.ts)
 
 const line = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const cleanPlace = (v: unknown) => line(v, PLACE_MAX);
@@ -76,7 +79,7 @@ export function mayJoinLine(open: LineOpen, access: CrewAccess | null, called: b
   return { ok: false, why: "The show isn't taking callers right now." };
 }
 // The strap an update makes when a producer puts it on screen: always marked as provisional, with where it came from.
-export const updateStrap = (u: Pick<SituationUpdate, "text" | "place">) => ({ kicker: `PROVISIONAL${u.place ? ` · ${u.place}` : ""}`.slice(0, 40), head: u.text.slice(0, 110) });
+export const updateStrap = (u: Pick<SituationUpdate, "text" | "place" | "screen">) => ({ kicker: `PROVISIONAL${u.screen ?? u.place ? ` · ${u.screen ?? u.place}` : ""}`.slice(0, 40), head: u.text.slice(0, 110) });
 
 // ── The team ──
 // A state's own lead (sees and brings up one state's reporters) comes later; every access here is a strict step up from the one before.
@@ -108,6 +111,7 @@ export type CrewStatus = "asked" | "in" | "out";
 export type CrewMember = {
   hostUid: string; uid: string; name: string; username: string; avatar: string; access: CrewAccess; status: CrewStatus;
   state: string; place: string; device: string; stops: string; code: string; cid?: string; at: string; readyAt?: string;
+  standby?: import("./studio-standby").StandbyInfo; // presenter, commentator or party representative
 };
 export type CrewRow = Omit<CrewMember, "hostUid" | "code"> & { ready: boolean };
 export type CrewGroup = { cid: string; title: string; members: number };
@@ -147,7 +151,8 @@ export const INPUT_KINDS: { id: InputKind; label: string; hint: string; name: st
 export const isInputKind = (v: unknown): v is InputKind => INPUT_KINDS.some((k) => k.id === v);
 export const INPUTS_MAX = 6; // extra feeds in one live
 export const INPUT_LOST_MS = 180_000; // a feed whose device went quiet this long gives its seat back
-export type RoomInput = { owner: string; kind: InputKind; label: string; at: string };
+// kind "hidden": not a device but a person who asked to stay hidden (lib/studio-safety.ts); owner is empty, so nothing here says who.
+export type RoomInput = { owner: string; kind: InputKind | "hidden"; label: string; at: string };
 export const inputSeat = (owner: string, n: string) => `${owner}-${n}`; // a seat id: never a member's uid (those have no hyphen)
 
 // ── Trimming a shared picture ──

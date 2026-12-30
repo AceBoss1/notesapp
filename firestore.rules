@@ -1280,6 +1280,11 @@ service cloud.firestore {
     match /studioCrewLinks/{code} { allow read, write: if false; }
     match /studioCrew/{id} { allow read, write: if false; }
     match /studioCrewGroups/{hostUid} { allow read, write: if false; }
+    match /studioMoments/{id} { allow read, write: if false; } // saved moments (lib/studio-moments-server.ts)
+    match /studioQuiet/{hostUid} { allow read, write: if false; }
+    match /studioAir/{id} { allow read, write: if false; } // standby guests' time on air (lib/studio-standby-server.ts)
+    // Election reporters' identity checks: a pass or a fail (lib/election-badge-server.ts). Server-only.
+    match /electionReporters/{uid} { allow read, write: if false; }
     match /communityRooms/{roomId} {
       // In the room: in `joined` (the stage, and everyone in a phone-to-phone room) or, in a relay room, a listener with a people doc.
       function listening() { return exists(/databases/$(database)/documents/communityRooms/$(roomId)/people/$(request.auth.uid)); }
@@ -1327,6 +1332,8 @@ service cloud.firestore {
       // and where they are, is never readable by the people watching.
       match /line/{uid} { allow read, write: if false; }
       match /updates/{updateId} { allow read, write: if false; }
+      // Safety answers (lib/studio-safety-server.ts): who is near trouble, in danger, or on air hidden. Never readable by anyone's browser.
+      match /safety/{uid} { allow read, write: if false; }
       match /links/{linkId} {
         allow read: if isSignedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
         allow create: if inRoom() && request.resource.data.from == request.auth.uid

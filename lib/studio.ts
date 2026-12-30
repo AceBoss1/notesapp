@@ -16,6 +16,7 @@
 //
 // Who may switch it on: every host while Admin → Limits → "Media Live Studio PRO: every host" is on (the default, owner 25 Dec 2026);
 // with it off, only a live started on the staff test pass (lib/staff-pass.ts), as while the team tested it.
+import { cleanReel, type StudioReel } from "./studio-moments";
 import { isSport, type Rundown, type ScoreState } from "./studio-score";
 export const studioAllowed = (r: { staffPass?: boolean }, everyone = false) => everyone || r.staffPass === true;
 export const STUDIO_CLOSED = "Media Live Studio PRO is being tested by the #NotesApp team. It opens to everyone soon.";
@@ -47,7 +48,10 @@ export type SponsorSlot = (typeof SPONSOR_SLOTS)[number]["id"];
 export const STUDIO_MAX = { kicker: 40, head: 110, name: 60, role: 90, show: 40, place: 60, tag: 20, line: 160, lines: 8, caption: 180, comment: 280, queue: 10, label: 60, url: 600 } as const;
 
 // The logo and the LIVE badge at the top of the picture. logo "": the NotesApp mark.
-export type StudioBug = { on: boolean; logo: string; show: string; place: string; live: boolean; clock: boolean };
+export type StudioBug = { on: boolean; logo: string; show: string; place: string; live: boolean; clock: boolean;
+  // Media Studio Pro only (owner, 30 Dec 2026: "a proud badge on the screen... powered by Media Studio PRO by NotesApp"): our badge, and a line
+  // telling people watching where to join. Both on unless the host switches them off.
+  mark: boolean; join: boolean };
 export type StudioLower = { on: boolean; style: LowerStyle; kicker: string; head: string; name: string; role: string };
 // A name strap saved ahead (owner, 27 Dec 2026: "when name is needed, it must have been pre-saved in banners ... so producer or editor
 // or owner makes it show on screen and takes it out"). cam: the camera it goes with ("" none); it goes off when that camera leaves air.
@@ -92,16 +96,17 @@ export type StudioState = {
   // each camera's own name strap in the picture (Media Studio Pro shows are set up with it off). straps: names saved ahead; strapCam: the
   // camera the name on screen goes with.
   tileNames: boolean; straps: StudioStrap[]; strapCam: string;
+  reel: StudioReel | null; // quiet hours: the saved moments playing (lib/studio-moments.ts)
   at: string;
 };
 
 export const DEFAULT_STUDIO: StudioState = {
   on: false, layout: "auto", theme: "crimson", focus: "",
-  bug: { on: true, logo: "", show: "NOTES LIVE", place: "", live: true, clock: true },
+  bug: { on: true, logo: "", show: "NOTES LIVE", place: "", live: true, clock: true, mark: true, join: true },
   lower: { on: false, style: "headline", kicker: "", head: "", name: "", role: "" },
   ticker: { on: false, tag: "NOTES LIVE", lines: [], speed: "normal" },
   caption: "", comment: null, queue: [], clip: null, sponsor: null, screen: "",
-  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, tileNames: true, straps: [], strapCam: "", at: "",
+  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, tileNames: true, straps: [], strapCam: "", reel: null, at: "",
 };
 // The room's studio with every field present (a room from before, or a half-written one, reads as the defaults).
 export function studioOf(r: { studio?: Partial<StudioState> | null } | null | undefined): StudioState {
@@ -115,7 +120,7 @@ export function studioOf(r: { studio?: Partial<StudioState> | null } | null | un
     said: Array.isArray(s.said) ? s.said : [],
     score: s.score && isSport(s.score.sport) ? s.score : null,
     rundown: s.rundown && Array.isArray(s.rundown.items) ? { items: s.rundown.items, at: Number(s.rundown.at) || 0 } : { items: [], at: 0 },
-    tileNames: s.tileNames !== false, straps: Array.isArray(s.straps) ? s.straps : [], strapCam: typeof s.strapCam === "string" ? s.strapCam : "",
+    tileNames: s.tileNames !== false, straps: Array.isArray(s.straps) ? s.straps : [], strapCam: typeof s.strapCam === "string" ? s.strapCam : "", reel: cleanReel(s.reel),
   };
 }
 export const studioOn = (r: { studio?: Partial<StudioState> | null } | null | undefined) => r?.studio?.on === true;
@@ -186,6 +191,8 @@ export function applyStudioPatch(cur: StudioState, input: unknown, opts: { file:
     if ("on" in b) next.bug.on = bool(b.on, cur.bug.on);
     if ("live" in b) next.bug.live = bool(b.live, cur.bug.live);
     if ("clock" in b) next.bug.clock = bool(b.clock, cur.bug.clock);
+    if ("mark" in b) next.bug.mark = bool(b.mark, cur.bug.mark);
+    if ("join" in b) next.bug.join = bool(b.join, cur.bug.join);
     if ("show" in b) next.bug.show = cleanLine(b.show, STUDIO_MAX.show);
     if ("place" in b) next.bug.place = cleanLine(b.place, STUDIO_MAX.place);
   }

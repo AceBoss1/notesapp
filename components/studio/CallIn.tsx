@@ -1,13 +1,16 @@
 "use client";
 // Calling in to a Media Studio Pro show (docs/MEDIA_STUDIO_PRO.md "Callers"; rules in lib/studio-crew.ts), on the caller's own screen:
 // - CallInLayer: over the live, a Call in button, then how they come in (video and sound, sound only, video only), their place in the line,
-//   and updates to the producers. Someone called up (…?up=<call id>, or ?line=1 from a group) finds it already open.
+//   and updates to the producers. With the safety questions on (components/studio/Safety.tsx) they say how it is where they are, and someone
+//   who asked to stay hidden goes up from here, on a seat of its own. Someone called up (…?up=<call id>, or ?line=1 from a group) finds it already open.
 // - CallerSeat: once a producer brings them backstage: their own picture, ON AIR or BACKSTAGE, sound and video on or off, an update, Leave.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capi } from "@/components/community/api";
 import { uploadToR2 } from "@/lib/upload";
 import { CALLER_WANTS, PLACE_MAX, UPDATE_TEXT_MAX, wantsCam, wantsMic, type CallerWant } from "@/lib/studio-crew";
+import { safeWant } from "@/lib/studio-safety";
 import type { MyLine } from "@/lib/studio-crew-server";
+import { HiddenReady, HiddenSeatView, SafetyDock, goUpHidden, safetyMarked, useMySafety, type HiddenUp } from "./Safety";
 
 const WANT_ICON: Record<CallerWant, string> = { both: "🎥", audio: "🎙", video: "📷" };
 const messageOf = (e: unknown, d: string) => (e instanceof Error ? e.message : d);
@@ -75,23 +78,26 @@ const Sheet = ({ children, onClose, label }: { children: React.ReactNode; onClos
   </div>
 );
 
-export function WaitingCard({ ahead, want, onUpdate, onChange, onLeave }: { ahead: number; want: CallerWant; onUpdate: () => void; onChange: () => void; onLeave: () => void }) {
+export function WaitingCard({ ahead, want, called, dock, onUpdate, onChange, onLeave }: { ahead: number; want: CallerWant; called?: boolean; dock?: React.ReactNode; onUpdate: () => void; onChange: () => void; onLeave: () => void }) {
   return (
     <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)_+_5.5rem)] z-[140] mx-auto max-w-md rounded-2xl bg-ink/95 p-4 text-white shadow-2xl ring-1 ring-white/15" role="status" data-waiting-card>
-      <p className="font-ui text-sm font-bold">{ahead === 0 ? "You're next in the line" : `${ahead} ${ahead === 1 ? "person is" : "people are"} ahead of you`}</p>
+      <p className="font-ui text-sm font-bold">{called ? "A producer wants to bring you up" : ahead === 0 ? "You're next in the line" : `${ahead} ${ahead === 1 ? "person is" : "people are"} ahead of you`}</p>
       <p className="mt-0.5 text-xs text-white/65">{WANT_ICON[want]} {CALLER_WANTS.find((w) => w.id === want)!.label}. Keep this page open: you go backstage as soon as a producer picks you.</p>
       <div className="mt-3 flex flex-wrap gap-2 font-ui text-xs font-bold">
-        <button type="button" onClick={onUpdate} className="rounded-full bg-white px-3.5 py-2 text-ink">Send an update</button>
-        <button type="button" onClick={onChange} className="rounded-full bg-white/15 px-3.5 py-2">Change</button>
+        {called && <button type="button" onClick={onChange} className="rounded-full bg-white px-3.5 py-2 text-ink" data-go-up>Go backstage</button>}
+        <button type="button" onClick={onUpdate} className={`rounded-full px-3.5 py-2 ${called ? "bg-white/15" : "bg-white text-ink"}`}>Send an update</button>
+        {!called && <button type="button" onClick={onChange} className="rounded-full bg-white/15 px-3.5 py-2">Change</button>}
         <button type="button" onClick={onLeave} className="rounded-full bg-white/10 px-3.5 py-2 text-white/80">Leave the line</button>
       </div>
+      {dock && <div className="-mx-4 mt-1">{dock}</div>}
     </div>
   );
 }
 
 // line: the live's own setting (room.line), so the button shows as soon as the line opens. Nothing is asked of the server until they tap,
 // except for someone who came by a call-up or a group's link.
-export default function CallInLayer({ roomId, title, line, flash }: { roomId: string; title: string; line?: { open: string; n: number }; flash: (m: string) => void }) {
+// onHush: their phone near trouble, or on air hidden, plays none of the show's sound; `mySeat` is their hidden seat, whose sound they never hear.
+export default function CallInLayer({ roomId, title, line, flash, onAir, recorded, onHush }: { roomId: string; title: string; line?: { open: string; n: number; safety?: boolean }; flash: (m: string) => void; onAir?: string[]; recorded?: boolean; onHush?: (hush: boolean, mySeat: string) => void }) {
   const [mine, setMine] = useState<MyLine | null>(null), [open, setOpen] = useState(false), [update, setUpdate] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const load = useCallback(() => capi<MyLine>(`/api/studio/crew?room=${encodeURIComponent(roomId)}&view=me`).then((m) => { setMine(m); return m; }).catch(() => null), [roomId]);
@@ -103,19 +109,48 @@ export default function CallInLayer({ roomId, title, line, flash }: { roomId: st
     (up ? capi("/api/studio/crew", { action: "answer", callId: up, yes: true }).catch(() => {}) : Promise.resolve()).then(load).then((m) => { if (m) setOpen(true); });
   }, [load]);
   // My place moves as others go up: asked now and then, only while I'm waiting.
-  const waiting = !!mine?.entry && mine.entry.state !== "declined";
-  useEffect(() => { if (!waiting) return; const t = setInterval(load, 20_000); return () => clearInterval(t); }, [waiting, load]);
+  const waiting = !!mine?.entry && mine.entry.state !== "declined", asks = !!line?.safety;
+  useEffect(() => { if (!waiting) return; const t = setInterval(load, asks ? 9_000 : 20_000); return () => clearInterval(t); }, [waiting, asks, load]);
+  // Safety: my answers, the way up hidden, and quiet on this phone near trouble.
+  const [up, setUp] = useState<HiddenUp | null>(null), [muted, setMuted] = useState(false), [hears, setHears] = useState(false), [marked] = useState(() => safetyMarked(roomId));
+  const upRef = useRef<HiddenUp | null>(null); upRef.current = up;
+  const my = useMySafety(roomId, asks && (waiting || !!up || marked || open), () => { upRef.current?.link.stop(false); setUp(null); setOpen(false); void load(); });
+  useEffect(() => { if (marked && asks) void load(); }, [marked, asks, load]);
+  useEffect(() => () => upRef.current?.link.stop(), []);
+  const s = my.s, near = !!s && (s.danger || s.mine?.around === "violence" || s.mine?.sound === "no"), hush = asks && (up ? !hears : near), seat = up?.link.seat ?? "";
+  useEffect(() => { onHush?.(hush, seat); }, [hush, seat]); // eslint-disable-line react-hooks/exhaustive-deps
+  // They said their camera isn't safe while up hidden: it stops here too, not only at the relay.
+  useEffect(() => { if (up?.cam && s?.mine?.camera === "no") { up.link.dropVideo(); setUp({ ...up, cam: false }); } }, [s?.mine?.camera]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hiddenWant = safeWant(mine?.entry?.want ?? "both", s?.mine);
+  const goHidden = async () => {
+    if (!hiddenWant) return;
+    setBusy(true); setErr("");
+    try { setHears(false); setMuted(false); setUp(await goUpHidden(roomId, hiddenWant, (why) => { setUp(null); if (why) flash(why); void load(); })); setOpen(false); void load(); }
+    catch (e) { setErr(messageOf(e, "Couldn't take you up. Try again.")); } finally { setBusy(false); }
+  };
   const join = async (want: CallerWant, place: string) => {
     setBusy(true); setErr("");
-    try { await capi("/api/studio/crew", { action: "line_join", id: roomId, want, place }); await load(); setOpen(false); }
+    try { await capi("/api/studio/crew", { action: "line_join", id: roomId, want, place }); await load(); setOpen(false); if (asks && !(await my.load())?.mine) my.setForm(true); }
     catch (e) { setErr(messageOf(e, "Couldn't join the line.")); } finally { setBusy(false); }
   };
   const called = !!mine?.entry?.calledAt;
+  // Called up with the questions on: how it is first, then up openly or hidden.
+  const first = called && asks && !!s && !s.mine, hiddenReady = called && asks && s?.mine?.camera === "hidden" && !!hiddenWant;
+  useEffect(() => { if (open && first) my.setForm(true); }, [open, first]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dock = asks ? <SafetyDock mine={s?.mine ?? null} msg={s?.msg ?? null} onForm={() => my.setForm(true)} onDanger={() => void my.danger()} /> : null;
   const tap = async () => { setErr(""); const m = mine ?? (await load()); if (m && !m.may && !m.access) flash(m.why); else setOpen(true); };
   const show = line?.open === "everyone" || (!!line && line.open !== "off") || !!mine?.access;
+  if (up) return (
+    <>
+      <HiddenSeatView label={up.link.label} onAir={!!onAir?.includes(up.link.seat)} cam={up.cam} mic={up.mic} muted={muted} hears={hears} stream={up.stream} dock={dock}
+        onMute={() => { up.link.mute(!muted); setMuted(!muted); }} onHear={() => setHears((v) => !v)} onLeave={() => up.link.stop()} />
+      {my.sheets(recorded)}
+    </>
+  );
   return (
     <>
-      {waiting && !open && !update && <WaitingCard ahead={mine!.entry!.ahead} want={mine!.entry!.want} onUpdate={() => setUpdate(true)} onChange={() => setOpen(true)}
+      {asks && !update && my.sheets(recorded)}
+      {waiting && !open && !update && <WaitingCard called={called} dock={dock} ahead={mine!.entry!.ahead} want={mine!.entry!.want} onUpdate={() => setUpdate(true)} onChange={() => setOpen(true)}
         onLeave={() => void capi("/api/studio/crew", { action: "line_leave", id: roomId }).then(load).catch(() => {})} />}
       {!waiting && !open && !update && show && (
         <button type="button" onClick={() => void tap()} data-call-in className="fixed left-3 top-[calc(env(safe-area-inset-top)_+_7rem)] z-[100] flex items-center gap-1.5 rounded-full bg-crimson px-3.5 py-2 font-ui text-xs font-bold text-white shadow-lg ring-1 ring-white/25">📞 Call in</button>
@@ -125,7 +160,8 @@ export default function CallInLayer({ roomId, title, line, flash }: { roomId: st
           {mine && !mine.may ? (
             <div><p className="font-ui text-lg font-bold">You can&apos;t call in right now</p><p className="mt-1 text-sm text-ink/70">{mine.why}</p>
               <div className="mt-4 flex gap-2">{mine.access && <button type="button" onClick={() => { setOpen(false); setUpdate(true); }} className="rounded-full bg-crimson px-4 py-2.5 font-ui text-sm font-bold text-white">Send an update</button>}<button type="button" onClick={() => setOpen(false)} className="px-3 py-2 text-sm text-ink/60">Close</button></div></div>
-          ) : (
+          ) : hiddenReady ? <HiddenReady state={s!.state === "Outside Nigeria" ? "" : s!.state} want={hiddenWant!} busy={busy} err={err} recorded={recorded} onGo={() => void goHidden()} onUpdate={() => { setOpen(false); setUpdate(true); }} />
+          : (
             <><WantForm title={title} called={called} place={mine?.entry?.place || mine?.place || ""} busy={busy} err={err} onJoin={(w, p) => void join(w, p)} onClose={() => setOpen(false)} />
               {mine?.access && !waiting && <button type="button" onClick={() => { setOpen(false); setUpdate(true); }} className="mt-2 w-full rounded-full bg-ink/10 px-4 py-2.5 font-ui text-sm font-semibold">Send an update</button>}</>
           )}
@@ -142,8 +178,8 @@ function Self({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
-  title: string; onAir: boolean; want: CallerWant; stream: MediaStream | null; mirror: boolean; muted: boolean; silenced: boolean; busy: boolean; canFlip: boolean; note?: string; recorded?: boolean;
+export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, dock, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
+  title: string; onAir: boolean; want: CallerWant; stream: MediaStream | null; mirror: boolean; muted: boolean; silenced: boolean; busy: boolean; canFlip: boolean; note?: string; recorded?: boolean; dock?: React.ReactNode;
   onWant: (w: CallerWant) => void; onMute: () => void; onFlip: () => void; onUpdate: (text: string, photo: string) => Promise<void>; onLeave: () => void; children?: React.ReactNode;
 }) {
   const [update, setUpdate] = useState(false);
@@ -163,6 +199,7 @@ export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced
         <span className="absolute right-3 top-[calc(env(safe-area-inset-top)_+_0.75rem)] max-w-[55%] truncate rounded bg-black/55 px-2 py-1 text-xs">{title}</span>
         <p className="absolute inset-x-3 bottom-3 rounded-lg bg-black/65 px-3 py-2 text-center text-xs" role="status">{note || (silenced ? "The producer turned your sound off." : onAir ? "You're live. Everyone watching sees and hears you." : `The producers can see and hear you. Viewers can't yet.${recorded ? " This show is recorded." : ""}`)}</p>
       </div>
+      {dock}
       <div className="flex flex-none flex-wrap items-center justify-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {mic ? <button type="button" disabled={silenced} onClick={onMute} aria-pressed={muted} className={`${btn} ${muted || silenced ? "bg-[#E5122F]" : "bg-white/15"}`}>{muted || silenced ? "Sound off" : "Sound on"}</button>
           : <button type="button" onClick={() => onWant("both")} className={`${btn} bg-white/15`}>Add my sound</button>}

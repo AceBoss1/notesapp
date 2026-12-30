@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { TICKER_SECONDS, clipOffset, layoutFor, programTiles, shownSubs, subKey, type StudioClip, type StudioState } from "@/lib/studio";
 import { SPORTS, clockMs, clockText, periodText, type ScoreState } from "@/lib/studio-score";
+import { reelAt, type StudioReel } from "@/lib/studio-moments";
+import { ELECTION_BADGE, ELECTION_BADGE_NOTE, showDomain } from "@/lib/election-badge";
 import { CHAT_SOURCE_LABEL, chatSourceOf } from "@/lib/live-destinations";
 import "./program.css";
 
@@ -14,12 +16,15 @@ export type ProgramPerson = { name: string; avatar: string };
 const NA_MARK = "/images/brand/icon-192.png";
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "•";
 
-export default function ProgramFrame({ studio, stage, hostUid, me, person, videos, myCam, talking, sub, hideSubs }: {
+export default function ProgramFrame({ studio, stage, hostUid, me, person, videos, myCam, talking, sub, badge, pro, reelSound, hideSubs }: {
   studio: StudioState; stage: string[]; hostUid: string; me: string;
   person: (uid: string) => ProgramPerson;
   videos: Record<string, MediaStream>; myCam: MediaStream | null;
   talking?: Record<string, boolean>;
   sub?: (uid: string) => string; // the small line beside a name on its tile ("Host", "Moderator")
+  badge?: (uid: string) => boolean; // wears the election reporter's badge (lib/election-badge.ts): it shows even with names off
+  reelSound?: boolean; // quiet hours play with their sound here (viewers); on a producer's screen they're silent
+  pro?: boolean; // a Media Studio Pro live: our badge and where to join, in the row above the ticker
   hideSubs?: boolean; // this viewer turned automatic subtitles off on their own screen (CC)
 }) {
   // Automatic subtitles (lib/studio.ts shownSubs): each line is timed from when this screen first saw it, and clears by itself.
@@ -40,7 +45,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
   const streamOf = (u: string) => (u === me ? myCam : videos[u] ?? null);
   const tile = (u: string) => (
     <Tile key={u} name={u === me ? `${person(u).name} (you)` : person(u).name} avatar={person(u).avatar} sub={sub?.(u) ?? ""} stream={streamOf(u)}
-      mirror={u === me && studio.screen !== u} whole={studio.screen === u} talking={!!talking?.[u]} named={studio.tileNames} />
+      mirror={u === me && studio.screen !== u} whole={studio.screen === u} talking={!!talking?.[u]} named={studio.tileNames} badge={!!badge?.(u)} />
   );
   const cols = layout === "row" ? (tiles.length === 3 ? "1.25fr 1fr 1fr" : `repeat(${tiles.length}, 1fr)`) : layout === "grid" ? `repeat(${tiles.length <= 4 ? 2 : 3}, 1fr)` : undefined;
   const { bug, lower, ticker } = studio;
@@ -97,15 +102,22 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
             )}
           </div>
         )}
+        {pro && (bug.mark || bug.join) && (
+          <div className="nls-mark" data-pro-mark>
+            {bug.join && <span>Join free at <b>{showDomain()}</b></span>}
+            {bug.mark && <span className="nls-mark-by">powered by Media Studio <i>PRO</i> by NotesApp</span>}
+          </div>
+        )}
         {ticker.on && ticker.lines.length > 0 && <Ticker tag={ticker.tag} lines={ticker.lines} seconds={TICKER_SECONDS[ticker.speed]} clock={bug.clock} />}
       </div>
       {studio.sponsor?.slot === "corner" && <Sponsor s={studio.sponsor} />}
+      {studio.reel && <Reel key={studio.reel.at} reel={studio.reel} sound={!!reelSound} />}
       {studio.clip && <Clip key={studio.clip.at} clip={studio.clip} />}
     </div>
   );
 }
 
-function Tile({ name, avatar, sub, stream, mirror, whole, talking, named = true }: { name: string; avatar: string; sub: string; stream: MediaStream | null; mirror: boolean; whole: boolean; talking: boolean; named?: boolean }) {
+function Tile({ name, avatar, sub, stream, mirror, whole, talking, named = true, badge }: { name: string; avatar: string; sub: string; stream: MediaStream | null; mirror: boolean; whole: boolean; talking: boolean; named?: boolean; badge?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
   return (
@@ -114,7 +126,7 @@ function Tile({ name, avatar, sub, stream, mirror, whole, talking, named = true 
         ? <video ref={ref} autoPlay playsInline muted data-fit={whole ? "contain" : "cover"} style={mirror ? { transform: "scaleX(-1)" } : undefined} />
         // eslint-disable-next-line @next/next/no-img-element
         : <div className="nls-face">{avatar ? <img src={avatar} alt="" /> : <span>{initials(name)}</span>}</div>}
-      {named && <div className="nls-strap"><b>{name}</b>{sub && <i>{sub}</i>}</div>}
+      {(named || badge) && <div className="nls-strap"><b>{name}</b>{sub && <i>{sub}</i>}{badge && <em title={ELECTION_BADGE_NOTE} data-election-badge>✓ {ELECTION_BADGE}</em>}</div>}
     </div>
   );
 }
@@ -190,6 +202,38 @@ function Clip({ clip }: { clip: StudioClip }) {
         : <img src={clip.url} alt={clip.label} />}
       {clip.ad && <span className="nls-clip-tag">Advertisement</span>}
       {sound}
+    </div>
+  );
+}
+
+// Quiet hours (lib/studio-moments.ts): the saved moments, one after another. Every screen works out from the start time which one is playing.
+// It never shows without its words "Recorded earlier"; a piece that won't play is left out and the live picture shows until the next.
+function Reel({ reel, sound }: { reel: StudioReel; sound: boolean }) {
+  const [now, setNow] = useState(() => reelAt(reel)), [bad, setBad] = useState(""), [silent, setSilent] = useState(false), ref = useRef<HTMLVideoElement>(null);
+  const key = now ? `${now.round}-${now.index}` : "", item = now ? reel.items[now.index] : null;
+  useEffect(() => {
+    if (!now) return;
+    const t = setTimeout(() => setNow(reelAt(reel, Date.now() + 40)), Math.max(200, now.left * 1000));
+    return () => clearTimeout(t);
+  }, [key, reel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !item) return;
+    const start = () => {
+      const at = reelAt(reel);
+      if (at && at.index === now!.index && Math.abs(el.currentTime - at.at) > 1) { try { el.currentTime = at.at; } catch { /* plays from where it can */ } }
+      el.muted = !sound;
+      el.play().catch(() => { el.muted = true; setSilent(sound); el.play().catch(() => {}); });
+    };
+    if (el.readyState >= 1) start(); else el.addEventListener("loadedmetadata", start, { once: true });
+    return () => el.removeEventListener("loadedmetadata", start);
+  }, [key, sound]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!item || bad === key) return null;
+  return (
+    <div className="nls-clip" data-reel>
+      <video key={key} ref={ref} src={item.url} playsInline preload="auto" onError={() => setBad(key)} />
+      <span className="nls-clip-tag" data-recorded-earlier>{item.label}</span>
+      {silent && <button type="button" className="nls-sound" onClick={() => { if (ref.current) { ref.current.muted = false; setSilent(false); } }}>🔊 Tap for sound</button>}
     </div>
   );
 }

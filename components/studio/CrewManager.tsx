@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ago, capi, field, small } from "@/components/community/api";
 import { CREW_ACCESS, CREW_LINK_DAYS_MAX, CREW_LINK_PEOPLE_MAX, accessLabel, type CrewAccess, type CrewLinkView, type CrewRow } from "@/lib/studio-crew";
+import { PARTY_MAX, STANDBY_ROLES, TOPIC_MAX } from "@/lib/studio-standby";
 import type { CrewView } from "@/lib/studio-crew-server";
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Couldn't do that.");
@@ -55,7 +56,7 @@ export function CrewManagerView({ v, run, busy, err, note }: { v: CrewView; run:
 const Who = ({ m }: { m: CrewRow }) => (
   <span className="min-w-0 flex-1 basis-52">
     <b className="font-ui text-sm">{m.name}</b> {m.username && <a href={`/u/${m.username}`} target="_blank" rel="noreferrer" className="text-xs text-slate underline">@{m.username}</a>}
-    <span className="block text-xs text-slate">{[accessLabel(m.access), m.place, m.state, m.device].filter(Boolean).join(" · ")}</span>
+    <span className="block text-xs text-slate">{[m.standby ? STANDBY_ROLES.find((r) => r.id === m.standby!.role)!.label : accessLabel(m.access), m.standby?.party, m.place, m.state, m.device].filter(Boolean).join(" · ")}</span>
     {m.stops && <span className="block text-xs text-slate">Stops: {m.stops}</span>}
   </span>
 );
@@ -166,6 +167,7 @@ function Team({ v, run, busy }: { v: CrewView; run: CrewDo; busy: string }) {
   );
 }
 function Change({ m, busy, run, onDone }: { m: CrewRow; busy: boolean; run: CrewDo; onDone: () => void }) {
+  const [role, setRole] = useState<string>(m.standby?.role ?? ""), [party, setParty] = useState(m.standby?.party ?? ""), [topic, setTopic] = useState(m.standby?.topic ?? "");
   const [place, setPlace] = useState(m.place), [device, setDevice] = useState(m.device), [stops, setStops] = useState(m.stops);
   return (
     <div className="mt-3 space-y-2 rounded-lg bg-paper p-3">
@@ -173,8 +175,13 @@ function Change({ m, busy, run, onDone }: { m: CrewRow; busy: boolean; run: Crew
       <label className="block text-xs font-bold">Place<input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={60} className={`${field} mt-1 font-normal`} /></label>
       <label className="block text-xs font-bold">Device tag<input value={device} onChange={(e) => setDevice(e.target.value)} maxLength={40} placeholder="e.g. LAG-014, phone and tripod" className={`${field} mt-1 font-normal`} /></label>
       <label className="block text-xs font-bold">Planned stops<input value={stops} onChange={(e) => setStops(e.target.value)} maxLength={200} placeholder="e.g. 08:30 Unit 019 Mushin, 11:00 Yaba" className={`${field} mt-1 font-normal`} /></label>
+      <div className="grid gap-2 sm:grid-cols-2" data-standby-edit>
+        <label className="block text-xs font-bold">On standby as<select value={role} onChange={(e) => setRole(e.target.value)} className={`${field} mt-1 font-normal`}><option value="">Not on standby</option>{STANDBY_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+        {role === "party" && <label className="block text-xs font-bold">Party<input value={party} onChange={(e) => setParty(e.target.value)} maxLength={PARTY_MAX} className={`${field} mt-1 font-normal`} /></label>}
+        {role && <label className="block text-xs font-bold">What they cover, or when<input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={TOPIC_MAX} placeholder="e.g. Results and turnout, from 2 PM" className={`${field} mt-1 font-normal`} /></label>}
+      </div>
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={() => void run(m.uid, { action: "member", uid: m.uid, do: "details", place, device, stops }).then((r) => { if (r) onDone(); })} className="btn-primary !px-4 !py-2 text-xs">Save</button>
+        <button type="button" disabled={busy} onClick={() => void run(m.uid, { action: "member", uid: m.uid, do: "details", place, device, stops }).then((r) => (r ? run(m.uid, { action: "member", uid: m.uid, do: "standby", role, party, topic }) : null)).then((r) => { if (r) onDone(); })} className="btn-primary !px-4 !py-2 text-xs">Save</button>
         <button type="button" disabled={busy} onClick={() => { if (confirm(`Take ${m.name} out of your team?`)) void run(m.uid, { action: "member", uid: m.uid, do: "out" }); }} className="text-xs text-crimson underline">Take out of the team</button>
       </div>
     </div>

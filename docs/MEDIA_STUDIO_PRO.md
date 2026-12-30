@@ -238,5 +238,56 @@ picture without its marks. Samples approved the same day ("Build it"). First use
 - **Video minutes:** every feed and caller with video counts towards the live's video minutes, like a camera.
 - **Screens:** `CallersPanel`, `CrewManager` (/studio/team, the Team step, a sheet in the studio), `CrewJoin` (/studio/join/{code}), `CallIn`,
   `CallPhone` (/studio/device/{id}), `InputFeeds`; to try with sample people: /studio/callers and /studio?pro=1.
+- See also "Safety", "The election reporter's badge", "Standby guests" and "Saved moments" below (v0.344.0).
 - **Next:** a lead for each state (sees and brings up that state's reporters), and a drone's picture straight from the flying phone (WHIP).
 - **Tests:** `npm run test:studio-crew`, `npm run test:studio-crew-server`, and the smoke test opens the screens and keeps pictures.
+
+## Safety (v0.344.0)
+
+Owner, 30 Dec 2026: "Elections in Nigeria do have violence so easy prompt on the backstage and reserve to make producers know where is heavy
+violence, whether they are safe to open camera openly or disguise, whether they can patch in audio". Sample approved the same day.
+
+- **Rules** `lib/studio-safety.ts`, **server** `lib/studio-safety-server.ts` and the Safety part of `lib/studio-crew-server.ts`, **screens**
+  `components/studio/Safety.tsx`. The host or a producer switches the questions on for a live (`room.line.safety`).
+- **Answers are in `communityRooms/{id}/safety/{uid}`**, which no browser can read, and go with the live. The room's own document, which every
+  viewer's app reads, never says who answered, who is in danger or whose a hidden seat is. `line.at` changes so producers look again.
+- **Enforced on the server:** a camera or microphone someone said isn't safe is refused at the relay (`safeToSend`), and taken down if it's up.
+- **Hidden:** an input seat `h-<12 hex>` of kind "hidden" with no owner and the name "Reporter in <state>". Someone already up under their own
+  name comes off first. Their account stays among the viewers. Their voice isn't changed, and their screen says so.
+- **I'm in danger:** off air on the phone first, then on the server, then a push to the producers with no name or place in it. The app keeps
+  trying until it gets through. We never call the emergency services for anyone.
+- **Silence:** near violence, with sound not safe, or in danger, `callUp` writes no call and sends no push; the person's screen says a producer
+  wants them. Their phone plays none of the show's sound.
+
+## The election reporter's badge (v0.344.0)
+
+- **Rules** `lib/election-badge.ts`, **server** `lib/election-badge-server.ts`, `electionReporters/{uid}` (server-only: pass or fail, never an ID number).
+- Needs both: an identity check that passed (Dojah's personal widget, the same one as the gold badge; the result comes to
+  `app/api/dojah/webhook`) and approval as a reporter or producer by a host on Admin's election list (docs/ELECTION_COVERAGE.md), with the list
+  switched on. People on standby (presenters, commentators, party representatives) never wear it.
+- **Each check costs money**, so only approved people can start one, at most 3 times. Nobody starts one for them.
+- `room.callers[uid].badge` shows it on the picture. From 7 February 2027 the person can show it on their profile (`users/{uid}.electionReporter`,
+  server-written), if they took part (`tookPart`: put on air, or an update shown).
+- Until then shows and volunteers' links use notesapp.name.ng (`showDomain`; owner: "Use notesapp.name.ng during the #NigeriaDecides2027 more").
+
+## Standby guests (v0.344.0)
+
+- **Rules** `lib/studio-standby.ts`, **server** `lib/studio-standby-server.ts`, **screen** `components/studio/StandbyPanel.tsx`. The part in the show is
+  `studioCrew.standby { role, party, topic }`, set by the host on the team page.
+- **Time on air** is in `studioAir/{hostUid}_{uid}`: seconds for each Lagos day, counted by `countAir` after every change to who is on air. It reads
+  the room as it stands, so a repeated call counts nothing twice.
+- The tab reminds producers to keep party guests off air on 15 and 16 January and 5 and 6 February 2027 (the 24 hours before voting, and voting day).
+
+## Saved moments and quiet hours (v0.344.0)
+
+- **Rules** `lib/studio-moments.ts`, **server** `lib/studio-moments-server.ts` (`studioMoments/{id}`, `studioQuiet/{hostUid}`), **screen**
+  `components/studio/MomentsPanel.tsx`. The marker's own browser keeps the chosen camera rolling (`moment-roller.ts`: two recorders in turns) and
+  cuts the kept part out without re-encoding (`lib/webm-cut.ts`, which also writes the length and index that browsers leave out).
+- The file is the producer's own studio upload, at an address nobody can guess. A picture is kept only in a recorded live, from people who agreed.
+  Deleted after 30 days by the daily job.
+- **Quiet hours** put a `reel` on the studio object with its start time. Every screen works out what is playing (`reelAt`), so nobody has to stay
+  at the desk. It never shows without "Recorded earlier". Taking a camera ends it.
+- **What goes out** (YouTube, Facebook, the crowd page) is filmed from the same `ProgramFrame` (app/rooms/record), so the reel, our badge and the
+  reporter's badge are there too, and the stage's microphones are off while a reel plays. Where the recorder can't film the page and sends
+  the cameras alone, they aren't. Guests on `/live/{id}` without an account see the cameras only.
+- **Tests:** `npm run test:studio-safety`, `test:studio-safety-server`, `test:studio-moments`, `test:studio-moments-server`.

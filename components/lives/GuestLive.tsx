@@ -1,5 +1,6 @@
 "use client";
 
+import { ELECTION_BADGE } from "@/lib/election-badge";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
@@ -168,7 +169,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
         extraVideos={v.stage.filter((s) => s.uid !== lead?.uid && videos[s.uid]).map((s) => ({ key: s.uid, stream: videos[s.uid], label: s.name }))}
         sounds={Object.entries(sounds).map(([uid, st]) => ({ key: uid, stream: st }))}
         lines={v.chat.map((m) => ({ id: m.id, name: m.name, text: m.text, ...(m.ev ? { ev: m.ev } : {}), ...(m.src ? { src: m.src } : {}) }))} pinned={v.pinned}
-        faces={v.stage.map((s, i) => ({ key: s.uid, name: s.name, avatar: s.avatar, badge: i === 0 ? "Host" : "On stage" }))}
+        faces={v.stage.map((s, i) => ({ key: s.uid, name: s.name, avatar: s.avatar, badge: s.badge ? `✓ ${ELECTION_BADGE}` : i === 0 ? "Host" : "On stage" }))}
         follow={v.host.username ? <FollowPlus username={v.host.username} onGuest={() => setSheet("follow")} /> : null}
         onClose={feed.onClose} onLike={() => { if (!askedOnHeart.current) { askedOnHeart.current = true; setTimeout(() => setSheet("heart"), 700); } }}
         onGift={() => setSheet("gift")} onShare={() => setShare(true)}

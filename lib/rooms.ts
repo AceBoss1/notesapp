@@ -105,7 +105,7 @@ export type RoomDoc = {
   // Callers (lib/studio-crew.ts). line: who may join the waiting line, and how many wait (the people themselves are in line/{uid}, server
   // only). callers: people brought up from the line, and how they came in (sound, video or both). inputs: extra seats for a producer's own
   // devices (a WhatsApp tab, a drone's screen, a phone line): the seat's id is not a member's uid, and owner is the member it belongs to.
-  line?: { open: import("./studio-crew").LineOpen; n: number; at?: string };
+  line?: { open: import("./studio-crew").LineOpen; n: number; at?: string; safety?: boolean }; // safety: callers are asked how it is where they are
   callers?: Record<string, import("./studio-crew").RoomCaller>;
   inputs?: Record<string, import("./studio-crew").RoomInput>;
   // The producer's sound (lib/studio-mix.ts, 1C): same-room mode, volumes, sync. Server-written by studioStep "mix" and "lat".

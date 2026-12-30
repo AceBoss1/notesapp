@@ -101,6 +101,7 @@ export type UserProfile = {
   // Gold badge (identity check / endorsement) — admin-written only, and
   // only displayed once GOLD_BADGE_LIVE (lib/badges.ts) is true.
   goldBadge?: { kind: GoldBadgeKind; grantedAt: string; note?: string; track?: "personal" | "corporate" };
+  electionReporter?: { label: string }; // the 2027 election reporter's badge, if they show it (lib/election-badge.ts), set by the server only
   campusBadge?: "coordinator" | "lead" | "ambassador"; // the campus programme (lib/campus.ts), set by the server only
   // Paid gold badges lapse when the subscription period ends. Absent = an
   // admin grant with no expiry. Written only by the server.
