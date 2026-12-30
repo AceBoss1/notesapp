@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.346.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "One address for both of Nigeria's 2027 elections: notesapp.name.ng/NigeriaDecides2027. It shows the live that's on, for every day of the count. Between lives it says when we're back, and the next one starts there by itself." },
+      { kind: "added", text: "Links to our election lives open on that page. When more than one is on, choose between them. Tap Join the live or Ask to join the line to go into the live itself." },
+    ],
+  },
+  {
     version: "v0.345.0",
     bump: "minor",
     date: "2026-12-30",

@@ -32,7 +32,7 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
 
 (async () => {
   E.resetElectionCache(); C.resetCrowdSamples();
-  await Promise.all(["_latest", "cr-live", "cr-plain", "cr-paid"].map(async (d) => db.recursiveDelete(db.doc(`liveCrowds/${d}`))));
+  await Promise.all(["_latest", "_on", "cr-live", "cr-plain", "cr-paid"].map(async (d) => db.recursiveDelete(db.doc(`liveCrowds/${d}`))));
   await db.doc("serverConfig/electionCoverage").delete();
   await db.doc("users/cr-host").set({ uid: "cr-host", username: "cr_host" });
   await db.doc("users/cr-teen").set({ uid: "cr-teen", username: "cr_teen", teen: true });
@@ -82,6 +82,19 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
   assert.equal((await guestView(db, "cr-live", t(12))).crowd, true);
   assert.equal((await guestView(db, "cr-plain", t(12))).crowd, undefined);
 
+  // ── the election's own page: what's on, and whose links lead there ──
+  assert.deepEqual((await C.onNow(db)).lives.map((l) => [l.id, l.title]), [["cr-live", "Results night"]]);
+  assert.equal(JSON.parse(text("live/on.json")).lives.length, 1);
+  await db.doc("communityRooms/cr-live").update({ mods: { "cr-mod": { name: "M" } }, speakers: ["cr-stage"] });
+  await db.doc("communityRooms/cr-live/line/cr-wait").set({ name: "W", at: t(0).toISOString(), state: "waiting" });
+  await db.doc("studioCrew/cr-host__cr-rep").set({ hostUid: "cr-host", uid: "cr-rep", status: "in" });
+  await db.doc("studioCrew/cr-host__cr-asked").set({ hostUid: "cr-host", uid: "cr-asked", status: "waiting" });
+  const door = async (uid: string, id = "cr-live") => (await C.opensOnPage(db, uid, id, t(12))).page;
+  for (const uid of ["cr-host", "cr-mod", "cr-stage", "cr-wait", "cr-rep"]) assert.equal(await door(uid), false, `${uid} goes into the live`);
+  assert.deepEqual([await door("cr-viewer"), await door("cr-asked"), await door("cr-viewer", "cr-plain"), await door("cr-viewer", "nothing")], [true, true, false, false]);
+  assert.equal((await C.electionPageInfo(db, t(12))).again, "/u/cr_host");
+  await db.doc("communityRooms/cr-live").update({ speakers: [] });
+
   // ── the next recording part goes on ──
   await db.doc("communityRooms/cr-live").update({ "recording.rid": "cr-live-rec-2" });
   await rec("cr-live-rec-2", "cr-live");
@@ -95,6 +108,8 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
   await db.doc("communityRooms/cr-live").update({ status: "ended" });
   assert.equal(await C.endCrowd(db, "cr-live", store, t(30)), true);
   assert.equal(now().status, "ended");
+  const over = await C.onNow(db);
+  assert.deepEqual([over.lives, over.last], [[], t(30).toISOString()]);
   assert.match(text("live/cr-live/mid.m3u8"), /ENDLIST/);
   assert.equal(await C.endCrowd(db, "cr-plain", store, t(30)), false);
   await db.doc("serverConfig/electionCoverage").delete();

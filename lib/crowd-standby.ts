@@ -1,3 +1,4 @@
+import { ELECTION_PATH } from "./election-page";
 import { CHANNEL_NAME, CROWD_CHANNELS, CROWD_QUIET_MS, type CrowdLinks } from "./crowd";
 
 // The backup page (owner, 30 Dec 2026: visitors who come when we're overloaded "get options of pages we are streaming same content live at
@@ -21,14 +22,14 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:1
 <video id="v" controls playsinline hidden></video>
 <p id="s" role="status">The same live is on our other channels.</p>
 <nav aria-label="Where else to watch">${buttons}</nav>
-<a class="m" id="a" href="${esc(site)}/lives">Try NotesApp again</a>
+<a class="m" id="a" href="${esc(site + ELECTION_PATH)}">Try NotesApp again</a>
 </main><script>
 (function(){
 var q=new URLSearchParams(location.search).get("live"),id=/^[A-Za-z0-9_-]{1,80}$/.test(q||"")?q:"",$=function(i){return document.getElementById(i)},v=$("v"),on="";
 function hide(){v.hidden=true;on="";try{v.pause()}catch(e){}v.removeAttribute("src")}
 function show(n){
 $("t").textContent=n.title||"Watch the live";
-$("a").href=${JSON.stringify(site).replace(/</g, "\\u003c")}+"/watch/"+encodeURIComponent(n.id);
+$("a").href=${JSON.stringify(site).replace(/</g, "\\u003c")}+${JSON.stringify(ELECTION_PATH)};
 document.querySelectorAll("[data-k]").forEach(function(b){var u=(n.links||{})[b.dataset.k];if(/^https:\\/\\//.test(u||"")){b.href=u;b.hidden=false}else b.hidden=true});
 var quiet=Date.now()-Date.parse(n.at)>${CROWD_QUIET_MS};
 if(n.status==="ended"){hide();$("s").textContent="This live has ended.";return}

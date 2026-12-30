@@ -62,6 +62,22 @@ is open to everyone (never a paid, followers', subscribers', community or teen's
 - **The backup page** is one file, `live/watch.html`, in the public bucket: it opens when the app doesn't. It is written when the links are saved and
   when a live's first piece arrives. If the app is down the pieces stop too, so it points to the other channels, which the recorder feeds directly.
 
+## The election's one address (`/NigeriaDecides2027`)
+
+"Can we have a fixed page for both elections... any live link dedicated for it would be routed to this page" (owner, 30 Dec 2026; sample approved).
+
+- `lib/election-page.ts` has the rules, `components/crowd/ElectionPage.tsx` the page. It works in any letters (`middleware.ts`), on every domain of ours,
+  and keeps working after both votes.
+- **A live on:** the crowd page. Each listed live keeps its line in `live/on.json` fresh and takes it off when it ends; the page reads that file every ten
+  seconds. With more than one on, viewers choose, and `?live=<id>` opens one.
+- **Nothing on:** both votes (the days come from the dates in Admin: each set starts the evening before its vote), when the live is back, the invitation to
+  join and our programmes. "Watch it again" leads to the first listed host's page, where replays are.
+- **Links that lead there:** `/watch/<id>`, and `/live/<id>` once the live's stream has started. Not for its host, moderators, people on stage, invited
+  or in the waiting line, or the host's approved reporters; nor with `?in=1`, which the page's own buttons use. Volunteers' and callers' links
+  (`/studio/…`) are never touched.
+- The backup page keeps its own address: this one can't answer while the app is down.
+- To retire it for another event, change `ELECTION_PATH`, `ELECTION_TITLE` and `ELECTION_TAG` together.
+
 ## What goes out (YouTube, Facebook, LinkedIn and the crowd page)
 
 - For a live that goes out as it happens, the recorder adds `?ms=1000` and `RecorderPage` fills the tab, 1280×720, with the studio's own picture

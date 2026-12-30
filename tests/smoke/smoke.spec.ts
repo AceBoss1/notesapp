@@ -199,6 +199,14 @@ test("a crowd live: the sample page, the full page and the invitation", async ({
   await page.getByRole("button", { name: "Try NotesApp again" }).click();
   await expect(page.locator("main")).toContainText("Still full");
   await shot("crowd-full");
+  for (const [when, words] of [["before", "Our live opens here on Friday 15 January"], ["break", "We're back in a moment"], ["between", "Our live is back here on Friday 5 February"], ["after", "Thank you for watching with us"]]) {
+    await page.goto(`/watch/sample?page=${when}`, { waitUntil: "load" });
+    await expect(page.locator("[data-election-page]")).toContainText(words);
+    await shot(`election-${when}`);
+  }
+  await page.goto("/nigeriadecides2027", { waitUntil: "load" });
+  await expect(page).toHaveURL(/\/NigeriaDecides2027$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nigeria Decides 2027");
   await page.goto("/watch/not-a-live-1", { waitUntil: "load" });
   await expect(page.locator("main")).toContainText("This live isn't on");
   expect(errors, "no script errors").toEqual([]);
