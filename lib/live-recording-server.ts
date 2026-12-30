@@ -1,4 +1,3 @@
-import { standbyTitle } from "./studio-standby";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { linkedinRtmpTarget } from "./linkedin-live-server";
 import { streamTargetsFor } from "./stream-destinations-server";
@@ -12,13 +11,11 @@ import { limitFor } from "./limits";
 import { memberTier } from "./nana-meter";
 import { getTierConfig } from "./tiers";
 import { slugify } from "./firestore-notes";
-import { onAirOf, pullsFor, presentIn, type RoomDoc, type RoomRelayRecord } from "./rooms";
-import { videoPullsFor } from "./rooms-live";
-import { cleanViewSize, simulcastFor } from "./picture-size";
+import { presentIn, type RoomDoc } from "./rooms";
 import { getPictureConfig } from "./picture-size-server";
+import { programRelay, programState } from "./program-feed-server";
 import { studioOf, studioOn } from "./studio";
-import { cropsOf } from "./studio-crew";
-import { RelayError, cleanSdp, relayClient, type RelayClient } from "./rooms-relay-server";
+import { relayClient, type RelayClient } from "./rooms-relay-server";
 import { readRecorderToken, recorderToken, signBody } from "./recorder-sign";
 import { recordingHoursWithPass } from "./staff-pass";
 import { hasStaffPass, roomOnPass } from "./staff-pass-server";
@@ -294,70 +291,12 @@ async function tokenRoom(db: Firestore, token: unknown) {
 // challenge figure, and pulling cameras never touches the video-minutes budget (that counts cameras up, not viewers).
 export async function recorderState(db: Firestore, token: unknown, now = new Date()) {
   const { r } = await tokenRoom(db, token);
-  const poster = typeof r.poster === "string" ? r.poster : "";
-  return {
-    live: r.status === "live", mode: r.mode, title: r.title, communityName: r.communityName, hostName: r.hostName, poster,
-    stage: onAirOf(r, now.getTime()).filter((u) => r.joined?.[u]).map((u) => ({ uid: u, name: r.joined[u].name, avatar: r.joined[u].avatar ?? "", ...(u === r.hostUid ? { sub: "Host" } : r.mods?.[u] ? { sub: "Moderator" } : r.callers?.[u]?.standby ? { sub: standbyTitle(r.callers[u].standby) } : {}), ...(r.callers?.[u]?.badge ? { badge: true } : {}) })),
-    pro: r.pro === true,
-    // Media Studio Pro's picture (lib/studio.ts): drawn by the recorder page for what goes out, just as viewers in the live see it.
-    studio: studioOn(r) ? studioOf(r) : null, crops: cropsOf(r),
-    pulls: r.status === "live" ? pullsFor(r, RECORDER_UID, now.getTime()) : [],
-    videoPulls: r.status === "live" && r.mode === "relay" ? videoPullsFor(r, RECORDER_UID, false, now.getTime()) : [],
-    hostUid: r.hostUid, sharp: !!r.sharp,
-  };
+  return programState(r, RECORDER_UID, now);
 }
 // The page's steps with Cloudflare: pull (sound, or cameras with video: true), answer and close only. It can never send.
 export async function recorderRelay(db: Firestore, token: unknown, body: Record<string, unknown>, deps: Pick<RecordingDeps, "relay"> = realRecordingDeps(), now = new Date()) {
   const { ref, r } = await tokenRoom(db, token);
-  if (r.status !== "live" || r.mode !== "relay") throw fail(410, "The room has ended.");
-  const mine = ref.collection("relay").doc(RECORDER_UID);
-  const relay = deps.relay();
-  try {
-    switch (body.op) {
-      case "pull": {
-        const video = body.video === true;
-        const want = (Array.isArray(body.uids) ? body.uids : []).map(String).slice(0, 10);
-        const stage = new Set((video ? videoPullsFor(r, RECORDER_UID, false, now.getTime()) : pullsFor(r, RECORDER_UID, now.getTime())).map((p) => p.uid));
-        const allowed = want.filter((u) => stage.has(u));
-        const records = allowed.length ? await db.getAll(...allowed.map((u) => ref.collection("relay").doc(u))) : [];
-        const from = records.flatMap((d, i) => {
-          const x = d.data() as RoomRelayRecord | undefined;
-          const track = video ? x?.video?.trackName : x?.push?.trackName;
-          return x?.sessionId && track ? [{ uid: allowed[i], sessionId: String(x.sessionId), trackName: String(track), two: video && x.video?.two === true }] : [];
-        });
-        if (!from.length) throw fail(409, video ? "Nobody on stage has video on right now." : "Nobody on stage is sending sound right now.");
-        const sizes = (body.sizes && typeof body.sizes === "object" ? body.sizes : {}) as Record<string, unknown>; // 720p at most: what it makes is 720p (lib/picture-size.ts sizesFor)
-        let sessionId = String((await mine.get()).data()?.sessionId ?? "");
-        if (!sessionId || body.fresh === true) { sessionId = await relay.newSession(); await mine.set({ sessionId, at: now.toISOString(), push: null }); }
-        const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName, ...(f.two ? { simulcast: simulcastFor(cleanViewSize(sizes[f.uid], "big")) } : {}) })));
-        const tracks = res.tracks.flatMap((t) => { const f = from.find((x) => x.trackName === t.trackName); return f && t.mid && !t.errorCode ? [{ uid: f.uid, mid: t.mid, ...(video ? { kind: "video" as const } : {}), ...(f.two ? { two: true as const } : {}) }] : []; });
-        return { offer: res.offer, renegotiate: res.renegotiate, tracks };
-      }
-      case "answer": {
-        const answer = cleanSdp(body.answer, "answer");
-        const sessionId = String((await mine.get()).data()?.sessionId ?? "");
-        if (!answer || !sessionId) throw fail(400, "The answer is missing.");
-        await relay.renegotiate(sessionId, answer);
-        return { ok: true };
-      }
-      case "close": {
-        const mids = (Array.isArray(body.mids) ? body.mids : []).map((m) => String(m).slice(0, 32)).filter(Boolean).slice(0, 20);
-        const sessionId = String((await mine.get()).data()?.sessionId ?? "");
-        if (sessionId && mids.length) await relay.close(sessionId, mids);
-        return { ok: true };
-      }
-      case "size": {
-        const list = (Array.isArray(body.tracks) ? body.tracks : []).slice(0, 10).map((t) => ({ mid: String((t as { mid?: unknown })?.mid ?? "").slice(0, 32), simulcast: simulcastFor(cleanViewSize((t as { size?: unknown })?.size, "big")) })).filter((t) => t.mid);
-        const sessionId = String((await mine.get()).data()?.sessionId ?? "");
-        if (sessionId && list.length) await relay.size?.(sessionId, list);
-        return { ok: true };
-      }
-      default: throw fail(400, "The recorder can only receive.");
-    }
-  } catch (e) {
-    if (e instanceof RelayError) throw fail(502, `The relay didn't answer: ${e.why}`);
-    throw e;
-  }
+  return programRelay(db, ref, r, { seat: RECORDER_UID, most: "big" }, body, deps.relay(), now); // 720p at most: what it makes is 720p
 }
 
 // ── From the recorder service (signed requests; the route checks the signature) ──

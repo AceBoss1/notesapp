@@ -138,7 +138,7 @@ export function GoLiveNow() {
       {category && <p className="mt-1.5 text-xs text-slate">You&apos;re also ranked with the other {category} lives.</p>}
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
-        {PROFILE_LIVE_AUDIENCES.map((a) => (
+        {PROFILE_LIVE_AUDIENCES.filter((a) => a !== "screen").map((a) => (
           <button key={a} type="button" role="radio" aria-checked={audience === a} disabled={!!scheduled && a !== "everyone"} onClick={() => { setAudience(a); if (a !== "everyone") setToCube(false); }}
             className={`rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${audience === a ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>
         ))}

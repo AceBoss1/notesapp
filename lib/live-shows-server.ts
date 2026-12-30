@@ -9,6 +9,7 @@ import { POSTER_FOLDER } from "./rooms-live";
 import { getRoomSettings } from "./rooms-server";
 import { ELECTION_MODS_MAX } from "./election-coverage";
 import { isElectionHost } from "./election-coverage-server";
+import { pictureFor } from "./picture-size-server";
 import { goLiveCheck, startProfileLive } from "./profile-lives-server";
 import { STUDIO_FOLDER, applyStudioPatch, cleanLine, ownStudioFile, studioAllowed, studioOf } from "./studio";
 import { LIVE_CATEGORIES } from "./live-popularity";
@@ -49,7 +50,7 @@ export async function createShow(db: Firestore, uid: string, input: { title?: un
 
 export async function readShow(db: Firestore, uid: string, id: unknown) {
   const { ref, s } = await ownShow(db, uid, id);
-  return { show: view(ref.id, s) };
+  return { show: view(ref.id, s), screenOk: !!(await pictureFor(db, uid, undefined, new Date(), "screen")) }; // may be shown only on an event's screen (lib/screen-link.ts)
 }
 
 // Saves what the host changed, field by field. `studio` is a patch of the graphics, cleaned exactly as on air (lib/studio.ts).
@@ -63,6 +64,7 @@ export async function saveShow(db: Firestore, uid: string, id: unknown, b: Recor
   for (const k of ["gifts", "notify", "guests", "record"] as const) if (typeof b[k] === "boolean") next[k] = b[k] as boolean;
   if ("where" in b) next.where = cleanWhere(b.where, s.where);
   if (next.audience !== "everyone") next.where = { ...next.where, cube: false };
+  if (next.audience === "screen") { next.where = { ...next.where, clockit: false, streams: [] }; next.notify = next.gifts = next.record = false; }
   if ("team" in b) {
     const t = cleanTeam(b.team);
     if (!t.ok) throw new CommunityError(400, t.error);

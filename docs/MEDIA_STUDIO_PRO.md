@@ -292,6 +292,10 @@ A phone's browser can't share its screen, so a screen-sharing app on the flying 
 720p from every camera in an approved live, each camera's size backstage, the Quarter inset layout, and the switch that puts all viewers on 480p:
 docs/PICTURE_SIZE.md.
 
+## Screens and OBS (v0.353.0)
+
+The finished picture by a private link, for an event's LED screen, a viewing centre or OBS: docs/EVENT_SCREEN.md.
+
 ## Safety (v0.344.0)
 
 Owner, 30 Dec 2026: "Elections in Nigeria do have violence so easy prompt on the backstage and reserve to make producers know where is heavy

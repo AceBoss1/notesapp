@@ -27,6 +27,7 @@ export default function ShowSetup({ id }: { id: string }) {
   const [step, setStep] = useState<ShowStep>("basics");
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState("");
+  const [screenOk, setScreenOk] = useState(false); // approved for 1080p screens (lib/picture-size.ts)
   const [preview, setPreview] = useState(false);
   const [airing, setAiring] = useState(false);
   const [room, setRoom] = useState<{ id: string; note?: string } | null>(null);
@@ -34,7 +35,7 @@ export default function ShowSetup({ id }: { id: string }) {
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => {
     if (!user) return;
-    capi<{ show: Show }>(`/api/lives?show=${encodeURIComponent(id)}`).then((r) => setShow(r.show)).catch((e) => setErr(e instanceof Error ? e.message : "Couldn't open this show."));
+    capi<{ show: Show; screenOk?: boolean }>(`/api/lives?show=${encodeURIComponent(id)}`).then((r) => { setShow(r.show); setScreenOk(r.screenOk === true); }).catch((e) => setErr(e instanceof Error ? e.message : "Couldn't open this show."));
   }, [user, id]);
 
   const save = async (patch: Record<string, unknown>) => {
@@ -97,7 +98,7 @@ export default function ShowSetup({ id }: { id: string }) {
           </ol>
           <div className="min-w-0 p-4">
             <p className="mb-3 text-xs text-slate md:hidden">{readyCount(ready)} of {SHOW_STEPS.length} ready. You can go on air any time; what isn&apos;t ready simply isn&apos;t used.</p>
-            {step === "basics" && <Basics show={show} save={save} />}
+            {step === "basics" && <Basics show={show} save={save} screenOk={screenOk} />}
             {step === "suite" && <SuitePick show={show} save={save} />}
             {step === "graphics" && (
               <div>
@@ -128,7 +129,7 @@ export default function ShowSetup({ id }: { id: string }) {
 type Save = (patch: Record<string, unknown>) => Promise<boolean>;
 const chip = (on: boolean) => `rounded-full px-3.5 py-1.5 font-ui text-xs font-semibold ${on ? "bg-crimson text-white" : "border border-rule bg-white text-ink"}`;
 
-function Basics({ show, save }: { show: Show; save: Save }) {
+function Basics({ show, save, screenOk }: { show: Show; save: Save; screenOk: boolean }) {
   const [title, setTitle] = useState(show.title);
   return (
     <div>
@@ -137,8 +138,9 @@ function Basics({ show, save }: { show: Show; save: Save }) {
         className="mt-3 w-full rounded-xl border border-rule bg-card px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-crimson" />
       <p className="mt-4 text-xs font-bold text-ink">Who can watch</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Who can watch">
-        {PROFILE_LIVE_AUDIENCES.map((a) => <button key={a} type="button" role="radio" aria-checked={show.audience === a} onClick={() => void save({ audience: a })} className={chip(show.audience === a)}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>)}
+        {PROFILE_LIVE_AUDIENCES.filter((a) => a !== "screen" || screenOk || show.audience === a).map((a) => <button key={a} type="button" role="radio" aria-checked={show.audience === a} onClick={() => void save({ audience: a })} className={chip(show.audience === a)}>{a === "everyone" ? "🌍 " : ""}{PROFILE_AUDIENCE_LABEL[a]}</button>)}
       </div>
+      {show.audience === "screen" && <p className="mt-2 text-xs text-slate" data-screen-only>Nobody online can watch it. It has no link to share, isn&apos;t listed among the lives, isn&apos;t recorded, and doesn&apos;t go to YouTube or Facebook. Your team comes in as usual. Once you&apos;re on air, choose Screens in the studio for the hall&apos;s link.</p>}
       <p className="mt-4 text-xs font-bold text-ink">What&apos;s it about?</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="What it's about">
         {LIVE_CATEGORIES.slice(0, 10).map((c) => <button key={c} type="button" aria-pressed={show.category === c} onClick={() => void save({ category: show.category === c ? "" : c })} className={chip(show.category === c)}>{c}</button>)}
