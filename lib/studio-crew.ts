@@ -11,6 +11,7 @@
 //   producers call them up from there (it rings like a NotesChat call).
 // - Input feeds: an extra seat for a device of the producer's own: a WhatsApp call in a browser tab, a drone's screen (cropped), a phone
 //   that carries calls on loudspeaker, or this computer's sound.
+import { NIGERIAN_STATES } from "./merch";
 
 // ── Who may join the line ──
 export type LineOpen = "off" | "team" | "everyone";
@@ -51,10 +52,14 @@ export type LineEntry = {
   team?: boolean; device?: string; stops?: string; calledAt?: string; callId?: string;
   // region: their state, for "Reporter in Kano". safety: a copy of their answers (lib/studio-safety.ts). quiet: called without a ring.
   region?: string; safety?: import("./studio-safety").Safety; quiet?: boolean;
+  // A state lead (below) put them forward, and picked says so for the producers' list; viaLead: the lead rang them, so they come to the line.
+  pick?: LeadPick; picked?: boolean; viaLead?: boolean;
 };
+export type LeadPick = { by: string; name: string; state: string; note: string; at: string };
 export type LineRow = LineEntry & { uid: string; noAnswer?: boolean };
 // communityRooms/{id}/updates/{id}, server-only.
-export type SituationUpdate = { uid: string; name: string; place: string; text: string; photo?: string; at: string; from: "line" | "backstage" | "air" | "team"; done?: string; screen?: string; shown?: string };
+export type SituationUpdate = { uid: string; name: string; place: string; text: string; photo?: string; at: string; from: "line" | "backstage" | "air" | "team"; done?: string; screen?: string; shown?: string; region?: string; pick?: LeadPick };
+// region: their state, for that state's lead. pick: the lead asked the producers to look at it first.
 // screen: the place viewers may be told, when the exact one stays with the producers (someone hidden or near trouble). shown: when it went on screen.
 export type UpdateRow = SituationUpdate & { id: string };
 // On the room doc: a caller with a seat (how they came in), and an input feed's owner.
@@ -68,8 +73,8 @@ export const cleanUpdateText = (v: unknown) => line(v, UPDATE_TEXT_MAX);
 
 // Whether someone was rung and hasn't answered in time.
 export const rangOut = (e: Pick<LineEntry, "state" | "calledAt">, now = Date.now()) => e.state === "called" && !!e.calledAt && now - Date.parse(e.calledAt) >= RING_MS;
-// Someone a producer called up comes straight backstage for a while; everyone else waits.
-export const calledUp = (e: Pick<LineEntry, "calledAt"> | null | undefined, now = Date.now()) => !!e?.calledAt && now - Date.parse(e.calledAt) < ANSWER_MS;
+// Someone a producer called up comes straight backstage for a while; everyone else waits, also the people a state lead rang.
+export const calledUp = (e: Pick<LineEntry, "calledAt" | "viaLead"> | null | undefined, now = Date.now()) => !!e?.calledAt && !e.viaLead && now - Date.parse(e.calledAt) < ANSWER_MS;
 // May this person join the line? access: their place in the host's team, if any. Updates-only people never come on.
 export function mayJoinLine(open: LineOpen, access: CrewAccess | null, called: boolean): { ok: true } | { ok: false; why: string } {
   if (access === "updates") return { ok: false, why: "Your access is for sending updates. Ask the host if you should come on air." };
@@ -82,15 +87,23 @@ export function mayJoinLine(open: LineOpen, access: CrewAccess | null, called: b
 export const updateStrap = (u: Pick<SituationUpdate, "text" | "place" | "screen">) => ({ kicker: `PROVISIONAL${u.screen ?? u.place ? ` · ${u.screen ?? u.place}` : ""}`.slice(0, 40), head: u.text.slice(0, 110) });
 
 // ── The team ──
-// A state's own lead (sees and brings up one state's reporters) comes later; every access here is a strict step up from the one before.
-export type CrewAccess = "updates" | "reporter" | "producer";
+// Every access is a step up from the one before. A state lead looks after one state's reporters (below): they see only that state's people,
+// ring them into the waiting line and put them forward. Only producers bring anyone backstage or put them on air.
+export type CrewAccess = "updates" | "reporter" | "lead" | "producer";
 export const CREW_ACCESS: { id: CrewAccess; label: string; hint: string }[] = [
   { id: "updates", label: "Updates only", hint: "Sends text and photos, and never goes on air" },
   { id: "reporter", label: "Reporter", hint: "Joins the waiting line, sends updates, can be called up" },
+  { id: "lead", label: "State lead", hint: "Looks after one state's reporters: rings them, and puts them forward to the producers" },
   { id: "producer", label: "Producer", hint: "Everything you can do except end the live. One person to a link" },
 ];
-export const isCrewAccess = (v: unknown): v is CrewAccess => v === "updates" || v === "reporter" || v === "producer";
-export const accessLabel = (a: CrewAccess) => CREW_ACCESS.find((x) => x.id === a)!.label;
+export const isCrewAccess = (v: unknown): v is CrewAccess => CREW_ACCESS.some((a) => a.id === v);
+// leads: the state a lead looks after, so they read as "Lagos lead".
+export const accessLabel = (a: CrewAccess, leads?: string) => (a === "lead" && leads ? `${leads} lead` : CREW_ACCESS.find((x) => x.id === a)!.label);
+export const onePerson = (a: CrewAccess) => a === "producer" || a === "lead"; // a link for this is for one person, and always approved
+export const cleanLeads = (v: unknown): string => (NIGERIAN_STATES.includes(String(v)) ? String(v) : "");
+export const LEAD_NOTE_MAX = 100;
+export const LEAD_LINE_MAX = 200; // people of one state shown to its lead
+export const cleanLeadNote = (v: unknown) => line(v, LEAD_NOTE_MAX);
 
 export const CREW_LINKS_MAX = 60; // working links a host keeps at once
 export const CREW_LINK_PEOPLE_MAX = 500;
@@ -104,6 +117,7 @@ export const READY_MS = 24 * 3600_000; // "I'm ready to report" lasts a day
 export type CrewLink = {
   hostUid: string; access: CrewAccess; label: string; max: number; used: number; approve: boolean; endsAt: string; at: string;
   cid?: string; group?: boolean; off?: string;
+  leads?: string; // a state lead's state
 };
 export type CrewLinkView = Omit<CrewLink, "hostUid"> & { code: string; working: boolean; why: string };
 export type CrewStatus = "asked" | "in" | "out";
@@ -112,6 +126,7 @@ export type CrewMember = {
   hostUid: string; uid: string; name: string; username: string; avatar: string; access: CrewAccess; status: CrewStatus;
   state: string; place: string; device: string; stops: string; code: string; cid?: string; at: string; readyAt?: string;
   standby?: import("./studio-standby").StandbyInfo; // presenter, commentator or party representative
+  leads?: string; // the state they lead (access "lead"); state above is where they are themselves
 };
 export type CrewRow = Omit<CrewMember, "hostUid" | "code"> & { ready: boolean };
 export type CrewGroup = { cid: string; title: string; members: number };
@@ -127,16 +142,18 @@ export function linkProblem(l: Pick<CrewLink, "off" | "endsAt" | "used" | "max">
   if (l.used >= l.max) return "Everyone this link was for has joined. Ask the person who sent it for a new one.";
   return "";
 }
-// What the host asked for, made safe: a producer's link is always for one person, and always approved by the host.
-export function cleanLinkInput(b: Record<string, unknown>, now = new Date()): { ok: true; link: Pick<CrewLink, "access" | "label" | "max" | "approve" | "endsAt"> } | { ok: false; error: string } {
+// What the host asked for, made safe: a producer's or a state lead's link is always for one person, and always approved by the host.
+export function cleanLinkInput(b: Record<string, unknown>, now = new Date()): { ok: true; link: Pick<CrewLink, "access" | "label" | "max" | "approve" | "endsAt" | "leads"> } | { ok: false; error: string } {
   if (!isCrewAccess(b.access)) return { ok: false, error: "Choose what they can do." };
   const days = Math.floor(Number(b.days ?? 14));
   if (!Number.isFinite(days) || days < 1 || days > CREW_LINK_DAYS_MAX) return { ok: false, error: `A link can last from 1 to ${CREW_LINK_DAYS_MAX} days.` };
-  const max = b.access === "producer" ? 1 : Math.floor(Number(b.max ?? 40));
+  const leads = b.access === "lead" ? cleanLeads(b.leads) : "";
+  if (b.access === "lead" && !leads) return { ok: false, error: "Choose the state they'll lead." };
+  const one = onePerson(b.access), max = one ? 1 : Math.floor(Number(b.max ?? 40));
   if (!Number.isFinite(max) || max < 1 || max > CREW_LINK_PEOPLE_MAX) return { ok: false, error: `A link can be for 1 to ${CREW_LINK_PEOPLE_MAX} people.` };
   return { ok: true, link: {
-    access: b.access, max, approve: b.access === "producer" ? true : b.approve !== false,
-    label: line(b.label, 60) || accessLabel(b.access), endsAt: new Date(now.getTime() + days * 86_400_000).toISOString(),
+    access: b.access, max, approve: one || b.approve !== false, ...(leads ? { leads } : {}),
+    label: line(b.label, 60) || accessLabel(b.access, leads), endsAt: new Date(now.getTime() + days * 86_400_000).toISOString(),
   } };
 }
 
@@ -182,3 +199,11 @@ export function dragCrop(c: Crop, grip: CropGrip, dx: number, dy: number): Crop 
   if (grip === "nw" || grip === "ne") t = clamp(t + dy, 0, b - CROP_MIN); else b = clamp(b + dy, t + CROP_MIN, 1);
   return cleanCrop({ x: l, y: t, w: r - l, h: b - t });
 }
+
+// ── State leads (owner, 30 Dec 2026: "state leads"; first planned with "We just need to have a wide range of volunteers with different access
+// everywhere") ──
+// Are these the lead's people? By the state they joined with, or the one they gave with their safety answers.
+export const inState = (state: string, x: { region?: string; state?: string } | null | undefined) => !!state && (x?.region || x?.state || "") === state;
+// In the line, the people put forward come first, then the longest waiting. (Safety still sorts above both: lineView.)
+export const pickedFirst = (a: Pick<LineEntry, "picked" | "at">, b: Pick<LineEntry, "picked" | "at">) => Number(!!b.picked) - Number(!!a.picked) || a.at.localeCompare(b.at);
+export const pickText = (p: LeadPick) => `Put forward by ${p.name}, ${p.state} lead${p.note ? `: ${p.note}` : ""}`;

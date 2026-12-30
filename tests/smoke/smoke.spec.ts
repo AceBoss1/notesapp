@@ -76,6 +76,12 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await shot("frame", '[data-try="crop"]');
   await shot("callphone", '[data-try="callphone"]');
   await shot("team", '[data-try="crew"]');
+  const desk = page.locator('[data-try="statedesk"]');
+  await desk.getByRole("button", { name: "Put forward" }).first().click();
+  await desk.getByLabel("Why now?").fill("Counting has started");
+  await desk.locator("[data-words]").getByRole("button", { name: "Put forward" }).click();
+  await expect(desk.locator("[data-picked]")).toHaveCount(2);
+  await shot("desk", '[data-try="statedesk"]');
   await shot("safety", '[data-try="safety"]');
   await page.locator('[data-try="safety"]').getByRole("button", { name: "I'm in danger" }).click();
   await expect(page.locator('[data-try="safety"]')).toContainText("The producers know");

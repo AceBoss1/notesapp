@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.347.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: a lead for each state. Send one person a State lead link, and during your live they get a desk on their phone with only that state's reporters: who is waiting, their updates and who is near trouble." },
+      { kind: "added", text: "State leads ring reporters into the waiting line and put people or updates forward with a few words. Producers see those first, and still decide who goes on air." },
+    ],
+  },
+  {
     version: "v0.346.0",
     bump: "minor",
     date: "2026-12-30",

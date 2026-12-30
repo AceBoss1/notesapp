@@ -8,6 +8,7 @@ import {
   answerCallUp, askGroups, callUp, crewView, joinCrew, joinLine, leaveLine, lineStep, lineView, linkGroup, makeLink, myLine, readInvite, reportersFor, sendUpdate, setLineOpen,
   answerSafety, inDanger, quietly, reporterId, setMember, setReady, setSafety, unlinkGroup, updateDone, updateShown, withdrawLink,
 } from "@/lib/studio-crew-server";
+import { leadCall, leadPick, leadQuiet, leadUpdate, leadView } from "@/lib/studio-lead-server";
 import { momentsView } from "@/lib/studio-moments-server";
 import { standbyView } from "@/lib/studio-standby-server";
 import { myBadge, showBadge } from "@/lib/election-badge-server";
@@ -28,6 +29,7 @@ const fail = (err: unknown, what: string) => (err instanceof CommunityError || e
 //      in a live (id): line_open { open } · line_join { want, place } · line_leave · line_up / line_drop / line_back { uid } · call_up { uid } ·
 //      safety_on { on } · safety { around, camera, sound, state } · danger · quiet { uid, text?, ask?, seen? } · hidden_down { seat } (lib/studio-safety.ts)
 //      id_check { code } · badge_show { on } (lib/election-badge.ts) · update_shown { updateId }
+//      a state's lead (lib/studio-lead-server.ts): lead_call / lead_pick { uid, on?, note } · lead_update { updateId, on?, note } · lead_quiet { uid, text?, ask? } (GET view=lead → their state)
 //      answer { callId, yes } · update { text, photo, place } · update_done { updateId, done } · ask { text, cid? }
 export async function GET(req: NextRequest) {
   try {
@@ -46,6 +48,7 @@ export async function GET(req: NextRequest) {
       case "people": return NextResponse.json(await reportersFor(db, me.uid, room), noStore);
       case "moments": return NextResponse.json(await momentsView(db, me.uid, room), noStore);
       case "standby": return NextResponse.json(await standbyView(db, me.uid, room), noStore);
+      case "lead": return NextResponse.json(await leadView(db, me.uid, room), noStore);
       case "badge": return NextResponse.json(await myBadge(db, me.uid), noStore);
       case "me": return NextResponse.json(await myLine(db, me.uid, room), noStore);
       default: throw new CommunityError(400, "Unknown view.");
@@ -57,7 +60,7 @@ export async function GET(req: NextRequest) {
 
 // How often each step may be taken, per member (times, seconds).
 const PACE: Record<string, [number, number]> = {
-  link_make: [40, 3600], join: [20, 600], group_link: [20, 3600], line_join: [20, 600], call_up: [120, 600], update: [30, 600], ask: [12, 600], id_check: [6, 3600],
+  link_make: [40, 3600], join: [20, 600], group_link: [20, 3600], line_join: [20, 600], call_up: [120, 600], lead_call: [60, 600], update: [30, 600], ask: [12, 600], id_check: [6, 3600],
 };
 export async function POST(req: NextRequest) {
   try {
@@ -94,6 +97,10 @@ export async function POST(req: NextRequest) {
       case "hidden_down": return NextResponse.json(await removeInput(db, uid, b.id, b.seat));
       case "id_check": return NextResponse.json(await reporterId(db, uid, b.code));
       case "badge_show": return NextResponse.json(await showBadge(db, uid, b.on));
+      case "lead_call": return NextResponse.json(await leadCall(db, uid, b.id, b.uid, b.note));
+      case "lead_pick": return NextResponse.json(await leadPick(db, uid, b.id, b.uid, b.on, b.note));
+      case "lead_update": return NextResponse.json(await leadUpdate(db, uid, b.id, b.updateId, b.on, b.note));
+      case "lead_quiet": return NextResponse.json(await leadQuiet(db, uid, b.id, b.uid, { text: b.text, ask: b.ask === true }));
       case "update_done": return NextResponse.json(await updateDone(db, uid, b.id, b.updateId, b.done));
       case "ask": return NextResponse.json(await askGroups(db, uid, b.id, b.text, b.cid));
       default: throw new CommunityError(400, "Unknown action.");
