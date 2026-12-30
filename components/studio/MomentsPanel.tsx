@@ -1,6 +1,8 @@
 "use client";
 // The Saved moments tab of Media Live Studio PRO (rules: lib/studio-moments.ts): mark a moment on any camera, find it again, trim or download it,
 // and play a list of them in quiet hours. MomentsPanel only draws; Moments brings it the live's cameras and data.
+import type { Crop } from "@/lib/studio-crew";
+import { croppedTrack } from "./input-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { capi } from "@/components/community/api";
 import { MOMENT_BEFORE_MS, MOMENT_TAGS, NOTE_MAX, REEL_MAX, TAG_MAX, WHERE_MAX, lagosTime, lengthText, momentFile, playsFor, recordedLabel, reelAt, type MomentRow, type StudioReel } from "@/lib/studio-moments";
@@ -149,9 +151,21 @@ function Quiet(p: MomentsPanelProps) {
   );
 }
 
+// An app's feed is trimmed on each screen, not where it's sent, so what's saved is trimmed here too.
+function useTrimmed(raw: MediaStreamTrack | null, frame: string): MediaStreamTrack | null {
+  const [cut, setCut] = useState<MediaStreamTrack | null>(null);
+  useEffect(() => {
+    const c = JSON.parse(frame) as Crop | null;
+    if (!raw || !c) { setCut(null); return; }
+    const t = croppedTrack(raw.clone(), () => c); setCut(t);
+    return () => { t.stop(); };
+  }, [raw, frame]);
+  return frame === "null" ? raw : cut;
+}
+
 // ── The live's own cameras and data ──
-export function Moments({ roomId, cams, videoOf, audioOf, reel, mayPlay, flash }: {
-  roomId: string; cams: MarkCam[]; videoOf: (uid: string) => MediaStream | null; audioOf: (uid: string) => MediaStream | null; reel: StudioReel | null; mayPlay: boolean; flash: (m: string) => void;
+export function Moments({ roomId, cams, videoOf, cropOf, audioOf, reel, mayPlay, flash }: {
+  roomId: string; cams: MarkCam[]; videoOf: (uid: string) => MediaStream | null; cropOf?: (uid: string) => Crop | undefined; audioOf: (uid: string) => MediaStream | null; reel: StudioReel | null; mayPlay: boolean; flash: (m: string) => void;
 }) {
   const [v, setV] = useState<MomentsView | null>(null), [cam, setCam] = useState(""), [held, setHeld] = useState(0), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [saving, setSaving] = useState<Saving[]>([]), [seen, setSeen] = useState(false);
   const box = useRef<HTMLDivElement>(null), roller = useRef<Roller | null>(null), n = useRef(0);
@@ -160,7 +174,7 @@ export function Moments({ roomId, cams, videoOf, audioOf, reel, mayPlay, flash }
   useEffect(() => { const t = setInterval(() => { if (box.current?.offsetParent) setSeen(true); }, 700); return () => clearInterval(t); }, []);
   useEffect(() => { if (!seen) return; void load(); const t = setInterval(() => { if (box.current?.offsetParent) void load(); }, 15_000); return () => clearInterval(t); }, [seen, load]);
   const pick = cams.some((c) => c.uid === cam) ? cam : cams.find((c) => c.video)?.uid ?? cams[0]?.uid ?? "";
-  const track = videoOf(pick)?.getVideoTracks()[0] ?? null, sound = audioOf(pick)?.getAudioTracks()[0] ?? null, recorded = !!v?.recorded;
+  const raw = videoOf(pick)?.getVideoTracks()[0] ?? null, frame = JSON.stringify(cropOf?.(pick) ?? null), track = useTrimmed(raw, frame), sound = audioOf(pick)?.getAudioTracks()[0] ?? null, recorded = !!v?.recorded;
   useEffect(() => {
     if (!seen || !track || !recorded) { setHeld(0); return; }
     let r: Roller | null = null, t: ReturnType<typeof setInterval> | undefined, gone = false;

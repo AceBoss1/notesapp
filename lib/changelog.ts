@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.348.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: a drone's or a phone's screen straight into your show, with no laptop. Scan the producer's QR code with the flying phone, set up a free screen-sharing app in one tap, and its picture arrives backstage." },
+      { kind: "added", text: "The producer trims the numbers and buttons off the edges from the studio, even while it's on air, and everyone sees only what's inside the frame. If the phone stops, it can start again and come back to the same place." },
+    ],
+  },
+  {
     version: "v0.347.0",
     bump: "minor",
     date: "2026-12-30",

@@ -10,6 +10,7 @@ import { setting } from "@/lib/config";
 //   POST sessions/{id}/tracks/new        { sessionDescription: offer, tracks: [{ location: "local", mid, trackName }] } → { sessionDescription: answer }
 //                                        { tracks: [{ location: "remote", sessionId, trackName }] } → { requiresImmediateRenegotiation, sessionDescription: offer, tracks: [{ mid, trackName }] }
 //   PUT  sessions/{id}/renegotiate       { sessionDescription: answer }
+//   GET  sessions/{id}                   → { tracks: [{ trackName, status: "active" | "inactive" }] }, 410 when nobody is connected, 425 too early
 //   PUT  sessions/{id}/tracks/close      { tracks: [{ mid }], force: true }  (stops the media without an SDP exchange)
 // Errors come back as errorCode / errorDescription, at the top and per track.
 
@@ -29,6 +30,8 @@ export type RelayClient = {
   pull(sessionId: string, tracks: { sessionId: string; trackName: string }[]): Promise<{ offer: Sdp | null; renegotiate: boolean; tracks: RelayTrack[] }>;
   renegotiate(sessionId: string, answer: Sdp): Promise<void>;
   close(sessionId: string, mids: string[]): Promise<void>;
+  // Whether a track still arrives. "unsure": Cloudflare couldn't say (just connecting, or trouble there).
+  alive?(sessionId: string, trackName: string): Promise<"up" | "down" | "unsure">;
 };
 
 const isSdp = (x: unknown): x is Sdp => !!x && typeof x === "object" && ((x as Sdp).type === "offer" || (x as Sdp).type === "answer") && typeof (x as Sdp).sdp === "string";
@@ -88,6 +91,16 @@ export function relayClient(fetcher: typeof fetch = fetch): RelayClient {
     async close(sessionId, mids) {
       if (!mids.length) return;
       await call("PUT", `sessions/${sid(sessionId)}/tracks/close`, { tracks: mids.map((mid) => ({ mid })), force: true });
+    },
+    async alive(sessionId, trackName) {
+      if (!appId || !token) return "unsure";
+      try {
+        const r = await fetcher(`https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(appId)}/sessions/${sid(sessionId)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+        if (r.status === 410 || r.status === 404) return "down";
+        const j = r.ok ? ((await r.json().catch(() => null)) as { tracks?: { trackName?: string; status?: string }[] } | null) : null;
+        if (!Array.isArray(j?.tracks)) return "unsure";
+        return j.tracks.some((t) => t.trackName === trackName && t.status !== "inactive") ? "up" : "down";
+      } catch { return "unsure"; }
     },
   };
 }

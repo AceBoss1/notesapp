@@ -158,18 +158,29 @@ export function cleanLinkInput(b: Record<string, unknown>, now = new Date()): { 
 }
 
 // ── Input feeds ──
-export type InputKind = "whatsapp" | "screen" | "call" | "sound";
+export type InputKind = "whatsapp" | "screen" | "phone" | "call" | "sound";
 export const INPUT_KINDS: { id: InputKind; label: string; hint: string; name: string; where: "computer" | "phone" }[] = [
   { id: "whatsapp", label: "A WhatsApp call", hint: "Answer it in WhatsApp Web, then share that tab with its sound", name: "WhatsApp call", where: "computer" },
   { id: "screen", label: "A drone or a phone's screen", hint: "Show the flying phone on this computer, share it, and trim the marks off the edges", name: "Drone", where: "computer" },
+  { id: "phone", label: "A drone or a phone's screen, no laptop", hint: "An app on the flying phone sends its screen straight here", name: "Drone", where: "phone" },
   { id: "sound", label: "Sound from this computer", hint: "A call through Phone Link, or a phone on a cable or podcast box", name: "Phone line", where: "computer" },
   { id: "call", label: "A phone that carries calls", hint: "This phone sits beside the one taking the call on loudspeaker", name: "Phone line", where: "phone" },
 ];
 export const isInputKind = (v: unknown): v is InputKind => INPUT_KINDS.some((k) => k.id === v);
 export const INPUTS_MAX = 6; // extra feeds in one live
 export const INPUT_LOST_MS = 180_000; // a feed whose device went quiet this long gives its seat back
+// Feeds sent by another app on a phone (lib/studio-feeds-server.ts), not by a page of ours: nothing beats for them, so the producers' studios
+// ask after them. Their seat waits much longer, since the app may stop and start again.
+export const APP_KINDS: readonly string[] = ["phone"];
+export const sendsItself = (k: unknown) => APP_KINDS.includes(String(k));
+export const APP_LOST_MS = 30 * 60_000;
+export const lostAfter = (k: unknown) => (sendsItself(k) ? APP_LOST_MS : INPUT_LOST_MS);
 // kind "hidden": not a device but a person who asked to stay hidden (lib/studio-safety.ts); owner is empty, so nothing here says who.
-export type RoomInput = { owner: string; kind: InputKind | "hidden"; label: string; at: string };
+// up: when an app's feed first arrived. crop: the part of it to show, set by a producer (lib/rooms.ts readers draw it: components/studio/CutVideo.tsx).
+export type RoomInput = { owner: string; kind: InputKind | "hidden"; label: string; at: string; up?: string; crop?: Crop };
+type FeedRoom = { inputs?: Record<string, RoomInput>; videoOn?: Record<string, string> };
+export const feedState = (r: FeedRoom, seat: string): "waiting" | "on" | "lost" => (r.videoOn?.[seat] ? "on" : r.inputs?.[seat]?.up ? "lost" : "waiting");
+export const cropsOf = (r: FeedRoom | null | undefined): Record<string, Crop> => Object.fromEntries(Object.entries(r?.inputs ?? {}).flatMap(([k, f]) => (f.crop ? [[k, f.crop]] : [])));
 export const inputSeat = (owner: string, n: string) => `${owner}-${n}`; // a seat id: never a member's uid (those have no hyphen)
 
 // ── Trimming a shared picture ──

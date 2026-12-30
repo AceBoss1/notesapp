@@ -6,7 +6,7 @@ import SourceMark from "@/components/lives/SourceMark";
 import ShareIcon from "@/components/share/ShareIcon";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import LiveEntrance from "@/components/fans/LiveEntrance";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, doc, limitToLast, onSnapshot, orderBy, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Avatar from "@/components/Avatar";
@@ -51,8 +51,10 @@ import CallInLayer, { CallerSeat } from "@/components/studio/CallIn";
 import { CallerSafety, DangerBanner } from "@/components/studio/Safety";
 import type { SafetyRow } from "@/lib/studio-safety";
 import CrewManager from "@/components/studio/CrewManager";
+import AppFeeds from "@/components/studio/AppFeeds";
+import CutVideo from "@/components/studio/CutVideo";
 import { FeedBar, InputSheet, useFeeds } from "@/components/studio/InputFeeds";
-import { updateStrap, wantsCam, wantsMic } from "@/lib/studio-crew";
+import { cropsOf, updateStrap, wantsCam, wantsMic, type Crop } from "@/lib/studio-crew";
 import StudioShell, { Backstage, Icon, LayoutBar, PRODUCT, Sheet, SettingRow, ring, type BackstagePerson, type Control } from "@/components/studio/StudioShell";
 import { BannersPanel, BrandPanel, EmptyNote, MediaPanel, OnAirQueue, Toggle, useDesk } from "@/components/studio/StudioPanels";
 import { useLiveSubtitles } from "@/components/studio/useLiveSubtitles";
@@ -912,6 +914,8 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   // Extra feeds this screen sends (components/studio/InputFeeds.tsx), and the sheets for them and for the host's team.
   const { feeds, add: addFeed } = useFeeds();
   const [feedSheet, setFeedSheet] = useState(false);
+  const [newFeed, setNewFeed] = useState(""), feedShown = useCallback(() => setNewFeed(""), []);
+  const crops = useMemo(() => cropsOf(room), [room]);
   const [phoneAs, setPhoneAs] = useState<"camera" | "call">("camera");
   const [crewOpen, setCrewOpen] = useState(false);
   const [freshUpdates, setFreshUpdates] = useState(0);
@@ -1138,7 +1142,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             : may("end") ? <button type="button" onClick={() => { if (confirm("End the broadcast for everyone?")) void act({ action: "end" }); }} className={`rounded-lg bg-[#E5122F] px-4 py-2 font-ui text-sm font-bold hover:bg-[#c90f28] ${ring}`}>End broadcast</button> : undefined}
           notice={notices.length ? <div className="space-y-2">{notices}</div> : undefined}
           stage={<div className="relative">
-            <ProgramFrame studio={studio} stage={room.pro ? onAir : stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
+            <ProgramFrame studio={studio} stage={room.pro ? onAir : stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
               person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
               sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
             {room.pro && <span className="pointer-events-none absolute right-2 top-2 z-20 rounded bg-[#E5122F] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide">PROGRAM</span>}
@@ -1149,8 +1153,9 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {pro && <ProgramDesk studio={studio} preview={pv} onAir={onAir} backstage={seated.length - onAir.length} hostUid={room.hostUid} me={me}
               person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })} videos={audioOnly ? {} : videos} myCam={myCam}
               layout={pvLayout ?? studio.layout} setLayout={setPvLayout} busy={desk.busy === "take"} onTake={() => void take(pv, pvLayout ?? undefined)}
-              onClear={() => { setNextShot(null); setPvLayout(null); }} />}
+              onClear={() => { setNextShot(null); setPvLayout(null); }} crops={crops} />}
             {pro && <FeedBar feeds={feeds} />}
+            {pro && producesShow(room, me) && <AppFeeds roomId={id} room={room} videos={videos} open={newFeed} onOpened={feedShown} flash={flash} />}
             {subsBar}
             {/* Stream a game: the board under the programme (the studio's programme keeps the cameras). */}
             {showsGameStage(room) && <div className="mt-2 rounded-2xl bg-[#101a15] p-3"><GameStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} onSetup={role === "host" ? () => setGameSheet(true) : undefined} /></div>}
@@ -1182,7 +1187,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             ...(room.pro && producesShow(room, me) ? [{ id: "standby", label: "Standby", icon: "standby" as const, body: <Standby roomId={id} mayStage={may("approve")} host={role === "host"} onTeam={() => setCrewOpen(true)} flash={flash} /> }] : []),
             ...(room.pro && producesShow(room, me) ? [{ id: "moments", label: "Moments", icon: "moment" as const, body: <Moments roomId={id} reel={studio.reel} mayPlay={canEdit && deskOn} flash={flash}
               cams={seated.map((u) => ({ uid: u, label: [room.camLabels?.[u]?.label, nameOf(u)].filter(Boolean)[0] ?? "Camera", where: room.inputs?.[u]?.kind === "hidden" ? nameOf(u).replace(/^Reporter in (the field)?/, "") : "", video: u === me ? !!myCam : !!videos[u] }))}
-              videoOf={(u) => (u === me ? myCam : videos[u] ?? null)} audioOf={(u) => (u === me ? micRef.current : streams[u] ?? null)} /> }] : []),
+              cropOf={(u) => crops[u]} videoOf={(u) => (u === me ? myCam : videos[u] ?? null)} audioOf={(u) => (u === me ? micRef.current : streams[u] ?? null)} /> }] : []),
             { id: "banners", label: "Banners", icon: "banners", body: canEdit ? <BannersPanel studio={studio} stage={stage} nameOf={nameOf} desk={desk} locked={locked} labelOf={(u) => room.camLabels?.[u]?.label ?? ""} /> : noDesk },
             { id: "brand", label: "Brand", icon: "brand", body: canEdit ? <BrandPanel studio={studio} desk={desk} onError={flash} locked={locked} pro={!!room.pro} /> : noDesk },
             ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={desk.busy === "score" || desk.busy === "rundown"}
@@ -1241,7 +1246,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             },
           ]}
           overlay={<>
-            {feedSheet && <InputSheet roomId={id} recorded={isRecorded(room)} onClose={() => setFeedSheet(false)} onAdded={(f) => { addFeed(f); setFeedSheet(false); flash(`${f.link.label} is backstage.`); }} onPhone={() => { setFeedSheet(false); void newCam("call"); }} />}
+            {feedSheet && <InputSheet roomId={id} recorded={isRecorded(room)} onClose={() => setFeedSheet(false)} onAdded={(f) => { addFeed(f); setFeedSheet(false); flash(`${f.link.label} is backstage.`); }} onPhone={() => { setFeedSheet(false); void newCam("call"); }} onApp={(seat) => { setFeedSheet(false); setNewFeed(seat); }} />}
             {crewOpen && (
               <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Your team" onClick={() => setCrewOpen(false)}>
                 <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()}>
@@ -1286,7 +1291,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     <BattleStage id={id} room={room} me={me} videos={audioOnly ? {} : videos} myCam={myCam} feed className="absolute inset-0" />
   ) : room && studioOn(room) ? (
     <div className="w-full">
-      <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
+      <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
         person={(u) => ({ name: room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest"), avatar: room.joined[u]?.avatar ?? "" })}
         sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
     </div>
@@ -1338,7 +1343,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         )}
         {room && studioOn(room) && (
           <div className="mx-auto mb-5 w-full max-w-5xl">
-            <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels}
+            <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
               person={(u) => ({ name: room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest"), avatar: room.joined[u]?.avatar ?? "" })}
               sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
             {subsBar}
@@ -1362,7 +1367,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           </div>
         )}
         {room && !studioOn(room) && !showsBattleStage(room) && !showsGameStage(room) && (relayRoom || room.poster) && (
-          <LiveScreen mirrorMe={mirrorSelf(facing, myScreen)} videos={videos} myCam={myCam} poster={room.poster ?? ""} audioOnly={audioOnly} videoUp={videoUp} nameOf={(u) => (u === me ? "You" : room.joined[u]?.name ?? "")} />
+          <LiveScreen crops={crops} mirrorMe={mirrorSelf(facing, myScreen)} videos={videos} myCam={myCam} poster={room.poster ?? ""} audioOnly={audioOnly} videoUp={videoUp} nameOf={(u) => (u === me ? "You" : room.joined[u]?.name ?? "")} />
         )}
         {room && (role === "host" || may("poster") || may("video") || may("studio") || may("onair")) && (
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
@@ -1805,12 +1810,12 @@ export function Person({ name, avatar, big, talking, badge, hand, micOff, action
 }
 
 // Live mode: the cameras up on stage, or the poster while none is (or on Audio only). A poster is only a picture.
-function LiveScreen({ mirrorMe, videos, myCam, poster, audioOnly, videoUp, nameOf }: { mirrorMe: boolean; videos: Record<string, MediaStream>; myCam: MediaStream | null; poster: string; audioOnly: boolean; videoUp: boolean; nameOf: (uid: string) => string }) {
+function LiveScreen({ crops, mirrorMe, videos, myCam, poster, audioOnly, videoUp, nameOf }: { crops: Record<string, Crop>; mirrorMe: boolean; videos: Record<string, MediaStream>; myCam: MediaStream | null; poster: string; audioOnly: boolean; videoUp: boolean; nameOf: (uid: string) => string }) {
   const tiles = [...Object.entries(videos), ...(myCam ? [["me", myCam] as [string, MediaStream]] : [])];
   if (tiles.length && !(audioOnly && !myCam)) {
     return (
       <div className={`mb-6 grid gap-2 ${tiles.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {tiles.map(([u, st]) => <VideoTile key={u} stream={st} mine={u === "me" && mirrorMe} label={u === "me" ? "You" : nameOf(u)} />)}
+        {tiles.map(([u, st]) => <VideoTile key={u} stream={st} crop={crops[u]} mine={u === "me" && mirrorMe} label={u === "me" ? "You" : nameOf(u)} />)}
       </div>
     );
   }
@@ -1824,12 +1829,10 @@ function LiveScreen({ mirrorMe, videos, myCam, poster, audioOnly, videoUp, nameO
   );
 }
 
-function VideoTile({ stream, mine, label }: { stream: MediaStream; mine: boolean; label: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
+function VideoTile({ stream, crop, mine, label }: { stream: MediaStream; crop?: Crop; mine: boolean; label: string }) {
   return (
     <div className="relative overflow-hidden rounded-2xl bg-black">
-      <video ref={ref} autoPlay playsInline muted className={`aspect-video w-full object-cover ${mine ? "-scale-x-100" : ""}`} />
+      <div className="relative aspect-video w-full"><CutVideo stream={stream} crop={crop} mirror={mine} /></div>
       {label && <span className="absolute bottom-2 left-2 rounded bg-black/55 px-2 py-0.5 font-ui text-[11px]">{label}</span>}
     </div>
   );

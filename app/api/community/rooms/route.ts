@@ -1,4 +1,5 @@
 import { camRecStep } from "@/lib/camera-recordings-server";
+import { checkFeeds, feedCode, setFeedCrop } from "@/lib/studio-feeds-server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
@@ -96,6 +97,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ...(await addInput(db, me.uid, body.id, body)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       }
       case "input_remove": return NextResponse.json(await removeInput(db, me.uid, body.id, body.seat));
+      // Feeds an app on a phone sends (lib/studio-feeds-server.ts): its code, the frame round it, and whether it still arrives.
+      case "feed_code": return NextResponse.json(await feedCode(db, me.uid, body.id, body.seat, body.fresh === true));
+      case "feed_crop": return NextResponse.json(await setFeedCrop(db, me.uid, body.id, body.seat, body.crop));
+      case "feed_check": return NextResponse.json(await checkFeeds(db, me.uid, body.id));
       case "caller_want": return NextResponse.json(await setCallerWant(db, me.uid, body.id, body.want));
       case "people": return NextResponse.json(await roomPeople(db, me.uid, body.id, body.after));
       case "chat": {
