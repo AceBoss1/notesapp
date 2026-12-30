@@ -70,4 +70,5 @@ const s = O.cleanSettings(O.OBSERVER_DEFAULTS, { open: true, slots: [{ at: "2027
 assert.ok(s.ok); if (s.ok) { assert.equal(O.enrolmentOpen(s.settings, now.getTime()), true); assert.equal(O.enrolmentOpen(s.settings, Date.parse("2027-01-08T23:00:00Z")), false); assert.equal(s.settings.slots[0].most, 2); assert.deepEqual(s.settings.added, ["Late Group"]); assert.deepEqual(s.settings.links, { reporter: "AbCdEfGhIjKlMnOp" }); }
 assert.equal(O.cleanSettings(O.OBSERVER_DEFAULTS, { links: { reporter: "https://example.com/" } }).ok, false); assert.equal(O.cleanSettings(O.OBSERVER_DEFAULTS, { states: { Atlantis: 2 } }).ok, false);
 assert.equal(O.nextVote(now.getTime()), "jan"); assert.equal(O.nextVote(Date.parse("2027-01-21T00:00:00Z")), "feb");
+assert.equal(O.lagosTime("2027-01-08T22:59:00.000Z"), "Fri 8 Jan, 11:59 PM"); assert.equal(O.lagosTime("2027-01-08T23:30:00.000Z", true), "Saturday 9 January, 12:30 AM");
 console.log("ALL OK");
