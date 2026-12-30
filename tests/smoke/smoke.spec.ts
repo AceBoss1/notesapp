@@ -50,14 +50,21 @@ test("a forged unsubscribe link does nothing", async ({ request }) => {
 // Media Studio Pro's callers (/studio/callers, /studio?pro=1): the real screens with made-up people, no sign-in needed. Each picture is kept
 // with the run ("screens"), for looking over a change and for the help articles.
 test("callers: the try-out screens open and work", async ({ page }, info) => {
+  test.setTimeout(120_000); // two pages and a picture of every screen
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const shot = (name: string, sel: string) => page.locator(sel).first().screenshot({ path: info.outputPath(`screen-${info.project.name}-${name}.png`) });
-  await page.goto("/studio/callers", { waitUntil: "networkidle" });
+  // The site keeps a connection open (Firestore), so the network is never idle: the first tap is tried until the page answers it.
+  await page.goto("/studio/callers", { waitUntil: "load" });
   await shot("join", '[data-try="join"]');
-  await page.locator('[data-try="join"] input').first().fill("Unit 019, Mushin");
-  await page.locator('[data-try="join"]').getByRole("button", { name: "Ask to join" }).click();
-  await page.locator('[data-try="join"]').getByRole("button", { name: /ready to report/ }).click();
+  const ready = page.locator('[data-try="join"]').getByRole("button", { name: /ready to report/ });
+  await expect(async () => {
+    if (await ready.isVisible()) return;
+    await page.locator('[data-try="join"] input').first().fill("Unit 019, Mushin", { timeout: 2_000 });
+    await page.locator('[data-try="join"]').getByRole("button", { name: "Ask to join" }).click({ timeout: 2_000 });
+    await expect(ready).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await ready.click();
   await expect(page.locator('[data-try="join"]')).toContainText("You're ready to report");
   await shot("ready", '[data-try="join"]');
   await shot("callin", '[data-try="callin"]');
@@ -68,9 +75,12 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await shot("frame", '[data-try="crop"]');
   await shot("callphone", '[data-try="callphone"]');
   await shot("team", '[data-try="crew"]');
-  await page.goto("/studio?pro=1", { waitUntil: "networkidle" });
-  await page.getByRole("tab", { name: "Callers" }).click();
+  await page.goto("/studio?pro=1", { waitUntil: "load" });
   const panel = page.locator("[data-callers]");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Callers" }).click({ timeout: 2_000 });
+    await expect(panel).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(panel).toContainText("Amina Yusuf");
   const studio = '[role="region"][aria-label^="Media Live Studio PRO"]';
   await shot("line", info.project.name === "desktop" ? studio : "[data-callers]");
@@ -87,27 +97,30 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
 
 // The page for a big crowd (/watch/sample): made-up words, no sign-in. Pictures are kept with the run, as above.
 test("a crowd live: the sample page, the full page and the invitation", async ({ page }, info) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`screen-${info.project.name}-${name}.png`), fullPage: true });
-  await page.goto("/watch/sample", { waitUntil: "networkidle" });
+  await page.goto("/watch/sample", { waitUntil: "load" });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nigeria Decides, day and night");
   await expect(page.locator("main")).toContainText("61,204 watching here");
   await expect(page.locator("[data-crowd-invite]")).toContainText("Join free and be part of it");
   await expect(page.locator("[data-crowd-invite]").getByRole("link", { name: "Join free" })).toHaveAttribute("href", "/signup?next=%2Fwatch%2Fsample");
   await shot("crowd");
   await expect(page.locator("[data-crowd-promo]")).toContainText("#1MillionNaira");
-  await page.locator("[data-crowd-promo]").getByRole("button", { name: "Next" }).click();
-  await expect(page.locator("[data-crowd-promo]")).toContainText("Coming soon");
+  await expect(async () => { // until the page answers its first tap
+    if (!(await page.locator("[data-crowd-promo]").innerText()).includes("Coming soon")) await page.locator("[data-crowd-promo]").getByRole("button", { name: "Next" }).click({ timeout: 2_000 });
+    await expect(page.locator("[data-crowd-promo]")).toContainText("Coming soon", { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Close the invitation" }).click();
   await expect(page.locator("[data-crowd-invite]")).toHaveCount(0);
-  await page.goto("/watch/sample?full=1", { waitUntil: "networkidle" });
+  await page.goto("/watch/sample?full=1", { waitUntil: "load" });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("NotesApp is full right now");
   await expect(page.getByRole("link", { name: /Watch on YouTube/ })).toBeVisible();
   await page.getByRole("button", { name: "Try NotesApp again" }).click();
   await expect(page.locator("main")).toContainText("Still full");
   await shot("crowd-full");
-  await page.goto("/watch/not-a-live-1", { waitUntil: "networkidle" });
+  await page.goto("/watch/not-a-live-1", { waitUntil: "load" });
   await expect(page.locator("main")).toContainText("This live isn't on");
   expect(errors, "no script errors").toEqual([]);
 });
