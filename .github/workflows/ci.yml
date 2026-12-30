@@ -116,7 +116,7 @@ jobs:
       - run: npm run test:site-nana
       - run: npm run test:merch
       - run: npm run test:live-guests
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
       - run: npm run test:gtm
       - run: npm run test:events-discover
       - run: npm run test:ops
@@ -312,7 +312,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null # tests/smoke/recorder.spec.ts reads back what the recorder films
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null # tests/smoke/recorder.spec.ts reads back what the recorder films
       # A throwaway service account (the emulator doesn't check it), so server routes start as they do on Vercel.
       - name: Dummy service account
         run: |

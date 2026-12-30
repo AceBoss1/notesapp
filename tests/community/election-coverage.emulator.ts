@@ -88,6 +88,7 @@ const boss = { uid: "el-boss", email: "boss@example.test", super: true };
   // ── the waiting line ──
   for (const id of [live.id, plain.id]) {
     const host = id === live.id ? "el-host" : "el-plain";
+    await db.doc(`communityRooms/${id}`).update({ pro: true }); // callers are part of Media Studio Pro
     await setLineOpen(db, host, id, "everyone", t(630));
     const b = db.batch();
     for (let i = 0; i < LINE_MAX; i++) b.set(db.doc(`communityRooms/${id}/line/w${i}`), { name: `W${i}`, avatar: "", want: "both", place: "", at: t(631).toISOString(), state: "waiting" });
@@ -95,6 +96,7 @@ const boss = { uid: "el-boss", email: "boss@example.test", super: true };
   }
   await fails(joinLine(db, "el-l1", plain.id, { want: "both" }, t(640)), 409, /full/);
   assert.equal((await joinLine(db, "el-l1", live.id, { want: "both" }, t(640))).state, "waiting", "no limit on a listed live's line");
+  for (const id of [live.id, plain.id]) await db.doc(`communityRooms/${id}`).update({ pro: false });
 
   // ── its host away for a day: their producers carry on ──
   await R.leaveRoom(db, "el-host", live.id, t(700), deps);
