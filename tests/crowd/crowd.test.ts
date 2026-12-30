@@ -5,7 +5,8 @@ import { CROWD_GUESTS_MAX, CROWD_KEEP, CROWD_MAX, CROWD_QUIET_MS, CROWD_SIZES, C
 import { DEFAULT_PROMOS, PROMO, cleanPromos, promoCards } from "../../lib/crowd-promos";
 import { standbyHtml } from "../../lib/crowd-standby";
 import { crowdReady, type CrowdStore } from "../../lib/crowd-server";
-import { ELECTION_SITE, ELECTION_TAG } from "../../lib/election-coverage";
+import { DEFAULT_ELECTION_DATES, ELECTION_SITE, ELECTION_TAG } from "../../lib/election-coverage";
+import { ELECTION_PATH, chosenLive, isElectionPath, livesNow, pageSays, votes } from "../../lib/election-page";
 
 (async () => {
   // ── pieces: numbers only go up, across recording parts ──
@@ -74,13 +75,34 @@ import { ELECTION_SITE, ELECTION_TAG } from "../../lib/election-coverage";
 
   // ── the backup page ──
   const html = standbyHtml({ site: ELECTION_SITE, tag: ELECTION_TAG, links: { youtube: 'https://www.youtube.com/@na/live?a="><script>' } });
-  assert.ok(html.includes("Watch on YouTube") && html.includes(ELECTION_TAG) && html.includes(`${ELECTION_SITE}/lives`));
+  assert.ok(html.includes("Watch on YouTube") && html.includes(ELECTION_TAG) && html.includes(`${ELECTION_SITE}${ELECTION_PATH}`));
   assert.ok(!html.includes('"><script>'), "a link can't break out of its button");
   assert.match(html, /data-k="linkedin" href="#" hidden/, "no link, no button");
   assert.equal(html.match(/<script>/g)!.length, 1);
   assert.ok(!/<(link|img|script src)/.test(html), "it loads nothing but itself");
   new Function(html.split("<script>")[1].split("</script>")[0]); // the script is whole
   assert.equal(crowdLink(ELECTION_SITE, "a/b"), "https://www.notesapp.name.ng/watch/a%2Fb");
+
+  // ── the election's one address ──
+  for (const p of ["/NigeriaDecides2027", "/nigeriadecides2027", "/NIGERIADECIDES2027/", "/nigeria-decides-2027", "/NigeriaDecides"]) assert.ok(isElectionPath(p), p);
+  for (const p of ["/", "/NigeriaDecides2027/x", "/u/nigeriadecides2027", "/nigeriadecides2023"]) assert.ok(!isElectionPath(p), p);
+  const D = DEFAULT_ELECTION_DATES, ms = (x: string) => Date.parse(x);
+  assert.deepEqual(pageSays(D, undefined, ms("2027-01-05T09:00:00Z")), { phase: "before", text: "Our live opens here on Friday 15 January" });
+  assert.match(pageSays(D, undefined, ms("2027-01-15T18:00:00Z")).text, /starts here soon/);
+  assert.match(pageSays(D, "2027-01-17T01:00:00.000Z", ms("2027-01-17T02:00:00Z")).text, /back in a moment/);
+  assert.deepEqual(pageSays(D, "2027-01-20T01:00:00.000Z", ms("2027-01-25T09:00:00Z")), { phase: "between", text: "Our live is back here on Friday 5 February" });
+  assert.match(pageSays(D, "2027-01-20T01:00:00.000Z", ms("2027-02-06T09:00:00Z")).text, /starts here soon/, "the first election's lives don't count for the second");
+  assert.equal(pageSays(D, undefined, ms("2027-03-01T09:00:00Z")).phase, "after");
+  assert.deepEqual(votes(D, ms("2027-01-25T09:00:00Z")).map((v) => [v.day, v.month, v.state]), [["16", "Jan", "done"], ["6", "Feb", "ahead"]]);
+  const L = (id: string, since: string, seen: string) => ({ id, title: id, host: "h", since, at: seen });
+  const on = { v: 1 as const, at: "", lives: [L("b", "2027-01-16T08:00:00Z", "2027-01-16T10:00:00Z"), L("a", "2027-01-16T07:00:00Z", "2027-01-16T10:00:00Z"), L("lost", "2027-01-16T06:00:00Z", "2027-01-16T09:00:00Z")] };
+  const lives = livesNow(on, ms("2027-01-16T10:00:10Z"));
+  assert.deepEqual(lives.map((x) => x.id), ["a", "b"], "one nobody has heard from isn't offered");
+  assert.equal(chosenLive(lives, "b", "a")!.id, "b");
+  assert.equal(chosenLive(lives, "gone", "b")!.id, "b", "a link to one that ended keeps what's playing");
+  assert.equal(chosenLive(lives, "gone", null)!.id, "a");
+  assert.equal(chosenLive([], "b", "a"), null);
+  assert.deepEqual(livesNow(null), []);
 
   // ── is Cloudflare ready? ──
   process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://media.test";

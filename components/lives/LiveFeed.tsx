@@ -1,6 +1,7 @@
 "use client";
 
 import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
+import { electionHref } from "@/lib/election-page";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
@@ -35,6 +36,21 @@ export default function LiveFeed({ startId }: { startId?: string }) {
   const [active, setActive] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
 
+  // A link to a live on the election list opens the election's own page (lib/election-page.ts), unless they have a job or a place in the
+  // live, or chose to come in from that page (?in=1). Someone without an account is sent there by GuestLive.
+  const [door, setDoor] = useState<"asking" | "open">(startId ? "asking" : "open");
+  useEffect(() => {
+    if (!startId || user === undefined || door === "open") return;
+    if (!user || new URLSearchParams(window.location.search).get("in") === "1") { setDoor("open"); return; }
+    let dead = false;
+    const t = window.setTimeout(() => { if (!dead) setDoor("open"); }, 4_000); // never kept waiting for this
+    capi<{ page: boolean }>("/api/lives/crowd", { action: "door", id: startId }).catch(() => ({ page: false })).then((r) => {
+      if (dead) return;
+      if (r.page) window.location.replace(electionHref(startId)); else setDoor("open");
+    });
+    return () => { dead = true; window.clearTimeout(t); };
+  }, [startId, user, door]);
+
   // The lives on now, every 30 seconds. Lives already in the feed keep their place (so nothing jumps under your thumb); new ones join
   // at the end, and one that has ended stays until you scroll to it, where it says so.
   useEffect(() => {
@@ -60,7 +76,7 @@ export default function LiveFeed({ startId }: { startId?: string }) {
   }, [user, startId]);
 
   // Nothing is drawn until Live now has answered, so a /live/<id> that turns out to be on now isn't joined twice (once from its lobby).
-  const slides: Slide[] = lives === null ? []
+  const slides: Slide[] = lives === null || door === "asking" ? []
     : startId ? [{ id: startId, card: lives.find((l) => l.id === startId) }, ...lives.filter((l) => l.id !== startId).map((l) => ({ id: l.id, card: l }))]
     : lives.map((l) => ({ id: l.id, card: l }));
   const count = slides.length;
@@ -110,7 +126,7 @@ export default function LiveFeed({ startId }: { startId?: string }) {
     return () => { html.style.overflow = prev; };
   }, []);
 
-  const loading = lives === null;
+  const loading = lives === null || door === "asking";
   return (
     <div className="fixed inset-0 z-[80] bg-black text-white" aria-label="Notes Live" role="region" data-live-feed>
       <div ref={scroller} className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

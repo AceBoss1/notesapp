@@ -12,6 +12,7 @@ import { ELECTION_SITE, ELECTION_TAG } from "./election-coverage";
 import { getElectionCoverage, isElectionLive } from "./election-coverage-server";
 import { showsSources } from "./live-destinations";
 import { guestChat, openToGuests } from "./live-guests";
+import { type ElectionPageInfo, type OnNow } from "./election-page";
 import type { RecordingDoc } from "./live-recording";
 import { lineOpenOf } from "./studio-crew";
 import type { RoomChat, RoomDoc } from "./rooms";
@@ -108,11 +109,42 @@ async function writeNow(db: Firestore, id: string, r: RoomDoc, store: CrowdStore
   const v = await crowdNow(db, id, r, now, ended), body = JSON.stringify(v);
   const top = db.doc("liveCrowds/_latest"), t = (await top.get()).data() as { id: string; at: string } | undefined;
   const mine = !t || t.id === id || now.getTime() - Date.parse(t.at) > 60_000;
+  await noteOn(db, store, { id, title: r.title, host: r.hostName }, ended, now);
   await Promise.all([
     store.put(crowdKey(id, "now.json"), body, JSON_TYPE, NOW_CACHE), crowdRef(db, id).update({ sample: v.sample }),
     ...(mine ? [store.put("live/latest.json", body, JSON_TYPE, NOW_CACHE), top.set({ id, at: now.toISOString() })] : []),
   ]);
 }
+// The lives on now (live/on.json), for the election's own page: each live keeps its own line fresh, and takes it off when it ends.
+const onRef = (db: Firestore) => db.doc("liveCrowds/_on");
+async function noteOn(db: Firestore, store: CrowdStore, l: { id: string; title: string; host: string }, ended: boolean, now: Date) {
+  const at = now.toISOString();
+  const next = await db.runTransaction(async (t) => {
+    const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
+    const old = cur?.lives?.find((x) => x.id === l.id);
+    const o: OnNow = { v: 1, at, last: at, lives: [...(cur?.lives ?? []).filter((x) => x.id !== l.id), ...(ended ? [] : [{ ...l, since: old?.since ?? at, at }])].slice(-20) };
+    t.set(onRef(db), o);
+    return o;
+  });
+  await store.put("live/on.json", JSON.stringify(next), JSON_TYPE, NOW_CACHE);
+}
+export const onNow = async (db: Firestore, now = new Date()): Promise<OnNow> => ((await onRef(db).get()).data() as OnNow | undefined) ?? { v: 1, at: now.toISOString(), lives: [] };
+// What the page shows while nothing is on. "Watch it again" is the first listed host's own page, where their replays are.
+export async function electionPageInfo(db: Firestore, now = new Date()): Promise<ElectionPageInfo> {
+  const c = await getElectionCoverage(db, now.getTime()), host = c.entries.find((e) => e.kind === "host")?.label.replace(/^@/, "") ?? "";
+  const p = c.promos ?? DEFAULT_PROMOS;
+  return { dates: c.dates, links: c.links ?? {}, invite: p.invite, promos: promoCards(p, await promoStates(db, now)), again: host ? `/u/${encodeURIComponent(host)}` : "" };
+}
+// Whether someone with an account who opened a live's link goes to the page (its host and anyone with a job or a place in it don't).
+export async function opensOnPage(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ page: boolean }> {
+  const key = String(id ?? "");
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(key)) return { page: false };
+  const r = (await db.doc(`communityRooms/${key}`).get()).data() as RoomDoc | undefined;
+  if (!r || uid === r.hostUid || r.mods?.[uid] || r.speakers?.includes(uid) || r.invites?.[uid] || r.callers?.[uid] || !(await crowdOn(db, key)) || !openToGuests(r, { guestsOn: 1 })) return { page: false };
+  const [line, team] = await Promise.all([db.doc(`communityRooms/${key}/line/${uid}`).get(), db.collection("studioCrew").where("hostUid", "==", r.hostUid).where("uid", "==", uid).limit(5).get()]);
+  return { page: !line.exists && !team.docs.some((d) => d.get("status") === "in") };
+}
+
 // The live is over: the playlists say so (players stop by themselves at the last piece), and the page offers what's next.
 export async function endCrowd(db: Firestore, id: string, store: CrowdStore = realCrowdStore(), now = new Date()): Promise<boolean> {
   const ref = crowdRef(db, id);
@@ -133,6 +165,7 @@ export async function crowdView(db: Firestore, id: unknown, now = new Date()): P
 // ── The backup page: one file beside the video, apart from this app ──
 export const standbyUrl = (id?: string) => (mediaBase() ? `${mediaBase()}/live/watch.html${id ? `?live=${encodeURIComponent(id)}` : ""}` : "");
 export async function writeStandby(db: Firestore, store: CrowdStore = realCrowdStore(), links?: CrowdLinks): Promise<void> {
+  await store.put("live/on.json", JSON.stringify(await onNow(db)), JSON_TYPE, NOW_CACHE); // there before the first live, so nobody is told it is missing
   await store.put("live/watch.html", standbyHtml({ site: ELECTION_SITE, tag: ELECTION_TAG, links: links ?? (await getElectionCoverage(db, 0)).links ?? {} }), "text/html; charset=utf-8", PAGE_CACHE);
 }
 

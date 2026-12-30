@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CROWD_BEAT_MS, CROWD_GUESTS_MAX, CROWD_MAX, crowdDoor, crowdLink, crowdQuiet, linkList, type CrowdLinks, type CrowdNow } from "@/lib/crowd";
 import { sampleNow } from "@/lib/crowd-sample";
 import { ELECTION_SITE } from "@/lib/election-coverage";
+import { electionHref } from "@/lib/election-page";
 import { CHAT_SOURCE_LABEL } from "@/lib/live-destinations";
 import { CrowdInvite, CrowdPromo } from "./CrowdJoin";
 import CrowdPlayer from "./CrowdPlayer";
@@ -14,12 +15,13 @@ import CrowdPlayer from "./CrowdPlayer";
 const count = (n: number) => n.toLocaleString("en-GB");
 const POLL_MS = 10_000;
 
-async function isMember(): Promise<boolean> {
+export async function isMember(): Promise<boolean> {
   const [{ onAuthStateChanged }, { auth }] = await Promise.all([import("firebase/auth"), import("@/lib/firebase")]);
   return new Promise((res) => { const t = setTimeout(() => res(false), 5_000); const off = onAuthStateChanged(auth, (u) => { clearTimeout(t); res(!!u); setTimeout(() => off(), 0); }); });
 }
 
-export default function CrowdPage({ id, media, title, poster, sample }: { id: string; media: string; title: string; poster: string; sample?: CrowdNow }) {
+// page: shown at the election's own address (components/crowd/ElectionPage.tsx), above: its row of lives when several are on (many).
+export default function CrowdPage({ id, media, title, poster, sample, page, many, above }: { id: string; media: string; title: string; poster: string; sample?: CrowdNow; page?: boolean; many?: boolean; above?: ReactNode }) {
   const [now, setNow] = useState<CrowdNow | null>(sample ?? null);
   const [state, setState] = useState<"loading" | "missing" | "full" | "in">(sample ? "in" : "loading");
   const [quiet, setQuiet] = useState(false);
@@ -84,11 +86,11 @@ export default function CrowdPage({ id, media, title, poster, sample }: { id: st
   // Commenting and joining the line happen in the live itself, which needs an account.
   const goIn = async () => {
     if (sample) { setNote("On a real live this takes you into the live."); return; }
-    const to = `/live/${encodeURIComponent(id)}`;
-    window.location.href = (await isMember().catch(() => false)) ? to : `/signup?next=${encodeURIComponent(`${to}?from=guest`)}`;
+    const to = `/live/${encodeURIComponent(id)}?in=1`; // in=1: straight into the live, never back here (components/lives/LiveFeed.tsx)
+    window.location.href = (await isMember().catch(() => false)) ? to : `/signup?next=${encodeURIComponent(`${to}&from=guest`)}`;
   };
   const share = async () => {
-    const url = crowdLink(ELECTION_SITE, id);
+    const url = page ? `${ELECTION_SITE}${electionHref(many ? id : undefined)}` : crowdLink(ELECTION_SITE, id);
     try {
       if (navigator.share) await navigator.share({ title: now?.title || "Live on #NotesApp", text: `${now?.title || "Live now"} ${now?.tag ?? ""}`.trim(), url });
       else { await navigator.clipboard.writeText(url); setNote("Link copied."); }
@@ -104,6 +106,7 @@ export default function CrowdPage({ id, media, title, poster, sample }: { id: st
     <div className="min-h-[100dvh] bg-[#1A1210] text-white" style={{ backgroundImage: "radial-gradient(120% 24rem at 50% 0, #5c0820, transparent)" }} data-crowd={state}>
       <main className="mx-auto max-w-5xl px-5 pb-12 pt-7 sm:px-8">
         <p className="font-ui text-xs font-medium tracking-[0.18em] text-white/70"><a href="/" className="hover:underline">#NOTESAPP</a> LIVE</p>
+        {above && <div className="mt-4">{above}</div>}
         {state === "full" ? (
           <section className="mx-auto max-w-xl pt-6" data-crowd-full>
             <h1 className="font-display text-4xl leading-tight">NotesApp is full right now</h1>
@@ -111,7 +114,7 @@ export default function CrowdPage({ id, media, title, poster, sample }: { id: st
             <Channels links={links} />
             <button type="button" onClick={() => void again()} disabled={checking} className="mt-7 w-full rounded-full bg-white py-3.5 font-ui font-bold text-[#1A1210] disabled:opacity-60">{checking ? "Checking…" : "Try NotesApp again"}</button>
             <p className="mt-4 text-center text-sm text-white/70" role="status">{note || "Members get in first when a place opens"}</p>
-            {now?.invite && <CrowdInvite id={id} full member={isMember} now={!!sample} />}
+            {now?.invite && <CrowdInvite id={id} page={page} full member={isMember} now={!!sample} />}
             <CrowdPromo cards={now?.promos ?? []} />
           </section>
         ) : state === "missing" ? (
@@ -141,7 +144,7 @@ export default function CrowdPage({ id, media, title, poster, sample }: { id: st
                   </div>
                 )}
                 {note && <p className="mt-2 text-sm text-white/80" role="status">{note}</p>}
-                {live && now.invite && <CrowdInvite id={id} member={isMember} now={!!sample} />}
+                {live && now.invite && <CrowdInvite id={id} page={page} member={isMember} now={!!sample} />}
                 {now && <CrowdPromo cards={now.promos ?? []} />}
                 {now?.status !== "ended" && linkList(links).length > 0 && (
                   <nav aria-label="Where else to watch" className="mt-6">

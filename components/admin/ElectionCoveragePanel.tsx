@@ -11,6 +11,7 @@ import { PRO_BACKSTAGE_MAX, PRO_ON_AIR_MAX, ROOM_LISTENERS_CEILING, ROOM_MODS_MA
 import { LINE_MAX } from "@/lib/studio-crew";
 import { CHANNEL_NAME, CROWD_CHANNELS, CROWD_MAX, type CrowdLinks } from "@/lib/crowd";
 import { DEFAULT_PROMOS, OWN_PROMOS_MAX, PROMO, PROMO_IDS, type CrowdPromos } from "@/lib/crowd-promos";
+import { ELECTION_PATH } from "@/lib/election-page";
 import type { CrowdReady } from "@/lib/crowd-server";
 
 type LogRow = { id: string; at: string; byEmail: string; what: string };
@@ -137,6 +138,7 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
             <button type="button" className="btn-ghost" disabled={busy} onClick={() => forCrowd({ action: "check" }, "")}>Check it&apos;s ready for a crowd</button>
           </div>
         </form>
+        <p className="mt-3 text-sm text-slate">The one address to share for both elections: <a href={ELECTION_PATH} target="_blank" rel="noreferrer" className="break-words font-semibold text-crimson underline">notesapp.name.ng{ELECTION_PATH}</a>. Every live on this list opens there.</p>
         {linkMsg && <p className="mt-2 text-sm text-slate" role="status">{linkMsg}</p>}
         {res.ready && (
           <ul className="mt-3 space-y-1 text-sm" role="status">

@@ -793,6 +793,8 @@ Try **Pro** or **Business** free for 15 days, with no card. While the trial runs
     A("watch-a-big-live", "Watch a big live, and what to do when it's full", "Publishing and earning", `
 Our biggest lives, like election coverage, have a page of their own, built for up to ${CROWD_MAX.toLocaleString("en-GB")} people at a time. You don't need an account. See how it looks, with sample words, on [the sample page](/watch/sample).
 
+**Nigeria's 2027 elections:** every live of ours is at one address, [notesapp.name.ng/NigeriaDecides2027](/NigeriaDecides2027), for both votes. Between lives it says when we're back, and the next live starts there by itself.
+
 **Watch:** open the live's link and tap the play button. Nothing plays, and no data is used, before you do. The picture runs some seconds behind.
 
 **Use less data:** under the picture, change **Best for my connection** to **Save data** for a smaller picture, or **Sound only** when your signal is weak.

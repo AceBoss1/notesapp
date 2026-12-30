@@ -8,6 +8,7 @@ import { GUEST_BEAT_MS, GUEST_NO_TEXT } from "@/lib/live-guests";
 import type { GuestView } from "@/lib/live-guests-server";
 import { usePopCorners } from "./LivePopularity";
 import LivePlayer, { FeedGate, FollowPlus } from "./LivePlayer";
+import { electionHref } from "@/lib/election-page";
 import { creatorLink } from "@/lib/referrals";
 
 // Watching a live without an account (docs/GUEST_LIVES.md; the approved mockups are docs/mockups/guest-lives). The live plays, with
@@ -113,16 +114,18 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   }, [watching, id]);
 
   // A live with a crowd page (lib/crowd.ts): someone without an account who opened its link goes there; swiped to in the feed, it asks.
-  const crowdHref = `/watch/${encodeURIComponent(id)}`;
-  const crowd = v?.crowd === true && !watching;
+  const crowdHref = electionHref(id);
+  const [inside, setInside] = useState(true); // ?in=1: they chose the live itself on that page
+  useEffect(() => setInside(new URLSearchParams(window.location.search).get("in") === "1"), []);
+  const crowd = v?.crowd === true && !watching && !inside;
   useEffect(() => { if (crowd && window.location.pathname === `/live/${id}`) window.location.replace(crowdHref); }, [crowd, id, crowdHref]);
 
   // In the feed: start watching once, as soon as the live is known to be open to guests.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!feed || autoStarted.current || !v || v.no || v.crowd) return;
+    if (!feed || autoStarted.current || !v || v.no || crowd) return;
     autoStarted.current = true; setWatching(true);
-  }, [feed, v]);
+  }, [feed, v, crowd]);
   const askedOnHeart = useRef(false);
 
   const corners = usePopCorners({ id, on: !!feed && !!v && !v.no, host: v?.host.name ?? "", username: v?.host.username ?? "" });

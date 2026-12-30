@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ARCADE_SLUGS } from "@/lib/arcade/catalogue";
 import { APP_HOST, APP_SHORT_DOMAINS, CUBE_HOST, CUBE_OWN_ADDRESS, DEVICES_HOST, KNOWN_ROOTS, LIFE_HOST, MAIN_HOST, NANA_HOST, PREP_HOST, ROOT_DOMAIN, familyHost, familyOf, isMainHost, ourRoot, roleOf, type Family } from "@/lib/host";
+import { ELECTION_PATH, isElectionPath } from "@/lib/election-page";
 import { FIRST_TOUCH_COOKIE, FIRST_TOUCH_DAYS, PING_COOKIE, classifyTouch, cleanDetail, encodeTouch } from "@/lib/growth";
 import { REFERRAL_COOKIE, REFERRAL_COOKIE_DAYS } from "@/lib/referrals";
 
@@ -284,6 +285,13 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   // Our domains (lib/host.ts): every domain on the Vercel project serves the site under its own name, so the address bar keeps
   // what the visitor typed. Only domains we know skip the lookup; any other one is checked against members' own domains below.
   const known = ourRoot(host);
+  // The election's one address (lib/election-page.ts), typed in any letters, on every domain of ours; other addresses of the family (cube.,
+  // life. …) send it to their main site.
+  if (isElectionPath(req.nextUrl.pathname) && (known || isMainHost(host))) {
+    const role = known ? roleOf(known) : "main", here = role === "main" || role === "app";
+    if (!here) return NextResponse.redirect(`https://${familyHost(host, "main")}${ELECTION_PATH}${req.nextUrl.search}`, 307);
+    if (req.nextUrl.pathname !== ELECTION_PATH) return NextResponse.redirect(new URL(ELECTION_PATH + req.nextUrl.search, req.url), 307);
+  }
   if (known) return ours(req, host, known);
   if (isMainHost(host)) return NextResponse.next(); // localhost and Vercel previews
 
