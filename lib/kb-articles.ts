@@ -51,6 +51,7 @@ import { PPM_ADD_STEP, PPM_EARLY_MS, PPM_RATE_MAX_KOBO, PPM_RATE_MIN_KOBO } from
 import { BAND_NAME } from "./live-tickets";
 import { PAYOUT_HOLD_HOURS } from "./cancellation";
 import { DEFAULT_ROOM_FIGURES, MOD_PERMS, ROOM_CHAT_MAX, ROOM_INVITE_MS, ROOM_MODS_MAX, ROOM_SPEAKERS_MAX, type RoomFigures } from "./rooms";
+import { LINE_MAX } from "./studio-crew";
 import { DEFAULT_RECORDING_FIGURES, RECORDING_NOTICE, type RecordingFigures } from "./live-recording";
 import { FAN_ACTIONS, FAN_DEFAULTS, KOBO_PER_POINT, TOP_FANS, type FanSettings, type SubTier } from "./fans";
 import { minutesLeftText } from "./rooms-live";
@@ -829,6 +830,64 @@ In a Media Studio Pro live, every camera can keep its own recording: the full-qu
 **30 days, then gone.** Files on our server are kept for 30 days after the show, then deleted for good, and they can't be extended for now. Download what you want to keep. The programme (what viewers saw) stays on your live as usual.
 
 **Only your team.** Viewers never see camera files. A camera person sees a small **Recording** note on their screen while their camera records.`),
+    A("studio-callers", "Take callers and call up reporters in Media Studio Pro", "Publishing and earning", `
+Bring people into your live by video, by sound, or both: viewers who call in, reporters you chose, a WhatsApp call, a phone line, or a drone. It works in a live that goes on air from [Go live with Media Studio Pro](/help/go-live-media-studio-pro). Try the screens first, with sample people, on [Callers and reporters](/studio/callers).
+
+**Open the line.** In the studio, open the **Callers** tab. Under **Who can call in**, choose:
+
+- **Closed**: nobody new joins, but you can still call up your team
+- **My team**: only reporters you approved (this is how it starts)
+- **Anyone watching**: every viewer with an account sees **Call in**
+
+**Bring someone on.** The line shows who is waiting, where they are and how they want to come in, longest waiting first. Tap **Bring backstage**: you see and hear them, and viewers don't. Then add them to **Preview** and **TAKE**, or **Put on air now**, like any camera. **Back to the line** frees the seat. Up to ${LINE_MAX} people can wait; 12 can be backstage and 9 on air.
+
+**Your reporters.** On [your show's team](/studio/team), or in the **Team** step when you set up a show:
+
+1. Tap **New link** and choose what it allows: **Updates only**, **Reporter** or **Producer** (a producer link is for one person).
+2. Say how many people it's for and how many days it works, then **Copy** it or send it on **WhatsApp**.
+3. People open it, sign in, and say where they'll be. You **Approve** each one.
+
+**Withdraw** stops a link at once, and asks whether the people who already joined stay.
+
+**NotesChat groups.** Link a group you run and it gets a message asking who will report. Those who say yes show under **Reporters** in the studio.
+
+**Call up.** Tap **Call up** beside a reporter. Their phone rings like a NotesChat call, and when they answer they come backstage, never straight on air. It rings for 45 seconds.
+
+**Updates.** Anyone waiting, backstage or in your team can send a line and a picture. Only producers see them. **Show on screen** puts one on the lower third, marked **Provisional** with its place, because nobody has checked it yet.
+
+**Add feed** (in the controls, on a computer with Chrome or Edge):
+
+- **A WhatsApp call:** answer it in WhatsApp Web in another tab, share that tab with its sound, and draw the frame round the caller so names and numbers stay out.
+- **A drone or a phone's screen:** show the flying phone on your computer, share that window, and drag the frame inside the numbers and buttons. Marks across the middle of the picture stay.
+- **Sound from this computer:** for a call through Phone Link on Windows, or a phone on a cable or a podcast box.
+- **A phone that carries calls:** scan the QR code with a spare phone and put it beside the one that takes the call, on loudspeaker. The show hears the caller, and the caller hears the show. No rented number.
+
+If your live is recorded, tell people on a WhatsApp or phone call, and ask them, before you put them on: they don't see the notice that people in the live see.
+
+**Good to know:** wear headphones, because you hear everyone. Accounts in teen mode can't call in or report.`),
+    A("report-for-a-show", "Report for a show on #NotesApp", "Publishing and earning", `
+A host can choose you to report on their live, for example from your polling unit, a stadium or a town hall. They send you a **private link**, often on WhatsApp. It's for you, so don't share it.
+
+**Join:**
+
+1. Open the link and sign in, or create a free account. The same account works everywhere on #NotesApp.
+2. Choose your state and say **where you'll be**. Add your device, with its tag if it has one, and your planned stops if you'll move around.
+3. Tap **Ask to join**. You get a notification when the host approves you.
+
+**On the day:**
+
+1. Open the link again and tap **I'm ready to report** when you're in place. Producers can call you up for the next 24 hours.
+2. Allow notifications, so your phone rings when a producer calls you up.
+3. Answer, then choose **Video and sound**, **Sound only** (uses the least data) or **Video only**.
+4. You go **backstage** first: the producers see and hear you, and viewers don't. When the label turns to **ON AIR**, everyone does.
+
+You can turn your sound or video on and off, switch cameras, or **Leave** at any time.
+
+**Send an update** without going on air: open the live from your link, then **Send an update**. Write what you see, add a picture if it helps, and send. Only the producers see it, and they decide whether to show it or call you up. Say what you saw yourself, and don't guess at figures.
+
+**What others see:** the host and producers see your name, place, device and stops, and may say your place on air. #NotesApp doesn't follow where you are.
+
+**Stay safe.** If a place doesn't feel safe, leave first and tell the producers later. You can say no to a call at any time.`),
     A("studio-talkback", "Talkback in Media Studio Pro: talk to your cameras and send cues", "Publishing and earning", `
 In a Media Studio Pro live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
 

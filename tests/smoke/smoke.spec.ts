@@ -46,3 +46,41 @@ test("a forged unsubscribe link does nothing", async ({ request }) => {
   const r = await request.post("/api/digest/unsubscribe?u=someone&t=forged");
   expect(r.status()).toBe(400);
 });
+
+// Media Studio Pro's callers (/studio/callers, /studio?pro=1): the real screens with made-up people, no sign-in needed. Each picture is kept
+// with the run ("screens"), for looking over a change and for the help articles.
+test("callers: the try-out screens open and work", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const shot = (name: string, sel: string) => page.locator(sel).first().screenshot({ path: info.outputPath(`screen-${info.project.name}-${name}.png`) });
+  await page.goto("/studio/callers", { waitUntil: "networkidle" });
+  await shot("join", '[data-try="join"]');
+  await page.locator('[data-try="join"] input').first().fill("Unit 019, Mushin");
+  await page.locator('[data-try="join"]').getByRole("button", { name: "Ask to join" }).click();
+  await page.locator('[data-try="join"]').getByRole("button", { name: /ready to report/ }).click();
+  await expect(page.locator('[data-try="join"]')).toContainText("You're ready to report");
+  await shot("ready", '[data-try="join"]');
+  await shot("callin", '[data-try="callin"]');
+  await page.locator('[data-try="callin"]').getByRole("button", { name: "Join the waiting line" }).click();
+  await expect(page.locator('[data-try="callin"]')).toContainText("2 people are ahead of you");
+  await shot("waiting", '[data-try="callin"]');
+  await shot("backstage", '[data-try="seat"]');
+  await shot("frame", '[data-try="crop"]');
+  await shot("callphone", '[data-try="callphone"]');
+  await shot("team", '[data-try="crew"]');
+  await page.goto("/studio?pro=1", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: "Callers" }).click();
+  const panel = page.locator("[data-callers]");
+  await expect(panel).toContainText("Amina Yusuf");
+  const studio = '[role="region"][aria-label^="Media Live Studio PRO"]';
+  await shot("line", info.project.name === "desktop" ? studio : "[data-callers]");
+  await panel.getByRole("button", { name: "Bring backstage" }).first().click();
+  await expect(panel).toContainText("Callers in the studio");
+  await panel.getByRole("tab", { name: /Updates/ }).click();
+  await panel.getByRole("button", { name: "Show on screen" }).first().click();
+  await expect(page.locator(studio)).toContainText(/PROVISIONAL/i);
+  await shot("updates", info.project.name === "desktop" ? studio : "[data-callers]");
+  await panel.getByRole("tab", { name: "Reporters" }).click();
+  await shot("reporters", info.project.name === "desktop" ? studio : "[data-callers]");
+  expect(errors, "no script errors").toEqual([]);
+});

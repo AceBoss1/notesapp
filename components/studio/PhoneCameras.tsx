@@ -7,19 +7,22 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
-export function CameraCodeSheet({ link, seatsLeft, onNew, onClose }: { link: string; seatsLeft: number; onNew: () => void; onClose: () => void }) {
-  const [src, setSrc] = useState("");
+// callLink: the same code, opening the phone as a call phone instead (components/studio/CallPhone.tsx).
+export function CameraCodeSheet({ link: camLink, callLink, startAs = "camera", seatsLeft, onNew, onClose }: { link: string; callLink?: string; startAs?: "camera" | "call"; seatsLeft: number; onNew: () => void; onClose: () => void }) {
+  const [src, setSrc] = useState(""), [as, setAs] = useState(startAs);
+  const call = as === "call" && !!callLink, link = call ? callLink! : camLink;
   useEffect(() => { QRCode.toDataURL(link, { margin: 1, width: 260, color: { dark: "#1A1210", light: "#ffffff" } }).then(setSrc).catch(() => setSrc("")); }, [link]);
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-label="Add a phone camera" onClick={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-label="Add a phone" onClick={onClose}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()} data-camera-code>
-        <p className="font-ui text-lg font-bold">📱 Add a phone camera</p>
-        <p className="mt-1 text-sm text-ink/70">Scan this with the phone&apos;s camera. It signs in to #NotesApp (or makes an account in a minute) and joins backstage as a camera. Put it on air when you&apos;re ready.</p>
+        <p className="font-ui text-lg font-bold">📱 {call ? "Add a call phone" : "Add a phone camera"}</p>
+        {callLink && <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Use the phone as">{([["camera", "A camera"], ["call", "A call phone"]] as const).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={as === k} onClick={() => setAs(k)} className={`rounded-full px-3 py-1.5 font-ui text-xs font-bold ${as === k ? "bg-ink text-white" : "bg-ink/10"}`}>{t}</button>)}</div>}
+        <p className="mt-2 text-sm text-ink/70">{call ? "Scan this with a spare phone and put it beside the one that takes your calls, on loudspeaker. The show hears the caller, and the caller hears the show." : "Scan this with the phone's camera. It signs in to #NotesApp (or makes an account in a minute) and joins backstage as a camera. Put it on air when you're ready."}</p>
         <div className="mx-auto mt-3 flex h-[260px] w-[260px] items-center justify-center rounded-xl bg-white ring-1 ring-ink/10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src ? <img src={src} alt="QR code for a phone camera" width={260} height={260} /> : <span className="text-xs text-ink/50">Making the code…</span>}
+          {src ? <img src={src} alt={call ? "QR code for a call phone" : "QR code for a phone camera"} width={260} height={260} /> : <span className="text-xs text-ink/50">Making the code…</span>}
         </div>
-        <p className="mt-3 text-xs text-ink/60">{seatsLeft} camera seat{seatsLeft === 1 ? "" : "s"} left. The code works for 2 hours; a new one ends this one.</p>
+        <p className="mt-3 text-xs text-ink/60">{seatsLeft} seat{seatsLeft === 1 ? "" : "s"} left. The code works for 2 hours; a new one ends this one.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => void navigator.clipboard?.writeText(link)} className="rounded-full bg-ink px-4 py-2 font-ui text-sm font-bold text-white">Copy the link</button>
           <button type="button" onClick={onNew} className="rounded-full bg-ink/10 px-4 py-2 font-ui text-sm font-semibold">New code</button>
