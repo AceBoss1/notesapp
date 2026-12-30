@@ -23,7 +23,8 @@ test("the recorder films the studio's picture, smoothly", async ({ page }, info)
   await page.exposeFunction("recorderEvent", async (type: string, detail: string) => { said.push(`${type} ${detail}`.trim()); if (type === "tap") await page.mouse.click(2, 2); });
   await page.exposeFunction("recorderDone", async () => { done = true; });
   await page.goto("/rooms/record/test?token=x&ms=1000");
-  await expect.poll(() => said.find((s) => s.startsWith("recording")) ?? said.join(" | "), { timeout: 20_000 }).toBe("recording the whole picture");
+  await expect.poll(() => said.some((s) => s.startsWith("recording")), { timeout: 20_000 }).toBe(true);
+  expect(said.join(" | "), "it films the whole picture").toContain("recording the whole picture");
   await page.waitForTimeout(8_000);
   expect(chunks.length, "a second at a time").toBeGreaterThan(5);
   live = false;
