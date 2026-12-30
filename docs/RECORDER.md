@@ -85,3 +85,8 @@ Vercel and redeploy. Recordings running at that moment stop uploading; the cron 
 Cloud Run bills CPU and memory while an instance is up (with CPU always allocated): roughly 2 vCPU and 2 GiB for the length of each
 live, plus a few minutes. R2 stores recordings at its usual rate with no egress charge; Cloudflare Stream bills minutes stored and
 delivered for published replays only.
+
+## The size of the picture that goes out
+A live that goes out is this tab, captured. The browser window's own bars take some of its height and one more appears when the capture starts, so
+the service sizes the window until the page inside is exactly 1280×720 (`fitWindow` in `browser.mjs`), and the page starts recording only once its
+picture has that size. In the service's log, "window" lines show each try, and "picture-size" means it gave up waiting and went out at another size.
