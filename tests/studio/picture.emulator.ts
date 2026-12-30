@@ -114,6 +114,7 @@ const here = { name: "", avatar: "", at: iso(), seen: iso() };
 
   // ── a camera that sends one size is pulled plainly ──
   await R.relayStep(db, "vol", "pic1", { op: "video", fresh: true, offer: { type: "offer", sdp: one }, mid: "1" }, at(260_000), deps);
+  await room.collection("people").doc("view").update({ seen: iso(260_000) });
   await R.relayStep(db, "view", "pic1", { op: "pull", uids: ["vol"], video: true, sizes: { vol: "big" } }, at(260_000), deps); assert.deepEqual(last(), [undefined]);
   console.log("ALL OK");
   process.exit(0);
