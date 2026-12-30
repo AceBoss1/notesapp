@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.358.1",
+    bump: "patch",
+    date: "2026-12-30",
+    changes: [
+      { kind: "fixed", text: "A recorded live no longer says \"This live is being recorded\" before it is: it says \"Recorder joining…\" until the first picture or sound is actually saved." },
+      { kind: "fixed", text: "If the recorder hasn't joined within 2 minutes, or stops part way, everyone sees that the live isn't being recorded, and the host is told at once, so they can start again while there's time." },
+      { kind: "fixed", text: "Long recorded lives are kept going to the end: our recorder now keeps the same server awake for the whole show, instead of one that may be shut down part way." },
+    ],
+  },
+  {
     version: "v0.358.0",
     bump: "minor",
     date: "2026-12-30",

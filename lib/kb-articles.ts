@@ -57,7 +57,7 @@ import { CROWD_MAX } from "./crowd";
 import { sendingNeeds } from "./picture-size";
 import { OBS_KBPS, obsUpload } from "./screen-link";
 import { LINE_MAX } from "./studio-crew";
-import { DEFAULT_RECORDING_FIGURES, RECORDING_NOTICE, type RecordingFigures } from "./live-recording";
+import { DEFAULT_RECORDING_FIGURES, RECORDER_JOINING_NOTICE, RECORDING_NOTICE, RECORDING_STOPPED_NOTICE, type RecordingFigures } from "./live-recording";
 import { FAN_ACTIONS, FAN_DEFAULTS, KOBO_PER_POINT, TOP_FANS, type FanSettings, type SubTier } from "./fans";
 import { minutesLeftText } from "./rooms-live";
 import { BOARD_DAILY_CAP, DEFAULT_PACK_KOBO, DEFAULT_PACK_MONTHS, MOCK_SIZES, OFFLINE_PASS_DAYS, PAYLINK_DAYS, PREP_NAME, PREP_TAGLINE, REFUND_DAYS } from "./exam-prep";
@@ -2297,7 +2297,7 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
     A("live-recording-and-replays", "Recording a live, and replays", "Teams and organisations", `
 **Recording is off unless the host switches it on.** ${rec.available ? "" : "Recording isn't available on #NotesApp yet; this is how it will work. "}When you start an [audio room](/help/community-audio-rooms), tick **Record this live** before **Go live** (hosts on ${planList("liveRecording")} can). Only rooms that run through our relay can be recorded; if a room runs phone to phone, it isn't, and the host is told.${rec.forced ? " For now every relay room is recorded for safety review, whatever the host chooses, and everyone is told the same way." : ""}
 
-**Everyone is told.** In a recorded room everyone sees **${RECORDING_NOTICE}** at the top of the room, and the room shows **● Recorded** on the community's Home before you join. When the host brings you on stage, your mic (and your camera, if the host lets speakers use video) stays off until you tap **I agree, turn my mic on** (or **Back to listening**). Listeners aren't recorded unless they speak on stage; the room chat isn't recorded.
+**Everyone is told.** In a recorded room everyone sees **${RECORDING_NOTICE}** at the top of the room once the recording has really started. For the first moments after **Go live** it says **${RECORDER_JOINING_NOTICE}** while our recorder joins. If the recorder hasn't sent anything within 2 minutes, or stops part way, the room says **${RECORDING_STOPPED_NOTICE}**, and the host is told why, so they can end the live and start it again. The room shows **● Recorded** on the community's Home before you join. When the host brings you on stage, your mic (and your camera, if the host lets speakers use video) stays off until you tap **I agree, turn my mic on** (or **Back to listening**). Listeners aren't recorded unless they speak on stage; the room chat isn't recorded.
 
 **What's recorded and how:** the sound from the stage (the host and speakers), the cameras of the host and of speakers the host lets use video while they're on, and the room's poster while every camera is off, by a recorder that joins the room on our own servers, never on anyone's phone; it isn't counted as a listener and uses none of the live's video minutes. It records for up to ${rec.maxHours} hour${rec.maxHours === 1 ? "" : "s"}.
 

@@ -26,7 +26,7 @@ import { crowdLive, endCrowd } from "./crowd-server";
 import { holdsLiveTicket } from "./live-door-server";
 import {
   CHUNK_MAX_BYTES, ELECTION_PART_HOURS, ELECTION_SAVE_HOURS, SAVE_LEAST_SECONDS, SAVE_QUIET_MS, saveOfRid, saveTitle, PART_QUIET_MS, PART_YOUNG_MS, PART_YOUNG_TRIES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
-  mayWatch, partReady, recordingFigures, recordingSettings, replayJournalDraft, shouldRecord,
+  mayWatch, partReady, recorderLate, recordingFigures, recordingSettings, replayJournalDraft, shouldRecord,
   type RecordingDoc, type RecordingFigures, type RecordingFile, type RecordingFileKind, type RecordingSettings, type ReplayDoc, type RoomRecordingState,
 } from "./live-recording";
 
@@ -302,10 +302,25 @@ export async function recorderRelay(db: Firestore, token: unknown, body: Record<
   return programRelay(db, ref, r, { seat: RECORDER_UID, most: "big" }, body, deps.relay(), now); // 720p at most: what it makes is 720p
 }
 
+// The recorder accepted the job but nothing has come from it within RECORDER_JOIN_MS (v0.358.1): before, the room kept saying it
+// was recorded all show long. Now the recording is called failed and the host is told while there's time to start again. Checked
+// from the host's heartbeat (lib/rooms-server.ts beatRoom) and by the sweep, for a host who has gone.
+export async function failRecorderNoShow(db: Firestore, roomId: string, rid: string, now = new Date(), deps: Pick<RecordingDeps, "recorder"> = realRecordingDeps()): Promise<boolean> {
+  const ref = recRef(db, rid);
+  const r = (await ref.get()).data() as RecordingDoc | undefined;
+  if (!r || r.status !== "starting" || !recorderLate(r.startedAt, Object.keys(r.files ?? {}).length > 0, now.getTime())) return false;
+  const s = await getRecordingSettings(db);
+  const why = "The recorder didn't join within 2 minutes, so this live isn't being recorded. End the live and start it again to try once more.";
+  await ref.update({ status: "failed", why: "the recorder didn't join within 2 minutes", endedAt: now.toISOString(), keepUntil: keepUntilFrom(now, s.keepDays), firstKeepUntil: keepUntilFrom(now, s.keepDays) });
+  await db.doc(`communityRooms/${roomId}`).update({ "recording.status": "failed", "recording.why": why }).catch(() => {});
+  await deps.recorder().stop(rid).catch(() => {});
+  return true;
+}
+
 // ── From the recorder service (signed requests; the route checks the signature) ──
 export async function recorderStatus(db: Firestore, rid: unknown, status: unknown, why: unknown, now = new Date(), deps?: Partial<RecordingDeps>): Promise<{ ok: true }> {
   const { ref, r } = await readRec(db, rid);
-  if (status === "recording" && r.status === "starting") {
+  if (status === "recording" && (r.status === "starting" || r.status === "recording")) {
     await ref.update({ status: "recording" });
     await markRoom(db, r.roomId, ref.id, { "recording.status": "on" });
   } else if (status === "failed" && (r.status === "starting" || r.status === "recording")) {
@@ -376,6 +391,8 @@ export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, 
   f.lastSeq = seq; f.size += bytes.byteLength;
   if (partReady(f.pending)) await flushPart(store, f);
   await ref.update({ [`files.${kind}`]: f, lastAt: now.toISOString(), ...(r.status === "starting" ? { status: "recording" } : {}) });
+  // The first picture or sound is the proof the recorder is in: the room's notice changes from "Recorder joining…" to recorded.
+  if (r.status === "starting") await db.doc(`communityRooms/${r.roomId}`).update({ "recording.status": "on" }).catch(() => {});
   return { ok: true, parts: f.parts.length };
 }
 // The first chunk of a length saved while the live goes on (ELECTION_SAVE_HOURS) opens its recording, from the one it's part of.
@@ -561,6 +578,7 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
   const open = await db.collection("roomRecordings").where("status", "in", ["starting", "recording", "finalizing"]).limit(50).get();
   for (const d of open.docs) {
     const r = d.data() as RecordingDoc;
+    if (r.status === "starting" && await failRecorderNoShow(db, r.roomId, d.id, now, deps).catch(() => false)) continue;
     const quiet = now.getTime() - Date.parse(r.endedAt ?? r.startedAt) > (r.endedAt ? 2 * 3600_000 : ((r.hours ?? recordingHoursWithPass(s.maxHours, r.staffPass === true)) + 2) * 3600_000);
     const gone = !!r.saveOf && now.getTime() - Date.parse(r.lastAt ?? r.startedAt) > SAVE_QUIET_MS;
     if (!quiet && !gone) continue;

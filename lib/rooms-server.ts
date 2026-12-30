@@ -16,7 +16,7 @@ import { producesShow } from "./rooms";
 import { mayReach } from "./young";
 import { openToGuests } from "./live-guests";
 import { RelayError, cleanSdp, relayClient, relayConfigured, type RelayClient } from "./rooms-relay-server";
-import { keepElectionLive, recordingPlan, startRoomRecording, stopRoomRecording, type RecordingDeps } from "./live-recording-server";
+import { failRecorderNoShow, keepElectionLive, recordingPlan, startRoomRecording, stopRoomRecording, type RecordingDeps } from "./live-recording-server";
 import { hasConsented } from "./live-recording";
 import { countPlay, songIdOk } from "./sounds-server";
 import { edgeCount, edgeState, liveConfigFor, liveRoomsOn, readEdgeState, tellLiveRoom } from "./live-rooms-edge";
@@ -346,6 +346,8 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   else await ref.update({ [`joined.${uid}.seen`]: now.toISOString(), ...(uid === r.hostUid && r.away ? { away: FieldValue.delete() } : {}) });
   if (r.mode === "relay" && countDue(r, now.getTime())) await recount(db, ref.id, now).catch(() => null);
   if (uid === r.hostUid) await flushJoins(db, ref.id, now).catch(() => {}); // joins grouped during a rush (lib/room-events-server.ts)
+  // The recorder given two minutes to send its first picture or sound; if it hasn't, the host is told now (lib/live-recording-server.ts).
+  if (uid === r.hostUid && r.recording?.on && r.recording.status === "starting") await failRecorderNoShow(db, ref.id, r.recording.rid, now, deps.recording).catch((e) => console.error("[rooms] recorder check", e));
   if (uid === r.hostUid) await hostBeatScore(db, ref.id, r, now).catch((e) => console.error("[rooms] popularity", e)); // the live's points (lib/live-popularity.ts)
   // A live on the election list keeps being recorded, and going out, for as long as it runs (lib/live-recording-server.ts).
   if (r.recording && (uid === r.hostUid || isRoomMod(r, uid))) await keepElectionLive(db, ref.id, r, deps.recording, now).catch((e) => console.error("[rooms] election recording", e));

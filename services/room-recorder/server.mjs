@@ -42,6 +42,28 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const UPLOAD_MAX = 3.5 * 1024 * 1024; // one chunk to the app (its limit is 4 MB)
 const running = new Map(); // rid → { page, context, uploadUrl, done, stopTimer }
 let browser = null;
+
+// Keeping this instance alive while it records. Cloud Run can shut down an instance that receives no requests for a while, and during a
+// live the recorder only sends (chunks out to the app) and receives nothing, so a long show could be cut off part way. While anything
+// is recording, the recorder calls its own /health once a minute. Its own address comes from the Host of the /start request, and the
+// session-affinity cookie Cloud Run hands back (deploy-recorder.yml turns session affinity on) is sent with each call, so the call comes
+// back to this same instance.
+let selfUrl = "";
+let affinity = "";
+let keepAlive = null;
+async function pingSelf() {
+  if (!selfUrl || !running.size) return;
+  try {
+    const r = await fetch(`${selfUrl}/health`, { headers: affinity ? { cookie: affinity } : {}, signal: AbortSignal.timeout(15_000) });
+    const set = r.headers.get("set-cookie");
+    if (set) affinity = set.split(/,(?=[^;]+=)/).map((c) => c.split(";")[0].trim()).filter(Boolean).join("; ");
+    await r.arrayBuffer().catch(() => {});
+  } catch (e) { log("keep-alive failed", String(e)); }
+}
+function keepAliveWhileRecording() {
+  if (running.size && !keepAlive) { keepAlive = setInterval(pingSelf, 60_000); log("keep-alive on"); }
+  if (!running.size && keepAlive) { clearInterval(keepAlive); keepAlive = null; affinity = ""; log("keep-alive off"); }
+}
 const getBrowser = async () => {
   if (browser?.isConnected()) return browser;
   // The page falls back to drawing the cameras itself where the full browser isn't there.
@@ -122,6 +144,7 @@ async function startRecording(job) {
     return k.sent;
   };
   running.set(job.rid, rec);
+  keepAliveWhileRecording();
   const finish = async (info) => {
     if (rec.finished) return;
     rec.finished = true;
@@ -135,6 +158,7 @@ async function startRecording(job) {
     try { await appJson(rec, { action: "finalize", rid: job.rid, hadVideo: !!info?.hadVideo, seconds: Number(info?.seconds) || 0 }); log("finalized", job.rid); }
     catch (e) { log("finalize failed", job.rid, String(e)); }
     running.delete(job.rid);
+    keepAliveWhileRecording();
     await ctx.close().catch(() => {});
   };
   rec.finish = finish;
@@ -214,10 +238,6 @@ function okJob(j) {
   return !APP_ORIGIN || new URL(j.pageUrl).origin === APP_ORIGIN;
 }
 
-// Cloud Run stops an instance nobody has called for a quarter of an hour, even one busy recording, so while anything is recorded the service
-// calls its own address once a minute (the one the app reached it at, from a signed request).
-let self = "";
-setInterval(() => { if (self && running.size) fetch(`${self}/health`, { signal: AbortSignal.timeout(10_000) }).catch(() => {}); }, 60_000).unref();
 
 http.createServer(async (req, res) => {
   const send = (status, obj) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
@@ -231,14 +251,15 @@ http.createServer(async (req, res) => {
     const body = JSON.parse(raw.toString() || "{}");
     if (req.url === "/start") {
       if (!okJob(body)) return send(400, { error: "bad job" });
-      if (/^[a-z0-9.-]+\.run\.app$/.test(String(req.headers.host || ""))) self = `https://${req.headers.host}`;
+      const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
+      if (/^[a-z0-9.-]+\.run\.app$/i.test(host)) selfUrl = `https://${host}`;
       if (running.has(body.rid)) return send(202, { ok: true, already: true });
       if (running.size >= MAX) return send(503, { error: "busy: this recorder is full" });
       startRecording(body).catch(async (e) => {
         log("start failed", body.rid, String(e));
         const rec = running.get(body.rid);
         await toApp(body.uploadUrl, JSON.stringify({ action: "status", rid: body.rid, status: "failed", why: "the recorder couldn't open the room" }), "application/json").catch(() => {});
-        if (rec) await rec.finish?.({}); else running.delete(body.rid);
+        if (rec) await rec.finish?.({}); else { running.delete(body.rid); keepAliveWhileRecording(); }
       });
       return send(202, { ok: true });
     }

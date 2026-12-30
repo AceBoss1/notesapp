@@ -357,9 +357,34 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   const rf = await roomDoc(forced.id);
   assert.equal(rf.recording?.forced, true);
   await S.ingestChunk(db, rf.recording!.rid, "audio", 1, bytes(10), deps);
+  assert.equal((await roomDoc(forced.id)).recording?.status, "on", "the first sound is the proof: the room says it's recorded");
   const finishedLater = await S.sweepRecordings(db, deps, new Date(Date.now() + 7 * 3600_000));
   assert.ok(finishedLater.finished >= 1); assert.equal((await recDoc(rf.recording!.rid)).status, "ready");
   await S.saveRecordingSettings(db, {}, "admin");
+
+  // ── v0.358.1: the recorder accepts the job but never sends anything. The room says "Recorder joining…" (not recorded), and after
+  // two minutes the host's heartbeat calls it failed, tells the host and asks the recorder to stop. ──
+  const tq = new Date();
+  const quiet = await R.startRoom(db, "host", c.id, "Recorder never joins", tq, roomDeps, undefined, { record: true });
+  const rq = await roomDoc(quiet.id);
+  assert.equal(rq.recording?.status, "starting");
+  const { recordingNotice, RECORDER_JOINING_NOTICE, RECORDING_STOPPED_NOTICE } = await import("../../lib/live-recording");
+  assert.equal(recordingNotice(rq), RECORDER_JOINING_NOTICE, "nobody is told it's recorded before it is");
+  await R.beatRoom(db, "host", quiet.id, new Date(tq.getTime() + 60_000), roomDeps);
+  assert.equal((await roomDoc(quiet.id)).recording?.status, "starting", "a minute in: still joining");
+  const stopsBefore = calls.filter((x) => x.path === "/stop").length;
+  await R.beatRoom(db, "host", quiet.id, new Date(tq.getTime() + 3 * 60_000), roomDeps);
+  const rq2 = await roomDoc(quiet.id);
+  assert.equal(rq2.recording?.status, "failed"); assert.match(rq2.recording?.why ?? "", /didn't join within 2 minutes/);
+  assert.equal(recordingNotice(rq2), RECORDING_STOPPED_NOTICE);
+  assert.equal((await recDoc(rq.recording!.rid)).status, "failed");
+  assert.equal(calls.filter((x) => x.path === "/stop").length, stopsBefore + 1, "the recorder is told to stop");
+  // A late first chunk is turned away (the recording is closed), so it can't quietly come back on.
+  await fails(S.ingestChunk(db, rq.recording!.rid, "stage", 1, bytes(10), deps), 409);
+  // The sweep does the same for a room whose host has gone.
+  const qs = await R.startRoom(db, "host", c.id, "Host gone too", new Date(), roomDeps, undefined, { record: true });
+  await S.sweepRecordings(db, deps, new Date(Date.now() + 5 * 60_000));
+  assert.equal((await roomDoc(qs.id)).recording?.status, "failed");
 
   server.close();
   console.log("ALL OK");

@@ -67,7 +67,15 @@ export const DESK: LeadView = {
 };
 const GROUPS = [{ cid: "g1", title: "Lagos reporters", members: 42 }, { cid: "g2", title: "Kano reporters", members: 38 }];
 
-export function CallersTryPanel({ onShow, flash, start }: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) {
+// The sample times ("1 min ago", "in danger since…") are worked out when this file loads, which on the server can be minutes before the
+// browser loads it, so the panels /studio?pro=1 borrows are drawn in the browser only, like CallersTry below (v0.358.1: the server's
+// "1 min ago" against the browser's "just now" broke the page's hydration once the server had been up a minute).
+function useHere() { const [here, setHere] = useState(false); useEffect(() => setHere(true), []); return here; }
+const Opening = () => <p className="py-10 text-center text-sm text-white/50">Opening the samples…</p>;
+export function CallersTryPanel(p: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) { return useHere() ? <CallersTryPanelHere {...p} /> : <Opening />; }
+export function StandbyTryPanel(p: { flash: (m: string) => void }) { return useHere() ? <StandbyTryPanelHere {...p} /> : <Opening />; }
+export function MomentsTryPanel(p: { flash: (m: string) => void }) { return useHere() ? <MomentsTryPanelHere {...p} /> : <Opening />; }
+function CallersTryPanelHere({ onShow, flash, start }: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) {
   const [open, setOpen] = useState<LineOpen>("everyone"), [line, setLine] = useState(LINE), [updates, setUpdates] = useState(UPDATES);
   const [safety, setSafety] = useState(true), [hot, setHot] = useState(HOT);
   const [seated, setSeated] = useState<SeatedCaller[]>([{ uid: "t2", name: "Bayo Adeleke", place: "Unit 019, Mushin", onAir: false }]);
@@ -87,14 +95,14 @@ const STANDBY: StandbyRow[] = [
   { uid: "s3", name: "Dr. Ify Nwosu", avatar: "", role: "commentator", topic: "Results and turnout", state: "ready", seconds: 0 }, { uid: "s4", name: "Musa Garba", avatar: "", role: "commentator", topic: "Law, back at 4 PM", state: "away", seconds: 0 },
   { uid: "s5", name: "A. Bello", avatar: "", role: "party", party: "Party A", state: "ready", seconds: 720 }, { uid: "s6", name: "C. Eze", avatar: "", role: "party", party: "Party B", state: "ready", seconds: 720 }, { uid: "s7", name: "D. Ojo", avatar: "", role: "party", party: "Party C", state: "ready", seconds: 240 },
 ];
-export function StandbyTryPanel({ flash }: { flash: (m: string) => void }) {
+function StandbyTryPanelHere({ flash }: { flash: (m: string) => void }) {
   const [people, setPeople] = useState(STANDBY);
   return <StandbyPanel people={people} mayStage host quiet={false} busy="" err="" onTeam={() => flash("In a live, this opens your team. Set someone's part in the show there.")} onCall={(uid) => { setPeople((l) => l.map((x) => (x.uid === uid ? { ...x, state: "called" as const } : x))); flash("In a live, their phone rings. They come backstage when they answer."); }} />;
 }
 const moment = (id: string, h: number, tag: string, where: string, note: string, camera: string, seconds: number, shown = false): MomentRow => ({ id, url: "sample", byName: "", camera, tag, where, note, at: ago(h * 60), seconds, from: 0, to: seconds, size: 0, created: ago(h * 60), keepUntil: ago(-40_000), ...(shown ? { shownAt: ago(30) } : {}) });
 const MOMENTS = [moment("m1", 1.1, "Counting", "Kano", "Agents check the first ballot papers", "Camera 4", 90), moment("m2", 2.4, "Long line", "Enugu", "Drone over the school", "Drone", 45), moment("m3", 3.2, "Interview", "Lagos", "First-time voter", "Camera 2", 62), moment("m4", 5, "Good picture", "Rivers", "Sunrise over the creek", "Camera 6", 30, true)];
 const TRY_CAMS: MarkCam[] = [{ uid: "c4", label: "Camera 4 · Dala", where: "Kano", video: true }, { uid: "c2", label: "Camera 2 · Mushin", where: "Lagos", video: true }, { uid: "dr", label: "Drone", where: "Enugu", video: true }];
-export function MomentsTryPanel({ flash }: { flash: (m: string) => void }) {
+function MomentsTryPanelHere({ flash }: { flash: (m: string) => void }) {
   const [cam, setCam] = useState("c4"), [list, setList] = useState(MOMENTS), [quiet, setQuiet] = useState(["m3", "m2"]), [loop, setLoop] = useState(true), [reel, setReel] = useState<StudioReel | null>(null);
   return <MomentsPanel cams={TRY_CAMS} cam={cam} onCam={setCam} picture={<Scene />} held={30} recorded saving={[]} moments={list} quiet={quiet} loop={loop} reel={reel} mayPlay busy="" err=""
     onMark={(m) => { setList((l) => [{ ...moment(`n${l.length}`, 0, m.tag, m.where, m.note, TRY_CAMS.find((c) => c.uid === m.cam)!.label, 90) }, ...l]); flash("In a live, this keeps the last 30 seconds and the next minute."); }} onQuiet={(ids, on) => { setQuiet(ids); setLoop(on); }}

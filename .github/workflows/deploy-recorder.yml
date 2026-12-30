@@ -97,7 +97,7 @@ jobs:
             --set-secrets RECORDER_SECRET=recorder-secret:latest \
             --set-env-vars "APP_ORIGIN=${APP_ORIGIN},MAX_RECORDINGS=${many}" \
             --cpu "$cpu" --memory "$memory" --no-cpu-throttling \
-            --min-instances 0 --max-instances 3 --concurrency 10 --timeout 3600 --quiet
+            --min-instances 0 --max-instances 3 --concurrency 10 --timeout 3600 --session-affinity --quiet
       - name: Check it answers, and say where it is
         if: env.HAS_KEYS == 'true'
         run: |

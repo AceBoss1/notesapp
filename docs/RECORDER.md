@@ -20,6 +20,14 @@ until then the switch is hidden from hosts and nothing is recorded.
    last chunks go, and the service calls `POST /api/rooms/recorder { action: "finalize", rid, hadVideo, seconds }`. At the longest
    recording length (Admin → Limits → Live recording) the service stops by itself.
 5. If anything dies mid-way, the app's cron finishes the recording from what arrived a couple of hours later.
+6. **Honest notice (v0.358.1).** The room's `recording.status` stays `starting` (the room says "Recorder joining… this live will be
+   recorded") until the recorder's page reports it is recording or its first chunk arrives; only then is it `on` ("This live is being
+   recorded"). If nothing has arrived within 2 minutes (`RECORDER_JOIN_MS`), the host's next heartbeat (`beatRoom` →
+   `failRecorderNoShow`) marks the recording `failed`, tells the host, and calls `/stop`; the cron sweep does the same when the host has
+   gone. Before this, a recorder that took the job but never sent anything left the room saying "being recorded" all show.
+7. **Kept awake (v0.358.1).** Cloud Run can stop an instance that receives no requests, and a recording only sends. While anything is
+   recorded the service calls its own `/health` once a minute, sending back the session-affinity cookie Cloud Run gives it
+   (`--session-affinity` in deploy-recorder.yml), so the call reaches the same instance rather than another of the three.
 
 Every request in both directions carries `X-Recorder-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(RECORDER_SECRET, "<t>.<sha256 hex
 of the body>")>`, refused when older than five minutes (`lib/recorder-sign.ts`, `services/room-recorder/sign.mjs`).

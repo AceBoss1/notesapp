@@ -22,7 +22,7 @@ import { AUDIO_ONLY_KEY, CHALLENGE_POSTER, anyVideo, canVideo, chooseAudioOnly, 
 import { CAM_SIZE_EVERY_MS, RID, SAVER_TEXT, SEAT_BEAT_MS, VIEW_KEY, camSizeOf, isWide, lineTooWeak, sendingText, sendsFull, sendsSharp, sentSize, sharpConstraints, sharpEncodings, sizesFor, startsBig, type InboundRow, type NetLike, type SentRow, type ViewSize } from "@/lib/picture-size";
 import { uploadToR2 } from "@/lib/upload";
 import { ago, capi, field } from "./api";
-import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
+import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingNotice, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
 import { useLiveChannel, type LiveChannel } from "./useLiveChannel";
 import { AWAY_KEY, noteAway, useAwayLive } from "@/components/lives/useAwayLive";
 import type { LiveHand } from "@/lib/live-rooms";
@@ -1246,7 +1246,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {role === "host" && relayRoom && videoCfg.on && hostLive && <span>🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : hostLive.sharp ? "Approved for 720p: its own hours count, not video minutes" : minutesLeftText(hostLive.minutesLeft)}</span>}
             {room.song && <span className="flex items-center gap-1">♪ <SongTag songId={room.song.id} newTab /></span>}
           </>}
-          status={{ live: true, time: duration(secs), viewers: `${listening.toLocaleString("en-GB")} watching`, recording: isRecorded(room) }}
+          status={{ live: true, time: duration(secs), viewers: `${listening.toLocaleString("en-GB")} watching`, recording: isRecorded(room) && room.recording?.status === "on" }}
           topExtra={<>
             {corners && <span className="flex items-center gap-2">{corners.left}{corners.right}{corners.sheet}</span>}
             {!deskOn && <span className="rounded-full border border-[#F5B83D]/50 px-2.5 py-1 font-ui text-[11px] font-bold text-[#FFD98A]">Studio preview · graphics off air</span>}
@@ -1354,7 +1354,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {
               id: "recording", label: "Recording", icon: "rec", body: isRecorded(room) ? (
                 <div className="space-y-3 p-3 text-xs">
-                  <p className="flex items-center gap-2 rounded-lg bg-[#E5383B]/15 px-3 py-2 font-semibold text-[#FFB4A2]" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-[#FF4D4D]" />{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}</p>
+                  <p className="flex items-center gap-2 rounded-lg bg-[#E5383B]/15 px-3 py-2 font-semibold text-[#FFB4A2]" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-[#FF4D4D]" />{recordingNotice(room)}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}</p>
                   <p className="text-white/60">Everyone who joins is told; speakers agree before their mic goes on. The recording has the stage&apos;s sound; the studio&apos;s graphics aren&apos;t in it yet.</p>
                   {room.recording?.status === "failed" && <p className="text-[#FFB4A2]">{room.recording.why}</p>}
                   <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="inline-block underline">What this means</a>
@@ -1434,7 +1434,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           <h1 className="mt-1 font-display text-2xl leading-tight sm:text-3xl">{room?.title ?? title ?? "Joining…"}</h1>
           <p className="mt-1 text-xs text-white/50" aria-live="polite">{note || (room ? `${stage.length} on stage · ${listening.toLocaleString("en-GB")}${cap ? ` of ${cap.toLocaleString("en-GB")}` : ""} listening${room?.guests ? ` · ${room.guests.toLocaleString("en-GB")} as guests` : ""}${full ? " (full)" : ""} · ${mode === "relay" ? "through the relay" : "phone to phone"}${room && isRecorded(room) ? "" : ", nothing recorded"}` : "Connecting…")}</p>
           {challengeRoomLine(room) ? <p className="mt-1 text-xs text-white/70">🏆 {challengeRoomLine(room)}</p> : null}
-          {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
+          {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{recordingNotice(room)}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
           {role === "host" && room?.note && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.note}</p>}
           {role === "host" && relayRoom && videoCfg.on && hostLive && <p className="mt-1 text-xs text-white/60">🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : hostLive.sharp ? "Approved for 720p: its own hours count, not video minutes" : minutesLeftText(hostLive.minutesLeft)}</p>}
@@ -1696,7 +1696,7 @@ function FeedRoom({ sharp, id, me, room, title, preview, note, live, listening, 
       comment={{ kind: "input", send, maxLength: ROOM_CHAT_MAX, note: live.you?.muted ? "The host has muted you in this chat." : live.err || slow }}
       status={note || (room ? "" : "Joining…")}
       notice={room && (isRecorded(room) || room.away) ? <div className="flex flex-col items-start gap-1.5">
-        {isRecorded(room) && <p className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}</p>}
+        {isRecorded(room) && <p className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{recordingNotice(room)}</p>}
         {room.away && <p data-away-note className="rounded-full bg-black/60 px-3.5 py-1.5 font-ui text-sm font-semibold text-white backdrop-blur" role="status">🌙 {room.hostName || "The host"} stepped away · back soon</p>}
       </div> : null}>
       {room && <LiveEntrance entrance={room.entrance} />}

@@ -54,6 +54,20 @@ export const DEFAULT_RECORDING_FIGURES = recordingFigures();
 // The help article the notices link to (its words come from the live settings: lib/kb-articles.ts).
 export const RECORDING_HELP = "/help/live-recording-and-replays";
 export const RECORDING_NOTICE = "This live is being recorded";
+// Until the recorder's first picture or sound actually arrives, the room says so honestly (v0.358.1): recording is switched on, so
+// everyone is still told it will be recorded, but nobody is told it already is.
+export const RECORDER_JOINING_NOTICE = "Recorder joining… this live will be recorded";
+// The recorder couldn't join or stopped: everyone sees that it isn't being recorded any more (the host also sees why).
+export const RECORDING_STOPPED_NOTICE = "Recording stopped: this live isn't being recorded now";
+// How long the recorder has to send its first picture or sound before the recording is called failed and the host told.
+export const RECORDER_JOIN_MS = 2 * 60_000;
+// The line the room shows while it is recorded, from the room's recording state.
+export function recordingNotice(r: Pick<RecordingRoomFields, "recording">): string {
+  const st = r.recording?.status;
+  return st === "starting" ? RECORDER_JOINING_NOTICE : st === "failed" || st === "stopped" ? RECORDING_STOPPED_NOTICE : RECORDING_NOTICE;
+}
+// Whether the recorder is past its time to join with nothing from it yet (pure; the server decides from the recording's own doc).
+export const recorderLate = (startedAt: string, hasFiles: boolean, now: number) => !hasFiles && now - Date.parse(startedAt) > RECORDER_JOIN_MS;
 
 // ── On the room (communityRooms/{id}, written by the server) ──
 // recording: set when the room starts recorded. status follows the recorder: "starting" until it joins, "on" while it records, "failed"
