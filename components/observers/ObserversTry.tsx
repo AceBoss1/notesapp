@@ -38,7 +38,7 @@ const ON_THE_DAY: Observer[] = [
   team("d3", "Chidi Eze", "Lagos", "Ikeja", "LA-001", seen([225, "arrived"], [25, "ok"])),
   team("d4", "Emeka Obi", "Enugu", "Enugu North", "EN-001", seen([250, "arrived"], [125, "ok"])),
 ];
-const COURSE = { id: "sample", slug: "election-or-public-events-reporting", title: "Election or Public Events Reporting" };
+const COURSE = { id: "sample", slug: "live-field-reporting", title: "Live Field Reporting: Elections and Public Events" };
 const tester: Tester = async (_v, say) => { for (const s of ["Opening your camera…", "Say your name and your town out loud…", "Testing your sending speed…"]) { say(s); await new Promise((r) => setTimeout(r, 300)); } return { camera: 720, sound: true, mbps: 3.1 }; };
 
 function Phone({ id, title, me, start, day, course }: { id: string; title: string; me: Observer | null; start?: StepId; day?: boolean; course?: boolean }) {
