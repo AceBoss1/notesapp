@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CommunityError } from "@/lib/community-server";
-import { enrol, forget, joinTeam, lessonDone, observerView, pickPractice, saveEquipment, saveKit, startId, takeQuiz } from "@/lib/election-observers-server";
+import { checkIn, enrol, forget, joinTeam, lessonDone, observerView, pickPractice, saveEquipment, saveKit, startId, takeQuiz } from "@/lib/election-observers-server";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { isKidUid } from "@/lib/kids";
 import { fail as failOther } from "@/lib/moments-api";
@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       case "practice": return NextResponse.json(await pickPractice(db, uid, b.at));
       case "kit": return NextResponse.json(await saveKit(db, uid, b));
       case "join": return NextResponse.json(await joinTeam(db, uid));
+      case "check": return NextResponse.json(await checkIn(db, uid, b.kind));
       case "forget": return NextResponse.json(await forget(db, uid));
       default: throw new CommunityError(400, "Unknown action.");
     }

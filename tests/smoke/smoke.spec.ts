@@ -168,6 +168,20 @@ test("observers: closed until it's opened, and the sample steps work", async ({ 
   await shot("practice", '[data-try="practice"]');
   await expect(page.locator('[data-try="kit"]')).toContainText("LA-014-B");
   await shot("kit", '[data-try="kit"]');
+  await expect(page.locator('[data-try="course"]').getByRole("link", { name: "Open the course" })).toHaveAttribute("href", /\/academy\//);
+  await shot("course", '[data-try="course"]');
+  // On the day: late for the next stop, and one press settles it. The team's list puts whoever is longest overdue first.
+  const day = page.locator('[data-try="day"]');
+  await expect(day).toContainText("You're 20 minutes late");
+  await shot("day", '[data-try="day"]');
+  await day.getByRole("button", { name: "I've reached my next stop" }).click();
+  await expect(day.locator("[data-checkin]")).toHaveAttribute("data-checkin", "fine");
+  const checks = page.locator('[data-try="checks"]');
+  await expect(checks.locator("[data-check]").first()).toContainText("Zainab Musa");
+  await expect(checks.locator("[data-check]").first()).toContainText("Made-up Relative");
+  await shot("checks", '[data-try="checks"]');
+  await checks.locator("[data-check]").first().getByRole("button", { name: "I've spoken to them" }).click();
+  await expect(checks.locator('[data-check="urgent"]')).toHaveCount(0);
   const team = page.locator('[data-try="team"]');
   await team.getByRole("button", { name: "Choose Bisi" }).click();
   await expect(team).toContainText("Bisi is chosen");

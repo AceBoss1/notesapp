@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.348.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Observers → Check-ins. On election days and rehearsals, observers tell us when they arrive, every two hours, when they leave and when they're home. Whoever is late shows first, with who to call: them at 20 minutes, then their group and emergency contact at 40." },
+      { kind: "added", text: "For our team: a free Notes Academy course can now be the observers' training. Paste its address in Admin → Observers → Settings, and finishing it counts." },
+    ],
+  },
+  {
     version: "v0.347.0",
     bump: "minor",
     date: "2026-12-30",
