@@ -41,7 +41,7 @@ const RIGHT: Record<string, number> = { q1: 1, q2: 1, q3: 1, q4: 2, q5: 1, q6: 0
   await S.saveEquipment(db, "ob-a", { camera: 720, sound: true, mbps: 3, power: true, sim: true }, T); await S.saveEquipment(db, "ob-b", { camera: 0, sound: true, mbps: 1 }, T);
 
   // ── nothing after the test opens before they're chosen ──
-  for (const p of [S.startId(db, "ob-a", T, deps), S.lessonDone(db, "ob-a", "film"), S.takeQuiz(db, "ob-a", RIGHT, T), S.pickPractice(db, "ob-a", "2027-01-09T09:00:00.000Z", T), S.saveKit(db, "ob-a", {}), S.joinTeam(db, "ob-a", T, deps)]) await fails(p, 403);
+  for (const step of [() => S.startId(db, "ob-a", T, deps), () => S.lessonDone(db, "ob-a", "film"), () => S.takeQuiz(db, "ob-a", RIGHT, T), () => S.pickPractice(db, "ob-a", "2027-01-09T09:00:00.000Z", T), () => S.saveKit(db, "ob-a", {}), () => S.joinTeam(db, "ob-a", T, deps)]) await fails(step(), 403);
 
   // ── choosing ──
   const dec = (uid: string, b: Record<string, unknown>, at = T) => S.decide(db, editor, { uid, ...b }, at, deps);
