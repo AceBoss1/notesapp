@@ -12,7 +12,8 @@ import { ringToken } from "./calls-server";
 import type { CallDoc } from "./calls";
 import { notifyBell } from "./email";
 import { sendGroupMessage } from "./groups-server";
-import { GROUP_MEMBERS_MAX } from "./messages-rules";
+import { groupMembersMaxOn } from "./election-coverage";
+import { isElectionGroup, isElectionLive } from "./election-coverage-server";
 import { sendPush, type PushPayload } from "./push-server";
 import { r2PublicUrl } from "./r2";
 import { onAirOf, presentIn, producesShow, roomCan, type RoomDoc } from "./rooms";
@@ -119,14 +120,14 @@ export async function withdrawLink(db: Firestore, uid: string, code: unknown, ou
 
 // Into the NotesChat group the link is for. They asked to join by using the link, so the follow rule doesn't apply; bans and the size do.
 async function intoGroup(db: Firestore, hostUid: string, cid: string, uid: string): Promise<string> {
-  const ref = db.doc(`conversations/${cid}`);
+  const ref = db.doc(`conversations/${cid}`), most = groupMembersMaxOn(await isElectionGroup(db, cid));
   return db.runTransaction(async (t) => {
     const c = (await t.get(ref)).data();
     if (!c || c.kind !== "group" || !((c.adminUids ?? []) as string[]).includes(hostUid)) return "They're in your team, but the group wasn't found.";
     const inIt = (c.participants ?? []) as string[];
     if (inIt.includes(uid)) return "";
     if (((c.bannedUids ?? []) as string[]).includes(uid)) return "They're in your team, but banned from the group.";
-    if (inIt.length >= GROUP_MEMBERS_MAX) return `They're in your team, but the group is full (${GROUP_MEMBERS_MAX} people). Make another group for this place.`;
+    if (inIt.length >= most) return `They're in your team, but the group is full (${most} people). Make another group for this place.`;
     t.update(ref, { participants: FieldValue.arrayUnion(uid), [`unread.${uid}`]: 0 });
     return "";
   });
@@ -237,7 +238,7 @@ export async function linkGroup(db: Firestore, uid: string, cid: unknown, now = 
   const cur = ((await groupsRef(db, uid).get()).data()?.cids ?? []) as string[];
   if (!cur.includes(g.cid) && cur.length >= CREW_GROUPS_MAX) throw new CommunityError(400, `You can link up to ${CREW_GROUPS_MAX} groups. Take one off first.`);
   const code = randomBytes(12).toString("base64url");
-  const l: CrewLink = { hostUid: uid, access: "reporter", label: g.title, max: GROUP_MEMBERS_MAX * 2, used: 0, approve: false, endsAt: new Date(now.getTime() + 60 * 86_400_000).toISOString(), at: now.toISOString(), cid: g.cid, group: true };
+  const l: CrewLink = { hostUid: uid, access: "reporter", label: g.title, max: groupMembersMaxOn(await isElectionGroup(db, g.cid, now)) * 2, used: 0, approve: false, endsAt: new Date(now.getTime() + 60 * 86_400_000).toISOString(), at: now.toISOString(), cid: g.cid, group: true };
   await links(db).doc(code).set(l);
   await deps.say(db, uid, g.cid, { text: `Will you report for our show? Tap the link, say where you'll be, and the producers can call you up during the live.\n${joinUrl(code)}` }, now);
   await groupsRef(db, uid).set({ cids: FieldValue.arrayUnion(g.cid), at: now.toISOString() }, { merge: true });
@@ -325,7 +326,8 @@ export async function joinLine(db: Firestore, uid: string, id: unknown, b: Recor
   if (me.teen) throw new CommunityError(403, "Accounts in teen mode can't call in to a show.");
   const inTeam = m?.status === "in";
   const place = cleanPlace(b.place) || (inTeam ? m!.place : "");
-  if (!cur && ((await lineRef(l).count().get()).data().count) >= LINE_MAX) throw new CommunityError(409, "The waiting line is full right now. Try again in a few minutes.");
+  // A live on the election list has no limit on its line (lib/election-coverage.ts).
+  if (!cur && ((await lineRef(l).count().get()).data().count) >= LINE_MAX && !(await isElectionLive(db, l.r, l.ref.id, now))) throw new CommunityError(409, "The waiting line is full right now. Try again in a few minutes.");
   const e: LineEntry = {
     name: me.name, avatar: me.avatar, want: cleanWant(b.want), place, at: cur?.at ?? now.toISOString(), state: "waiting",
     ...(inTeam ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),

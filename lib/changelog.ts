@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.341.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Election coverage. Lives, hosts and NotesChat groups a super admin lists have no limit on video minutes or the waiting line, can run for days, and take more producers and members, between the dates set there. Every change is logged." },
+    ],
+  },
+  {
     version: "v0.340.0",
     bump: "minor",
     date: "2026-12-30",

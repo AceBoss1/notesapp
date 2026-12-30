@@ -15,7 +15,7 @@ import { producesShow } from "./rooms";
 import { mayReach } from "./young";
 import { openToGuests } from "./live-guests";
 import { RelayError, cleanSdp, relayClient, relayConfigured, type RelayClient } from "./rooms-relay-server";
-import { recordingPlan, startRoomRecording, stopRoomRecording, type RecordingDeps } from "./live-recording-server";
+import { keepElectionLive, recordingPlan, startRoomRecording, stopRoomRecording, type RecordingDeps } from "./live-recording-server";
 import { hasConsented } from "./live-recording";
 import { countPlay, songIdOk } from "./sounds-server";
 import { edgeCount, edgeState, liveConfigFor, liveRoomsOn, readEdgeState, tellLiveRoom } from "./live-rooms-edge";
@@ -25,6 +25,8 @@ import { closeLive, enforceVideoBudget, hostLive, markVideoOff, markVideoOn, not
 import { r2PublicUrl } from "./r2";
 import { liveSettingsWithPass, staffListenerCap } from "./staff-pass";
 import { hasStaffPass, roomOnPass } from "./staff-pass-server";
+import { modsMaxOn, settingsOnElection } from "./election-coverage";
+import { isElectionHost, isElectionLive } from "./election-coverage-server";
 import { liveEntrance } from "./fans-server";
 import { holdsLiveTicket, markLiveEnded } from "./live-door-server";
 import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./room-events-server";
@@ -80,16 +82,20 @@ export const defaultDeps: RoomDeps = { relay: () => relayClient() };
 
 // The staff test pass (lib/staff-pass.ts): a room opened under it has no video-minutes budget while the pass stays on. Everything else in
 // the settings (Live mode's switch, the video quality, the prompts' timings) is unchanged.
-async function liveSettingsFor(db: Firestore, r: Pick<RoomDoc, "staffPass">, now: Date, s?: RoomSettings): Promise<{ s: RoomSettings; pass: boolean }> {
+async function liveSettingsFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid">, now: Date, s?: RoomSettings): Promise<{ s: RoomSettings; pass: boolean; election: boolean }> {
   const base = s ?? (await getRoomSettings(db));
-  const pass = await roomOnPass(db, r, now);
-  return { s: liveSettingsWithPass(base, pass), pass };
+  const [pass, election] = await Promise.all([roomOnPass(db, r, now), isElectionLive(db, r, roomId, now)]);
+  return { s: settingsOnElection(liveSettingsWithPass(base, pass), election), pass, election };
+}
+// The settings one live runs on: Admin's, or the lifted ones while it's on the election list (lib/election-coverage.ts).
+export async function roomSettingsFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "hostUid">, now = new Date(), base?: RoomSettings): Promise<RoomSettings> {
+  return settingsOnElection(base ?? (await getRoomSettings(db)), await isElectionLive(db, r, roomId, now));
 }
 // The host's minutes and prompt, marked when the room is on the pass (their screen says so instead of counting down).
-async function hostLiveFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass">, relay: () => RelayClient, now: Date, s?: RoomSettings): Promise<HostLive> {
-  const live = await liveSettingsFor(db, r, now, s);
+async function hostLiveFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid">, relay: () => RelayClient, now: Date, s?: RoomSettings): Promise<HostLive> {
+  const live = await liveSettingsFor(db, roomId, r, now, s);
   const h = await hostLive(db, roomId, live.s, relay, now);
-  return live.pass ? { ...h, staffPass: true } : h;
+  return live.election ? { ...h, election: true } : live.pass ? { ...h, staffPass: true } : h;
 }
 
 
@@ -171,7 +177,8 @@ export async function liveRooms(db: Firestore, uid: string, cid: string, now = n
   if (!(await roleIn(db, cid, uid))) return [];
   const snap = await db.collection("communityRooms").where("cid", "==", cid).where("status", "==", "live").limit(10).get();
   const s = await getRoomSettings(db);
-  return snap.docs.map((d) => ({ ...(d.data() as RoomDoc), id: d.id })).filter((r) => hostHere(r, s, now.getTime())).map((r) => ({
+  const all = await Promise.all(snap.docs.map(async (d) => { const r = { ...(d.data() as RoomDoc), id: d.id }; return { r, here: hostHere(r, await roomSettingsFor(db, d.id, r, now, s), now.getTime()) }; }));
+  return all.filter((x) => x.here).map(({ r }) => ({
     id: r.id, title: r.title, hostName: r.hostName, hostUid: r.hostUid, speakers: r.speakers, mode: r.mode ?? "p2p",
     listening: headcount(r, now.getTime()), recorded: r.recording?.on === true, faces: presentIn(r, now.getTime()).slice(0, 6).map((u) => ({ name: r.joined[u].name, avatar: r.joined[u].avatar })),
   }));
@@ -216,6 +223,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
   const settings = await getRoomSettings(db);
   // A #NotesApp team member on the staff test pass (lib/staff-pass.ts): the room skips the listener cap and the video budget while it's on.
   const staffPass = await hasStaffPass(db, uid, now);
+  const election = await isElectionHost(db, uid, now); // on the election list (lib/election-coverage.ts)
   let mode = chooseRoomMode(settings, relayConfigured()), note: string | undefined;
   if (mode === "relay") {
     try { await deps.relay().newSession(); await noteRelay(db, null, now); }
@@ -227,7 +235,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
       note = `The relay isn't answering right now, so this room runs phone to phone: up to ${(staffPass ? staffListenerCap("p2p") : listenerCap("p2p", settings)).toLocaleString("en-GB")} listeners.`;
     }
   }
-  const rec = await recordingPlan(db, uid, opts.record, mode === "relay", staffPass);
+  const rec = await recordingPlan(db, uid, opts.record, mode === "relay", staffPass || election);
   if (rec.note) note = note ? `${note} ${rec.note}` : rec.note;
   const r: RoomDoc = {
     ...(rec.state ? { recording: rec.state, consent: { [uid]: at } } : {}),
@@ -251,7 +259,7 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
   // Removed from this live by the host or a moderator (banFromLive, or on the live-rooms worker): kept out until it ends.
   if (uid !== r.hostUid && (await readEdgeState(db, ref.id)).banned?.[uid]) throw new CommunityError(403, "You've been removed from this room.");
   const me = await person(db, uid);
-  const settings = await getRoomSettings(db);
+  const settings = await roomSettingsFor(db, ref.id, r, now);
   const passCap = (await roomOnPass(db, r, now)) || (await hasStaffPass(db, uid, now));
   const capFor = (m: RoomMode) => (passCap ? staffListenerCap(m) : listenerCap(m, settings));
   // The host stepped away too long ago (lib/rooms.ts hostHere): the live ends now, for whoever arrives first.
@@ -309,7 +317,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   const listener = r.mode === "relay" && !r.joined?.[uid] ? ((await pref.get()).data() as RoomPersonDoc | undefined) : undefined;
   if (!r.joined?.[uid] && !listener) return { live: false };
   // The host gone quiet for a minute (their app closed) and not stepped away, or away longer than the setting (lib/rooms.ts hostHere): the room ends.
-  if (uid !== r.hostUid && !hostHere(r, await getRoomSettings(db), now.getTime())) { await endRoom(db, ref.id, now); return { live: false }; }
+  if (uid !== r.hostUid && !hostHere(r, await roomSettingsFor(db, ref.id, r, now), now.getTime())) { await endRoom(db, ref.id, now); return { live: false }; }
   // The host's app closed without Leave: marked as stepped away from their last heartbeat, so viewers see "stepped away · back soon".
   if (uid !== r.hostUid && !r.away) { const since = awaySince(r, now.getTime()); if (since) await ref.update({ away: since }).catch(() => {}); }
   // A relay listener beats into their own people doc; the stage (and everyone phone to phone) into the room doc. On the live-rooms
@@ -326,6 +334,8 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   if (r.mode === "relay" && countDue(r, now.getTime())) await recount(db, ref.id, now).catch(() => null);
   if (uid === r.hostUid) await flushJoins(db, ref.id, now).catch(() => {}); // joins grouped during a rush (lib/room-events-server.ts)
   if (uid === r.hostUid) await hostBeatScore(db, ref.id, r, now).catch((e) => console.error("[rooms] popularity", e)); // the live's points (lib/live-popularity.ts)
+  // A live on the election list keeps being recorded, and going out, for as long as it runs (lib/live-recording-server.ts).
+  if (r.recording && (uid === r.hostUid || isRoomMod(r, uid))) await keepElectionLive(db, ref.id, r, deps.recording, now).catch((e) => console.error("[rooms] election recording", e));
   // Live mode: the host's beat brings their minutes and prompts (and enforces the budget); a speaker sending video enforces it too.
   // Listeners' beats never touch it, so a big room costs nothing more.
   // On the live-rooms worker the host also gets the raised hands it reported (so they still show if the host's socket is down).
@@ -334,7 +344,7 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
     const hands = r.edge ? (await readEdgeState(db, ref.id)).hands : undefined;
     return { live: true, host: await hostLiveFor(db, ref.id, r, deps.relay, now), ...(hands && Object.keys(hands).length ? { hands } : {}) };
   }
-  if (r.mode === "relay" && r.videoOn?.[uid]) await enforceVideoBudget(db, ref.id, (await liveSettingsFor(db, r, now)).s, deps.relay, now).catch(() => null);
+  if (r.mode === "relay" && r.videoOn?.[uid]) await enforceVideoBudget(db, ref.id, (await liveSettingsFor(db, ref.id, r, now)).s, deps.relay, now).catch(() => null);
   return { live: true, ...(await modHands()) };
 }
 
@@ -344,7 +354,7 @@ export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = n
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") return { ended: true };
   if (uid === r.hostUid) {
-    const s = await getRoomSettings(db);
+    const s = await roomSettingsFor(db, ref.id, r, now);
     if (opts.end === true || !s.hostAwayOn) { await endRoom(db, ref.id, now, deps); return { ended: true }; }
     return { ...(await stepAway(db, ref, r, now, deps)), awayMinutes: s.hostAwayMinutes };
   }
@@ -746,11 +756,12 @@ export async function setStageMode(db: Firestore, uid: string, id: unknown, mode
 }
 
 // The moderators for this live: uids or @usernames, each an active member of the community (the host isn't one: they run the room).
-async function resolveMods(db: Firestore, cid: string, hostUid: string, input: unknown): Promise<Record<string, RoomModInfo>> {
+async function resolveMods(db: Firestore, cid: string, hostUid: string, input: unknown, liveId?: string): Promise<Record<string, RoomModInfo>> {
   // Each entry: a uid or @username (the Basic permissions), or { who, perms } with the permissions the host ticked.
   const entries = (Array.isArray(input) ? input : []).map((v) => (v && typeof v === "object" ? { raw: String((v as { who?: unknown }).who ?? "").trim(), perms: cleanPerms((v as { perms?: unknown }).perms) } : { raw: String(v ?? "").trim(), perms: cleanPerms(undefined) })).filter((e) => e.raw);
   const list = [...new Map(entries.map((e) => [e.raw, e])).values()];
-  if (list.length > ROOM_MODS_MAX) throw new CommunityError(400, `Up to ${ROOM_MODS_MAX} moderators for a live.`);
+  const most = list.length > ROOM_MODS_MAX ? modsMaxOn(liveId ? await isElectionLive(db, { hostUid }, liveId) : await isElectionHost(db, hostUid)) : ROOM_MODS_MAX;
+  if (list.length > most) throw new CommunityError(400, `Up to ${most} moderators for a live.`);
   const out: Record<string, RoomModInfo> = {};
   // A member's own live (no community): anyone on #NotesApp the host names, by uid or @username, whose account is in good standing.
   if (!cid) {
@@ -785,7 +796,7 @@ export async function setRoomMods(db: Firestore, uid: string, id: unknown, mods:
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
   if (uid !== r.hostUid) throw new CommunityError(403, "Only the host chooses the moderators.");
-  const next = await resolveMods(db, r.cid, r.hostUid, mods);
+  const next = await resolveMods(db, r.cid, r.hostUid, mods, ref.id);
   await ref.update({ mods: next });
   if (r.edge) await tellLiveRoom(ref.id, { op: "mods", mods: modPermsMap(next) });
   return { mods: next };
@@ -962,7 +973,7 @@ export async function myAwayLive(db: Firestore, uid: string, now = new Date()): 
     const r = d.data() as RoomDoc;
     const since = awaySince(r, now.getTime());
     if (!since) { hosting = true; continue; } // here, in the live
-    const leftMs = hostAwayLeft(r, s, now.getTime());
+    const leftMs = hostAwayLeft(r, await roomSettingsFor(db, d.id, r, now, s), now.getTime());
     if (!leftMs) { await endRoom(db, d.id, now); continue; }
     return { hosting: true, live: {
       id: d.id, title: r.title, href: r.profile || r.paid ? `/live/${d.id}?back=${d.id}` : `/c/${r.cid}?room=${d.id}`, watching: Math.max(0, headcount(r, now.getTime())),
@@ -1148,7 +1159,7 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
         const mid = String(body.mid ?? "").slice(0, 32);
         if (!offer || !mid) throw new CommunityError(400, "The camera's offer is missing.");
         // The budget is checked before Cloudflare hears of it, and again (atomically) when the camera is marked up below.
-        const budget = (await liveSettingsFor(db, r, now, settings)).s; // no budget on the staff test pass
+        const budget = (await liveSettingsFor(db, ref.id, r, now, settings)).s; // no budget on the staff test pass or the election list
         await videoBudgetLeft(db, ref.id, uid, budget, now);
         const sessionId = await session();
         const trackName = `${uid.slice(0, 40)}-cam-${now.getTime().toString(36)}`;

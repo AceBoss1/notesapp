@@ -55,8 +55,9 @@ export const RECORDING_NOTICE = "This live is being recorded";
 
 // ── On the room (communityRooms/{id}, written by the server) ──
 // recording: set when the room starts recorded. status follows the recorder: "starting" until it joins, "on" while it records, "failed"
-// when it couldn't start (the room goes on; the host sees why). Everyone in the room is told while `on` is true, whatever the status.
-export type RoomRecordingState = { on: true; rid: string; status: "starting" | "on" | "failed" | "stopped"; why?: string; forced?: boolean };
+// when it couldn't start (the room goes on; the host sees why). part: which part of a live on the election list this is (2 onwards;
+// lib/election-coverage.ts); young: how many parts in a row stopped soon after they started. Everyone in the room is told while `on` is true, whatever the status.
+export type RoomRecordingState = { on: true; rid: string; status: "starting" | "on" | "failed" | "stopped"; why?: string; forced?: boolean; part?: number; young?: number };
 export type RecordingRoomFields = { hostUid: string; speakers: string[]; recording?: RoomRecordingState; consent?: Record<string, string> };
 
 // Whether a room is being recorded (everyone sees the notice).
@@ -102,6 +103,9 @@ export type RecordingDoc = {
   stage: string[]; teenOnStage?: boolean;
   // Started in a room on the staff test pass (lib/staff-pass.ts): it may run to the top of the "Longest recording" range while the pass is on.
   staffPass?: boolean;
+  // A live on the election list (lib/election-coverage.ts): the longest this part runs, and which part it is (2 onwards). lastAt: when a chunk
+  // last came, so a recorder that went down without a word is noticed.
+  hours?: number; part?: number; lastAt?: string;
   // A member's paid live (lib/live-tickets.ts): which one, and whether the host chose "safety only" (kept for review, never a replay).
   // Its replay's "community" audience means the live's ticket holders (it has no community).
   liveEventId?: string; safetyOnly?: boolean;
@@ -111,6 +115,11 @@ export type RecordingDoc = {
 };
 
 export const DAY_MS = 86_400_000;
+// A live on the election list is recorded in parts, one after the other. Eleven hours keeps each under the 12 hours YouTube saves.
+export const ELECTION_PART_HOURS = 11;
+export const PART_YOUNG_MS = 3 * 60_000;
+export const PART_YOUNG_TRIES = 5;
+export const PART_QUIET_MS = 3 * 60_000; // no chunk for this long: the recorder has gone
 // The keep date: keepDays after the live ended.
 export const keepUntilFrom = (endedAt: string | Date, keepDays: number) => new Date(new Date(endedAt).getTime() + keepDays * DAY_MS).toISOString();
 // Whole days left before deletion (0 on the last day; never negative), for the Replays list.

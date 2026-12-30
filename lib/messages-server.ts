@@ -6,6 +6,8 @@ import { MESSAGE_MAX, QUICK_COUNT, cleanQuickReactions, packCodesIn, attachmentL
 import { isMomentExpired } from "./moments-rules";
 import { notifyBell, sendEmail } from "./email";
 import { getAdminDb, getUserEmail } from "./firebase-admin";
+import { ELECTION_GROUP_MEMBERS_MAX } from "./election-coverage";
+import { isElectionGroup } from "./election-coverage-server";
 import { sendPush, type PushPayload } from "./push-server";
 import { effectiveTier } from "./users";
 import { getTierConfig } from "./tiers";
@@ -334,7 +336,7 @@ export async function getThread(db: Firestore, uid: string, cid: string, now = n
     };
   });
   await stampRead(db, convRef, uid, now).catch(() => {});
-  if (conv.kind === "group") return { kind: "group", withUid: "", group: groupInfoOf(conv), messages };
+  if (conv.kind === "group") return { kind: "group", withUid: "", group: { ...groupInfoOf(conv), ...(await isElectionGroup(db, convRef.id, now) ? { membersMax: ELECTION_GROUP_MEMBERS_MAX } : {}) }, messages };
   return { kind: "direct", withUid: (conv.participants as string[]).find((p) => p !== uid) ?? uid, messages };
 }
 

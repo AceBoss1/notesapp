@@ -8,7 +8,7 @@ import { CLEAR_MS, bellDoc, clearNow, eraseGroupChat, personOf, type DeleteFile 
 import { endGroupCall } from "./group-calls-server";
 import { isKidUid } from "./kids";
 import { hostHere, type RoomDoc } from "./rooms";
-import { endRoom, getRoomSettings } from "./rooms-server";
+import { endRoom, getRoomSettings, roomSettingsFor } from "./rooms-server";
 import type { UserProfile } from "./users";
 
 // Handing a community over, and deleting it (Adams, 27 Dec 2026). Only the owner does either.
@@ -108,7 +108,7 @@ export async function deletePreview(db: Firestore, uid: string, cid: string, now
     db.collection("communityPosts").where("cid", "==", cid).count().get(), db.collection("conversations").where("communityId", "==", cid).count().get(),
     comingCommunityEvents(db, cid, now), db.collection("communityRooms").where("cid", "==", cid).where("status", "==", "live").limit(10).get(), getRoomSettings(db),
   ]);
-  const on = rooms.docs.map((d) => d.data() as RoomDoc).filter((r) => hostHere(r, settings, now.getTime()));
+  const on = (await Promise.all(rooms.docs.map(async (d) => { const r = d.data() as RoomDoc; return hostHere(r, await roomSettingsFor(db, d.id, r, now, settings), now.getTime()) ? [r] : []; }))).flat();
   const sold = events.filter((e) => e.sold);
   return {
     name: c.name, members: c.memberCount, posts: posts.data().count, circles: circles.data().count, events: events.length,

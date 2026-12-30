@@ -1111,7 +1111,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           destination={<>
             <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[#35C27A]" />NotesApp Live · {room.communityName || (room.profile ? `@${room.profile.hostUsername}` : room.paid ? "Paid live" : "Live")}</span>
             <span className="rounded-full border border-dashed border-white/25 px-2 py-px text-white/50" title="Sending the same programme to LinkedIn Live is being built">LinkedIn Live · coming soon</span>
-            {role === "host" && relayRoom && videoCfg.on && hostLive && <span>🎥 {hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</span>}
+            {role === "host" && relayRoom && videoCfg.on && hostLive && <span>🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</span>}
             {room.song && <span className="flex items-center gap-1">♪ <SongTag songId={room.song.id} newTab /></span>}
           </>}
           status={{ live: true, time: duration(secs), viewers: `${listening.toLocaleString("en-GB")} watching`, recording: isRecorded(room) }}
@@ -1298,7 +1298,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
           {role === "host" && room?.note && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.note}</p>}
-          {role === "host" && relayRoom && videoCfg.on && hostLive && <p className="mt-1 text-xs text-white/60">🎥 {hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</p>}
+          {role === "host" && relayRoom && videoCfg.on && hostLive && <p className="mt-1 text-xs text-white/60">🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</p>}
           {room?.song && <p className="mt-2 flex items-center gap-2 text-xs font-semibold" role="status">Now playing: <SongTag songId={room.song.id} newTab /></p>}
           {/* A live from a profile (lib/profile-lives-server.ts): follow the host without leaving. */}
           {role !== "host" && (room?.profile?.hostUsername || room?.hostUsername) && <div className="mt-2 inline-block rounded-full bg-white p-0.5"><FollowButton username={(room.profile?.hostUsername || room.hostUsername)!} onFollow={() => void act({ action: "event", kind: "follow" })} /></div>}

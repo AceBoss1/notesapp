@@ -7,6 +7,8 @@ import { CommunityError } from "./community-server";
 import { r2PublicUrl } from "./r2";
 import { POSTER_FOLDER } from "./rooms-live";
 import { getRoomSettings } from "./rooms-server";
+import { ELECTION_MODS_MAX } from "./election-coverage";
+import { isElectionHost } from "./election-coverage-server";
 import { goLiveCheck, startProfileLive } from "./profile-lives-server";
 import { STUDIO_FOLDER, applyStudioPatch, cleanLine, ownStudioFile, studioAllowed, studioOf } from "./studio";
 import { LIVE_CATEGORIES } from "./live-popularity";
@@ -105,7 +107,7 @@ export async function airShow(db: Firestore, uid: string, id: unknown, now = new
   if (s.title.trim().length < 3) throw new CommunityError(400, "Give your show a title first, like Tolu & Femi's Wedding.");
   // Producers in the host's reporters' team (lib/studio-crew.ts) help run every show, after the people named for this one.
   const named = teamMods(s.team);
-  const mods = [...named, ...(await crewProducers(db, uid).catch(() => [])).map((who) => ({ who, perms: ROLE_PERMS.producer }))].slice(0, SHOW_TEAM_MAX);
+  const mods = [...named, ...(await crewProducers(db, uid).catch(() => [])).map((who) => ({ who, perms: ROLE_PERMS.producer }))].slice(0, (await isElectionHost(db, uid, now)) ? ELECTION_MODS_MAX : SHOW_TEAM_MAX);
   const r = await start(db, uid, {
     title: s.title, audience: s.audience, gifts: s.gifts, notify: s.notify, guests: s.guests, record: s.record,
     destinations: { clockit: s.where.clockit, cube: s.where.cube, linkedin: false }, ...(s.where.streams.length ? { streams: s.where.streams } : {}),

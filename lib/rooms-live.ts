@@ -148,5 +148,6 @@ export function promptFresh(st: LiveState, k: LivePromptKind, s: Pick<RoomSettin
 }
 
 // What the host sees: minutes left and the prompt (kept on screen until the next one or until they act).
-// staffPass: the room is on the staff test pass (lib/staff-pass.ts), so its video minutes aren't counted against a budget.
-export type HostLive = { budgetMinutes: number; minutesLeft: number; videoOn: boolean; prompt: LivePrompt | null; graceUntil: string | null; staffPass?: true };
+// staffPass: the room is on the staff test pass (lib/staff-pass.ts), so its video minutes aren't counted against a budget. election: the same,
+// because it's on the election list (lib/election-coverage.ts).
+export type HostLive = { budgetMinutes: number; minutesLeft: number; videoOn: boolean; prompt: LivePrompt | null; graceUntil: string | null; staffPass?: true; election?: true };

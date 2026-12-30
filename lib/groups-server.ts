@@ -10,6 +10,8 @@ import { MessageError, claimAttachments, contactCardToSend, groupInfoOf, mutedAm
 import { contactCardPreview } from "./contact-card";
 import { notifyBell } from "./email";
 import { getAdminApp, getAdminDb } from "./firebase-admin";
+import { groupMembersMaxOn } from "./election-coverage";
+import { isElectionGroup } from "./election-coverage-server";
 import { r2PublicUrl } from "./r2";
 import { sendPush, type PushPayload } from "./push-server";
 import { stickerById } from "./stickers";
@@ -247,7 +249,9 @@ export async function addGroupMembers(db: Firestore, uid: string, cid: string, n
   const add = Array.from(new Set((Array.isArray(newUids) ? newUids : []).map(String).filter((u) => u && !info.memberUids.includes(u))));
   if (add.some((u) => (info.bannedUids ?? []).includes(u))) throw new MessageError(403, "Someone you're adding is banned from this group. Unban them first.");
   if (!add.length) return;
-  if (info.memberUids.length + add.length > GROUP_MEMBERS_MAX) throw new MessageError(413, `A group can have up to ${GROUP_MEMBERS_MAX} members.`);
+  // A group on the election list holds more while the dates run (lib/election-coverage.ts); nobody is removed when they end.
+  const most = info.memberUids.length + add.length > GROUP_MEMBERS_MAX ? groupMembersMaxOn(await isElectionGroup(db, cid)) : GROUP_MEMBERS_MAX;
+  if (info.memberUids.length + add.length > most) throw new MessageError(413, `A group can have up to ${most} members.`);
   await checkAddable(db, await userOf(db, uid), add);
   await ref.update({ participants: FieldValue.arrayUnion(...add), ...Object.fromEntries(add.map((u) => [`unread.${u}`, 0])) });
 }
