@@ -5,6 +5,24 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "studio-callers": [
+    { src: "/help/screenshots/studio-callers/waiting.webp", caption: "The Callers tab: who can call in, the safety questions, where it's heavy, and each caller with what you can do for them. Sample people.", width: 540, height: 1161 },
+    { src: "/help/screenshots/studio-callers/call-in.webp", caption: "What a viewer sees after tapping Call in: video and sound, sound only or video only.", width: 540, height: 700 },
+    { src: "/help/screenshots/studio-callers/updates.webp", caption: "Updates from people waiting and from your team. Show on screen marks one as provisional.", width: 540, height: 1026 },
+    { src: "/help/screenshots/studio-callers/on-screen.webp", caption: "An update on the lower third, marked Provisional, with an election reporter's badge beside a name.", width: 1280, height: 593 },
+  ],
+  "report-for-a-show": [
+    { src: "/help/screenshots/report-for-a-show/join.webp", caption: "Your private link: your state, where you'll be, your device and any planned stops.", width: 540, height: 886 },
+    { src: "/help/screenshots/report-for-a-show/waiting.webp", caption: "Your place in the line, with Send an update. With safety questions on, how it is and I'm in danger are there too.", width: 540, height: 360 },
+    { src: "/help/screenshots/report-for-a-show/badge.webp", caption: "Get your reporter badge: an ID check by Dojah, and your host's approval.", width: 540, height: 692 },
+  ],
+  "stay-safe-reporting": [
+    { src: "/help/screenshots/stay-safe-reporting/questions.webp", caption: "How is it where you are? Three answers, seen only by the producers, and I'm in danger below.", width: 540, height: 1149 },
+    { src: "/help/screenshots/stay-safe-reporting/hidden.webp", caption: "On air hidden, by sound: viewers see only \"Reporter in Kano\". A producer's message shows without a sound.", width: 540, height: 969 },
+  ],
+  "studio-standby-moments": [
+    { src: "/help/screenshots/studio-standby-moments/standby.webp", caption: "The Standby tab: presenters, commentators and party representatives. Party C has had less time than the others.", width: 540, height: 783 },
+  ],
   "studio-camera-recordings": [
     { src: "/help/screenshots/studio-camera-recordings/computer.webp", caption: "The Camera files tab on a computer: record every camera, where the files are kept, how long, and a download for each camera.", width: 1280, height: 836 },
     { src: "/help/screenshots/studio-camera-recordings/phone.webp", caption: "On a phone: switch it on, choose our server or each phone, and see how many days are left.", width: 540, height: 919 },

@@ -76,14 +76,14 @@ function Line(p: CallersProps) {
             {hidden.map((h) => (
               <li key={h.seat} className="rounded-lg bg-white/[0.05] px-3 py-2" data-hidden-row>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1"><b className="font-ui">{h.name}</b><span className={tag("amber")}>Hidden</span>{aroundTag(h.around)}<span className="block text-white/55">{[h.place, h.state].filter(Boolean).join(", ")}. Viewers see only the state.</span></span>
+                  <span className="min-w-0 flex-1 basis-56"><b className="font-ui">{h.name}</b><span className={tag("amber")}>Hidden</span>{aroundTag(h.around)}<span className="block text-white/55">{[h.place, h.state].filter(Boolean).join(", ")}. Viewers see only the state.</span></span>
                   {more(h.uid)}{p.mayStage && <button type="button" disabled={p.busy === h.seat} onClick={() => p.onHiddenDown(h.seat!)} className={soft}>Take down</button>}
                 </div>{write(h.uid)}
               </li>
             ))}
             {p.seated.map((c) => (
               <li key={c.uid} className="rounded-lg bg-white/[0.05] px-3 py-2"><div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{p.safety && hot.has(c.uid) && aroundTag(hot.get(c.uid)!.around)}{c.place && <span className="block truncate text-white/55">{c.place}</span>}</span>
+                <span className="min-w-0 flex-1 basis-56"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{p.safety && hot.has(c.uid) && aroundTag(hot.get(c.uid)!.around)}{c.place && <span className="block truncate text-white/55">{c.place}</span>}</span>
                 {p.safety && <><button type="button" disabled={p.busy === c.uid} onClick={() => void p.onQuiet(c.uid, { ask: true })} className={soft}>Ask how it is</button>{more(c.uid)}</>}
                 {p.mayStage && <button type="button" disabled={p.busy === c.uid} onClick={() => p.onBack(c.uid)} className={soft}>Back to the line</button>}
                 </div>{write(c.uid)}
