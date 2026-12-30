@@ -82,6 +82,10 @@ export const OFFICIAL_INBOX_DEPTS = ["support"] as const satisfies readonly Dept
 // /profile/jobs/hr-inbox. The menu and /api/admin/hr-inbox use this value.
 export const HR_INBOX_NEED = "hiring" as const satisfies Need;
 
+// Election observers (lib/election-observers.ts): people's phone numbers and group contacts, so only Editorial, which runs the show, and super
+// admins. The API uses the same list.
+export const OBSERVER_DEPTS = ["content"] as const satisfies readonly Dept[];
+
 export type Section ={ href: string; label: string; need: Need; exact?: boolean; group: string };
 export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin", label: "Dashboard", need: "all", exact: true, group: "Workspace" },
@@ -102,6 +106,7 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/cube", label: "NotesCube", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/lives", label: "Notes Live", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/election", label: "Election coverage", need: "super", group: "Content" }, // lives, groups and hosts without the usual limits (lib/election-coverage.ts)
+  { href: "/admin/observers", label: "Observers", need: OBSERVER_DEPTS, group: "Content" }, // the election observers' portal (lib/election-observers.ts)
   { href: "/admin/events", label: "Events", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/market", label: "Notes Market", need: ["content", "moderation", "product", "support"], group: "Content" },
   { href: "/admin/academy", label: "Academy", need: ["content", "moderation"], group: "Content" },

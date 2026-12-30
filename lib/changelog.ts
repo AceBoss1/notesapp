@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.345.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Observers. Accredited election observers will enrol, test their phone, train and book a practice call on one page, and we choose who reports, see which states still need people, and give each phone a tag. Enrolment stays closed until a super admin opens it." },
+    ],
+  },
+  {
     version: "v0.344.0",
     bump: "minor",
     date: "2026-12-30",
