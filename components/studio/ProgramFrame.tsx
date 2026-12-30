@@ -18,7 +18,7 @@ export type ProgramPerson = { name: string; avatar: string };
 const NA_MARK = "/images/brand/icon-192.png";
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "•";
 
-export default function ProgramFrame({ studio, stage, hostUid, me, person, videos, myCam, talking, sub, badge, pro, reelSound, hideSubs, crops }: {
+export default function ProgramFrame({ studio, stage, hostUid, me, person, videos, myCam, talking, sub, badge, pro, reelSound, hideSubs, crops, mute }: {
   studio: StudioState; stage: string[]; hostUid: string; me: string;
   person: (uid: string) => ProgramPerson;
   videos: Record<string, MediaStream>; myCam: MediaStream | null;
@@ -28,6 +28,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
   reelSound?: boolean; // quiet hours play with their sound here (viewers); on a producer's screen they're silent
   pro?: boolean; // a Media Studio Pro live: our badge and where to join, in the row above the ticker
   crops?: Record<string, Crop>; // the part of an app's feed to show (lib/studio-crew.ts cropsOf)
+  mute?: boolean; // clips play without sound here: the same programme is drawn, with its sound, somewhere else on this computer
   hideSubs?: boolean; // this viewer turned automatic subtitles off on their own screen (CC)
 }) {
   // Automatic subtitles (lib/studio.ts shownSubs): each line is timed from when this screen first saw it, and clears by itself.
@@ -115,7 +116,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
       </div>
       {studio.sponsor?.slot === "corner" && <Sponsor s={studio.sponsor} />}
       {studio.reel && <Reel key={studio.reel.at} reel={studio.reel} sound={!!reelSound} />}
-      {studio.clip && <Clip key={studio.clip.at} clip={studio.clip} />}
+      {studio.clip && <Clip key={studio.clip.at} clip={studio.clip} mute={mute} />}
     </div>
   );
 }
@@ -171,7 +172,7 @@ function Ticker({ tag, lines, seconds, clock }: { tag: string; lines: string[]; 
 
 // A clip playing for everyone, from where it has reached (someone joining late doesn't see it from the start). A video or a sound
 // that the browser won't start with sound starts silent, with a button to turn the sound on. When it ends, the picture comes back.
-function Clip({ clip }: { clip: StudioClip }) {
+function Clip({ clip, mute }: { clip: StudioClip; mute?: boolean }) {
   const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [done, setDone] = useState(false);
   const [silent, setSilent] = useState(false);
@@ -182,7 +183,8 @@ function Clip({ clip }: { clip: StudioClip }) {
       const at = clipOffset(clip);
       if (Number.isFinite(el.duration) && at >= el.duration) { setDone(true); return; }
       if (at > 1) { try { el.currentTime = at; } catch { /* not seekable yet: plays from the start */ } }
-      el.play().catch(() => { el.muted = true; setSilent(true); el.play().catch(() => {}); });
+      if (mute) el.muted = true;
+      el.play().catch(() => { el.muted = true; setSilent(!mute); el.play().catch(() => {}); });
     };
     if (el.readyState >= 1) start(); else el.addEventListener("loadedmetadata", start, { once: true });
     return () => el.removeEventListener("loadedmetadata", start);

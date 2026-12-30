@@ -1,5 +1,6 @@
 import { camRecStep } from "@/lib/camera-recordings-server";
 import { checkFeeds, feedCode, feedServer, setFeedCrop } from "@/lib/studio-feeds-server";
+import { screenLink } from "@/lib/screen-link-server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
       case "feed_code": return NextResponse.json(await feedCode(db, me.uid, body.id, body.seat, body.fresh === true));
       case "feed_server": return NextResponse.json({ on: !!(await feedServer(db)) });
       case "feed_crop": return NextResponse.json(await setFeedCrop(db, me.uid, body.id, body.seat, body.crop));
+      // The programme on one screen (lib/screen-link-server.ts): { use: "screen" | "obs", fresh? } → its private link, and whether it's open now.
+      case "screen_link": return NextResponse.json(await screenLink(db, me.uid, body.id, body.use, body.fresh === true));
       case "feed_check": return NextResponse.json(await checkFeeds(db, me.uid, body.id));
       // 720p in an approved live (lib/picture-size.ts): { op: "view", on } (a viewer's choice) · { op: "seat", uid, on } (a producer, or the sender:
       // on false holds that camera at 480p) · { op: "saver", on } (a producer: every viewer on 480p) · { op: "sent", size, seat? } (a camera's own).

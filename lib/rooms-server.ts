@@ -43,6 +43,7 @@ import { applyScore, cleanRundown } from "./studio-score";
 import { cleanLatency, cleanMixPatch, latencyChanged, mixOf, type MixState } from "./studio-mix";
 import { crewMemberOf } from "./studio-crew-door-server";
 import { endFeeds } from "./studio-feeds-server";
+import { endScreenLinks } from "./screen-link-server";
 import { INPUTS_MAX, INPUT_KINDS, cleanDevice, cleanWant, inputSeat, isInputKind, lostAfter, sendsItself, type CallerWant, type RoomCaller } from "./studio-crew";
 import { safeWant } from "./studio-safety";
 import { tookPart } from "./election-badge-server";
@@ -124,7 +125,7 @@ async function mayEnter(db: Firestore, r: RoomDoc, uid: string): Promise<boolean
   if (r.paid) return uid === r.hostUid || !!r.mods?.[uid] || (await holdsLiveTicket(db, r.paid.eventId, uid));
   return !!r.cid && !!(await roleIn(db, r.cid, uid));
 }
-export const NOT_IN_TEXT = (r: Pick<RoomDoc, "paid" | "profile">) => (r.profile?.meetingId ? "This meeting room is for people with a seat. Book one on the meeting's page." : r.profile
+export const NOT_IN_TEXT = (r: Pick<RoomDoc, "paid" | "profile">) => (r.profile?.meetingId ? "This meeting room is for people with a seat. Book one on the meeting's page." : r.profile?.audience === "screen" ? "This live is only for a screen at an event." : r.profile
   ? (r.profile.audience === "subscribers" ? `This live is for @${r.profile.hostUsername}'s subscribers.` : `This live is for @${r.profile.hostUsername}'s followers. Follow them to join.`)
   : r.paid ? "This live is for ticket holders. Get a ticket in the lobby." : "Rooms are for the community's members.");
 // A free live from a profile (lib/profile-lives-server.ts): everyone signed in, the host's followers, or their subscribers (an active
@@ -132,6 +133,7 @@ export const NOT_IN_TEXT = (r: Pick<RoomDoc, "paid" | "profile">) => (r.profile?
 export async function mayWatchProfileLive(db: Firestore, p: NonNullable<RoomDoc["profile"]>, uid: string): Promise<boolean> {
   if (p.meetingId) return (await db.doc(`meetingSeats/${p.meetingId}_${uid}`).get()).data()?.status === "booked";
   if (p.audience === "everyone") return true;
+  if (p.audience === "screen") return false; // the team comes in by its own way (mayEnter)
   if (p.audience === "followers") return (await db.doc(`follows/${uid}_${p.hostUsername}`).get()).exists;
   const sub = (await db.doc(`subscriptions/${uid}_${p.hostUsername}`).get()).data();
   return !!sub && (sub.status === "demo" || (!!sub.currentPeriodEnd && Date.parse(sub.currentPeriodEnd) > Date.now()));
@@ -1009,6 +1011,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   const ref = db.doc(`communityRooms/${id}`);
   // A live war or gifting challenge still running is counted first, so its result stays on the room (lib/live-wars-server.ts).
   await finishBattle(db, id, now).catch((e) => console.error("[rooms] battle at end", e));
+  await endScreenLinks(db, id).catch((e) => console.error("[rooms] screens at end", e)); // an event's screen, OBS (lib/screen-link-server.ts)
   await endFeeds(db, id, now).catch((e) => console.error("[rooms] app feeds at end", e)); // phones sending by an app don't know the show is over
   const videoUsedMs = await closeLive(db, id, now).catch(() => 0); // Live mode: the video minutes this live used, kept for replays (2c)
   const ended = await db.runTransaction(async (t) => {

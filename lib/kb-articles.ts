@@ -53,6 +53,7 @@ import { PAYOUT_HOLD_HOURS } from "./cancellation";
 import { DEFAULT_ROOM_FIGURES, MOD_PERMS, ROOM_CHAT_MAX, ROOM_INVITE_MS, ROOM_MODS_MAX, ROOM_SPEAKERS_MAX, type RoomFigures } from "./rooms";
 import { CROWD_MAX } from "./crowd";
 import { sendingNeeds } from "./picture-size";
+import { OBS_KBPS, obsUpload } from "./screen-link";
 import { LINE_MAX } from "./studio-crew";
 import { DEFAULT_RECORDING_FIGURES, RECORDING_NOTICE, type RecordingFigures } from "./live-recording";
 import { FAN_ACTIONS, FAN_DEFAULTS, KOBO_PER_POINT, TOP_FANS, type FanSettings, type SubTier } from "./fans";
@@ -1053,6 +1054,29 @@ What isn't ready simply isn't used: you can go on air any time once there's a ti
 **Come back later:** your shows getting ready are listed on Go live under **Set up my show**. You can keep up to 10, and delete one at the bottom of its page.
 
 **Coming next:** any phone as a camera by QR code, up to 9 cameras on stage and 12 backstage, sound for cameras in the same hall, and scoreboards for the sports suites.`),
+    A("studio-screens-obs", "Your show on an LED screen, or through OBS in 1080p", "Publishing and earning", `
+In a Media Studio Pro live, tap **Screens** in the studio's controls for a private link to the finished picture, with its sound. Whoever has a link can watch, so send it only to the person running that computer. It ends with the live, and **New link** ends the old one at once.
+
+**OBS, to YouTube, Facebook or LinkedIn in 1080p:**
+
+1. In OBS, add a **Browser** source and paste the link. Width 1920, height 1080.
+2. Tick **Control audio via OBS**, and leave **Shutdown source when not visible** off.
+3. In Settings, set the video to 1920x1080 at 30 frames and the bitrate to ${OBS_KBPS.toLocaleString("en-GB")}, then paste the platform's stream key.
+
+Names and titles are sharp. Cameras arrive at 720p at most, and OBS enlarges them. That computer needs about **${obsUpload(1)} Mbps** of upload for one platform or **${obsUpload(3)} Mbps** for three, best by cable. Sending to more than one platform needs a free OBS add-on.
+
+**If that computer stops,** people watching on #NotesApp don't notice. For YouTube, you can also have us send to its backup: on [Go live](/lives/start), save **Another stream address** with \`rtmp://b.rtmp.youtube.com/live2?backup=1\` and the same key. Try it before the day. Don't use one Facebook or LinkedIn key in two places at once.
+
+**An event's LED screen, 1080p** (for accounts we've approved):
+
+1. Open the link on the event's computer while its internet works.
+2. Press **Open the hall's picture**, drag that window onto the LED screen and double-click it.
+3. Press **Test picture**: all four white edges should show.
+4. Under **Cameras**, add the cameras plugged into that computer. Press **0** for what the producer has on air, or **1** to **9** for one camera.
+
+If the internet drops, plugged-in cameras carry on and one of them takes the live's place until it's back. The live's sound is off there until you turn it on.
+
+**Only a screen at an event:** choose this under **who can watch** when you set your show up, and nobody sees it on #NotesApp.`),
     A("live-facebook-youtube", "Go live on Facebook or YouTube at the same time", "Publishing and earning", `
 Your live on #NotesApp can go out to **Facebook**, **YouTube** or **another stream address** (X, TikTok, Twitch, your own server or a venue's encoder) at the same time. You use your own stream key, so it shows on your own channel.
 

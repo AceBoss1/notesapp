@@ -156,10 +156,11 @@ export type RoomDoc = {
   // so far, the vote on the host's move and the result. Server-written.
   game?: import("./live-games").RoomGame | null;
 };
-export const PROFILE_LIVE_AUDIENCES = ["everyone", "followers", "subscribers"] as const;
+// screen: nobody online, only the event's own screen (lib/screen-link.ts) and the team. For accounts approved for 1080p screens.
+export const PROFILE_LIVE_AUDIENCES = ["everyone", "followers", "subscribers", "screen"] as const;
 export type ProfileLiveAudience = (typeof PROFILE_LIVE_AUDIENCES)[number];
 export const isProfileLiveAudience = (v: unknown): v is ProfileLiveAudience => (PROFILE_LIVE_AUDIENCES as readonly unknown[]).includes(v);
-export const PROFILE_AUDIENCE_LABEL: Record<ProfileLiveAudience, string> = { everyone: "Everyone", followers: "Followers", subscribers: "Subscribers" };
+export const PROFILE_AUDIENCE_LABEL: Record<ProfileLiveAudience, string> = { everyone: "Everyone", followers: "Followers", subscribers: "Subscribers", screen: "Only a screen at an event" };
 // A member's own live (today: a paid live) rather than a community live. In it only the moderators the host names moderate (owner,
 // 5 Nov 2026); the community's own moderators get nothing.
 export const isMemberLive = (r: Pick<RoomDoc, "paid" | "cid" | "profile">) => !!r.paid || !!r.profile || !r.cid;

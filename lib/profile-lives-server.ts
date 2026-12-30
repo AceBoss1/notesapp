@@ -15,6 +15,9 @@ import { isLiveFormat } from "./live-wars";
 import { cleanGameSetup, type GameSetupIn } from "./live-games";
 import { rankedLives, resetRankedLives, type RankedLive } from "./live-popularity-server";
 import { cleanCategory, cleanState } from "./live-popularity";
+import { pictureFor } from "./picture-size-server";
+import { SCREEN_NEEDS } from "./screen-link";
+import { crewMemberOf } from "./studio-crew-door-server";
 
 // 🔴 Go live from your profile (docs/GO_LIVE.md, mockups in docs/mockups/go-live): a free live with no ticket and no community, on the
 // same rooms as community and paid lives (lib/rooms-server.ts). Starting one was for #NotesApp team accounts on the staff test pass
@@ -69,6 +72,11 @@ export async function startProfileLive(db: Firestore, uid: string, input: Profil
   const title = cleanRoomTitle(scheduled && !String(input.title ?? "").trim() ? scheduled.title : input.title);
   if (title.length < 3) throw new CommunityError(400, "Give your live a title, like Sunday chat.");
   const audience: ProfileLiveAudience = scheduled ? "everyone" : isProfileLiveAudience(input.audience) ? input.audience : "everyone";
+  // Only for a screen at an event: nothing about it goes anywhere else, whatever else was chosen.
+  if (audience === "screen") {
+    if (!(await pictureFor(db, uid, undefined, now, "screen"))) throw new CommunityError(403, SCREEN_NEEDS);
+    input = { ...input, notify: false, gifts: false, record: false, destinations: { clockit: false }, streams: [], format: undefined, game: undefined, category: undefined };
+  }
   const notify = input.notify !== false;
   // The poster: the profile picture unless they chose another (and none, rather than an error, when they have no picture yet). A scheduled
   // live's cover unless they chose another.
@@ -163,7 +171,7 @@ export async function profileLiveOf(db: Firestore, hostUsername: string, viewerU
   const hostUid = String(u.data()?.uid ?? "");
   if (!hostUid) return null;
   const snap = await db.collection("communityRooms").where("hostUid", "==", hostUid).where("status", "==", "live").limit(5).get();
-  const d = snap.docs.find((x) => !!(x.data() as RoomDoc).profile);
+  const d = snap.docs.find((x) => { const p = (x.data() as RoomDoc).profile; return !!p && (p.audience !== "screen" || viewerUid === hostUid); }); // one for an event's screen shows nobody a LIVE ring
   if (!d) return null;
   const r = d.data() as RoomDoc;
   const canJoin = !!viewerUid && (viewerUid === hostUid || (await mayWatchProfileLive(db, r.profile!, viewerUid)));
@@ -179,7 +187,9 @@ export async function profileLiveLobby(db: Firestore, id: string, viewerUid: str
   const r = doc.data() as RoomDoc | undefined;
   if (!r?.profile) return null;
   const host = viewerUid === r.hostUid;
-  const canJoin = r.status === "live" && !!viewerUid && (host || !!r.mods?.[viewerUid] || (await mayWatchProfileLive(db, r.profile, viewerUid)));
+  const team = r.profile.audience === "screen" && !host && !!viewerUid && (!!r.mods?.[viewerUid] || !!(await crewMemberOf(db, r.hostUid, viewerUid)));
+  if (r.profile.audience === "screen" && !host && !team) return null; // not there, to anyone outside the team
+  const canJoin = r.status === "live" && !!viewerUid && (host || team || !!r.mods?.[viewerUid] || (await mayWatchProfileLive(db, r.profile, viewerUid)));
   const av = await avatars(db, [r.hostUid]);
   return { live: cardOf(id, r, av[r.hostUid]?.avatar ?? ""), status: r.status, canJoin, host };
 }

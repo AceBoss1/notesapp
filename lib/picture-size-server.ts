@@ -141,6 +141,11 @@ export async function noteWide(db: Firestore, roomId: string, r: Pick<RoomDoc, "
   if (r.sharp && !(r.wideAt && now.getTime() - Date.parse(r.wideAt) < WIDE_BEAT_MS)) await db.doc(`communityRooms/${roomId}`).update({ wideAt: now.toISOString() });
 }
 
+// A 1080p screen's time counts against the approval it stands on, once, whichever of the live's own count or the screens' comes first.
+export async function countScreenHours(db: Firestore, roomId: string, uid: string, r: Pick<RoomDoc, "sharp" | "hostUid" | "videoOn">, now = new Date()): Promise<void> {
+  if (!(uid === r.hostUid && r.sharp?.by === "account" && Object.keys(r.videoOn ?? {}).length)) await countHours(db, roomId, uid, now);
+}
+
 // ── Changing it: super admins only, and every change is logged ──
 export type PictureCaller = { uid: string; email: string; super: boolean };
 export type PictureLogRow = { id: string; at: string; byEmail: string; what: string };

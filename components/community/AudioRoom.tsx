@@ -44,6 +44,7 @@ import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
 import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
 import SaverBar from "@/components/studio/SaverBar";
+import ScreensSheet from "@/components/studio/ScreensSheet";
 import { Moments } from "@/components/studio/MomentsPanel";
 import { reelAt } from "@/lib/studio-moments";
 import { Standby } from "@/components/studio/StandbyPanel";
@@ -1008,6 +1009,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   // Extra feeds this screen sends (components/studio/InputFeeds.tsx), and the sheets for them and for the host's team.
   const { feeds, add: addFeed } = useFeeds();
   const [feedSheet, setFeedSheet] = useState(false);
+  const [screensOpen, setScreensOpen] = useState(false); // the links to the finished picture (lib/screen-link.ts)
   const [newFeed, setNewFeed] = useState(""), feedShown = useCallback(() => setNewFeed(""), []);
   const crops = useMemo(() => cropsOf(room), [room]);
   const [phoneAs, setPhoneAs] = useState<"camera" | "call">("camera");
@@ -1190,6 +1192,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       { id: "invite", label: "Invite", icon: "invite", tip: "Copy the guest link", onClick: () => void invite() },
       ...(pro ? [{ id: "phonecam", label: "Phone", icon: "cam", tip: "Add a phone camera with a QR code", onClick: () => void newCam("camera") }] : []),
       ...(pro && relayRoom ? [{ id: "feed", label: "Add feed", icon: "plus", tip: "A WhatsApp call, a drone's screen, a phone line or this computer's sound", onClick: () => setFeedSheet(true) }] : []),
+      ...(pro && relayRoom && producer ? [{ id: "screens", label: "Screens", icon: "screen", tip: "The finished picture for an LED screen or OBS", onClick: () => setScreensOpen(true) }] : []),
       { id: "settings", label: "Settings", icon: "settings", expanded: settingsOpen, tip: "Studio settings", onClick: () => setSettingsOpen(true) },
       { id: "leave", label: "Leave", icon: "leave", danger: true, tip: "Leave the studio and the live", onClick: () => leaveRef.current() },
     ];
@@ -1357,6 +1360,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             },
           ]}
           overlay={<>
+            {screensOpen && <ScreensSheet roomId={id} onClose={() => setScreensOpen(false)} />}
             {feedSheet && <InputSheet roomId={id} recorded={isRecorded(room)} onClose={() => setFeedSheet(false)} onAdded={(f) => { addFeed(f); setFeedSheet(false); flash(`${f.link.label} is backstage.`); }} onPhone={() => { setFeedSheet(false); void newCam("call"); }} onApp={(seat) => { setFeedSheet(false); setNewFeed(seat); }} />}
             {crewOpen && (
               <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Your team" onClick={() => setCrewOpen(false)}>

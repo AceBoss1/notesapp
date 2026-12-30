@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.353.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: a private link to your finished picture for OBS, which can send it to YouTube, Facebook or LinkedIn at 1080p from your own computer, with sharp names and titles." },
+      { kind: "added", text: "For approved accounts: your show on an event's LED screen in 1080p. Plug cameras into the event's computer and switch them with the number keys, even when its internet drops." },
+      { kind: "added", text: "A show can be only for a screen at an event, with nobody watching on #NotesApp." },
+    ],
+  },
+  {
     version: "v0.352.0",
     bump: "minor",
     date: "2026-12-30",
