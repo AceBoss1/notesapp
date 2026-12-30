@@ -49,7 +49,8 @@ export function lateness() {
 }
 
 // dropWhenBehind: stop making 720p when this machine falls behind (Admin → Picture size).
-export async function startHls({ upload, log, dropWhenBehind = true }) {
+// save(size, bytes, seconds): each piece again, in its biggest size, for the copies saved while the live goes on (save.mjs).
+export async function startHls({ upload, save, log, dropWhenBehind = true }) {
   const dir = await mkdtemp(path.join(tmpdir(), "crowd-"));
   const start = (sizes, name) => {
     const ff = spawn("ffmpeg", ffmpegArgs(dir, sizes), { stdio: ["pipe", "ignore", "pipe"] });
@@ -84,6 +85,7 @@ export async function startHls({ upload, log, dropWhenBehind = true }) {
         if (ready - i <= PIECES_BEHIND) {
           const files = [];
           for (let k = 0; k < sizes.length; k++) files.push({ size: sizes[k][0], bytes: await readFile(names[k]) });
+          save?.(files[0].size, files[0].bytes, Math.max(0.1, lists[1][i]));
           await upload(packPiece(i + 1, Math.max(0.1, lists[1][i]), files)).catch((e) => log(`piece ${i + 1} failed: ${e}`));
         } else log(`piece ${i + 1} skipped: too far behind`);
         await Promise.all(SIZES.map(([name]) => rm(path.join(dir, `${name}-${i}.ts`), { force: true })));

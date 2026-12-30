@@ -291,6 +291,15 @@ test("a crowd live: the sample page, the full page and the invitation", async ({
   await expect(page.locator("[data-tube-counts]")).toContainText("84,510 on YouTube");
   await expect(page.getByRole("navigation", { name: "Where else to watch" })).not.toContainText("YouTube");
   await shot("crowd-youtube");
+  await page.getByLabel("Your comment").fill("Good evening from Kano");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Comments" })).toContainText("Good evening from Kano");
+  for (const [place, says] of [["cube", "8,310 on NotesCube"], ["clockit", "12,940 on ClockIt-Na"]]) {
+    await page.goto(`/watch/sample?page=${place}`, { waitUntil: "load" });
+    await expect(page.locator("[data-tube-counts]")).toContainText(says);
+    await expect(page.locator("[data-tube-actions]")).toHaveCount(place === "clockit" ? 1 : 0);
+    await shot(`crowd-${place}`);
+  }
   await page.goto("/nigeriadecides2027", { waitUntil: "load" });
   await expect(page).toHaveURL(/\/NigeriaDecides2027$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nigeria Decides 2027");

@@ -1,6 +1,7 @@
 "use client";
 
 import { clockitLiveHref, viaClockit } from "@/lib/live-destinations";
+import { clockitTubeHref } from "@/lib/crowd-tube";
 import { electionHref } from "@/lib/election-page";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
@@ -46,7 +47,7 @@ export default function LiveFeed({ startId }: { startId?: string }) {
     const t = window.setTimeout(() => { if (!dead) setDoor("open"); }, 4_000); // never kept waiting for this
     capi<{ page: boolean }>("/api/lives/crowd", { action: "door", id: startId }).catch(() => ({ page: false })).then((r) => {
       if (dead) return;
-      if (r.page) window.location.replace(electionHref(startId)); else setDoor("open");
+      if (r.page) window.location.replace(viaClockit(window.location.search) ? clockitTubeHref(startId) : electionHref(startId)); else setDoor("open");
     });
     return () => { dead = true; window.clearTimeout(t); };
   }, [startId, user, door]);

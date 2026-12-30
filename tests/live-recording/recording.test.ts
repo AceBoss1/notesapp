@@ -1,5 +1,6 @@
 // Live recording and replays, the pure parts (lib/live-recording.ts) and the signing between the app and the recorder
 // (lib/recorder-sign.ts, services/room-recorder/sign.mjs). Run: npm run test:recording → "ALL OK".
+import { saveOfRid, saveTitle } from "../../lib/live-recording";
 import assert from "node:assert/strict";
 import * as L from "../../lib/live-recording";
 import { canPush, type RoomDoc } from "../../lib/rooms";
@@ -121,5 +122,10 @@ import { parseCardLink } from "../../lib/chat-cards";
   assert.equal(readRecorderToken(secret, `${p}.${sig}.x`, now), null);
   assert.equal(verifySignature(secret, `t=${t},v1=${sig}`, p, now), false, "a page token isn't a request signature");
 
-  console.log("ALL OK");
+  assert.deepEqual(saveOfRid("1700000000000_abcdef_s12"), { main: "1700000000000_abcdef", n: 12 });
+for (const no of ["1700000000000_abcdef", "x_s1", "1700000000000_abcdef_s0", "../aaaaaa_s1"]) assert.equal(saveOfRid(no), null, no);
+assert.equal(saveTitle("Nigeria Decides 2027", Date.parse("2027-01-16T07:00:00Z"), 4 * 3600, 100), "Nigeria Decides 2027 · 16 Jan, 8 AM to noon");
+assert.equal(saveTitle("x".repeat(200), Date.parse("2027-01-16T19:00:00Z"), 4 * 3600, 100).length, 100);
+assert.match(saveTitle("A", Date.parse("2027-01-16T19:30:00Z"), 3.5 * 3600, 100), / 8:30 PM to midnight$/);
+console.log("ALL OK");
 })().catch((e) => { console.error(e); process.exit(1); });

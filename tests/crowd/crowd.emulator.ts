@@ -6,6 +6,9 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import * as C from "../../lib/crowd-server";
 import { CROWD_NOW_MS, type CrowdNow } from "../../lib/crowd";
+import { crowdComment, resetCommentMinute } from "../../lib/crowd-comments-server";
+import * as S from "../../lib/live-recording-server";
+import type { RecordingDoc } from "../../lib/live-recording";
 import { TUBE_CROWD, type TubeCheck } from "../../lib/crowd-tube";
 import { ELECTION_TAG } from "../../lib/election-coverage";
 import * as E from "../../lib/election-coverage-server";
@@ -96,6 +99,51 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
   assert.equal((await C.electionPageInfo(db, t(12))).again, "/u/cr_host");
   await db.doc("communityRooms/cr-live").update({ speakers: [] });
 
+  // ── comments from the crowd's page ──
+  await db.recursiveDelete(db.doc("liveCrowds/cr-live/state/comments"));
+  await db.doc("users/cr-fan").set({ uid: "cr-fan", username: "cr_fan", displayName: "Fan" });
+  await db.doc("users/cr-bad").set({ uid: "cr-bad", username: "cr_bad", suspended: true });
+  const said = await crowdComment(db, "cr-fan", "cr-live", "The queue is moving well", undefined, t(12));
+  assert.deepEqual([said.name, said.shown], ["Fan", true]);
+  const kept = (await db.doc(`communityRooms/cr-live/chat/${said.id}`).get()).data()!;
+  assert.deepEqual([kept.from, kept.text, kept.src, kept.teen], ["cr-fan", "The queue is moving well", undefined, undefined], "in the live's own chat");
+  assert.equal((await crowdComment(db, "cr-teen", "cr-live", "Hello from school", undefined, t(12))).shown, false, "a teen's comment stays with the team");
+  assert.ok(!(await C.crowdView(db, "cr-live", t(12))).chat.some((c) => c.text === "Hello from school"));
+  await fails(crowdComment(db, "cr-bad", "cr-live", "hi", undefined, t(12)), 403);
+  await fails(crowdComment(db, "cr-nobody", "cr-live", "hi", undefined, t(12)), 403);
+  await fails(crowdComment(db, "cr-fan", "cr-live", "see https://evil.test", undefined, t(12)), 400);
+  await fails(crowdComment(db, "cr-fan", "cr-plain", "hi", undefined, t(12)), 410);
+  await fails(crowdComment(db, "cr-fan", "../x", "hi", undefined, t(12)), 404);
+  await db.doc("liveCrowds/cr-live/state/comments").set({ m: Math.floor(t(12).getTime() / 60_000), n: 60 });
+  await fails(crowdComment(db, "cr-fan", "cr-live", "one more", undefined, t(12)), 429);
+  resetCommentMinute();
+  assert.ok((await crowdComment(db, "cr-fan", "cr-live", "a minute later", undefined, t(72))).ok);
+
+  // ── saved to NotesCube in lengths while it goes on ──
+  const video = { async put() {}, async get() { return new Uint8Array(4); }, async del() {}, async createMultipart(_k: string, type: string) { return type; }, async uploadPart() { return "e"; }, async complete() {}, async abort() {}, async signedGet(k: string) { return `https://r2.test/${k}`; } } as unknown as S.RecordingStore;
+  const copies: string[] = [];
+  const deps = { ...S.realRecordingDeps(), store: () => video, stream: () => ({ async mark() { return "wm"; }, async copyPublic(url: string) { copies.push(url); return "stream1"; } }) as unknown as ReturnType<S.RecordingDeps["stream"]> };
+  const recOf = async (id: string) => (await db.doc(`roomRecordings/${id}`).get()).data() as RecordingDoc;
+  await fails(S.ingestChunk(db, "cr-live-rec-1_s1", "stage", 1, new Uint8Array(4), deps, t(40)), 404);
+  await db.doc("roomRecordings/cr-live-rec-1").set({ saves: true, title: "Results night", cid: "", communityName: "", hostName: "Host", stage: ["cr-host"], published: false }, { merge: true });
+  await S.ingestChunk(db, "cr-live-rec-1_s1", "stage", 1, new Uint8Array(4), deps, t(40));
+  await S.ingestChunk(db, "cr-live-rec-1_s1", "stage", 2, new Uint8Array(4), deps, t(240));
+  assert.deepEqual([(await recOf("cr-live-rec-1_s1")).saveOf, (await recOf("cr-live-rec-1_s1")).files.stage?.type], ["cr-live-rec-1", "video/mp2t"]);
+  assert.equal((await S.finalizeRecording(db, "cr-live-rec-1_s1", { hadVideo: true, seconds: 235 }, deps, t(245))).status, "ready");
+  const part = await recOf("cr-live-rec-1_s1");
+  assert.match(part.title, /^Results night · \d+ \w+, .+ to .+$/);
+  assert.equal(part.startedAt, t(5).toISOString(), "counted back from its last chunk");
+  assert.ok(part.marks?.w.length, "when its comments were busiest");
+  assert.equal(((await db.doc("communityRooms/cr-live").get()).data() as { recording: { rid: string } }).recording.rid, "cr-live-rec-1", "the live goes on as it was");
+  const cube = await S.replayToCube(db, "cr-live-rec-1_s1", deps, t(246));
+  const v = (await db.doc(`cubeVideos/${cube}`).get()).data()!;
+  assert.deepEqual([v.visibility, v.publishWhenReady, copies.length], ["public", true, 1]);
+  assert.equal(await S.replayToCube(db, "cr-live-rec-1_s1", deps, t(247)), null, "once");
+  await db.doc("roomRecordings/cr-live-rec-1").set({ teenOnStage: true }, { merge: true });
+  await S.ingestChunk(db, "cr-live-rec-1_s2", "stage", 1, new Uint8Array(4), deps, t(250));
+  await S.finalizeRecording(db, "cr-live-rec-1_s2", { hadVideo: true, seconds: 200 }, deps, t(450));
+  assert.equal(await S.replayToCube(db, "cr-live-rec-1_s2", deps, t(451)), null, "never with a teen on stage");
+
   // ── the crowd on YouTube's player ──
   const V = "dQw4w9WgXcQ", W = "aaaaaaaaaaa";
   const on = () => JSON.parse(text("live/on.json")) as Awaited<ReturnType<typeof C.onNow>>;
@@ -113,9 +161,13 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
   await C.setTube(db, (await E.saveElectionTube(db, boss, { on: true, link: `https://youtu.be/${V}` }, t(13))).tube, store, t(13));
   assert.deepEqual([on().yt, on().lives.map((l) => l.id)], [{ id: V, s: 1 }, ["cr-live"]]);
   assert.equal((await C.electionPageInfo(db, t(13))).yt?.id, V, "there from the first paint");
-  for (let i = 0; i < 3; i++) await C.crowdBeat(db, TUBE_CROWD, 100, t(14));
+  await C.crowdBeat(db, TUBE_CROWD, 100, t(14));
+  await C.crowdBeat(db, TUBE_CROWD, 1, t(14), "cube");
+  await C.crowdBeat(db, TUBE_CROWD, 1, t(14), "clockit");
+  await C.crowdLike(db, 50); // a page may only stand for as many as we said
   await C.tickTube(db, store, t(14), ask);
   assert.deepEqual([on().yt!.n, on().yt!.y, on().yt!.s], [3, 84_510, 100], "YouTube's number sets how many pages call home");
+  assert.deepEqual([on().yt!.p, on().yt!.l], [{ cube: 1, clockit: 1 }, 1], "where they watch, and likes");
   C.resetTubeTicks();
   assert.equal(await C.tickTube(db, store, t(18), ask), null, "another server, too soon");
   C.resetTubeTicks();

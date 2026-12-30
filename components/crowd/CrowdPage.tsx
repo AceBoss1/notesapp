@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CROWD_BEAT_MS, CROWD_GUESTS_MAX, CROWD_MAX, crowdDoor, crowdLink, crowdQuiet, linkList, type CrowdLinks, type CrowdNow } from "@/lib/crowd";
 import { sampleNow } from "@/lib/crowd-sample";
-import { TUBE_CROWD, tubeCounts, type TubeNow } from "@/lib/crowd-tube";
+import { TUBE_CROWD, tubeCounts, type CrowdPlace, type TubeNow } from "@/lib/crowd-tube";
 import type { PromoCard } from "@/lib/crowd-promos";
 import { ELECTION_SITE } from "@/lib/election-coverage";
 import { electionHref } from "@/lib/election-page";
 import { CHAT_SOURCE_LABEL } from "@/lib/live-destinations";
 import { CrowdInvite, CrowdPromo } from "./CrowdJoin";
+import CrowdComment, { type OwnComment } from "./CrowdComment";
 import CrowdPlayer from "./CrowdPlayer";
 import TubePlayer from "./TubePlayer";
 
@@ -26,8 +27,10 @@ export async function isMember(): Promise<boolean> {
 // tube: YouTube's player instead of ours (lib/crowd-tube.ts), with no limit on how many. id is then the live of ours that's on beside it, or
 // "" when there's none, and rest what the page shows without one.
 // page: shown at the election's own address (components/crowd/ElectionPage.tsx), above: its row of lives when several are on (many).
+// place: the same on NotesCube or ClockIt-Na (components/crowd/TubePlace.tsx), inside their own frame: their colours, their viewers' number
+// and comments marked with where they were typed. On ClockIt-Na the buttons are under the video: YouTube allows nothing in front of it.
 export type TubeRest = { links: CrowdLinks; promos: PromoCard[]; invite: boolean };
-export default function CrowdPage({ id, media, title, poster, sample, page, many, above, tube, rest }: { tube?: TubeNow; rest?: TubeRest; id: string; media: string; title: string; poster: string; sample?: CrowdNow; page?: boolean; many?: boolean; above?: ReactNode }) {
+export default function CrowdPage({ id, media, title, poster, sample, page, many, above, tube, rest, place }: { place?: CrowdPlace; tube?: TubeNow; rest?: TubeRest; id: string; media: string; title: string; poster: string; sample?: CrowdNow; page?: boolean; many?: boolean; above?: ReactNode }) {
   const [now, setNow] = useState<CrowdNow | null>(sample ?? null);
   const [state, setState] = useState<"loading" | "missing" | "full" | "in">(sample || tube ? "in" : "loading");
   const [playing, setPlaying] = useState(false); // YouTube's player is
@@ -38,6 +41,7 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
   const [quiet, setQuiet] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState("");
+  const [mine, setMine] = useState<OwnComment[]>([]); // what this person just said, until the live's own list has it
   const inside = useRef(!!tube); // YouTube's player has room for everyone
   const member = useRef<boolean | null>(null);
   const nowRef = useRef<CrowdNow | null>(null);
@@ -99,12 +103,12 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
     if (!playing || sample) return;
     const beat = () => {
       const k = tubeRef.current?.s ?? 1;
-      if (Math.random() * k < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: TUBE_CROWD, sample: k }), keepalive: true }).catch(() => {});
+      if (Math.random() * k < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: TUBE_CROWD, sample: k, ...(place ? { place } : {}) }), keepalive: true }).catch(() => {});
     };
     let t = 0;
     const first = window.setTimeout(() => { beat(); t = window.setInterval(beat, CROWD_BEAT_MS); }, (tubeRef.current?.s ?? 1) > 1 ? Math.random() * CROWD_BEAT_MS : 1_000);
     return () => { window.clearTimeout(first); window.clearInterval(t); };
-  }, [playing, sample]);
+  }, [playing, sample, place]);
 
   // Commenting and joining the line happen in the live itself, which needs an account.
   const goIn = async () => {
@@ -121,16 +125,19 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
   };
   const again = async () => { setChecking(true); await look(); setChecking(false); setNote(inside.current ? "" : "Still full. Try again in a minute."); };
 
+  const comments: CrowdNow["chat"] = [...(now?.chat ?? []), ...mine.filter((c) => !now?.chat.some((x) => x.id === c.id))].reverse();
   const heading = now?.title || title || "Live on NotesApp";
   const links = now?.links ?? rest?.links, promos = now?.promos ?? rest?.promos ?? [];
-  const counts = tube ? tubeCounts(tube) : null, ours = !tube || (refused && live && !!media); // which player
+  const counts = tube ? tubeCounts(tube, undefined, place) : null, ours = !tube || (refused && live && !!media); // which player
   const elsewhere = linkList(links).filter((l) => !tube || l.kind !== "youtube");
   const pill = "rounded-full px-5 py-2.5 font-ui text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
   const profile = now?.host.username ? `/u/${now.host.username}` : "/lives";
+  const Main = place ? "div" : "main"; // NotesCube and ClockIt-Na have their own
+  const title1 = <h1 className={place ? "mt-3 break-words font-ui text-xl font-bold leading-snug" : "mt-1 break-words font-display text-3xl leading-tight sm:text-4xl"}>{heading}</h1>;
   return (
-    <div className="min-h-[100dvh] bg-[#1A1210] text-white" style={{ backgroundImage: "radial-gradient(120% 24rem at 50% 0, #5c0820, transparent)" }} data-crowd={state}>
-      <main className="mx-auto max-w-5xl px-5 pb-12 pt-7 sm:px-8">
-        <p className="font-ui text-xs font-medium tracking-[0.18em] text-white/70"><a href="/" className="hover:underline">#NOTESAPP</a> LIVE</p>
+    <div className={place ? "text-white" : "min-h-[100dvh] bg-[#1A1210] text-white"} style={place ? undefined : { backgroundImage: "radial-gradient(120% 24rem at 50% 0, #5c0820, transparent)" }} data-crowd={state} data-crowd-place={place}>
+      <Main className={place ? "mx-auto max-w-5xl px-3 pb-12 pt-3 sm:px-5" : "mx-auto max-w-5xl px-5 pb-12 pt-7 sm:px-8"}>
+        {!place && <p className="font-ui text-xs font-medium tracking-[0.18em] text-white/70"><a href="/" className="hover:underline">#NOTESAPP</a> LIVE</p>}
         {above && <div className="mt-4">{above}</div>}
         {state === "full" ? (
           <section className="mx-auto max-w-xl pt-6" data-crowd-full>
@@ -150,9 +157,9 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
           </section>
         ) : (
           <>
-            <h1 className="mt-1 break-words font-display text-3xl leading-tight sm:text-4xl">{heading}</h1>
-            {now?.tag && <p className="mt-1 font-ui text-sm font-semibold text-[#FFB9C8]">{now.tag}</p>}
-            <div className="mt-5 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem]">
+            {!place && title1}
+            {!place && now?.tag && <p className="mt-1 font-ui text-sm font-semibold text-[#FFB9C8]">{now.tag}</p>}
+            <div className={`${place ? "" : "mt-5 "}gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr]`}>
               <div className="min-w-0">
                 {tube && !ours ? (refused ? (
                   <div className="flex aspect-video flex-col items-center justify-center bg-black/50 px-6 text-center">
@@ -165,21 +172,36 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
                     <a href={profile} className={`${pill} mt-4 bg-white text-[#1A1210]`}>See what&apos;s next</a>
                   </div>
                 ) : <CrowdPlayer src={sample || !media ? "" : `${media}/live/${encodeURIComponent(id)}`} poster={now?.poster || poster} title={heading} ready={state === "in"} quiet={quiet} low={!!now?.low} />}
+                {place === "clockit" && tube && <TubeActions tube={tube} sample={!!sample} share={() => void share()} full={electionHref()} comments={!!live} />}
+                {place && title1}
                 {live && !tube && <p className="mt-3 text-white/70">{count(now.watching)} watching here</p>}
                 {counts && (counts.ours !== null || counts.youtube !== null) && (
                   <div className="mt-3 text-white/80" data-tube-counts>
-                    <p className="flex flex-wrap gap-x-5">{counts.ours !== null && <span><b className="font-ui text-lg text-white">{count(counts.ours)}</b> watching on NotesApp</span>}{counts.youtube !== null && <span><b className="font-ui text-lg text-white">{count(counts.youtube)}</b> on YouTube</span>}</p>
-                    {counts.ours !== null && counts.youtube !== null && <p className="text-sm text-white/65">NotesApp&apos;s number is our own count, not YouTube&apos;s.</p>}
+                    <p className="flex flex-wrap gap-x-5">{counts.ours !== null && <span><b className="font-ui text-lg text-white">{count(counts.ours)}</b> {place ? `on ${CHAT_SOURCE_LABEL[place]}` : "watching on NotesApp"}</span>}{counts.youtube !== null && <span><b className="font-ui text-lg text-white">{count(counts.youtube)}</b> on YouTube</span>}</p>
+                    {counts.ours !== null && counts.youtube !== null && <p className="text-sm text-white/65">{place ? `${CHAT_SOURCE_LABEL[place]}'s` : "NotesApp's"} number is our own count, not YouTube&apos;s.</p>}
                   </div>
                 )}
                 {quiet && ours && <p className="mt-3 rounded-xl bg-white/10 px-4 py-3 text-sm" role="status">The picture here has stopped for a moment. It comes back by itself, and the same live is on our other channels.</p>}
                 {(live || tube) && (
                   <div className="mt-4 flex flex-wrap gap-2.5">
                     {live && <button type="button" onClick={() => void goIn()} className={`${pill} bg-white text-[#1A1210]`}>{now.callIn ? "Ask to join the line" : "Join the live"}</button>}
-                    <button type="button" onClick={() => void share()} className={`${pill} bg-white/15`}>Share</button>
+                    {place !== "clockit" && <button type="button" onClick={() => void share()} className={`${pill} bg-white/15`}>Share</button>}
                   </div>
                 )}
                 {note && <p className="mt-2 text-sm text-white/80" role="status">{note}</p>}
+              </div>
+              {live && (
+                <section className="mt-6 self-start rounded-2xl bg-white/10 p-4 lg:row-span-2 lg:mt-0" aria-label="Comments">
+                  <div className="flex items-baseline justify-between gap-3"><h2 className="font-ui font-bold">Comments</h2></div>
+                  <CrowdComment id={id} page={page} place={place} member={isMember} sample={!!sample} onSent={(c) => setMine((l) => [...l, c].slice(-3))} />
+                  {now.pinned && <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm"><b>Pinned</b> {now.pinned}</p>}
+                  <ul className="mt-2 max-h-[28rem] divide-y divide-white/15 overflow-y-auto">
+                    {!comments.length && <li className="py-3 text-sm text-white/70">No comments yet.</li>}
+                    {comments.map((c) => <li key={c.id} className="break-words py-3"><b>{c.name}</b>{c.src && <span className="text-sm text-white/70"> on {CHAT_SOURCE_LABEL[c.src].replace("#", "")}</span>}<br />{c.text}</li>)}
+                  </ul>
+                </section>
+              )}
+              <div className="min-w-0">
                 {(live ? now.invite : !!tube && rest?.invite) && <CrowdInvite id={id} page={page} member={isMember} now={!!sample} />}
                 {(now || tube) && <CrowdPromo cards={promos} />}
                 {(tube || now?.status !== "ended") && elsewhere.length > 0 && (
@@ -189,20 +211,36 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
                   </nav>
                 )}
               </div>
-              {live && (
-                <section className="mt-6 self-start rounded-2xl bg-white/10 p-4 lg:mt-0" aria-label="Comments">
-                  <div className="flex items-baseline justify-between gap-3"><h2 className="font-ui font-bold">Comments</h2><button type="button" onClick={() => void goIn()} className="text-sm text-white/80 underline">Add yours</button></div>
-                  {now.pinned && <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm"><b>Pinned</b> {now.pinned}</p>}
-                  <ul className="mt-2 max-h-[28rem] divide-y divide-white/15 overflow-y-auto">
-                    {!now.chat.length && <li className="py-3 text-sm text-white/70">No comments yet.</li>}
-                    {[...now.chat].reverse().map((c) => <li key={c.id} className="break-words py-3"><b>{c.name}</b>{c.src && <span className="text-sm text-white/70"> on {CHAT_SOURCE_LABEL[c.src].replace("#", "")}</span>}<br />{c.text}</li>)}
-                  </ul>
-                </section>
-              )}
             </div>
+            {place === "clockit" && <p className="mt-8 text-center"><a href="/clockit" className="font-ui text-sm font-semibold underline">More on ClockIt-Na</a></p>}
           </>
         )}
-      </main>
+      </Main>
+    </div>
+  );
+}
+
+// ClockIt-Na's row of buttons, under the video. A like counts once for each browser; in a big crowd one phone's stands for many.
+const LIKED = "na-crowd-liked";
+const short = (n: number) => (n < 10_000 ? count(n) : new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(n));
+function TubeActions({ tube, sample, share, full, comments }: { tube: TubeNow; sample: boolean; share: () => void; full: string; comments: boolean }) {
+  const [liked, setLiked] = useState(false);
+  useEffect(() => { try { setLiked(localStorage.getItem(LIKED) === "1"); } catch { /* no storage */ } }, []);
+  const like = () => {
+    if (liked) return;
+    setLiked(true);
+    if (sample) return;
+    try { localStorage.setItem(LIKED, "1"); } catch { /* liked for this visit */ }
+    if (Math.random() * tube.s < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "like", sample: tube.s }), keepalive: true }).catch(() => {});
+  };
+  const b = "flex min-h-[3rem] flex-1 flex-col items-center justify-center rounded-xl px-1 font-ui text-sm font-semibold hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white";
+  const likes = Math.max(tube.l ?? 0, liked ? 1 : 0);
+  return (
+    <div className="mt-2 flex border-b border-white/15 pb-2" data-tube-actions>
+      <button type="button" onClick={like} aria-pressed={liked} className={`${b} ${liked ? "text-[#FF6A88]" : ""}`}>{likes > 0 && <b className="text-base">{short(likes)}</b>}{liked ? "Liked" : "Like"}</button>
+      {comments && <button type="button" onClick={() => document.getElementById("crowd-comment")?.focus()} className={b}>Comment</button>}
+      <button type="button" onClick={share} className={b}>Share</button>
+      <a href={full} className={b}>Full page</a>
     </div>
   );
 }

@@ -71,7 +71,7 @@ export async function makeLiveHighlight(db: Firestore, cubeVideoId: string, deps
   });
   if (!claimed) return "dropped";
   const war = warForHighlight(room.battle) && room.battle.sides.some((x) => x.uid === v.channelUid) ? room.battle : null;
-  const win = highlightWindow({ marks: room.highlightMarks, recordingStartedAt: rec?.startedAt ?? room.createdAt, durationSec: v.durationSec || rec?.seconds || 0 });
+  const win = highlightWindow({ marks: rec?.marks ?? room.highlightMarks, recordingStartedAt: rec?.startedAt ?? room.createdAt, durationSec: v.durationSec || rec?.seconds || 0 });
   let streamUid: string;
   try {
     if (win.end - win.start < 5) throw new Error("The replay is too short for a highlight.");

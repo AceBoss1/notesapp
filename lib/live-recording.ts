@@ -1,3 +1,5 @@
+import type { ActivityMarks } from "./live-highlights";
+
 // Recording a live (an audio room on the relay) and publishing the replay (owner, 2 Nov 2026). Pure and client-safe: the settings, who
 // must be told and who must agree, the keep dates, and who a replay may reach. The server side is lib/live-recording-server.ts; the
 // recorder itself is a small service (services/room-recorder) that joins the room as a silent, receive-only participant.
@@ -106,6 +108,9 @@ export type RecordingDoc = {
   // A live on the election list (lib/election-coverage.ts): the longest this part runs, and which part it is (2 onwards). lastAt: when a chunk
   // last came, so a recorder that went down without a word is noticed.
   hours?: number; part?: number; lastAt?: string;
+  // saves: this one is also saved in lengths of ELECTION_SAVE_HOURS while it goes on, so it isn't copied to NotesCube as a whole.
+  // saveOf: one of those lengths, and which recording it is of. marks: when its comments were busiest, for its highlight.
+  saves?: boolean; saveOf?: string; marks?: ActivityMarks;
   // A member's paid live (lib/live-tickets.ts): which one, and whether the host chose "safety only" (kept for review, never a replay).
   // Its replay's "community" audience means the live's ticket holders (it has no community).
   liveEventId?: string; safetyOnly?: boolean;
@@ -117,6 +122,19 @@ export type RecordingDoc = {
 export const DAY_MS = 86_400_000;
 // A live on the election list is recorded in parts, one after the other. Eleven hours keeps each under the 12 hours YouTube saves.
 export const ELECTION_PART_HOURS = 11;
+// The same live saved to NotesCube in lengths of this many hours while it goes on (owner, 30 Dec 2026: "Every 4hrs it saves in NotesCube,
+// and drops a highlight on journal and ClockIt-Na"). The recorder joins the crowd's own pieces, so what goes out never stops for it
+// (services/room-recorder/save.mjs). Each is a recording of its own, <rid>_s1, _s2…
+export const ELECTION_SAVE_HOURS = 4;
+export const SAVE_LEAST_SECONDS = 120; // a shorter end isn't worth a video
+export const SAVE_QUIET_MS = 30 * 60_000; // no chunk for this long: finished from what arrived
+export const saveOfRid = (rid: string): { main: string; n: number } | null => { const m = /^([A-Za-z0-9_-]{6,70})_s([1-9]\d{0,2})$/.exec(rid); return m ? { main: m[1], n: Number(m[2]) } : null; };
+const lagosTime = (ms: number) => { const d = new Date(ms + 3_600_000), h = d.getUTCHours(), m = d.getUTCMinutes(); return m ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` : h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "AM" : "PM"}`; };
+// "Nigeria Decides 2027 · 16 Jan, 8 AM to noon", in Lagos time.
+export function saveTitle(title: string, from: number, seconds: number, max: number): string {
+  const when = ` · ${new Date(from + 3_600_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}, ${lagosTime(from)} to ${lagosTime(from + seconds * 1000)}`;
+  return `${Array.from(title).slice(0, Math.max(1, max - when.length)).join("").trim()}${when}`;
+}
 export const PART_YOUNG_MS = 3 * 60_000;
 export const PART_YOUNG_TRIES = 5;
 export const PART_QUIET_MS = 3 * 60_000; // no chunk for this long: the recorder has gone

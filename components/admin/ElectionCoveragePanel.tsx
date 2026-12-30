@@ -11,6 +11,7 @@ import { PRO_BACKSTAGE_MAX, PRO_ON_AIR_MAX, ROOM_LISTENERS_CEILING, ROOM_MODS_MA
 import { LINE_MAX } from "@/lib/studio-crew";
 import { CHANNEL_NAME, CROWD_CHANNELS, CROWD_MAX, type CrowdLinks } from "@/lib/crowd";
 import { DEFAULT_PROMOS, OWN_PROMOS_MAX, PROMO, PROMO_IDS, type CrowdPromos } from "@/lib/crowd-promos";
+import { ELECTION_SAVE_HOURS } from "@/lib/live-recording";
 import { youtubeVideoId } from "@/lib/platform-comments";
 import { ELECTION_PATH } from "@/lib/election-page";
 import type { CrowdReady } from "@/lib/crowd-server";
@@ -38,6 +39,7 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const [promoMsg, setPromoMsg] = useState("");
   const [tube, setTube] = useState("");
   const [tubeMsg, setTubeMsg] = useState("");
+  const [savesMsg, setSavesMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,6 +70,10 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const saveTube = (on: boolean) => {
     setBusy(true); setTubeMsg("");
     call({ action: "tube", on, link: tube }).then((j) => setTubeMsg(on ? j.tubeSays || "The crowd is on YouTube's player." : "The crowd is on our own player.")).catch((e) => setTubeMsg(e.message)).finally(() => setBusy(false));
+  };
+  const saveSaves = (on: boolean) => {
+    setBusy(true); setSavesMsg("");
+    call({ action: "saves", on }).catch((e) => setSavesMsg(e.message)).finally(() => setBusy(false));
   };
   const save = (on?: boolean) => act({ action: "save", ...(on === undefined ? {} : { on }), dates: dates.map((d) => ({ name: d.name, from: fromInput(d.from), until: fromInput(d.until) })) },
     on === undefined ? "Dates saved." : on ? "Election coverage is on." : "Election coverage is off.");
@@ -156,6 +162,18 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
         </form>
         {tubeMsg && <p className="mt-2 text-sm text-ink" role="status">{tubeMsg}</p>}
         {youtubeVideoId(tube) && <div className="mt-3 max-w-md"><p className="mb-1 text-sm text-slate">Try it here, as viewers get it:</p><TubePlayer key={youtubeVideoId(tube)} id={youtubeVideoId(tube)!} title="Our YouTube live" onRefused={() => setTubeMsg("YouTube won't play this one on other sites. In YouTube Studio open the live, choose Edit, tick Allow embedding and save.")} /></div>}
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-display text-2xl text-ink" id="saves-switch">Saved every {ELECTION_SAVE_HOURS} hours</h2>
+          <button type="button" role="switch" aria-checked={c.saves !== false} aria-labelledby="saves-switch" disabled={busy} onClick={() => saveSaves(c.saves === false)}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${c.saves !== false ? "bg-crimson" : "bg-rule"}`}>
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${c.saves !== false ? "left-6" : "left-1"}`} />
+          </button>
+        </div>
+        <p className="mt-1 text-sm text-slate">While a live on the list goes on, its last {ELECTION_SAVE_HOURS} hours go to its host&apos;s NotesCube as a public video, with a highlight on ClockIt-Na and their journal when ClockIt-Na is ticked. The live never stops for it. The host can take any of them down in NotesCube&apos;s studio. A change counts from the next recording.</p>
+        {savesMsg && <p className="mt-2 text-sm text-crimson" role="alert">{savesMsg}</p>}
       </section>
 
       <section>

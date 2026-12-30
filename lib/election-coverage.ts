@@ -28,7 +28,7 @@ export type ElectionDates = { name: string; from: string; until: string };
 // links: where else the coverage is live (lib/crowd.ts), for the crowd page and the backup page.
 // promos: the invitation to join and our own programmes under the picture (lib/crowd-promos.ts).
 // tube: the crowd watches our YouTube live on the election's page, in YouTube's own player (lib/crowd-tube.ts).
-export type ElectionCoverage = { links?: CrowdLinks; promos?: CrowdPromos; tube?: Tube; on: boolean; dates: ElectionDates[]; entries: ElectionEntry[]; at?: string; byEmail?: string };
+export type ElectionCoverage = { links?: CrowdLinks; promos?: CrowdPromos; tube?: Tube; saves?: boolean; on: boolean; dates: ElectionDates[]; entries: ElectionEntry[]; at?: string; byEmail?: string };
 
 // Owner, 30 Dec 2026: "Use notesapp.name.ng during the #NigeriaDecides2027 more". The address the coverage is shared under, and its tag.
 export const ELECTION_SITE = "https://www.notesapp.name.ng";

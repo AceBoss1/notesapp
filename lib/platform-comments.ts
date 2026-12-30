@@ -67,4 +67,7 @@ export function facebookComments(body: unknown): PlatformComment[] {
 
 // YouTube's quota (10,000 units a day for a project; a read of the chat costs about 5): every screen waits at least this long between reads.
 export const YOUTUBE_MIN_WAIT_MS = 8_000;
+// An election live goes on all day and its page asks YouTube for its viewers too (lib/crowd-tube.ts), so its comments come in once a minute:
+// 7,200 and 1,440 of the 10,000 units.
+export const YOUTUBE_ALL_DAY_WAIT_MS = 60_000;
 export const FACEBOOK_MIN_WAIT_MS = 6_000;

@@ -9,6 +9,8 @@ import { GUEST_BEAT_MS, GUEST_NO_TEXT } from "@/lib/live-guests";
 import type { GuestView } from "@/lib/live-guests-server";
 import { usePopCorners } from "./LivePopularity";
 import LivePlayer, { FeedGate, FollowPlus } from "./LivePlayer";
+import { viaClockit } from "@/lib/live-destinations";
+import { clockitTubeHref } from "@/lib/crowd-tube";
 import { electionHref } from "@/lib/election-page";
 import { creatorLink } from "@/lib/referrals";
 
@@ -119,7 +121,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   const [inside, setInside] = useState(true); // ?in=1: they chose the live itself on that page
   useEffect(() => setInside(new URLSearchParams(window.location.search).get("in") === "1"), []);
   const crowd = v?.crowd === true && !watching && !inside;
-  useEffect(() => { if (crowd && window.location.pathname === `/live/${id}`) window.location.replace(crowdHref); }, [crowd, id, crowdHref]);
+  useEffect(() => { if (crowd && window.location.pathname === `/live/${id}`) window.location.replace(viaClockit(window.location.search) ? clockitTubeHref(id) : crowdHref); }, [crowd, id, crowdHref]);
 
   // In the feed: start watching once, as soon as the live is known to be open to guests.
   const autoStarted = useRef(false);

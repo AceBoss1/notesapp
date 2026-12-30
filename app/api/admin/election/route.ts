@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { AccessError, getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { isSuper } from "@/lib/admin-access";
-import { ElectionError, addElectionEntry, electionLog, getElectionCoverage, removeElectionEntry, saveElection, saveElectionLinks, saveElectionPromos, saveElectionTube } from "@/lib/election-coverage-server";
+import { ElectionError, addElectionEntry, electionLog, getElectionCoverage, removeElectionEntry, saveElection, saveElectionLinks, saveElectionPromos, saveElectionSaves, saveElectionTube } from "@/lib/election-coverage-server";
 import { checkTube, crowdReady, setTube, standbyUrl, writeStandby } from "@/lib/crowd-server";
 import { cleanTube, tubeSays } from "@/lib/crowd-tube";
 import { CommunityError } from "@/lib/community-server";
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
     if (body.action === "check") return NextResponse.json({ ready: await crowdReady(ELECTION_SITE) });
+    if (body.action === "saves") return NextResponse.json({ coverage: await saveElectionSaves(db, me, body.on), log: await electionLog(db) });
     if (body.action === "tube") {
       const t = cleanTube(body), check = t.ok && t.tube.on ? await checkTube(t.tube.id) : null;
       const saved = await saveElectionTube(db, me, body);

@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { randomInt } from "crypto";
 import { setting } from "@/lib/config";
 import { CommunityError } from "./community-server";
@@ -8,7 +8,7 @@ import {
 } from "./crowd";
 import { DEFAULT_PROMOS, promoCards, type PromoId, type PromoState } from "./crowd-promos";
 import { standbyHtml } from "./crowd-standby";
-import { TUBE_ASK_MS, TUBE_CROWD, TUBE_TICK_MS, readTube, type Tube, type TubeCheck, type TubeNow } from "./crowd-tube";
+import { TUBE_ASK_MS, TUBE_CROWD, TUBE_TICK_MS, readTube, type Tube, type TubeCheck, type TubeNow, type CrowdPlace, type PlaceCounts } from "./crowd-tube";
 import { ELECTION_SITE, ELECTION_TAG } from "./election-coverage";
 import { getElectionCoverage, isElectionLive } from "./election-coverage-server";
 import { showsSources } from "./live-destinations";
@@ -138,6 +138,13 @@ export async function electionPageInfo(db: Firestore, now = new Date()): Promise
   const p = c.promos ?? DEFAULT_PROMOS;
   return { dates: c.dates, links: c.links ?? {}, invite: p.invite, promos: promoCards(p, await promoStates(db, now)), again: host ? `/u/${encodeURIComponent(host)}` : "", ...(c.tube?.on && c.tube.id ? { yt: { id: c.tube.id, s: 1 } } : {}) };
 }
+// The parts of a live saved to NotesCube so far (lib/live-recording.ts ELECTION_SAVE_HOURS), the newest first, for its page there.
+export type SavedPart = { id: string; title: string };
+export async function savedParts(db: Firestore, liveId: string): Promise<SavedPart[]> {
+  const snap = await db.collection("cubeVideos").where("fromLive.roomId", "==", liveId).limit(60).get();
+  return snap.docs.map((d) => d.data()).filter((v) => v.status === "ready" && !!v.publishedAt && v.visibility === "public").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .slice(0, 8).map((v) => ({ id: String(v.id), title: String(v.title) }));
+}
 // Whether someone with an account who opened a live's link goes to the page (its host and anyone with a job or a place in it don't).
 export async function opensOnPage(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ page: boolean }> {
   const key = String(id ?? "");
@@ -198,7 +205,7 @@ export async function setTube(db: Firestore, tube: Tube | undefined, store: Crow
     const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
     const { yt, ...rest } = cur ?? ({ v: 1, at, lives: [] } as OnNow);
     // The same video keeps its numbers; a new one keeps ours and waits for YouTube's.
-    const o: OnNow = { ...rest, at, ...(on ? { yt: yt?.id === tube!.id ? yt : { id: tube!.id, s: yt?.s ?? 1, ...(yt?.at ? { n: yt.n, at: yt.at } : {}) } } : {}) };
+    const o: OnNow = { ...rest, at, ...(on ? { yt: yt?.id === tube!.id ? yt : { id: tube!.id, s: yt?.s ?? 1, ...(yt?.l ? { l: yt.l } : {}), ...(yt?.at ? { n: yt.n, at: yt.at, ...(yt.p ? { p: yt.p } : {}) } : {}) } } : {}) };
     t.set(onRef(db), o);
     return o;
   });
@@ -222,14 +229,14 @@ export async function tickTube(db: Firestore, store: CrowdStore = realCrowdStore
   });
   const id = due && ((await onRef(db).get()).data() as OnNow | undefined)?.yt?.id;
   if (!due || !id) return null;
-  const [n, said] = await Promise.all([crowdCount(db, TUBE_CROWD, now), due.asks ? ask!(id).catch((e) => { console.error("[crowd] youtube", e); return null; }) : null]);
+  const [{ n, ...p }, l, said] = await Promise.all([crowdCounts(db, TUBE_CROWD, now), crowdLikes(db), due.asks ? ask!(id).catch((e) => { console.error("[crowd] youtube", e); return null; }) : null]);
   const next = await db.runTransaction(async (t) => {
     const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
     if (cur?.yt?.id !== id) return null; // moved on meanwhile
     const { y: oldY, yAt: oldAt } = cur.yt, at = now.toISOString();
     const y = said ? said.viewers ?? undefined : oldY, yAt = said ? at : oldAt;
     // YouTube's number says how big the crowd is before ours has been counted, so a rush never has every page calling home.
-    const yt: TubeNow = { id, n, at, s: sampleFor(Math.max(n, y ?? 0)), ...(y !== undefined && yAt ? { y, yAt } : {}) };
+    const yt: TubeNow = { id, n, p, l, at, s: sampleFor(Math.max(n, y ?? 0)), ...(y !== undefined && yAt ? { y, yAt } : {}) };
     const o: OnNow = { ...cur, yt };
     t.set(onRef(db), o);
     return o;
@@ -245,7 +252,7 @@ const samples = new Map<string, { at: number; max: number }>();
 export const resetCrowdSamples = () => { samples.clear(); };
 const minuteOf = (now: Date) => Math.floor(now.getTime() / 60_000);
 // "Still watching", once a minute from one page in `sample`: it stands for that many, never more than the count now allows.
-export async function crowdBeat(db: Firestore, id: unknown, sample: unknown, now = new Date()): Promise<{ ok: true }> {
+export async function crowdBeat(db: Firestore, id: unknown, sample: unknown, now = new Date(), place?: CrowdPlace): Promise<{ ok: true }> {
   const key = String(id ?? "");
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(key)) throw new CommunityError(404, "That live wasn't found.");
   // Read outside the transaction: this doc is written with every piece, and a beat mustn't wait on it.
@@ -257,19 +264,33 @@ export async function crowdBeat(db: Firestore, id: unknown, sample: unknown, now
   const ref = crowdRef(db, key).collection("beats").doc(`${m % SLOTS}_${randomInt(SHARDS)}`);
   const w = Math.min(cleanSample(sample), max);
   await db.runTransaction(async (t) => {
-    const c = (await t.get(ref)).data() as { m: number; n: number } | undefined;
-    t.set(ref, c?.m === m ? { m, n: c.n + w } : { m, n: w });
+    const c = (await t.get(ref)).data() as Beats | undefined, old = c?.m === m ? c : undefined;
+    t.set(ref, { ...(old ?? {}), m, n: (old?.n ?? 0) + w, ...(place ? { [place]: (old?.[place] ?? 0) + w } : {}) });
   });
   return { ok: true };
 }
+type Beats = { m: number; n: number } & Partial<PlaceCounts>; // n: everyone; cube, clockit: those of them who watch there
 // The last whole minute, or this one if it's already ahead (the first minute, or a rush in).
-export async function crowdCount(db: Firestore, id: string, now = new Date()): Promise<number> {
+export const crowdCount = async (db: Firestore, id: string, now = new Date()): Promise<number> => (await crowdCounts(db, id, now)).n;
+export async function crowdCounts(db: Firestore, id: string, now = new Date()): Promise<{ n: number } & PlaceCounts> {
   const m = minuteOf(now), beats = crowdRef(db, id).collection("beats");
   const refs = [m - 1, m].flatMap((x) => Array.from({ length: SHARDS }, (_, i) => beats.doc(`${x % SLOTS}_${i}`)));
-  const docs = (await db.getAll(...refs)).map((d) => d.data() as { m: number; n: number } | undefined);
-  const sum = (x: number) => docs.reduce((n, d) => n + (d?.m === x ? d.n : 0), 0);
-  return Math.max(sum(m - 1), sum(m));
+  const docs = (await db.getAll(...refs)).map((d) => d.data() as Beats | undefined);
+  const sum = (x: number, k: "n" | CrowdPlace) => docs.reduce((n, d) => n + (d?.m === x ? d[k] ?? 0 : 0), 0);
+  const at = sum(m, "n") > sum(m - 1, "n") ? m : m - 1;
+  return { n: sum(at, "n"), cube: sum(at, "cube"), clockit: sum(at, "clockit") };
 }
+
+// Likes on the pages that show YouTube's player: once for each browser, and again one in `sample` stands for that many. Shared out over
+// a few docs, as the count is. They stay when the live moves to a new YouTube video.
+const likesRef = (db: Firestore) => crowdRef(db, TUBE_CROWD).collection("likes");
+export async function crowdLike(db: Firestore, sample: unknown): Promise<{ ok: true }> {
+  const max = await crowdRef(db, TUBE_CROWD).get().then((d) => (d.exists ? Number(d.get("sample")) || 1 : 0));
+  if (!max) throw new CommunityError(404, "That live wasn't found.");
+  await likesRef(db).doc(String(randomInt(SHARDS))).set({ n: FieldValue.increment(Math.min(cleanSample(sample), max)) }, { merge: true });
+  return { ok: true };
+}
+const crowdLikes = async (db: Firestore) => (await likesRef(db).get()).docs.reduce((n, d) => n + (Number(d.get("n")) || 0), 0);
 
 // ── Whether Cloudflare is ready for a crowd (Admin → Election coverage) ──
 // Two reads of a small file, as a browser on our site would make them: the second must come from Cloudflare's cache, with the short

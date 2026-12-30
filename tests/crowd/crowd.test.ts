@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { CROWD_GUESTS_MAX, CROWD_KEEP, CROWD_MAX, CROWD_QUIET_MS, CROWD_SIZES, CROWD_WINDOW, SAMPLES, cleanLinks, cleanSample, crowdDoor, crowdLink, crowdQuiet, linkList, masterPlaylist, mediaPlaylist, pieceKey, readPiece, sampleFor, takePiece, type CrowdState } from "../../lib/crowd";
 import { DEFAULT_PROMOS, PROMO, cleanPromos, promoCards } from "../../lib/crowd-promos";
+import { CROWD_COMMENTS_A_MINUTE, CROWD_COMMENT_MAX, cleanCrowdComment, nextComment, type CommentMinute } from "../../lib/crowd-comments";
 import { cleanTube, readTube, tubeCounts } from "../../lib/crowd-tube";
 import { standbyHtml } from "../../lib/crowd-standby";
 import { crowdReady, type CrowdStore } from "../../lib/crowd-server";
@@ -90,6 +91,17 @@ import { ELECTION_PATH, chosenLive, isElectionPath, livesNow, pageSays, votes } 
   const tubeAt = "2027-01-16T10:00:00.000Z", T0 = Date.parse(tubeAt);
   assert.deepEqual(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt, y: 7, yAt: tubeAt }, T0 + 1_000), { ours: 5, youtube: 7 });
   assert.deepEqual(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt }, T0 + 6 * 60_000), { ours: null, youtube: null }, "an old number isn't shown");
+  assert.deepEqual(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt, p: { cube: 2, clockit: 0 } }, T0, "cube"), { ours: 2, youtube: null }, "NotesCube shows its own viewers");
+  assert.equal(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt }, T0, "clockit").ours, null);
+
+  // ── comments from the crowd ──
+  for (const fine of ["Well done to the reporters", "We vote. Me too", "Turnout is 45.5% here, 1,204 votes", "Results at 10:30 am"]) assert.deepEqual(cleanCrowdComment(` ${fine}\n`), { ok: true, text: fine });
+  assert.deepEqual(cleanCrowdComment("a\u202Eb"), { ok: true, text: "a b" });
+  for (const no of ["", "  \n", "x".repeat(CROWD_COMMENT_MAX + 1), "see https://evil.test", "go to win-cash.com now", "mail me@x.test", "call 0803 123 4567 89", "+234 803 123 4567", null, {}]) assert.equal(cleanCrowdComment(no).ok, false, String(no));
+  let minute: CommentMinute | undefined;
+  for (let i = 0; i < CROWD_COMMENTS_A_MINUTE; i++) { const n = nextComment(minute, 60_000 + i); assert.ok(n); minute = n; }
+  assert.equal(nextComment(minute, 119_999), null, "this minute is full");
+  assert.deepEqual(nextComment(minute, 120_000), { m: 2, n: 1 });
 
   // ── the other channels' links ──
   const l = cleanLinks({ youtube: "youtube.com/@na/live", facebook: " https://www.facebook.com/na.notesapp/live ", linkedin: "" });

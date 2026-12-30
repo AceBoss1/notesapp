@@ -40,6 +40,7 @@ import { CameraFiles } from "@/components/studio/CameraFilesPanel";
 import { useCameraRecorder } from "@/components/studio/useCameraRecorder";
 import { gb } from "@/lib/camera-recordings";
 import TalkbackOverlay from "@/components/studio/TalkbackOverlay";
+import CrowdCard from "@/components/studio/CrowdCard";
 import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
 import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
@@ -1290,6 +1291,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
               id: "comments", label: "Comments", icon: "comments", body: (
                 <div className="flex min-h-0 flex-1 flex-col">
                   {may("onair") && deskOn && <div className="flex-none border-b border-white/10 p-3"><OnAirQueue studio={studio} desk={desk} /></div>}
+                  {(role === "host" || may("onair")) && room.profile && <CrowdCard id={id} here={listening} />}
                   {(role === "host" || may("onair")) && room.profile && <div className="flex-none border-b border-white/10 p-3"><PlatformComments connected={{ youtube: room.profile.youtube?.videoId, facebook: room.profile.facebook?.videoId }}
                     onConnect={(platform, link) => capi("/api/lives", { action: "comments_connect", id, platform, link })} /></div>}
                   <RoomChatPanel embedded id={id} me={me} room={room} relay={relayRoom} live={live} perms={[...perms, ...(live.you?.mod ? COMMUNITY_MOD_PERMS : [])]} act={act} open onClose={() => {}} onNew={() => {}} remove={(mid) => act({ action: "unchat", messageId: mid })} />

@@ -99,6 +99,23 @@ and separate on notesapp"; "Allow the views to double count" (owner, 30 Dec 2026
 - **Each new YouTube live has a new link.** Paste it and press "Move everyone to this live": people watching go on with it. Keep each under 12 hours, or YouTube
   may not keep its replay (support.google.com/youtube/answer/6247592).
 
+## Comments and views back in the original live, and the 4-hour saves
+
+"Make comments available to be fed back to original live"; "Every 4hrs it saves in NotesCube, and drops a highlight on journal and ClockIt-Na" (owner, 30 Dec
+2026; samples approved the same day).
+
+- **Comments** (`lib/crowd-comments.ts`, `POST /api/lives/crowd` `{ action: "comment" }`): members only; one every 30 seconds each; about 60 a minute in all, and
+  past that the page says it's busy. No links, email addresses or long numbers. They go into the live's own chat, marked NotesCube or ClockIt-Na when typed there,
+  and show on the page with it. Someone removed from the live can't send any. An under-18's comment reaches the team only. Nothing goes on air until a producer picks it.
+- **YouTube's comments** come in once a minute in a live on the list (`YOUTUBE_ALL_DAY_WAIT_MS`): 7,200 of the 10,000 units a day, beside 1,440 for the viewers.
+- **NotesCube and ClockIt-Na** (`components/crowd/TubePlace.tsx`): `/cube/live/<id>` and `/clockit/live/<id>` show YouTube's player while the crowd is on it. On
+  ClockIt-Na the buttons are under the video, because YouTube allows nothing in front of it. The host, the team and people with a place in the live get the live itself.
+- **Watching now** (`components/studio/CrowdCard.tsx`): the numbers for each place, in the live's chat side, for the host and producers.
+- **Saved every 4 hours** (`ELECTION_SAVE_HOURS`, `services/room-recorder/save.mjs`): the recorder joins the crowd's own 4-second pieces in their biggest size, so
+  nothing is encoded again and what goes to YouTube never stops. Each part is a recording of its own (`<rid>_s1`, `_s2`…), saved public on the host's NotesCube once
+  the content checks pass, with a highlight on ClockIt-Na and their journal where ClockIt-Na is ticked. Never with a teen on stage. The last part ends with the live.
+  Admin → Election coverage → Saved every 4 hours switches it off. **The recorder must be put up again** (docs/RECORDER.md) before this works.
+
 ## What goes out (YouTube, Facebook, LinkedIn and the crowd page)
 
 - For a live that goes out as it happens, the recorder adds `?ms=1000` and `RecorderPage` fills the tab, 1280×720, with the studio's own picture

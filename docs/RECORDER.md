@@ -52,6 +52,7 @@ gcloud run deploy room-recorder \
 
 - **`--allow-unauthenticated`** is needed because the app calls it over the internet; every request is still checked against the
   signature, and an unsigned one is refused.
+- **The 4-hour saves** of an election live (`save.mjs`) need no more machine: they join pieces it has already made. They start with the first recording after this version is up.
 - **The big size** (8 vCPU, 8 GiB, one live each) is for a live with a crowd page: it encodes three more sizes. See `docs/ELECTION_COVERAGE.md`.
 - **`--no-cpu-throttling`** (CPU always allocated) is required: a recording runs long after the `/start` request has been answered,
   and Cloud Run would otherwise freeze the instance between requests. You pay for the instance while it is up.

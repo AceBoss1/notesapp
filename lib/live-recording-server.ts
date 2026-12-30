@@ -1,3 +1,4 @@
+import { activityMarks } from "./live-highlights";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { linkedinRtmpTarget } from "./linkedin-live-server";
 import { streamTargetsFor } from "./stream-destinations-server";
@@ -24,7 +25,7 @@ import { getElectionCoverage, isElectionHost, isElectionLive } from "./election-
 import { crowdLive, endCrowd } from "./crowd-server";
 import { holdsLiveTicket } from "./live-door-server";
 import {
-  CHUNK_MAX_BYTES, ELECTION_PART_HOURS, PART_QUIET_MS, PART_YOUNG_MS, PART_YOUNG_TRIES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
+  CHUNK_MAX_BYTES, ELECTION_PART_HOURS, ELECTION_SAVE_HOURS, SAVE_LEAST_SECONDS, SAVE_QUIET_MS, saveOfRid, saveTitle, PART_QUIET_MS, PART_YOUNG_MS, PART_YOUNG_TRIES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
   mayWatch, partReady, recordingFigures, recordingSettings, replayJournalDraft, shouldRecord,
   type RecordingDoc, type RecordingFigures, type RecordingFile, type RecordingFileKind, type RecordingSettings, type ReplayDoc, type RoomRecordingState,
 } from "./live-recording";
@@ -216,9 +217,11 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
   // On the election list (lib/election-coverage.ts) each part runs ELECTION_PART_HOURS and the next one starts by itself (nextPart below).
   const election = await isElectionLive(db, room, roomId, now);
   const hours = election ? ELECTION_PART_HOURS : recordingHoursWithPass(s.maxHours, pass);
+  const crowd = election && (await crowdLive(db, room, roomId, now));
+  const saves = crowd && (await getElectionCoverage(db, now.getTime())).saves !== false;
   const rec: RecordingDoc = {
     roomId, cid: room.cid, communityName: room.communityName, title: room.title, hostUid: room.hostUid, hostName: room.hostName,
-    status: "starting", startedAt: now.toISOString(), published: false, files: {}, stage: [room.hostUid], ...(st.forced ? { forced: true } : {}), ...(pass ? { staffPass: true } : {}), ...(election ? { hours } : {}), ...(st.part ? { part: st.part } : {}),
+    status: "starting", startedAt: now.toISOString(), published: false, files: {}, stage: [room.hostUid], ...(st.forced ? { forced: true } : {}), ...(pass ? { staffPass: true } : {}), ...(election ? { hours } : {}), ...(saves ? { saves: true } : {}), ...(st.part ? { part: st.part } : {}),
     ...(room.paid ? { liveEventId: room.paid.eventId, ...(room.paid.record !== "replay" ? { safetyOnly: true } : {}) } : {}),
   };
   await recRef(db, st.rid).set(rec);
@@ -238,7 +241,7 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
       // NotesCube: an MP3 of the sound too, for a voice-only replay saved as NotesCube audio (it plays on older iPhones, WebM may not).
       ...(room.profile?.cube ? { mp3: true } : {}),
       // The crowd page (lib/crowd.ts): the delayed stream anyone can watch, for a live on the election list.
-      ...(election && (await crowdLive(db, room, roomId, now)) ? { hls: true, ...((await getPictureConfig(db, now.getTime()).catch(() => null))?.recorder === false ? { keepHigh: true } : {}) } : {}),
+      ...(crowd ? { hls: true, ...(saves ? { saveSeconds: ELECTION_SAVE_HOURS * 3600 } : {}), ...((await getPictureConfig(db, now.getTime()).catch(() => null))?.recorder === false ? { keepHigh: true } : {}) } : {}),
     });
   } catch (e) {
     const why = e instanceof Error ? e.message.slice(0, 200) : "the recorder didn't answer";
@@ -351,6 +354,7 @@ export async function nextPart(db: Firestore, roomId: string, rid: string, now =
 // One chunk (~10 seconds) of one file. Chunks of a file come in order, one at a time (the recorder waits for each answer); a chunk sent
 // twice (a retry) is taken once.
 export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, seqIn: unknown, bytes: Uint8Array, deps: Pick<RecordingDeps, "store"> = realRecordingDeps(), now = new Date()): Promise<{ ok: true; duplicate?: boolean; parts: number }> {
+  await openSave(db, rid, now);
   const { ref, r } = await readRec(db, rid);
   const kind = kindIn as RecordingFileKind;
   if (!RECORDING_FILES.includes(kind)) throw fail(400, "Which file?");
@@ -364,7 +368,8 @@ export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, 
   const store = deps.store();
   const prev = r.files[kind];
   if (prev && seq <= prev.lastSeq) return { ok: true, duplicate: true, parts: prev.parts.length };
-  const f: RecordingFile = prev ?? { key: fileKey(ref.id, kind), type: fileType(kind), uploadId: await store.createMultipart(fileKey(ref.id, kind), fileType(kind)), parts: [], pending: [], lastSeq: 0, size: 0, done: false };
+  const [key, type] = r.saveOf ? [`recordings/${ref.id}/stage.ts`, "video/mp2t"] : [fileKey(ref.id, kind), fileType(kind)];
+  const f: RecordingFile = prev ?? { key, type, uploadId: await store.createMultipart(key, type), parts: [], pending: [], lastSeq: 0, size: 0, done: false };
   const pendingKey = `recordings/${ref.id}/pending/${kind}/${String(seq).padStart(6, "0")}`;
   await store.put(pendingKey, bytes, f.type);
   f.pending = [...f.pending, { seq, size: bytes.byteLength, key: pendingKey }];
@@ -372,6 +377,31 @@ export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, 
   if (partReady(f.pending)) await flushPart(store, f);
   await ref.update({ [`files.${kind}`]: f, lastAt: now.toISOString(), ...(r.status === "starting" ? { status: "recording" } : {}) });
   return { ok: true, parts: f.parts.length };
+}
+// The first chunk of a length saved while the live goes on (ELECTION_SAVE_HOURS) opens its recording, from the one it's part of.
+async function openSave(db: Firestore, ridIn: unknown, now: Date): Promise<void> {
+  const rid = String(ridIn ?? ""), of = saveOfRid(rid);
+  if (!of || (await recRef(db, rid).get()).exists) return;
+  const main = (await recRef(db, of.main).get()).data() as RecordingDoc | undefined;
+  if (!main?.saves || main.saveOf) throw fail(404, "That recording wasn't found.");
+  const doc: RecordingDoc = {
+    roomId: main.roomId, cid: main.cid, communityName: main.communityName, title: main.title, hostUid: main.hostUid, hostName: main.hostName, status: "recording", startedAt: now.toISOString(), lastAt: now.toISOString(),
+    published: false, files: {}, stage: main.stage, hours: ELECTION_SAVE_HOURS + 1, saveOf: of.main, hadVideo: true,
+  };
+  await recRef(db, rid).create(doc).catch((e: { code?: number }) => { if (e?.code !== 6) throw e; }); // 6: another request just opened it
+}
+// Its title says the hours it covers, a teen on stage in the live keeps it private as they would the whole, and the comments of those
+// hours say where its highlight is.
+async function closeSave(db: Firestore, r: RecordingDoc, seconds: number, now: Date): Promise<Partial<RecordingDoc>> {
+  const secs = seconds > 0 ? seconds : Math.max(1, (Date.parse(r.lastAt ?? now.toISOString()) - Date.parse(r.startedAt)) / 1000);
+  // The first chunk came up to a minute after its first second, so the start is counted back from the last one.
+  const start = Math.min(Date.parse(r.startedAt), Date.parse(r.lastAt ?? r.startedAt) - secs * 1000), from = new Date(start).toISOString();
+  const [main, chat] = await Promise.all([
+    recRef(db, r.saveOf!).get().then((d) => d.data() as RecordingDoc | undefined),
+    db.collection(`communityRooms/${r.roomId}/chat`).where("at", ">=", from).where("at", "<", new Date(start + secs * 1000).toISOString()).select("at", "ev").limit(20_000).get(),
+  ]);
+  const marks = activityMarks(chat.docs.map((d) => d.data()), from);
+  return { startedAt: from, seconds: Math.round(secs), title: saveTitle(r.title, start, secs, 100), ...(main?.stage ? { stage: main.stage } : {}), ...(main?.teenOnStage ? { teenOnStage: true } : {}), ...(marks ? { marks } : {}) };
 }
 // The waiting chunks, joined in order into the next part (the small objects go once the part is up).
 async function flushPart(store: RecordingStore, f: RecordingFile): Promise<void> {
@@ -415,9 +445,10 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
   const keepUntil = r.keepUntil ?? keepUntilFrom(ended, s.keepDays);
   const seconds = Number(info.seconds);
   const status: RecordingDoc["status"] = Object.keys(files).length ? "ready" : "failed";
+  const saved = r.saveOf && status === "ready" ? await closeSave(db, r, Number.isFinite(seconds) ? seconds : 0, now) : {};
   await ref.update({
     files, status, readyAt: now.toISOString(), endedAt: ended, keepUntil, firstKeepUntil: r.firstKeepUntil ?? keepUntil,
-    hadVideo: info.hadVideo === true || r.hadVideo === true, ...(Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds) } : {}),
+    hadVideo: info.hadVideo === true || r.hadVideo === true, ...(Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds) } : {}), ...saved,
     ...(status === "failed" && !r.why ? { why: "Nothing was recorded." } : {}),
   });
   // Stopped at its longest length while the room goes on: the room says so (the notice stays, since the start was recorded).
@@ -446,10 +477,13 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
   const voiceOnly = r.hadVideo !== true;
   const src = voiceOnly ? (r.files.mp3?.done ? r.files.mp3 : r.files.audio) : r.files.stage;
   if (r.status !== "ready" || r.cubeVideoId || r.safetyOnly || r.teenOnStage || !src?.done) return null;
+  // Saved in lengths while it went on: those are its NotesCube videos (the whole is longer than Stream takes).
+  if (r.saves && !opts.replayId && (await recRef(db, `${ref.id}_s1`).get()).exists) return null;
+  if (r.saveOf && (r.seconds ?? 0) < SAVE_LEAST_SECONDS) return null;
   const room = (await db.doc(`communityRooms/${r.roomId}`).get()).data() as RoomDoc | undefined;
-  const fromReplay = !!opts.replayId;
+  const fromReplay = !!opts.replayId, open = fromReplay || !!r.saveOf; // open: public, and published as soon as it's ready
   if (!room?.profile || room.hostUid !== r.hostUid) return null;
-  if (fromReplay ? room.profile.audience !== "everyone" : !room.profile.cube) return null;
+  if (open ? room.profile.audience !== "everyone" : !room.profile.cube) return null;
   const host = (await db.doc(`users/${r.hostUid}`).get()).data() ?? {};
   if (host.teen === true || host.keepHidden === true || host.suspended === true) return null;
   const stream = deps.stream(), store = deps.store();
@@ -483,10 +517,10 @@ export async function replayToCube(db: Firestore, rid: unknown, deps: Pick<Recor
     const at = now.toISOString();
     const day = new Date(r.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
     await vref.set({
-      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp${room.profile.cube ? " and NotesCube" : ""}, ${day}.`, tags: ["live"], category: voiceOnly ? "Podcasts" : "Other", visibility: fromReplay ? "public" : "private",
+      id: vref.id, channelUid: r.hostUid, title, description: `Recorded live on #NotesApp${room.profile.cube ? " and NotesCube" : ""}, ${day}.`, tags: ["live"], category: voiceOnly ? "Podcasts" : "Other", visibility: open ? "public" : "private",
       ...media, ...(r.seconds ? { durationSec: r.seconds } : {}), views: 0, likes: 0, dislikes: 0, comments: 0, createdAt: at, updatedAt: at,
       young: !!channel.young, searchTerms: videoTerms({ title, tags: ["live"] }, channel), channelName: channel.name, channelUsername: channel.username,
-      fromLive: { roomId: r.roomId, rid: ref.id, ...(fromReplay ? { replayId: opts.replayId } : {}) }, ...(fromReplay ? { publishWhenReady: true } : {}),
+      fromLive: { roomId: r.roomId, rid: ref.id, ...(fromReplay ? { replayId: opts.replayId } : {}) }, ...(open ? { publishWhenReady: true } : {}),
       // A video live its host sent to ClockIt-Na (ticked in the setup, so not lives from before it was there): a highlight goes to
       // ClockIt-Na once this video is public (lib/live-highlights-server.ts). Voice-only lives have no picture to clip.
       ...(!voiceOnly && room.profile.clockit === true ? { highlightDue: true } : {}),
@@ -528,7 +562,8 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
   for (const d of open.docs) {
     const r = d.data() as RecordingDoc;
     const quiet = now.getTime() - Date.parse(r.endedAt ?? r.startedAt) > (r.endedAt ? 2 * 3600_000 : ((r.hours ?? recordingHoursWithPass(s.maxHours, r.staffPass === true)) + 2) * 3600_000);
-    if (!quiet) continue;
+    const gone = !!r.saveOf && now.getTime() - Date.parse(r.lastAt ?? r.startedAt) > SAVE_QUIET_MS;
+    if (!quiet && !gone) continue;
     await finalizeRecording(db, d.id, {}, deps, now).then(() => finished++).catch((e) => console.error("[recording] couldn't finish", d.id, e));
   }
   await keepElectionLives(db, deps, now).catch((e) => console.error("[recording] election lives", e));

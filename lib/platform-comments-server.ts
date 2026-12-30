@@ -4,7 +4,8 @@ import { setting } from "./config";
 import { CommunityError } from "./community-server";
 import { ROOM_CHAT_MAX, type RoomChat, type RoomDoc } from "./rooms";
 import { tellLiveRoom } from "./live-rooms-edge";
-import { FACEBOOK_MIN_WAIT_MS, YOUTUBE_MIN_WAIT_MS, facebookComments, facebookVideoId, youtubeComments, youtubeVideoId, type PlatformComment } from "./platform-comments";
+import { isElectionLive } from "./election-coverage-server";
+import { FACEBOOK_MIN_WAIT_MS, YOUTUBE_ALL_DAY_WAIT_MS, YOUTUBE_MIN_WAIT_MS, facebookComments, facebookVideoId, youtubeComments, youtubeVideoId, type PlatformComment } from "./platform-comments";
 
 // Comments from the creator's own YouTube and Facebook lives (Media Studio Pro Phase 2, docs/MEDIA_STUDIO_PRO.md). As LinkedIn's
 // (lib/linkedin-live-server.ts): the producer pastes the live's link once, the host's or a producer's room asks every few seconds, and our
@@ -75,8 +76,9 @@ const lineId = (at: number, src: string, id: string) => `${String(at).padStart(1
 // The room asks every few seconds: new comments from each connected platform become chat lines. A short lease on the room (next) keeps two
 // producers' screens from bringing the same comments in twice, and keeps each platform's reads within its limits.
 export async function syncPlatformComments(db: Firestore, uid: string, roomId: unknown, f: PlatformFetch = platformFetch, now = new Date()): Promise<{ added: number; youtube: boolean; facebook: boolean }> {
-  const { id, ref } = await roomFor(db, uid, roomId);
+  const { id, ref, r: room } = await roomFor(db, uid, roomId);
   const t = now.getTime();
+  const ytWait = room.profile?.youtube && (await isElectionLive(db, room, id, now)) ? YOUTUBE_ALL_DAY_WAIT_MS : YOUTUBE_MIN_WAIT_MS;
   const status = platformCommentsStatus();
   const claim = await db.runTransaction(async (tx) => {
     const r = (await tx.get(ref)).data() as RoomDoc | undefined;
@@ -84,7 +86,7 @@ export async function syncPlatformComments(db: Firestore, uid: string, roomId: u
     const yt = status.youtube && r.profile?.youtube?.chatId && (r.profile.youtube.next ?? 0) <= t ? r.profile.youtube : null;
     const fb = status.facebook && r.profile?.facebook?.videoId && (r.profile.facebook.next ?? 0) <= t ? r.profile.facebook : null;
     const up: Record<string, unknown> = {};
-    if (yt) up["profile.youtube.next"] = t + YOUTUBE_MIN_WAIT_MS;
+    if (yt) up["profile.youtube.next"] = t + ytWait;
     if (fb) up["profile.facebook.next"] = t + FACEBOOK_MIN_WAIT_MS;
     if (Object.keys(up).length) tx.update(ref, up);
     return { r, yt, fb };
@@ -104,7 +106,7 @@ export async function syncPlatformComments(db: Firestore, uid: string, roomId: u
       // The first read brings YouTube's recent backlog: only the last few minutes of it.
       add("youtube", claim.yt.page ? out.comments : out.comments.filter((c) => c.at >= t - 3 * 60_000));
       if (out.page) up["profile.youtube.page"] = out.page;
-      up["profile.youtube.next"] = t + Math.max(YOUTUBE_MIN_WAIT_MS, out.waitMs);
+      up["profile.youtube.next"] = t + Math.max(ytWait, out.waitMs);
     } catch { up["profile.youtube.next"] = t + 60_000; } // YouTube refused or is down: try again in a minute
   }
   if (claim.fb) {

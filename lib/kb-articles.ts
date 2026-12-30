@@ -1,3 +1,5 @@
+import { CROWD_COMMENT_EVERY_S } from "./crowd-comments";
+import { ELECTION_SAVE_HOURS } from "./live-recording";
 import { COMMENT_POINTS, POP_CAP, TAPS_PER_POINT, giftPopPoints } from "./live-popularity";
 import { APP_HOST, APP_URL, LIFE_HOST, LIFE_URL, PREP_HOST, PREP_URL, ROOT_DOMAIN } from "./host";
 import { AD_PACKAGES } from "./ad-packages";
@@ -821,7 +823,11 @@ Our biggest lives, like election coverage, have a page of their own, built for u
 
 **Use less data in our own player:** under the picture, change **Best for my connection** to **Save data** for a smaller picture, or **Sound only** when your signal is weak.
 
-**Take part:** **Ask to join the line** (or **Join the live**) and **Add yours** under Comments take you into the live itself. That needs a free account, and you come straight back to the live after you join.
+**Comment:** type under **Comments** and tap **Send**. You need a free account, and your words wait for you while you join. You can comment once every ${CROWD_COMMENT_EVERY_S} seconds, without links, email addresses or long numbers. The team sees it in the live and picks what goes on air. If you're under 18, only the team sees it.
+
+**Speak on the live:** **Ask to join the line** (or **Join the live**) takes you into the live itself. That needs a free account too, and you come straight back to the live after you join.
+
+**Catch up:** while an election live goes on, its last ${ELECTION_SAVE_HOURS} hours are saved to NotesCube again and again. Open the live on NotesCube to see them under **Earlier in this live**.
 
 **If NotesApp is full:** you see buttons to the same live on our other channels, such as YouTube and Facebook. Watch there, or tap **Try NotesApp again** in a while. Members get in first when a place opens.
 

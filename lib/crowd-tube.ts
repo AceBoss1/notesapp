@@ -12,14 +12,22 @@ export type Tube = { on: boolean; id: string };
 export const TUBE_CROWD = "_election";
 // What the page reads (live/on.json). n: playing it on NotesApp. y: watching on YouTube, as YouTube says (none when it doesn't).
 // s: one page in this many says it's still watching. at, yAt: when each was counted.
-export type TubeNow = { id: string; s: number; n?: number; at?: string; y?: number; yAt?: string };
+// p: how many of n are on NotesCube and on ClockIt-Na; the rest are on the election's page. l: likes given on our pages.
+export type TubeNow = { id: string; s: number; n?: number; at?: string; y?: number; yAt?: string; p?: PlaceCounts; l?: number };
+export type CrowdPlace = "cube" | "clockit";
+export type PlaceCounts = { cube: number; clockit: number };
+export const crowdPlace = (v: unknown): CrowdPlace | undefined => (v === "cube" || v === "clockit" ? v : undefined);
+// What each place says beside its number: its own viewers on NotesCube and ClockIt-Na, everyone on the election's page.
+export const placeCount = (t: TubeNow, place?: CrowdPlace): number | undefined => (place ? t.p?.[place] : t.n);
+// ClockIt-Na's own page for a live that's on YouTube's player.
+export const clockitTubeHref = (id: string) => `/clockit/live/${encodeURIComponent(id)}`;
 export const TUBE_TICK_MS = 10_000; // on.json gets new numbers at most this often
 export const TUBE_ASK_MS = 60_000; // YouTube is asked at most this often: 1,440 of the 10,000 units a day
 const TUBE_OLD_MS = 5 * 60_000; // a number older than this isn't shown
 
-export const tubeCounts = (t: TubeNow, now = Date.now()): { ours: number | null; youtube: number | null } => {
+export const tubeCounts = (t: TubeNow, now = Date.now(), place?: CrowdPlace): { ours: number | null; youtube: number | null } => {
   const fresh = (n: number | undefined, at: string | undefined) => (typeof n === "number" && !!at && now - Date.parse(at) < TUBE_OLD_MS ? n : null);
-  return { ours: fresh(t.n, t.at), youtube: fresh(t.y, t.yAt) };
+  return { ours: fresh(placeCount(t, place), t.at), youtube: fresh(t.y, t.yAt) };
 };
 
 export function cleanTube(input: unknown): { ok: true; tube: Tube } | { ok: false; error: string } {

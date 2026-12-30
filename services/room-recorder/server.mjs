@@ -16,6 +16,7 @@
 //   hls (a live on the election list, docs/ELECTION_COVERAGE.md): the picture and sound are also cut into 4-second pieces in three sizes and
 //   sound only (hls.mjs), and each goes up to the app as it is made (?rid=&hls=1), for the page a big crowd watches. When this
 //   machine falls behind, 720p stops and 480p carries on (keepHigh: true switches that off).
+//   saveSeconds (with hls): the live is also saved in lengths of that many seconds, each finished while the live goes on (save.mjs).
 //   sharp: the account is approved for 720p cameras (docs/PICTURE_SIZE.md): what goes out is sent at a higher bitrate.
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
@@ -28,6 +29,7 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { ARGS, FULL, VIEW, fitWindow } from "./browser.mjs";
 import { startHls } from "./hls.mjs";
+import { startSaver } from "./save.mjs";
 import { SIGNATURE_HEADER, signBody, verifySignature } from "./sign.mjs";
 
 const SECRET = (process.env.RECORDER_SECRET || "").trim();
@@ -97,7 +99,13 @@ async function startRecording(job) {
   if (job.mp3 === true) rec.mp3 = startMp3(job);
   if (job.hls === true) {
     const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("hls", "1");
-    rec.hls = await startHls({ dropWhenBehind: job.keepHigh !== true, log: (x) => log("hls", job.rid, x), upload: (bytes) => toApp(u.toString(), bytes, "application/octet-stream") });
+    // saveSeconds: the live is also saved in lengths of this many seconds while it goes on (save.mjs).
+    if (Number(job.saveSeconds) >= 60) rec.saver = startSaver({
+      rid: job.rid, seconds: Number(job.saveSeconds), log: (x) => log(x),
+      chunk: (rid, seq, bytes) => { const c = new URL(job.uploadUrl); c.searchParams.set("rid", rid); c.searchParams.set("file", "stage"); c.searchParams.set("seq", String(seq)); return toApp(c.toString(), bytes, "application/octet-stream"); },
+      done: (rid, seconds) => appJson(rec, { action: "finalize", rid, hadVideo: true, seconds }),
+    });
+    rec.hls = await startHls({ ...(rec.saver ? { save: rec.saver.piece } : {}), dropWhenBehind: job.keepHigh !== true, log: (x) => log("hls", job.rid, x), upload: (bytes) => toApp(u.toString(), bytes, "application/octet-stream") });
   }
   // What goes out live (an address or the crowd's stream) needs the picture as it's made, so the page hands over a second at a time; the
   // recording's own chunks are still sent up about every ten seconds.
@@ -122,6 +130,7 @@ async function startRecording(job) {
     // The MP3's last chunk goes up before the app completes the files (at most a minute; without it the WebM sound is used).
     if (rec.mp3) await rec.mp3.end();
     if (rec.hls) await rec.hls.end().catch((e) => log("hls end", job.rid, String(e)));
+    if (rec.saver) await rec.saver.end();
     for (const file of ["stage", "audio"]) await flush(file);
     try { await appJson(rec, { action: "finalize", rid: job.rid, hadVideo: !!info?.hadVideo, seconds: Number(info?.seconds) || 0 }); log("finalized", job.rid); }
     catch (e) { log("finalize failed", job.rid, String(e)); }

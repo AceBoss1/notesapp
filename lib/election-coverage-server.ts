@@ -24,7 +24,7 @@ const asCoverage = (x: unknown): ElectionCoverage => {
   const dates = cleanDates(d.dates), links = cleanLinks(d.links), promos = cleanPromos(d.promos), tube = cleanTube(d.tube);
   return {
     on: d.on === true, dates: dates.ok ? dates.dates : ELECTION_OFF.dates, entries: Array.isArray(d.entries) ? d.entries : [],
-    links: links.ok ? links.links : {}, promos: promos.ok ? promos.promos : DEFAULT_PROMOS, tube: tube.ok ? tube.tube : { on: false, id: "" }, ...(d.at ? { at: d.at } : {}), ...(d.byEmail ? { byEmail: d.byEmail } : {}),
+    links: links.ok ? links.links : {}, promos: promos.ok ? promos.promos : DEFAULT_PROMOS, tube: tube.ok ? tube.tube : { on: false, id: "" }, saves: d.saves !== false, ...(d.at ? { at: d.at } : {}), ...(d.byEmail ? { byEmail: d.byEmail } : {}),
   };
 };
 export async function getElectionCoverage(db: Firestore, now = Date.now()): Promise<ElectionCoverage> {
@@ -53,7 +53,7 @@ async function change(db: Firestore, c: ElectionCaller, now: Date, edit: (cur: E
   const next = await db.runTransaction(async (t) => {
     const ref = db.doc(DOC);
     const e = edit(asCoverage((await t.get(ref)).data()));
-    const saved: ElectionCoverage = { on: e.next.on, dates: e.next.dates, entries: e.next.entries, links: e.next.links ?? {}, promos: e.next.promos ?? DEFAULT_PROMOS, tube: e.next.tube ?? { on: false, id: "" }, at, byEmail: c.email };
+    const saved: ElectionCoverage = { on: e.next.on, dates: e.next.dates, entries: e.next.entries, links: e.next.links ?? {}, promos: e.next.promos ?? DEFAULT_PROMOS, tube: e.next.tube ?? { on: false, id: "" }, saves: e.next.saves !== false, at, byEmail: c.email };
     t.set(ref, saved);
     t.set(db.collection("electionCoverageLog").doc(), { at, byUid: c.uid, byEmail: c.email, what: e.what });
     return saved;
@@ -96,6 +96,10 @@ export function saveElectionTube(db: Firestore, c: ElectionCaller, input: unknow
     return { next: { ...cur, tube: t.tube }, what: `the crowd watches ${t.tube.on ? "YouTube's player" : "our own player"}${t.tube.id ? `: youtu.be/${t.tube.id}` : ""}` };
   });
 }
+
+// Whether the lives on the list are saved to NotesCube every ELECTION_SAVE_HOURS while they go on (on unless a super admin stops it).
+export const saveElectionSaves = (db: Firestore, c: ElectionCaller, on: unknown, now = new Date()): Promise<ElectionCoverage> =>
+  change(db, c, now, (cur) => ({ next: { ...cur, saves: on === true }, what: on === true ? "lives are saved to NotesCube while they go on" : "lives aren't saved to NotesCube while they go on" }));
 
 // Finds what was typed: a host by @username, a live by its link while it's on, a member's group by its link.
 async function findEntry(db: Firestore, input: unknown): Promise<Pick<ElectionEntry, "kind" | "id" | "label">> {

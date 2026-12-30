@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.358.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Comment on our election live without leaving the page. What you write goes to the live's own chat, where the team picks what goes on air." },
+      { kind: "added", text: "When the election live is on YouTube's player, it plays on NotesCube and ClockIt-Na too, with the same comments." },
+      { kind: "added", text: "An election live is saved to NotesCube every 4 hours while it goes on, with a highlight on ClockIt-Na. Catch up without waiting for it to end." },
+      { kind: "added", text: "For our team: the live's own chat side shows how many are watching on NotesApp, NotesCube, ClockIt-Na and YouTube. Admin → Election coverage → Saved every 4 hours switches the saves off. The recorder must be put up again for them." },
+    ],
+  },
+  {
     version: "v0.357.0",
     bump: "minor",
     date: "2026-12-30",
