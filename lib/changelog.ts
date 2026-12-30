@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.349.1",
+    version: "v0.346.2",
     bump: "patch",
     date: "2026-12-30",
     changes: [
       { kind: "changed", text: "The Valentine challenge has its own box on notesapp.name.ng/NigeriaDecides2027, right below the #1MillionNaira challenge, whenever no live is on." },
+    ],
+  },
+  {
+    version: "v0.346.1",
+    bump: "patch",
+    date: "2026-12-30",
+    changes: [
+      { kind: "changed", text: "Your recap video and picture now speak as you: \"My December on #NotesApp\", \"accounts I followed\" and \"My top 3\". A video you already made keeps its words, so make it again for the new ones." },
+      { kind: "fixed", text: "The title on the recap picture was cut short. All of it shows now." },
     ],
   },
   {
