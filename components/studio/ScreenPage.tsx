@@ -15,6 +15,7 @@ import ProgramFrame from "./ProgramFrame";
 import { useProgram } from "./useProgram";
 
 type Local = { uid: string; name: string; deviceId: string; stream: MediaStream; size: number };
+const plainLabel = (l: string) => l.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, ""); // without the maker's numbers
 const BLANK: StudioState = { ...DEFAULT_STUDIO, on: true };
 
 // The programme, as large as its window lets it be at 16:9, with black round it.
@@ -104,7 +105,7 @@ function EventScreen({ p, state, setSolo }: { p: ReturnType<typeof useProgram>; 
       const stream = await navigator.mediaDevices.getUserMedia({ video: { ...(d ? { deviceId: { exact: d.deviceId } } : {}), width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
       const track = stream.getVideoTracks()[0], s = track.getSettings(), deviceId = s.deviceId ?? d?.deviceId ?? track.label;
       const uid = `local:${deviceId}`;
-      setLocals((l) => (l.some((c) => c.uid === uid) ? l : [...l, { uid, deviceId, name: track.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "") || `Camera ${l.length + 1}`, stream, size: camSizeOf(s.width ?? 0, s.height ?? 0) ?? 0 }]));
+      setLocals((l) => (l.some((c) => c.uid === uid) ? l : [...l, { uid, deviceId, name: plainLabel(track.label) || `Camera ${l.length + 1}`, stream, size: camSizeOf(s.width ?? 0, s.height ?? 0) ?? 0 }]));
       track.addEventListener("ended", () => { setLocals((l) => l.filter((c) => c.uid !== uid)); setNote("A plugged-in camera stopped. Check its cable, then add it again."); });
       await list();
     } catch (e) { setNote(/NotAllowed|Permission/i.test(`${(e as Error).name}`) ? "Allow the camera in this browser, then press Add again." : "That camera didn't open. Another app may be using it."); }
@@ -117,8 +118,14 @@ function EventScreen({ p, state, setSolo }: { p: ReturnType<typeof useProgram>; 
   const open = () => {
     const w = window.open("", "notesapp-hall", "popup,width=1280,height=720");
     if (!w) { setNote("This browser stopped the window. Allow pop-ups for this page, then press it again."); return; }
-    w.document.title = "Hall screen"; w.document.body.innerHTML = ""; w.document.head.querySelectorAll("[data-copied]").forEach((n) => n.remove());
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => { const c = w.document.importNode(n, true) as HTMLElement; c.setAttribute("data-copied", ""); if (c.tagName === "LINK") (c as HTMLLinkElement).href = (n as HTMLLinkElement).href; w.document.head.append(c); });
+    // Written whole, with its doctype, and with the styles this page already has, so it looks the same and asks the internet for nothing.
+    w.document.open(); w.document.write(`<!doctype html><html><head><base href="${location.origin}/"><title>Hall screen</title></head><body></body></html>`); w.document.close();
+    w.document.documentElement.className = document.documentElement.className;
+    for (const from of [...document.styleSheets]) {
+      try {
+        const css = w.document.createElement("style"); css.textContent = [...from.cssRules].map((r) => r.cssText).join("\n"); w.document.head.append(css);
+      } catch { if (from.href) { const l = w.document.createElement("link"); l.rel = "stylesheet"; l.href = from.href; w.document.head.append(l); } } // another site's (the fonts): it can't be read, only linked
+    }
     w.document.body.style.cssText = "margin:0;background:#000;overflow:hidden;cursor:none";
     w.addEventListener("dblclick", () => { if (w.document.fullscreenElement) void w.document.exitFullscreen(); else void w.document.documentElement.requestFullscreen().catch(() => {}); });
     setOut(w);
@@ -165,7 +172,7 @@ function EventScreen({ p, state, setSolo }: { p: ReturnType<typeof useProgram>; 
             <p className="mt-2 text-xs text-slate">Press a number to switch cameras. This works with no internet.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {devices.length === 0 ? <button type="button" disabled={busy} onClick={() => void add()} className={ghost}>Add a plugged-in camera</button>
-                : more.map((d, i) => <button key={d.deviceId} type="button" disabled={busy} onClick={() => void add(d)} className={ghost}>Add {d.label || `camera ${i + 1}`}</button>)}
+                : more.map((d, i) => <button key={d.deviceId} type="button" disabled={busy} onClick={() => void add(d)} className={ghost}>Add {plainLabel(d.label) || `camera ${i + 1}`}</button>)}
             </div>
             <p className="mt-4 text-xs text-slate">Open this page while the internet works. After that, plugged-in cameras don&apos;t need it.</p>
           </section>
