@@ -8,6 +8,7 @@ import {
   answerCallUp, askGroups, callUp, crewView, joinCrew, joinLine, leaveLine, lineStep, lineView, linkGroup, makeLink, myLine, readInvite, reportersFor, sendUpdate, setLineOpen,
   answerSafety, inDanger, quietly, reporterId, setMember, setReady, setSafety, unlinkGroup, updateDone, updateShown, withdrawLink,
 } from "@/lib/studio-crew-server";
+import { momentsView } from "@/lib/studio-moments-server";
 import { standbyView } from "@/lib/studio-standby-server";
 import { myBadge, showBadge } from "@/lib/election-badge-server";
 import { removeInput } from "@/lib/rooms-server";
@@ -17,6 +18,7 @@ const noStore = { headers: { "Cache-Control": "no-store" } };
 const fail = (err: unknown, what: string) => (err instanceof CommunityError || err instanceof MessageError ? NextResponse.json({ error: err.message }, { status: err.status }) : failOther(err, what));
 
 // Media Studio Pro's callers, waiting line and reporters' team (lib/studio-crew-server.ts; who may do what is checked there).
+// (view=moments → producers: saved moments and quiet hours, lib/studio-moments-server.ts)
 // GET ?code= → what a volunteer's private link offers (works signed out: only the host's name, the access and whether it still works)
 //     ?mine=1 → the host's links, requests, team and NotesChat groups
 //     ?room=&view=line → producers: who is waiting, and the situation updates · view=people → producers: the team · view=me → my place in the line · view=standby → producers: standby guests
@@ -42,6 +44,7 @@ export async function GET(req: NextRequest) {
     switch (q.get("view")) {
       case "line": return NextResponse.json(await lineView(db, me.uid, room), noStore);
       case "people": return NextResponse.json(await reportersFor(db, me.uid, room), noStore);
+      case "moments": return NextResponse.json(await momentsView(db, me.uid, room), noStore);
       case "standby": return NextResponse.json(await standbyView(db, me.uid, room), noStore);
       case "badge": return NextResponse.json(await myBadge(db, me.uid), noStore);
       case "me": return NextResponse.json(await myLine(db, me.uid, room), noStore);

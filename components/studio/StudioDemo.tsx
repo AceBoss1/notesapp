@@ -15,7 +15,7 @@ import ScorePanel from "./ScorePanel";
 import { applyScore, cleanRundown } from "@/lib/studio-score";
 import { DEFAULT_MIX, cleanMixPatch, type MixState } from "@/lib/studio-mix";
 import { CameraCodeSheet } from "./PhoneCameras";
-import { CallersTryPanel } from "./CallersTry";
+import { CallersTryPanel, MomentsTryPanel, StandbyTryPanel } from "./CallersTry";
 import { updateStrap } from "@/lib/studio-crew";
 import { PRO_ON_AIR_MAX, PRO_SEATS_MAX } from "@/lib/rooms";
 import type { StudioLayout } from "@/lib/studio";
@@ -244,6 +244,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
           ),
         },
         ...(pro ? [{ id: "callers", label: "Callers", icon: "phone" as const, badge: 27, body: <CallersTryPanel flash={flash} onShow={(u) => { const s = updateStrap(u); void desk.set("lower", { lower: { kicker: s.kicker, head: s.head, style: "headline", on: true } }); flash("On screen as provisional. Turn it off under Banners."); }} /> }] : []),
+        ...(pro ? [{ id: "standby", label: "Standby", icon: "standby" as const, body: <StandbyTryPanel flash={flash} /> }, { id: "moments", label: "Moments", icon: "moment" as const, body: <MomentsTryPanel flash={flash} /> }] : []),
         { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} labelOf={(u) => (pro ? LABELS[u] ?? "" : "")} desk={desk} tryOut /> },
         { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} pro={pro} /> },
         ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}

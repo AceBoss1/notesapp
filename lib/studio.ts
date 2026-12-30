@@ -16,6 +16,7 @@
 //
 // Who may switch it on: every host while Admin → Limits → "Media Live Studio PRO: every host" is on (the default, owner 25 Dec 2026);
 // with it off, only a live started on the staff test pass (lib/staff-pass.ts), as while the team tested it.
+import { cleanReel, type StudioReel } from "./studio-moments";
 import { isSport, type Rundown, type ScoreState } from "./studio-score";
 export const studioAllowed = (r: { staffPass?: boolean }, everyone = false) => everyone || r.staffPass === true;
 export const STUDIO_CLOSED = "Media Live Studio PRO is being tested by the #NotesApp team. It opens to everyone soon.";
@@ -95,6 +96,7 @@ export type StudioState = {
   // each camera's own name strap in the picture (Media Studio Pro shows are set up with it off). straps: names saved ahead; strapCam: the
   // camera the name on screen goes with.
   tileNames: boolean; straps: StudioStrap[]; strapCam: string;
+  reel: StudioReel | null; // quiet hours: the saved moments playing (lib/studio-moments.ts)
   at: string;
 };
 
@@ -104,7 +106,7 @@ export const DEFAULT_STUDIO: StudioState = {
   lower: { on: false, style: "headline", kicker: "", head: "", name: "", role: "" },
   ticker: { on: false, tag: "NOTES LIVE", lines: [], speed: "normal" },
   caption: "", comment: null, queue: [], clip: null, sponsor: null, screen: "",
-  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, tileNames: true, straps: [], strapCam: "", at: "",
+  subs: { on: false, look: "clean", names: true, lang: "en", off: [], quiet: [] }, said: [], score: null, rundown: { items: [], at: 0 }, tileNames: true, straps: [], strapCam: "", reel: null, at: "",
 };
 // The room's studio with every field present (a room from before, or a half-written one, reads as the defaults).
 export function studioOf(r: { studio?: Partial<StudioState> | null } | null | undefined): StudioState {
@@ -118,7 +120,7 @@ export function studioOf(r: { studio?: Partial<StudioState> | null } | null | un
     said: Array.isArray(s.said) ? s.said : [],
     score: s.score && isSport(s.score.sport) ? s.score : null,
     rundown: s.rundown && Array.isArray(s.rundown.items) ? { items: s.rundown.items, at: Number(s.rundown.at) || 0 } : { items: [], at: 0 },
-    tileNames: s.tileNames !== false, straps: Array.isArray(s.straps) ? s.straps : [], strapCam: typeof s.strapCam === "string" ? s.strapCam : "",
+    tileNames: s.tileNames !== false, straps: Array.isArray(s.straps) ? s.straps : [], strapCam: typeof s.strapCam === "string" ? s.strapCam : "", reel: cleanReel(s.reel),
   };
 }
 export const studioOn = (r: { studio?: Partial<StudioState> | null } | null | undefined) => r?.studio?.on === true;

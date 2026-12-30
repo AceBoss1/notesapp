@@ -4,6 +4,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { authed, fail as failOther } from "@/lib/moments-api";
 import { iceServers } from "@/lib/calls-server";
+import { momentStep } from "@/lib/studio-moments-server";
 import { goHidden } from "@/lib/studio-crew-server";
 import { safeToSend } from "@/lib/studio-safety-server";
 import { CommunityError } from "@/lib/community-server";
@@ -163,6 +164,12 @@ export async function POST(req: NextRequest) {
       case "consentask": return NextResponse.json(await askConsent(db, me.uid, body.id, body.uid));
       case "modlog": return NextResponse.json(await roomModLog(db, me.uid, body.id), { headers: { "Cache-Control": "no-store" } });
       // Notes Live Studio (lib/studio.ts): the broadcast graphics, comments on air, clips. { action: "studio", id, op, … }.
+      // Media Studio Pro's saved moments and quiet hours (lib/studio-moments-server.ts).
+      case "moment": {
+        const limited = await rateLimit(req, "room-moment", me.uid, 200, 600);
+        if (limited) return limited;
+        return NextResponse.json(await momentStep(db, me.uid, body.id, body));
+      }
       case "studio": {
         // A speaker's subtitle lines come every few seconds, so they have their own, larger allowance.
         const limited = body.op === "say" ? await rateLimit(req, "room-subs", me.uid, 400, 600) : await rateLimit(req, "room-studio", me.uid, 120, 600);

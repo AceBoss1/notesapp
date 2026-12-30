@@ -1378,7 +1378,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
           if (!out.ok) throw new CommunityError(400, out.error);
           program = out.program;
           const focus = cur.focus && out.program.includes(cur.focus) ? cur.focus : "";
-          next = { ...cur, focus, layout: body.layout && isStudioLayout(body.layout) ? body.layout : cur.layout };
+          next = { ...cur, reel: null, focus, layout: body.layout && isStudioLayout(body.layout) ? body.layout : cur.layout }; // quiet hours stop: this is live
           // A saved name that goes with a camera comes off with it (owner, 27 Dec 2026).
           if (cur.strapCam && !out.program.includes(cur.strapCam)) next = { ...next, lower: { ...next.lower, on: false }, strapCam: "" };
           logged = "change who is on air";
@@ -1426,7 +1426,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
           need(r, uid, "studio");
           const url = file(body.url);
           if (url === null) throw new CommunityError(400, "Upload the clip from the studio first.");
-          next = { ...cur, clip: url ? { url, kind: clipKindOf(url), label: cleanLine(body.label, STUDIO_MAX.label), at: now.toISOString(), ad: body.ad === true, by: uid } : null };
+          next = { ...cur, reel: url ? null : cur.reel, clip: url ? { url, kind: clipKindOf(url), label: cleanLine(body.label, STUDIO_MAX.label), at: now.toISOString(), ad: body.ad === true, by: uid } : null };
           logged = url ? "play a clip" : "stop the clip";
           break;
         }

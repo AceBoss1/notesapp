@@ -69,6 +69,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     contactCardCounts: await docs(db, "cardStats", "uid", uid), // your card's daily opens, saves and exchanges
     showTeams: strip(await docs(db, "studioCrew", "uid", uid), ["code"]), // the shows' teams you joined: your place, device and planned stops (lib/studio-crew.ts)
     electionReporter: (await db.doc(`electionReporters/${uid}`).get()).data() ?? null, // your identity check for the election reporter's badge: a pass or a fail
+    showMoments: strip(await docs(db, "studioMoments", "by", uid), ["hostUid"]), // moments you saved in the studio (lib/studio-moments.ts)
     showAirTime: strip(await docs(db, "studioAir", "uid", uid), []), // your minutes on air as a standby guest in someone's show
     showLinks: strip(await docs(db, "studioCrewLinks", "hostUid", uid), ["code"]), // the private links you made for your own shows
     videoUploads: await docs(db, "videoUploads", "uid", uid),
@@ -354,6 +355,9 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("studioCrew", "uid", uid)),
     ...(await own("studioCrew", "hostUid", uid)),
     ...(await own("studioAir", "uid", uid)),
+    ...(await own("studioMoments", "by", uid)),
+    ...(await own("studioMoments", "hostUid", uid)),
+    ...(await db.doc(`studioQuiet/${uid}`).get().then((d) => (d.exists ? [d] : []))),
     ...(await own("studioAir", "hostUid", uid)),
     ...(await own("studioCrewLinks", "hostUid", uid)),
     ...(await db.doc(`electionReporters/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election reporter's badge (lib/election-badge-server.ts)
@@ -362,6 +366,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await Promise.all(["linkedin", "x"].map((p) => db.doc(`socialConnections/${uid}_${p}`).get()))).filter((d) => d.exists), // their saved access tokens
   ];
   for (const r of await own("storeReviews", "uid", uid)) await deleteReview(db, uid, r.id).catch(() => {}); // takes the stars off the item totals too
+  // The files of the moments they saved, and of those saved in their own shows (lib/studio-moments-server.ts).
+  for (const d of toDelete) if (d.ref.parent.id === "studioMoments" && d.get("url")) { const k = String(d.get("url")); await deleteMedia(k.slice(k.indexOf("/studio/") + 1)).catch(() => {}); }
   await deleteAll(db, toDelete.map((d) => d.ref));
   counts.relationships = toDelete.length;
   await deleteAll(db, ["badgeRequests", "suspensions", "tierSubscriptions", "badgeSubscriptions", "goldSubscriptions", "payoutAccounts", "publisherSettings", "presence"].map((c) => db.doc(`${c}/${uid}`)));

@@ -71,7 +71,7 @@ function Head({ title, hint, right }: { title: string; hint?: string; right?: Re
   );
 }
 
-async function uploadClip(file: File): Promise<string> {
+export async function uploadClip(file: File): Promise<string> {
   const type = STUDIO_CLIP_TYPES[file.type];
   if (!type) throw new Error("Use an MP4 or WebM video, or an MP3, M4A, WAV or OGG sound.");
   if (file.size > STUDIO_CLIP_MAX[type.kind]) throw new Error(`That file is too large (at most ${Math.round(STUDIO_CLIP_MAX[type.kind] / 1048576)} MB).`);

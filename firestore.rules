@@ -1280,6 +1280,8 @@ service cloud.firestore {
     match /studioCrewLinks/{code} { allow read, write: if false; }
     match /studioCrew/{id} { allow read, write: if false; }
     match /studioCrewGroups/{hostUid} { allow read, write: if false; }
+    match /studioMoments/{id} { allow read, write: if false; } // saved moments (lib/studio-moments-server.ts)
+    match /studioQuiet/{hostUid} { allow read, write: if false; }
     match /studioAir/{id} { allow read, write: if false; } // standby guests' time on air (lib/studio-standby-server.ts)
     // Election reporters' identity checks: a pass or a fail (lib/election-badge-server.ts). Server-only.
     match /electionReporters/{uid} { allow read, write: if false; }

@@ -13,6 +13,10 @@ import type { SafetyRow } from "@/lib/studio-safety";
 import { CrewJoinView } from "./CrewJoin";
 import { CrewManagerView } from "./CrewManager";
 import { ReporterBadgeCard } from "./ReporterBadge";
+import MomentsPanel, { type MarkCam } from "./MomentsPanel";
+import StandbyPanel from "./StandbyPanel";
+import type { MomentRow, StudioReel } from "@/lib/studio-moments";
+import type { StandbyRow } from "@/lib/studio-standby";
 import { CropBar, CropFrame } from "./InputFeeds";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -58,6 +62,26 @@ export function CallersTryPanel({ onShow, flash, start }: { onShow: (u: UpdateRo
     onBack={(uid) => { const c = seated.find((x) => x.uid === uid); setSeated((s) => s.filter((x) => x.uid !== uid)); if (c) setLine((l) => [{ uid, name: c.name, avatar: "", want: "both", place: c.place, at: ago(0), state: "waiting", team: true }, ...l]); }}
     onCall={(uid) => { const m = TEAM.find((x) => x.uid === uid); if (m && !line.some((e) => e.uid === uid)) setLine((l) => [...l, { uid, name: m.name, avatar: "", want: "both", place: m.place, at: ago(0), state: "called", calledAt: ago(0), team: true, device: m.device }]); flash("In a live, their phone rings like a NotesChat call. They come backstage when they answer."); }}
     onShow={onShow} onDone={(u, done) => setUpdates((l) => l.map((x) => (x.id === u.id ? { ...x, done: done ? ago(0) : undefined } : x)))} onAsk={async () => { flash("In a live, this goes to your NotesChat groups."); return true; }} />;
+}
+
+const STANDBY: StandbyRow[] = [
+  { uid: "s1", name: "Tunde Bakare", avatar: "", role: "presenter", topic: "Until 2 PM", state: "air", seconds: 5400 }, { uid: "s2", name: "Ruth Danjuma", avatar: "", role: "presenter", topic: "From 2 PM", state: "ready", seconds: 0 },
+  { uid: "s3", name: "Dr. Ify Nwosu", avatar: "", role: "commentator", topic: "Results and turnout", state: "ready", seconds: 0 }, { uid: "s4", name: "Musa Garba", avatar: "", role: "commentator", topic: "Law, back at 4 PM", state: "away", seconds: 0 },
+  { uid: "s5", name: "A. Bello", avatar: "", role: "party", party: "Party A", state: "ready", seconds: 720 }, { uid: "s6", name: "C. Eze", avatar: "", role: "party", party: "Party B", state: "ready", seconds: 720 }, { uid: "s7", name: "D. Ojo", avatar: "", role: "party", party: "Party C", state: "ready", seconds: 240 },
+];
+export function StandbyTryPanel({ flash }: { flash: (m: string) => void }) {
+  const [people, setPeople] = useState(STANDBY);
+  return <StandbyPanel people={people} mayStage host quiet={false} busy="" err="" onTeam={() => flash("In a live, this opens your team. Set someone's part in the show there.")} onCall={(uid) => { setPeople((l) => l.map((x) => (x.uid === uid ? { ...x, state: "called" as const } : x))); flash("In a live, their phone rings. They come backstage when they answer."); }} />;
+}
+const moment = (id: string, h: number, tag: string, where: string, note: string, camera: string, seconds: number, shown = false): MomentRow => ({ id, url: "sample", byName: "", camera, tag, where, note, at: ago(h * 60), seconds, from: 0, to: seconds, size: 0, created: ago(h * 60), keepUntil: ago(-40_000), ...(shown ? { shownAt: ago(30) } : {}) });
+const MOMENTS = [moment("m1", 1.1, "Counting", "Kano", "Agents check the first ballot papers", "Camera 4", 90), moment("m2", 2.4, "Long line", "Enugu", "Drone over the school", "Drone", 45), moment("m3", 3.2, "Interview", "Lagos", "First-time voter", "Camera 2", 62), moment("m4", 5, "Good picture", "Rivers", "Sunrise over the creek", "Camera 6", 30, true)];
+const TRY_CAMS: MarkCam[] = [{ uid: "c4", label: "Camera 4 · Dala", where: "Kano", video: true }, { uid: "c2", label: "Camera 2 · Mushin", where: "Lagos", video: true }, { uid: "dr", label: "Drone", where: "Enugu", video: true }];
+export function MomentsTryPanel({ flash }: { flash: (m: string) => void }) {
+  const [cam, setCam] = useState("c4"), [list, setList] = useState(MOMENTS), [quiet, setQuiet] = useState(["m3", "m2"]), [loop, setLoop] = useState(true), [reel, setReel] = useState<StudioReel | null>(null);
+  return <MomentsPanel cams={TRY_CAMS} cam={cam} onCam={setCam} picture={<Scene />} held={30} recorded saving={[]} moments={list} quiet={quiet} loop={loop} reel={reel} mayPlay busy="" err=""
+    onMark={(m) => { setList((l) => [{ ...moment(`n${l.length}`, 0, m.tag, m.where, m.note, TRY_CAMS.find((c) => c.uid === m.cam)!.label, 90) }, ...l]); flash("In a live, this keeps the last 30 seconds and the next minute."); }} onQuiet={(ids, on) => { setQuiet(ids); setLoop(on); }}
+    onTrim={(m, from, to) => setList((l) => l.map((x) => (x.id === m.id ? { ...x, from, to } : x)))} onDelete={(m) => setList((l) => l.filter((x) => x.id !== m.id))} onDownload={() => flash("In a live, the file saves to your computer.")}
+    onPlay={() => { setReel({ items: quiet.flatMap((id) => { const m = list.find((x) => x.id === id); return m ? [{ id, url: "", label: "", from: m.from, to: m.to }] : []; }), at: ago(0), loop, by: "" }); flash("In a live, everyone watching now sees these, marked Recorded earlier."); }} onStop={() => setReel(null)} />;
 }
 
 function Phone({ title, children, dark, id }: { title: string; children: React.ReactNode; dark?: boolean; id: string }) {
