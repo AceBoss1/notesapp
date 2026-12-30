@@ -65,32 +65,39 @@ export const linkList = (l: CrowdLinks | undefined): { kind: CrowdChannel; name:
 
 // ── The pieces and their playlists ──
 // base: where this part's numbering starts (a new recording part counts from 1 again; the playlist's numbers only ever go up).
-export type CrowdPiece = { n: number; d: number; part: number };
+// low: the 720p list shows this piece from the 480p files (our side is under strain, or the 720p one didn't come), so a player on 720p carries
+// on with no break. turns: how often the 720p list has changed over within a part before this piece (its players are told of each change).
+export type CrowdPiece = { n: number; d: number; part: number; low?: true; turns?: number };
 export type CrowdState = { rid: string; part: number; base: number; last: number; pieces: CrowdPiece[]; sizes: CrowdSize[]; nowAt?: string; pieceAt?: string; sample?: number };
 export const crowdKey = (id: string, name: string) => `live/${id}/${name}`;
 export const pieceKey = (id: string, size: CrowdSize, n: number) => crowdKey(id, `${size}/${n}.ts`);
 
 // The next state after a piece from the recorder, or null when it was already taken (sent twice) or is from a part that's over.
-export function takePiece(s: CrowdState | null, p: { rid: string; seq: number; d: number; sizes: CrowdSize[] }): { state: CrowdState; piece: CrowdPiece; drop: number | null } | null {
+// low: every viewer is on 480p for now (lib/picture-size.ts).
+export function takePiece(s: CrowdState | null, p: { rid: string; seq: number; d: number; sizes: CrowdSize[]; low?: boolean }): { state: CrowdState; piece: CrowdPiece; drop: number | null } | null {
   const fresh = !s || s.rid !== p.rid;
   const base = fresh ? s?.last ?? 0 : s.base, part = fresh ? (s?.part ?? 0) + 1 : s.part;
   const n = base + p.seq;
   if (s && n <= s.last) return null;
-  const piece: CrowdPiece = { n, d: p.d, part };
+  // A size that was there in this part stays on the list: when 720p stops coming, its players get the 480p pieces.
+  const had = fresh ? [] : s?.sizes ?? [], sizes = CROWD_SIZES.filter((x) => p.sizes.includes(x) || (x === "high" && had.includes(x) && p.sizes.includes("mid")));
+  const low = sizes.includes("high") && p.sizes.includes("mid") && (!!p.low || !p.sizes.includes("high"));
+  const prev = s?.pieces[s.pieces.length - 1], turns = (prev?.turns ?? 0) + (prev && prev.part === part && !!prev.low !== low ? 1 : 0);
+  const piece: CrowdPiece = { n, d: p.d, part, ...(low ? { low } : {}), ...(turns ? { turns } : {}) };
   const pieces = [...(s?.pieces ?? []), piece].slice(-CROWD_WINDOW);
-  return { state: { rid: p.rid, part, base, last: n, pieces, sizes: p.sizes, ...(s?.nowAt ? { nowAt: s.nowAt } : {}), ...(s?.sample ? { sample: s.sample } : {}) }, piece, drop: n > CROWD_KEEP ? n - CROWD_KEEP : null };
+  return { state: { rid: p.rid, part, base, last: n, pieces, sizes, ...(s?.nowAt ? { nowAt: s.nowAt } : {}), ...(s?.sample ? { sample: s.sample } : {}) }, piece, drop: n > CROWD_KEEP ? n - CROWD_KEEP : null };
 }
 
 export function mediaPlaylist(s: CrowdState, size: CrowdSize, ended = false): string {
   const list = s.pieces;
-  const first = list[0];
+  const first = list[0], high = size === "high", turns = high ? first?.turns ?? 0 : 0;
   const out = ["#EXTM3U", "#EXT-X-VERSION:3", `#EXT-X-TARGETDURATION:${Math.max(CROWD_SEGMENT_SECONDS, ...list.map((p) => Math.ceil(p.d)))}`,
-    `#EXT-X-MEDIA-SEQUENCE:${first?.n ?? 0}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${(first?.part ?? 1) - 1}`];
+    `#EXT-X-MEDIA-SEQUENCE:${first?.n ?? 0}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${(first?.part ?? 1) - 1 + turns}`];
   let prev: CrowdPiece | null = null;
   for (const p of list) {
     // A new part, or a piece that never came: the clock starts again, and the player is told.
-    if (prev && (prev.part !== p.part)) out.push("#EXT-X-DISCONTINUITY");
-    out.push(`#EXTINF:${p.d.toFixed(3)},`, `${size}/${p.n}.ts`);
+    if (prev && (prev.part !== p.part || (high && !!prev.low !== !!p.low))) out.push("#EXT-X-DISCONTINUITY");
+    out.push(`#EXTINF:${p.d.toFixed(3)},`, `${high && p.low ? "mid" : size}/${p.n}.ts`);
     prev = p;
   }
   if (ended) out.push("#EXT-X-ENDLIST");
@@ -140,6 +147,7 @@ export type CrowdNow = {
   callIn: boolean; // the show takes callers from everyone (lib/studio-crew.ts)
   chat: CrowdLine[]; pinned: string; links: CrowdLinks;
   invite: boolean; promos: PromoCard[]; // lib/crowd-promos.ts
+  low?: true; // everyone is on 480p for now
 };
 // The link people share: the election address, whichever of ours they're on.
 export const crowdLink = (site: string, id: string) => `${site}/watch/${encodeURIComponent(id)}`;

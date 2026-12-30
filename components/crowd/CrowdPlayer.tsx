@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SAVER_TEXT } from "@/lib/picture-size";
 import { FullIcon, useFullscreen } from "@/components/video/ScreenModes";
 
 // The crowd page's player. Nothing loads until Play, so opening the page costs no data. "Best for my connection" lets the player choose the
-// size as the network changes; Save data stays on the smallest picture; Sound only is for a weak signal. Browsers that play HLS by
+// size as the network changes, from 480p up; 720p and 480p stay on that size (owner, 30 Dec 2026: "give a choice of view"); Save data is the smallest picture; Sound only is for a weak signal. Browsers that play HLS by
 // themselves (iPhone, Safari) do; the rest use hls.js, loaded with the first Play. After a break it tries again by itself.
-const CHOICES = [["master", "Best for my connection"], ["low", "Save data"], ["sound", "Sound only"]] as const;
+const CHOICES = [["master", "Best for my connection"], ["high", "720p · 0.7 GB an hour"], ["mid", "480p · 0.3 GB an hour"], ["low", "Save data"], ["sound", "Sound only"]] as const;
 type Choice = (typeof CHOICES)[number][0];
 
-export default function CrowdPlayer({ src, poster, title, ready, quiet }: { src: string; poster: string; title: string; ready: boolean; quiet: boolean }) {
+export default function CrowdPlayer({ src, poster, title, ready, quiet, low }: { src: string; poster: string; title: string; ready: boolean; quiet: boolean; low?: boolean }) {
   const video = useRef<HTMLVideoElement>(null), box = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -74,6 +75,7 @@ export default function CrowdPlayer({ src, poster, title, ready, quiet }: { src:
           </label>
         </div>
       )}
+      {on && low && (choice === "high" || choice === "master") && <p className="mt-2 text-sm text-white/80" role="status">{SAVER_TEXT}</p>}
     </div>
   );
 }

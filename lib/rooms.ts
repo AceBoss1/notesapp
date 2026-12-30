@@ -115,6 +115,10 @@ export type RoomDoc = {
   // Talkback (lib/talkback.ts): who is talking to whom right now, and each camera's latest cue. The team only; viewers never get either.
   talk?: import("./talkback").TalkState;
   cues?: import("./talkback").CueState;
+  // Sharper picture (lib/picture-size.ts): sharp: set while this live's account is approved; sharpSeats[uid] false: that camera is held to
+  // 480p; camSize: what each camera is really sending; saver: every viewer is on 480p for now; wideAt: an approved 1080p screen is watching.
+  sharp?: import("./picture-size").Approved; sharpSeats?: Record<string, boolean>; camSize?: Record<string, number>;
+  saver?: import("./picture-size").Saver; wideAt?: string;
   // Every camera's own recording (lib/camera-recordings.ts): switched on by a producer, kept on our server or on each phone.
   camRec?: import("./camera-recordings").CamRecSetting;
   // pinned: the message or announcement at the top of the chat. consentAsk: a moderator reminded a speaker to agree to the recording.
@@ -314,8 +318,9 @@ export const isMicMuted = (r: Pick<RoomDoc, "micMuted">, uid: string) => !!r.mic
 export type RoomPersonDoc = RoomPerson & { chatAt?: string; edgeIn?: boolean; watchMs?: number }; // watchMs: time watched, from beats (the challenge)
 // Server-only (communityRooms/{id}/relay/{uid}): the person's Cloudflare session and the microphone track they send, if any.
 // video: the camera track they send (Live mode), if any.
+// video.two: it comes in several sizes (lib/picture-size.ts).
 // talk: the talkback voice (lib/talkback.ts), a second microphone track only the people talked to may pull.
-export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string } | null; talk?: { trackName: string; mid: string } | null };
+export type RoomRelayRecord = { sessionId: string; at: string; push?: { trackName: string; mid: string } | null; video?: { trackName: string; mid: string; two?: boolean } | null; talk?: { trackName: string; mid: string } | null };
 // "stage": two people on stage, both ways. "listen": the host sending the stage's sound to one listener.
 export type RoomLinkKind = "stage" | "listen";
 export type RoomLink = { from: string; to: string; at: string; kind: RoomLinkKind; offer?: { type: string; sdp: string }; answer?: { type: string; sdp: string } };

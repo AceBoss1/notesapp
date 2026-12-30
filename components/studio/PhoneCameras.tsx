@@ -4,6 +4,7 @@
 // - CameraCodeSheet: the producer's QR code. A phone that scans it signs in to #NotesApp (or makes an account, the one-account rule) and
 //   joins backstage as a camera. A new code ends the old one; each lasts 2 hours.
 // - CameraSeat: what that phone shows: its own picture, ON AIR or BACKSTAGE, the microphone, front or back camera, and Leave.
+import SendingSize, { type Sending } from "./SendingSize";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
@@ -39,9 +40,9 @@ function Self({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-export function CameraSeat({ title, onAir, stream, mirror, muted, busy, canFlip, facing, onCamera, onMute, onFlip, onLeave, note }: {
+export function CameraSeat({ title, onAir, stream, mirror, muted, busy, canFlip, facing, onCamera, onMute, onFlip, onLeave, note, sending }: {
   title: string; onAir: boolean; stream: MediaStream | null; mirror: boolean; muted: boolean; busy: boolean; canFlip: boolean;
-  facing: "user" | "environment"; onCamera: () => void; onMute: () => void; onFlip: () => void; onLeave: () => void; note?: string;
+  facing: "user" | "environment"; onCamera: () => void; onMute: () => void; onFlip: () => void; onLeave: () => void; note?: string; sending?: Sending | null;
 }) {
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-black text-white" data-camera-seat>
@@ -54,6 +55,7 @@ export function CameraSeat({ title, onAir, stream, mirror, muted, busy, canFlip,
             </div>}
         <span className={`absolute left-3 top-3 rounded px-2 py-1 font-ui text-xs font-extrabold tracking-wide ${onAir ? "bg-[#E5122F]" : "bg-white/85 text-ink"}`} data-cam-state>{onAir ? "● ON AIR" : "BACKSTAGE"}</span>
         <span className="absolute right-3 top-3 max-w-[55%] truncate rounded bg-black/50 px-2 py-1 text-xs">{title}</span>
+        {sending && <SendingSize s={sending} className="absolute inset-x-3 top-14" />}
         {note && <p className="absolute inset-x-3 bottom-3 rounded-lg bg-black/60 px-3 py-2 text-center text-xs" role="status">{note}</p>}
       </div>
       <div className="flex flex-none items-center justify-center gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

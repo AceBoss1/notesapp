@@ -4,6 +4,7 @@
 //   and updates to the producers. With the safety questions on (components/studio/Safety.tsx) they say how it is where they are, and someone
 //   who asked to stay hidden goes up from here, on a seat of its own. Someone called up (…?up=<call id>, or ?line=1 from a group) finds it already open.
 // - CallerSeat: once a producer brings them backstage: their own picture, ON AIR or BACKSTAGE, sound and video on or off, an update, Leave.
+import SendingSize, { type Sending } from "./SendingSize";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capi } from "@/components/community/api";
 import { uploadToR2 } from "@/lib/upload";
@@ -178,8 +179,8 @@ function Self({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, dock, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
-  title: string; onAir: boolean; want: CallerWant; stream: MediaStream | null; mirror: boolean; muted: boolean; silenced: boolean; busy: boolean; canFlip: boolean; note?: string; recorded?: boolean; dock?: React.ReactNode;
+export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, dock, sending, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
+  title: string; onAir: boolean; want: CallerWant; stream: MediaStream | null; mirror: boolean; muted: boolean; silenced: boolean; busy: boolean; canFlip: boolean; note?: string; recorded?: boolean; dock?: React.ReactNode; sending?: Sending | null;
   onWant: (w: CallerWant) => void; onMute: () => void; onFlip: () => void; onUpdate: (text: string, photo: string) => Promise<void>; onLeave: () => void; children?: React.ReactNode;
 }) {
   const [update, setUpdate] = useState(false);
@@ -197,6 +198,7 @@ export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced
         )}
         <span className={`absolute left-3 top-[calc(env(safe-area-inset-top)_+_0.75rem)] rounded px-2.5 py-1.5 font-ui text-xs font-extrabold tracking-wide ${onAir ? "bg-[#E5122F]" : "bg-white text-ink"}`} data-cam-state>{onAir ? "● ON AIR" : "BACKSTAGE"}</span>
         <span className="absolute right-3 top-[calc(env(safe-area-inset-top)_+_0.75rem)] max-w-[55%] truncate rounded bg-black/55 px-2 py-1 text-xs">{title}</span>
+        {sending && <SendingSize s={sending} className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_3.5rem)]" />}
         <p className="absolute inset-x-3 bottom-3 rounded-lg bg-black/65 px-3 py-2 text-center text-xs" role="status">{note || (silenced ? "The producer turned your sound off." : onAir ? "You're live. Everyone watching sees and hears you." : `The producers can see and hear you. Viewers can't yet.${recorded ? " This show is recorded." : ""}`)}</p>
       </div>
       {dock}

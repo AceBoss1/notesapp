@@ -8,6 +8,7 @@ import { producesShow, type RoomDoc, type RoomRelayRecord } from "./rooms";
 import { RelayError } from "./rooms-relay-server";
 import { capped, playable } from "./whip";
 import { showSite } from "./election-badge";
+import { SHARP } from "./picture-size";
 
 // Feeds sent into a Media Studio Pro live by an app on a phone, with no laptop and no page of ours open (docs/MEDIA_STUDIO_PRO.md "A drone
 // without a laptop"; owner, 30 Dec 2026). The producer adds the feed (rooms-server addInput), which takes a seat backstage, and shows a
@@ -107,24 +108,27 @@ async function byKey(db: Firestore, key: unknown): Promise<{ k: FeedKey; r: Room
   if (!r || r.status !== "live" || !f || !sendsItself(f.kind)) throw bad();
   return { k, r, f };
 }
+// The size an app's feed is set to: 720p in a live approved for it (lib/picture-size.ts), else Admin's. An app sends one size, so there it's 720p
+// for everyone who sees that feed, whatever they chose.
+const feedSize = async (db: Firestore, r: RoomDoc) => { const s = await getRoomSettings(db); return r.sharp?.size === "online" ? { ...SHARP.online, fps: Math.max(25, s.videoFps) } : { kbps: s.videoKbps, fps: s.videoFps, height: s.videoHeight }; };
 // What the phone's own page shows. Only the show's name and this feed: nothing about who else is there.
 export type FeedPage = { key: string; url: string; label: string; title: string; host: string; kind: string; state: "waiting" | "on" | "lost"; onAir: boolean; kbps: number; fps: number; height: number; address?: string }; // address: where DJI Fly sends ("" while our server is off)
 export async function feedPage(db: Firestore, key: unknown): Promise<FeedPage> {
-  const { k, r, f } = await byKey(db, key), s = await getRoomSettings(db);
+  const { k, r, f } = await byKey(db, key), s = await feedSize(db, r);
   return {
     key: String(key), url: `${showSite()}/api/studio/whip`, label: f.label, title: r.title, host: r.hostName, kind: f.kind, state: feedState(r, k.seat),
-    onAir: (r.program ?? []).includes(k.seat), kbps: s.videoKbps, fps: s.videoFps, height: s.videoHeight,
+    onAir: (r.program ?? []).includes(k.seat), kbps: s.kbps, fps: s.fps, height: s.height,
     ...(f.kind === "dji" ? { address: rtmpAddress(await feedServer(db), String(key)) } : {}),
   };
 }
 
 // The app's offer, answered. Starting again with the same key (the app stopped, or the network dropped) takes the place of the last one.
 export async function feedStart(db: Firestore, key: unknown, offer: string, now = new Date(), deps: RoomDeps = defaultDeps): Promise<{ answer: string }> {
-  const { k } = await byKey(db, key);
+  const { k, r } = await byKey(db, key);
   const o = playable(offer);
   if (!o.mid) throw new CommunityError(400, "Send the screen's picture (video), not sound alone.");
   if (!o.ok) throw new CommunityError(415, "Set the app's video to H.264, then start again.");
-  const s = await getRoomSettings(db);
+  const s = await feedSize(db, r);
   await stopVideo(db, k.room, k.seat, deps.relay, now).catch(() => {});
   await db.doc(`communityRooms/${k.room}`).update({ [`joined.${k.seat}.seen`]: now.toISOString() });
   // Sound that comes with it is accepted, so the app connects, and goes no further: nobody can ask for it.
@@ -135,7 +139,7 @@ export async function feedStart(db: Firestore, key: unknown, offer: string, now 
     const ref = db.doc(`communityRooms/${k.room}`), f = ((await t.get(ref)).data() as RoomDoc | undefined)?.inputs?.[k.seat];
     if (f && !f.up) t.update(ref, { [`inputs.${k.seat}.up`]: at });
   });
-  return { answer: capped(res.answer.sdp, s.videoKbps) };
+  return { answer: capped(res.answer.sdp, s.kbps) };
 }
 const withSound = (deps: RoomDeps, mid: string, now: Date): RoomDeps => (!mid ? deps : {
   ...deps, relay: () => { const c = deps.relay(); return { ...c, push: (sid, offer, tracks) => c.push(sid, offer, [...tracks, { mid, trackName: `unused-${now.getTime().toString(36)}` }]) }; },

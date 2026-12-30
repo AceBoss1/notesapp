@@ -106,6 +106,7 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/cube", label: "NotesCube", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/lives", label: "Notes Live", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/election", label: "Election coverage", need: "super", group: "Content" }, // lives, groups and hosts without the usual limits (lib/election-coverage.ts)
+  { href: "/admin/picture", label: "Picture size", need: "super", group: "Content" }, // accounts approved for 720p, and 1080p on an event's screen (lib/picture-size.ts)
   { href: "/admin/observers", label: "Observers", need: OBSERVER_DEPTS, group: "Content" }, // the election observers' portal (lib/election-observers.ts)
   { href: "/admin/field-reporting", label: "Live Field Reporting", need: "super", group: "Content" }, // our reporting course: the teacher's recordings, and the volunteers' appreciation pack (lib/field-reporting.ts)
   { href: "/admin/events", label: "Events", need: ["content", "moderation", "product"], group: "Content" },

@@ -2,6 +2,8 @@
 // The callers' part of Media Studio Pro to try with sample people, nothing sent anywhere: CallersTryPanel is the Callers tab on /studio?pro=1,
 // CallersTry is /studio/callers, the screens a caller, a volunteer, the call phone and the drone's frame show. The real components, drawn
 // with made-up names. A phone's box holds "fixed" screens inside it because it has a transform.
+import SendingSize from "./SendingSize";
+import { sendingText } from "@/lib/picture-size";
 import { useState, useEffect } from "react";
 import { FULL_CROP, isFullCrop, type CallerWant, type Crop, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import type { CrewView, InviteView } from "@/lib/studio-crew-server";
@@ -152,14 +154,17 @@ function TryAll() {
     if (b.action === "lead_update") setDesk((d) => ({ ...d, updates: d.updates.map((u) => (u.id === b.updateId ? { ...u, pick } : u)) }));
     setDeskNote(say ? `In a live: ${say}` : ""); return true;
   };
+  const [soft, setSoft] = useState(false), [held, setHeld] = useState(false), sends = soft || held ? 480 : 720; // a reporter's phone, in a live approved for 720p
   const said = () => setNote("This is a try-out: nothing is changed or sent.");
   return (
     <div className="space-y-14">
       <section><h2 className="font-display text-2xl text-ink">On a volunteer&apos;s or a caller&apos;s phone</h2>
-        <div className="mt-5 grid justify-items-center gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid justify-items-center gap-8 sm:grid-cols-2">
           <Phone id="join" title="The private link you send them"><div className="h-full overflow-y-auto p-3"><CrewJoinView key={inv.me?.status ?? "new"} v={inv} code="sample" signedIn err="" act={async (b) => setInv((v) => (b.action === "ready" ? { ...v, me: { ...v.me!, ready: b.on === true } } : { ...v, me: { status: "in", access: "reporter", state: String(b.state ?? ""), place: String(b.place ?? ""), device: String(b.device ?? ""), stops: String(b.stops ?? ""), ready: false } }))} /></div></Phone>
           <Phone id="callin" title={want ? "Waiting to come on" : "Calling in from the live"} dark><Scene />{want ? <WaitingCard ahead={2} want={want} onUpdate={said} onChange={() => setWant(null)} onLeave={() => setWant(null)} /> : <div className="absolute inset-x-2 bottom-2 rounded-2xl bg-white p-4 text-ink"><WantForm title="Nigeria Decides" called={false} place="" busy={false} err="" onJoin={(w) => setWant(w)} onClose={said} /></div>}</Phone>
           <Phone id="seat" title={air ? "On air by sound" : "Backstage by sound"} dark><CallerSeat title="Nigeria Decides" onAir={air} want={seatWant} stream={null} mirror={false} muted={muted} silenced={false} busy={false} canFlip={false} onWant={setSeatWant} onMute={() => setMuted((m) => !m)} onFlip={() => {}} onUpdate={async () => {}} onLeave={() => setAir((a) => !a)} /></Phone>
+          <div className="w-full max-w-[360px]" data-try="sending"><Phone id="camseat" title="Backstage by video, in a 720p live" dark><Scene /><SendingSize s={{ size: sends, held, text: sendingText(sends, held), onHold: setHeld }} className="absolute inset-x-3 top-14" /></Phone>
+            <button type="button" onClick={() => setSoft((v) => !v)} aria-pressed={soft} className="mx-auto mt-3 block rounded-full bg-field px-4 py-2 font-ui text-sm font-semibold text-ink">{soft ? "Back to a good signal" : "Try a weak signal"}</button></div>
         </div>
         {note && <p className="mt-3 text-center text-sm text-slate" role="status">{note}</p>}
       </section>
