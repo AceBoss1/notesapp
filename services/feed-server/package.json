@@ -1,0 +1,11 @@
+{
+  "name": "feed-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Takes a drone's or an app's RTMP stream and hands the picture on to a Media Studio Pro live over WebRTC, without re-encoding it.",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.mjs", "test": "node test.mjs" },
+  "dependencies": { "werift": "0.29.4" }
+}

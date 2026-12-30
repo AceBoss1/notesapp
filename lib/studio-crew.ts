@@ -158,11 +158,12 @@ export function cleanLinkInput(b: Record<string, unknown>, now = new Date()): { 
 }
 
 // ── Input feeds ──
-export type InputKind = "whatsapp" | "screen" | "phone" | "call" | "sound";
+export type InputKind = "whatsapp" | "screen" | "phone" | "dji" | "call" | "sound";
 export const INPUT_KINDS: { id: InputKind; label: string; hint: string; name: string; where: "computer" | "phone" }[] = [
   { id: "whatsapp", label: "A WhatsApp call", hint: "Answer it in WhatsApp Web, then share that tab with its sound", name: "WhatsApp call", where: "computer" },
   { id: "screen", label: "A drone or a phone's screen", hint: "Show the flying phone on this computer, share it, and trim the marks off the edges", name: "Drone", where: "computer" },
   { id: "phone", label: "A drone or a phone's screen, no laptop", hint: "An app on the flying phone sends its screen straight here", name: "Drone", where: "phone" },
+  { id: "dji", label: "A DJI drone, straight from DJI Fly", hint: "DJI Fly sends the picture itself, with no other app", name: "DJI drone", where: "phone" },
   { id: "sound", label: "Sound from this computer", hint: "A call through Phone Link, or a phone on a cable or podcast box", name: "Phone line", where: "computer" },
   { id: "call", label: "A phone that carries calls", hint: "This phone sits beside the one taking the call on loudspeaker", name: "Phone line", where: "phone" },
 ];
@@ -171,7 +172,7 @@ export const INPUTS_MAX = 6; // extra feeds in one live
 export const INPUT_LOST_MS = 180_000; // a feed whose device went quiet this long gives its seat back
 // Feeds sent by another app on a phone (lib/studio-feeds-server.ts), not by a page of ours: nothing beats for them, so the producers' studios
 // ask after them. Their seat waits much longer, since the app may stop and start again.
-export const APP_KINDS: readonly string[] = ["phone"];
+export const APP_KINDS: readonly string[] = ["phone", "dji"];
 export const sendsItself = (k: unknown) => APP_KINDS.includes(String(k));
 export const APP_LOST_MS = 30 * 60_000;
 export const lostAfter = (k: unknown) => (sendsItself(k) ? APP_LOST_MS : INPUT_LOST_MS);

@@ -131,6 +131,7 @@ const CREW: CrewView = {
 };
 
 export const FEED: FeedPage = { key: "yourcodeisputhere2027", url: "https://notesapp.name.ng/api/studio/whip", label: "Drone, Lagos Island", title: "Nigeria Decides", host: "The Emerging Voices", kind: "phone", state: "waiting", onAir: false, kbps: 1200, fps: 24, height: 720 };
+export const DJI_FEED: FeedPage = { ...FEED, kind: "dji", key: "yourcode2027", label: "DJI Mini 4 Pro, Kano", address: "rtmp://203.0.113.9/live/yourcode2027" };
 export const APP_ROWS = (["on", "waiting"] as const).map((state, i) => ({ seat: `s${i}`, state, f: { owner: "h", kind: "phone" as const, label: i ? "Drone, Kano" : "Drone, Lagos Island", at: "", ...(i ? {} : { crop: { x: 0.08, y: 0.1, w: 0.82, h: 0.8 } }) } }));
 
 export default function CallersTry() {
@@ -184,7 +185,7 @@ export default function CallersTry() {
         <div><h2 className="font-display text-2xl text-ink">A drone with no laptop beside it</h2>
           <p className="mt-1 text-slate">Your producer shows a QR code. The phone that flies the drone scans it, sets up a free screen-sharing app in one tap, and its picture arrives backstage. The producer trims the marks off, then takes it on air.</p>
           <div className="mt-4 rounded-2xl bg-ink p-3 text-white"><AppFeedsView rows={APP_ROWS} onCode={said} onFrame={said} onRemove={said} /></div>
-          <div className="mt-4 flex flex-wrap gap-2 font-ui text-sm" role="group" aria-label="What the phone shows">{([["Waiting", "waiting", false], ["Arriving", "on", false], ["On air", "on", true], ["Stopped", "lost", false]] as const).map(([t, state, onAir]) => <button key={t} type="button" aria-pressed={feed.state === state && feed.onAir === onAir} onClick={() => setFeed({ ...FEED, state, onAir })} className={`rounded-full px-3.5 py-2 font-semibold ${feed.state === state && feed.onAir === onAir ? "bg-ink text-white" : "bg-ink/10 text-ink"}`}>{t}</button>)}</div></div>
+          <div className="mt-4 flex flex-wrap gap-2 font-ui text-sm" role="group" aria-label="What the phone shows">{([["Waiting", "waiting", false], ["Arriving", "on", false], ["On air", "on", true], ["Stopped", "lost", false]] as const).map(([t, state, onAir]) => <button key={t} type="button" aria-pressed={feed.kind === "phone" && feed.state === state && feed.onAir === onAir} onClick={() => setFeed({ ...FEED, state, onAir })} className={`rounded-full px-3.5 py-2 font-semibold ${feed.kind === "phone" && feed.state === state && feed.onAir === onAir ? "bg-ink text-white" : "bg-ink/10 text-ink"}`}>{t}</button>)}<button type="button" aria-pressed={feed.kind === "dji"} onClick={() => setFeed(DJI_FEED)} className={`rounded-full px-3.5 py-2 font-semibold ${feed.kind === "dji" ? "bg-ink text-white" : "bg-ink/10 text-ink"}`}>A DJI drone</button></div></div>
         <div className="flex justify-center"><Phone id="feedphone" title="The phone that flies the drone"><div className="h-full overflow-y-auto p-3"><FeedPhoneView v={feed} ios={false} err="" /></div></Phone></div>
       </section>
       <section data-try="crew"><h2 className="font-display text-2xl text-ink">Your team, links and groups</h2><p className="mb-5 mt-1 text-slate">Sample people. Yours is at <a href="/studio/team" className="font-semibold text-crimson underline">your show&apos;s team</a>.</p>

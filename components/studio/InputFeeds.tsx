@@ -53,7 +53,8 @@ export type Feed = { link: InputLink; kind: InputKind; source?: MediaStream; cro
 export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone, onApp }: { roomId: string; recorded?: boolean; onAdded: (f: Feed) => void; onClose: () => void; onPhone: () => void; onApp: (seat: string) => void }) {
   const [kind, setKind] = useState<InputKind | null>(null), [label, setLabel] = useState(""), [src, setSrc] = useState<MediaStream | null>(null), [crop, setCrop] = useState<Crop>(FULL_CROP);
   const [mics, setMics] = useState<{ id: string; label: string }[] | null>(null), [mic, setMic] = useState("");
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [dji, setDji] = useState(false);
+  useEffect(() => { capi<{ on: boolean }>("/api/community/rooms", { action: "feed_server", id: roomId }).then((r) => setDji(r.on)).catch(() => {}); }, [roomId]);
   const cropRef = useRef(crop); cropRef.current = crop;
   const kept = useRef(false), srcRef = useRef<MediaStream | null>(null); srcRef.current = src;
   useEffect(() => () => { if (!kept.current) srcRef.current?.getTracks().forEach((t) => t.stop()); }, []);
@@ -120,7 +121,7 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone, onApp 
             <p className="mt-1 text-sm text-ink/70">Each feed waits backstage as its own camera, with its own sound.</p>
             <div className="mt-3 space-y-2">
               {INPUT_KINDS.map((k) => (
-                <button key={k.id} type="button" onClick={() => pick(k.id)} className={`block w-full rounded-xl border border-ink/15 px-4 py-3 text-left hover:border-crimson ${ring}`}><b className="block font-ui text-sm">{k.label}</b><span className="text-xs text-ink/60">{k.hint}</span></button>
+                <button key={k.id} type="button" disabled={k.id === "dji" && !dji} onClick={() => pick(k.id)} className={`block w-full rounded-xl border border-ink/15 px-4 py-3 text-left enabled:hover:border-crimson disabled:opacity-60 ${ring}`}><b className="block font-ui text-sm">{k.label}</b><span className="text-xs text-ink/60">{k.id === "dji" && !dji ? "Off right now. It's switched on for shows that need it; until then, use the choice above" : k.hint}</span></button>
               ))}
             </div>
           </>
@@ -131,6 +132,7 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone, onApp 
               {kind === "whatsapp" && <><li>Open WhatsApp Web in another tab of Chrome or Edge and answer or start the call there.</li><li>Press <b>Share the tab</b>, choose the WhatsApp tab, and tick <b>Also share tab audio</b>.</li><li>Draw the frame round the caller, so names and numbers stay out.</li></>}
               {kind === "screen" && <><li>Show the flying phone on this computer, with its own screen-mirroring or a cable app.</li><li>Press <b>Share the window</b> and choose that window.</li><li>Drag the frame inside the numbers and buttons. Marks across the middle stay.</li></>}
               {kind === "phone" && <><li>Press <b>Make the QR code</b> and scan it with the phone that flies the drone.</li><li>That phone opens the steps: get a free screen-sharing app, set it up with one tap, press Start.</li><li>When the picture arrives, press <b>Frame</b> and trim the numbers and buttons off the edges.</li></>}
+              {kind === "dji" && <><li>Press <b>Make the QR code</b> and scan it with the phone that runs DJI Fly.</li><li>That phone copies an address and pastes it in DJI Fly, under <b>Transmission</b>, <b>Live Streaming Platforms</b>, <b>RTMP</b>.</li><li>When the picture arrives, take it on air like any camera.</li></>}
               {kind === "sound" && <><li>For a call through Phone Link, press <b>Share this computer&apos;s sound</b>, choose the whole screen, and tick the sound box.</li><li>For a phone on a cable or a podcast box, press <b>Choose a sound input</b> and pick it.</li></>}
             </ol>
             {src && kind !== "sound" && <div className="mt-3"><CropFrame stream={src} crop={crop} onCrop={setCrop} /><CropBar onCrop={setCrop} /></div>}

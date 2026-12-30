@@ -8,7 +8,7 @@ import { FULL_CROP, feedState, sendsItself, type Crop, type RoomInput } from "@/
 import { CropBar, CropFrame } from "./InputFeeds";
 import { ring } from "./StudioShell";
 
-type Code = { key: string; url: string; label: string };
+type Code = { key: string; url: string; label: string; address?: string };
 type Row = { seat: string; f: RoomInput; state: "waiting" | "on" | "lost"; stream?: MediaStream };
 const TEXT = { waiting: "waiting for the phone", on: "picture arriving", lost: "picture stopped" }, DOT = { waiting: "#F5B83D", on: "#35C27A", lost: "#E5122F" };
 
@@ -25,6 +25,7 @@ export function FeedCodeSheet({ code, state, onNew, onClose, busy, err }: { code
           {src ? <img src={src} alt="QR code for the flying phone" width={260} height={260} /> : <span className="text-xs text-ink/50">{err || "Making the code…"}</span>}
         </div>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-ink/[0.06] px-3 py-2 font-ui text-sm font-semibold" role="status"><span className="h-2 w-2 rounded-full" style={{ background: DOT[state] }} />{state === "on" ? "The picture is arriving" : state === "lost" ? "The picture stopped. The phone can start again" : "Waiting for the phone"}</p>
+        {code?.address && <p className="mt-2 rounded-xl bg-ink/[0.06] px-3 py-2 text-xs">Flying with a DJI controller that has its own screen? Type this in DJI Fly:<span className="mt-1 block break-all font-mono text-sm font-bold" data-rtmp>{code.address}</span></p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={!code} onClick={() => { if (code) void navigator.clipboard?.writeText(code.url); }} className="rounded-full bg-ink px-4 py-2 font-ui text-sm font-bold text-white">Copy the link</button>
           <button type="button" disabled={busy} onClick={onNew} className="rounded-full bg-ink/10 px-4 py-2 font-ui text-sm font-semibold disabled:opacity-50">New code</button>
