@@ -40,7 +40,8 @@ import type { LiveFormat } from "./live-wars";
 import { applyScore, cleanRundown } from "./studio-score";
 import { cleanLatency, cleanMixPatch, latencyChanged, mixOf, type MixState } from "./studio-mix";
 import { crewMemberOf } from "./studio-crew-door-server";
-import { INPUTS_MAX, INPUT_KINDS, INPUT_LOST_MS, cleanDevice, cleanWant, inputSeat, isInputKind, type CallerWant, type RoomCaller } from "./studio-crew";
+import { endFeeds } from "./studio-feeds-server";
+import { INPUTS_MAX, INPUT_KINDS, cleanDevice, cleanWant, inputSeat, isInputKind, lostAfter, sendsItself, type CallerWant, type RoomCaller } from "./studio-crew";
 import { safeWant } from "./studio-safety";
 import { tookPart } from "./election-badge-server";
 import { airMoved, countAir } from "./studio-standby-server";
@@ -678,6 +679,7 @@ export async function addInput(db: Firestore, uid: string, id: unknown, b: Recor
   if (!r.pro || r.mode !== "relay") throw new CommunityError(409, "Extra feeds are part of a Media Studio Pro live on our relay.");
   if (!isInputKind(b.kind)) throw new CommunityError(400, "Choose what to add.");
   const producer = producesShow(r, uid);
+  if (!producer && sendsItself(b.kind)) throw new CommunityError(403, "Only the host and producers can add this.");
   if (!producer && !camCodeOk(r, b.code, now.getTime())) throw new CommunityError(403, "That code has run out. Ask the producer to show a new QR code.");
   if (!producer) { const why = await stageBarred(db, r, ref.id, uid); if (why) throw new CommunityError(403, why.replace("They've", "You've").replace("They're", "You're")); }
   const kind = b.kind, label = cleanDevice(b.label) || INPUT_KINDS.find((k) => k.id === kind)!.name;
@@ -686,7 +688,7 @@ export async function addInput(db: Firestore, uid: string, id: unknown, b: Recor
     const cur = (await t.get(ref)).data() as RoomDoc;
     if (cur.status !== "live") throw new CommunityError(410, "The room has ended.");
     // Feeds whose device closed without leaving give their seats back first.
-    const lost = Object.keys(cur.inputs ?? {}).filter((s) => now.getTime() - Date.parse(cur.joined[s]?.seen ?? cur.inputs![s].at) > INPUT_LOST_MS);
+    const lost = Object.keys(cur.inputs ?? {}).filter((s) => now.getTime() - Date.parse(cur.joined[s]?.seen ?? cur.inputs![s].at) > lostAfter(cur.inputs![s].kind));
     const speakers = cur.speakers.filter((u) => !lost.includes(u));
     if (Object.entries(cur.inputs ?? {}).filter(([k, f]) => f.kind !== "hidden" && !lost.includes(k)).length >= INPUTS_MAX) throw new CommunityError(409, `Up to ${INPUTS_MAX} extra feeds in one live. Remove one first.`);
     if (speakers.length >= seatsMax(cur)) throw new CommunityError(409, "Every seat backstage is taken. Remove someone first.");
@@ -1001,6 +1003,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   const ref = db.doc(`communityRooms/${id}`);
   // A live war or gifting challenge still running is counted first, so its result stays on the room (lib/live-wars-server.ts).
   await finishBattle(db, id, now).catch((e) => console.error("[rooms] battle at end", e));
+  await endFeeds(db, id, now).catch((e) => console.error("[rooms] app feeds at end", e)); // phones sending by an app don't know the show is over
   const videoUsedMs = await closeLive(db, id, now).catch(() => 0); // Live mode: the video minutes this live used, kept for replays (2c)
   const ended = await db.runTransaction(async (t) => {
     const r = (await t.get(ref)).data() as RoomDoc | undefined;

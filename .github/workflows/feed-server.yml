@@ -1,0 +1,75 @@
+name: Drone feed server
+# The server DJI Fly sends to (services/feed-server; docs/DRONE_FEED_SERVER.md). It COSTS MONEY while it's on: about 2 to 3 US cents an hour,
+# and traffic after the free 200 GiB a month. So it never runs by itself: only by hand, here (Actions → Drone feed server → Run workflow):
+#   start   makes the machine, for the hours you choose; Google deletes it when they're over
+#   stop    deletes it at once: nothing is left that costs money, except the stored image (a few cents a month)
+#   status  says whether it's on, and since when
+#
+# Uses what the room recorder already has (docs/OWNER_SETUP.md): GCP_PROJECT_ID, GCP_SA_KEY, APP_ORIGIN, and recorder-secret in Secret Manager.
+# The service account behind GCP_SA_KEY needs one more role, once: Compute Admin.
+on:
+  workflow_dispatch:
+    inputs:
+      do:
+        description: "start costs money until it stops: 2 to 3 US cents an hour"
+        type: choice
+        options: [status, start, stop]
+        default: status
+      hours:
+        description: "start: switch off after this many hours (1 to 96)"
+        type: string
+        default: "10"
+
+concurrency: { group: feed-server, cancel-in-progress: false }
+permissions: { contents: read }
+
+env:
+  REGION: europe-west1 # the cheaper network tier runs here, and Nigeria's sea cables land in Europe
+  ZONE: europe-west1-b
+  NAME: feed-server
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_ORIGIN: ${{ vars.APP_ORIGIN || secrets.APP_ORIGIN }}
+      PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+      DO: ${{ inputs.do }}
+      HOURS: ${{ inputs.hours }}
+    steps:
+      - name: Check what was asked
+        run: |
+          [ -n "$PROJECT" ] || { echo "::error::GCP_PROJECT_ID is missing (docs/OWNER_SETUP.md)"; exit 1; }
+          printf '%s' "$HOURS" | grep -Eq '^[0-9]{1,2}$' && [ "$HOURS" -ge 1 ] && [ "$HOURS" -le 96 ] || { echo "::error::Hours must be a whole number from 1 to 96."; exit 1; }
+          if [ "$DO" = start ] && ! printf '%s' "$APP_ORIGIN" | grep -Eq '^https://www\.[a-z0-9.-]+\.[a-z]{2,}$'; then echo "::error::APP_ORIGIN must be exactly https://www. + your main domain."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: "${{ secrets.GCP_SA_KEY }}", project_id: "${{ secrets.GCP_PROJECT_ID }}" }
+      - uses: google-github-actions/setup-gcloud@v2
+        with: { project_id: "${{ secrets.GCP_PROJECT_ID }}" }
+      - name: Delete the machine
+        if: inputs.do != 'status'
+        run: |
+          if gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1; then gcloud compute instances delete "$NAME" --zone "$ZONE" --quiet; echo "The machine that was there is deleted."; else echo "No machine is there."; fi
+      - name: Build it and start the machine
+        if: inputs.do == 'start'
+        run: |
+          gcloud services enable compute.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com
+          gcloud secrets describe recorder-secret >/dev/null || { echo "::error::Deploy the room recorder first: this server uses its secret."; exit 1; }
+          gcloud artifacts repositories describe feed-server --location "$REGION" >/dev/null 2>&1 || gcloud artifacts repositories create feed-server --repository-format docker --location "$REGION"
+          account="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
+          gcloud artifacts repositories add-iam-policy-binding feed-server --location "$REGION" --member "serviceAccount:$account" --role roles/artifactregistry.reader >/dev/null
+          image="$REGION-docker.pkg.dev/$PROJECT/feed-server/feed-server:$(git rev-parse --short HEAD:services/feed-server)"
+          gcloud artifacts docker images describe "$image" >/dev/null 2>&1 || gcloud builds submit services/feed-server --tag "$image" --quiet
+          gcloud compute firewall-rules describe feed-server >/dev/null 2>&1 || gcloud compute firewall-rules create feed-server --allow tcp:1935 --target-tags feed-server --source-ranges 0.0.0.0/0
+          gcloud compute instances create "$NAME" --zone "$ZONE" --machine-type e2-small --network-tier STANDARD --tags feed-server \
+            --image-family cos-stable --image-project cos-cloud --boot-disk-size 10GB --boot-disk-type pd-standard \
+            --service-account "$account" --scopes cloud-platform \
+            --max-run-duration "${HOURS}h" --instance-termination-action DELETE \
+            --metadata "feed-image=$image,app-origin=$APP_ORIGIN,idle-minutes=60" --metadata-from-file startup-script=services/feed-server/startup.sh
+      - name: Say how it stands
+        run: |
+          line="$(gcloud compute instances list --filter "name=$NAME" --format 'value(status,creationTimestamp,networkInterfaces[0].accessConfigs[0].natIP)' 2>/dev/null || true)"
+          if [ -z "$line" ]; then msg="The drone feed server is off. Nothing is running or costing money."; else read -r state since ip <<<"$line"; msg="The drone feed server's machine: $state, made $since, at ${ip:-no address}. The studio offers DJI Fly within about 2 minutes of the start. It costs money until it stops."; fi
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"; echo "::notice title=Drone feed server::$msg"

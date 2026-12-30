@@ -16,7 +16,7 @@ import { reelAt } from "@/lib/studio-moments";
 // window.recorderDone({ hadVideo, seconds }) tells the service to finalize.
 
 type Pull = { uid: string; key: string };
-type State = { live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string; badge?: boolean }[]; pro?: boolean; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
+type State = { crops?: Record<string, import("@/lib/studio-crew").Crop>; live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string; badge?: boolean }[]; pro?: boolean; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
 type RelayRes = { offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "video" }[] };
 declare global {
   interface Window {
@@ -229,7 +229,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       {!out && <p id="recorder-line">{line}</p>}
       {out && view?.studio && (
         <div style={{ position: "absolute", inset: 0 }}>
-          <ProgramFrame studio={view.studio} stage={people.map((p) => p.uid)} hostUid={view.hostUid} me="" myCam={null} videos={videos}
+          <ProgramFrame studio={view.studio} stage={people.map((p) => p.uid)} hostUid={view.hostUid} me="" myCam={null} videos={videos} crops={view.crops}
             person={(u) => ({ name: who(u)?.name ?? "Guest", avatar: who(u)?.avatar ?? "" })} sub={(u) => who(u)?.sub ?? ""} badge={(u) => !!who(u)?.badge} pro={!!view.pro} reelSound />
         </div>
       )}

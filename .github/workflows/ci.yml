@@ -118,6 +118,7 @@ jobs:
       - run: npm run test:merch
       - run: npm run test:live-guests
       - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
+      - run: cd services/feed-server && npm install --no-audit --no-fund && npm test # the server DJI drones send to, with ffmpeg as the drone
       - run: npm run test:gtm
       - run: npm run test:events-discover
       - run: npm run test:ops
@@ -239,6 +240,7 @@ jobs:
       - run: npm run test:rooms-server
       - run: npm run test:studio-crew-server
       - run: npm run test:studio-leads-server
+      - run: npm run test:studio-feeds && npm run test:studio-feeds-server
       - run: npm run test:studio-safety-server
       - run: npm run test:studio-moments-server
       - run: npm run test:observers-server

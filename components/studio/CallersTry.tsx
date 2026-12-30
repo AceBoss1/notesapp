@@ -2,7 +2,7 @@
 // The callers' part of Media Studio Pro to try with sample people, nothing sent anywhere: CallersTryPanel is the Callers tab on /studio?pro=1,
 // CallersTry is /studio/callers, the screens a caller, a volunteer, the call phone and the drone's frame show. The real components, drawn
 // with made-up names. A phone's box holds "fixed" screens inside it because it has a transform.
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FULL_CROP, isFullCrop, type CallerWant, type Crop, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import type { CrewView, InviteView } from "@/lib/studio-crew-server";
 import { CallerSeat, WaitingCard, WantForm } from "./CallIn";
@@ -20,6 +20,9 @@ import StandbyPanel from "./StandbyPanel";
 import type { MomentRow, StudioReel } from "@/lib/studio-moments";
 import type { StandbyRow } from "@/lib/studio-standby";
 import { CropBar, CropFrame } from "./InputFeeds";
+import { AppFeedsView } from "./AppFeeds";
+import { FeedPhoneView } from "./FeedPhone";
+import type { FeedPage } from "@/lib/studio-feeds-server";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const row = (uid: string, name: string, state: string, place: string, device: string, ready: boolean, stops = "", access: CrewRow["access"] = "reporter"): CrewRow =>
@@ -127,7 +130,18 @@ const CREW: CrewView = {
   ],
 };
 
+export const FEED: FeedPage = { key: "yourcodeisputhere2027", url: "https://notesapp.name.ng/api/studio/whip", label: "Drone, Lagos Island", title: "Nigeria Decides", host: "The Emerging Voices", kind: "phone", state: "waiting", onAir: false, kbps: 1200, fps: 24, height: 720 };
+export const DJI_FEED: FeedPage = { ...FEED, kind: "dji", key: "yourcode2027", label: "DJI Mini 4 Pro, Kano", address: "rtmp://203.0.113.9/live/yourcode2027" };
+export const APP_ROWS = (["on", "waiting"] as const).map((state, i) => ({ seat: `s${i}`, state, f: { owner: "h", kind: "phone" as const, label: i ? "Drone, Kano" : "Drone, Lagos Island", at: "", ...(i ? {} : { crop: { x: 0.08, y: 0.1, w: 0.82, h: 0.8 } }) } }));
+
+// The sample's "9 min ago" is worked out when this file loads, so it's drawn in the browser only: the server's figure would be older.
 export default function CallersTry() {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  return here ? <TryAll /> : <p className="py-20 text-center text-slate">Opening the samples…</p>;
+}
+function TryAll() {
+  const [feed, setFeed] = useState<FeedPage>(FEED);
   const [inv, setInv] = useState<InviteView>(INVITE), [want, setWant] = useState<CallerWant | null>(null), [seatWant, setSeatWant] = useState<CallerWant>("audio"), [muted, setMuted] = useState(false), [air, setAir] = useState(false);
   const [on, setOn] = useState(true), [label, setLabel] = useState("Phone line"), [vol, setVol] = useState(0.8), [crop, setCrop] = useState<Crop>({ x: 0.08, y: 0.1, w: 0.82, h: 0.8 }), [note, setNote] = useState("");
   const [danger, setDanger] = useState(false);
@@ -172,6 +186,13 @@ export default function CallersTry() {
         <div data-try="callphone"><h2 className="font-display text-2xl text-ink">A phone that carries your calls</h2>
           <p className="mb-4 mt-1 text-slate">A spare phone beside the one that takes the call, on loudspeaker. No rented number: people ring the line you already have.</p>
           <CallPhoneView on={on} onAir={false} silenced={false} label={label} setLabel={setLabel} level={0.45} muted={muted} vol={vol} setVol={setVol} busy={false} err="" onStart={() => setOn(true)} onMute={() => setMuted((m) => !m)} onStop={() => setOn(false)} /></div>
+      </section>
+      <section className="grid items-start gap-8 lg:grid-cols-2" data-try="nolaptop">
+        <div><h2 className="font-display text-2xl text-ink">A drone with no laptop beside it</h2>
+          <p className="mt-1 text-slate">Your producer shows a QR code. The phone that flies the drone scans it, sets up a free screen-sharing app in one tap, and its picture arrives backstage. The producer trims the marks off, then takes it on air.</p>
+          <div className="mt-4 rounded-2xl bg-ink p-3 text-white"><AppFeedsView rows={APP_ROWS} onCode={said} onFrame={said} onRemove={said} /></div>
+          <div className="mt-4 flex flex-wrap gap-2 font-ui text-sm" role="group" aria-label="What the phone shows">{([["Waiting", "waiting", false], ["Arriving", "on", false], ["On air", "on", true], ["Stopped", "lost", false]] as const).map(([t, state, onAir]) => <button key={t} type="button" aria-pressed={feed.kind === "phone" && feed.state === state && feed.onAir === onAir} onClick={() => setFeed({ ...FEED, state, onAir })} className={`rounded-full px-3.5 py-2 font-semibold ${feed.kind === "phone" && feed.state === state && feed.onAir === onAir ? "bg-ink text-white" : "bg-ink/10 text-ink"}`}>{t}</button>)}<button type="button" aria-pressed={feed.kind === "dji"} onClick={() => setFeed(DJI_FEED)} className={`rounded-full px-3.5 py-2 font-semibold ${feed.kind === "dji" ? "bg-ink text-white" : "bg-ink/10 text-ink"}`}>A DJI drone</button></div></div>
+        <div className="flex justify-center"><Phone id="feedphone" title="The phone that flies the drone"><div className="h-full overflow-y-auto p-3"><FeedPhoneView v={feed} ios={false} err="" /></div></Phone></div>
       </section>
       <section data-try="crew"><h2 className="font-display text-2xl text-ink">Your team, links and groups</h2><p className="mb-5 mt-1 text-slate">Sample people. Yours is at <a href="/studio/team" className="font-semibold text-crimson underline">your show&apos;s team</a>.</p>
         <div className="card p-5"><CrewManagerView v={CREW} busy="" err="" note={note} run={async () => { said(); return null; }} /></div></section>

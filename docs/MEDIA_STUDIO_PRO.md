@@ -239,7 +239,6 @@ picture without its marks. Samples approved the same day ("Build it"). First use
 - **Screens:** `CallersPanel`, `CrewManager` (/studio/team, the Team step, a sheet in the studio), `CrewJoin` (/studio/join/{code}), `CallIn`,
   `CallPhone` (/studio/device/{id}), `InputFeeds`; to try with sample people: /studio/callers and /studio?pro=1.
 - See also "Safety", "The election reporter's badge", "Standby guests" and "Saved moments" below (v0.344.0).
-- **Next:** a drone's picture straight from the flying phone (WHIP).
 - **Tests:** `npm run test:studio-crew`, `npm run test:studio-crew-server`, and the smoke test opens the screens and keeps pictures.
 
 ## State leads (v0.347.0)
@@ -260,6 +259,33 @@ Owner, 30 Dec 2026: "Build ... state leads" (planned since "We just need to have
   then picks, then the longest waiting; a pick far down the line is still loaded.
 - **Danger** also pushes to the state's leads (no name, no place). Only a producer can mark it Seen.
 - **Tests:** `npm run test:studio-crew`, `npm run test:studio-leads-server`.
+
+## A drone without a laptop (v0.349.0)
+
+Owner, 30 Dec 2026: "Build ... drones without laptop" (asked first on 30 Dec: "just captured flight imagery, without drone screen marks").
+A phone's browser can't share its screen, so a screen-sharing app on the flying phone does it. The one the page sets up is Larix Screencaster
+(Android and iPhone; it sends WHIP; the free version stops after 5 minutes at a time, paid 9.99 US dollars a month in the App Store, seen
+30 Dec 2026). Any app that sends WHIP works.
+
+- **Adding it:** Add feed, "A drone or a phone's screen, no laptop" (`InputKind` "phone", host and producers only). It takes a seat backstage,
+  with a key in `studioFeedKeys/{key}` `{ room, seat, at }` (server-only; no rule opens it, so nothing to deploy). The QR code opens
+  `/studio/feed/{key}` (`components/studio/FeedPhone.tsx`), which needs no account.
+- **Sending:** the app POSTs its offer to `/api/studio/whip` with the key as the Bearer token (or in the path). `lib/whip.ts` takes H.265 and
+  AV1 out of the offer (not every phone plays them) and writes our camera limit into the answer; `lib/studio-feeds-server.ts` passes it to
+  Cloudflare through `relayStep` "video", with every check a camera has. Sound that comes with it is accepted so the app connects, never
+  recorded on the room, so nobody can receive it. Starting again with the same key takes the place of the last picture.
+- **Is it still there?** The app sends us nothing after the start. Each producer's studio calls `feed_check` every 20 seconds; the server asks
+  Cloudflare (`relayClient.alive`, GET session) at most every 15 seconds per feed, brings the picture down when it stopped, and keeps the seat.
+  With no producer's studio open, the feed leaves the programme after a minute, like any device that goes quiet.
+- **The frame:** the app can't trim, so `inputs.{seat}.crop` is applied wherever the feed is drawn (`components/studio/CutVideo.tsx`): viewers,
+  guests without an account, Preview, the recorder (so also YouTube, Facebook and the recording) and saved moments. What reaches a viewer's
+  phone is still the whole picture; only the part inside is shown. Don't use it to hide something private.
+- **The end:** ending the live, removing the feed or making a new code ends the key and cuts the picture.
+- **Cost:** as any camera: Cloudflare bills what goes out to viewers (first 1,000 GB a month free, then 0.05 US dollars a GB, seen 30 Dec 2026).
+- **A DJI drone** (v0.350.0): `InputKind` "dji", the same feed with a key of 12 letters and an RTMP address on our own server, offered only while
+  that server is on: docs/DRONE_FEED_SERVER.md.
+- **Not tried:** a real drone, and Larix against the real Cloudflare. Rehearse with the phone that will fly.
+- **Tests:** `npm run test:studio-feeds`, `npm run test:studio-feeds-server`.
 
 ## Safety (v0.344.0)
 

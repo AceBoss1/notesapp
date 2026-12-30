@@ -82,6 +82,15 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await desk.locator("[data-words]").getByRole("button", { name: "Put forward" }).click();
   await expect(desk.locator("[data-picked]")).toHaveCount(2);
   await shot("desk", '[data-try="statedesk"]');
+  // A drone with no laptop: the flying phone's page, and what the producer sees of it.
+  const fly = page.locator('[data-try="nolaptop"]');
+  await expect(fly.locator("[data-app-feeds]")).toContainText("picture arriving");
+  await fly.getByRole("button", { name: "On air", exact: true }).click();
+  await expect(fly.locator('[data-feed-state="on"]')).toContainText("ON AIR");
+  await expect(fly.locator("[data-open-larix]")).toHaveAttribute("href", /^larix:\/\/set\/v1\?/);
+  await fly.getByRole("button", { name: "A DJI drone" }).click();
+  await expect(fly.locator("[data-rtmp]")).toContainText("rtmp://");
+  await shot("nolaptop", '[data-try="nolaptop"]');
   await shot("safety", '[data-try="safety"]');
   await page.locator('[data-try="safety"]').getByRole("button", { name: "I'm in danger" }).click();
   await expect(page.locator('[data-try="safety"]')).toContainText("The producers know");

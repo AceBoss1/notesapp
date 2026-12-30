@@ -43,3 +43,4 @@ public/demo-cert/
 
 # Claude Code working folders (a session's own copies of this repository)
 .claude/worktrees/
+/services/feed-server/node_modules

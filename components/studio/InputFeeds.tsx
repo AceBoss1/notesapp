@@ -3,7 +3,8 @@
 // with its marks trimmed off, or this computer's sound. Each becomes its own camera backstage, so the producer previews and TAKEs it like any
 // other. CropFrame is the frame drawn over the shared picture; only what's inside goes out, and it can be moved while on air.
 import { useEffect, useRef, useState } from "react";
-import { FULL_CROP, INPUT_KINDS, cleanCrop, dragCrop, type Crop, type CropGrip, type InputKind } from "@/lib/studio-crew";
+import { capi } from "@/components/community/api";
+import { FULL_CROP, INPUT_KINDS, cleanCrop, dragCrop, sendsItself, type Crop, type CropGrip, type InputKind } from "@/lib/studio-crew";
 import { croppedTrack, openInput, type InputLink } from "./input-link";
 import { Icon, ring } from "./StudioShell";
 
@@ -49,10 +50,11 @@ export function CropBar({ onCrop }: { onCrop: (c: Crop) => void }) {
 export type Feed = { link: InputLink; kind: InputKind; source?: MediaStream; crop: Crop; setCrop: (c: Crop) => void };
 
 // The sheet: what to add, then getting it ready (share and trim, or choose the sound), then into the studio.
-export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone }: { roomId: string; recorded?: boolean; onAdded: (f: Feed) => void; onClose: () => void; onPhone: () => void }) {
+export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone, onApp }: { roomId: string; recorded?: boolean; onAdded: (f: Feed) => void; onClose: () => void; onPhone: () => void; onApp: (seat: string) => void }) {
   const [kind, setKind] = useState<InputKind | null>(null), [label, setLabel] = useState(""), [src, setSrc] = useState<MediaStream | null>(null), [crop, setCrop] = useState<Crop>(FULL_CROP);
   const [mics, setMics] = useState<{ id: string; label: string }[] | null>(null), [mic, setMic] = useState("");
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [dji, setDji] = useState(false);
+  useEffect(() => { capi<{ on: boolean }>("/api/community/rooms", { action: "feed_server", id: roomId }).then((r) => setDji(r.on)).catch(() => {}); }, [roomId]);
   const cropRef = useRef(crop); cropRef.current = crop;
   const kept = useRef(false), srcRef = useRef<MediaStream | null>(null); srcRef.current = src;
   useEffect(() => () => { if (!kept.current) srcRef.current?.getTracks().forEach((t) => t.stop()); }, []);
@@ -79,6 +81,12 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone }: { ro
   const add = async () => {
     if (!kind) return;
     setBusy(true); setErr("");
+    // An app on the phone sends this one: the seat is made, and its QR code shows next (components/studio/AppFeeds.tsx).
+    if (sendsItself(kind)) {
+      try { onApp((await capi<{ seat: string }>("/api/community/rooms", { action: "input_add", id: roomId, kind, label })).seat); }
+      catch (e) { setErr(messageOf(e, "Couldn't add this feed.")); setBusy(false); }
+      return;
+    }
     let audio: MediaStreamTrack | null = null, video: MediaStreamTrack | null = null;
     try {
       if (kind === "sound" && !src) audio = (await navigator.mediaDevices.getUserMedia({ audio: { deviceId: mic ? { exact: mic } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })).getAudioTracks()[0];
@@ -99,7 +107,8 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone }: { ro
   };
   const ended = useRef<(seat: string) => void>(() => {});
   ended.current = (seat) => window.dispatchEvent(new CustomEvent(FEED_ENDED, { detail: seat }));
-  const ready = kind === "sound" ? !!src || !!mics : !!src;
+  const app = sendsItself(kind);
+  const ready = app || (kind === "sound" ? !!src || !!mics : !!src);
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Add a feed" onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()} data-input-sheet>
@@ -112,7 +121,7 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone }: { ro
             <p className="mt-1 text-sm text-ink/70">Each feed waits backstage as its own camera, with its own sound.</p>
             <div className="mt-3 space-y-2">
               {INPUT_KINDS.map((k) => (
-                <button key={k.id} type="button" onClick={() => pick(k.id)} className={`block w-full rounded-xl border border-ink/15 px-4 py-3 text-left hover:border-crimson ${ring}`}><b className="block font-ui text-sm">{k.label}</b><span className="text-xs text-ink/60">{k.hint}</span></button>
+                <button key={k.id} type="button" disabled={k.id === "dji" && !dji} onClick={() => pick(k.id)} className={`block w-full rounded-xl border border-ink/15 px-4 py-3 text-left enabled:hover:border-crimson disabled:opacity-60 ${ring}`}><b className="block font-ui text-sm">{k.label}</b><span className="text-xs text-ink/60">{k.id === "dji" && !dji ? "Off right now. It's switched on for shows that need it; until then, use the choice above" : k.hint}</span></button>
               ))}
             </div>
           </>
@@ -122,17 +131,19 @@ export function InputSheet({ roomId, recorded, onAdded, onClose, onPhone }: { ro
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink/75">
               {kind === "whatsapp" && <><li>Open WhatsApp Web in another tab of Chrome or Edge and answer or start the call there.</li><li>Press <b>Share the tab</b>, choose the WhatsApp tab, and tick <b>Also share tab audio</b>.</li><li>Draw the frame round the caller, so names and numbers stay out.</li></>}
               {kind === "screen" && <><li>Show the flying phone on this computer, with its own screen-mirroring or a cable app.</li><li>Press <b>Share the window</b> and choose that window.</li><li>Drag the frame inside the numbers and buttons. Marks across the middle stay.</li></>}
+              {kind === "phone" && <><li>Press <b>Make the QR code</b> and scan it with the phone that flies the drone.</li><li>That phone opens the steps: get a free screen-sharing app, set it up with one tap, press Start.</li><li>When the picture arrives, press <b>Frame</b> and trim the numbers and buttons off the edges.</li></>}
+              {kind === "dji" && <><li>Press <b>Make the QR code</b> and scan it with the phone that runs DJI Fly.</li><li>That phone copies an address and pastes it in DJI Fly, under <b>Transmission</b>, <b>Live Streaming Platforms</b>, <b>RTMP</b>.</li><li>When the picture arrives, take it on air like any camera.</li></>}
               {kind === "sound" && <><li>For a call through Phone Link, press <b>Share this computer&apos;s sound</b>, choose the whole screen, and tick the sound box.</li><li>For a phone on a cable or a podcast box, press <b>Choose a sound input</b> and pick it.</li></>}
             </ol>
             {src && kind !== "sound" && <div className="mt-3"><CropFrame stream={src} crop={crop} onCrop={setCrop} /><CropBar onCrop={setCrop} /></div>}
             {src && kind === "sound" && <p className="mt-3 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">This computer&apos;s sound is ready. Only the sound goes out, never the screen.</p>}
             {mics && !src && <label className="mt-3 block text-xs font-bold">Sound input<select value={mic} onChange={(e) => setMic(e.target.value)} className="mt-1 block w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm font-normal">{mics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
             <label className="mt-3 block text-xs font-bold">Name for your team<input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} className="mt-1 block w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-crimson" /></label>
-            {recorded && kind !== "screen" && <p className="mt-3 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs">This live is recorded. Tell the person on the call, and ask if that&apos;s all right, before you add them.</p>}
+            {recorded && kind !== "screen" && !app && <p className="mt-3 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs">This live is recorded. Tell the person on the call, and ask if that&apos;s all right, before you add them.</p>}
             {err && <p className="mt-2 text-sm font-semibold text-[#C70F27]" role="alert">{err}</p>}
             <div className="mt-4 flex flex-wrap gap-2 font-ui text-sm font-bold">
-              {ready && <button type="button" disabled={busy} onClick={() => void add()} className="rounded-full bg-crimson px-4 py-2.5 text-white disabled:opacity-50">{busy ? "Adding…" : "Send it backstage"}</button>}
-              <button type="button" disabled={busy} onClick={() => void share()} className={`rounded-full px-4 py-2.5 ${ready ? "bg-ink/10" : "bg-crimson text-white"}`}>{src ? "Share again" : kind === "whatsapp" ? "Share the tab" : kind === "screen" ? "Share the window" : "Share this computer's sound"}</button>
+              {ready && <button type="button" disabled={busy} onClick={() => void add()} className="rounded-full bg-crimson px-4 py-2.5 text-white disabled:opacity-50">{busy ? "Adding…" : app ? "Make the QR code" : "Send it backstage"}</button>}
+              {!app && <button type="button" disabled={busy} onClick={() => void share()} className={`rounded-full px-4 py-2.5 ${ready ? "bg-ink/10" : "bg-crimson text-white"}`}>{src ? "Share again" : kind === "whatsapp" ? "Share the tab" : kind === "screen" ? "Share the window" : "Share this computer's sound"}</button>}
               {kind === "sound" && !src && <button type="button" disabled={busy} onClick={() => void listMics()} className="rounded-full bg-ink/10 px-4 py-2.5">Choose a sound input</button>}
               <button type="button" disabled={busy} onClick={() => { src?.getTracks().forEach((t) => t.stop()); setSrc(null); setMics(null); setKind(null); setErr(""); }} className="px-2 py-2.5 font-normal text-ink/60">Back</button>
             </div>
