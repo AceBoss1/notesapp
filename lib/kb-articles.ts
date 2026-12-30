@@ -862,17 +862,19 @@ Bring people into your live by video, by sound, or both: viewers who call in, re
 
 **Your reporters.** On [your show's team](/studio/team), or in the **Team** step when you set up a show:
 
-1. Tap **New link** and choose what it allows: **Updates only**, **Reporter** or **Producer** (a producer link is for one person).
+1. Tap **New link** and choose what it allows: **Updates only**, **Reporter**, **State lead** or **Producer** (a state lead's or a producer's link is for one person).
 2. Say how many people it's for and how many days it works, then **Copy** it or send it on **WhatsApp**.
 3. People open it, sign in, and say where they'll be. You **Approve** each one.
 
 **Withdraw** stops a link at once, and asks whether the people who already joined stay.
 
+**A lead for each state.** With many reporters, give each state to one person you trust: choose **State lead**, then the state. During the live they open their own desk from their link, on a phone. They see only that state: who is waiting, the updates, the reporters, and who is near trouble. They can **Ring** a reporter into the waiting line and **Put forward** a person or an update with a few words. You see those at the top of your lists, in yellow, and you still decide who comes backstage. If someone in their state says they're in danger, the lead is told at once too. The lead isn't told who is on air hidden.
+
 **NotesChat groups.** Link a group you run and it gets a message asking who will report. Those who say yes show under **Reporters** in the studio.
 
 **Call up.** Tap **Call up** beside a reporter. Their phone rings like a NotesChat call, and when they answer they come backstage, never straight on air. It rings for 45 seconds.
 
-**Updates.** Anyone waiting, backstage or in your team can send a line and a picture. Only producers see them. **Show on screen** puts one on the lower third, marked **Provisional** with its place, because nobody has checked it yet.
+**Updates.** Anyone waiting, backstage or in your team can send a line and a picture. Only producers, and the lead of that state, see them. **Show on screen** puts one on the lower third, marked **Provisional** with its place, because nobody has checked it yet.
 
 **Safety questions.** Switch them on in the **Waiting** list when callers may be near trouble. Each caller says how it is around them, and whether their camera and sound are safe. You see the worst places first, with what each person can do: **Bring backstage**, **Bring hidden**, **Sound only** or **Ask first**. **Where it's heavy** adds them up by state. Call-ups never ring near violence, and a camera someone said isn't safe can't go on air. If someone taps **I'm in danger**, they come off air at once and a red banner shows over every tab: **Send a silent message**, or tap **Seen**. Reporters can read [Stay safe while you report](/help/stay-safe-reporting).
 
@@ -904,9 +906,11 @@ A host can choose you to report on their live, for example from your polling uni
 
 You can turn your sound or video on and off, switch cameras, or **Leave** at any time.
 
-**Send an update** without going on air: open the live from your link, then **Send an update**. Write what you see, add a picture if it helps, and send. Only the producers see it, and they decide whether to show it or call you up. Say what you saw yourself, and don't guess at figures.
+**Send an update** without going on air: open the live from your link, then **Send an update**. Write what you see, add a picture if it helps, and send. Only the producers and your state's lead see it, and the producers decide whether to show it or call you up. Say what you saw yourself, and don't guess at figures.
 
-**What others see:** the host and producers see your name, place, device and stops, and may say your place on air. #NotesApp doesn't follow where you are.
+**If you're a state lead,** your link opens your state's **desk** when the show is live. Under **Waiting**, tap **Put forward** beside someone the producers should see first, and say why in a few words. Under **Updates**, do the same for news worth showing. Under **Reporters**, tap **Ring** to bring someone into the waiting line. You can't put anyone on air; the producers do that. If someone says they're in danger, never ring them: tap **Send a silent message**.
+
+**What others see:** the host, the producers and your state's lead see your name, place, device and stops, and may say your place on air. #NotesApp doesn't follow where you are.
 
 **The 2027 Volunteer Election Reporter badge.** If your host is on our election list, your link's page shows **Get your reporter badge**. Tap **Check my ID**: Dojah checks your NIN and your face on its own page, and we only get pass or fail. With that and your host's approval, the badge shows beside your name while you report. It says you're a volunteer, not an INEC official. From 7 February 2027 you can show it on your profile or not, if you took part.
 

@@ -4,7 +4,8 @@
 // On /studio/team, in the Team step of setting up a show, and as a sheet inside the studio.
 import { useCallback, useEffect, useState } from "react";
 import { ago, capi, field, small } from "@/components/community/api";
-import { CREW_ACCESS, CREW_LINK_DAYS_MAX, CREW_LINK_PEOPLE_MAX, accessLabel, type CrewAccess, type CrewLinkView, type CrewRow } from "@/lib/studio-crew";
+import { NIGERIAN_STATES } from "@/lib/merch";
+import { CREW_ACCESS, CREW_LINK_DAYS_MAX, CREW_LINK_PEOPLE_MAX, accessLabel, onePerson, type CrewAccess, type CrewLinkView, type CrewRow } from "@/lib/studio-crew";
 import { PARTY_MAX, STANDBY_ROLES, TOPIC_MAX } from "@/lib/studio-standby";
 import type { CrewView } from "@/lib/studio-crew-server";
 
@@ -56,18 +57,18 @@ export function CrewManagerView({ v, run, busy, err, note }: { v: CrewView; run:
 const Who = ({ m }: { m: CrewRow }) => (
   <span className="min-w-0 flex-1 basis-52">
     <b className="font-ui text-sm">{m.name}</b> {m.username && <a href={`/u/${m.username}`} target="_blank" rel="noreferrer" className="text-xs text-slate underline">@{m.username}</a>}
-    <span className="block text-xs text-slate">{[m.standby ? STANDBY_ROLES.find((r) => r.id === m.standby!.role)!.label : accessLabel(m.access), m.standby?.party, m.place, m.state, m.device].filter(Boolean).join(" · ")}</span>
+    <span className="block text-xs text-slate">{[m.standby ? STANDBY_ROLES.find((r) => r.id === m.standby!.role)!.label : accessLabel(m.access, m.leads), m.standby?.party, m.place, m.state, m.device].filter(Boolean).join(" · ")}</span>
     {m.stops && <span className="block text-xs text-slate">Stops: {m.stops}</span>}
   </span>
 );
 
 function Links({ v, run, busy }: { v: CrewView; run: CrewDo; busy: string }) {
   const [open, setOpen] = useState(!v.links.length), [access, setAccess] = useState<CrewAccess>("reporter"), [label, setLabel] = useState("");
-  const [max, setMax] = useState("40"), [days, setDays] = useState("14"), [approve, setApprove] = useState(true), [cid, setCid] = useState("");
+  const [max, setMax] = useState("40"), [days, setDays] = useState("14"), [approve, setApprove] = useState(true), [cid, setCid] = useState(""), [leads, setLeads] = useState("");
   const groups = [...v.groups, ...v.canLink];
   const make = async () => {
-    const r = await run("make", { action: "link_make", access, label, max: Number(max), days: Number(days), approve, ...(cid ? { cid } : {}) });
-    if (r) { setOpen(false); setLabel(""); }
+    const r = await run("make", { action: "link_make", access, label, max: Number(max), days: Number(days), approve, ...(cid ? { cid } : {}), ...(access === "lead" ? { leads } : {}) });
+    if (r) { setOpen(false); setLabel(""); setLeads(""); }
   };
   return (
     <section aria-label="Private links">
@@ -83,15 +84,16 @@ function Links({ v, run, busy }: { v: CrewView; run: CrewDo; busy: string }) {
             <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="What they can do">{CREW_ACCESS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={access === a.id} onClick={() => setAccess(a.id)} className={pill(access === a.id)}>{a.label}</button>)}</div>
             <p className="mt-1.5 text-xs text-slate">{CREW_ACCESS.find((a) => a.id === access)!.hint}</p>
           </div>
+          {access === "lead" && <StatePick value={leads} onChange={setLeads} />}
           <label className="block text-xs font-bold">Name for this link<input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="e.g. Lagos volunteers" className={`${field} mt-1 font-normal`} /></label>
           <div className="grid grid-cols-2 gap-3">
-            {access === "producer" ? <p className="self-end text-xs text-slate">For one person, and you approve them.</p>
+            {onePerson(access) ? <p className="self-end text-xs text-slate">For one person, and you approve them.</p>
               : <label className="block text-xs font-bold">For how many people<input type="number" min={1} max={CREW_LINK_PEOPLE_MAX} value={max} onChange={(e) => setMax(e.target.value)} className={`${field} mt-1 font-normal`} /></label>}
             <label className="block text-xs font-bold">Works for (days)<input type="number" min={1} max={CREW_LINK_DAYS_MAX} value={days} onChange={(e) => setDays(e.target.value)} className={`${field} mt-1 font-normal`} /></label>
           </div>
           {groups.length > 0 && <label className="block text-xs font-bold">Also put them in a NotesChat group<select value={cid} onChange={(e) => setCid(e.target.value)} className={`${field} mt-1 font-normal`}><option value="">No group</option>{groups.map((g) => <option key={g.cid} value={g.cid}>{g.title} ({g.members})</option>)}</select></label>}
-          {access !== "producer" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" /><span>I approve each person before they&apos;re in</span></label>}
-          <div className="flex gap-2"><button disabled={busy === "make"} className="btn-primary !py-2 text-sm">{busy === "make" ? "Making it…" : "Make the link"}</button>{v.links.length > 0 && <button type="button" onClick={() => setOpen(false)} className="px-2 text-sm text-slate">Cancel</button>}</div>
+          {!onePerson(access) && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} className="mt-0.5 h-4 w-4 accent-crimson" /><span>I approve each person before they&apos;re in</span></label>}
+          <div className="flex gap-2"><button disabled={busy === "make" || (access === "lead" && !leads)} className="btn-primary !py-2 text-sm">{busy === "make" ? "Making it…" : "Make the link"}</button>{v.links.length > 0 && <button type="button" onClick={() => setOpen(false)} className="px-2 text-sm text-slate">Cancel</button>}</div>
         </form>
       )}
       {v.links.length > 0 && <ul className="mt-3 space-y-2" data-links>{v.links.filter((l) => !l.group).map((l) => <LinkRow key={l.code} l={l} site={v.site} run={run} busy={busy} />)}</ul>}
@@ -99,13 +101,17 @@ function Links({ v, run, busy }: { v: CrewView; run: CrewDo; busy: string }) {
   );
 }
 
+const StatePick = ({ value, onChange }: { value: string; onChange: (s: string) => void }) => (
+  <label className="block text-xs font-bold">The state they lead<select value={value} onChange={(e) => onChange(e.target.value)} className={`${field} mt-1 font-normal`} data-leads><option value="">Choose a state</option>{NIGERIAN_STATES.map((s) => <option key={s}>{s}</option>)}</select></label>
+);
+
 function LinkRow({ l, site, run, busy }: { l: CrewLinkView; site: string; run: CrewDo; busy: string }) {
   const [copied, setCopied] = useState(false), [off, setOff] = useState(false);
   const url = linkUrl(site, l.code);
   return (
     <li className="rounded-xl border border-rule p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 basis-52"><b className="font-ui">{l.label}</b><span className="block text-xs text-slate">{accessLabel(l.access)} · {l.used} of {l.max} joined · {l.working ? `until ${endDay(l.endsAt)}` : l.why.split(".")[0]}</span></span>
+        <span className="min-w-0 flex-1 basis-52"><b className="font-ui">{l.label}</b><span className="block text-xs text-slate">{accessLabel(l.access, l.leads)} · {l.used} of {l.max} joined · {l.working ? `until ${endDay(l.endsAt)}` : l.why.split(".")[0]}</span></span>
         {l.working && <><button type="button" onClick={() => { void navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }} className={small}>{copied ? "Copied" : "Copy"}</button>
           <a href={`https://wa.me/?text=${encodeURIComponent(`Join our reporting team on #NotesApp. This link is for you only, please don't share it: ${url}`)}`} target="_blank" rel="noreferrer" className={small}>WhatsApp</a></>}
         <button type="button" onClick={() => setOff((x) => !x)} aria-expanded={off} className="px-1 text-xs text-crimson underline">Withdraw</button>
@@ -168,10 +174,12 @@ function Team({ v, run, busy }: { v: CrewView; run: CrewDo; busy: string }) {
 }
 function Change({ m, busy, run, onDone }: { m: CrewRow; busy: boolean; run: CrewDo; onDone: () => void }) {
   const [role, setRole] = useState<string>(m.standby?.role ?? ""), [party, setParty] = useState(m.standby?.party ?? ""), [topic, setTopic] = useState(m.standby?.topic ?? "");
+  const [lead, setLead] = useState(m.access === "lead"), [leads, setLeads] = useState(m.leads ?? "");
   const [place, setPlace] = useState(m.place), [device, setDevice] = useState(m.device), [stops, setStops] = useState(m.stops);
   return (
     <div className="mt-3 space-y-2 rounded-lg bg-paper p-3">
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`What ${m.name} can do`}>{CREW_ACCESS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={m.access === a.id} disabled={busy} onClick={() => void run(m.uid, { action: "member", uid: m.uid, do: "access", access: a.id })} className={pill(m.access === a.id)}>{a.label}</button>)}</div>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`What ${m.name} can do`}>{CREW_ACCESS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={lead ? a.id === "lead" : m.access === a.id} disabled={busy} onClick={() => { setLead(a.id === "lead"); if (a.id !== "lead") void run(m.uid, { action: "member", uid: m.uid, do: "access", access: a.id }); }} className={pill(lead ? a.id === "lead" : m.access === a.id)}>{a.label}</button>)}</div>
+      {lead && <StatePick value={leads} onChange={(s) => { setLeads(s); if (s) void run(m.uid, { action: "member", uid: m.uid, do: "access", access: "lead", leads: s }); }} />}
       <label className="block text-xs font-bold">Place<input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={60} className={`${field} mt-1 font-normal`} /></label>
       <label className="block text-xs font-bold">Device tag<input value={device} onChange={(e) => setDevice(e.target.value)} maxLength={40} placeholder="e.g. LAG-014, phone and tripod" className={`${field} mt-1 font-normal`} /></label>
       <label className="block text-xs font-bold">Planned stops<input value={stops} onChange={(e) => setStops(e.target.value)} maxLength={200} placeholder="e.g. 08:30 Unit 019 Mushin, 11:00 Yaba" className={`${field} mt-1 font-normal`} /></label>

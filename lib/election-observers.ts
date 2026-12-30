@@ -151,7 +151,7 @@ export const makeTag = (state: string, n: number) => `${STATE_CODE[state] ?? "NA
 
 // ── The record ── electionObservers/{uid}, server-only.
 export type ObserverStatus = "enrolled" | "chosen" | "declined";
-export type ObserverAccess = Exclude<CrewAccess, "producer">;
+export type ObserverAccess = Exclude<CrewAccess, "producer" | "lead">;
 export type Observer = Enrolment & {
   uid: string; name: string; username: string; avatar: string; at: string; status: ObserverStatus;
   equipment?: Equipment;
