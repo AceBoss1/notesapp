@@ -12,7 +12,9 @@ import { courseHref, durationLabel, isPaid, lessonHref, nairaLabel, plural, prog
 import { deviceLabel, getDeviceId } from "@/lib/device";
 import dynamic from "next/dynamic";
 import type { User } from "firebase/auth";
+import { isReportingCourse } from "@/lib/course-media";
 import { LessonList } from "./CourseView";
+import LessonMedia from "./LessonMedia";
 
 // The PDF viewer (pdf.js) loads in the browser only.
 const PdfViewer = dynamic(() => import("@/components/PdfViewer"), { ssr: false, loading: () => <div className="aspect-[3/4] w-full animate-pulse rounded-2xl bg-paper" /> });
@@ -90,6 +92,7 @@ export default function LessonPlayer({ slug, lessonId }: { slug: string; lessonI
         <Link href={courseHref(course.slug)} className="font-ui text-sm font-semibold text-crimson">← {course.title}</Link>
         <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_340px]">
           <div className="min-w-0">
+            {open && isReportingCourse(course) && <LessonMedia key={`media-${lesson.id}`} lessonId={lesson.id} recordings={course.recordings} mine={mine} />}
             {!open ? joinBox
               : remote ? <RemoteLesson key={lesson.id} user={user} courseId={course.id} lesson={lesson} onWatched={watched} quizProps={quizProps} />
               : lesson.kind === "quiz" && lesson.quiz ? <QuizLesson key={lesson.id} quiz={lesson.quiz} {...quizProps} />

@@ -72,6 +72,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     showMoments: strip(await docs(db, "studioMoments", "by", uid), ["hostUid"]), // moments you saved in the studio (lib/studio-moments.ts)
     showAirTime: strip(await docs(db, "studioAir", "uid", uid), []), // your minutes on air as a standby guest in someone's show
     showLinks: strip(await docs(db, "studioCrewLinks", "hostUid", uid), ["code"]), // the private links you made for your own shows
+    volunteerPack: await db.doc(`volunteerPacks/${uid}`).get().then((d) => { const p = d.data(); return p?.openedAt ? { openedAt: p.openedAt, parts: p.parts ?? {} } : null; }), // the volunteers' appreciation pack (lib/field-reporting-server.ts)
     electionObserver: (await db.doc(`electionObservers/${uid}`).get()).data() ?? null, // enrolling to report the election (lib/election-observers.ts)
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
@@ -365,6 +366,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await db.doc(`studioCrewGroups/${uid}`).get().then((d) => (d.exists ? [d] : []))),
     ...(await db.doc(`electionObservers/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election observers' portal
     ...(await own("electionObserversLog", "uid", uid)),
+    ...(await db.doc(`volunteerPacks/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the volunteers' appreciation pack; its phone fingerprint stays until the pack closes
     ...(await db.doc(`bookingLinks/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the Book a call link (lib/book-call.ts)
     ...(await Promise.all(["linkedin", "x"].map((p) => db.doc(`socialConnections/${uid}_${p}`).get()))).filter((d) => d.exists), // their saved access tokens
   ];

@@ -3,6 +3,7 @@
 import ShareIcon from "@/components/share/ShareIcon";
 import PlaysLife from "@/components/life/PlaysLife";
 import AdSlot from "@/components/AdSlot";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { AcademyIcon } from "@/components/shell/icons";
@@ -19,6 +20,7 @@ import PayPreview from "@/components/PayPreview";
 import { naira } from "@/lib/discounts";
 import AcademyFaq from "./AcademyFaq";
 import { useBottomTabs } from "@/components/shell/BottomTabs";
+import { isReportingCourse } from "@/lib/course-media";
 import ShareRow from "./ShareRow";
 import { ShareMenu } from "@/components/share/ShareToNotesApp";
 import ReviewsPanel, { Stars } from "@/components/ReviewsPanel";
@@ -27,6 +29,8 @@ import {
   COURSE_REFUND_DAYS, RATING_SHOWN_FROM, courseGroupHref, durationLabel, formatLabel, groupByModule, includesOf, isPaid, lessonHref, lessonKindLabel, levelLabel, plural, priceLabel,
   progressOf, showsRating, type Course, type CourseModule, type Enrolment, type Lesson,
 } from "@/lib/courses";
+
+const VolunteerPack = dynamic(() => import("./VolunteerPack"), { ssr: false }); // our reporting course only (lib/field-reporting.ts)
 
 // /academy/<slug>: a course's page. The top: where it's filed, its level, format and language, the title, its tutors and stars. Then
 // tabs (Overview, Curriculum, Tutors, Reviews) beside a card with the price, what the course includes, Share and the details. A free
@@ -225,6 +229,7 @@ export default function CourseView({ slug, site }: { slug: string; site?: { base
                 <p className="mt-4 border-t border-rule pt-3 text-xs text-slate">Changed your mind? You haven&apos;t started yet, so you can <button type="button" onClick={askRefund} disabled={busy} className="font-semibold text-crimson underline">get a refund</button> until {new Date(purchase.refundUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.</p>
               )}
             </div>
+            {user && !preview && !site && isReportingCourse(course) && <VolunteerPack key={user.uid} />}
             {!paid && !preview && !site && <div className="hidden empty:hidden lg:block"><AdSlot placement="course" stacked className="!my-0" /></div>}
             {!preview && (
               <div className="card p-5">
@@ -391,7 +396,7 @@ function Progress({ course, lessons, enrolment, slug, mine, links }: { course: C
       ) : enrolment && p.complete ? (
         <Link href={`/academy/${slug}/certificate`} className="btn-primary mt-4 w-full !py-3"><AcademyIcon className="mr-1.5 inline-block h-[1.2em] w-[1.2em] align-[-0.25em]" />Get your certificate</Link>
       ) : (
-        <p className="mt-4 border-t border-rule pt-3 text-xs text-slate">Finish every lesson and get a certificate anyone can check, with your name, the hours and a QR code{isPaid(course) && course.certificateIncluded ? ", included in the price" : ""}.</p>
+        <p className="mt-4 border-t border-rule pt-3 text-xs text-slate">Finish every lesson and get a certificate anyone can check, with your name, the hours and a QR code{isPaid(course) && course.certificateIncluded ? ", included in the price" : ""}.{isReportingCourse(course) && <> It costs #NotesApp&apos;s own certificate fee, and {course.ownerName} adds nothing to it. It&apos;s free if our team selected you as a volunteer.</>}</p>
       )}
     </>
   );
