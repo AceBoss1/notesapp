@@ -7,6 +7,8 @@ import {
   ASKS, FILTERS, LEVEL_LABEL, OBSERVERS_PATH, STEPS, VOTES, chooseProblem, coverage, deviceTag, enrolmentOpen, groupListed, inFilter, lagosTime, levelOf, markers, nextStop, nextVote, stepsDone, timeText, trained,
   type FilterId, type Observer, type ObserverAccess, type ObserverSettings, type Tone, type VoteId,
 } from "@/lib/election-observers";
+import { board, dueText, lastText, lateText, watchOn, type CheckState } from "@/lib/election-checkins";
+import { courseHref } from "@/lib/courses";
 import { NIGERIAN_STATES } from "@/lib/merch";
 import { useAdminCall } from "@/lib/useAdminCall";
 
@@ -18,8 +20,15 @@ export default function ObserversAdmin({ user }: { user: User }) {
   const [d, setD] = useState<StaffPage | null>(null), [err, setErr] = useState("");
   const load = useCallback(() => call().then((r) => setD(r as StaffPage)).catch((e) => setErr(e.message)), [call]);
   useEffect(() => { void load(); }, [load]);
+  // On the days people check in, the list is read again every minute: only the people being followed, not everyone who enrolled.
+  const watching = !!d && watchOn(d.settings);
+  useEffect(() => {
+    if (!watching) return;
+    const t = setInterval(() => { if (!document.hidden) void call(undefined, "?view=watch").then((r) => { const now = new Map((r as { people: Observer[] }).people.map((o) => [o.uid, o])); setD((x) => x && { ...x, people: x.people.map((o) => now.get(o.uid) ?? o) }); setErr(""); }).catch(() => setErr("The check-ins couldn't be read just now. We'll try again in a minute.")); }, 60_000);
+    return () => clearInterval(t);
+  }, [watching, call]);
   if (!d) return <p className="mt-6 text-sm text-slate" role={err ? "alert" : "status"}>{err || "Loading…"}</p>;
-  return <ObserversAdminView d={d} err={err} run={async (b) => { setErr(""); try { setD((await call(b)) as StaffPage); return true; } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't save that."); return false; } }} />;
+  return <ObserversAdminView d={d} err={err} start={watching || new URLSearchParams(window.location.search).get("tab") === "checks" ? "checks" : "people"} run={async (b) => { setErr(""); try { setD((await call(b)) as StaffPage); return true; } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't save that."); return false; } }} />;
 }
 
 const TONE: Record<Tone, string> = { good: "bg-green-100 text-green-800", wait: "bg-amber-100 text-amber-900", bad: "bg-red-700 text-white", info: "bg-sky-100 text-sky-900", plain: "bg-paper text-ink border border-rule" };
@@ -27,18 +36,19 @@ const Mark = ({ text, tone }: { text: string; tone: Tone }) => <span className={
 const pill = (on: boolean) => `rounded-full px-3 py-1.5 font-ui text-xs font-semibold ${on ? "bg-crimson text-white" : "border border-rule bg-card text-ink"}`;
 const box = "min-w-0 rounded-lg border border-rule bg-card px-2 py-1.5 text-sm";
 
-type Tab = "people" | "cover" | "settings";
-export function ObserversAdminView({ d, run, err, start = "people", first }: { d: StaffPage; run: StaffDo; err: string; start?: Tab; first?: string }) {
+type Tab = "people" | "checks" | "cover" | "settings";
+export function ObserversAdminView({ d, run, err, start = "people", first, clockAt }: { d: StaffPage; run: StaffDo; err: string; start?: Tab; first?: string; clockAt?: number }) {
   const [tab, setTab] = useState<Tab>(start), [who, setWho] = useState(first ?? "");
   const added = d.settings.added, one = d.people.find((p) => p.uid === who);
   const ready = d.people.filter((p) => inFilter(p, "ready", added)).length;
-  const tabs: [Tab, string][] = [["people", "Who enrolled"], ["cover", "Where you have people"], ...(d.super ? [["settings", "Settings"] as [Tab, string]] : [])];
+  const tabs: [Tab, string][] = [["people", "Who enrolled"], ["checks", "Check-ins"], ["cover", "Where you have people"], ...(d.super ? [["settings", "Settings"] as [Tab, string]] : [])];
   return (
     <div className="mt-4" data-observers-admin>
       <p className="text-sm text-slate" role="status"><b className="text-ink">{d.people.length}</b> enrolled · <b className="text-ink">{ready}</b> ready to choose · enrolment is <b className="text-ink">{enrolmentOpen(d.settings) ? `open until ${lagosTime(d.settings.closesAt)}` : d.settings.open ? "closed (the date has passed)" : "closed"}</b></p>
       <div className="mt-3 flex flex-wrap gap-2" role="tablist">{tabs.map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={pill(tab === id)}>{l}</button>)}</div>
       {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{err}</p>}
       {tab === "people" && <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_1fr]"><People d={d} who={who} pick={setWho} />{one ? <Person key={one.uid} o={one} added={added} run={run} close={() => setWho("")} /> : <p className="hidden rounded-xl border border-dashed border-rule p-6 text-sm text-slate lg:block">Choose someone to see their group, phone and steps.</p>}</div>}
+      {tab === "checks" && <Checks d={d} run={run} clockAt={clockAt} pick={(uid) => { setWho(uid); setTab("people"); }} />}
       {tab === "cover" && <Cover d={d} pick={(uid) => { setWho(uid); setTab("people"); }} />}
       {tab === "settings" && d.super && <Settings key={JSON.stringify(d.settings)} s={d.settings} run={run} />}
       {tab === "settings" && d.log.length > 0 && <details className="mt-6 text-sm"><summary className="cursor-pointer text-slate">Decisions and changes ({d.log.length})</summary><ul className="mt-2 space-y-1">{d.log.map((l) => <li key={l.id} className="break-words text-slate">{lagosTime(l.at)} · {l.byEmail}: {l.uid ? `${d.people.find((p) => p.uid === l.uid)?.name ?? "someone who left"}: ` : ""}{l.what}</li>)}</ul></details>}
@@ -66,7 +76,7 @@ function People({ d, who, pick }: { d: StaffPage; who: string; pick: (uid: strin
           const l = levelOf(o.equipment);
           return (
             <li key={o.uid}><button type="button" aria-pressed={who === o.uid} onClick={() => pick(o.uid)} className={`w-full rounded-xl border bg-card p-3 text-left ${who === o.uid ? "border-crimson" : "border-rule hover:border-crimson/50"}`}>
-              <span className="flex flex-wrap items-center gap-1.5"><b className="text-sm text-ink">{o.name}</b>{markers(o, added).map((m) => <Mark key={m.text} {...m} />)}</span>
+              <span className="flex flex-wrap items-center gap-1.5"><b className="text-sm text-ink">{o.name}</b>{markers(o, added, !!d.settings.course).map((m) => <Mark key={m.text} {...m} />)}</span>
               <span className="mt-0.5 block text-xs text-slate">{[`${o.lga}, ${o.state}`, l && LEVEL_LABEL[l].toLowerCase(), o.languages.filter((x) => x !== "English").join(", "), o.moving && "on the move", o.tag].filter(Boolean).join(" · ")}</span>
             </button></li>
           );
@@ -125,6 +135,46 @@ function Person({ o, added, run, close }: { o: Observer; added: string[]; run: S
   );
 }
 
+// Who we should have heard from, the longest overdue first. The times are worked out here, so someone late shows within half a minute.
+const CHECK_TONE: Record<CheckState, { label: string; tone: Tone }> = { urgent: { label: "Over 40 minutes late", tone: "bad" }, late: { label: "Late", tone: "wait" }, due: { label: "Due now", tone: "info" }, fine: { label: "Fine", tone: "good" }, done: { label: "Finished", tone: "plain" } };
+function Checks({ d, run, pick, clockAt }: { d: StaffPage; run: StaffDo; pick: (uid: string) => void; clockAt?: number }) {
+  const [now, setNow] = useState(clockAt ?? Date.now()), [state, setState] = useState(""), [only, setOnly] = useState<CheckState | "">(""), [busy, setBusy] = useState("");
+  useEffect(() => { if (clockAt) return; const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [clockAt]);
+  const rows = useMemo(() => board(d.people, d.settings, now, state), [d.people, d.settings, now, state]);
+  const n = (s: CheckState) => rows.filter((r) => r.c.state === s).length;
+  const act = async (o: Observer, b: "spoke" | "off") => { setBusy(o.uid); await run({ action: "decide", uid: o.uid, do: b }); setNow(clockAt ?? Date.now()); setBusy(""); };
+  if (!rows.length && !state) return <p className="mt-4 rounded-xl border border-dashed border-rule p-6 text-sm text-slate" data-checks>Nobody needs to check in today. On January 16, February 6 and any rehearsal day you add in Settings, everyone in the show&apos;s team shows here, with whoever is late first.</p>;
+  return (
+    <section aria-label="Check-ins" className="mt-4" data-checks>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!only} onClick={() => setOnly("")} className={pill(!only)}>Everyone {rows.length}</button>
+        {(["urgent", "late", "due", "fine", "done"] as const).map((s) => <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(only === s ? "" : s)} className={pill(only === s)}>{CHECK_TONE[s].label} {n(s)}</button>)}
+        <select value={state} onChange={(e) => setState(e.target.value)} aria-label="State" className={box}><option value="">Every state</option>{NIGERIAN_STATES.map((s) => <option key={s}>{s}</option>)}</select>
+      </div>
+      <ul className="mt-3 grid items-start gap-3 lg:grid-cols-2">
+        {!rows.some((r) => !only || r.c.state === only) && <li className="rounded-xl border border-rule p-4 text-sm text-slate">Nobody fits that.</li>}
+        {rows.filter((r) => !only || r.c.state === only).map(({ o, c }) => {
+          const call = c.level >= 2, first = o.name.split(" ")[0];
+          return (
+            <li key={o.uid} data-check={c.state} className={`rounded-xl border bg-card p-3 ${c.level === 3 ? "border-red-700" : c.level === 2 ? "border-amber-500" : "border-rule"}`}>
+              <span className="flex flex-wrap items-center gap-1.5"><b className="text-sm text-ink">{o.name}</b>{o.tag && <span className="rounded-full bg-crimson px-2 py-0.5 font-ui text-[11px] font-bold text-white">{o.tag}</span>}<Mark text={call ? lateText(c.lateBy) : CHECK_TONE[c.state].label} tone={CHECK_TONE[c.state].tone} /></span>
+              <span className="mt-1 block text-sm text-ink">{c.state === "done" ? lastText(c) : dueText(c)}</span>
+              <span className="block text-xs text-slate">{[c.state !== "done" && lastText(c), `${o.lga}, ${o.state}`].filter(Boolean).join(" · ")}</span>
+              {call && <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-rule pt-2 text-sm"><dt className="text-slate">{c.level === 3 ? "Try again" : "Call them"}</dt><dd><a href={`tel:${o.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-crimson underline">{o.phone}</a></dd>
+                {c.level === 3 && <><dt className="text-slate">Their group</dt><dd className="break-all text-ink">{o.contactName}, {o.contactEmail}</dd><dt className="text-slate">Emergency</dt><dd className="text-ink">{o.emergency ? <>{o.emergency.name}, <a href={`tel:${o.emergency.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-crimson underline">{o.emergency.phone}</a></> : "None given"}</dd></>}</dl>}
+              <span className="mt-3 flex flex-wrap items-center gap-3">
+                {c.state !== "done" && <><button type="button" disabled={!!busy} onClick={() => void act(o, "spoke")} className="btn-ghost !px-4 !py-1.5 disabled:opacity-50">I&apos;ve spoken to them</button><button type="button" disabled={!!busy} onClick={() => { if (confirm(`Stop following ${first} for today? Nobody will be warned about them.`)) void act(o, "off"); }} className="text-sm font-semibold text-crimson underline">Not reporting today</button></>}
+                <button type="button" onClick={() => pick(o.uid)} className="text-sm font-semibold text-crimson underline">Details</button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-xs text-slate">20 minutes late: call them. 40 minutes late: call their group and their emergency contact. Phones aren&apos;t tracked, so this only shows what people told us.</p>
+    </section>
+  );
+}
+
 function Cover({ d, pick }: { d: StaffPage; pick: (uid: string) => void }) {
   const [vote, setVote] = useState<VoteId>(nextVote());
   const rows = coverage(d.people, d.settings, vote), wanted = rows.filter((r) => r.want > 0), full = wanted.filter((r) => r.have >= r.want).length;
@@ -146,6 +196,7 @@ const fromInput = (v: string) => { const t = Date.parse(`${v}:00.000Z`); return 
 function Settings({ s, run }: { s: ObserverSettings; run: StaffDo }) {
   const [closes, setCloses] = useState(toInput(s.closesAt)), [per, setPer] = useState(String(s.perState)), [states, setStates] = useState<[string, string][]>(Object.entries(s.states).map(([k, v]) => [k, String(v)]));
   const [slots, setSlots] = useState(s.slots.map((x) => ({ at: toInput(x.at), most: String(x.most) }))), [added, setAdded] = useState(s.added.join("\n")), [links, setLinks] = useState({ reporter: s.links.reporter ?? "", updates: s.links.updates ?? "" });
+  const [arrive, setArrive] = useState(s.arriveBy), [drills, setDrills] = useState(s.drills), [watchers, setWatchers] = useState(s.watchers.map((w) => w.username).join(", ")), [course, setCourse] = useState(s.course ? courseHref(s.course.slug) : "");
   const [busy, setBusy] = useState(false);
   const save = async (b: Record<string, unknown>) => { setBusy(true); await run({ action: "settings", ...b }); setBusy(false); };
   const Switch = ({ on, label, hint, flip }: { on: boolean; label: string; hint: string; flip: () => void }) => <div className="flex items-start justify-between gap-4"><span><b className="block text-sm text-ink">{label}</b><span className="text-xs text-slate">{hint}</span></span><button type="button" role="switch" aria-checked={on} aria-label={label} disabled={busy} onClick={flip} className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${on ? "bg-crimson" : "bg-rule"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-6" : "left-1"}`} /></button></div>;
@@ -159,6 +210,13 @@ function Settings({ s, run }: { s: ObserverSettings; run: StaffDo }) {
       </section>
       <section className={card}><h2 className={h}>The show&apos;s team links</h2><p className="mt-1 text-xs text-slate">Make one link for each on <a href="/studio/team" className="font-semibold text-crimson underline">your show&apos;s team</a>, for as many people as you&apos;ll choose, and paste it here. Someone who has done every step joins with it.</p>
         {(["reporter", "updates"] as const).map((a) => <label key={a} className="mt-2 block text-xs font-bold text-ink">{a === "reporter" ? "Reporter link" : "Updates only link"}<input value={links[a]} onChange={(e) => setLinks({ ...links, [a]: e.target.value })} className={`${box} mt-1 w-full font-normal`} /></label>)}</section>
+      <section className={card}><h2 className={h}>Training</h2><p className="mt-1 text-xs text-slate">Leave this empty to use the five lessons and the quiz on the page. Or paste the address of a free Notes Academy course: finishing it, quiz included, then counts as the training.</p>
+        <label className="mt-2 block text-xs font-bold text-ink">The course&apos;s address<input value={course} onChange={(e) => setCourse(e.target.value)} placeholder="https://…/academy/…" className={`${box} mt-1 w-full font-normal`} /></label>{s.course && <p className="mt-1 text-xs text-slate">Now: {s.course.title}</p>}</section>
+      <section className={card}><h2 className={h}>Checking in on the day</h2><p className="mt-1 text-xs text-slate">Everyone in the show&apos;s team checks in on January 16 and February 6: when they arrive, every two hours, when they leave and when they&apos;re home. Add your rehearsal days so they try it first.</p>
+        <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink">Arrive by<input type="time" value={arrive} onChange={(e) => setArrive(e.target.value)} className={box} /><span className="text-xs text-slate">Lagos time, for anyone with no planned stop</span></label>
+        <ul className="mt-2 space-y-2">{drills.map((x, i) => <li key={i} className="flex items-center gap-2 text-sm"><input type="date" value={x} aria-label={`Rehearsal day ${i + 1}`} onChange={(e) => setDrills(drills.map((y, k) => (k === i ? e.target.value : y)))} className={box} /><button type="button" onClick={() => setDrills(drills.filter((_, k) => k !== i))} className="font-semibold text-crimson">Remove</button></li>)}</ul>
+        <button type="button" onClick={() => setDrills([...drills, ""])} className="mt-2 text-sm font-semibold text-crimson underline">Add a rehearsal day</button>
+        <label className="mt-3 block text-xs font-bold text-ink">Who is told when someone is late<input value={watchers} onChange={(e) => setWatchers(e.target.value)} placeholder="Usernames, with commas between them" className={`${box} mt-1 w-full font-normal`} /></label><p className="mt-1 text-xs text-slate">Up to 10 people. Each needs the Editorial role in Admin to open the list. Leave it empty to tell the show&apos;s host.</p></section>
       <section className={card}><h2 className={h}>Practice call times</h2><p className="mt-1 text-xs text-slate">Observers choose one after their training. Lagos time.</p>
         <ul className="mt-2 space-y-2">{slots.map((x, i) => <li key={i} className="flex flex-wrap items-center gap-2 text-sm"><input type="datetime-local" value={x.at} aria-label={`Practice call ${i + 1}`} onChange={(e) => setSlots(slots.map((y, k) => (k === i ? { ...y, at: e.target.value } : y)))} className={box} /><input type="number" min={1} max={30} value={x.most} aria-label={`People in practice call ${i + 1}`} onChange={(e) => setSlots(slots.map((y, k) => (k === i ? { ...y, most: e.target.value } : y)))} className={`${box} w-16`} />people<button type="button" onClick={() => setSlots(slots.filter((_, k) => k !== i))} className="font-semibold text-crimson">Remove</button></li>)}</ul>
         <button type="button" onClick={() => { const last = slots[slots.length - 1]; setSlots([...slots, { at: last?.at ? new Date(Date.parse(`${last.at}:00.000Z`) + 20 * 60_000).toISOString().slice(0, 16) : "", most: last?.most ?? "3" }]); }} className="mt-2 text-sm font-semibold text-crimson underline">Add a time</button></section>
@@ -166,7 +224,7 @@ function Settings({ s, run }: { s: ObserverSettings; run: StaffDo }) {
         <ul className="mt-2 space-y-2">{states.map(([k, v], i) => <li key={i} className="flex items-center gap-2 text-sm"><select value={k} aria-label={`State ${i + 1}`} onChange={(e) => setStates(states.map((y, n) => (n === i ? [e.target.value, y[1]] : y)))} className={box}>{NIGERIAN_STATES.map((n) => <option key={n}>{n}</option>)}</select><input type="number" min={0} max={200} value={v} aria-label={`People in ${k}`} onChange={(e) => setStates(states.map((y, n) => (n === i ? [y[0], e.target.value] : y)))} className={`${box} w-20`} /><button type="button" onClick={() => setStates(states.filter((_, n) => n !== i))} className="font-semibold text-crimson">Remove</button></li>)}</ul>
         <button type="button" onClick={() => setStates([...states, [NIGERIAN_STATES.find((n) => !states.some(([k]) => k === n)) ?? "Lagos", per]])} className="mt-2 text-sm font-semibold text-crimson underline">A different number for one state</button></section>
       <section className={card}><h2 className={h}>Groups INEC added later</h2><p className="mt-1 text-xs text-slate">INEC&apos;s December list of 311 is already in. Add one only after you&apos;ve seen it on INEC&apos;s own page. One to a line.</p><textarea value={added} onChange={(e) => setAdded(e.target.value)} rows={3} aria-label="Groups INEC added later" className={`${box} mt-2 w-full`} /></section>
-      <button type="button" disabled={busy} onClick={() => void save({ closesAt: fromInput(closes), perState: Number(per), states: Object.fromEntries(states.map(([k, v]) => [k, Number(v)])), slots: slots.filter((x) => x.at).map((x) => ({ at: fromInput(x.at), most: Number(x.most) })), added: added.split("\n"), links })} className="btn-primary w-full disabled:opacity-50">{busy ? "Saving…" : "Save settings"}</button>
+      <button type="button" disabled={busy} onClick={() => void save({ closesAt: fromInput(closes), perState: Number(per), states: Object.fromEntries(states.map(([k, v]) => [k, Number(v)])), slots: slots.filter((x) => x.at).map((x) => ({ at: fromInput(x.at), most: Number(x.most) })), added: added.split("\n"), links, course, arriveBy: arrive, drills: drills.filter(Boolean), watchers: watchers.split(/[\s,]+/) })} className="btn-primary w-full disabled:opacity-50">{busy ? "Saving…" : "Save settings"}</button>
     </div>
   );
 }

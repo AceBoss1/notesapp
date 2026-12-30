@@ -10,6 +10,7 @@ import { INEC_GROUPS, type ObserverGroup } from "./inec-observer-groups";
 import { NIGERIAN_STATES } from "./merch";
 import { LESSONS } from "./election-training";
 import type { CrewAccess } from "./studio-crew";
+import type { CheckPlan, Watch } from "./election-checkins";
 
 export const OBSERVERS_PATH = "/election/observers";
 
@@ -97,10 +98,11 @@ export const levelOf = (e: Equipment | null | undefined): SendLevel | null =>
 
 // ── Training ──
 export const QUIZ_PASS = 8;
-export type Training = { done: string[]; tries: number; best?: number; passedAt?: string };
+// course: they passed by finishing the course the team set (settings.course), which has its own lessons and quiz.
+export type Training = { done: string[]; tries: number; best?: number; passedAt?: string; course?: string };
 export const NO_TRAINING: Training = { done: [], tries: 0 };
 export const TRAIN_STEPS = LESSONS.length + 1; // the lessons, then the quiz
-export const trainedSteps = (t: Training | undefined) => LESSONS.filter((l) => t?.done.includes(l.id)).length + (t?.passedAt ? 1 : 0);
+export const trainedSteps = (t: Training | undefined) => t?.course && t.passedAt ? TRAIN_STEPS : LESSONS.filter((l) => t?.done.includes(l.id)).length + (t?.passedAt ? 1 : 0);
 export const trained = (t: Training | undefined) => trainedSteps(t) === TRAIN_STEPS;
 
 // ── Devices and planned stops ──
@@ -160,6 +162,7 @@ export type Observer = Enrolment & {
   training?: Training; practice?: { at: string; doneAt?: string };
   devices?: Device[]; stops?: Stop[]; emergency?: { name: string; phone: string };
   joined?: { at: string; status: "asked" | "in" };
+  watch?: Watch; // checking in on the day (lib/election-checkins.ts)
 };
 // What our team can ask someone for with one press.
 export const ASKS = [
@@ -199,7 +202,7 @@ export const missingToJoin = (o: Observer): string[] => {
 
 // ── What our team sees ──
 export type Tone = "good" | "wait" | "bad" | "info" | "plain";
-export function markers(o: Observer, added?: readonly string[]): { text: string; tone: Tone }[] {
+export function markers(o: Observer, added?: readonly string[], course = false): { text: string; tone: Tone }[] {
   if (!groupListed(o, added)) return [{ text: "Not on INEC's list", tone: "bad" }];
   if (o.status === "declined") return [{ text: "Not this time", tone: "plain" }];
   if (o.status === "enrolled") {
@@ -212,7 +215,7 @@ export function markers(o: Observer, added?: readonly string[]): { text: string;
   if (o.joined) return [...out, o.joined.status === "in" ? { text: "In the team", tone: "good" } : { text: "Asked to join the team", tone: "wait" }];
   if (!o.idPassedAt) return [...out, o.idFailedAt ? { text: "ID check not passed", tone: "wait" } : { text: "ID check next", tone: "plain" }];
   out.push({ text: "ID checked", tone: "good" });
-  if (!trained(o.training)) out.push({ text: `Training ${trainedSteps(o.training)} of ${TRAIN_STEPS}`, tone: "plain" });
+  if (!trained(o.training)) out.push({ text: course ? "Course next" : `Training ${trainedSteps(o.training)} of ${TRAIN_STEPS}`, tone: "plain" });
   else if (!o.practice?.doneAt) out.push({ text: "Practice call next", tone: "plain" });
   else if (!stepsDone(o).devices) out.push({ text: "Devices next", tone: "plain" });
   return out;
@@ -242,11 +245,18 @@ export function coverage(people: readonly Pick<Observer, "state" | "status" | "v
 
 // ── Settings ── serverConfig/electionObservers. Starts closed: nothing can be sent in until a super admin opens it.
 export type Slot = { at: string; most: number };
-export type ObserverSettings = {
+export const isTime = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00.000Z`));
+export const DRILLS_MAX = 20;
+export const WATCHERS_MAX = 10;
+export type CourseLink = { id: string; slug: string; title: string };
+export type ObserverSettings = CheckPlan & {
+  course: CourseLink | null; // a Notes Academy course that takes the place of the five lessons and the quiz here
+  watchers: { uid: string; username: string }[]; // who is told when someone is late to check in; nobody here: the show's host
   open: boolean; closesAt: string; idCheck: boolean; perState: number; states: Record<string, number>; slots: Slot[]; added: string[];
   links: Partial<Record<ObserverAccess, string>>; // the show team's volunteer links (lib/studio-crew.ts), by access
 };
-export const OBSERVER_DEFAULTS: ObserverSettings = { open: false, closesAt: "2027-01-08T22:59:00.000Z", idCheck: false, perState: 4, states: {}, slots: [], added: [], links: {} };
+export const OBSERVER_DEFAULTS: ObserverSettings = { open: false, closesAt: "2027-01-08T22:59:00.000Z", idCheck: false, perState: 4, states: {}, slots: [], added: [], links: {}, arriveBy: "08:00", drills: [], course: null, watchers: [] };
 export const SLOTS_MAX = 200;
 export const SLOT_PEOPLE_MAX = 30;
 export function cleanSettings(cur: ObserverSettings, b: Record<string, unknown>): { ok: true; settings: ObserverSettings } | { ok: false; error: string } {
@@ -277,6 +287,12 @@ export function cleanSettings(cur: ObserverSettings, b: Record<string, unknown>)
     }
     s.slots = Array.from(seen.values()).sort((a, z) => a.at.localeCompare(z.at));
   }
+  if ("arriveBy" in b) { if (!isTime(b.arriveBy)) return no("Give the time everyone should have arrived by."); s.arriveBy = b.arriveBy; }
+  if ("drills" in b) {
+    const days = (Array.isArray(b.drills) ? b.drills : []).filter(Boolean);
+    if (!days.every(isDay)) return no("Choose a day for each rehearsal.");
+    s.drills = Array.from(new Set(days as string[])).sort().slice(0, DRILLS_MAX);
+  }
   if ("added" in b) s.added = Array.from(new Set((Array.isArray(b.added) ? b.added : []).map((x) => line(x, 160)).filter(Boolean))).slice(0, GROUPS_ADDED_MAX);
   if ("links" in b) {
     const l: ObserverSettings["links"] = {};
@@ -302,4 +318,4 @@ export function lagosTime(iso: string, long = false): string {
 
 // What the observer's own page gets.
 export type SlotView = Slot & { left: number };
-export type ObserverView = { open: boolean; opened: boolean; closesAt: string; idCheck: boolean; added: string[]; me: Observer | null; slots: SlotView[]; canJoin: boolean; crewCode?: string };
+export type ObserverView = { open: boolean; opened: boolean; closesAt: string; idCheck: boolean; added: string[]; me: Observer | null; slots: SlotView[]; canJoin: boolean; crewCode?: string; plan: CheckPlan; course: CourseLink | null };
