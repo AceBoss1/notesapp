@@ -48,9 +48,11 @@ export function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof PATHS
 }
 
 // A tooltip for an icon button: shown on hover and on keyboard focus (the button carries the same words as its accessible name).
+// Not on a phone, where nothing hovers: the last button's tip, unseen, still made the page wider than the screen, so it slid sideways and taps
+// landed beside the buttons. Each button says the same in its aria-label.
 function Tip({ text, side = "top" }: { text: string; side?: "top" | "left" | "bottom" }) {
   const pos = side === "left" ? "right-full top-1/2 mr-2 -translate-y-1/2" : side === "bottom" ? "left-1/2 top-full mt-2 -translate-x-1/2" : "bottom-full left-1/2 mb-2 -translate-x-1/2";
-  return <span role="tooltip" className={`pointer-events-none absolute z-30 whitespace-nowrap rounded-md bg-black px-2 py-1 font-ui text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity delay-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${pos}`}>{text}</span>;
+  return <span role="tooltip" className={`pointer-events-none absolute z-30 hidden whitespace-nowrap sm:block rounded-md bg-black px-2 py-1 font-ui text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity delay-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${pos}`}>{text}</span>;
 }
 
 // ── The layout row under the stage: a little drawing of each layout, like StreamYard's. ──
