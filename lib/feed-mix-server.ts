@@ -12,6 +12,8 @@ import { placeKey, whereLine } from "./event-kit";
 import type { LiveEventDoc } from "./live-tickets";
 import { keptOffLists } from "./young";
 import { r2PublicUrl } from "./r2";
+import { WORK_LINE, roleText, workPostHref } from "./work-posts";
+import { WORK_POSTS, viewWorkPost, type WorkPostDoc } from "./work-posts-server";
 import {
   MIX_PER_KIND, cubeTopics, cutPage, dramaTopics, eventTopics, hashtagTopics, placeTopics,
   type MixItem, type MixPage, type MixSource,
@@ -28,6 +30,7 @@ import {
 //   NotesCube    cubeVideos, public and published, not 18+, never a young owner's (index visibility + status + publishedAt)
 //   Notes Live   liveEvents, scheduled or on now                  (one field: createdAt)
 //   Events       events, public, listed and still to come         (one field: createdAt)
+//   Work         workPosts, ready                               (index status + createdAt)
 //   Market       storeItems on sale (lib/shop-directory.ts getMarket, kept a minute)
 //   Academy      published courses (lib/courses-server.ts getAcademy, kept a minute)
 // Creators who are suspended, in teen mode or kept off lists are left out, as on ClockIt-Na's public feeds.
@@ -165,6 +168,23 @@ async function events(db: Firestore, b: string | null, now: Date): Promise<MixSo
   return { items, full: r.full, oldest: r.oldest };
 }
 
+// New-job posts (lib/work-posts.ts): always about careers, and whatever the member's #hashtags say.
+async function workNews(db: Firestore, b: string | null): Promise<MixSource> {
+  const r = await read(db.collection(WORK_POSTS).where("status", "==", "ready"), "createdAt", b);
+  const rows = r.docs.map((d) => ({ id: d.id, p: d.x as WorkPostDoc }));
+  const who = await ownersOf(db, rows.map(({ p }) => p.ownerUid));
+  const items = await Promise.all(rows.map(async ({ id, p }): Promise<MixItem | null> => {
+    const o = who.get(p.ownerUid);
+    if (!o || o.hidden || !o.username) return null;
+    const work = await viewWorkPost(db, id, p, { username: o.username, displayName: o.name, avatar: o.avatar });
+    return {
+      id: `work:${id}`, kind: "work", at: p.createdAt, title: `${o.name} ${WORK_LINE[p.kind]}: ${roleText(p)}`, text: p.words ?? "", cover: "", href: workPostHref(id), meta: "",
+      ownerUsername: o.username, ownerName: o.name, ownerAvatar: o.avatar, topics: Array.from(new Set(["careers", ...hashtagTopics(p.words ?? "")])), views: 0, work,
+    };
+  }));
+  return { items: items.filter((i): i is MixItem => !!i), full: r.full, oldest: r.oldest };
+}
+
 // Read whole and kept a minute by their own modules: the Market's items on sale and the Academy's courses.
 async function market(b: string | null): Promise<MixSource> {
   const { items } = await getMarket();
@@ -191,7 +211,7 @@ export async function mixPage(db: Firestore, b: string | null, now = new Date())
   const sources = await Promise.all([
     safe(dramas(db, b)),
     ...(MEDIA_LIVE ? [safe(media(db, "video", b)), safe(media(db, "pictures", b))] : []),
-    safe(cube(db, b)), safe(lives(db, b, now)), safe(events(db, b, now)), safe(market(b)), safe(academy(b)),
+    safe(cube(db, b)), safe(lives(db, b, now)), safe(events(db, b, now)), safe(workNews(db, b)), safe(market(b)), safe(academy(b)),
   ]);
   return cutPage(sources);
 }

@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.356.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Share your new job. Save a new role or workplace on your profile and we offer you a card to post: your picture, \"started a new job\", your role and where you work, on our own pattern in Day and Night. Nothing is posted unless you tap Post it." },
+      { kind: "added", text: "Choose New job, Promotion or Where I work, and add a few words if you like. The post shows in the feed and under Work news on your profile, where people can like it, comment, share it or congratulate you in one tap." },
+      { kind: "added", text: "Your workplace's logo shows on the card when it's a Business or Enterprise organisation here and has you on its team." },
+    ],
+  },
+  {
     version: "v0.355.0",
     bump: "minor",
     date: "2026-12-30",

@@ -53,6 +53,9 @@ jobs:
       - run: npm run test:notices # the bell's three tabs and "Needs you"
       - run: npm run test:suggestions
       - run: npm run test:feed
+      # New-job posts: when a save is news, who may post, the logo, likes and comments (30 Dec 2026)
+      - run: npm run test:work-posts
+      - run: npm run test:work-posts-server
       - run: npm run test:roadmap
       - run: npm run test:sounds
       - run: npm run test:ventures

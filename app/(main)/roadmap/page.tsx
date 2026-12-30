@@ -96,6 +96,13 @@ const ITEMS: { title: string; tag: string; body: string; detail: string; link?: 
     link: { href: "/profile/book-a-call", label: "Set up your link →" },
   },
   {
+    title: "Share your new job",
+    tag: "Live · Profiles",
+    body: "Live now: save a new role or workplace on your profile and #NotesApp offers you a card to post, with your picture, your role and where you work, on our own pattern in Day and Night. Choose New job, Promotion or Where I work, add a few words if you like, and people can like it, comment or congratulate you in one tap.",
+    detail: "Nothing is posted unless you tap Post it, and you can delete it any time. Your workplace's logo shows when it's a Business or Enterprise organisation on #NotesApp and has you on its team.",
+    link: { href: "/help/share-your-new-job", label: "How it works →" },
+  },
+  {
     title: "Notes Academy: courses on #NotesApp",
     tag: "Courses",
     body: "Live now: free and paid courses, quizzes, co-tutors, organisations teaching as themselves, likes, saves and reviews, and certificates. Any publisher can teach free courses, with lessons from their own YouTube that play inside #NotesApp, plus text lessons; on Pro and above, courses can be paid, with PDFs too, and Business and Enterprise upload their own videos. Tutors can add quiz lessons (multiple choice, with a pass mark); a quiz counts as done once the learner passes it. Learners keep their progress, and finishers get a certificate anyone can check and add to LinkedIn. Next: the Enterprise packages.",
@@ -394,6 +401,7 @@ export default async function RoadmapPage() {
               <li><Link href="/help/translate-with-nana" className="text-crimson underline">Translate with Nana</Link> in eight languages (English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda and French) on journals, chats, voice notes, NotesCube, ClockIt-Na and NotesDrama</li>
               <li>In Messages: Contact info for every chat, chat lock, disappearing messages (24 hours, 7 days or 90 days), Translate messages, scheduled voice and video calls, and a share sheet with your chats first, then Moments and Journals</li>
               <li>A free <Link href="/profile/book-a-call" className="text-crimson underline">Book a call link</Link> with a #NotesApp card on LinkedIn, WhatsApp and X, and booking with Google or LinkedIn and no sign-up form</li>
+              <li><Link href="/help/share-your-new-job" className="text-crimson underline">Share your new job</Link>: a card with your picture, role and workplace, offered when you update your work, with likes, comments and one-tap congratulations</li>
               <li>Journals — real published notes, with a rich-text composer, up to 3 topics each and your own hashtags, and Publish later to schedule one for a day and time</li>
               <li>The journal feed: For you (your <Link href="/interests" className="text-crimson underline">interests</Link> first), Following, Latest and Top · 7d, with Most read, Who to follow and <Link href="/help/suggested-accounts" className="text-crimson underline">Suggested accounts</Link> (also on ClockIt-Na and NotesCube); <Link href="/explore" className="text-crimson underline">Explore</Link> for topics, people and channels, with Market and Academy tabs; and <Link href="/saved" className="text-crimson underline">Saved</Link> for journals, store items, courses and messages kept from chats</li>
               <li>A new look on phones: one light header, and a tab bar along the bottom (Feed, Explore, Market, Academy, Messages, Profile); profiles with Notes, Store and Courses tabs and Follow, Book a session, Conversation and Gift me</li>

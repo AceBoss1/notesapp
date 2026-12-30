@@ -5,6 +5,12 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "share-your-new-job": [
+    { src: "/help/screenshots/share-your-new-job/offer.webp", caption: "After you save: choose the kind of news, see your card, add a few words, then Post it or Not now. Sample person and company.", width: 585, height: 1266 },
+    { src: "/help/screenshots/share-your-new-job/feed.webp", caption: "The post in the feed, in Night. The pattern behind the card changes with the theme.", width: 585, height: 985 },
+    { src: "/help/screenshots/share-your-new-job/page.webp", caption: "The post's own page, with likes, comments and one-tap congratulations.", width: 585, height: 1478 },
+    { src: "/help/screenshots/share-your-new-job/profile.webp", caption: "Work news on your profile. The three dots have Delete post.", width: 585, height: 985 },
+  ],
   "watch-a-big-live": [
     { src: "/help/screenshots/watch-a-big-live/live.webp", caption: "A big live: tap the play button to watch. The same live's other channels and the comments are below it. Sample words.", width: 585, height: 1827 },
     { src: "/help/screenshots/watch-a-big-live/full.webp", caption: "When NotesApp is full: the same live on our other channels, or try again.", width: 585, height: 1376 },

@@ -24,6 +24,7 @@ import { MEDIA_LIVE } from "@/lib/media-rules";
 import ReceivedGifts from "@/components/gifts/ReceivedGifts";
 import { EventCard, type Ev } from "@/components/events/Events";
 import { capi } from "@/components/community/api";
+import ProfileWork from "@/components/work/ProfileWork";
 import { ProfileClockit, ProfileCube, ProfileDramas, useProfileCube, useProfileDramas } from "@/components/ProfileProducts";
 
 // A profile's tabs (/u/<username>), as pills after the owner's Facebook example (21 Nov 2026): All · Posts · Media · Gifts · Store ·
@@ -165,6 +166,7 @@ export default function ProfileTabs({ username, owner, notes, notesLoaded = true
                 </div>
               )}
             </section>
+            {productsOn && !owner.isOrg && <ProfileWork username={username} />}
             {storeItems.length > 0 && !suspended && (
               <section className="mt-8" aria-label="From the store">
                 <div className="flex items-baseline justify-between gap-3">

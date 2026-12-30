@@ -8,16 +8,17 @@
 // (a NotesCube category, a drama genre, an event's category and city, hashtags in a caption or title). Posts from people the reader
 // follows always count, as they did on For you.
 import { matchTopic, MAX_NOTE_TOPICS } from "./topics";
+import type { WorkPostView } from "./work-posts";
 
-export const MIX_KINDS = ["drama", "clockit", "pictures", "cube", "live", "shop", "course", "event"] as const;
+export const MIX_KINDS = ["drama", "clockit", "pictures", "cube", "live", "shop", "course", "event", "work"] as const;
 export type MixKind = (typeof MIX_KINDS)[number];
 export const MIX_LABEL: Record<MixKind, string> = {
   drama: "NotesDrama", clockit: "👌 ClockIt-Na", pictures: "Media", cube: "NotesCube", live: "Notes Live",
-  shop: "Notes Market", course: "Notes Academy", event: "Event",
+  shop: "Notes Market", course: "Notes Academy", event: "Event", work: "New job",
 };
 // The words on a card's button.
 export const MIX_ACTION: Record<MixKind, string> = {
-  drama: "Watch", clockit: "Watch", pictures: "See photos", cube: "Watch", live: "See the live", shop: "View item", course: "View course", event: "See event",
+  drama: "Watch", clockit: "Watch", pictures: "See photos", cube: "Watch", live: "See the live", shop: "View item", course: "View course", event: "See event", work: "See post",
 };
 
 export type MixItem = {
@@ -32,6 +33,7 @@ export type MixItem = {
   ownerUsername: string; ownerName: string; ownerAvatar: string; ownerIsOrg?: boolean;
   topics: string[]; // lib/topics slugs, places included
   views: number;
+  work?: WorkPostView; // a new-job post, drawn whole in the feed (components/work/WorkPost.tsx)
 };
 // One page of the mixed feed. Items are newest first, all posted at or after `until`; `next` is the `before` for the next page
 // (null when there is nothing older). The journals are loaded whole by the feed, so it shows only those at or after `until` too.

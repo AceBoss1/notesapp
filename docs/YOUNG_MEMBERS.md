@@ -27,6 +27,7 @@ Legal checks these points (team hub, Legal & compliance): the Terms clause, the 
 | People search and directory | Hidden | Hidden | Their choice |
 | Messages and group invites | None | Only from people they follow | Anyone (their settings) |
 | Comments and moments | Off | Replies only from people they follow; moments only for mutual follows, never public (v0.83.0); replies to moments and @mentions only from people they follow, no reshares (v0.121.0) | Their settings |
+| New-job posts (v0.356.0) | Never offered, and refused by the server | Never offered, and refused by the server | Offered after they change their work |
 | Notes Life | Kids' Notesville, residents only | Friends are mutual follows; off the Billionaires List and invite names except for people they follow (back); no presence either way; no player-to-player money exists (v0.121.0) | Their settings |
 | Board and public name | Nickname only | Nickname only | Their choice |
 | Ads, offers, newsletters | Never | Never to the student; anything goes to the parent | Opt in |

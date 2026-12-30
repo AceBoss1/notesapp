@@ -6,6 +6,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { getUserByUid, updateProfile, type UserProfile } from "@/lib/users";
 import { cleanWork, type Work } from "@/lib/profile-work";
+import { workNews } from "@/lib/work-posts";
+import WorkPostOffer from "./work/WorkPostOffer";
 import WorkFields from "./WorkFields";
 
 // A gentle, one-time ask for members who signed up before "What do you do?" existed. Shown under the header to signed-in members who have not
@@ -31,6 +33,7 @@ export default function WorkPrompt() {
   const [work, setWork] = useState<Work>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [news, setNews] = useState<ReturnType<typeof workNews>>(null); // a role just added: they're offered a post about it
 
   useEffect(() => onAuthStateChanged(auth, async (u) => {
     setProfile(null);
@@ -41,6 +44,7 @@ export default function WorkPrompt() {
     } catch { /* it is only a prompt */ }
   }), []);
 
+  if (news) return <WorkPostOffer role={news.role} suggest={news.suggest} onClose={() => setNews(null)} />;
   if (gone || !profile || QUIET.some((q) => pathname.startsWith(q))) return null;
   const org = profile.accountKind === "organisation";
 
@@ -48,8 +52,10 @@ export default function WorkPrompt() {
     if (!profile || !work.industry) return;
     setBusy(true); setError("");
     try {
-      await updateProfile(profile.uid, cleanWork(org ? { industry: work.industry } : work));
+      const saved = cleanWork(org ? { industry: work.industry } : work);
+      await updateProfile(profile.uid, saved);
       setGone(true);
+      if (!org) setNews(workNews(profile, { ...saved, experience: profile.experience }));
     } catch {
       setError("Couldn't save that. Try again in a moment.");
     } finally {

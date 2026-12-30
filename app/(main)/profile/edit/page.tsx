@@ -4,6 +4,8 @@ import ReporterBadgeSwitch from "@/components/studio/ReporterBadge";
 import WorkFields from "@/components/WorkFields";
 import RolesFields from "@/components/RolesFields";
 import { cleanExperience, cleanWork, type Experience, type Work } from "@/lib/profile-work";
+import WorkPostOffer from "@/components/work/WorkPostOffer";
+import { workNews } from "@/lib/work-posts";
 import MomentSettings from "@/components/moments/MomentSettings";
 import SiteReminder from "@/components/SiteReminder";
 import { canHaveSite } from "@/lib/site-themes";
@@ -54,6 +56,8 @@ export default function ProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [unreadable, setUnreadable] = useState<string[]>([]);
+  // A new role or workplace, just saved: they're offered a post about it (components/work/WorkPostOffer.tsx).
+  const [news, setNews] = useState<ReturnType<typeof workNews>>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -105,11 +109,15 @@ export default function ProfileEditPage() {
     const kept: SocialLinks = { ...clean, ...Object.fromEntries(bad.map((k) => [k, social[k]])) };
     setSocial(kept);
     setUnreadable(bad.map((k) => SOCIAL_FIELDS.find((f) => f.key === k)?.label ?? k));
-    await updateProfile(profile.uid, { displayName, bio, avatar, social: kept, ...cleanWork(profile.accountKind === "organisation" ? { industry: work.industry } : work), ...(profile.accountKind === "organisation" ? {} : { experience: cleanExperience(roles) }) });
-    if (profile.accountKind !== "organisation") setRoles(cleanExperience(roles));
-    if (avatar && avatar !== profile.avatar) { await notePictureChange(avatar, profile.avatar); setProfile({ ...profile, avatar }); }
+    const org = profile.accountKind === "organisation";
+    const savedWork = { ...cleanWork(org ? { industry: work.industry } : work), ...(org ? {} : { experience: cleanExperience(roles) }) };
+    await updateProfile(profile.uid, { displayName, bio, avatar, social: kept, ...savedWork });
+    if (!org) setRoles(cleanExperience(roles));
+    if (avatar && avatar !== profile.avatar) await notePictureChange(avatar, profile.avatar);
+    setProfile({ ...profile, displayName, bio, avatar: avatar || profile.avatar, ...savedWork }); // the next save is compared with this one
     setSaving(false);
     setSaved(true);
+    if (!org) setNews(workNews(profile, savedWork));
   }
 
   if (profile === undefined) {
@@ -240,6 +248,7 @@ export default function ProfileEditPage() {
         </section>
       )}
       <MomentSettings />
+      {news && <WorkPostOffer role={news.role} suggest={news.suggest} onClose={() => setNews(null)} />}
     </section>
     </>
   );

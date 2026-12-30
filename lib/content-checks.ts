@@ -31,6 +31,7 @@ export type ContentKind =
   | "cube_video" | "cube_comment" // NotesCube (lib/cube/studio-server.ts, comments-server.ts; owner, 2 Dec 2026)
   | "media_comment" // comments on Media posts and 👌 ClockIt-Na videos (lib/media-comments-server.ts; Adams, 11 Dec 2026)
   | "picture_comment" // comments on profile pictures (lib/picture-reactions-server.ts; owner, 11 Dec 2026)
+  | "work_post" | "work_comment" // new-job posts and the comments on them (lib/work-posts-server.ts; Adams, 30 Dec 2026)
   | "drama_comment"; // comments on NotesDrama cover pages and episodes (lib/drama-reactions-server.ts; Adams, 14 Dec 2026)
 export const KIND_LABEL: Record<ContentKind, string> = {
   journal: "journal", journal_comment: "comment on a journal", community: "community page", community_post: "community post",
@@ -39,6 +40,7 @@ export const KIND_LABEL: Record<ContentKind, string> = {
   picture_comment: "comment on a profile picture",
   media_comment: "comment on a Media video",
   drama_comment: "comment on a drama",
+  work_post: "post about a new job", work_comment: "comment on a new-job post",
 };
 
 // ── Settings (Admin → Reports → Content checks) ─────────────────────────────────────────────────────────────────────────────────

@@ -1026,6 +1026,12 @@ service cloud.firestore {
       match /pictureLikes/{uid} { allow read, write: if false; }
       match /pictureComments/{cid} { allow read, write: if false; }
     }
+    // New-job posts (lib/work-posts-server.ts): read and written only through /api/work-posts, which applies the blocks, teen and content
+    // rules. The comments are named workComments, never comments (see the collection-group rule).
+    match /workPosts/{id} {
+      allow read, write: if false;
+      match /{sub=**} { allow read, write: if false; }
+    }
     // Bookmarked journals (Saved): private like saved items; only the server writes them (POST /api/journals/save).
     match /savedJournals/{id} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;

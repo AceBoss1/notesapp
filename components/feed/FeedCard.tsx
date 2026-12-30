@@ -5,6 +5,7 @@ import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { hashtag } from "@/lib/topics";
 import { MIX_ACTION, MIX_LABEL, type MixItem } from "@/lib/feed-mix";
+import WorkPost from "@/components/work/WorkPost";
 import { ago, compact } from "./FeedPost";
 
 const PLAYS = new Set(["drama", "clockit", "cube"]);
@@ -13,6 +14,7 @@ const PLAYS = new Set(["drama", "clockit", "cube"]);
 // NotesCube video, a Notes Live, an event, a Notes Market item or a Notes Academy course. Who posted it, what kind it is and when, the
 // title, the picture, one fact (a price, a date, a length) and a button to open it. Its own page has the likes, comments and the rest.
 export default function FeedCard({ item, follow }: { item: MixItem; follow?: React.ReactNode }) {
+  if (item.work) return <WorkPost post={item.work} follow={follow} />; // a new-job post is shown whole
   const topic = item.topics[0];
   const tall = item.kind === "clockit";
   return (

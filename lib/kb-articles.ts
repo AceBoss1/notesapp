@@ -63,6 +63,7 @@ import type { KbArticle } from "./kb";
 import { MILESTONES as REF_MILESTONES, type Milestone as RefMilestone } from "./referral-milestones";
 import { CERTIFY_MEMBERS, CERTIFY_PAYING, DEFAULT_TERMS, LEADS_PER_DAY, TIERS as PARTNER_TIERS, TIER_LABEL as PARTNER_TIER_LABEL, TIER_NEED as PARTNER_TIER_NEED, TRACK, TRACKS, TRAINING, type Tier, type TierTerms } from "./partner-network";
 import { GIFT_POINT_KOBO, GIFT_SETTINGS, MOTIF_BLURB, NO_BONUS_TEXT, enabledGifts, giftClass, needsVerified, verifiedRuleText, withdrawRuleText } from "./gift-catalogue";
+import { WORK_POSTS_PER_DAY, WORK_REPEAT_DAYS, WORK_WORDS_MAX } from "./work-posts";
 
 // The built-in help articles. Prices, rates and limits are read from the same code the rest of the site uses, so these cannot disagree with
 // the pricing page. Plain facts only; if something is not live yet, the article says so. Staff can add articles or override one by slug
@@ -677,6 +678,23 @@ Pick up to 3 topics for each journal (and add your own hashtags), so readers who
 **Pictures:** the cover and the pictures you add to the text carry the [NotesApp mark](/help/notesapp-mark) with the journal's main author's @username, added as they upload; only the marked copy is kept.
 
 Readers can follow your journal, comment, like, share and save. You can also [boost a post](/help/boost-a-post) to reach more readers, or [co-author](/help/co-authoring) with other members. Browse examples on [Journals](/journals).`),
+    A("share-your-new-job", "Share your new job as a post", "Publishing and earning", `
+Got a new job, a promotion, or adding where you work for the first time? Save it on your profile and we offer you a card to post, with your picture, your role and your workplace. **Nothing is posted unless you tap Post it.**
+
+**How to share it:**
+1. Open [Edit profile](/profile/edit), change your role or where you work, and save.
+2. **Share your news?** opens with your card. Choose **New job**, **Promotion** or **Where I work**.
+3. Add a few words if you like (up to ${WORK_WORDS_MAX} characters), then tap **Post it**. Or tap **Not now**, and nothing is posted.
+
+**Where it shows:** in the feed within a few minutes, and under **Work news** on your profile. Everyone can see it, with or without an account.
+
+**What people can do:** like it, comment, share it, or tap **Congratulations!** to send it as a comment. You get a notification when they do.
+
+**The logo on the card** shows when your workplace is a Business or Enterprise organisation on #NotesApp and has you on its team. Everyone else gets a briefcase.
+
+**To take it down:** tap **⋯** on the post, then **Delete post**. If your job changes later, the post keeps the role you shared, and your profile shows the new one.
+
+**When it isn't offered:** if you only fix a spelling mistake or change something else on your profile, and for organisation accounts, members in teen mode, child profiles and profiles kept hidden. You can share up to ${WORK_POSTS_PER_DAY} posts a day, and the same news once in ${WORK_REPEAT_DAYS} days.`),
     A("translate-with-nana", "Translate with Nana", "Publishing and earning", `
 **Translate with Nana** reads #NotesApp in your language: English, Pidgin, Yorùbá, Igbo, Hausa, Kiswahili, Luganda or French. Nana is our AI helper. Tap **✨ Translate with Nana**, pick a language, and tap **Show original** to go back. The language you pick last is remembered on your device.
 

@@ -76,6 +76,8 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     electionObserver: (await db.doc(`electionObservers/${uid}`).get()).data() ?? null, // enrolling to report the election (lib/election-observers.ts)
     viewingCentre: (await db.doc(`viewingCentres/${uid}`).get()).data() ?? null, // a viewing centre you signed up (lib/viewing-centres.ts)
     videoUploads: await docs(db, "videoUploads", "uid", uid),
+    workPosts: await docs(db, "workPosts", "ownerUid", uid), // your new-job posts (lib/work-posts.ts)
+    workComments: (await db.collectionGroup("workComments").where("uid", "==", uid).limit(1000).get()).docs.map((d) => ({ ...clean(d.data()), id: d.id })), // what you wrote on others'
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
     messagesSent: await sentMessages(db, uid), // direct messages and group messages you wrote
     socialAccounts: await socialAccountsOf(db, uid), // LinkedIn / X accounts you connected (never the access tokens)
@@ -234,6 +236,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     }
     await db.recursiveDelete(m.ref);
   }
+  // New-job posts, and their likes and comments on other people's (lib/work-posts-server.ts).
+  counts.workPosts = await (await import("./work-posts-server")).eraseWorkPosts(db, uid);
   // Their NotesApp mark profiles on Stream (lib/media-mark-server.ts), then the record of them.
   if ((await db.doc(`mediaWatermarks/${uid}`).get()).exists) {
     const { streamConfigured, deleteWatermarkProfile } = await import("./stream");
