@@ -1,6 +1,6 @@
 import { readFile } from "fs/promises";
 import path from "path";
-import QRCode from "qrcode";
+import { QR_LOGO, qrModules } from "./na-qr";
 import { cardPdf, jpegSize, type CardLayout, type Photo } from "./card-pdf";
 import { accentOf } from "./card-brand";
 import { cardUrl } from "./nfc-card";
@@ -67,11 +67,10 @@ function missing(src: string, why: string): null {
 
 export async function printableCard(card: ContactCard, base: string, layout: CardLayout): Promise<Uint8Array> {
   const url = cardUrl(base, card.username, "print");
-  const qr = QRCode.create(url, { errorCorrectionLevel: "M" }).modules;
-  const [photo, logo] = await Promise.all([photoFor(card.avatar, base), photoFor(card.brand?.logo ?? "", base)]);
+  const [photo, logo, mark] = await Promise.all([photoFor(card.avatar, base), photoFor(card.brand?.logo ?? "", base), photoFor(QR_LOGO, base)]);
   const a = accentOf(card.brand?.accent);
   const brand = card.brand && { label: card.brand.tagline || "Staff card", org: card.brand.orgName, deep: a.deep, mid: a.mid, bright: a.bright, trim: a.trim, light: a.light };
   const face = { name: card.name, title: card.title, org: card.org, username: card.username, initial: card.name.replace(/^@/, "").slice(0, 1).toUpperCase(), ...(brand ? { brand } : {}) };
   // The short address on the back has no ?s=print: it's for people to type.
-  return cardPdf(face, { size: qr.size, get: (r, c) => qr.get(r, c) }, shortAddress(`${base}/cc/${card.username}`), photo, layout, logo);
+  return cardPdf(face, qrModules(url), shortAddress(`${base}/cc/${card.username}`), photo, layout, logo, mark);
 }

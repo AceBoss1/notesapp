@@ -45,6 +45,8 @@ jobs:
       - run: npm run test:team
       # Contact cards: staff card colours and Wallet passes (pass.json, the Google payload, the zip and a signature checked by openssl)
       - run: npm run test:cards
+      # Every QR code in the crimson "na" look, with error correction that carries the mark (lib/na-qr.ts)
+      - run: npm run test:qr
       - run: npm run test:chat
       - run: npm run test:book-call
       - run: npm run test:uploads

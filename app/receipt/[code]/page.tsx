@@ -5,7 +5,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { publicReceipt, receiptUrl } from "@/lib/books-server";
 import { methodLabel, naira, shortDate } from "@/lib/books";
 import { ROOT_DOMAIN } from "@/lib/host";
-import { qrSvg } from "@/lib/certificate-qr";
+import { qrSvg } from "@/lib/na-qr";
 import PrintNow from "@/components/academy/PrintNow";
 import { PrintButton } from "@/components/books/PublicBits";
 
@@ -46,7 +46,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: { 
         </dl>
         <div className="mt-6 flex items-end justify-between gap-4">
           <p className="text-xs leading-relaxed text-[#5C534E]">Kept with #NotesApp Business books.<br />Keep your own books free: <Link href="/books" className="font-semibold text-[#7A0328]">{ROOT_DOMAIN}/books</Link></p>
-          <div className="h-20 w-20 shrink-0" aria-label="QR code for this receipt" dangerouslySetInnerHTML={{ __html: qr }} />
+          <div className="h-24 w-24 shrink-0" aria-label="QR code for this receipt" dangerouslySetInnerHTML={{ __html: qr }} />
         </div>
       </article>
       <div className="mx-auto mt-4 flex max-w-md justify-center print:hidden"><PrintButton /></div>

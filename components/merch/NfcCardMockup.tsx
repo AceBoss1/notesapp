@@ -1,3 +1,5 @@
+import NaQr from "@/components/NaQr";
+import { ROOT_DOMAIN } from "@/lib/host";
 import type { MerchCard } from "@/lib/merch";
 
 // A drawing of an NFC contact card or a sticker pack (lib/merch.ts MERCH_CARDS), in the contact card's deep crimson and gold, until a
@@ -28,8 +30,8 @@ export default function NfcCardMockup({ card, name, role, photo }: { card: Merch
     <div className="relative flex aspect-square items-center justify-center rounded-2xl" style={{ background: "radial-gradient(ellipse at 50% 85%, #e9dcd4 0, #fff 75%)" }} role="img" aria-label={`${card.name}${name ? ` for ${name}` : ""}`}>
       {/* The back, behind: the QR side. */}
       <div className="absolute left-[22%] top-[20%] aspect-[85/55] w-[62%] rotate-[-8deg] rounded-xl bg-[#FBF6F2] shadow-md ring-1 ring-black/10">
-        <div className="absolute right-[8%] top-[14%] aspect-square w-[30%] rounded-md bg-white p-[3%] ring-1 ring-[#2A000D]/20">
-          <div className="h-full w-full" style={{ background: `repeating-conic-gradient(${DEEP} 0 25%, #fff 0 50%) 0 0 / 22% 22%` }} />
+        <div className="absolute right-[7%] top-[8%] w-[30%] overflow-hidden rounded-md ring-1 ring-[#2A000D]/20">
+          <NaQr text={`https://www.${ROOT_DOMAIN}/merchstore`} size={120} alt="" className="w-full" />
         </div>
         <b className="absolute bottom-[12%] left-[8%] font-ui text-[10px] text-[#7A0328]">#NotesApp</b>
       </div>

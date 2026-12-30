@@ -28,7 +28,7 @@ const nextConfig = {
       // A Book a call link's share card (lib/book-card.tsx): the fonts, our mark, and Next's WebP decoder for members' WebP photos.
       // Contact cards as a print PDF (lib/card-pdf-server.ts) and in phone wallets (lib/wallet-pass-server.ts): the same codecs, since every
       // uploaded photo and logo is WebP, and our mark for staff cards. tests/cards/card-files.test.ts keeps these in step.
-      "/api/cards/print": ["./public/images/brand/notesapp-icon.png", "./node_modules/next/dist/server/lib/squoosh/**"],
+      "/api/cards/print": ["./public/images/brand/notesapp-icon.png", "./public/images/brand/icon-192.png", "./node_modules/next/dist/server/lib/squoosh/**"],
       "/api/cards/wallet/apple": ["./public/images/brand/notesapp-icon.png", "./node_modules/next/dist/server/lib/squoosh/**"],
       "/api/cards/wallet/photo": ["./node_modules/next/dist/server/lib/squoosh/**"],
       "/book/[username]/card.png": ["./assets/fonts/Inter-*.ttf", "./assets/fonts/Newsreader-400-italic.ttf", "./public/images/brand/notesapp-icon.png", "./node_modules/next/dist/server/lib/squoosh/**"],

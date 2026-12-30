@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/IntentLink";
+import NaQr from "@/components/NaQr";
 import type { User } from "firebase/auth";
 import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
 import { roleLine, shortAddress, type ContactCard, type ContactLinkKey } from "@/lib/contact-card";
@@ -14,7 +15,6 @@ import { accentOf, faceBackground, type CardBrand } from "@/lib/card-brand";
 // with an icon for each link they added to their profile (#NotesApp first), and a QR code to their digital card (/cc/<username>). Tapping the card opens the
 // profile; each icon opens its link, and "Book a call" their Book a call link when it's on (card.bookPath). What it shows is read from the profile when it's drawn, so it stays current.
 const seen = new Map<string, ContactCard | null>();
-const qrs = new Map<string, string>();
 
 const ICON: Record<Exclude<ContactLinkKey, "notesapp">, (size: number) => ReactNode> = {
   facebook: (s) => <FacebookIcon size={s} />, linkedin: (s) => <LinkedInIcon size={s} />, twitter: (s) => <XIcon size={s} />,
@@ -55,17 +55,7 @@ export default function ContactCardMessage({ uid, user }: { uid: string; user: U
 // logo (lib/card-brand.ts).
 export function ContactCardFace({ card, large = false, brand: brandProp }: { card: ContactCard; large?: boolean; brand?: CardBrand | null }) {
   const brand = brandProp === null ? undefined : brandProp ?? card.brand;
-  const [qr, setQr] = useState<string>("");
   const url = useMainSiteUrl(card.cardPath);
-  useEffect(() => {
-    if (!url) return;
-    if (qrs.has(url)) { setQr(qrs.get(url)!); return; }
-    let alive = true;
-    // The QR code carries ?s=qr, so a scan is counted as one in the owner's scan counts (lib/card-contacts.ts); the footer keeps the short address.
-    import("qrcode").then(({ toDataURL }) => toDataURL(qrUrl(url), { margin: 0, width: 256, errorCorrectionLevel: "M", color: { dark: DEEP, light: "#ffffff" } }))
-      .then((d) => { qrs.set(url, d); if (alive) setQr(d); }).catch(() => {});
-    return () => { alive = false; };
-  }, [url]);
   const role = roleLine(card);
   return (
     <article data-contact-card="" aria-label={`Contact card: ${card.name}`} className={`relative max-w-full overflow-hidden rounded-2xl text-white shadow-lg ring-1 ring-black/10 ${large ? "w-[460px]" : "w-[340px]"}`} style={brand ? { background: faceBackground(accentOf(brand.accent)) } : FACE} data-brand={brand?.accent}>
@@ -116,11 +106,9 @@ export function ContactCardFace({ card, large = false, brand: brandProp }: { car
           </ul>
           <Link href={card.cardPath} className="pointer-events-auto relative z-10 mt-2 block truncate font-ui text-[11px] text-white/80 hover:text-white hover:underline">{shortAddress(url)}</Link>
         </div>
-        <Link href={card.cardPath} aria-label={`Scan or tap for ${card.name}'s digital card`} className="pointer-events-auto relative z-10 shrink-0 rounded-lg bg-white p-1.5 shadow-md">
-          {qr
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={qr} alt={`QR code for ${url}`} width={68} height={68} className={`block ${large ? "h-[92px] w-[92px]" : "h-[68px] w-[68px]"}`} />
-            : <span aria-hidden className={`block animate-pulse rounded bg-[#f1e6ea] ${large ? "h-[92px] w-[92px]" : "h-[68px] w-[68px]"}`} />}
+        <Link href={card.cardPath} aria-label={`Scan or tap for ${card.name}'s digital card`} className="pointer-events-auto relative z-10 shrink-0 overflow-hidden rounded-lg shadow-md">
+          {/* The code carries ?s=qr, so a scan is counted as one in the owner's scan counts (lib/card-contacts.ts); the footer keeps the short address. */}
+          <NaQr text={url ? qrUrl(url) : ""} size={large ? 128 : 104} alt={`QR code for ${url}`} />
         </Link>
       </div>
     </article>

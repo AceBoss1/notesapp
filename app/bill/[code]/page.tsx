@@ -6,7 +6,7 @@ import { invoiceUrl, publicInvoice } from "@/lib/books-invoices-server";
 import { STATE_LABEL } from "@/lib/books-invoices";
 import { longDate, naira } from "@/lib/books";
 import { ROOT_DOMAIN } from "@/lib/host";
-import { qrSvg } from "@/lib/certificate-qr";
+import { qrSvg } from "@/lib/na-qr";
 import PrintNow from "@/components/academy/PrintNow";
 import { PrintButton } from "@/components/books/PublicBits";
 
@@ -64,7 +64,7 @@ export default async function BillPage({ params, searchParams }: { params: { cod
         {r.kind === "proforma" && <p className="mt-5 text-xs text-[#5C534E]">This is a quote, not a bill. Nothing is owed until the shop sends an invoice.</p>}
         <div className="mt-8 flex items-end justify-between gap-4">
           <p className="text-xs leading-relaxed text-[#5C534E]">Kept with #NotesApp Business books.<br />Keep your own books free: <Link href="/books" className="font-semibold text-[#7A0328]">{ROOT_DOMAIN}/books</Link></p>
-          <div className="h-20 w-20 shrink-0" aria-label={`QR code for this ${r.kind === "invoice" ? "invoice" : "proforma"}`} dangerouslySetInnerHTML={{ __html: qr }} />
+          <div className="h-24 w-24 shrink-0" aria-label={`QR code for this ${r.kind === "invoice" ? "invoice" : "proforma"}`} dangerouslySetInnerHTML={{ __html: qr }} />
         </div>
       </article>
       <div className="mx-auto mt-4 flex max-w-2xl justify-center print:hidden"><PrintButton /></div>

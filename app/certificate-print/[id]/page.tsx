@@ -4,7 +4,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { certificateOf, verifyUrlFor } from "@/lib/certificates-server";
 import { faceOnly } from "@/lib/certificates";
 import Certificate from "@/components/academy/Certificate";
-import { qrSvg } from "@/lib/certificate-qr";
+import { qrSvg } from "@/lib/na-qr";
 import PrintNow from "@/components/academy/PrintNow";
 
 export const dynamic = "force-dynamic";

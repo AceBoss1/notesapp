@@ -1,9 +1,11 @@
 // The printable contact card (owner, 21 Dec 2026): a two-sided business card, 85 × 55 mm, and an A4 sheet of 10 for home printing.
 // Front: the photo, the name, the role and where (lib/contact-card.ts), in the card's deep crimson and gold. Back: a QR code to
 // /cc/<username>?s=print, the #NotesApp mark and the short address. Drawn as a vector PDF here (text, shapes and the QR code as
-// rectangles: sharp at any printer's resolution), with the photo (and a staff card's logo) as the only pictures (JPEGs). The repo has no PDF library, so this
+// rectangles: sharp at any printer's resolution), with the photo, the QR code's "na" mark (and a staff card's logo) as the only pictures (JPEGs). The repo has no PDF library, so this
 // writes the few PDF objects it needs itself. Pure: the layout maths and the file are tested in tests/cards/card-pdf.test.ts; the photo
 // is fetched and turned into a JPEG by lib/card-pdf-server.ts.
+
+import { QR_DARK, qrMark } from "./na-qr";
 
 export const MM = 72 / 25.4; // PDF points in a millimetre
 export const CARD_MM = { w: 85, h: 55 } as const;
@@ -124,8 +126,8 @@ export type QrMatrix = { size: number; get: (row: number, col: number) => boolea
 
 // The photo box on the front, in millimetres from the card's bottom-left: a portrait rectangle like the chat card's (76 × 92).
 export const PHOTO_MM = { x: 5, y: 9, w: 24, h: 29 } as const;
-// The QR code on the back: 27 mm square with a 2 mm white quiet zone, right of centre. At 33 modules (a /cc address) each module is
-// about 0.8 mm, well above what phone cameras read from a printed card.
+// The QR code on the back: 27 mm square with a 2 mm white quiet zone, right of centre. At 41 modules (a /cc address, error correction high
+// for the "na" mark in the middle, lib/na-qr.ts) each module is about 0.65 mm, well above what phone cameras read from a printed card.
 export const QR_MM = { x: 52, y: 14, size: 27, quiet: 2 } as const;
 
 // The organisation's logo on a staff card: a white square in the front's top right corner, the logo whole inside it.
@@ -179,9 +181,9 @@ export function frontOps(face: CardFace, ox: number, oy: number, photo: Img | nu
   return ops.join("\n");
 }
 
-// The card's back: paper-coloured, the QR code in deep crimson on white, "Scan or tap for my card", the #NotesApp mark and the
+// The card's back: paper-coloured, the QR code in #NotesApp crimson on white with the "na" mark in the middle, "Scan or tap for my card", the #NotesApp mark and the
 // short address (naapp.tech/cc/ada).
-export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, corner = 3, brand?: FaceBrand): string {
+export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, corner = 3, brand?: FaceBrand, mark: Img | null = null): string {
   const X = (mm: number) => (ox + mm) * MM, Y = (mm: number) => (oy + mm) * MM, S = (mm: number) => mm * MM;
   const C = palette(brand);
   const ops: string[] = ["q", corner ? rounded(X(0), Y(0), S(CARD_MM.w), S(CARD_MM.h), S(corner)) : `${n(X(0))} ${n(Y(0))} ${n(S(CARD_MM.w))} ${n(S(CARD_MM.h))} re`, "W n"];
@@ -195,7 +197,13 @@ export function backOps(qr: QrMatrix, address: string, ox: number, oy: number, c
     // Each dark module, a hair over size so neighbours join without white seams.
     if (qr.get(r, c)) cells.push(`${n(X(q.x + c * m))} ${n(Y(q.y + q.size - (r + 1) * m))} ${n(S(m) + 0.05)} ${n(S(m) + 0.05)} re`);
   }
-  ops.push(fill(C.deep), ...cells, "f");
+  ops.push(fill(hex(QR_DARK)), ...cells, "f");
+  if (mark) {
+    const k = qrMark(qr.size), line = k.line * m; // mm from here: a crimson rounded square, the white one just inside it, then the mark
+    const square = (grow: number) => rounded(X(q.x + k.at * m - grow), Y(q.y + k.at * m - grow), S(k.box * m + 2 * grow), S(k.box * m + 2 * grow), S(k.radius * m + grow));
+    ops.push(`${fill(hex(QR_DARK))} ${square(line / 2)} f`, `${fill(COLOURS.white)} ${square(-line / 2)} f`);
+    ops.push(`q ${n(S(k.logo * m))} 0 0 ${n(S(k.logo * m))} ${n(X(q.x + k.logoAt * m))} ${n(Y(q.y + k.logoAt * m))} cm /${mark.name} Do Q`);
+  }
   const left = S(q.x - q.quiet - 8);
   // The organisation's name on a staff card, the #NotesApp mark on everyone else's.
   if (brand) wrap(brand.org, left, 10, 3, true).reverse().forEach((line, i) => ops.push(text("F2", 10, X(6), Y(36 + i * 4), C.crimson, line)));
@@ -217,15 +225,15 @@ const blend = (b?: FaceBrand) => {
   const C = palette(b), rgb = (c: Rgb) => `[${c.map(n).join(" ")}]`, part = (x: Rgb, y: Rgb) => `<< /FunctionType 2 /Domain [0 1] /C0 ${rgb(x)} /C1 ${rgb(y)} /N 1 >>`;
   return `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 1 0] /Extend [true true] /Function << /FunctionType 3 /Domain [0 1] /Bounds [0.62] /Encode [0 1 0 1] /Functions [${part(C.deep, C.crimson)} ${part(C.crimson, C.bright)}] >> >>`;
 };
-export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | null = null, brand?: FaceBrand): Uint8Array {
+export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | null = null, brand?: FaceBrand, mark: Photo | null = null): Uint8Array {
   const enc = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
   let len = 0;
   const push = (b: Uint8Array) => { chunks.push(b); len += b.length; };
   const str = (s: string) => push(enc.encode(s));
-  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo and 7 logo (or unused), 8 the background's shade, then a page and its content for each page.
-  const nObj = 8 + pages.length * 2;
+  // Objects: 1 catalog, 2 pages, 3–5 fonts, 6 photo and 7 logo (or unused), 8 the background's shade, then a page and its content for each page, and last the QR code's mark.
+  const markId = 9 + pages.length * 2, nObj = mark ? markId : markId - 1;
   const obj = (id: number, body: () => void) => { offsets[id] = len; str(`${id} 0 obj\n`); body(); str("\nendobj\n"); };
   push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // %PDF-1.4 and a binary marker
   const pageIds = pages.map((_, i) => 9 + i * 2);
@@ -234,13 +242,14 @@ export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | nu
   obj(3, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
   obj(4, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"));
   obj(5, () => str("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>"));
-  [photo, logo].forEach((im, i) => obj(6 + i, () => {
+  const picture = (id: number, im: Photo | null) => obj(id, () => {
     if (!im) { str("<< >>"); return; }
     str(`<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>\nstream\n`);
     push(im.jpeg); str("\nendstream");
-  }));
+  });
+  picture(6, photo); picture(7, logo);
   obj(8, () => str(blend(brand)));
-  const images = [photo && "/Im1 6 0 R", logo && "/Im2 7 0 R"].filter(Boolean).join(" ");
+  const images = [photo && "/Im1 6 0 R", logo && "/Im2 7 0 R", mark && `/Im3 ${markId} 0 R`].filter(Boolean).join(" ");
   const res = `<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /Shading << /Sh1 8 0 R >>${images ? ` /XObject << ${images} >>` : ""} >>`;
   pages.forEach((p, i) => {
     const id = pageIds[i];
@@ -248,6 +257,7 @@ export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | nu
     const body = enc.encode(p.ops);
     obj(id + 1, () => { str(`<< /Length ${body.length} >>\nstream\n`); push(body); str("\nendstream"); });
   });
+  if (mark) picture(markId, mark);
   const xref = len;
   str(`xref\n0 ${nObj + 1}\n0000000000 65535 f \n${Array.from({ length: nObj }, (_, i) => `${String(offsets[i + 1]).padStart(10, "0")} 00000 n \n`).join("")}`);
   str(`trailer\n<< /Size ${nObj + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
@@ -260,19 +270,20 @@ export function pdfBytes(pages: PdfPage[], photo: Photo | null, logo: Photo | nu
 // The two PDFs: "card" is one card, front then back (85 × 55 mm pages, for a print shop); "sheet" is A4, ten fronts then ten backs
 // mirrored for a long-edge flip, with crop marks.
 export type CardLayout = "card" | "sheet";
-export function cardPdf(face: CardFace, qr: QrMatrix, address: string, photo: Photo | null, layout: CardLayout, logo: Photo | null = null): Uint8Array {
+export function cardPdf(face: CardFace, qr: QrMatrix, address: string, photo: Photo | null, layout: CardLayout, logo: Photo | null = null, qrLogo: Photo | null = null): Uint8Array {
   const mark = logo && face.brand ? { name: "Im2", width: logo.width, height: logo.height } : null, b = face.brand;
+  const na = qrLogo && { name: "Im3", width: qrLogo.width, height: qrLogo.height };
   const img = photo ? { name: "Im1", width: photo.width, height: photo.height } : null;
   if (layout === "card") {
     const w = CARD_MM.w * MM, h = CARD_MM.h * MM;
-    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img, 3, mark) }, { w, h, ops: backOps(qr, address, 0, 0, 3, b) }], photo, mark && logo, b);
+    return pdfBytes([{ w, h, ops: frontOps(face, 0, 0, img, 3, mark) }, { w, h, ops: backOps(qr, address, 0, 0, 3, b, na) }], photo, mark && logo, b, qrLogo);
   }
   const w = A4_MM.w * MM, h = A4_MM.h * MM;
   const fronts = sheetSlots(), backs = backSlots();
   return pdfBytes([
     { w, h, ops: [...fronts.map((s) => frontOps(face, s.x, s.y, img, 0, mark)), cropOps(cropMarks(fronts))].join("\n") },
-    { w, h, ops: [...backs.map((s) => backOps(qr, address, s.x, s.y, 0, b)), cropOps(cropMarks(backs))].join("\n") },
-  ], photo, mark && logo, b);
+    { w, h, ops: [...backs.map((s) => backOps(qr, address, s.x, s.y, 0, b, na)), cropOps(cropMarks(backs))].join("\n") },
+  ], photo, mark && logo, b, qrLogo);
 }
 
 // A JPEG's width and height, from its frame header (SOF0–SOF15, not DHT/JPG/DAC); null if it isn't a JPEG we can embed.

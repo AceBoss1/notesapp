@@ -1,6 +1,7 @@
 "use client";
 
 import ShareIcon from "./ShareIcon";
+import NaQr from "@/components/NaQr";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -163,14 +164,9 @@ export function MomentShareSheet({ shareRef, onClose, inline = false }: { shareR
 // `top`: a row of the caller's own above the rest (ClockIt-Na puts Download video there).
 export function ShareMenu({ shareRef, url, title, onClose, onShared, top }: { shareRef: ShareRef | null; url: string; title: string; onClose: () => void; onShared?: () => void; top?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
+  const [qr, setQr] = useState(false);
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const row = "flex w-full items-center gap-2 border-b border-rule px-4 py-3 text-left font-ui text-sm hover:bg-paper";
-  async function showQr() {
-    if (qr) { setQr(null); return; }
-    try { const { toDataURL } = await import("qrcode"); setQr(await toDataURL(url, { margin: 1, width: 240, color: { dark: "#1a1210", light: "#ffffff" } })); }
-    catch { setQr(null); }
-  }
   return (
     <Layer><div className="fixed inset-0 z-[145] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Share" data-share-menu="" onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card text-ink shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -181,11 +177,10 @@ export function ShareMenu({ shareRef, url, title, onClose, onShared, top }: { sh
         <p className="px-4 pb-1 pt-3 font-ui text-xs font-semibold text-slate">Outside NotesApp</p>
         {canNative && <button type="button" className={row} onClick={async () => { try { await navigator.share({ title, url }); onShared?.(); onClose(); } catch { /* closed */ } }}><ShareIcon className="h-4 w-4" />Share to another app</button>}
         <button type="button" className={row} onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); onShared?.(); setTimeout(onClose, 900); } catch { window.prompt("Copy the link", url); } }}><span aria-hidden>🔗</span>{copied ? "Link copied" : "Copy link"}</button>
-        <button type="button" className={`${row} ${qr ? "" : "border-b-0"}`} onClick={showQr} aria-expanded={!!qr}><span aria-hidden>▦</span>{qr ? "Hide QR code" : "QR code"}</button>
+        <button type="button" className={`${row} ${qr ? "" : "border-b-0"}`} onClick={() => setQr((x) => !x)} aria-expanded={qr}><span aria-hidden>▦</span>{qr ? "Hide QR code" : "QR code"}</button>
         {qr && (
           <div className="flex flex-col items-center gap-2 px-4 py-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={qr} alt={`QR code for ${url}`} width={200} height={200} className="rounded-lg bg-white p-2" />
+            <NaQr text={url} size={url.length > 90 ? 264 : 240} alt={`QR code for ${url}`} className="rounded-lg" />
             <p className="break-all text-center text-xs text-slate">{url}</p>
           </div>
         )}

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { ContactCard } from "../../lib/contact-card";
 import { photoFor, printableCard } from "../../lib/card-pdf-server";
+import { QR_LOGO } from "../../lib/na-qr";
 
 type Img = { width: number; height: number; data: Uint8Array };
 type Codecs = { decodeBuffer(b: Buffer): Promise<Img>; encodeJpeg(i: Img, o: { quality: number }): Promise<Uint8Array>; encodeWebp(i: Img, o: { quality: number }): Promise<Uint8Array>; encodePng(i: Img): Promise<Uint8Array>; encodeAvif(i: Img, o: { quality: number }): Promise<Uint8Array> };
@@ -49,6 +50,7 @@ const codecs = require("next/dist/server/lib/squoosh/impl") as Codecs;
   }
   const sheet = await pdf(card("https://files.example.com/webp", "https://files.example.com/png"), "sheet");
   assert.deepEqual([drawn(sheet, "Im1"), drawn(sheet, "Im2")], [10, 10]);
+  assert.equal(drawn(sheet, "Im3"), 10, "the na mark in the QR code of all ten backs");
 
   // A see-through logo sits on white, not black.
   for (const kind of ["clear.png", "clear.webp"]) {
@@ -77,5 +79,6 @@ const codecs = require("next/dist/server/lib/squoosh/impl") as Codecs;
     assert.ok(packed[route]?.includes("./node_modules/next/dist/server/lib/squoosh/**"), `${route}: the picture codecs`);
     if (mark) assert.ok(packed[route].includes("./public/images/brand/notesapp-icon.png"), `${route}: our mark`);
   }
+  assert.ok(packed["/api/cards/print"].includes(`./public${QR_LOGO}`), "the mark in the printed card's QR code");
   console.log("ALL OK");
 })().catch((e) => { console.error(e); process.exit(1); });

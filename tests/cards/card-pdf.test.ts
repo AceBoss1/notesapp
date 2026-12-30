@@ -111,4 +111,11 @@ assert.ok(!Buffer.from(cardPdf(face, qm, "x", null, "card", { jpeg, width: 76, h
 assert.ok(LOGO_MM.x + LOGO_MM.size < CARD_MM.w && LOGO_MM.y + LOGO_MM.size < CARD_MM.h - 1.2);
 const lb = containBox(200, 100, 7); close(lb.w, 7); close(lb.h, 3.5); close(lb.y, 1.75);
 
+// ── The QR code's "na" mark (lib/na-qr.ts): its own picture, the last object in the file, on the back only ──
+const withMark = check(cardPdf(face, qm, "x", null, "card", null, { jpeg, width: 76, height: 92 }), 2, CARD_MM.w * MM, CARD_MM.h * MM);
+assert.ok(withMark.includes("/Im3 13 0 R") && withMark.split("/Im3 Do").length === 2);
+assert.ok(withMark.includes(hexFill("#7A0328")), "drawn in #NotesApp crimson, on every card");
+assert.equal(check(cardPdf({ ...face, brand }, qm, "x", null, "sheet", null, { jpeg, width: 76, height: 92 }), 2, A4_MM.w * MM, A4_MM.h * MM).split("/Im3 Do").length, 11);
+function hexFill(h: string) { return [1, 3, 5].map((i) => +(parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ") + " rg"; }
+
 console.log("ALL OK");

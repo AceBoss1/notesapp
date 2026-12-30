@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "fs/promises";
 import path from "path";
-import { qrSvg } from "./certificate-qr";
+import { QR_MARGIN, qrMark, qrModules, qrSvgSync } from "./na-qr";
 import { NOTES_ACADEMY_LOGO, certificateDate, type CertificateFace } from "./certificates";
 
 // A certificate as a picture (PNG), for people to download and for link previews: /certificates/<id>/image.png. Server only.
@@ -51,6 +51,7 @@ function Face({ face, verifyUrl, p, W, revoked }: { face: CertificateFace; verif
   const u = (n: number) => (n * W) / 100;
   const H = Math.round(W / 1.414);
   const row = { display: "flex" } as const;
+  const n = qrModules(verifyUrl).size, all = n + 2 * QR_MARGIN, m = qrMark(n), k = { x: (m.logoAt + QR_MARGIN) / all, w: m.logo / all }; // the "na" mark, as shares of the code
   const name = face.learnerName.length > 40 ? 3.2 : face.learnerName.length > 28 ? 4.2 : 5.4;
   const course = face.courseTitle.length > 70 ? 1.7 : face.courseTitle.length > 48 ? 2.2 : 2.8;
   return (
@@ -110,9 +111,8 @@ function Face({ face, verifyUrl, p, W, revoked }: { face: CertificateFace; verif
           <div style={{ ...row, fontSize: u(0.62), fontWeight: 700, letterSpacing: u(0.18), color: crimson, marginBottom: u(0.35) }}>SCAN TO VERIFY</div>
           <div style={{ ...row, position: "relative", width: u(10), height: u(10), background: "#fff" }}>
             <img src={p.qr} alt="" width={u(10)} height={u(10)} />
-            <div style={{ ...row, position: "absolute", left: u(3.7), top: u(3.7), width: u(2.6), height: u(2.6), alignItems: "center", justifyContent: "center", background: "#fff", borderRadius: u(0.6), border: `${u(0.12)}px solid ${crimson}` }}>
-              {p.mark && <img src={p.mark} alt="" width={u(2)} height={u(2)} />}
-            </div>
+            {/* The mark goes on top here: the renderer doesn't load a picture inside an SVG. */}
+            {p.mark && <img src={p.mark} alt="" width={u(10) * k.w} height={u(10) * k.w} style={{ position: "absolute", left: u(10) * k.x, top: u(10) * k.x }} />}
           </div>
         </div>
       </div>
@@ -135,7 +135,7 @@ export async function certificateImage(face: CertificateFace, verifyUrl: string,
   const [fontList, logo, accreditation, signature, certified, seal, mark, qr] = await Promise.all([
     loadFonts(), picture(face.logoUrl), picture(face.accreditation?.logoUrl ?? ""), picture(face.signatureUrl),
     picture("/images/academy/notesapp-certified-course.png"), picture("/images/academy/notes-academy-verifiable-certificate.png"), picture("/images/brand/icon-512.png"),
-    qrSvg(verifyUrl).then((s) => `data:image/svg+xml;base64,${Buffer.from(s).toString("base64")}`),
+    `data:image/svg+xml;base64,${Buffer.from(qrSvgSync(verifyUrl, { logo: null })).toString("base64")}`,
   ]);
   const p: Pics = { logo, accreditation, signature, certified, seal, mark, qr };
   const revoked = !!opts.revoked;

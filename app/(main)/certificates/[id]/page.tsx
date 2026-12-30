@@ -6,7 +6,7 @@ import { certificateOf, verifyUrlFor } from "@/lib/certificates-server";
 import { certificateDate, faceOnly, isCertificateId, linkedInAddUrl, normaliseCertificateId } from "@/lib/certificates";
 import { certificateMetadata } from "@/lib/og";
 import Certificate from "@/components/academy/Certificate";
-import { qrSvg } from "@/lib/certificate-qr";
+import { qrSvg } from "@/lib/na-qr";
 import CertificateActions from "@/components/academy/CertificateActions";
 import { ROOT_DOMAIN } from "@/lib/host";
 

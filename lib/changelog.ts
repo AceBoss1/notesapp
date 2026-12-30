@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.357.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "changed", text: "Every #NotesApp QR code now looks the same: crimson squares with the na mark in the middle. That covers event tickets, CardTap top-ups, Share, contact cards on screen and in print, certificates, receipts, invoices and Media Studio Pro's codes. They're a little bigger, so they scan as easily as before, and codes you've already saved or printed still work." },
+      { kind: "fixed", text: "In the Night theme, the QR code on a contact card keeps its white edge, so phones can read it." },
+    ],
+  },
+  {
     version: "v0.356.0",
     bump: "minor",
     date: "2026-12-30",

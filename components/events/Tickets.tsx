@@ -3,7 +3,7 @@
 import DiscountCodeField from "@/components/DiscountCodeField";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
-import QRCode from "qrcode";
+import NaQr from "@/components/NaQr";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { startCheckout } from "@/lib/checkout";
@@ -61,18 +61,11 @@ export function BuyTickets({ eventId, offers, signedIn, hostUsername }: { eventI
   );
 }
 
-function Qr({ text }: { text: string }) {
-  const [src, setSrc] = useState("");
-  useEffect(() => { QRCode.toDataURL(text, { margin: 1, width: 220, color: { dark: "#1A1210", light: "#ffffff" } }).then(setSrc).catch(() => setSrc("")); }, [text]);
-  // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} alt="Ticket QR code" className="h-40 w-40 rounded-lg bg-white p-1" /> : <span className="block h-40 w-40" />;
-}
-
 export function TicketCard({ t }: { t: TicketDoc }) {
   const url = `${typeof window !== "undefined" ? window.location.origin : ""}${checkInPath(t.eventId, t.code)}`;
   return (
     <li className={`card flex flex-col gap-4 p-4 sm:flex-row ${t.status === "refunded" ? "opacity-60" : ""}`}>
-      {t.status === "valid" ? <Qr text={url} /> : <span className="flex h-40 w-40 items-center justify-center rounded-lg border border-dashed border-rule text-sm text-slate">Refunded</span>}
+      {t.status === "valid" ? <NaQr text={url} size={208} alt="Ticket QR code" className="shrink-0 self-start rounded-lg" /> : <span className="flex h-52 w-52 shrink-0 items-center justify-center rounded-lg border border-dashed border-rule text-sm text-slate">Refunded</span>}
       <div className="min-w-0 flex-1">
         <Link href={`/events/${t.eventId}`} className="font-ui text-base font-bold text-ink hover:underline">{t.eventTitle}</Link>
         <p className="text-sm text-slate">{whenText(new Date(t.startsAt), new Date(t.endsAt))}</p>

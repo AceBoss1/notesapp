@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
-import QRCode from "qrcode";
+import NaQr from "@/components/NaQr";
 import { nairaOf } from "@/lib/wallet";
 import { CARDTAP_APP_URL, CARDTAP_WAIT_MINUTES, cardtapQuote, ngMobile } from "@/lib/cardtap-topup";
 
@@ -18,7 +18,6 @@ export default function CardtapTopUp({ user, naira, ok, onPaid }: { user: User; 
   const [started, setStarted] = useState<Started | null>(null);
   const [state, setState] = useState<"idle" | "starting" | "waiting" | "paid" | "failed" | "expired">("idle");
   const [error, setError] = useState<string | null>(null);
-  const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   const since = useRef(0);
   const auth = async () => ({ Authorization: `Bearer ${await user.getIdToken()}` });
@@ -72,7 +71,6 @@ export default function CardtapTopUp({ user, naira, ok, onPaid }: { user: User; 
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Couldn't start CardTap.");
       setStarted(j); since.current = Date.now(); setState("waiting");
-      setQr(await QRCode.toDataURL(String(j.initiationRef), { margin: 1, width: 220, color: { dark: "#1A1210", light: "#ffffff" } }).catch(() => ""));
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't start CardTap."); setState("idle"); }
   }
   async function copy() {
@@ -101,10 +99,7 @@ export default function CardtapTopUp({ user, naira, ok, onPaid }: { user: User; 
               <span className="rounded-xl bg-white px-3 py-2 font-mono text-lg font-bold tracking-wider text-ink">{started.initiationRef}</span>
               <button type="button" onClick={copy} className="rounded-full border border-rule bg-white px-4 py-2 text-xs font-bold text-ink">{copied ? "Copied" : "Copy code"}</button>
             </div>
-            {qr && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt={`QR code for ${started.initiationRef}`} width={150} height={150} className="mt-3 rounded-xl border border-rule bg-white p-1" />
-            )}
+            <NaQr text={String(started.initiationRef)} size={180} alt={`QR code for ${started.initiationRef}`} className="mt-3 rounded-xl ring-1 ring-rule" />
             {started.instruction && <p className="mt-2 text-xs text-slate">{started.instruction}</p>}
             {state === "waiting" && <p className="mt-3 flex items-center gap-2 text-sm text-slate"><span className="h-2 w-2 animate-pulse rounded-full bg-[#1d4ed8]" />Waiting for your tap… this page updates by itself.</p>}
             {state === "failed" && <p className="mt-3 text-sm text-crimson" role="alert">The payment didn&apos;t go through, so nothing was taken for it here. <button type="button" onClick={start} className="font-semibold underline">Try again</button></p>}

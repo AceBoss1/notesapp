@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { qrSvg } from "@/lib/certificate-qr";
+import { qrSvg } from "@/lib/na-qr";
 import { certificateDate, type CertificateFace } from "@/lib/certificates";
 
 // One certificate, drawn the same everywhere: the setup preview, the claim preview, the verification page and the PDF (the print page).
-// It scales with its box (container query units), landscape A4. The QR code (lib/certificate-qr.ts) points at the verification page.
+// It scales with its box (container query units), landscape A4. The QR code (lib/na-qr.ts) points at the verification page.
 
 export default function Certificate({ face, verifyUrl, qr, preview = false, slots = false, className = "" }: {
   face: CertificateFace; verifyUrl: string; qr?: string; preview?: boolean; slots?: boolean; className?: string; // slots: show the empty accreditation place (setup preview)
@@ -84,9 +84,6 @@ export default function Certificate({ face, verifyUrl, qr, preview = false, slot
           <span className="font-bold uppercase" style={{ fontSize: u(0.62), letterSpacing: u(0.18), color: crimson, marginBottom: u(0.35) }}>Scan to verify</span>
           <div className="relative bg-white" style={{ width: u(10), height: u(10) }}>
             {svg && <div className="h-full w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
-            <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-white" style={{ width: u(2.6), height: u(2.6), borderRadius: u(0.6), border: `${u(0.12)} solid ${crimson}` }}>
-              <img src="/images/brand/icon-512.png" alt="" style={{ width: u(2) }} />
-            </span>
           </div>
           </div>
         </div>

@@ -2,7 +2,7 @@
 // Feeds that an app on a phone sends (lib/studio-feeds-server.ts), in the producer's studio: whether the picture arrives, its QR code, the
 // frame round what viewers see, and Remove. Every producer sees them, since no computer of ours is sending.
 import { useCallback, useEffect, useState } from "react";
-import QRCode from "qrcode";
+import NaQr from "@/components/NaQr";
 import { capi } from "@/components/community/api";
 import { FULL_CROP, feedState, sendsItself, type Crop, type RoomInput } from "@/lib/studio-crew";
 import { CropBar, CropFrame } from "./InputFeeds";
@@ -13,17 +13,12 @@ type Row = { seat: string; f: RoomInput; state: "waiting" | "on" | "lost"; strea
 const TEXT = { waiting: "waiting for the phone", on: "picture arriving", lost: "picture stopped" }, DOT = { waiting: "#F5B83D", on: "#35C27A", lost: "#E5122F" };
 
 export function FeedCodeSheet({ code, state, onNew, onClose, busy, err }: { code: Code | null; state: Row["state"]; onNew: () => void; onClose: () => void; busy?: boolean; err?: string }) {
-  const [src, setSrc] = useState("");
-  useEffect(() => { if (code) QRCode.toDataURL(code.url, { margin: 1, width: 260, color: { dark: "#1A1210", light: "#ffffff" } }).then(setSrc).catch(() => setSrc("")); }, [code]);
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Connect the phone" onClick={onClose}>
       <div className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()} data-feed-code>
         <p className="font-ui text-lg font-bold">Connect {code?.label ?? "the phone"}</p>
         <p className="mt-1 text-sm text-ink/70">Scan this with the phone that flies the drone. It opens the steps, with nothing to type and no account needed.</p>
-        <div className="mx-auto mt-3 flex h-[260px] w-[260px] items-center justify-center rounded-xl bg-white ring-1 ring-ink/10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src ? <img src={src} alt="QR code for the flying phone" width={260} height={260} /> : <span className="text-xs text-ink/50">{err || "Making the code…"}</span>}
-        </div>
+        <NaQr text={code?.url ?? ""} size={288} alt="QR code for the flying phone" className="mx-auto mt-3 rounded-xl ring-1 ring-ink/10" waiting={<span className="text-xs text-ink/50">{err || "Making the code…"}</span>} />
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-ink/[0.06] px-3 py-2 font-ui text-sm font-semibold" role="status"><span className="h-2 w-2 rounded-full" style={{ background: DOT[state] }} />{state === "on" ? "The picture is arriving" : state === "lost" ? "The picture stopped. The phone can start again" : "Waiting for the phone"}</p>
         {code?.address && <p className="mt-2 rounded-xl bg-ink/[0.06] px-3 py-2 text-xs">Flying with a DJI controller that has its own screen? Type this in DJI Fly:<span className="mt-1 block break-all font-mono text-sm font-bold" data-rtmp>{code.address}</span></p>}
         <div className="mt-3 flex flex-wrap gap-2">

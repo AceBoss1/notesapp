@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "@/components/IntentLink";
+import NaQr from "@/components/NaQr";
 import CourseCard, { courseCardOf } from "@/components/CourseCard";
 import { courseHref, type CourseListing } from "@/lib/courses";
 import { ROOT_DOMAIN } from "@/lib/host";
@@ -144,12 +145,10 @@ function CertificateVisual() {
           <p>Your academy</p>
         </div>
         <div className="flex items-center gap-2">
-          {/* A QR-like block: the real certificate carries a QR code to its check page. */}
-          <span aria-hidden="true" className="grid h-12 w-12 grid-cols-5 grid-rows-5 gap-px rounded bg-white p-1 ring-1 ring-[#E7DAD3]">
-            {Array.from({ length: 25 }, (_, i) => <span key={i} className={[0, 1, 3, 4, 5, 7, 9, 12, 14, 15, 17, 19, 20, 21, 23, 24].includes(i) ? "bg-[#1A1210]" : ""} />)}
-          </span>
+          {/* The real certificate's code opens its own check page; this one opens the page where any certificate is checked. */}
+          <NaQr text={`https://www.${ROOT_DOMAIN}/certificates`} size={92} alt="" className="rounded" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/academy/notes-academy-verifiable-certificate.webp" alt="" className="h-12 w-12" />
+          <img src="/images/academy/notes-academy-verifiable-certificate.webp" alt="" className="h-16 w-16" />
         </div>
       </div>
       <p className="mt-3 text-right font-mono text-[10px] text-[#5C534E]">ID NA-C-•••••••• · {ROOT_DOMAIN}/certificates</p>
