@@ -3,6 +3,7 @@
 // reporter chose it, on their profile (users/{uid}.electionReporter, which browsers can't write).
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { CommunityError } from "./community-server";
+import { getElectionCoverage } from "./election-coverage-server";
 import { crewMemberOf } from "./studio-crew-door-server";
 import type { CrewMember } from "./studio-crew";
 import { dojahWidgetUrl } from "./gold";
@@ -10,12 +11,12 @@ import { ELECTION_BADGE, ID_STARTS_MAX, afterElections, idState, mayShowBadge, t
 
 const ref = (db: Firestore, uid: string) => db.doc(`electionReporters/${uid}`);
 
-// The hosts whose shows cover the elections: Admin's election list (serverConfig/electionList.hosts, uid → { username, until? }). Only they
-// can give the badge, so nobody else's volunteers can look like election reporters.
-type HostRow = { username?: string; until?: string };
+// The hosts whose shows cover the elections: the hosts on Admin's election list (lib/election-coverage-server.ts), while it's switched on. Only
+// they can give the badge, so nobody else's volunteers can look like election reporters. The covered dates don't matter here: people pass
+// the check in the days before.
 export async function electionHost(db: Firestore, hostUid: string, now = Date.now()): Promise<boolean> {
-  const h = ((await db.doc("serverConfig/electionList").get()).data()?.hosts ?? {}) as Record<string, HostRow>;
-  return !!h[hostUid] && (!h[hostUid].until || Date.parse(h[hostUid].until!) > now);
+  const c = await getElectionCoverage(db, now).catch(() => null);
+  return !!c?.on && c.entries.some((e) => e.kind === "host" && e.id === hostUid);
 }
 // Any identity check of ours that passed: this one, a gold badge's, or the challenge's (the same Dojah check, so nobody does it twice).
 export async function idPassed(db: Firestore, uid: string, e?: ElectionReporter): Promise<boolean> {

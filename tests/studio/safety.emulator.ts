@@ -8,6 +8,7 @@ import * as K from "../../lib/studio-crew-server";
 import * as R from "../../lib/rooms-server";
 import * as S from "../../lib/studio-safety-server";
 import * as T from "../../lib/studio-standby-server";
+import { resetElectionCache } from "../../lib/election-coverage-server";
 import * as B from "../../lib/election-badge-server";
 import type { PushPayload } from "../../lib/push-server";
 
@@ -77,7 +78,7 @@ const member = (uid: string, access: string, state: string, place: string) => db
   // ── The badge ──
   assert.equal(await B.wearsBadge(db, "shost", "sd"), false); assert.equal(await B.badgeView(db, "shost", "sd"), null, "not offered by a host who isn't on the election list");
   await fails(B.startReporterId(db, "shost", "sd"), 403);
-  await db.doc("serverConfig/electionList").set({ hosts: { shost: { username: "shost" } } });
+  await db.doc("serverConfig/electionCoverage").set({ on: true, dates: [], entries: [{ kind: "host", id: "shost", label: "@shost", addedAt: seen() }] }); resetElectionCache();
   await fails(B.startReporterId(db, "shost", "sview"), 403, "not approved");
   const st = await B.startReporterId(db, "shost", "sd"); assert.ok("url" in st && st.url.includes("reference_id=na_sd")); assert.equal((await B.badgeView(db, "shost", "sd"))!.id, "checking");
   assert.equal(await B.recordReporterId(db, "sview", { passed: true, terminal: true }), false, "a result nobody asked for is ignored");
@@ -96,9 +97,9 @@ const member = (uid: string, access: string, state: string, place: string) => db
   await fails(T.standbyView(db, "pa", ID), 403); assert.deepEqual((await T.standbyView(db, "sprod", ID)).people.map((p) => [p.party, p.state]), [["Party A", "ready"], ["Party B", "ready"]]);
   await K.setSafety(db, "shost", ID, false); await K.callUp(db, "sprod", ID, "pa", now(), deps); assert.equal((await T.standbyView(db, "sprod", ID)).people[0].state, "called"); await K.joinLine(db, "pa", ID, { want: "both" });
   assert.deepEqual((await rd()).callers.pa.standby, { role: "party", party: "Party A" }); assert.equal((await rd()).callers.pa.badge, undefined, "a party's representative never wears the reporter's badge");
-  const t0 = Date.now(); await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0)); await T.countAir(db, ID, new Date(t0 + 1000)); // looking again counts nothing twice
-  await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost"] }, new Date(t0 + 60_000)); let sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 60_000)); assert.equal(sv.people[0].state, "backstage"); assert.equal(sv.people[0].seconds, 60);
-  await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0 + 61_000)); await K.lineStep(db, "sprod", ID, "pa", "back", new Date(t0 + 91_000)); sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 200_000)); assert.equal(sv.people[0].seconds, 90, "off the stage stops the count"); assert.equal(sv.people[1].seconds, 0);
+  const t0 = Date.now(), stay = (ms: number) => room.update({ "joined.pa.seen": new Date(t0 + ms).toISOString() }); await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0)); await T.countAir(db, ID, new Date(t0 + 1000)); // looking again counts nothing twice
+  await stay(60_000); await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost"] }, new Date(t0 + 60_000)); let sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 60_000)); assert.equal(sv.people[0].state, "backstage"); assert.equal(sv.people[0].seconds, 60);
+  await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0 + 61_000)); await stay(90_000); await K.lineStep(db, "sprod", ID, "pa", "back", new Date(t0 + 91_000)); sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 200_000)); assert.equal(sv.people[0].seconds, 90, "off the stage stops the count"); assert.equal(sv.people[1].seconds, 0);
 
   await R.endRoom(db, ID); assert.equal((await room.collection("safety").get()).size, 0, "the answers go with the live");
   console.log("ALL OK"); process.exit(0);
