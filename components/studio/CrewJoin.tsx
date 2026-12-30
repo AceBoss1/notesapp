@@ -8,6 +8,7 @@ import { capi, field } from "@/components/community/api";
 import { useSignedIn } from "@/components/lives/LivePlayer";
 import { NIGERIAN_STATES } from "@/lib/merch";
 import { CREW_ACCESS, accessLabel } from "@/lib/studio-crew";
+import { ReporterBadgeCard } from "./ReporterBadge";
 import type { InviteView } from "@/lib/studio-crew-server";
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Couldn't do that.");
@@ -18,7 +19,7 @@ export default function CrewJoin({ code }: { code: string }) {
   const load = useCallback(() => capi<InviteView>(`/api/studio/crew?code=${encodeURIComponent(code)}`).then((r) => { setV(r); setErr(""); }).catch((e) => setErr(messageOf(e))), [code]);
   useEffect(() => { if (user === undefined) return; void load(); const t = setInterval(load, 20_000); return () => clearInterval(t); }, [load, user]);
   if (!v) return <p className="card p-6 text-sm text-slate">{err || "Opening your link…"}</p>;
-  return <CrewJoinView v={v} code={code} signedIn={!!user} err={err} act={async (b) => { await capi("/api/studio/crew", { ...b, code }); await load(); }} />;
+  return <CrewJoinView v={v} code={code} signedIn={!!user} err={err} act={async (b) => { const r = await capi<{ url?: string }>("/api/studio/crew", { ...b, code }); if (r?.url) window.location.assign(r.url); else await load(); }} />;
 }
 
 export function CrewJoinView({ v, code, signedIn, err: loadErr, act }: { v: InviteView; code: string; signedIn: boolean; err: string; act: (b: Record<string, unknown>) => Promise<void> }) {
@@ -69,6 +70,7 @@ export function CrewJoinView({ v, code, signedIn, err: loadErr, act }: { v: Invi
             {edit ? form : <div className="rounded-xl border border-rule p-3 text-sm"><p><b>{v.me!.place || "No place set"}</b>{v.me!.state && `, ${v.me!.state}`}</p>{v.me!.device && <p className="text-slate">{v.me!.device}</p>}{v.me!.stops && <p className="text-slate">Stops: {v.me!.stops}</p>}<button type="button" onClick={() => setEdit(true)} className="mt-1 text-crimson underline">Change my details</button></div>}
           </div>
         )}
+      {v.badge && signedIn && <ReporterBadgeCard b={v.badge} host={v.host.name} busy={busy} onCheck={() => void run({ action: "id_check" })} onShow={(on) => void run({ action: "badge_show", on })} />}
     </div>
   );
 }

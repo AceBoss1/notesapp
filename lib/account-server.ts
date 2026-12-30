@@ -68,6 +68,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     peopleMet: (await db.collection(`cardContacts/${uid}/met`).get()).docs.map((d) => d.data()), // exchanged on a digital card (lib/card-contacts.ts)
     contactCardCounts: await docs(db, "cardStats", "uid", uid), // your card's daily opens, saves and exchanges
     showTeams: strip(await docs(db, "studioCrew", "uid", uid), ["code"]), // the shows' teams you joined: your place, device and planned stops (lib/studio-crew.ts)
+    electionReporter: (await db.doc(`electionReporters/${uid}`).get()).data() ?? null, // your identity check for the election reporter's badge: a pass or a fail
     showLinks: strip(await docs(db, "studioCrewLinks", "hostUid", uid), ["code"]), // the private links you made for your own shows
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
@@ -352,6 +353,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("studioCrew", "uid", uid)),
     ...(await own("studioCrew", "hostUid", uid)),
     ...(await own("studioCrewLinks", "hostUid", uid)),
+    ...(await db.doc(`electionReporters/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election reporter's badge (lib/election-badge-server.ts)
     ...(await db.doc(`studioCrewGroups/${uid}`).get().then((d) => (d.exists ? [d] : []))),
     ...(await db.doc(`bookingLinks/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the Book a call link (lib/book-call.ts)
     ...(await Promise.all(["linkedin", "x"].map((p) => db.doc(`socialConnections/${uid}_${p}`).get()))).filter((d) => d.exists), // their saved access tokens

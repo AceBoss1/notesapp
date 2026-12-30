@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capi, ago } from "@/components/community/api";
 import { CALLER_WANTS, LINE_OPENS, accessLabel, type CrewGroup, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
+import { AROUND, GO_LABEL, answered, goUp, heatOf, heatText, safetyText, type SafetyRow } from "@/lib/studio-safety";
 import type { LineView } from "@/lib/studio-crew-server";
+import { DangerBanner, QuietForm } from "./Safety";
 import { Icon, ring } from "./StudioShell";
 
 const chip = (on: boolean) => `rounded-full px-3 py-1.5 font-ui text-[11px] font-bold ${ring} ${on ? "bg-white text-ink" : "bg-white/10 text-white/80 hover:bg-white/20"}`;
@@ -21,6 +23,8 @@ export type CallersProps = {
   onOpen: (o: LineOpen) => void; onUp: (uid: string) => void; onDrop: (uid: string) => void; onBack: (uid: string) => void; onCall: (uid: string) => void;
   onShow: (u: UpdateRow) => void; onDone: (u: UpdateRow, done: boolean) => void; onAsk: (text: string) => Promise<boolean>; onTeam: () => void; onView: (v: CallersTab) => void;
   start?: CallersTab;
+  // The safety questions (lib/studio-safety.ts): whether they're on, and everyone near trouble, in danger or on air hidden.
+  safety: boolean; hot: SafetyRow[]; onSafety: (on: boolean) => void; onQuiet: (uid: string, b: { text?: string; ask?: boolean; seen?: boolean }) => Promise<boolean>; onHiddenDown: (seat: string) => void;
 };
 export type CallersTab = "line" | "updates" | "people";
 
@@ -35,6 +39,7 @@ export default function CallersPanel(p: CallersProps) {
         <button type="button" role="tab" aria-selected={tab === "updates"} onClick={() => pick("updates")} className={chip(tab === "updates")}>Updates{fresh ? ` · ${fresh}` : ""}</button>
         <button type="button" role="tab" aria-selected={tab === "people"} onClick={() => pick("people")} className={chip(tab === "people")}>Reporters</button>
       </div>
+      {p.hot.some((h) => h.danger && !h.seenBy) && <DangerBanner rows={p.hot.filter((h) => h.danger && !h.seenBy)} onSeen={(uid) => void p.onQuiet(uid, { seen: true })} onSend={(uid, text) => p.onQuiet(uid, { text })} />}
       {p.err && <p className="rounded-lg bg-[#E5383B]/15 px-3 py-2 text-[#FFB4A2]" role="alert">{p.err}</p>}
       {tab === "line" && <Line {...p} />}
       {tab === "updates" && <Updates {...p} />}
@@ -43,7 +48,13 @@ export default function CallersPanel(p: CallersProps) {
   );
 }
 
+const aroundTag = (a: string | undefined) => (a ? <span className={tag(a === "violence" ? "red" : a === "tense" ? "amber" : "green")}>{AROUND.find((x) => x.id === a)!.label}</span> : <span className={tag("grey")}>Not answered</span>);
+
 function Line(p: CallersProps) {
+  const [to, setTo] = useState(""); // who a silent message is being written to
+  const hot = new Map(p.hot.map((h) => [h.uid, h])), hidden = p.hot.filter((h) => h.seat), near = p.hot.filter((h) => h.danger || h.around === "violence").length, heat = heatOf(p.hot);
+  const more = (uid: string) => (to === uid ? null : <button type="button" onClick={() => setTo(uid)} className={soft}>Silent message</button>);
+  const write = (uid: string) => (to === uid ? <QuietForm onSend={(text) => p.onQuiet(uid, { text })} onClose={() => setTo("")} /> : null);
   return (
     <>
       <div>
@@ -53,19 +64,35 @@ function Line(p: CallersProps) {
         </div>
         <p className="mt-1.5 text-white/50">{LINE_OPENS.find((o) => o.id === p.open)!.hint}</p>
       </div>
-      {p.seated.length > 0 && (
+      <button type="button" role="switch" aria-checked={p.safety} disabled={!p.mayStage || p.busy === "safety"} onClick={() => p.onSafety(!p.safety)} data-safety-switch className={`flex w-full items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-left disabled:opacity-60 ${ring}`}>
+        <span className="min-w-0 flex-1"><b className="block font-ui text-[12px]">Safety questions</b><span className="text-white/55">Callers say how it is where they are, and whether their camera and sound are safe. Only producers see it.</span></span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 font-ui text-[10px] font-extrabold ${p.safety ? "bg-[#35C27A] text-ink" : "bg-white/15"}`}>{p.safety ? "ON" : "OFF"}</span>
+      </button>
+      {heat.length > 0 && <div className="rounded-lg bg-white/[0.05] px-3 py-2" data-heat><p className="font-ui text-[12px] font-bold">Where it&apos;s heavy</p><p className="mt-0.5 text-white/75">{heat.map(heatText).join(" · ")}</p><p className="mt-1 text-white/50">Call-ups never ring near violence. Someone who said &quot;not safe&quot; can&apos;t be shown until they change it.</p></div>}
+      {(p.seated.length > 0 || hidden.length > 0) && (
         <div>
           <p className="mb-1.5 font-ui text-[11px] font-bold uppercase tracking-wide text-white/45">Callers in the studio</p>
           <ul className="space-y-1.5">
+            {hidden.map((h) => (
+              <li key={h.seat} className="rounded-lg bg-white/[0.05] px-3 py-2" data-hidden-row>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 flex-1"><b className="font-ui">{h.name}</b><span className={tag("amber")}>Hidden</span>{aroundTag(h.around)}<span className="block text-white/55">{[h.place, h.state].filter(Boolean).join(", ")}. Viewers see only the state.</span></span>
+                  {more(h.uid)}{p.mayStage && <button type="button" disabled={p.busy === h.seat} onClick={() => p.onHiddenDown(h.seat!)} className={soft}>Take down</button>}
+                </div>{write(h.uid)}
+              </li>
+            ))}
             {p.seated.map((c) => (
-              <li key={c.uid} className="flex items-center gap-2 rounded-lg bg-white/[0.05] px-3 py-2">
-                <span className="min-w-0 flex-1"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{c.place && <span className="block truncate text-white/55">{c.place}</span>}</span>
+              <li key={c.uid} className="rounded-lg bg-white/[0.05] px-3 py-2"><div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{p.safety && hot.has(c.uid) && aroundTag(hot.get(c.uid)!.around)}{c.place && <span className="block truncate text-white/55">{c.place}</span>}</span>
+                {p.safety && <><button type="button" disabled={p.busy === c.uid} onClick={() => void p.onQuiet(c.uid, { ask: true })} className={soft}>Ask how it is</button>{more(c.uid)}</>}
                 {p.mayStage && <button type="button" disabled={p.busy === c.uid} onClick={() => p.onBack(c.uid)} className={soft}>Back to the line</button>}
+                </div>{write(c.uid)}
               </li>
             ))}
           </ul>
         </div>
       )}
+      {p.safety && p.n > 0 && <p className="text-white/60">{p.n} in the line{near ? ` · ${near} near violence` : ""}. The worst places come first.</p>}
       {p.line.length ? (
         <ul className="space-y-1.5" data-line>
           {p.line.map((e, i) => (
@@ -75,22 +102,28 @@ function Line(p: CallersProps) {
                 <div className="min-w-0 flex-1">
                   <p className="font-ui text-[13px] font-bold">{e.name}
                     {e.team && <span className={tag("grey")}>Team</span>}
-                    {e.state === "called" && <span className={tag(e.noAnswer ? "grey" : "amber")}>{e.noAnswer ? "No answer" : "Ringing"}</span>}
+                    {p.safety && aroundTag(e.safety?.around)}
+                    {e.state === "called" && <span className={tag(e.noAnswer ? "grey" : "amber")}>{e.noAnswer ? "No answer" : e.quiet ? "Told silently" : "Ringing"}</span>}
                     {e.state === "declined" && <span className={tag("grey")}>Can&apos;t talk now</span>}
                   </p>
                   <p className="mt-0.5 text-white/60">{[e.place, e.device, wantLabel(e.want)].filter(Boolean).join(" · ")}</p>
+                  {p.safety && answered(e.safety) && <p className="mt-0.5 text-white/60">{e.region ? `${e.region} · ` : ""}{safetyText(e.safety)}</p>}
                   {e.stops && <p className="mt-0.5 text-white/45">Stops: {e.stops}</p>}
                   <p className="mt-0.5 text-white/40">Since {ago(e.at)}</p>
                 </div>
               </div>
               {p.mayStage && (
                 <div className="mt-2 flex flex-wrap gap-1.5 pl-7">
-                  {e.state === "waiting"
-                    ? <button type="button" disabled={p.busy === e.uid || !p.seatsFree} onClick={() => p.onUp(e.uid)} className={go}>Bring backstage</button>
-                    : <button type="button" disabled={p.busy === e.uid || (e.state === "called" && !e.noAnswer)} onClick={() => p.onCall(e.uid)} className={go}>{e.state === "called" && !e.noAnswer ? "Ringing…" : "Call again"}</button>}
+                  {p.safety && e.state === "waiting" && goUp(e.safety) === "ask"
+                    ? <button type="button" disabled={p.busy === e.uid} onClick={() => void p.onQuiet(e.uid, { ask: true })} className={go}>{GO_LABEL.ask}</button>
+                    : e.state === "waiting"
+                    ? <button type="button" disabled={p.busy === e.uid || !p.seatsFree || (p.safety && goUp(e.safety) === "no")} onClick={() => p.onUp(e.uid)} className={go}>{p.safety ? GO_LABEL[goUp(e.safety)] : GO_LABEL.open}</button>
+                    : <button type="button" disabled={p.busy === e.uid || (e.state === "called" && !e.noAnswer)} onClick={() => p.onCall(e.uid)} className={go}>{e.state === "called" && !e.noAnswer ? (e.quiet ? "Waiting for them…" : "Ringing…") : "Call again"}</button>}
+                  {p.safety && more(e.uid)}
                   <button type="button" disabled={p.busy === e.uid} onClick={() => p.onDrop(e.uid)} className={soft}>Take out</button>
                 </div>
               )}
+              {write(e.uid) && <div className="pl-7">{write(e.uid)}</div>}
             </li>
           ))}
         </ul>
@@ -176,7 +209,8 @@ function People(p: CallersProps) {
 }
 
 // The live's own data: the line and the updates every few seconds while this tab is open, the team when it's looked at.
-export function Callers({ roomId, seated, seatsFree, mayStage, mayShow, host, onShow, onTeam, onFresh, flash }: {
+export function Callers({ roomId, at, onTrouble, seated, seatsFree, mayStage, mayShow, host, onShow, onTeam, onFresh, flash }: {
+  at: string; onTrouble: (rows: SafetyRow[]) => void; // the line changed (room.line.at); people in danger nobody has seen, for the banner over every tab
   onFresh: (n: number) => void; // updates nobody has marked done, for the tab's badge
   roomId: string; seated: SeatedCaller[]; seatsFree: number; mayStage: boolean; mayShow: boolean; host: boolean; onShow: (u: UpdateRow) => void; onTeam: () => void; flash: (m: string) => void;
 }) {
@@ -185,7 +219,7 @@ export function Callers({ roomId, seated, seatsFree, mayStage, mayShow, host, on
   const load = useCallback(() => capi<LineView>(`/api/studio/crew?room=${encodeURIComponent(roomId)}&view=line`).then((r) => { setV(r); setErr(""); }).catch((e) => setErr(e instanceof Error ? e.message : "Couldn't load the line.")), [roomId]);
   const loadTeam = useCallback(() => capi<{ people: CrewRow[]; groups: CrewGroup[] }>(`/api/studio/crew?room=${encodeURIComponent(roomId)}&view=people`).then(setTeam).catch(() => setTeam((t) => t ?? { people: [], groups: [] })), [roomId]);
   // Every 6 seconds while the tab is open, every 30 while it's hidden (its panel stays mounted), so the badge still tells the producer.
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), quietCall = useRef(false);
   useEffect(() => {
     void load(); void loadTeam();
     let n = 0;
@@ -194,17 +228,23 @@ export function Callers({ roomId, seated, seatsFree, mayStage, mayShow, host, on
   }, [load, loadTeam]);
   const fresh = v?.updates.filter((u) => !u.done).length ?? 0;
   useEffect(() => onFresh(fresh), [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Something changed in the line: looked at now rather than at the next turn, so a danger call reaches the producers at once.
+  useEffect(() => { if (at) void load(); }, [at, load]);
+  const trouble = (v?.hot ?? []).filter((h) => h.danger && !h.seenBy), tkey = trouble.map((h) => h.uid + h.danger).join();
+  useEffect(() => onTrouble(trouble), [tkey]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (tagId: string, body: Record<string, unknown>) => {
     setBusy(tagId); setErr("");
-    try { await capi("/api/studio/crew", { id: roomId, ...body }); await load(); return true; }
+    try { const r = await capi<{ quiet?: boolean }>("/api/studio/crew", { id: roomId, ...body }); quietCall.current = r?.quiet === true; await load(); return true; }
     catch (e) { setErr(e instanceof Error ? e.message : "Couldn't do that."); return false; }
     finally { setBusy(""); }
   };
   return (
     <div ref={box}><CallersPanel open={v?.open ?? "team"} n={v?.n ?? 0} line={v?.line ?? []} updates={v?.updates ?? []} people={team?.people ?? null} groups={team?.groups ?? []} seated={seated} seatsFree={seatsFree}
-      mayStage={mayStage} mayShow={mayShow} host={host} busy={busy} err={err} onTeam={onTeam} onShow={onShow} onView={(t) => { if (t === "people") void loadTeam(); }}
+      mayStage={mayStage} mayShow={mayShow} host={host} busy={busy} err={err} onTeam={onTeam} onShow={(u) => { onShow(u); void act(u.id, { action: "update_shown", updateId: u.id }); }}
+      safety={!!v?.safety} hot={v?.hot ?? []} onSafety={(on) => void act("safety", { action: "safety_on", on })} onHiddenDown={(seat) => void act(seat, { action: "hidden_down", seat })}
+      onQuiet={(uid, b) => act(uid, { action: "quiet", uid, ...b }).then((ok) => { if (ok && b.ask) flash("Asked. The questions open on their screen, silently."); if (ok && b.text) flash("Sent silently. It shows on their screen."); return ok; })} onView={(t) => { if (t === "people") void loadTeam(); }}
       onOpen={(open) => void act("open", { action: "line_open", open })} onUp={(uid) => void act(uid, { action: "line_up", uid })} onDrop={(uid) => void act(uid, { action: "line_drop", uid })}
-      onBack={(uid) => void act(uid, { action: "line_back", uid })} onCall={(uid) => void act(uid, { action: "call_up", uid }).then((ok) => { if (ok) flash("Ringing them now. They come backstage when they answer."); })}
+      onBack={(uid) => void act(uid, { action: "line_back", uid })} onCall={(uid) => void act(uid, { action: "call_up", uid }).then((r) => { if (r) flash(quietCall.current ? "They're near trouble, so nothing rings. Their screen says you want them." : "Ringing them now. They come backstage when they answer."); })}
       onDone={(u, done) => void act(u.id, { action: "update_done", updateId: u.id, done })}
       onAsk={(text) => act("ask", { action: "ask", text }).then((ok) => { if (ok) flash("Sent to your groups."); return ok; })} /></div>
   );

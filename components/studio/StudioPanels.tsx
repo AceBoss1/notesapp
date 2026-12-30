@@ -7,6 +7,7 @@ import {
   LOWER_STYLES, SPONSOR_SLOTS, STUDIO_CLIP_MAX, STUDIO_CLIP_TYPES, STUDIO_MAX, STUDIO_THEMES, SUB_LOOKS, SUB_LOOK_LABEL, TICKER_SPEEDS, clipKindOf,
   STRAPS_MAX, type StudioClipKind, type StudioComment, type StudioPatch, type StudioState,
 } from "@/lib/studio";
+import { showDomain } from "@/lib/election-badge";
 import { Icon, PRODUCT, ring } from "./StudioShell";
 
 // The studio's desk (lib/studio.ts), as the panels of Media Live Studio PRO's sidebar (StudioShell.tsx): Banners (lower third, ticker,
@@ -195,7 +196,7 @@ export function BannersPanel({ studio, stage, nameOf, desk, tryOut, locked, labe
 const SWATCH: Record<string, string> = { crimson: "linear-gradient(135deg,#A6093D,#16080d)", midnight: "linear-gradient(135deg,#1d4ed8,#04070f)", ivory: "linear-gradient(135deg,#fbf6f2,#e2c8cf)" };
 
 // ── Brand: the theme, the logo and badges, and the sponsor overlay. ──
-export function BrandPanel({ studio, desk, onError, locked }: { studio: StudioState; desk: Desk; onError: (m: string) => void; locked?: boolean }) {
+export function BrandPanel({ studio, desk, onError, locked, pro }: { studio: StudioState; desk: Desk; onError: (m: string) => void; locked?: boolean; pro?: boolean }) {
   const { busy, set } = desk;
   const [show, setShow] = useState(studio.bug.show);
   const [place, setPlace] = useState(studio.bug.place);
@@ -253,6 +254,15 @@ export function BrandPanel({ studio, desk, onError, locked }: { studio: StudioSt
         </div>
         <input ref={logoFile} type="file" accept="image/png,image/webp,image/jpeg" hidden onChange={(e) => { void pick("logo", e.target.files?.[0]); e.target.value = ""; }} />
       </div>
+
+      {pro && (
+        <div className={card} data-mark-switches>
+          <Head title="NotesApp on the picture" hint="Above the ticker, on #NotesApp only" />
+          {([["mark", "Powered by Media Studio PRO"], ["join", `Join free at ${showDomain()}`]] as const).map(([k, label]) => (
+            <div key={k} className="mt-1.5 flex items-center justify-between gap-2 text-xs"><span>{label}</span><Toggle label={label} on={studio.bug[k]} disabled={busy === "bug"} onChange={(on) => void set("bug", { bug: { [k]: on } })} /></div>
+          ))}
+        </div>
+      )}
 
       <div className={card}>
         <Head title="Sponsor overlay" hint="A picture (it can move) or a video, always without sound" />

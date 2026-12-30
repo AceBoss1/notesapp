@@ -9,13 +9,14 @@ import { videoEncoding } from "@/lib/rooms-live";
 
 type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string }[] };
 type Added = { seat: string; label: string; iceServers: RTCIceServer[]; video: { on: boolean; kbps: number; fps: number; height: number } };
-export type InputLink = { seat: string; label: string; stop: () => void; hear: (r: RoomDoc) => void; mute: (on: boolean) => void };
+export type InputLink = { seat: string; label: string; stop: (tell?: boolean) => void; dropVideo: () => void; hear: (r: RoomDoc) => void; mute: (on: boolean) => void };
 
 export async function openInput(o: {
-  roomId: string; kind: InputKind; label: string; code?: string; audio?: MediaStreamTrack | null; video?: MediaStreamTrack | null; height?: number;
+  roomId: string; kind: InputKind | "hidden"; label: string; code?: string; audio?: MediaStreamTrack | null; video?: MediaStreamTrack | null; height?: number;
+  start?: Record<string, unknown>; // a seat made another way (someone going on hidden)
   onEnd: (why: string) => void; onHear?: (streams: MediaStream[]) => void;
 }): Promise<InputLink> {
-  const a = await capi<Added>("/api/community/rooms", { action: "input_add", id: o.roomId, kind: o.kind, label: o.label, code: o.code });
+  const a = await capi<Added>("/api/community/rooms", o.start ?? { action: "input_add", id: o.roomId, kind: o.kind, label: o.label, code: o.code });
   const pc = new RTCPeerConnection({ iceServers: a.iceServers, bundlePolicy: "max-bundle" });
   let fresh = true, over = false, queue: Promise<unknown> = Promise.resolve();
   const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
@@ -71,7 +72,7 @@ export async function openInput(o: {
   } catch (e) { stop(); throw e; }
   // "Stop sharing" in the browser's own bar, or a microphone unplugged.
   for (const t of [o.audio, o.video]) t?.addEventListener("ended", () => stop("The sharing stopped."));
-  return { seat: a.seat, label: a.label, stop: () => stop(), hear, mute: (on) => { if (o.audio) o.audio.enabled = !on; } };
+  return { seat: a.seat, label: a.label, stop: (tell = true) => stop("", tell), dropVideo: () => o.video?.stop(), hear, mute: (on) => { if (o.audio) o.audio.enabled = !on; } };
 }
 
 // The shared picture, trimmed to the frame the person drew. In Chrome and Edge the frames themselves are cut (it keeps going while another

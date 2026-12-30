@@ -212,7 +212,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
         videos={{}} myCam={cam} layout={shotLayout ?? studio.layout} setLayout={setShotLayout} busy={false}
         onTake={() => { setOnAir(pv); setStudio((s) => ({ ...s, layout: shotLayout ?? s.layout, ...(s.strapCam && !pv.includes(s.strapCam) ? { lower: { ...s.lower, on: false }, strapCam: "" } : {}) })); setShot(null); setShotLayout(null); }}
         onClear={() => { setShot(null); setShotLayout(null); }} /> : undefined}
-      stage={<ProgramFrame studio={studio} stage={pro ? onAir : stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} hideSubs={!cc} />}
+      stage={<ProgramFrame studio={studio} stage={pro ? onAir : stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} pro={pro} hideSubs={!cc} />}
       layoutBar={<LayoutBar layout={studio.layout} busy={desk.busy === "layout"} onPick={(l) => void desk.set("layout", { layout: l })} screen={studio.screen ? PEOPLE[studio.screen]?.name : ""} />}
       backstage={<Backstage people={people} empty={pro ? PRO_SEATS_MAX + 1 - stage.length : Math.max(0, SEATS + 1 - stage.length - backstage.length)} onInvite={() => flash("In a live, this copies the live's link for a guest.")} inviteHint="Invite a guest" />}
       controls={controls}
@@ -245,7 +245,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
         },
         ...(pro ? [{ id: "callers", label: "Callers", icon: "phone" as const, badge: 27, body: <CallersTryPanel flash={flash} onShow={(u) => { const s = updateStrap(u); void desk.set("lower", { lower: { kicker: s.kicker, head: s.head, style: "headline", on: true } }); flash("On screen as provisional. Turn it off under Banners."); }} /> }] : []),
         { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} labelOf={(u) => (pro ? LABELS[u] ?? "" : "")} desk={desk} tryOut /> },
-        { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} /> },
+        { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} pro={pro} /> },
         ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}
           onScore={(patch) => void act({ op: "score", patch })} onRundown={(patch) => void act({ op: "rundown", patch })} /> }] : []),
         ...(pro ? [{ id: "talkback", label: "Talkback", icon: "headset" as const, badge: 1, body: (

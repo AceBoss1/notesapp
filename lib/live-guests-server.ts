@@ -56,7 +56,7 @@ export type GuestView = {
   no: GuestNo | null; // why they can't watch, or null when they can
   watching: number; guests: number; likes: number;
   // The stage: who is on it, and what to receive from each (the key changes when a microphone or camera goes up again).
-  stage: { uid: string; name: string; avatar: string; sound: string | null; video: string | null }[];
+  stage: { uid: string; name: string; avatar: string; sound: string | null; video: string | null; badge?: boolean }[]; // badge: the election reporter's (lib/election-badge.ts)
   chat: GuestChatLine[]; pinned: string;
   crowd?: true; // on the election list with its stream running: guests watch on /watch/{id} (lib/crowd.ts)
 };
@@ -82,7 +82,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
     stage = onAirOf(r, t).map((u) => ({
       uid: u, name: r.joined[u]?.name ?? "", avatar: r.joined[u]?.avatar ?? "",
       sound: r.published?.[u] && !r.micMuted?.[u] ? `${u}@${r.published[u]}` : null,
-      video: r.videoOn?.[u] ? `${u}@${r.videoOn[u]}` : null,
+      video: r.videoOn?.[u] ? `${u}@${r.videoOn[u]}` : null, ...(r.callers?.[u]?.badge ? { badge: true } : {}),
     }));
     const snap = await ref.collection("chat").orderBy("at", "desc").limit(60).get();
     chat = guestChat(snap.docs.reverse().map((d) => ({ id: d.id, m: d.data() as RoomChat & { teen?: boolean } })), showsSources(r.profile));

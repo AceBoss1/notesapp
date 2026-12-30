@@ -4,6 +4,8 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { authed, fail as failOther } from "@/lib/moments-api";
 import { iceServers } from "@/lib/calls-server";
+import { goHidden } from "@/lib/studio-crew-server";
+import { safeToSend } from "@/lib/studio-safety-server";
 import { CommunityError } from "@/lib/community-server";
 import { consentToRecording, recordingChoice } from "@/lib/live-recording-server";
 import { mintLiveToken } from "@/lib/live-rooms-server";
@@ -80,9 +82,13 @@ export async function POST(req: NextRequest) {
       case "relay": {
         const limited = await rateLimit(req, "room-relay", me.uid, 240, 600);
         if (limited) return limited;
-        return NextResponse.json(await relayStep(db, await seatFor(db, me.uid, body.id, body.seat), body.id, body));
+        const seat = await seatFor(db, me.uid, body.id, body.seat);
+        // A caller's own safety answers hold here too, whatever their phone asks for (lib/studio-safety-server.ts).
+        if (body.op === "push" || body.op === "video") await safeToSend(db, String(body.id), me.uid, seat, body.op);
+        return NextResponse.json(await relayStep(db, seat, body.id, body));
       }
       // Media Studio Pro: extra seats for a producer's own devices (lib/rooms-server.ts addInput), and a caller adding or dropping sound or video.
+      case "hidden_add": return NextResponse.json({ ...(await goHidden(db, me.uid, body.id, body.want)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "input_add": {
         const limited = await rateLimit(req, "room-input", me.uid, 30, 600);
         if (limited) return limited;

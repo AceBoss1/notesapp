@@ -18,9 +18,12 @@ import { sendPush, type PushPayload } from "./push-server";
 import { r2PublicUrl } from "./r2";
 import { onAirOf, presentIn, producesShow, roomCan, type RoomDoc } from "./rooms";
 import { POSTER_FOLDER } from "./rooms-live";
-import { bringFromLine, mayEnterRoom, setSpeaker } from "./rooms-server";
+import { bringFromLine, cameraDown, mayEnterRoom, removeInput, setSpeaker } from "./rooms-server";
+import { badgeView, startReporterId, tookPart, wearsBadge } from "./election-badge-server";
+import { showSite, type BadgeView } from "./election-badge";
+import { answered, cleanSafety, goUp, isHot, safeWant, safetyRank, staysSilent, type Safety, type SafetyRow } from "./studio-safety";
+import { hotOnes, markDanger, mySafetyView, pingProducers, producersOf, quietNote, safetyOf, safetyOn, saveSafety, startHidden, type MySafety } from "./studio-safety-server";
 import { ownStudioFile } from "./studio";
-import { SITE_URL } from "./host";
 import {
   CREW_CODE, CREW_GROUPS_MAX, CREW_LINKS_MAX, CREW_MAX, LINE_MAX, LINE_PAGE, RECALL_MS, UPDATES_PAGE, calledUp, cleanDevice, cleanLinkInput, cleanPlace,
   cleanStops, cleanUpdateText, cleanWant, isCrewAccess, isLineOpen, isReady, lineOpenOf, linkProblem, mayJoinLine, memberId, rangOut,
@@ -32,7 +35,7 @@ const defaultDeps = (db: Firestore): CrewDeps => ({ push: (uid, p) => sendPush(d
 const links = (db: Firestore) => db.collection("studioCrewLinks");
 const crew = (db: Firestore) => db.collection("studioCrew");
 const groupsRef = (db: Firestore, hostUid: string) => db.doc(`studioCrewGroups/${hostUid}`);
-const joinUrl = (code: string) => `${SITE_URL}/studio/join/${code}`;
+const joinUrl = (code: string) => `${showSite()}/studio/join/${code}`;
 const okId = (v: unknown) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v ?? ""));
 
 async function person(db: Firestore, uid: string) {
@@ -75,7 +78,7 @@ export async function crewView(db: Firestore, uid: string, now = new Date()): Pr
     links: ls.docs.map((d) => linkView(d.id, d.data() as CrewLink, now)).filter((l) => !l.off).sort((a, b) => b.at.localeCompare(a.at)).slice(0, CREW_LINKS_MAX),
     asking: people.filter((m) => m.status === "asked").sort((a, b) => a.at.localeCompare(b.at)).map((m) => rowOf(m, now)),
     team: people.filter((m) => m.status === "in").sort((a, b) => a.name.localeCompare(b.name)).map((m) => rowOf(m, now)),
-    groups, site: SITE_URL,
+    groups, site: showSite(),
     canLink: mine.docs.filter((d) => d.data().kind === "group" && d.data().scope !== "team" && !on.has(d.id)).map((d) => ({ cid: d.id, title: String(d.data().title ?? "Group"), members: ((d.data().participants ?? []) as string[]).length })),
   };
 }
@@ -169,6 +172,7 @@ export async function setMember(db: Firestore, uid: string, b: Record<string, un
 export type InviteView = {
   host: { name: string; username: string; avatar: string }; access: CrewAccess; label: string; approve: boolean; why: string;
   me: { status: CrewMember["status"]; access: CrewAccess; state: string; place: string; device: string; stops: string; ready: boolean } | null; live: { id: string; title: string } | null;
+  badge?: BadgeView | null; // the election reporter's badge, on a listed host's team (lib/election-badge.ts)
 };
 async function linkOf(db: Firestore, code: unknown): Promise<{ code: string; l: CrewLink }> {
   const c = String(code ?? "");
@@ -191,6 +195,7 @@ export async function readInvite(db: Firestore, uid: string | null, code: unknow
     access: l.access, label: l.label, approve: l.approve, why: m && m.status !== "out" ? "" : linkProblem(l, now.getTime()),
     me: m ? { status: m.status, access: m.access, state: m.state, place: m.place, device: m.device, stops: m.stops, ready: isReady(m, now.getTime()) } : null,
     live: inTeam ? await liveOf(db, l.hostUid) : null, // where the show is, only for people in it
+    ...(inTeam && uid ? { badge: await badgeView(db, l.hostUid, uid, now.getTime()) } : {}),
   };
 }
 export async function joinCrew(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date(), deps = defaultDeps(db)): Promise<{ status: CrewMember["status"] }> {
@@ -220,6 +225,11 @@ export async function joinCrew(db: Firestore, uid: string, b: Record<string, unk
   if (status === "in" && l.cid && !l.group) await intoGroup(db, l.hostUid, l.cid, uid).catch(() => "");
   if (status === "asked") await deps.bell({ uid: l.hostUid, type: "message", linkHref: "/studio/team", message: `${me.name} asked to join your show's team` }).catch(() => {});
   return { status };
+}
+// The identity check behind the election reporter's badge, from their team page.
+export async function reporterId(db: Firestore, uid: string, code: unknown, now = new Date()) {
+  const { l } = await linkOf(db, code);
+  return startReporterId(db, l.hostUid, uid, now);
 }
 // "I'm ready to report" (for a day), or not after all.
 export async function setReady(db: Firestore, uid: string, code: unknown, on: unknown, now = new Date()): Promise<{ ready: boolean }> {
@@ -277,19 +287,32 @@ export async function setLineOpen(db: Firestore, uid: string, id: unknown, open:
   const l = await liveRoom(db, id);
   needStage(l.r, uid);
   if (!isLineOpen(open)) throw new CommunityError(400, "Choose who can call in.");
-  await l.ref.update({ line: { open, n: l.r.line?.n ?? 0, at: now.toISOString() } });
+  await l.ref.update({ "line.open": open, "line.n": l.r.line?.n ?? 0, "line.at": now.toISOString() });
   return { open };
 }
+// The safety questions (lib/studio-safety.ts), on or off for this live.
+export async function setSafety(db: Firestore, uid: string, id: unknown, on: unknown, now = new Date()): Promise<{ on: boolean }> {
+  const l = await liveRoom(db, id);
+  needStage(l.r, uid);
+  await l.ref.update({ "line.safety": on === true, "line.open": lineOpenOf(l.r), "line.n": l.r.line?.n ?? 0, "line.at": now.toISOString() });
+  return { on: on === true };
+}
 
-export type LineView = { open: LineOpen; n: number; line: LineRow[]; updates: UpdateRow[] };
+// hot: people near trouble, in danger, or on air hidden (only producers are told whose the hidden seats are).
+export type LineView = { open: LineOpen; n: number; line: LineRow[]; updates: UpdateRow[]; safety: boolean; hot: SafetyRow[] };
 export async function lineView(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<LineView> {
   const l = await liveRoom(db, id);
   needProducer(l.r, uid);
   const [line, updates, n] = await Promise.all([lineRef(l).orderBy("at").limit(LINE_PAGE).get(), l.ref.collection("updates").orderBy("at", "desc").limit(UPDATES_PAGE).get(), countLine(l, now)]);
-  const rows = line.docs.map((d) => ({ uid: d.id, ...(d.data() as LineEntry) }));
+  const rows = line.docs.map((d) => ({ uid: d.id, ...(d.data() as LineEntry) })), safety = safetyOn(l.r);
+  const hot = safety ? await hotOnes(db, l.ref.id) : [];
+  // Someone near trouble is shown even from far down the line, and the worst places come first.
+  const far = hot.map((h) => h.uid).filter((u) => !rows.some((e) => e.uid === u)).slice(0, 60);
+  if (far.length) (await db.getAll(...far.map((u) => lineRef(l).doc(u)))).forEach((d) => { if (d.exists) rows.push({ uid: d.id, ...(d.data() as LineEntry) }); });
+  if (safety) rows.sort((a, b) => safetyRank(a.safety) - safetyRank(b.safety) || a.at.localeCompare(b.at));
   // A call-up nobody answered: the ringing is settled so it doesn't wait on their phone, and the row says so.
   await Promise.all(rows.filter((e) => rangOut(e, now.getTime()) && e.callId).map((e) => settleCall(db, e.callId!, "missed", now).catch(() => {})));
-  return { open: lineOpenOf(l.r), n, line: rows.map((e) => ({ ...e, ...(rangOut(e, now.getTime()) ? { noAnswer: true } : {}) })), updates: updates.docs.map((d) => ({ id: d.id, ...(d.data() as SituationUpdate) })) };
+  return { open: lineOpenOf(l.r), n, line: rows.map((e) => ({ ...e, ...(rangOut(e, now.getTime()) ? { noAnswer: true } : {}) })), updates: updates.docs.map((d) => ({ id: d.id, ...(d.data() as SituationUpdate) })), safety, hot: hot.map((h) => ({ ...h, ...(h.seat && !l.r.inputs?.[h.seat] ? { seat: undefined } : {}) })) };
 }
 
 // The team, for the producers of a live: who is ready, and in which group (the host's links and requests stay the host's).
@@ -302,18 +325,18 @@ export async function reportersFor(db: Firestore, uid: string, id: unknown, now 
 }
 
 // What a person's own screen needs: whether they may call in, their place in the line, and their access.
-export type MyLine = { open: LineOpen; access: CrewAccess | null; may: boolean; why: string; entry: (LineEntry & { ahead: number }) | null; place: string };
+export type MyLine = { open: LineOpen; access: CrewAccess | null; may: boolean; why: string; entry: (LineEntry & { ahead: number }) | null; place: string; safety: MySafety };
 export async function myLine(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<MyLine> {
   const l = await liveRoom(db, id);
-  const [m, d] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get()]);
-  const e = d.data() as LineEntry | undefined;
+  const [m, d, s] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get(), safetyOn(l.r) ? safetyOf(db, l.ref.id, uid) : undefined]);
+  const e = d.data() as LineEntry | undefined, safety = mySafetyView(l.r, s);
   const access = accessOf(m), gate = mayJoinLine(lineOpenOf(l.r), access, calledUp(e, now.getTime()));
   const ahead = e ? (await lineRef(l).where("at", "<", e.at).count().get()).data().count : 0;
-  return { open: lineOpenOf(l.r), access, may: gate.ok && uid !== l.r.hostUid, why: gate.ok ? "" : gate.why, entry: e ? { ...e, ahead } : null, place: m?.place ?? "" };
+  return { open: lineOpenOf(l.r), access, may: gate.ok && uid !== l.r.hostUid, why: gate.ok ? "" : gate.why, entry: e ? { ...e, ahead } : null, place: m?.place ?? "", safety: { ...safety, state: safety.state || m?.state || e?.region || "" } };
 }
 
 // Into the waiting line; someone a producer called up goes straight backstage. Joining again changes how they come in and keeps their place.
-export async function joinLine(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ state: "waiting" | "backstage" }> {
+export async function joinLine(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ state: "waiting" | "backstage" | "hidden" }> {
   const l = await liveRoom(db, id);
   if (uid === l.r.hostUid) throw new CommunityError(400, "You're the host.");
   if (l.r.speakers.includes(uid)) return { state: "backstage" };
@@ -328,13 +351,20 @@ export async function joinLine(db: Firestore, uid: string, id: unknown, b: Recor
   const place = cleanPlace(b.place) || (inTeam ? m!.place : "");
   // A live on the election list has no limit on its line (lib/election-coverage.ts).
   if (!cur && ((await lineRef(l).count().get()).data().count) >= LINE_MAX && !(await isElectionLive(db, l.r, l.ref.id, now))) throw new CommunityError(409, "The waiting line is full right now. Try again in a few minutes.");
+  const s = safetyOn(l.r) ? await safetyOf(db, l.ref.id, uid) : undefined;
+  if (called && safetyOn(l.r) && !answered(s)) throw new CommunityError(409, "Say how it is where you are first.");
+  const want = safeWant(cleanWant(b.want), s);
+  if (called && !want) throw new CommunityError(409, "You said camera and sound aren't safe. Send the producers an update instead.");
+  const region = s?.state || (inTeam ? m!.state : "");
   const e: LineEntry = {
-    name: me.name, avatar: me.avatar, want: cleanWant(b.want), place, at: cur?.at ?? now.toISOString(), state: "waiting",
+    name: me.name, avatar: me.avatar, want: want ?? cleanWant(b.want), place, ...(region ? { region } : {}), ...(answered(s) ? { safety: plain(s) } : {}), at: cur?.at ?? now.toISOString(), state: "waiting",
     ...(inTeam ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),
   };
+  // Hidden: their own seat, made when they press the button (goHidden); until then they keep their place and the call.
+  if (called && s?.camera === "hidden") return { state: "hidden" };
   if (called) {
     // Their seat first: the entry goes only once they're really backstage.
-    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true }, now);
+    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true, badge: await wearsBadge(db, l.r.hostUid, uid) }, now);
     await lineRef(l).doc(uid).delete();
     await countLine(l, now);
     return { state: "backstage" };
@@ -371,7 +401,16 @@ export async function lineStep(db: Firestore, uid: string, id: unknown, who: unk
   const e = (await ref.get()).data() as LineEntry | undefined;
   if (!e) throw new CommunityError(409, "They've left the line.");
   if (e.state === "called") throw new CommunityError(409, "They're being called up. They come backstage when they answer.");
-  await bringFromLine(db, uid, l.ref.id, target, { want: e.want, place: e.place, device: e.device, called: false }, now);
+  let want: LineEntry["want"] = e.want;
+  if (safetyOn(l.r)) {
+    const s = await safetyOf(db, l.ref.id, target), go = goUp(s), w = safeWant(e.want, s);
+    if (go === "ask") throw new CommunityError(409, "They haven't said how it is where they are. Ask them first.");
+    if (!w) throw new CommunityError(409, "They said camera and sound aren't safe. Send them a silent message instead.");
+    // Hidden: nothing is opened for them. Their screen offers the way up, and their hidden seat is made when they take it.
+    if (go === "hidden") { await ref.update({ state: "called", calledAt: now.toISOString(), quiet: true }); await countLine(l, now); return { ok: true }; }
+    want = w;
+  }
+  await bringFromLine(db, uid, l.ref.id, target, { want, place: e.place, device: e.device, called: false, badge: await wearsBadge(db, l.r.hostUid, target) }, now);
   await ref.delete();
   await countLine(l, now);
   return { ok: true };
@@ -387,7 +426,7 @@ async function settleCall(db: Firestore, callId: string, outcome: "ended" | "dec
     return c;
   });
 }
-export async function callUp(db: Firestore, uid: string, id: unknown, who: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ ok: true }> {
+export async function callUp(db: Firestore, uid: string, id: unknown, who: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ ok: true; quiet?: boolean }> {
   const l = await liveRoom(db, id);
   needStage(l.r, uid);
   const target = String(who ?? "");
@@ -400,18 +439,23 @@ export async function callUp(db: Firestore, uid: string, id: unknown, who: unkno
   if ((!access || access === "updates") && !cur) throw new CommunityError(403, access ? "Their access is for updates only." : "You can call up people in your team, or in the waiting line.");
   if (blocked.exists || !u.exists || u.data()?.suspended === true) throw new CommunityError(404, "They can't be reached.");
   if (cur?.calledAt && now.getTime() - Date.parse(cur.calledAt) < RECALL_MS) throw new CommunityError(429, "They were just called. Give them a moment.");
-  const callId = `${now.getTime()}_${randomBytes(5).toString("hex")}`;
+  // Near violence nothing rings: a sound could give someone away. Their screen says a producer wants them, if they look.
+  const s = safetyOn(l.r) ? await safetyOf(db, l.ref.id, target) : undefined, quiet = staysSilent(s);
+  if (s?.danger) throw new CommunityError(409, "They said they're in danger. Send them a silent message, and don't call.");
+  const callId = quiet ? "" : `${now.getTime()}_${randomBytes(5).toString("hex")}`;
   const name = cur?.name ?? m?.name ?? String(u.data()?.displayName ?? "A member"), avatar = cur?.avatar ?? m?.avatar ?? "";
   const call: CallDoc = {
     callerUid: l.r.hostUid, calleeUid: target, kind: "video", status: "ringing", cid: "", callerName: l.r.title, callerAvatar: l.r.poster || l.r.joined?.[l.r.hostUid]?.avatar || "",
     calleeName: name, calleeAvatar: avatar, createdAt: now.toISOString(), show: l.ref.id,
   };
-  await db.doc(`calls/${callId}`).set(call);
+  if (!quiet) await db.doc(`calls/${callId}`).set(call);
   await lineRef(l).doc(target).set({
-    name, avatar, want: cur?.want ?? "both", place: cur?.place || m?.place || "", at: cur?.at ?? now.toISOString(), state: "called", calledAt: now.toISOString(), callId,
+    name, avatar, want: cur?.want ?? "both", place: cur?.place || m?.place || "", at: cur?.at ?? now.toISOString(), state: "called", calledAt: now.toISOString(), ...(quiet ? { quiet: true } : { callId }),
+    ...(s?.state || m?.state ? { region: s?.state || m!.state } : {}), ...(answered(s) ? { safety: plain(s) } : {}),
     ...(access ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),
   } satisfies LineEntry);
   await countLine(l, now);
+  if (quiet) return { ok: true, quiet: true };
   await deps.push(target, { title: "Your show is calling", body: l.r.title, url: `/live/${l.ref.id}?up=${callId}`, kind: "call", callId, token: ringToken(callId), ttl: 45, urgency: "high" }).catch(() => 0);
   await deps.bell({ uid: target, type: "message", linkHref: `/live/${l.ref.id}?up=${callId}`, message: `${l.r.title} called you up` }).catch(() => {});
   return { ok: true };
@@ -434,8 +478,9 @@ export async function declinedCallUp(db: Firestore, uid: string, roomId: string)
 // From anyone waiting, backstage or on air, and from the team. A picture is one they just uploaded to their own folder.
 export async function sendUpdate(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ id: string }> {
   const l = await liveRoom(db, id);
-  const [m, d] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get()]);
-  const e = d.data() as LineEntry | undefined, seated = l.r.speakers.includes(uid) || uid === l.r.hostUid;
+  const [m, d, s] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get(), safetyOn(l.r) ? safetyOf(db, l.ref.id, uid) : undefined]);
+  const hiddenUp = !!s?.seat && !!l.r.inputs?.[s.seat];
+  const e = d.data() as LineEntry | undefined, seated = l.r.speakers.includes(uid) || uid === l.r.hostUid || hiddenUp;
   if (!seated && !e && !accessOf(m)) throw new CommunityError(403, "Join the waiting line to send the producers an update.");
   const text = cleanUpdateText(b.text);
   let photo = "";
@@ -449,7 +494,9 @@ export async function sendUpdate(db: Firestore, uid: string, id: unknown, b: Rec
   const me = await person(db, uid);
   const u: SituationUpdate = {
     uid, name: me.name, place: cleanPlace(b.place) || e?.place || l.r.callers?.[uid]?.place || (accessOf(m) ? m!.place : ""), text, ...(photo ? { photo } : {}), at: now.toISOString(),
-    from: seated ? (onAirOf(l.r, now.getTime()).includes(uid) ? "air" : "backstage") : e ? "line" : "team",
+    // Hidden, or near trouble: viewers are told the state at most, never the exact place.
+    ...(s && (s.camera === "hidden" || isHot(s)) ? { screen: s.state } : {}),
+    from: seated ? (onAirOf(l.r, now.getTime()).includes(hiddenUp ? s!.seat! : uid) ? "air" : "backstage") : e ? "line" : "team",
   };
   const ref = l.ref.collection("updates").doc();
   await ref.set(u);
@@ -465,6 +512,95 @@ export async function updateDone(db: Firestore, uid: string, id: unknown, update
   await ref.update({ done: done === false ? FieldValue.delete() : now.toISOString() });
   return { ok: true };
 }
+// A producer put it on screen: its writer took part in the show (lib/election-badge.ts).
+export async function updateShown(db: Firestore, uid: string, id: unknown, updateId: unknown, now = new Date()): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  needProducer(l.r, uid);
+  const ref = okId(updateId) ? l.ref.collection("updates").doc(String(updateId)) : null, u = ref ? (await ref.get()).data() as SituationUpdate | undefined : undefined;
+  if (!ref || !u) throw new CommunityError(404, "That update wasn't found.");
+  await ref.update({ shown: now.toISOString(), done: now.toISOString() });
+  await tookPart(db, u.uid, now);
+  return { ok: true };
+}
+
+// ── Safety (lib/studio-safety.ts) ──
+const plain = (s: Safety): Safety => ({ around: s.around, camera: s.camera, sound: s.sound });
+async function whoIs(db: Firestore, l: Live, uid: string, state?: unknown) {
+  const [m, d, cur] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get(), safetyOf(db, l.ref.id, uid)]);
+  const e = d.data() as LineEntry | undefined, seated = l.r.speakers.includes(uid);
+  if (!accessOf(m) && !e && !seated && !cur) throw new CommunityError(403, "Join the waiting line first.");
+  const name = e?.name ?? l.r.joined?.[uid]?.name ?? cur?.name ?? m?.name ?? (await person(db, uid)).name;
+  return { e, seated, cur, who: { name, place: e?.place || l.r.callers?.[uid]?.place || cur?.place || m?.place || "", state: cleanPlace(state) || cur?.state || m?.state || "" } };
+}
+// Off the stage and back to the front of the line, for the producers to bring up again the safe way.
+async function toLine(db: Firestore, l: Live, uid: string, s: Safety, region: string, now: Date) {
+  const c = l.r.callers?.[uid], j = l.r.joined?.[uid];
+  await setSpeaker(db, uid, l.ref.id, uid, false, now);
+  await lineRef(l).doc(uid).set({ name: j?.name ?? "A caller", avatar: j?.avatar ?? "", want: c?.want ?? "both", place: c?.place ?? "", at: now.toISOString(), state: "waiting", safety: plain(s), ...(region ? { region } : {}) } satisfies LineEntry);
+}
+export async function answerSafety(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ moved: boolean }> {
+  const l = await liveRoom(db, id), a = cleanSafety(b);
+  if (!a) throw new CommunityError(400, "Answer all three.");
+  const { e, seated, who } = await whoIs(db, l, uid, b.state);
+  const s = await saveSafety(db, l.ref.id, uid, who, a, now);
+  let moved = false;
+  if (e) await lineRef(l).doc(uid).update({ safety: plain(a), ...(who.state ? { region: who.state } : {}) });
+  if (seated && uid !== l.r.hostUid) {
+    const c = l.r.callers?.[uid], want = safeWant(c?.want ?? "both", a);
+    // Viewers and the room's data already say who they are here, so going hidden, or silent and unseen, means coming off first.
+    if (!want || a.camera === "hidden") { await toLine(db, l, uid, a, who.state, now); moved = true; }
+    else if (c && want !== c.want) {
+      await l.ref.update({ [`callers.${uid}.want`]: want });
+      if (a.camera === "no") await cameraDown(db, l.ref.id, uid, now);
+    }
+  }
+  if (s.seat && l.r.inputs?.[s.seat]) {
+    if (a.camera === "no" && a.sound === "no") { await removeInput(db, uid, l.ref.id, s.seat, now); moved = true; }
+    else if (a.camera === "no") await cameraDown(db, l.ref.id, s.seat, now);
+  }
+  await countLine(l, now); await pingProducers(db, l.ref.id, now);
+  return { moved };
+}
+// "I'm in danger": off air first, then the producers are told. A call that was ringing for them stops.
+export async function inDanger(db: Firestore, uid: string, id: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  const { e, seated, cur, who } = await whoIs(db, l, uid);
+  const seat = cur?.seat && l.r.inputs?.[cur.seat] ? cur.seat : "", air = onAirOf(l.r, now.getTime());
+  // Whatever fails on the way down, the producers must still hear of it.
+  if (seated && uid !== l.r.hostUid) await setSpeaker(db, uid, l.ref.id, uid, false, now).catch((x) => console.error("[safety] off air", x));
+  if (seat) await removeInput(db, uid, l.ref.id, seat, now).catch((x) => console.error("[safety] off air", x));
+  if (e?.callId) await settleCall(db, e.callId, "missed", now).catch(() => null);
+  await markDanger(db, l.ref.id, uid, who, air.includes(uid) || (!!seat && air.includes(seat)), now);
+  await lineRef(l).doc(uid).delete().catch(() => {});
+  await countLine(l, now).catch(() => 0); await pingProducers(db, l.ref.id, now);
+  // The words on a producer's lock screen say neither who nor where.
+  await Promise.all(producersOf(l.r).map((p) => deps.push(p, { title: "A reporter says they're in danger", body: "Open the studio now.", url: `/live/${l.ref.id}`, urgency: "high" }).catch(() => 0)));
+  return { ok: true };
+}
+// A producer: a silent message, "how is it where you are?", or having seen a danger call.
+export async function quietly(db: Firestore, uid: string, id: unknown, who: unknown, o: { text?: unknown; ask?: boolean; seen?: boolean }, now = new Date()): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  needProducer(l.r, uid);
+  const target = String(who ?? "");
+  if (!okId(target)) throw new CommunityError(400, "Choose someone.");
+  const w = await whoIs(db, l, target).catch(() => { throw new CommunityError(409, "They've left the show."); });
+  await quietNote(db, l.ref.id, target, w.who, { text: o.text, ask: o.ask, ...(o.seen ? { seen: uid } : {}) }, now);
+  await pingProducers(db, l.ref.id, now);
+  return { ok: true };
+}
+// Taking a hidden seat, once a producer is ready for them.
+export async function goHidden(db: Firestore, uid: string, id: unknown, want: unknown, now = new Date()): Promise<{ seat: string; label: string; want: LineEntry["want"] }> {
+  const l = await liveRoom(db, id), ref = lineRef(l).doc(uid);
+  if (l.r.speakers.includes(uid)) throw new CommunityError(409, "You're already up. Change your answer to come back hidden.");
+  if (!(await mayEnterRoom(db, l.r, uid))) throw new CommunityError(403, "You can't call in to this show.");
+  const e = (await ref.get()).data() as LineEntry | undefined, cur = await safetyOf(db, l.ref.id, uid);
+  if (!calledUp(e, now.getTime()) && !(cur?.seat && l.r.inputs?.[cur.seat])) throw new CommunityError(409, "Wait for a producer to bring you up.");
+  const out = await startHidden(db, uid, l.ref.id, want ?? e?.want, now);
+  if (e?.callId) await settleCall(db, e.callId, "ended", now).catch(() => null);
+  await ref.delete();
+  await countLine(l, now); await pingProducers(db, l.ref.id, now);
+  return out;
+}
 // Asking the linked groups for updates: a message in each group the asker is in, with the way to answer.
 export async function askGroups(db: Firestore, uid: string, id: unknown, text: unknown, cid: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ sent: number }> {
   const l = await liveRoom(db, id);
@@ -474,7 +610,7 @@ export async function askGroups(db: Firestore, uid: string, id: unknown, text: u
   const groups = (await linkedGroups(db, l.r.hostUid)).filter((g) => !cid || g.cid === cid);
   let sent = 0;
   for (const g of groups) {
-    try { await deps.say(db, uid, g.cid, { text: `${ask}\nSend an update or join the line: ${SITE_URL}/live/${l.ref.id}?line=1` }, now); sent++; } catch { /* not a member of that group: skipped */ }
+    try { await deps.say(db, uid, g.cid, { text: `${ask}\nSend an update or join the line: ${showSite()}/live/${l.ref.id}?line=1` }, now); sent++; } catch { /* not a member of that group: skipped */ }
   }
   if (!sent) throw new CommunityError(409, groups.length ? "You're not in the groups linked to this show, so the message can't go out from you." : "Link a NotesChat group first.");
   return { sent };

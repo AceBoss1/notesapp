@@ -47,7 +47,10 @@ export type SponsorSlot = (typeof SPONSOR_SLOTS)[number]["id"];
 export const STUDIO_MAX = { kicker: 40, head: 110, name: 60, role: 90, show: 40, place: 60, tag: 20, line: 160, lines: 8, caption: 180, comment: 280, queue: 10, label: 60, url: 600 } as const;
 
 // The logo and the LIVE badge at the top of the picture. logo "": the NotesApp mark.
-export type StudioBug = { on: boolean; logo: string; show: string; place: string; live: boolean; clock: boolean };
+export type StudioBug = { on: boolean; logo: string; show: string; place: string; live: boolean; clock: boolean;
+  // Media Studio Pro only (owner, 30 Dec 2026: "a proud badge on the screen... powered by Media Studio PRO by NotesApp"): our badge, and a line
+  // telling people watching where to join. Both on unless the host switches them off.
+  mark: boolean; join: boolean };
 export type StudioLower = { on: boolean; style: LowerStyle; kicker: string; head: string; name: string; role: string };
 // A name strap saved ahead (owner, 27 Dec 2026: "when name is needed, it must have been pre-saved in banners ... so producer or editor
 // or owner makes it show on screen and takes it out"). cam: the camera it goes with ("" none); it goes off when that camera leaves air.
@@ -97,7 +100,7 @@ export type StudioState = {
 
 export const DEFAULT_STUDIO: StudioState = {
   on: false, layout: "auto", theme: "crimson", focus: "",
-  bug: { on: true, logo: "", show: "NOTES LIVE", place: "", live: true, clock: true },
+  bug: { on: true, logo: "", show: "NOTES LIVE", place: "", live: true, clock: true, mark: true, join: true },
   lower: { on: false, style: "headline", kicker: "", head: "", name: "", role: "" },
   ticker: { on: false, tag: "NOTES LIVE", lines: [], speed: "normal" },
   caption: "", comment: null, queue: [], clip: null, sponsor: null, screen: "",
@@ -186,6 +189,8 @@ export function applyStudioPatch(cur: StudioState, input: unknown, opts: { file:
     if ("on" in b) next.bug.on = bool(b.on, cur.bug.on);
     if ("live" in b) next.bug.live = bool(b.live, cur.bug.live);
     if ("clock" in b) next.bug.clock = bool(b.clock, cur.bug.clock);
+    if ("mark" in b) next.bug.mark = bool(b.mark, cur.bug.mark);
+    if ("join" in b) next.bug.join = bool(b.join, cur.bug.join);
     if ("show" in b) next.bug.show = cleanLine(b.show, STUDIO_MAX.show);
     if ("place" in b) next.bug.place = cleanLine(b.place, STUDIO_MAX.place);
   }

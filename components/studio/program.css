@@ -35,6 +35,14 @@
 .nls-strap { position: absolute; left: 0; bottom: 0; display: flex; max-width: 100%; font-size: 1.1cqw; font-weight: 700; }
 .nls-strap b { background: #fff; color: #16080d; padding: 0.4cqw 0.85cqw; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nls-strap i { font-style: normal; font-weight: 500; background: rgba(10,4,6,.85); color: #e9dde0; padding: 0.4cqw 0.85cqw; white-space: nowrap; }
+.nls-strap:has(em) { flex-wrap: wrap; }
+.nls-strap em { flex-basis: 100%; width: fit-content; max-width: fit-content; font-style: normal; font-weight: 800; font-size: 0.95cqw; letter-spacing: .04em; text-transform: uppercase; background: #0B6B3A; color: #fff; padding: 0.35cqw 0.85cqw; }
+.nls-mark { flex: none; display: flex; align-items: center; gap: 1cqw; padding: 0 2.5cqw 1cqw; font-size: 1.2cqw; font-weight: 700; }
+.nls-mark > span { background: rgba(0,0,0,.72); color: #fff; padding: 0.45cqw 1cqw; border-radius: 0.5cqw; white-space: nowrap; }
+.nls-mark .nls-mark-by { margin-left: auto; }
+.nls-mark i { font-style: normal; font-size: 0.95cqw; font-weight: 800; background: var(--live); border-radius: 0.25cqw; padding: 0.1cqw 0.45cqw; margin: 0 0.1cqw; }
+/* On a phone the picture is small: our two lines stay readable. */
+@container (max-width: 520px) { .nls-mark { font-size: 1.9cqw; padding-bottom: 0.7cqw; } .nls-mark i { font-size: 1.6cqw; } .nls-strap em { font-size: 1.5cqw; } }
 .nls-cap { flex: none; align-self: center; max-width: 86cqw; margin-bottom: 1cqw; background: rgba(0,0,0,.8); color: #fff; padding: 0.55cqw 1.4cqw; border-radius: 0.3cqw; font-size: 1.5cqw; font-weight: 500; text-align: center; }
 /* Automatic subtitles: up to two lines, each with the speaker's name unless theirs is the only microphone on. The three looks are
    Moments': Clean, Bold word (a yellow block on the word being said) and Colour word (that word in gold). */

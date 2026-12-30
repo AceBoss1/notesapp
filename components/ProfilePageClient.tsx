@@ -12,6 +12,7 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { recordView } from "@/lib/track";
 import { getUserByUsername, getCommentsByUser, badgeLevel, goldKindOf, isTeamMember, canPublish, hasVerifiedBadge, roleLabelFor, UserProfile, CommentActivity, Suspension } from "@/lib/users";
+import ElectionTag from "@/components/studio/ElectionTag";
 import { NameBadgeIcons } from "@/components/PersonName";
 import { NO_BADGES } from "@/lib/name-badges";
 import { GOLD_BADGE_TITLE, type BadgeLevel } from "@/lib/badges";
@@ -383,6 +384,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
           {profile.displayName}
           <NameBadgeIcons username={profile.username} size={22} badges={suspended ? NO_BADGES : { level: badge, goldKind: goldKindOf(realProfile), team: VERIFIED_USERNAMES.includes(profile.username) || (!!realProfile && isTeamMember(realProfile)) }} />
           <OrgLabel profile={realProfile} />
+          {!suspended && realProfile?.electionReporter && <ElectionTag className="ml-2 align-middle" />}
         </>}
         eyebrow={<>
           {suspended ? (

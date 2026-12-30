@@ -6,6 +6,7 @@ import { SITE_URL } from "@/lib/host";
 import { setting } from "@/lib/config";
 import { logBadge } from "@/lib/badge-log-server";
 import { onIdentityPassed, recordChallengeIdentity } from "@/lib/challenge-server";
+import { recordReporterId } from "@/lib/election-badge-server";
 
 export const dynamic = "force-dynamic";
 const site = () => SITE_URL;
@@ -32,11 +33,13 @@ export async function POST(req: NextRequest) {
     if (!request || request.kind !== "identity") {
       // A #1MillionNairaNotesAppChallenge identity check (a winner or a picked follower, no gold application): lib/challenge-server.ts.
       const s = summarizeDojahEvent(event, "personal", null);
+      // An election reporter's check (lib/election-badge-server.ts) may be the same one: a person has one reference with Dojah.
+      const reporter = await recordReporterId(db, uid, s);
       if (await recordChallengeIdentity(db, uid, s)) {
         if (s.passed) await onIdentityPassed(db, uid).catch((e) => console.error("challenge identity", e));
         return NextResponse.json({ ok: true });
       }
-      return NextResponse.json({ ok: true, ignored: "no identity application" });
+      return NextResponse.json(reporter ? { ok: true } : { ok: true, ignored: "no identity application" });
     }
 
     const track = request.track === "corporate" ? "corporate" : "personal";
