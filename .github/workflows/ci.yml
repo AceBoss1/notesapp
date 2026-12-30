@@ -116,7 +116,7 @@ jobs:
       - run: npm run test:site-nana
       - run: npm run test:merch
       - run: npm run test:live-guests
-      - run: sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
       - run: npm run test:gtm
       - run: npm run test:events-discover
       - run: npm run test:ops
