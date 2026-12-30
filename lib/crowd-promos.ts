@@ -10,7 +10,7 @@ export const PROMO_IDS = ["challenge", "valentine", "ventures", "refer"] as cons
 export type PromoId = (typeof PROMO_IDS)[number];
 export const PROMO: Record<PromoId, { name: string; line: string; go: string; href: string }> = {
   challenge: { name: "#1MillionNaira NotesApp Challenge", line: "₦1,000,000 for creators who bring the crowd.", go: "See how to enter", href: "/challenge" },
-  valentine: { name: "Love did what?", line: "Tell your love story, good or bad.", go: "See what's coming", href: "/valentine" },
+  valentine: { name: "Valentine challenge: Love did what?", line: "Tell your love story, good or bad.", go: "See what's coming", href: "/valentine" },
   ventures: { name: "NotesApp Ventures: Rewrite the Playbook", line: "Got an idea for a product or a business? Pitch it to us.", go: "Pitch your idea", href: "/ventures" },
   refer: { name: "Refer a friend", line: "Share your link, and earn when a friend takes a plan.", go: "See how it works", href: "/affiliates" },
 };
