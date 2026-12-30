@@ -260,7 +260,7 @@ Owner, 30 Dec 2026: "Build ... state leads" (planned since "We just need to have
 - **Danger** also pushes to the state's leads (no name, no place). Only a producer can mark it Seen.
 - **Tests:** `npm run test:studio-crew`, `npm run test:studio-leads-server`.
 
-## A drone without a laptop (v0.348.0)
+## A drone without a laptop (v0.349.0)
 
 Owner, 30 Dec 2026: "Build ... drones without laptop" (asked first on 30 Dec: "just captured flight imagery, without drone screen marks").
 A phone's browser can't share its screen, so a screen-sharing app on the flying phone does it. The one the page sets up is Larix Screencaster
