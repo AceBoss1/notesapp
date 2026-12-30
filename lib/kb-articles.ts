@@ -889,7 +889,7 @@ Bring people into your live by video, by sound, or both: viewers who call in, re
 - **Sound from this computer:** for a call through Phone Link on Windows, or a phone on a cable or a podcast box.
 - **A phone that carries calls:** scan the QR code with a spare phone and put it beside the one that takes the call, on loudspeaker. The show hears the caller, and the caller hears the show. No rented number.
 
-**How sharp each camera is.** In a live approved for 720p, every camera shows its size in **Backstage**: **720p** can fill the screen, **480p** looks soft across all of it. When a good report comes in at 480p, open that camera's menu and choose **Side by side** or **Quarter inset** with the person on air: at that size it looks as sharp as the others. **Hold this camera at 480p** saves that person's data. **Put all viewers on 480p** is for when many people watch at once: nobody's picture stops.
+**How sharp each camera is.** In a live approved for 720p, every camera shows its size in **Backstage**: **720p** can fill the screen, **${rlive.height}p** looks soft across all of it. When a good report comes in at ${rlive.height}p, open that camera's menu and choose **Side by side** or **Quarter inset** with the person on air: at that size it looks as sharp as the others. **Hold this camera at ${rlive.height}p** saves that person's data. **Put all viewers on ${rlive.height}p** is for when many people watch at once: nobody's picture stops.
 
 If your live is recorded, tell people on a WhatsApp or phone call, and ask them, before you put them on: they don't see the notice that people in the live see.
 
@@ -903,7 +903,7 @@ A host can choose you to report on their live, for example from your polling uni
 2. Choose your state and say **where you'll be**. Add your device, with its tag if it has one, and your planned stops if you'll move around.
 3. Tap **Ask to join**. You get a notification when the host approves you.
 
-**Your data.** In a live approved for 720p your screen says what you're sending. 720p needs about ${sendingNeeds(720).mbps} Mbps of upload and uses about ${sendingNeeds(720).gb.toFixed(1)} GB an hour; 480p needs about ${sendingNeeds(480).mbps} Mbps and uses about ${sendingNeeds(480).gb.toFixed(1)} GB. On a weak network you stay on air at 480p, and the producer decides how to show it. Tap **Save data** to stay at 480p.
+**Your data.** In a live approved for 720p your screen says what you're sending. 720p needs about ${sendingNeeds(720).mbps} Mbps of upload and uses about ${sendingNeeds(720).gb.toFixed(1)} GB an hour; ${rlive.height}p needs about ${sendingNeeds(480).mbps} Mbps and uses about ${sendingNeeds(480).gb.toFixed(1)} GB. On a weak network you stay on air at ${rlive.height}p, and the producer decides how to show it. Tap **Save data** to stay at ${rlive.height}p.
 
 **On the day:**
 
@@ -2205,7 +2205,7 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
     : ""}`
   : `phone to phone. The people on stage connect straight to each other, and each listener connects to the host, whose phone sends everyone the mix; nothing passes through #NotesApp's servers. That's why a room holds ${roomListeners} listeners for now, and why a host on Wi-Fi or strong 4G works best. Bigger rooms, for hundreds, come with our relay.`}
 
-**Live: video, a poster and Audio only:** ${rlive.video ? `${room.relay ? "In a room that runs through our relay" : "Once rooms run through our relay"}, the host can tap **🎥 Video** to turn their camera on, and **🎥 Video off** to go back to sound only without anyone reconnecting. The host can tick **Speakers can turn video on** to let the speakers do the same. Video is kept light (${rlive.height}p, ${rlive.fps} frames a second). While nobody's camera is on, everyone sees the host's **poster**: a picture the host uploads, their profile picture or the challenge art, chosen when they start the room or with **🖼 Poster** during it. A poster is only a picture, never video.
+**Live: video, a poster and Audio only:** ${rlive.video ? `${room.relay ? "In a room that runs through our relay" : "Once rooms run through our relay"}, the host can tap **🎥 Video** to turn their camera on, and **🎥 Video off** to go back to sound only without anyone reconnecting. The host can tick **Speakers can turn video on** to let the speakers do the same. Video is kept light (${rlive.height}p, ${rlive.fps} frames a second). In lives by approved accounts you can choose a sharper 720p under **⋯ More** (about 0.9 GB an hour); when a live is very busy, everyone goes back to ${rlive.height}p for a while and nobody's video stops. While nobody's camera is on, everyone sees the host's **poster**: a picture the host uploads, their profile picture or the challenge art, chosen when they start the room or with **🖼 Poster** during it. A poster is only a picture, never video.
 
 **Saving data:** tap **📺 Video when on** to switch to **🔈 Audio only**, and the video isn't downloaded at all (you still see the poster). On a slow connection (2G or 3G) or with your browser's data saver on, a room starts on Audio only; your choice is remembered on that phone or computer.
 

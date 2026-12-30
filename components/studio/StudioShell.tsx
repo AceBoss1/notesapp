@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { STUDIO_LAYOUTS, type StudioLayout } from "@/lib/studio";
 import { softFull } from "@/lib/picture-size";
 
@@ -108,23 +109,34 @@ function Preview({ stream, mirror }: { stream: MediaStream; mirror?: boolean }) 
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-// A small menu: opens under its button, closes on Escape or a click outside, and focuses its first item.
+// A small menu: opens under its button, or above it where there's no room below, over everything else (the row of tiles would cut it off). Closes on
+// Escape, a click outside or a scroll, and focuses its first item.
 export function Menu({ label, actions, className = "", icon = "more", text }: { label: string; actions: Action[]; className?: string; icon?: string; text?: string }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<CSSProperties>({ visibility: "hidden" });
   const id = useId();
+  useLayoutEffect(() => {
+    if (!open) return;
+    const b = box.current?.getBoundingClientRect(), m = list.current?.getBoundingClientRect();
+    if (!b || !m) return;
+    const below = window.innerHeight - b.bottom - 12, above = b.top - 12, up = m.height > below && above > below;
+    setAt({ right: Math.max(8, Math.min(window.innerWidth - b.right, window.innerWidth - m.width - 8)), maxHeight: Math.max(120, up ? above : below), ...(up ? { bottom: window.innerHeight - b.top + 4 } : { top: b.bottom + 4 }) });
+    return () => setAt({ visibility: "hidden" });
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    box.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", out);
-    return () => document.removeEventListener("mousedown", out);
+    list.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    const out = (e: Event) => { if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false); };
+    const away = () => setOpen(false);
+    document.addEventListener("mousedown", out); document.addEventListener("scroll", out, true); window.addEventListener("resize", away);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("scroll", out, true); window.removeEventListener("resize", away); };
   }, [open]);
   if (!actions.length) return null;
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape") { setOpen(false); box.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const items = [...(box.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
+      const items = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
       const i = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
       e.preventDefault();
@@ -134,10 +146,11 @@ export function Menu({ label, actions, className = "", icon = "more", text }: { 
     <div ref={box} className={/\babsolute\b/.test(className) ? className : `relative ${className}`} onKeyDown={keys}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={label} title={label} onClick={() => setOpen((v) => !v)}
         className={`flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-1 text-white backdrop-blur hover:bg-black/80 ${ring}`}><Icon name={icon} className="h-4 w-4" />{text && <span className="font-ui text-[11px] font-semibold">{text}</span>}</button>
-      {open && (
-        <div id={id} role="menu" className="absolute right-0 top-full z-40 mt-1 min-w-[170px] overflow-hidden rounded-lg border border-white/10 bg-[#241b1d] py-1 shadow-2xl">
+      {open && createPortal(
+        <div ref={list} id={id} role="menu" style={at} className="fixed z-[170] w-max min-w-[170px] max-w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-white/10 bg-[#241b1d] py-1 shadow-2xl">
           {actions.map((a) => <button key={a.label} type="button" role="menuitem" onClick={() => { setOpen(false); a.run(); }} className={`block w-full px-3 py-2 text-left font-ui text-xs font-semibold hover:bg-white/10 focus:bg-white/10 focus:outline-none ${a.danger ? "text-[#FF8A8A]" : "text-white"}`}>{a.label}</button>)}
-        </div>
+        </div>,
+        document.fullscreenElement ?? document.body,
       )}
     </div>
   );
@@ -272,13 +285,16 @@ export default function StudioShell({ title, destination, status, primary, notic
       <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${embedded ? "lg:overflow-hidden" : "overflow-y-auto lg:overflow-hidden"}`}>
         {/* The stage, the layouts, backstage and the controls */}
         <main className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
+          {/* The picture takes what room there is and never less than this: on a laptop the rest scrolls under it (30 Dec 2026: it was squeezed to nothing). */}
+          <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {notice && <div className="flex-none px-3 pt-3 sm:px-4">{notice}</div>}
-          <div className="flex-none p-3 sm:px-4 lg:min-h-0 lg:flex-1 lg:[container-type:size]">
+          <div className="flex-none p-3 sm:px-4 lg:min-h-[270px] lg:flex-1 lg:[container-type:size]">
             <div className="mx-auto w-full lg:w-[min(100cqw,calc(100cqh*16/9))]">{stage}</div>
           </div>
           {belowStage && <div className="mx-auto w-full max-w-4xl flex-none px-3 sm:px-4">{belowStage}</div>}
           {layoutBar && <div className="flex flex-none justify-center px-3 pt-1 sm:px-4">{layoutBar}</div>}
           {backstage && <div className="flex-none border-t border-white/5 px-2 pt-2 sm:px-3 lg:mt-2">{backstage}</div>}
+          </div>
           <div className="hidden flex-none border-t border-white/10 bg-[#171012] px-3 py-2 lg:block">{bar}</div>
         </main>
 

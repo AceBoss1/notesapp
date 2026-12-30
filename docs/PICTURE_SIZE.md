@@ -64,4 +64,4 @@ Cloudflare Realtime: $0.05 a GB sent out after 1,000 GB a month free (read 30 De
 ## Not tried
 
 Real phones on real networks, and simulcast against the real Cloudflare: do both in a rehearsal before switching it on for a big live.
-Tests: `npm run test:limits`, `npm run test:picture-server`, `npm run test:crowd`, `npm run test:crowd-hls`.
+Tests: `npm run test:limits`, `npm run test:picture-server`, `npm run test:crowd`, and in a browser `tests/smoke/picture.spec.ts`.

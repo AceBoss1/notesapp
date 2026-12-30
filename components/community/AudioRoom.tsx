@@ -19,7 +19,7 @@ import {
 } from "@/lib/rooms";
 import { ModSheet, ModeSwitch, Seat, StageModeChoice, type ModPick, type StaffRow } from "./StageControls";
 import { AUDIO_ONLY_KEY, CHALLENGE_POSTER, anyVideo, canVideo, chooseAudioOnly, minutesLeftText, videoConstraints, videoEncoding, FACING_KEY, mirrorSelf, otherFacing, storedFacing, type Facing, videoPullsFor, type HostLive, type NetInfo, type PosterSource } from "@/lib/rooms-live";
-import { CAM_SIZE_EVERY_MS, RID, SAVER_TEXT, SEAT_BEAT_MS, VIEW_KEY, camSizeOf, isWide, lineTooWeak, sendingNeeds, sendsFull, sendsSharp, sentSize, sharpConstraints, sharpEncodings, sizesFor, softFull, startsBig, type InboundRow, type NetLike, type SentRow, type ViewSize } from "@/lib/picture-size";
+import { CAM_SIZE_EVERY_MS, RID, SAVER_TEXT, SEAT_BEAT_MS, VIEW_KEY, camSizeOf, isWide, lineTooWeak, sendingText, sendsFull, sendsSharp, sentSize, sharpConstraints, sharpEncodings, sizesFor, startsBig, type InboundRow, type NetLike, type SentRow, type ViewSize } from "@/lib/picture-size";
 import { uploadToR2 } from "@/lib/upload";
 import { ago, capi, field } from "./api";
 import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
@@ -895,9 +895,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const usual = videoCfg.kbps || undefined;
   const sending = !!room?.sharp && !!myCam && !myScreen && mySize ? {
     size: mySize, held: room.sharpSeats?.[me] === false, onHold: (on: boolean) => void act({ action: "sharp", op: "seat", uid: me, on: !on }, "hold"),
-    text: softFull(mySize)
-      ? room.sharpSeats?.[me] === false ? "You're sending 480p, to save data." : "You're sending 480p. It can still go on air. For 720p, move to a stronger signal or WiFi."
-      : `You're sending ${mySize}p. That's about ${sendingNeeds(mySize >= 1080 ? 1080 : 720, usual).gb.toFixed(1)} GB an hour of your data.`,
+    text: sendingText(mySize, room.sharpSeats?.[me] === false, usual),
   } : null;
 
   // What both views show: the stage's sound, the moderators sheet, an invitation to the stage, the recording question, the share sheet.

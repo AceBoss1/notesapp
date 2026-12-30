@@ -73,7 +73,9 @@ export const RID: Record<ViewSize, string> = { full: "a", big: "b", small: "c" }
 export type SmallCap = { kbps: number; fps: number; height: number };
 // shortSide: what the camera gives now. The three are always agreed when the camera goes up, whatever is sent at first, so that a size can start
 // or stop later without the camera going down. null: this camera has nothing more to give, so it sends one size, as everywhere else.
-export function sharpEncodings(small: SmallCap, shortSide: number, on: { big: boolean; full: boolean }): (RTCRtpEncodingParameters & { rid: string })[] | null {
+// The part of the browser's RTCRtpEncodingParameters used here, written out: the live-rooms worker shares this file and has no browser types.
+export type Encoding = { rid?: string; active?: boolean; maxBitrate?: number; maxFramerate?: number; scaleResolutionDownBy?: number };
+export function sharpEncodings(small: SmallCap, shortSide: number, on: { big: boolean; full: boolean }): (Encoding & { rid: string })[] | null {
   if (shortSide <= small.height * 1.1) return null;
   const fps = Math.max(small.fps, 25), room = (h: number) => shortSide > h * 0.9;
   return [
@@ -97,7 +99,7 @@ export const cleanViewSize = (v: unknown, most: ViewSize = "full"): ViewSize => 
 export function sizesFor(studio: Pick<StudioState, "layout" | "focus" | "screen"> | null | undefined, onAir: readonly string[], hostUid: string, frame: 1280 | 1920, most: ViewSize): Record<string, ViewSize> {
   const tiles = studio ? programTiles(studio, onAir, hostUid) : [...onAir], n = tiles.length;
   const layout = studio ? layoutFor(studio.layout, n, !!studio.screen) : n <= 1 ? "solo" : "grid";
-  const share = (i: number) => (layout === "solo" ? 1 : layout === "spotlight" ? (i ? 0.3 : 0.7) : layout === "pip" ? (i ? 0.16 : 1) : layout === "quarter" ? (i ? 0.5 : 1) : layout === "row" ? 1 / n : n <= 4 ? 0.5 : 0.33);
+  const share = (i: number) => (layout === "solo" ? 1 : layout === "spotlight" ? (i ? 0.3 : 0.7) : layout === "pip" ? (i ? 0.16 : 1) : layout === "quarter" ? (i ? 0.4 : 1) : layout === "row" ? 1 / n : n <= 4 ? 0.5 : 0.33);
   return Object.fromEntries(tiles.map((u, i) => { const px = share(i) * frame * 0.95; return [u, cleanViewSize(px <= 820 ? "small" : px <= 1300 ? "big" : "full", most)]; }));
 }
 
@@ -176,3 +178,8 @@ export function sendingNeeds(size: 480 | 720 | 1080, small = 600): { gb: number;
   const kbps = SOUND_KBPS + small + (size >= 720 ? SHARP.online.kbps : 0) + (size >= 1080 ? SHARP.screen.kbps : 0);
   return { gb: gbPerHour(kbps), mbps: Math.ceil(kbps / 0.75 / 1000) };
 }
+
+// What a volunteer's phone says about its own picture (components/studio/SendingSize.tsx). small: the usual size's bitrate, from Admin.
+export const sendingText = (size: number, held: boolean, small?: number) => (softFull(size)
+  ? held ? "You're sending 480p, to save data." : "You're sending 480p. It can still go on air. For 720p, move to a stronger signal or WiFi."
+  : `You're sending ${size}p. That's about ${sendingNeeds(size >= 1080 ? 1080 : 720, small).gb.toFixed(1)} GB an hour of your data.`);

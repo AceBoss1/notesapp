@@ -134,9 +134,9 @@ export function PictureSizeView({ view, act, busy, msg, bad }: { view: PictureVi
       <section>
         <h2 className="font-display text-2xl text-ink">What each size costs</h2>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[38rem] border-collapse text-left text-sm">
-            <thead><tr className="border-b border-rule"><th className="py-2 pr-4"><span className="sr-only">What</span></th><th className="px-2 py-2 font-semibold">{usual.height}p</th><th className="px-2 py-2 font-semibold">720p</th><th className="px-2 py-2 font-semibold">1080p</th></tr></thead>
-            <tbody>{uses.map(([a, b, d, e]) => <tr key={a} className="border-b border-rule"><td className="py-2 pr-4 text-ink">{a}</td><td className="px-2 py-2 text-slate">{b}</td><td className="px-2 py-2 font-semibold text-ink">{d}</td><td className="px-2 py-2 font-semibold text-ink">{e}</td></tr>)}</tbody>
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead><tr className="border-b border-rule"><th className="py-2 pr-2 sm:pr-4"><span className="sr-only">What</span></th><th className="px-1.5 py-2 align-bottom sm:px-2 font-semibold">{usual.height}p</th><th className="px-1.5 py-2 align-bottom sm:px-2 font-semibold">720p</th><th className="px-1.5 py-2 align-bottom sm:px-2 font-semibold">1080p</th></tr></thead>
+            <tbody>{uses.map(([a, b, d, e]) => <tr key={a} className="border-b border-rule"><td className="py-2 pr-2 sm:pr-4 text-ink">{a}</td><td className="px-1.5 py-2 align-top sm:px-2 text-slate">{b}</td><td className="px-1.5 py-2 align-top sm:px-2 font-semibold text-ink">{d}</td><td className="px-1.5 py-2 align-top sm:px-2 font-semibold text-ink">{e}</td></tr>)}</tbody>
           </table>
         </div>
         <p className="mt-3 text-sm text-slate">A phone at 720p sends {usual.height}p as well, and one at 1080p sends all three, so each viewer gets the size they chose. 1080p is only sent from a camera on air, while an approved screen is watching. An app&apos;s feed (Larix, DJI Fly) sends one size, so everyone who sees it gets that one. The election page&apos;s 720p doesn&apos;t use these cents: it&apos;s made once and kept as files.</p>

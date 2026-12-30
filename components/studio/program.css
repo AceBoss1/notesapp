@@ -22,10 +22,10 @@
 .nls-tiles[data-layout="pip"] > .nls-tile:first-child { position: absolute; inset: 1.2cqw 2.5cqw 1.4cqw; }
 .nls-pips { position: absolute; right: 3.5cqw; bottom: 2.4cqw; display: flex; gap: 0.8cqw; z-index: 2; }
 .nls-pips .nls-tile { width: 15cqw; aspect-ratio: 16 / 10; }
-/* A quarter of the picture for a second report (owner, 30 Dec 2026): 480p looks sharp at this size. */
+/* About a quarter of the picture for a second report (owner, 30 Dec 2026): 480p looks sharp at this size, and the face in the middle stays clear. */
 .nls-tiles[data-layout="quarter"] { display: block; }
 .nls-tiles[data-layout="quarter"] > .nls-tile:first-child { position: absolute; inset: 1.2cqw 2.5cqw 1.4cqw; }
-.nls-tiles[data-layout="quarter"] > .nls-tile:nth-child(2) { position: absolute; right: 3.5cqw; bottom: 2.4cqw; width: 47.5cqw; height: 50%; z-index: 2; box-shadow: 0 0 0 0.25cqw #fff; }
+.nls-tiles[data-layout="quarter"] > .nls-tile:nth-child(2) { position: absolute; right: 3.5cqw; bottom: 2.4cqw; width: 37cqw; aspect-ratio: 16 / 9; z-index: 2; box-shadow: 0 0 0 0.25cqw #fff; }
 .nls-tile { position: relative; overflow: hidden; border-radius: 0.4cqw; box-shadow: 0 0 0 0.1cqw rgba(255,255,255,.16); background: linear-gradient(165deg, #3b2c33, #1b1418 70%); min-height: 0; min-width: 0; }
 .nls-tile:nth-child(3n+2) { background: linear-gradient(200deg, #2a3440, #12171d 70%); }
 .nls-tile:nth-child(3n) { background: linear-gradient(170deg, #3d3524, #17140e 70%); }

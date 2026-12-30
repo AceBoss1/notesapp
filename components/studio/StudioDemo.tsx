@@ -15,6 +15,7 @@ import ScorePanel from "./ScorePanel";
 import { applyScore, cleanRundown } from "@/lib/studio-score";
 import { DEFAULT_MIX, cleanMixPatch, type MixState } from "@/lib/studio-mix";
 import { CameraCodeSheet } from "./PhoneCameras";
+import SaverBar from "./SaverBar";
 import { CallersTryPanel, MomentsTryPanel, StandbyTryPanel } from "./CallersTry";
 import { updateStrap } from "@/lib/studio-crew";
 import { PRO_ON_AIR_MAX, PRO_SEATS_MAX } from "@/lib/rooms";
@@ -48,6 +49,8 @@ const CR_FILES: CamRecView[] = [
 ];
 const LABELS: Record<string, string> = { host: "Camera 1 · Host desk", g1: "Camera 6 · Guest chair" };
 const ADDED: Record<string, string> = { host: "16:58", g1: "17:02", g2: "17:04", g3: "17:05", p1: "17:01", p2: "17:01", p3: "17:03", p4: "17:06" };
+// Pro mode: what each camera sends, in a live approved for 720p (lib/picture-size.ts). Camera 3 is on a weak network.
+const SIZE: Record<string, number> = { host: 720, g1: 720, g2: 720, g3: 480, p1: 720, p2: 480, p3: 720, p4: 720 };
 const SAMPLE = [
   { id: "c1", from: "v1", name: "Efua Addo", avatar: "", text: "We need to re-embrace our culture and survive economically, looking at the current state of affairs." },
   { id: "c2", from: "v2", name: "Jabari Mwangi", avatar: "", text: "The Oyo Empire had checks on the Alaafin long before Westminster. Why is this not in our syllabus?" },
@@ -88,6 +91,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
   const [shot, setShot] = useState<string[] | null>(null);
   const [shotLayout, setShotLayout] = useState<StudioLayout | null>(null);
   const [qr, setQr] = useState(false);
+  const [saver, setSaver] = useState(false); // Pro mode: all viewers on 480p
   const [crSet, setCrSet] = useState<CamRecSetting>({ on: true, where: "server", at: "", by: "host" }); // Pro mode: every camera's recording
   const [tbTalk, setTbTalk] = useState<string[] | "all" | null>(null); // Pro mode: talkback, held to whom
   const [tbCues, setTbCues] = useState<{ uid: string; text: string; at: string; ack?: string }[]>([]);
@@ -167,15 +171,19 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
     if (!on) setStudio((s) => ({ ...s, focus: s.focus === u ? "" : s.focus }));
   };
 
+  // A second report beside the one on air, or in a quarter of its picture, straight on air (AudioRoom.tsx showBeside).
+  const lead = (u: string) => [studio.focus, ...onAir].find((x) => !!x && x !== u && onAir.includes(x));
+  const beside = (u: string, layout: "auto" | "quarter") => { const l = lead(u); if (!l) return; setOnAir([l, u]); setShot(null); setStudio((s) => ({ ...s, layout, focus: layout === "quarter" ? l : "" })); };
   const pv = (shot ?? onAir).filter((u) => stage.includes(u));
   const people: BackstagePerson[] = [
     ...stage.map((u): BackstagePerson => ({
       uid: u, name: u === "host" ? `${PEOPLE[u].name} (you)` : PEOPLE[u].name, avatar: "", stream: u === "host" ? cam : null, mirror: u === "host" && !screen,
-      onStage: !pro || onAir.includes(u), badge: pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : PEOPLE[u].role, ...(pro ? { label: LABELS[u], added: ADDED[u] } : {}), micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
+      onStage: !pro || onAir.includes(u), badge: pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : PEOPLE[u].role, ...(pro ? { label: LABELS[u], added: ADDED[u], size: SIZE[u] } : {}), micOff: u === "host" && muted, talking: studio.said.at(-1)?.uid === u, focus: studio.layout !== "auto" && studio.layout !== "grid" && (studio.focus || "host") === u,
       primary: u === "host" ? undefined : { label: "Remove from stage", run: () => toStage(u, false) },
       actions: [
         ...(pro ? [pv.includes(u) ? { label: "Remove from preview", run: () => setShot(pv.filter((x) => x !== u)) } : { label: "Add to preview", run: () => (pv.length < PRO_ON_AIR_MAX ? setShot([...pv, u]) : flash(`Up to ${PRO_ON_AIR_MAX} on air at once.`)) },
-          onAir.includes(u) ? { label: "Take off air now", run: () => setOnAir(onAir.filter((x) => x !== u)) } : { label: "Put on air now", run: () => setOnAir([...onAir, u]) }] : []),
+          onAir.includes(u) ? { label: "Take off air now", run: () => setOnAir(onAir.filter((x) => x !== u)) } : { label: "Put on air now", run: () => setOnAir([...onAir, u]) },
+          ...(lead(u) ? [{ label: `Side by side with ${PEOPLE[lead(u)!].name}`, run: () => beside(u, "auto") }, { label: `Quarter inset on ${PEOPLE[lead(u)!].name}`, run: () => beside(u, "quarter") }] : [])] : []),
         ...(stage.length > 1 ? [{ label: "Put in focus", run: () => void desk.set("focus", { focus: u === "host" ? "" : u }) }] : []),
         { label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: PEOPLE[u].name, role: PEOPLE[u].role === "Host" ? "Host" : studio.lower.role, on: true } }) },
         ...(u !== "host" ? [{ label: "Remove from stage", run: () => toStage(u, false), danger: true }] : []),
@@ -214,7 +222,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
         onClear={() => { setShot(null); setShotLayout(null); }} /> : undefined}
       stage={<ProgramFrame studio={studio} stage={pro ? onAir : stage} hostUid="host" me="host" person={(u) => PEOPLE[u]} videos={{}} myCam={cam} talking={studio.said.length ? { [studio.said.at(-1)!.uid]: true } : {}} sub={(u) => (u === "host" ? "Host" : "")} pro={pro} hideSubs={!cc} />}
       layoutBar={<LayoutBar layout={studio.layout} busy={desk.busy === "layout"} onPick={(l) => void desk.set("layout", { layout: l })} screen={studio.screen ? PEOPLE[studio.screen]?.name : ""} />}
-      backstage={<Backstage people={people} empty={pro ? PRO_SEATS_MAX + 1 - stage.length : Math.max(0, SEATS + 1 - stage.length - backstage.length)} onInvite={() => flash("In a live, this copies the live's link for a guest.")} inviteHint="Invite a guest" />}
+      backstage={<>{pro && <SaverBar saver={saver ? { at: "", why: "producer" } : undefined} busy={false} onChange={setSaver} />}<Backstage people={people} empty={pro ? PRO_SEATS_MAX + 1 - stage.length : Math.max(0, SEATS + 1 - stage.length - backstage.length)} onInvite={() => flash("In a live, this copies the live's link for a guest.")} inviteHint="Invite a guest" /></>}
       controls={controls}
       tabs={[
         {
