@@ -2,7 +2,7 @@
 // The callers' part of Media Studio Pro to try with sample people, nothing sent anywhere: CallersTryPanel is the Callers tab on /studio?pro=1,
 // CallersTry is /studio/callers, the screens a caller, a volunteer, the call phone and the drone's frame show. The real components, drawn
 // with made-up names. A phone's box holds "fixed" screens inside it because it has a transform.
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FULL_CROP, isFullCrop, type CallerWant, type Crop, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import type { CrewView, InviteView } from "@/lib/studio-crew-server";
 import { CallerSeat, WaitingCard, WantForm } from "./CallIn";
@@ -134,7 +134,13 @@ export const FEED: FeedPage = { key: "yourcodeisputhere2027", url: "https://note
 export const DJI_FEED: FeedPage = { ...FEED, kind: "dji", key: "yourcode2027", label: "DJI Mini 4 Pro, Kano", address: "rtmp://203.0.113.9/live/yourcode2027" };
 export const APP_ROWS = (["on", "waiting"] as const).map((state, i) => ({ seat: `s${i}`, state, f: { owner: "h", kind: "phone" as const, label: i ? "Drone, Kano" : "Drone, Lagos Island", at: "", ...(i ? {} : { crop: { x: 0.08, y: 0.1, w: 0.82, h: 0.8 } }) } }));
 
+// The sample's "9 min ago" is worked out when this file loads, so it's drawn in the browser only: the server's figure would be older.
 export default function CallersTry() {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  return here ? <TryAll /> : <p className="py-20 text-center text-slate">Opening the samples…</p>;
+}
+function TryAll() {
   const [feed, setFeed] = useState<FeedPage>(FEED);
   const [inv, setInv] = useState<InviteView>(INVITE), [want, setWant] = useState<CallerWant | null>(null), [seatWant, setSeatWant] = useState<CallerWant>("audio"), [muted, setMuted] = useState(false), [air, setAir] = useState(false);
   const [on, setOn] = useState(true), [label, setLabel] = useState("Phone line"), [vol, setVol] = useState(0.8), [crop, setCrop] = useState<Crop>({ x: 0.08, y: 0.1, w: 0.82, h: 0.8 }), [note, setNote] = useState("");
