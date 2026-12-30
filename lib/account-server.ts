@@ -72,6 +72,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     showMoments: strip(await docs(db, "studioMoments", "by", uid), ["hostUid"]), // moments you saved in the studio (lib/studio-moments.ts)
     showAirTime: strip(await docs(db, "studioAir", "uid", uid), []), // your minutes on air as a standby guest in someone's show
     showLinks: strip(await docs(db, "studioCrewLinks", "hostUid", uid), ["code"]), // the private links you made for your own shows
+    electionObserver: (await db.doc(`electionObservers/${uid}`).get()).data() ?? null, // enrolling to report the election (lib/election-observers.ts)
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
     messagesSent: await sentMessages(db, uid), // direct messages and group messages you wrote
@@ -362,6 +363,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     ...(await own("studioCrewLinks", "hostUid", uid)),
     ...(await db.doc(`electionReporters/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election reporter's badge (lib/election-badge-server.ts)
     ...(await db.doc(`studioCrewGroups/${uid}`).get().then((d) => (d.exists ? [d] : []))),
+    ...(await db.doc(`electionObservers/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election observers' portal
+    ...(await own("electionObserversLog", "uid", uid)),
     ...(await db.doc(`bookingLinks/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the Book a call link (lib/book-call.ts)
     ...(await Promise.all(["linkedin", "x"].map((p) => db.doc(`socialConnections/${uid}_${p}`).get()))).filter((d) => d.exists), // their saved access tokens
   ];

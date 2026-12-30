@@ -111,6 +111,47 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   expect(errors, "no script errors").toEqual([]);
 });
 
+// The election observers' portal (/election/observers): closed on the real page, and every step on the sample page with made-up people. Pictures as above.
+test("observers: closed until it's opened, and the sample steps work", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const shot = (name: string, sel: string) => page.locator(sel).first().screenshot({ path: info.outputPath(`screen-${info.project.name}-observers-${name}.png`) });
+  await page.goto("/election/observers", { waitUntil: "networkidle" });
+  await expect(page.locator("[data-closed]")).toContainText("Enrolment isn't open yet");
+  await page.goto("/election/observers/sample", { waitUntil: "networkidle" });
+  const enrol = page.locator('[data-try="enrol"]');
+  await enrol.getByLabel(/Your observer group/).fill("yiaga");
+  await enrol.getByRole("button", { name: "YIAGA AFRICA" }).click();
+  await expect(enrol.locator("[data-group]")).toHaveText("YIAGA AFRICA");
+  await shot("enrol", '[data-try="enrol"]');
+  const phone = page.locator('[data-try="test"]');
+  await phone.getByRole("button", { name: "Start the test" }).click();
+  await expect(phone).toContainText("You can send: live video");
+  await shot("phone", '[data-try="test"]');
+  await expect(page.locator('[data-try="id"]')).toContainText(/2027 Volunteer Election Reporter/i);
+  await shot("id", '[data-try="id"]');
+  const train = page.locator('[data-try="train"]');
+  await train.getByRole("button", { name: /Holding the phone/ }).click();
+  await shot("training", '[data-try="train"]');
+  await train.getByRole("button", { name: "I've read this" }).click();
+  await expect(train.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
+  await page.locator('[data-try="practice"]').getByRole("button", { name: /1 place left/ }).click();
+  await expect(page.locator('[data-try="practice"]')).toContainText("Practice call with a producer");
+  await shot("practice", '[data-try="practice"]');
+  await expect(page.locator('[data-try="kit"]')).toContainText("LA-014-B");
+  await shot("kit", '[data-try="kit"]');
+  const team = page.locator('[data-try="team"]');
+  await team.getByRole("button", { name: "Choose Bisi" }).click();
+  await expect(team).toContainText("Bisi is chosen");
+  await shot("team", '[data-try="team"]');
+  await team.getByRole("tab", { name: "Where you have people" }).click();
+  await expect(team).toContainText("Nobody yet. Ask a partner group.");
+  await shot("cover", '[data-try="team"]');
+  await team.getByRole("tab", { name: "Settings" }).click();
+  await shot("settings", '[data-try="team"]');
+  expect(errors, "no script errors").toEqual([]);
+});
+
 // The page for a big crowd (/watch/sample): made-up words, no sign-in. Pictures are kept with the run, as above.
 test("a crowd live: the sample page, the full page and the invitation", async ({ page }, info) => {
   const errors: string[] = [];
