@@ -6,8 +6,10 @@ import Link from "@/components/IntentLink";
 import { capi, field } from "@/components/community/api";
 import { useSignedIn } from "@/components/lives/LivePlayer";
 import {
-  DEVICES_MAX, LEVEL_LABEL, OBSERVERS_PATH, QUIZ_PASS, STEPS, STOPS_EACH_MAX, TRAIN_STEPS, VOTES, deviceTag, lagosTime, levelOf, stepsDone, trainedSteps, type Observer, type ObserverView, type StepId, type Stop,
+  DEVICES_MAX, LEVEL_LABEL, OBSERVERS_PATH, QUIZ_PASS, STEPS, STOPS_EACH_MAX, TRAIN_STEPS, VOTES, deviceTag, lagosTime, levelOf, stepsDone, trained, trainedSteps, type Observer, type ObserverView, type StepId, type Stop,
 } from "@/lib/election-observers";
+import { CHECKS, checkView, dueText, lastText, lateText, nextChecks, type CheckPlan } from "@/lib/election-checkins";
+import { courseHref } from "@/lib/courses";
 import { ELECTION_BADGE, ELECTION_BADGE_NOTE } from "@/lib/election-badge";
 import { LESSONS, QUIZ } from "@/lib/election-training";
 import EnrolForm from "./EnrolForm";
@@ -25,7 +27,7 @@ export default function ObserverPortal() {
   return <ObserverPortalView key={v.me ? "in" : "new"} v={v} signedIn={!!user} act={async (b) => { const r = await capi<Record<string, unknown>>("/api/election/observers", b); await load(); return r; }} />;
 }
 
-export function ObserverPortalView({ v, signedIn, act, test, start }: { v: ObserverView; signedIn: boolean; act: Act; test?: Tester; start?: StepId }) {
+export function ObserverPortalView({ v, signedIn, act, test, start, clockAt }: { v: ObserverView; signedIn: boolean; act: Act; test?: Tester; start?: StepId; clockAt?: number }) {
   const me = v.me, done = stepsDone(me), next = encodeURIComponent(OBSERVERS_PATH);
   const now = STEPS.find((s) => !done[s.id])?.id ?? "join";
   const [open, setOpen] = useState<StepId | null>(start ?? null), [err, setErr] = useState(""), [said, setSaid] = useState("");
@@ -53,7 +55,7 @@ export function ObserverPortalView({ v, signedIn, act, test, start }: { v: Obser
   const may = (s: StepId) => s === "enrol" || (!!me && (s === "equipment" || s === "chosen" || me.status === "chosen"));
   const note: Partial<Record<StepId, string>> = {
     ...(me?.equipment ? { equipment: LEVEL_LABEL[levelOf(me.equipment)!] } : {}), ...(me?.tag ? { chosen: `Your tag is ${me.tag}` } : {}),
-    ...(me?.status === "chosen" ? { training: `${trainedSteps(me.training)} of ${TRAIN_STEPS} done` } : {}), ...(me?.practice && !me.practice.doneAt ? { practice: lagosTime(me.practice.at) } : {}),
+    ...(me?.status === "chosen" ? { training: v.course ? (trained(me.training) ? "Course finished" : v.course.title) : `${trainedSteps(me.training)} of ${TRAIN_STEPS} done` } : {}), ...(me?.practice && !me.practice.doneAt ? { practice: lagosTime(me.practice.at) } : {}),
     ...(me?.joined ? { join: me.joined.status === "in" ? "You're in" : "Waiting for a yes" } : {}),
   };
   const body = (s: StepId) => {
@@ -64,7 +66,7 @@ export function ObserverPortalView({ v, signedIn, act, test, start }: { v: Obser
         ? <div className="space-y-2 text-sm text-ink"><p>You&apos;ve been chosen for <b>{me.lga}, {me.state}</b>, as <b>{me.access === "reporter" ? "a reporter" : "someone who sends updates"}</b>.</p><p className="text-slate">{me.access === "reporter" ? "Producers can call you up to speak on air." : "You send text, photos and clips, and you don't go on air."} Your device tags start with <b>{me.tag}</b>.</p></div>
         : <p className="text-sm text-slate">We check your group with INEC&apos;s list and ask your contact person to confirm you. Then the team chooses people by state, equipment and language. You&apos;ll get a notification either way.</p>;
       case "id": return <IdStep me={me!} v={v} act={act} fail={setErr} />;
-      case "training": return <TrainingStep me={me!} act={act} fail={setErr} />;
+      case "training": return v.course && !(trained(me!.training) && !me!.training?.course) ? <CourseStep v={v} done={trained(me!.training)} /> : <TrainingStep me={me!} act={act} fail={setErr} />;
       case "practice": return <PracticeStep me={me!} v={v} act={run} />;
       case "devices": return <KitStep me={me!} act={run} />;
       case "join": return <JoinStep me={me!} v={v} act={run} />;
@@ -72,6 +74,7 @@ export function ObserverPortalView({ v, signedIn, act, test, start }: { v: Obser
   };
   return (
     <div data-observer>
+      {me && <CheckIn me={me} plan={v.plan} act={run} clockAt={clockAt} />}
       {err && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{err}</p>}
       {said && <p className="mb-3 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{said}</p>}
       <ol className="space-y-2">
@@ -90,6 +93,38 @@ export function ObserverPortalView({ v, signedIn, act, test, start }: { v: Obser
         })}
       </ol>
       {me && <Forget act={run} />}
+    </div>
+  );
+}
+
+// On the day, above the steps: when we should next hear from them, and one press to say how it is (lib/election-checkins.ts).
+function CheckIn({ me, plan, act, clockAt }: { me: Observer; plan: CheckPlan; act: (b: Record<string, unknown>, then?: string) => Promise<boolean>; clockAt?: number }) {
+  const [now, setNow] = useState<number | null>(clockAt ?? null), [busy, setBusy] = useState("");
+  useEffect(() => { if (clockAt) return; setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [clockAt, me]);
+  const c = now === null ? null : checkView(me, plan, now);
+  if (!c) return null;
+  const late = c.level >= 2, stops = c.last?.kind === "arrived" || c.last?.kind === "ok" || c.last?.kind === "spoke";
+  return (
+    <section aria-label="Checking in today" data-checkin={c.state} className={`card mb-4 p-4 ${late ? "border-red-700" : "border-crimson"}`}>
+      <p className="font-ui text-xs font-bold text-crimson">Checking in today</p>
+      <p className="mt-1 font-ui text-lg font-bold text-ink" role="status">{c.state === "done" ? "You're finished for today. Thank you." : dueText(c)}</p>
+      {c.lateBy > 0 && c.state !== "done" && <p className={`mt-1 text-sm font-semibold ${late ? "text-red-700" : "text-ink"}`}>{late ? `You're ${lateText(c.lateBy)}. Tell us you're fine, or your team will call you.` : "It's time to tell us how you are."}</p>}
+      <p className="mt-1 text-sm text-slate">{lastText(c)}</p>
+      <div className="mt-3 grid gap-2">{nextChecks(c).map((k, i) => <button key={k} type="button" disabled={!!busy} onClick={async () => { setBusy(k); await act({ action: "check", kind: k }, "Thank you. We know you're fine."); setBusy(""); }} className={`${i ? "btn-ghost" : "btn-primary"} w-full disabled:opacity-50`}>{busy === k ? "Sending…" : k === "arrived" && c.last ? (c.state === "done" ? "I'm back at work" : stops || c.last.kind === "left" ? "I've reached my next stop" : "I've arrived") : CHECKS.find((x) => x.id === k)!.label}</button>)}</div>
+      <p className="mt-3 text-xs text-slate">Check in when you arrive, every two hours, when you leave and when you&apos;re home. We don&apos;t track your phone. If this page won&apos;t open, call your producer. If you&apos;re in danger, leave first.</p>
+    </section>
+  );
+}
+
+// The training when the team has set a Notes Academy course for it. It has its own lessons, videos and quiz, and this step ticks itself.
+function CourseStep({ v, done }: { v: ObserverView; done: boolean }) {
+  const c = v.course!;
+  return (
+    <div className="space-y-3 text-sm" data-course>
+      {done && <p className="font-semibold text-green-700">You&apos;ve finished the training.</p>}
+      <div className="rounded-xl border border-rule p-3"><b className="block text-ink">{c.title}</b><span className="text-xs text-slate">A free course on Notes Academy, with the same account</span></div>
+      <Link href={courseHref(c.slug)} className={`${done ? "btn-ghost" : "btn-primary"} flex w-full`}>{done ? "Look at the course again" : "Open the course"}</Link>
+      {!done && <p className="text-slate">Finish every lesson and pass the quiz, then come back here. This step ticks itself. If you&apos;ve already finished it, you don&apos;t need to do it again.</p>}
     </div>
   );
 }
@@ -219,7 +254,7 @@ function JoinStep({ me, v, act }: { me: Observer; v: ObserverView; act: (b: Reco
   if (me.joined) return (
     <div className="space-y-3 text-sm"><p className="font-semibold text-ink">{me.joined.status === "in" ? "You're in the show's team." : "You've asked to join. A producer will say yes shortly."}</p>
       {v.crewCode && <Link href={`/studio/join/${v.crewCode}`} className="btn-primary flex w-full">Open your reporter page</Link>}
-      <p className="text-slate">On the day, open that page and tap <b>I&apos;m ready to report</b>. Allow notifications so your phone rings when a producer calls you up.</p></div>
+      <p className="text-slate">On the day, open that page and tap <b>I&apos;m ready to report</b>. Allow notifications so your phone rings when a producer calls you up. Check in on this page through the day, so we know you&apos;re fine.</p></div>
   );
   const left = STEPS.filter((s) => s.id !== "join" && !d[s.id]);
   if (left.length) return <p className="text-sm text-slate">Still to do: {left.map((s) => s.label.toLowerCase()).join(", ")}.</p>;
