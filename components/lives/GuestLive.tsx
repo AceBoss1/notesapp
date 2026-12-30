@@ -1,5 +1,6 @@
 "use client";
 
+import CutVideo from "@/components/studio/CutVideo";
 import { ELECTION_BADGE } from "@/lib/election-badge";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
@@ -242,7 +243,7 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   const rb = "flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-lg text-white backdrop-blur";
   return (
     <div className="relative overflow-hidden rounded-3xl bg-ink text-white" style={{ minHeight: 560 }}>
-      {main ? <Video stream={videos[main.uid]} /> : (
+      {main ? <CutVideo stream={videos[main.uid]} crop={main.crop} /> : (
         <div className="absolute inset-0 flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {v.poster || v.host.avatar ? <img src={v.poster || v.host.avatar} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" /> : null}
@@ -292,11 +293,6 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   );
 }
 
-function Video({ stream }: { stream: MediaStream }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />;
-}
 function Sound({ stream }: { stream: MediaStream }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) { ref.current.srcObject = stream; void ref.current.play().catch(() => {}); } }, [stream]);

@@ -15,6 +15,7 @@ import { slugify } from "./firestore-notes";
 import { onAirOf, pullsFor, presentIn, type RoomDoc, type RoomRelayRecord } from "./rooms";
 import { videoPullsFor } from "./rooms-live";
 import { studioOf, studioOn } from "./studio";
+import { cropsOf } from "./studio-crew";
 import { RelayError, cleanSdp, relayClient, type RelayClient } from "./rooms-relay-server";
 import { readRecorderToken, recorderToken, signBody } from "./recorder-sign";
 import { recordingHoursWithPass } from "./staff-pass";
@@ -295,7 +296,7 @@ export async function recorderState(db: Firestore, token: unknown, now = new Dat
     stage: onAirOf(r, now.getTime()).filter((u) => r.joined?.[u]).map((u) => ({ uid: u, name: r.joined[u].name, avatar: r.joined[u].avatar ?? "", ...(u === r.hostUid ? { sub: "Host" } : r.mods?.[u] ? { sub: "Moderator" } : r.callers?.[u]?.standby ? { sub: standbyTitle(r.callers[u].standby) } : {}), ...(r.callers?.[u]?.badge ? { badge: true } : {}) })),
     pro: r.pro === true,
     // Media Studio Pro's picture (lib/studio.ts): drawn by the recorder page for what goes out, just as viewers in the live see it.
-    studio: studioOn(r) ? studioOf(r) : null,
+    studio: studioOn(r) ? studioOf(r) : null, crops: cropsOf(r),
     pulls: r.status === "live" ? pullsFor(r, RECORDER_UID, now.getTime()) : [],
     videoPulls: r.status === "live" && r.mode === "relay" ? videoPullsFor(r, RECORDER_UID, false, now.getTime()) : [],
     hostUid: r.hostUid,

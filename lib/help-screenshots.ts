@@ -16,6 +16,7 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/studio-callers/updates.webp", caption: "Updates from people waiting and from your team. Show on screen marks one as provisional.", width: 540, height: 1026 },
     { src: "/help/screenshots/studio-callers/on-screen.webp", caption: "An update on the lower third, marked Provisional, with an election reporter's badge beside a name.", width: 1280, height: 593 },
     { src: "/help/screenshots/studio-callers/state-desk.webp", caption: "A state lead's desk on their phone: only Lagos, with someone put forward to the producers. Sample people.", width: 540, height: 1098 },
+    { src: "/help/screenshots/studio-callers/feed-phone.webp", caption: "What the phone that flies the drone shows after scanning the producer's code. Sample show.", width: 540, height: 1398 },
   ],
   "report-for-a-show": [
     { src: "/help/screenshots/report-for-a-show/join.webp", caption: "Your private link: your state, where you'll be, your device and any planned stops.", width: 540, height: 886 },

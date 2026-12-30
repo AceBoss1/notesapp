@@ -3,14 +3,15 @@
 // controls: Preview and Take"). The producer builds the next shot in Preview (only on their own screen), then Take puts it on air for
 // everyone in one step (rooms-server studioStep "take"). Same panel on a laptop and a phone: Preview beside or under the Program.
 import ProgramFrame from "./ProgramFrame";
+import type { Crop } from "@/lib/studio-crew";
 import { PRO_ON_AIR_MAX } from "@/lib/rooms";
 import { STUDIO_LAYOUTS, type StudioLayout, type StudioState } from "@/lib/studio";
 import type { ProgramPerson } from "./ProgramFrame";
 
-export default function ProgramDesk({ studio, preview, onAir, backstage, hostUid, me, person, videos, myCam, layout, setLayout, busy, onTake, onClear }: {
+export default function ProgramDesk({ studio, preview, onAir, backstage, hostUid, me, person, videos, myCam, layout, setLayout, busy, onTake, onClear, crops }: {
   studio: StudioState; preview: string[]; onAir: string[]; backstage: number; hostUid: string; me: string;
   person: (uid: string) => ProgramPerson; videos: Record<string, MediaStream>; myCam: MediaStream | null;
-  layout: StudioLayout; setLayout: (l: StudioLayout) => void; busy: boolean; onTake: () => void; onClear: () => void;
+  layout: StudioLayout; setLayout: (l: StudioLayout) => void; busy: boolean; onTake: () => void; onClear: () => void; crops?: Record<string, Crop>;
 }) {
   const same = preview.length === onAir.length && preview.every((u, i) => u === onAir[i]) && layout === studio.layout;
   return (
@@ -22,7 +23,7 @@ export default function ProgramDesk({ studio, preview, onAir, backstage, hostUid
       <div className="mt-2 grid gap-2.5 sm:grid-cols-[minmax(0,260px)_1fr]">
         <div className="overflow-hidden rounded-lg ring-2 ring-[#35C27A]/60">
           {preview.length
-            ? <ProgramFrame studio={{ ...studio, layout }} stage={preview} hostUid={hostUid} me={me} person={person} videos={videos} myCam={myCam} hideSubs />
+            ? <ProgramFrame studio={{ ...studio, layout }} stage={preview} hostUid={hostUid} me={me} person={person} videos={videos} myCam={myCam} crops={crops} hideSubs />
             : <div className="flex aspect-video items-center justify-center bg-black/40 p-3 text-center text-[11px] text-white/50">Tap “Add to preview” on anyone below to build the next shot.</div>}
         </div>
         <div className="min-w-0 space-y-2">
