@@ -7,6 +7,7 @@ import { CommunityError } from "../../lib/community-server";
 import * as K from "../../lib/studio-crew-server";
 import * as R from "../../lib/rooms-server";
 import * as S from "../../lib/studio-safety-server";
+import * as T from "../../lib/studio-standby-server";
 import * as B from "../../lib/election-badge-server";
 import type { PushPayload } from "../../lib/push-server";
 
@@ -88,6 +89,16 @@ const member = (uid: string, access: string, state: string, place: string) => db
   await fails(B.showBadge(db, "sd", true, Date.parse("2027-01-20")), 409, "not before the elections are over");
   await B.showBadge(db, "sd", true, Date.parse("2027-02-08")); assert.ok((await db.doc("users/sd").get()).data()!.electionReporter); await B.showBadge(db, "sd", false, Date.parse("2027-02-08")); assert.equal((await db.doc("users/sd").get()).data()!.electionReporter, undefined);
   await fails(K.updateShown(db, "sd", ID, u1.id), 403); await K.updateShown(db, "sprod", ID, u1.id);
+
+  // ── Standby guests: their part, called up from the tab, and each party's minutes ──
+  for (const [u, party] of [["pa", "Party A"], ["pb", "Party B"]]) { await db.doc(`users/${u}`).set({ uid: u, username: u, displayName: u.toUpperCase(), emailVerified: true }); await member(u, "reporter", "", ""); await room.collection("people").doc(u).set({ name: u.toUpperCase(), avatar: "", at, seen: seen() }); await K.setMember(db, "shost", { uid: u, do: "standby", role: "party", party }, now(), deps); }
+  await fails(K.setMember(db, "shost", { uid: "pa", do: "standby", role: "party" }, now(), deps), 400, "no party name"); await fails(K.setMember(db, "sprod", { uid: "pa", do: "standby", role: "presenter" }, now(), deps), 404, "only the host");
+  await fails(T.standbyView(db, "pa", ID), 403); assert.deepEqual((await T.standbyView(db, "sprod", ID)).people.map((p) => [p.party, p.state]), [["Party A", "ready"], ["Party B", "ready"]]);
+  await K.setSafety(db, "shost", ID, false); await K.callUp(db, "sprod", ID, "pa", now(), deps); assert.equal((await T.standbyView(db, "sprod", ID)).people[0].state, "called"); await K.joinLine(db, "pa", ID, { want: "both" });
+  assert.deepEqual((await rd()).callers.pa.standby, { role: "party", party: "Party A" }); assert.equal((await rd()).callers.pa.badge, undefined, "a party's representative never wears the reporter's badge");
+  const t0 = Date.now(); await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0)); await T.countAir(db, ID, new Date(t0 + 1000)); // looking again counts nothing twice
+  await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost"] }, new Date(t0 + 60_000)); let sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 60_000)); assert.equal(sv.people[0].state, "backstage"); assert.equal(sv.people[0].seconds, 60);
+  await R.studioStep(db, "shost", ID, { op: "take", uids: ["shost", "pa"] }, new Date(t0 + 61_000)); await K.lineStep(db, "sprod", ID, "pa", "back", new Date(t0 + 91_000)); sv = await T.standbyView(db, "sprod", ID, new Date(t0 + 200_000)); assert.equal(sv.people[0].seconds, 90, "off the stage stops the count"); assert.equal(sv.people[1].seconds, 0);
 
   await R.endRoom(db, ID); assert.equal((await room.collection("safety").get()).size, 0, "the answers go with the live");
   console.log("ALL OK"); process.exit(0);

@@ -4,6 +4,7 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { CommunityError } from "./community-server";
 import { crewMemberOf } from "./studio-crew-door-server";
+import type { CrewMember } from "./studio-crew";
 import { dojahWidgetUrl } from "./gold";
 import { ELECTION_BADGE, ID_STARTS_MAX, afterElections, idState, mayShowBadge, type BadgeView, type ElectionReporter } from "./election-badge";
 
@@ -23,6 +24,8 @@ export async function idPassed(db: Firestore, uid: string, e?: ElectionReporter)
   const b = r.data();
   return u.data()?.goldBadge?.kind === "identity" || (b?.kind === "identity" && b.track !== "corporate" && b.dojah?.passed === true) || c.data()?.dojah?.passed === true;
 }
+// A presenter, a commentator or a party's representative isn't a volunteer reporter, so never wears it.
+const reports = (m: CrewMember | null) => !!m && m.access !== "updates" && !m.standby;
 const reporterOf = async (db: Firestore, uid: string) => (await ref(db, uid).get()).data() as ElectionReporter | undefined;
 
 // Beside their name in this host's show: a passed check, and this host's approval as a reporter or producer.
@@ -30,13 +33,13 @@ export async function wearsBadge(db: Firestore, hostUid: string, uid: string): P
   try {
     if (!(await electionHost(db, hostUid))) return false;
     const m = await crewMemberOf(db, hostUid, uid);
-    return !!m && m.access !== "updates" && (await idPassed(db, uid, await reporterOf(db, uid)));
+    return reports(m) && (await idPassed(db, uid, await reporterOf(db, uid)));
   } catch { return false; } // a badge is never worth stopping someone from coming on
 }
 export async function badgeView(db: Firestore, hostUid: string, uid: string, now = Date.now()): Promise<BadgeView | null> {
   const [host, m, e] = await Promise.all([electionHost(db, hostUid, now), crewMemberOf(db, hostUid, uid), reporterOf(db, uid)]);
   if (!host && !e?.tookPart) return null;
-  const passed = await idPassed(db, uid, e), approved = !!m && m.access !== "updates";
+  const passed = await idPassed(db, uid, e), approved = reports(m);
   return { offered: host && approved, id: idState(e, passed), approved, badge: passed && approved, tookPart: !!e?.tookPart, mayShow: mayShowBadge(e, passed && !!e?.tookPart, now), show: e?.show === true };
 }
 // For Edit profile: only someone who took part has anything there.
@@ -51,7 +54,7 @@ export async function startReporterId(db: Firestore, hostUid: string, uid: strin
   const e = await reporterOf(db, uid);
   if (await idPassed(db, uid, e)) return { passed: true };
   const m = await crewMemberOf(db, hostUid, uid);
-  if (!m || m.access === "updates" || !(await electionHost(db, hostUid, now.getTime()))) throw new CommunityError(403, "The badge is for reporters a host on our election list has approved.");
+  if (!reports(m) || !(await electionHost(db, hostUid, now.getTime()))) throw new CommunityError(403, "The badge is for reporters a host on our election list has approved.");
   if ((e?.starts ?? 0) >= ID_STARTS_MAX) throw new CommunityError(429, "You've started the check as many times as we allow. Ask the host to write to us.");
   const url = dojahWidgetUrl("personal", `na_${uid}`);
   if (!url) throw new CommunityError(503, "Identity checks aren't set up yet. Try again later.");

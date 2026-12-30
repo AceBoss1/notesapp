@@ -69,6 +69,7 @@ export async function collectExport(db: Firestore, uid: string, email: string) {
     contactCardCounts: await docs(db, "cardStats", "uid", uid), // your card's daily opens, saves and exchanges
     showTeams: strip(await docs(db, "studioCrew", "uid", uid), ["code"]), // the shows' teams you joined: your place, device and planned stops (lib/studio-crew.ts)
     electionReporter: (await db.doc(`electionReporters/${uid}`).get()).data() ?? null, // your identity check for the election reporter's badge: a pass or a fail
+    showAirTime: strip(await docs(db, "studioAir", "uid", uid), []), // your minutes on air as a standby guest in someone's show
     showLinks: strip(await docs(db, "studioCrewLinks", "hostUid", uid), ["code"]), // the private links you made for your own shows
     videoUploads: await docs(db, "videoUploads", "uid", uid),
     moments: await docs(db, "moments", "ownerUid", uid), // only the ones still live; expired ones are already gone
@@ -352,6 +353,8 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
     // A Media Studio Pro show's team (lib/studio-crew-server.ts): their place in others' teams, and their own team, links and groups.
     ...(await own("studioCrew", "uid", uid)),
     ...(await own("studioCrew", "hostUid", uid)),
+    ...(await own("studioAir", "uid", uid)),
+    ...(await own("studioAir", "hostUid", uid)),
     ...(await own("studioCrewLinks", "hostUid", uid)),
     ...(await db.doc(`electionReporters/${uid}`).get().then((d) => (d.exists ? [d] : []))), // the election reporter's badge (lib/election-badge-server.ts)
     ...(await db.doc(`studioCrewGroups/${uid}`).get().then((d) => (d.exists ? [d] : []))),

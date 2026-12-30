@@ -43,6 +43,8 @@ import { crewMemberOf } from "./studio-crew-door-server";
 import { INPUTS_MAX, INPUT_KINDS, INPUT_LOST_MS, cleanDevice, cleanWant, inputSeat, isInputKind, type CallerWant, type RoomCaller } from "./studio-crew";
 import { safeWant } from "./studio-safety";
 import { tookPart } from "./election-badge-server";
+import { airMoved, countAir } from "./studio-standby-server";
+import type { StandbyInfo } from "./studio-standby";
 import { dropHidden, ownsHidden, safetyOf, safetyOn } from "./studio-safety-server";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, isStudioLayout, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
@@ -377,6 +379,7 @@ export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = n
     await peopleOf(ref).doc(uid).delete().catch(() => {});
     await recount(db, ref.id, now).catch(() => null);
   }
+  if (r.callers?.[uid]?.standby) await countAir(db, ref.id, now).catch(() => {});
   await announceEntrance(db, ref, r.hostUid, uid, "out", now);
   return { ended: false };
 }
@@ -511,11 +514,12 @@ async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference
     if (!on && r.callers?.[target]) { moves[`callers.${target}`] = FieldValue.delete(); moves[`camLabels.${target}`] = FieldValue.delete(); }
     // Off the stage on the relay: they stop being pulled at once, and their microphone is cut at Cloudflare (below).
     t.update(ref, { speakers, [`hands.${target}`]: FieldValue.delete(), ...(relay ? { [`handInfo.${target}`]: FieldValue.delete() } : {}), ...moves, ...clearStageMarks(r, target), ...(!on && relay ? { [`published.${target}`]: FieldValue.delete() } : {}) });
-    return { speakers, relay, error: "", edge: !!r.edge, same: false, invited: !!r.invites?.[target] };
+    return { speakers, relay, error: "", edge: !!r.edge, same: false, invited: !!r.invites?.[target], standby: !!r.callers?.[target]?.standby };
   });
   if (x.error) throw new CommunityError(409, x.error);
   if (x.same) return { speakers: x.speakers };
   if (!on && x.relay) { await stopPush(db, ref.id, target, deps).catch(() => {}); await stopVideo(db, ref.id, target, deps.relay, now).catch(() => {}); }
+  if (!on && x.standby) await countAir(db, ref.id, now).catch(() => {});
   // The live-rooms worker learns the stage from us, never from a browser.
   if (x.edge) {
     await tellLiveRoom(ref.id, { op: "role", uid: target, role: on ? "speaker" : "listener" });
@@ -643,13 +647,13 @@ const tagOf = (m: { device?: string; place?: string } | null | undefined) => [m?
 
 // From the waiting line to backstage. The caller agreed by joining the line (or by answering a call-up), so there's no second question;
 // room bans and the teen rules still apply, and a seat must be free. by: the producer, or the caller themselves answering a call-up.
-export async function bringFromLine(db: Firestore, by: string, id: unknown, target: string, e: { want: CallerWant; place: string; device?: string; called: boolean; badge?: boolean }, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
+export async function bringFromLine(db: Firestore, by: string, id: unknown, target: string, e: { want: CallerWant; place: string; device?: string; called: boolean; badge?: boolean; standby?: StandbyInfo }, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
   if (!(by === target && e.called)) need(r, by, "approve");
   const why = await stageBarred(db, r, ref.id, target);
   if (why) throw new CommunityError(403, by === target ? why.replace("They've", "You've").replace("They're", "You're") : why);
-  const out = await moveStage(db, ref, target, "line", now, deps, { want: e.want, place: e.place, at: now.toISOString(), ...(e.badge ? { badge: true } : {}) });
+  const out = await moveStage(db, ref, target, "line", now, deps, { want: e.want, place: e.place, at: now.toISOString(), ...(e.badge ? { badge: true } : {}), ...(e.standby ? { standby: e.standby } : {}) });
   const label = tagOf(e);
   if (label) await ref.update({ [`camLabels.${target}`]: { label, at: now.toISOString(), by } });
   if (by !== target) await logMod(db, ref.id, r, by, "bring up from the line", target);
@@ -1005,6 +1009,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
     return r;
   });
   if (!ended) return;
+  await airMoved(db, id, ended, now); // the standby guests' time on air stops here (lib/studio-standby-server.ts)
   // A paid live: the live is over (it can be reopened for a short while) and the ticket money's hold runs from now (lib/live-door-server.ts).
   if (ended.paid) await markLiveEnded(db, ended.paid.eventId, now).catch((e) => console.error("[rooms] paid live end", e));
   // The worker tells everyone, closes the sockets and sends its last batch and the room's peak.
@@ -1487,6 +1492,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
     return next;
   });
   if (logged && seen) await logMod(db, ref.id, seen, uid, logged);
+  if (program && seen) await airMoved(db, ref.id, seen, now);
   // Callers put on air took part in the show (lib/election-badge.ts).
   if (program && seen) { const r = seen as RoomDoc; await Promise.all((program as string[]).filter((u) => r.callers?.[u]?.badge && !(r.program ?? []).includes(u)).map((u) => tookPart(db, u, now))).catch(() => {}); }
   return { studio };

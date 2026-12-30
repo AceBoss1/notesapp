@@ -22,6 +22,7 @@ import { bringFromLine, cameraDown, mayEnterRoom, removeInput, setSpeaker } from
 import { badgeView, startReporterId, tookPart, wearsBadge } from "./election-badge-server";
 import { showSite, type BadgeView } from "./election-badge";
 import { answered, cleanSafety, goUp, isHot, safeWant, safetyRank, staysSilent, type Safety, type SafetyRow } from "./studio-safety";
+import { setStandby } from "./studio-standby-server";
 import { hotOnes, markDanger, mySafetyView, pingProducers, producersOf, quietNote, safetyOf, safetyOn, saveSafety, startHidden, type MySafety } from "./studio-safety-server";
 import { ownStudioFile } from "./studio";
 import {
@@ -164,6 +165,7 @@ export async function setMember(db: Firestore, uid: string, b: Record<string, un
       await ref.update({ ...("place" in b ? { place: cleanPlace(b.place) } : {}), ...("device" in b ? { device: cleanDevice(b.device) } : {}), ...("stops" in b ? { stops: cleanStops(b.stops) } : {}), ...("state" in b ? { state: cleanPlace(b.state) } : {}) });
       return {};
     }
+    case "standby": { await setStandby(db, uid, ref, target, b); return {}; }
     default: throw new CommunityError(400, "Choose what to do.");
   }
 }
@@ -364,7 +366,7 @@ export async function joinLine(db: Firestore, uid: string, id: unknown, b: Recor
   if (called && s?.camera === "hidden") return { state: "hidden" };
   if (called) {
     // Their seat first: the entry goes only once they're really backstage.
-    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true, badge: await wearsBadge(db, l.r.hostUid, uid) }, now);
+    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true, badge: await wearsBadge(db, l.r.hostUid, uid), standby: m?.standby }, now);
     await lineRef(l).doc(uid).delete();
     await countLine(l, now);
     return { state: "backstage" };
@@ -410,7 +412,7 @@ export async function lineStep(db: Firestore, uid: string, id: unknown, who: unk
     if (go === "hidden") { await ref.update({ state: "called", calledAt: now.toISOString(), quiet: true }); await countLine(l, now); return { ok: true }; }
     want = w;
   }
-  await bringFromLine(db, uid, l.ref.id, target, { want, place: e.place, device: e.device, called: false, badge: await wearsBadge(db, l.r.hostUid, target) }, now);
+  await bringFromLine(db, uid, l.ref.id, target, { want, place: e.place, device: e.device, called: false, badge: await wearsBadge(db, l.r.hostUid, target), standby: (await memberDoc(db, l.r.hostUid, target))?.standby }, now);
   await ref.delete();
   await countLine(l, now);
   return { ok: true };

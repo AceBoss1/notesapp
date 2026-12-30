@@ -58,7 +58,7 @@ export type SituationUpdate = { uid: string; name: string; place: string; text: 
 // screen: the place viewers may be told, when the exact one stays with the producers (someone hidden or near trouble). shown: when it went on screen.
 export type UpdateRow = SituationUpdate & { id: string };
 // On the room doc: a caller with a seat (how they came in), and an input feed's owner.
-export type RoomCaller = { want: CallerWant; place: string; at: string; badge?: boolean }; // badge: a checked election reporter (lib/election-badge.ts)
+export type RoomCaller = { want: CallerWant; place: string; at: string; badge?: boolean; standby?: import("./studio-standby").StandbyInfo }; // badge: a checked election reporter (lib/election-badge.ts); standby: their part (lib/studio-standby.ts)
 
 const line = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const cleanPlace = (v: unknown) => line(v, PLACE_MAX);
@@ -111,6 +111,7 @@ export type CrewStatus = "asked" | "in" | "out";
 export type CrewMember = {
   hostUid: string; uid: string; name: string; username: string; avatar: string; access: CrewAccess; status: CrewStatus;
   state: string; place: string; device: string; stops: string; code: string; cid?: string; at: string; readyAt?: string;
+  standby?: import("./studio-standby").StandbyInfo; // presenter, commentator or party representative
 };
 export type CrewRow = Omit<CrewMember, "hostUid" | "code"> & { ready: boolean };
 export type CrewGroup = { cid: string; title: string; members: number };
