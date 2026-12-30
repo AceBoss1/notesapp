@@ -11,8 +11,8 @@ import { SCREEN_KEY, SCREEN_MOST, SCREEN_NEEDS, SCREEN_SEEN_MS, isScreenUse, scr
 // Server side of a live's picture on one screen (lib/screen-link.ts, docs/EVENT_SCREEN.md). Server only.
 //   screenLinks/{key}: { room, use, by, at, seenAt?, uid?, label? }. No rule in firestore.rules opens it. The key is the whole permission: it
 //   shows one live's programme, and stops working when a new link is made, the live ends, or the approval it stands on does.
-// uid: whose approval for 1080p it stands on: the host's for an event's screen, the centre's own account for a viewing centre.
-export type ScreenLink = { room: string; use: ScreenUse; by: string; at: string; seenAt?: string; uid?: string; label?: string };
+// uid: whose approval for 1080p it stands on: the host's, for an event's screen.
+export type ScreenLink = { room: string; use: ScreenUse; by: string; at: string; seenAt?: string; uid?: string };
 const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
 const newKey = () => [...randomBytes(24)].map((b) => LETTERS[b % 32]).join("");
 const col = (db: Firestore) => db.collection("screenLinks");
@@ -33,7 +33,7 @@ const linksOf = async (db: Firestore, room: string) => (await col(db).where("roo
 // The producer's own two links: the same one each time, or a new one, which ends the old.
 export async function screenLink(db: Firestore, uid: string, id: unknown, use: unknown, fresh = false, now = new Date()): Promise<{ key: string; url: string; open: boolean }> {
   const { id: room, r } = await producing(db, uid, id);
-  if (!isScreenUse(use) || use === "centre") throw new CommunityError(400, "Which screen?");
+  if (!isScreenUse(use)) throw new CommunityError(400, "Which screen?");
   if (use === "screen" && !(await pictureFor(db, r.hostUid, room, now, "screen"))) throw new CommunityError(403, SCREEN_NEEDS);
   const old = (await linksOf(db, room)).filter((l) => l.use === use);
   if (old[0] && !fresh) return { key: old[0].key, url: screenUrl(old[0].key), open: screenOpen(old[0].seenAt, now.getTime()) };
@@ -42,16 +42,6 @@ export async function screenLink(db: Firestore, uid: string, id: unknown, use: u
   b.set(col(db).doc(key), { room, use, by: uid, at: now.toISOString(), ...(use === "screen" ? { uid: r.hostUid } : {}) } satisfies ScreenLink);
   await b.commit();
   return { key, url: screenUrl(key), open: false };
-}
-// For the viewing centres (their own code decides which centre may have one, and when): a link for one centre into one live. centre: the centre's
-// account, which must be approved for 1080p screens. The same centre asking again gets a new link, and its old one ends.
-export async function centreScreenLink(db: Firestore, room: string, c: { uid: string; label: string; by: string }, now = new Date()): Promise<{ key: string; url: string }> {
-  if (!(await pictureFor(db, c.uid, undefined, now, "screen"))) throw new CommunityError(403, SCREEN_NEEDS);
-  const old = (await linksOf(db, room)).filter((l) => l.use === "centre" && l.uid === c.uid), key = newKey(), b = db.batch();
-  old.forEach((l) => b.delete(col(db).doc(l.key)));
-  b.set(col(db).doc(key), { room, use: "centre", by: c.by, at: now.toISOString(), uid: c.uid, label: c.label.slice(0, 80) } satisfies ScreenLink);
-  await b.commit();
-  return { key, url: screenUrl(key) };
 }
 export async function endScreenLinks(db: Firestore, room: string): Promise<void> {
   const old = await linksOf(db, room);

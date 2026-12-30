@@ -1,7 +1,6 @@
-# A live's picture on one screen: an event's LED screen, viewing centres and OBS (v0.353.0)
+# A live's picture on one screen: an event's LED screen and OBS (v0.353.0)
 
-Owner, 30 Dec 2026: "set 1080 for streams that go only to a live led stream in event not to Internet viewers"; "the viewer centres we give 1080p";
-"For 1080p we are sending 1 stream max via obs to YouTube or Facebook and LinkedIn if they accept... we are sending 720 while obs upscales it to
+Owner, 30 Dec 2026: "set 1080 for streams that go only to a live led stream in event not to Internet viewers"; "For 1080p we are sending 1 stream max via obs to YouTube or Facebook and LinkedIn if they accept... we are sending 720 while obs upscales it to
 1080p". Who is approved, and what cameras send: docs/PICTURE_SIZE.md.
 
 One page, `/rooms/screen/{key}` (`components/studio/ScreenPage.tsx`), draws the studio's programme at the size of the screen it's on, with its sound. Names,
@@ -11,7 +10,6 @@ sees the programme and nothing else. It ends with the live, or when a new link i
 | Use | Cameras | Approval | Who makes the link |
 |---|---|---|---|
 | `screen`: an event's LED screen | up to 1080p | 1080p screens, on the host's account | the host or a producer: **Screens** in the studio |
-| `centre`: a viewing centre | up to 1080p | 1080p screens, on the centre's own account | the viewing centres' own code: `centreScreenLink` |
 | `obs`: OBS, on the way to YouTube, Facebook or LinkedIn | 720p | none (480p cameras if the host has no 720p) | the host or a producer |
 
 - `lib/screen-link.ts` is the rules (pure), `lib/screen-link-server.ts` the store (`screenLinks/{key}`, closed to browsers), `/api/rooms/screen` the page's calls
@@ -40,13 +38,7 @@ The picture fills a 1080p frame but its cameras are 720p, enlarged. LinkedIn end
 key, and our recorder sends 720p to YouTube's backup all along. **Facebook and LinkedIn have no backup:** two senders can't share a key, and starting ours in the
 middle of a live isn't built.
 
-## For the viewing centres' code
-
-    import { centreScreenLink } from "@/lib/screen-link-server";
-    const { url } = await centreScreenLink(db, roomId, { uid: centre.uid, label: centre.name, by: reviewer });
-
-It throws 403 unless the centre's account is approved for 1080p screens (Admin → Picture size), and ends that centre's older link. That code decides which
-centre may watch which live, and when. A centre that goes on air should turn its sound down, or the hall is heard twice.
+Viewing centres have a page of their own (docs/VIEWING_CENTRES.md, once it's in): signed in, with no private link. It uses the same picture sizes and `noteWide`.
 
 ## Not tried
 

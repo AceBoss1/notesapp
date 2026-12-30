@@ -94,17 +94,13 @@ test("OBS's page: the finished picture and nothing else", async ({ page, context
   expect(errors, "no script errors").toEqual([]);
 });
 
-test("a viewing centre's page: a tap for sound, 1080p asked for, and what it says when it stops", async ({ page, context }, info) => {
-  test.skip(info.project.name !== "desktop", "a centre has a computer"); test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  const w = world({ layout: "auto" }); await open(context, page, "centre", w);
+test("the same page in an ordinary browser: a tap for sound, and what it says when the approval ends", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "desktop", "one browser is enough"); test.setTimeout(90_000);
+  const w = world({ layout: "auto" }); await open(context, page, "obs", w);
   await expect.poll(async () => (await playing(page)).n, { timeout: 40_000 }).toBeGreaterThanOrEqual(2);
-  w.layout = "solo"; await expect.poll(() => w.asked.some((a) => a.size === "full"), { timeout: 15_000 }).toBe(true);
   const start = page.getByRole("button", { name: "Start full screen, with sound" }); if (await start.isVisible()) { await start.click(); await expect(start).toHaveCount(0); }
-  await page.waitForTimeout(1_000); await page.screenshot({ path: info.outputPath("screen-desktop-centre.png") });
-  w.down = true; await expect(page.getByText("The internet has dropped. The picture comes back by itself.")).toBeVisible({ timeout: 25_000 });
-  w.down = false; await expect(page.getByText("The internet has dropped.")).toHaveCount(0, { timeout: 15_000 });
-  w.status = 403; await expect(page.locator("[data-screen]")).toContainText("approval for this 1080p screen has ended", { timeout: 15_000 });
+  w.status = 403; await expect.poll(async () => (await playing(page)).n, { timeout: 15_000 }).toBe(0);
+  await page.reload({ waitUntil: "load" }); await expect(page.locator("[data-screen]")).toContainText("approval for this 1080p screen has ended", { timeout: 15_000 });
 });
 
 // Two cameras plugged into the event's computer, drawn like the others.

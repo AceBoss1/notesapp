@@ -1,7 +1,7 @@
 "use client";
 // A live's finished picture on one screen (lib/screen-link.ts; the sample was approved by the owner on 30 Dec 2026). The names, titles and graphics
 // are drawn here at the size of this screen, so they're sharp at 1080p.
-// - OBS and a viewing centre: the picture fills the page, with its sound. A browser that waits for a click before it plays sound says so; OBS doesn't.
+// - OBS: the picture fills the page, with its sound. A browser that waits for a click before it plays sound says so; OBS doesn't.
 // - An event's LED screen: this page is the small window on the event's computer that the hall never sees. It adds the cameras plugged into that
 //   computer, switches with the keys 0 to 9, and opens the hall's picture in a window of its own, to drag onto the LED screen. With no internet the
 //   plugged-in cameras, the names and the logo carry on.
@@ -53,7 +53,7 @@ export default function ScreenPage({ linkKey }: { linkKey: string }) {
   return p.state.use === "screen" ? <EventScreen p={p} state={p.state} setSolo={setSolo} /> : <PlainScreen p={p} state={p.state} />;
 }
 
-// ── OBS, and a viewing centre ──
+// ── OBS ──
 function PlainScreen({ p, state }: { p: ReturnType<typeof useProgram>; state: ScreenState }) {
   const [quiet, setQuiet] = useState(false); // the browser won't play sound until someone clicks
   useEffect(() => {
@@ -70,7 +70,6 @@ function PlainScreen({ p, state }: { p: ReturnType<typeof useProgram>; state: Sc
       <Picture state={state} videos={p.videos} solo={null} extra={[]} />
       <Sounds sounds={p.sounds} gains={state.gains} on />
       {quiet && !p.ended && <button type="button" onClick={start} className="absolute inset-0 grid place-items-center bg-black/55 text-white"><span className="rounded-full bg-white px-7 py-4 font-ui text-lg font-bold text-ink">Start full screen, with sound</span></button>}
-      {state.use === "centre" && (p.offline || p.ended) && <p className="absolute inset-x-0 bottom-10 text-center font-ui text-xl font-semibold text-white [text-shadow:0_1px_8px_#000]" role="status">{p.ended || "The internet has dropped. The picture comes back by itself."}</p>}
     </main>
   );
 }

@@ -1,20 +1,19 @@
 // A live's finished picture on one screen, by a private link (owner, 30 Dec 2026: "set 1080 for streams that go only to a live led stream in
-// event", "for 1080p we are sending 1 stream max via obs ... and we are sending 720 while obs upscales it to 1080p", "viewer centres we give
-// 1080p"). Pure and client-safe; the server side is lib/screen-link-server.ts, the page /rooms/screen/{key} (components/studio/ScreenPage.tsx).
+// event", "for 1080p we are sending 1 stream max via obs ... and we are sending 720 while obs upscales it to 1080p").
+// Pure and client-safe; the server side is lib/screen-link-server.ts, the page /rooms/screen/{key} (components/studio/ScreenPage.tsx).
 // docs/EVENT_SCREEN.md.
 //
 // The page draws the programme itself at the size of the screen it's on, so names and titles are sharp at 1080p, and receives the cameras over
-// the relay. Whoever has the link sees the programme and hears it, and nothing else. Three uses:
+// the relay. Whoever has the link sees the programme and hears it, and nothing else. Two uses:
 //   - screen: an LED screen at an event, with cameras plugged into that computer as well, which go on working with no internet. 1080p; the
 //     host's account must be approved for it (lib/picture-size.ts).
-//   - centre: an approved viewing centre. 1080p, on its own account's approval.
 //   - obs: the picture for OBS, which sends it to YouTube, Facebook or LinkedIn at 1080p. Cameras come at 720p, and OBS's page enlarges them.
 import type { ViewSize } from "./picture-size";
 
-export const SCREEN_USES = ["screen", "obs", "centre"] as const;
+export const SCREEN_USES = ["screen", "obs"] as const;
 export type ScreenUse = (typeof SCREEN_USES)[number];
 export const isScreenUse = (v: unknown): v is ScreenUse => (SCREEN_USES as readonly unknown[]).includes(v);
-export const SCREEN_MOST: Record<ScreenUse, ViewSize> = { screen: "full", centre: "full", obs: "big" };
+export const SCREEN_MOST: Record<ScreenUse, ViewSize> = { screen: "full", obs: "big" };
 export const SCREEN_KEY = /^[a-z2-9]{24}$/;
 export const SCREEN_POLL_MS = 2_000;
 export const SCREEN_SEEN_MS = 20_000; // how often a screen's "I'm here" is written

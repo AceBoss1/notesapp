@@ -5,7 +5,7 @@ import { SCREEN_GONE_MS, SCREEN_KEY, SCREEN_MOST, camsFor, isLocal, isScreenUse,
 
 assert.ok(SCREEN_KEY.test("abcdefghijkmnpqrstuvwxyz") && !SCREEN_KEY.test("abc") && !SCREEN_KEY.test("../abcdefghijkmnpqrstuvw"));
 assert.ok(isScreenUse("obs") && !isScreenUse("everyone"));
-assert.deepEqual(SCREEN_MOST, { screen: "full", centre: "full", obs: "big" }, "OBS gets 720p cameras: it does the enlarging");
+assert.deepEqual(SCREEN_MOST, { screen: "full", obs: "big" }, "OBS gets 720p cameras: it does the enlarging");
 const now = Date.now();
 assert.ok(screenOpen(new Date(now - 1_000).toISOString(), now) && !screenOpen(new Date(now - SCREEN_GONE_MS).toISOString(), now) && !screenOpen(undefined, now));
 

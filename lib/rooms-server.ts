@@ -1011,7 +1011,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   const ref = db.doc(`communityRooms/${id}`);
   // A live war or gifting challenge still running is counted first, so its result stays on the room (lib/live-wars-server.ts).
   await finishBattle(db, id, now).catch((e) => console.error("[rooms] battle at end", e));
-  await endScreenLinks(db, id).catch((e) => console.error("[rooms] screens at end", e)); // an event's screen, OBS, viewing centres (lib/screen-link-server.ts)
+  await endScreenLinks(db, id).catch((e) => console.error("[rooms] screens at end", e)); // an event's screen, OBS (lib/screen-link-server.ts)
   await endFeeds(db, id, now).catch((e) => console.error("[rooms] app feeds at end", e)); // phones sending by an app don't know the show is over
   const videoUsedMs = await closeLive(db, id, now).catch(() => 0); // Live mode: the video minutes this live used, kept for replays (2c)
   const ended = await db.runTransaction(async (t) => {

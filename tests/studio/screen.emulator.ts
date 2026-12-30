@@ -31,7 +31,7 @@ const here = { name: "", avatar: "", at: iso(), seen: iso(120_000) };
 const approve = async (who: string, sizes: string[], until = 5 * 3600_000) => { await P.approvePicture(db, admin, { who, sizes, from: iso(-1000), until: iso(until), hours: 3 }, at()); P.resetPictureCache(); };
 
 (async () => {
-  for (const u of ["host", "ed", "view", "centre"]) await db.doc(`users/${u}`).set({ uid: u, username: u, displayName: u, emailVerified: true });
+  for (const u of ["host", "ed", "view"]) await db.doc(`users/${u}`).set({ uid: u, username: u, displayName: u, emailVerified: true });
   await room.set({
     hostUid: "host", hostName: "Host", status: "live", mode: "relay", title: "The show", pro: true, program: ["host"], stageVideo: true, speakers: ["ed"], createdAt: iso(), stageMode: "approve", hands: {}, videoOn: {}, editors: { ed: { name: "Ed", at: iso() } },
     joined: { host: { ...here, name: "Host" }, ed: { ...here, name: "Ed" } }, profile: { hostUsername: "host", audience: "everyone", gifts: true, notified: false },
@@ -41,7 +41,7 @@ const approve = async (who: string, sizes: string[], until = 5 * 3600_000) => { 
   const pull = (key: string, size = "full", ms = 0) => S.screenRelay(db, key, { op: "pull", uids: ["host"], video: true, sizes: { host: size } }, at(ms), deps);
 
   // ── OBS: any producer, no approval, 720p at most ──
-  await fails(S.screenLink(db, "view", "scr1", "obs"), 403); await fails(S.screenLink(db, "host", "scr1", "centre"), 400, "a centre's link comes from the centres' own code");
+  await fails(S.screenLink(db, "view", "scr1", "obs"), 403); await fails(S.screenLink(db, "host", "scr1", "everyone"), 400);
   const obs = await S.screenLink(db, "ed", "scr1", "obs", false, at()); assert.match(obs.url, /\/rooms\/screen\/[a-z2-9]{24}$/); assert.equal(obs.open, false);
   let s = await S.screenState(db, obs.key, at()); assert.equal(s.use, "obs"); assert.ok(s.live && !s.ended && s.stage[0].uid === "host" && s.videoPulls.length === 1);
   assert.equal((await rd()).wideAt, undefined, "OBS never asks cameras for 1080p");
@@ -57,16 +57,12 @@ const approve = async (who: string, sizes: string[], until = 5 * 3600_000) => { 
   const led = await S.screenLink(db, "host", "scr1", "screen", false, at()); await S.screenState(db, led.key, at()); assert.ok(isWide(await rd(), T), "cameras on air are asked for 1080p");
   await pull(led.key); await pull(led.key, "small"); assert.deepEqual(asked.splice(0), ["a", "c"]);
 
-  // ── a viewing centre: 1080p, on its own ──
-  await fails(S.centreScreenLink(db, "scr1", { uid: "centre", label: "Kano hall", by: "boss" }, at()), 403);
-  await approve("@centre", ["screen"]);
-  const c1 = await S.centreScreenLink(db, "scr1", { uid: "centre", label: "Kano hall", by: "boss" }, at()), c2 = await S.centreScreenLink(db, "scr1", { uid: "centre", label: "Kano hall", by: "boss" }, at());
-  await fails(S.screenState(db, c1.key), 404, "its older link ended"); assert.equal((await S.screenState(db, c2.key, at())).use, "centre"); await pull(c2.key); assert.deepEqual(asked.splice(0), ["a"]);
-  await P.endPicture(db, admin, "centre", false, at()); P.resetPictureCache();
-  await fails(S.screenState(db, c2.key, at()), 403); await fails(pull(c2.key), 403); assert.ok((await S.screenState(db, led.key, at())).live, "the event's own screen goes on");
+  // ── the approval ends: the event's screen stops, and OBS goes on ──
+  await P.endPicture(db, admin, "host", false, at()); P.resetPictureCache();
+  await fails(S.screenState(db, led.key, at()), 403); await fails(pull(led.key), 403); assert.ok((await S.screenState(db, fresh.key, at())).live);
 
   // ── the end ──
-  await R.endRoom(db, "scr1", at(5_000)); for (const k of [fresh.key, led.key, c2.key]) await fails(S.screenState(db, k), 404);
+  await R.endRoom(db, "scr1", at(5_000)); for (const k of [fresh.key, led.key]) await fails(S.screenState(db, k), 404);
   assert.equal((await db.collection("screenLinks").where("room", "==", "scr1").get()).size, 0);
   console.log("ALL OK");
   process.exit(0);
