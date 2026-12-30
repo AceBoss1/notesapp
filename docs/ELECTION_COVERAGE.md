@@ -62,6 +62,16 @@ is open to everyone (never a paid, followers', subscribers', community or teen's
 - **The backup page** is one file, `live/watch.html`, in the public bucket: it opens when the app doesn't. It is written when the links are saved and
   when a live's first piece arrives. If the app is down the pieces stop too, so it points to the other channels, which the recorder feeds directly.
 
+## What goes out (YouTube, Facebook, LinkedIn and the crowd page)
+
+- For a live that goes out as it happens, the recorder adds `?ms=1000` and `RecorderPage` fills the tab, 1280×720, with the studio's own picture
+  (`ProgramFrame`), or the cameras on a canvas while the studio is off. The page asks to capture its own tab, the service clicks once (a browser wants a
+  click) and `services/room-recorder/browser.mjs` says yes to that one request. Clips' sound comes with the tab; microphones are mixed as before.
+- If the tab can't be captured, the cameras alone go out, as they did before, and the log says `recording cameras only`.
+- `tests/smoke/recorder.spec.ts` films it in the same browser in CI and counts the pictures.
+- **Whose channels:** any YouTube, Facebook or LinkedIn link and stream key works, so the coverage can go to NotesApp's own pages or to the owner's own
+  accounts (owner, 30 Dec 2026: "at worse we use my personal pages"). The stream keys belong to the host who goes live; the buttons are in Admin.
+
 ### Set up once, before the rehearsal (owner)
 
 1. **Cloudflare → the domain of the media address → Caching → Cache Rules → Create rule.** When *Hostname* equals `media.notesapp.name.ng` and *URI Path*

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ProgramFrame from "@/components/studio/ProgramFrame";
+import type { StudioState } from "@/lib/studio";
 
 // The recorder page (lib/live-recording-server.ts, docs/RECORDER.md). Run by the room recorder service in headless Chromium, never on a
 // phone. With its room token it joins the relay as a silent, receive-only participant (the server allows only pull, answer and close),
@@ -13,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 // window.recorderDone({ hadVideo, seconds }) tells the service to finalize.
 
 type Pull = { uid: string; key: string };
-type State = { live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string }[]; pulls: Pull[]; videoPulls: Pull[] };
+type State = { live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string }[]; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
 type RelayRes = { offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "video" }[] };
 declare global {
   interface Window {
@@ -27,15 +29,23 @@ const CHUNK_MS = 10_000;
 // The live goes out as it happens (Facebook, YouTube, the crowd page): the service adds ?ms=1000, and the page draws 25 pictures a second,
 // at a higher quality, and hands over a second at a time.
 const LIVE_FPS = 25, FILE_FPS = 5;
+// What goes out is this whole page, 1280×720, captured as a tab: the studio's picture with its graphics (ProgramFrame) while the studio is on,
+// the canvas below otherwise, and the sound of clips too. Where the browser can't capture the tab, the canvas alone goes out, as before.
+const goingOut = () => { const ms = Number(new URLSearchParams(window.location.search).get("ms")); return ms >= 500 && ms < CHUNK_MS ? ms : 0; };
 const toBase64 = async (b: Blob) => { const bytes = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 export default function RecorderPage({ roomId, token }: { roomId: string; token: string }) {
   const [line, setLine] = useState("Starting…");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [out, setOut] = useState(false);
+  const [view, setView] = useState<State | null>(null);
+  const [videos, setVideos] = useState<Record<string, MediaStream>>({});
   useEffect(() => {
     let over = false;
-    const ms = Number(new URLSearchParams(window.location.search).get("ms"));
-    const goesOut = ms >= 500 && ms < CHUNK_MS, chunkMs = goesOut ? ms : CHUNK_MS, fps = goesOut ? LIVE_FPS : FILE_FPS;
+    const ms = goingOut(), goesOut = ms > 0;
+    const chunkMs = ms || CHUNK_MS, fps = goesOut ? LIVE_FPS : FILE_FPS;
+    setOut(goesOut);
+    const showVideos = () => { if (goesOut) setVideos(Object.fromEntries([...cams].map(([u, v]) => [u, v.srcObject as MediaStream]))); };
     const call = async <T,>(body: Record<string, unknown>): Promise<T> => {
       const r = await fetch("/api/rooms/recorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...body }), cache: "no-store" });
       const j = await r.json().catch(() => ({}));
@@ -78,25 +88,60 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       }
     };
     const drawTimer = setInterval(draw, 1000 / fps);
-    const picture = canvas.captureStream(fps);
     const mixedTrack = mixOut.stream.getAudioTracks()[0];
-    const stageStream = new MediaStream([...picture.getVideoTracks(), mixedTrack]);
     const audioStream = new MediaStream([mixedTrack]);
-    const pick = (types: string[]) => types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-    const recorders = {
-      stage: new MediaRecorder(stageStream, { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? 3_000_000 : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
-      audio: new MediaRecorder(audioStream, { mimeType: pick(["audio/webm;codecs=opus", "audio/webm"]), audioBitsPerSecond: 32_000 }),
+    let tab: MediaStream | null = null;
+    // Resolves with this tab's own picture and sound, or null.
+    const captureTab = () => new Promise<MediaStream | null>((res) => {
+      if (!navigator.mediaDevices?.getDisplayMedia) return res(null);
+      const late = setTimeout(() => res(null), 12_000);
+      window.addEventListener("pointerdown", () => {
+        const opts = { video: { width: 1280, height: 720, frameRate: LIVE_FPS, cursor: "never" }, audio: true, preferCurrentTab: true, selfBrowserSurface: "include" } as DisplayMediaStreamOptions;
+        navigator.mediaDevices.getDisplayMedia(opts).then((s) => { clearTimeout(late); res(s); }, (e) => { clearTimeout(late); event("tab-capture-failed", String(e)); res(null); });
+      }, { once: true });
+      event("tap");
+    });
+    // Starting the capture can change the window: wait until the picture really is 1280×720 (the service resizes the window on "fit").
+    const rightSize = async (stream: MediaStream) => {
+      const v = document.createElement("video"); v.muted = true; v.srcObject = stream; void v.play().catch(() => {});
+      let right = 0;
+      for (let i = 0; i < 20 && right < 3 && !over; i++) {
+        const ok = v.videoWidth === 1280 && v.videoHeight === 720 && window.innerHeight === 720;
+        right = ok ? right + 1 : 0;
+        if (!ok && i % 2 === 0) event("fit", `${v.videoWidth}x${v.videoHeight}`);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (right < 3) event("picture-size", `${v.videoWidth}x${v.videoHeight}`);
+      v.srcObject = null;
     };
+    const pick = (types: string[]) => types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
+    const make = (picture: MediaStream) => ({
+      stage: new MediaRecorder(new MediaStream([...picture.getVideoTracks(), mixedTrack]), { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? 3_000_000 : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
+      audio: new MediaRecorder(audioStream, { mimeType: pick(["audio/webm;codecs=opus", "audio/webm"]), audioBitsPerSecond: 32_000 }),
+    });
+    let recorders: ReturnType<typeof make> | null = null;
     const seq = { stage: 0, audio: 0 };
     let sending: Promise<void> = Promise.resolve(); // chunks go one at a time, in order
-    for (const kind of ["stage", "audio"] as const) {
-      recorders[kind].ondataavailable = (e) => {
-        if (!e.data.size) return;
-        const n = ++seq[kind];
-        sending = sending.then(async () => { await window.recorderChunk?.(kind, n, await toBase64(e.data)); }).catch((err) => event("chunk-failed", String(err)));
-      };
-    }
-    const t0 = Date.now();
+    const start = async () => {
+      if (goesOut) tab = await captureTab();
+      if (tab) await rightSize(tab);
+      if (over) return;
+      const sound = tab?.getAudioTracks() ?? [];
+      if (sound.length) ctx.createMediaStreamSource(new MediaStream(sound)).connect(mixOut); // clips play in the page; everyone's microphones don't
+      const r = make(tab ?? canvas.captureStream(fps));
+      recorders = r;
+      for (const kind of ["stage", "audio"] as const) {
+        r[kind].ondataavailable = (e) => {
+          if (!e.data.size) return;
+          const n = ++seq[kind];
+          sending = sending.then(async () => { await window.recorderChunk?.(kind, n, await toBase64(e.data)); }).catch((err) => event("chunk-failed", String(err)));
+        };
+        r[kind].start(chunkMs);
+      }
+      t0 = Date.now();
+      event("recording", tab ? "the whole picture" : goesOut ? "cameras only" : "");
+    };
+    let t0 = Date.now();
 
     // The relay: one receive-only connection; tracks are pulled as the stage changes (like a listener's, lib/rooms.ts pullsFor).
     const pc = new RTCPeerConnection({ bundlePolicy: "max-bundle" });
@@ -109,8 +154,8 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       if (e.track.kind === "video") {
         const v = document.createElement("video"); v.muted = true; v.playsInline = true;
         v.srcObject = new MediaStream([e.track]); void v.play().catch(() => {});
-        cams.set(uid, v); hadVideo = true;
-        e.track.onended = () => { if (cams.get(uid) === v) cams.delete(uid); };
+        cams.set(uid, v); hadVideo = true; showVideos();
+        e.track.onended = () => { if (cams.get(uid) === v) { cams.delete(uid); showVideos(); } };
         return;
       }
       sources.get(uid)?.disconnect();
@@ -135,7 +180,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       const gone = [...pulled].filter(([k]) => !keys.has(k));
       for (const [k, v] of gone) {
         pulled.delete(k); midToUid.delete(v.mid);
-        if (v.video) cams.delete(v.uid); // camera off: back to the poster
+        if (v.video) { cams.delete(v.uid); showVideos(); } // camera off: back to the poster
         else { sources.get(v.uid)?.disconnect(); sources.delete(v.uid); }
       }
       if (gone.length) await relay({ op: "close", mids: gone.map(([, v]) => v.mid) }).catch(() => {});
@@ -149,8 +194,9 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       if (over) return;
       over = true;
       clearInterval(poll); clearInterval(drawTimer);
-      const ended = Promise.all((["stage", "audio"] as const).map((k) => new Promise<void>((res) => { const r = recorders[k]; if (r.state === "inactive") return res(); r.onstop = () => res(); r.stop(); })));
+      const ended = Promise.all((["stage", "audio"] as const).map((k) => new Promise<void>((res) => { const r = recorders?.[k]; if (!r || r.state === "inactive") return res(); r.onstop = () => res(); r.stop(); })));
       await ended; await sending;
+      tab?.getTracks().forEach((t) => t.stop());
       pc.close(); void ctx.close().catch(() => {});
       await window.recorderDone?.({ hadVideo, seconds: Math.round((Date.now() - t0) / 1000) });
       setLine("Done.");
@@ -160,9 +206,10 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       try {
         const s = await call<State>({ action: "state" });
         state = s;
+        if (goesOut) setView(s);
         if (s.poster && s.poster !== posterSrc) { posterSrc = s.poster; poster.src = s.poster; }
         if (!s.live) { void stop(); return; }
-        if (!started) { started = true; recorders.stage.start(chunkMs); recorders.audio.start(chunkMs); event("recording"); }
+        if (!started) { started = true; void start().catch((e) => event("start-failed", String(e))); }
         sync(s);
       } catch (e) { event("state-failed", String(e)); }
     };
@@ -171,10 +218,21 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     void tick();
     return () => { void stop(); };
   }, [roomId, token]);
+  // One <canvas> in both looks, so the effect above keeps drawing on the one that shows.
+  const people = view?.stage ?? [];
+  const who = (u: string) => people.find((p) => p.uid === u);
   return (
-    <main style={{ background: "#1A1210", color: "#F6EFE6", minHeight: "100vh", padding: 16, fontFamily: "sans-serif" }}>
-      <canvas ref={canvasRef} style={{ width: 640, height: 360 }} />
-      <p id="recorder-line">{line}</p>
+    <main data-goes-out={out || undefined} style={out ? { position: "fixed", inset: 0, width: 1280, height: 720, overflow: "hidden", background: "#1A1210", zIndex: 1 } : { background: "#1A1210", color: "#F6EFE6", minHeight: "100vh", padding: 16, fontFamily: "sans-serif" }}>
+      <canvas ref={canvasRef} style={out ? { position: "absolute", inset: 0, width: 1280, height: 720 } : { width: 640, height: 360 }} />
+      {!out && <p id="recorder-line">{line}</p>}
+      {out && view?.studio && (
+        <div style={{ position: "absolute", inset: 0 }}>
+          <ProgramFrame studio={view.studio} stage={people.map((p) => p.uid)} hostUid={view.hostUid} me="" myCam={null} videos={videos}
+            person={(u) => ({ name: who(u)?.name ?? "Guest", avatar: who(u)?.avatar ?? "" })} sub={(u) => who(u)?.sub ?? ""} />
+        </div>
+      )}
+      {/* A tab that doesn't change sends no pictures: one point that always moves keeps them coming. */}
+      {out && <i aria-hidden className="animate-pulse" style={{ position: "absolute", right: 0, bottom: 0, width: 2, height: 2, background: "#5c0820", zIndex: 2 }} />}
     </main>
   );
 }

@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.343.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "What goes out to YouTube, Facebook or another stream address now carries your studio's own picture: the layout, logo, names, lower thirds, ticker, scoreboard, comments, sponsor spot and clips with their sound, just as viewers on #NotesApp see it." },
+      { kind: "fixed", text: "People waiting backstage in a Media Studio Pro live no longer appear on the title card of what goes out or is recorded." },
+    ],
+  },
+  {
     version: "v0.342.0",
     bump: "minor",
     date: "2026-12-30",
