@@ -20,6 +20,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.346.1",
+    bump: "patch",
+    date: "2026-12-30",
+    changes: [
+      { kind: "changed", text: "Your recap video and picture now speak as you: \"My December on #NotesApp\", \"accounts I followed\" and \"My top 3\". A video you already made keeps its words, so make it again for the new ones." },
+      { kind: "fixed", text: "The title on the recap picture was cut short. All of it shows now." },
+    ],
+  },
+  {
     version: "v0.346.0",
     bump: "minor",
     date: "2026-12-30",

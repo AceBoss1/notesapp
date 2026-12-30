@@ -48,8 +48,9 @@ assert.equal(y.views.total, 750); assert.equal(y.followersGained, 6); assert.equ
 assert.equal(y.bestMonth, "October"); assert.equal(y.topTopic, "business");
 assert.deepEqual(y.top.map((x) => [x.id, x.views]), [["a", 400], ["b", 90]]);
 assert.equal(y.months?.length, 3);
-assert.equal(recapTitle(y), "Your 2026 on #NotesApp");
-assert.equal(recapTitle(m("2026-12", 1)), "Your December on #NotesApp");
+assert.equal(recapTitle(y), "My 2026 on #NotesApp");
+assert.equal(recapTitle(m("2026-12", 1)), "My December on #NotesApp");
+assert.ok(!recapLines(y).some((l) => /\byou/i.test(l.small)) && recapLines(y).some((l) => l.small === "accounts I followed")); // the creator's own words: they post it
 assert.equal(recapLines(m("2026-12", 1))[0].small, "view");
 assert.ok(quiet({ ...m("2026-12", 0), followersGained: 0, followed: 0, reactions: 0, published: { journals: 0, clockit: 0, cube: 0, total: 0 } }));
 console.log("ALL OK");
