@@ -37,6 +37,8 @@ import { countInLive, dropPopularity, hostBeatScore } from "./live-popularity-se
 import type { LiveFormat } from "./live-wars";
 import { applyScore, cleanRundown } from "./studio-score";
 import { cleanLatency, cleanMixPatch, latencyChanged, mixOf, type MixState } from "./studio-mix";
+import { crewMemberOf } from "./studio-crew-door-server";
+import { INPUTS_MAX, INPUT_KINDS, INPUT_LOST_MS, cleanDevice, cleanWant, inputSeat, isInputKind, type CallerWant, type RoomCaller } from "./studio-crew";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, isStudioLayout, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
 // Audio rooms (lib/rooms.ts). The server opens, joins, keeps and closes them and decides who is on stage; in a phone-to-phone room the
@@ -102,7 +104,8 @@ async function roleIn(db: Firestore, cid: string, uid: string) {
 // Who may come into a room: a community live, the community's active members; a member's own paid live (lib/live-tickets.ts), the host,
 // the moderators the host named and ticket holders (the door: holdsLiveTicket), nobody else.
 async function mayEnter(db: Firestore, r: RoomDoc, uid: string): Promise<boolean> {
-  if (r.profile) return uid === r.hostUid || !!r.mods?.[uid] || (await mayWatchProfileLive(db, r.profile, uid));
+  // A show's own reporters come in whoever it's for (lib/studio-crew.ts): the host approved each of them.
+  if (r.profile) return uid === r.hostUid || !!r.mods?.[uid] || (await mayWatchProfileLive(db, r.profile, uid)) || (!!r.pro && !!(await crewMemberOf(db, r.hostUid, uid)));
   if (r.paid) return uid === r.hostUid || !!r.mods?.[uid] || (await holdsLiveTicket(db, r.paid.eventId, uid));
   return !!r.cid && !!(await roleIn(db, r.cid, uid));
 }
@@ -346,8 +349,9 @@ export async function leaveRoom(db: Firestore, uid: string, id: unknown, now = n
     return { ...(await stepAway(db, ref, r, now, deps)), awayMinutes: s.hostAwayMinutes };
   }
   const onStage = !!r.joined?.[uid] || !!r.hands?.[uid];
+  if (r.line) await ref.collection("line").doc(uid).delete().catch(() => {}); // out of the waiting line too (lib/studio-crew.ts)
   if (r.mode !== "relay" || onStage) {
-    await ref.update({ [`joined.${uid}`]: FieldValue.delete(), [`hands.${uid}`]: FieldValue.delete(), speakers: FieldValue.arrayRemove(uid), ...(r.mode === "relay" ? { [`published.${uid}`]: FieldValue.delete(), [`handInfo.${uid}`]: FieldValue.delete() } : {}), ...clearStageMarks(r, uid) });
+    await ref.update({ ...(r.callers?.[uid] ? { [`callers.${uid}`]: FieldValue.delete() } : {}), [`joined.${uid}`]: FieldValue.delete(), [`hands.${uid}`]: FieldValue.delete(), speakers: FieldValue.arrayRemove(uid), ...(r.mode === "relay" ? { [`published.${uid}`]: FieldValue.delete(), [`handInfo.${uid}`]: FieldValue.delete() } : {}), ...clearStageMarks(r, uid) });
   } else if (r.invites?.[uid]) {
     await ref.update(clearStageMarks(r, uid));
   }
@@ -452,7 +456,8 @@ type StageMove = { speakers: string[]; invited?: true; requested?: true };
 // Onto the stage or off it, in one transaction: the seat count, presence, the relay's listener doc and the room doc move together.
 // why: "approve" (a request, by the host or a moderator), "seat" (an open seat, by the listener: Open mode only), "invite" (an accepted
 // invitation), "down" (off the stage).
-async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference, target: string, why: "approve" | "seat" | "invite" | "down" | "cam", now: Date, deps: RoomDeps): Promise<StageMove> {
+// "line": a producer brings someone up from the waiting line (caller: how they come in).
+async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference, target: string, why: "approve" | "seat" | "invite" | "down" | "cam" | "line", now: Date, deps: RoomDeps, caller?: RoomCaller): Promise<StageMove> {
   const pref = peopleOf(ref).doc(target || "x");
   const on = why !== "down";
   const x = await db.runTransaction(async (t) => {
@@ -477,6 +482,10 @@ async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference
       speakers = [...speakers, target];
       // Relay: up from the listeners onto the stage (the room doc), out of people/.
       if (relay && !r.joined[target] && listener) { moves[`joined.${target}`] = { name: listener.name, avatar: listener.avatar, at: listener.at, seen: at }; t.delete(pref); }
+      if (caller) moves[`callers.${target}`] = caller;
+    } else if (r.inputs?.[target]) {
+      // An input feed is a device, not a person: off the stage it's gone.
+      moves[`joined.${target}`] = FieldValue.delete(); moves[`inputs.${target}`] = FieldValue.delete(); moves[`camLabels.${target}`] = FieldValue.delete();
     } else if (relay && r.joined[target]) {
       // Relay: back to the listeners: off the room doc, into people/.
       const j = r.joined[target];
@@ -486,6 +495,7 @@ async function moveStage(db: Firestore, ref: FirebaseFirestore.DocumentReference
     // Media Studio Pro: off the stage is off air too.
     if (!on && r.program?.includes(target)) moves.program = r.program.filter((u) => u !== target);
     if (!on && r.cams?.[target]) moves[`cams.${target}`] = FieldValue.delete();
+    if (!on && r.callers?.[target]) { moves[`callers.${target}`] = FieldValue.delete(); moves[`camLabels.${target}`] = FieldValue.delete(); }
     // Off the stage on the relay: they stop being pulled at once, and their microphone is cut at Cloudflare (below).
     t.update(ref, { speakers, [`hands.${target}`]: FieldValue.delete(), ...(relay ? { [`handInfo.${target}`]: FieldValue.delete() } : {}), ...moves, ...clearStageMarks(r, target), ...(!on && relay ? { [`published.${target}`]: FieldValue.delete() } : {}) });
     return { speakers, relay, error: "", edge: !!r.edge, same: false, invited: !!r.invites?.[target] };
@@ -609,8 +619,80 @@ export async function camJoin(db: Firestore, uid: string, id: unknown, code: unk
   const why = await stageBarred(db, r, ref.id, uid);
   if (why) throw new CommunityError(403, why.replace("They've", "You've").replace("They're", "You're"));
   const out = await moveStage(db, ref, uid, "cam", now, deps);
-  await ref.update({ [`cams.${uid}`]: now.toISOString() });
+  // A device tagged ahead of the show (lib/studio-crew.ts CrewMember.device) arrives with its name on, for the team.
+  const label = tagOf(await crewMemberOf(db, r.hostUid, uid).catch(() => null));
+  await ref.update({ [`cams.${uid}`]: now.toISOString(), ...(label ? { [`camLabels.${uid}`]: { label, at: now.toISOString(), by: r.hostUid } } : {}) });
   return out;
+}
+
+// ── Callers and input feeds (lib/studio-crew.ts; the line itself is lib/studio-crew-server.ts) ──
+const tagOf = (m: { device?: string; place?: string } | null | undefined) => [m?.device, m?.place].filter(Boolean).join(" · ").slice(0, 40);
+
+// From the waiting line to backstage. The caller agreed by joining the line (or by answering a call-up), so there's no second question;
+// room bans and the teen rules still apply, and a seat must be free. by: the producer, or the caller themselves answering a call-up.
+export async function bringFromLine(db: Firestore, by: string, id: unknown, target: string, e: { want: CallerWant; place: string; device?: string; called: boolean }, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
+  const { ref, r } = await roomOf(db, id);
+  if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+  if (!(by === target && e.called)) need(r, by, "approve");
+  const why = await stageBarred(db, r, ref.id, target);
+  if (why) throw new CommunityError(403, by === target ? why.replace("They've", "You've").replace("They're", "You're") : why);
+  const out = await moveStage(db, ref, target, "line", now, deps, { want: e.want, place: e.place, at: now.toISOString() });
+  const label = tagOf(e);
+  if (label) await ref.update({ [`camLabels.${target}`]: { label, at: now.toISOString(), by } });
+  if (by !== target) await logMod(db, ref.id, r, by, "bring up from the line", target);
+  return out;
+}
+// A caller with a seat adds or drops sound or video; their phone does the rest.
+export async function setCallerWant(db: Firestore, uid: string, id: unknown, want: unknown): Promise<{ ok: true }> {
+  const { ref, r } = await roomOf(db, id);
+  if (!r.callers?.[uid]) throw new CommunityError(409, "You're not on the show.");
+  await ref.update({ [`callers.${uid}.want`]: cleanWant(want) });
+  return { ok: true };
+}
+
+// An extra seat for a device of the person's own. Producers add one from their studio; any other device needs the live's QR code (camCode).
+export async function addInput(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ seat: string; label: string }> {
+  const { ref, r } = await roomOf(db, id);
+  if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
+  if (!r.pro || r.mode !== "relay") throw new CommunityError(409, "Extra feeds are part of a Media Studio Pro live on our relay.");
+  if (!isInputKind(b.kind)) throw new CommunityError(400, "Choose what to add.");
+  const producer = producesShow(r, uid);
+  if (!producer && !camCodeOk(r, b.code, now.getTime())) throw new CommunityError(403, "That code has run out. Ask the producer to show a new QR code.");
+  if (!producer) { const why = await stageBarred(db, r, ref.id, uid); if (why) throw new CommunityError(403, why.replace("They've", "You've").replace("They're", "You're")); }
+  const kind = b.kind, label = cleanDevice(b.label) || INPUT_KINDS.find((k) => k.id === kind)!.name;
+  const seat = inputSeat(uid, randomBytes(3).toString("hex")), at = now.toISOString();
+  await db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data() as RoomDoc;
+    if (cur.status !== "live") throw new CommunityError(410, "The room has ended.");
+    // Feeds whose device closed without leaving give their seats back first.
+    const lost = Object.keys(cur.inputs ?? {}).filter((s) => now.getTime() - Date.parse(cur.joined[s]?.seen ?? cur.inputs![s].at) > INPUT_LOST_MS);
+    const speakers = cur.speakers.filter((u) => !lost.includes(u));
+    if (Object.keys(cur.inputs ?? {}).length - lost.length >= INPUTS_MAX) throw new CommunityError(409, `Up to ${INPUTS_MAX} extra feeds in one live. Remove one first.`);
+    if (speakers.length >= seatsMax(cur)) throw new CommunityError(409, "Every seat backstage is taken. Remove someone first.");
+    const drop = Object.fromEntries(lost.flatMap((s) => ["inputs", "joined", "camLabels", "published", "videoOn"].map((f) => [`${f}.${s}`, FieldValue.delete()])));
+    t.update(ref, {
+      ...drop, speakers: [...speakers, seat], ...(lost.length && cur.program ? { program: cur.program.filter((u) => !lost.includes(u)) } : {}),
+      [`joined.${seat}`]: { name: label, avatar: "", at, seen: at }, [`inputs.${seat}`]: { owner: uid, kind, label, at },
+      [`camLabels.${seat}`]: { label, at, by: uid }, ...(cur.recording?.on ? { [`consent.${seat}`]: at } : {}),
+    });
+  });
+  await logMod(db, ref.id, r, uid, "add a feed", undefined);
+  return { seat, label };
+}
+// The seat a step is for: the person's own, or an input feed they own.
+export async function seatFor(db: Firestore, uid: string, id: unknown, seat: unknown): Promise<string> {
+  if (seat === undefined || seat === null || seat === "") return uid;
+  const { r } = await roomOf(db, id);
+  if (r.inputs?.[String(seat)]?.owner !== uid) throw new CommunityError(409, "That feed has been removed.");
+  return String(seat);
+}
+export async function removeInput(db: Firestore, uid: string, id: unknown, seat: unknown, now = new Date(), deps: RoomDeps = defaultDeps): Promise<{ ok: true }> {
+  const { ref, r } = await roomOf(db, id);
+  const s = String(seat ?? "");
+  if (!r.inputs?.[s]) return { ok: true };
+  if (r.inputs[s].owner !== uid) need(r, uid, "down");
+  if (r.status === "live") await moveStage(db, ref, s, "down", now, deps);
+  return { ok: true };
 }
 
 // The invited person answers: yes puts them on stage (if a seat is free and the invitation hasn't lapsed), no lets it go.
@@ -898,7 +980,7 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   const ended = await db.runTransaction(async (t) => {
     const r = (await t.get(ref)).data() as RoomDoc | undefined;
     if (!r || r.status !== "live") return null;
-    t.update(ref, { status: "ended", endedAt: now.toISOString(), joined: {}, hands: {}, speakers: [], invites: {}, micMuted: {}, ...(r.mode === "relay" ? { published: {}, handInfo: {}, listening: 0, videoOn: {}, videoUsedMs } : {}) });
+    t.update(ref, { status: "ended", endedAt: now.toISOString(), joined: {}, hands: {}, speakers: [], invites: {}, micMuted: {}, ...(r.callers ? { callers: {} } : {}), ...(r.inputs ? { inputs: {} } : {}), ...(r.line ? { "line.n": 0 } : {}), ...(r.mode === "relay" ? { published: {}, handInfo: {}, listening: 0, videoOn: {}, videoUsedMs } : {}) });
     return r;
   });
   if (!ended) return;
@@ -926,7 +1008,8 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
   // Its popularity points and counters go.
   if (ended.profile) await dropPopularity(db, id).catch((e) => console.error("[rooms] popularity docs", e));
   // Relay rooms: the Cloudflare session records and the listeners go (the sessions themselves close when the browsers do).
-  for (const sub of ["relay", "people", "live"]) {
+  // The waiting line and the situation updates go with the live.
+  for (const sub of ["relay", "people", "live", ...(ended.line ? ["line", "updates"] : [])]) {
     for (let more = true; more;) {
       const snap = await db.collection(`communityRooms/${id}/${sub}`).limit(400).get();
       if (!snap.empty) { const b = db.batch(); snap.docs.forEach((d) => b.delete(d.ref)); await b.commit(); }

@@ -1,0 +1,485 @@
+// Callers, the waiting line and the reporters' team of a Media Studio Pro show, on the server (rules and shapes: lib/studio-crew.ts;
+// docs/MEDIA_STUDIO_PRO.md "Callers"). Only through POST /api/studio/crew; firestore.rules keeps browsers out of all of it:
+//   studioCrewLinks/{code}          a private link the host made: what it gives, for how many, until when, and whether it was withdrawn
+//   studioCrew/{hostUid}_{uid}      someone in a host's team, or asking to join it
+//   studioCrewGroups/{hostUid}      the NotesChat groups linked to the host's shows
+//   communityRooms/{id}/line/{uid}  someone waiting to come on, deleted with the live
+//   communityRooms/{id}/updates/{x} a situation update to the producers, deleted with the live
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { randomBytes } from "crypto";
+import { CommunityError } from "./community-server";
+import { ringToken } from "./calls-server";
+import type { CallDoc } from "./calls";
+import { notifyBell } from "./email";
+import { sendGroupMessage } from "./groups-server";
+import { GROUP_MEMBERS_MAX } from "./messages-rules";
+import { sendPush, type PushPayload } from "./push-server";
+import { r2PublicUrl } from "./r2";
+import { onAirOf, presentIn, producesShow, roomCan, type RoomDoc } from "./rooms";
+import { POSTER_FOLDER } from "./rooms-live";
+import { bringFromLine, mayEnterRoom, setSpeaker } from "./rooms-server";
+import { ownStudioFile } from "./studio";
+import { SITE_URL } from "./host";
+import {
+  CREW_CODE, CREW_GROUPS_MAX, CREW_LINKS_MAX, CREW_MAX, LINE_MAX, LINE_PAGE, RECALL_MS, UPDATES_PAGE, calledUp, cleanDevice, cleanLinkInput, cleanPlace,
+  cleanStops, cleanUpdateText, cleanWant, isCrewAccess, isLineOpen, isReady, lineOpenOf, linkProblem, mayJoinLine, memberId, rangOut,
+  type CrewAccess, type CrewGroup, type CrewLink, type CrewLinkView, type CrewMember, type CrewRow, type LineEntry, type LineOpen, type LineRow, type SituationUpdate, type UpdateRow,
+} from "./studio-crew";
+
+export type CrewDeps = { push: (uid: string, p: PushPayload) => Promise<number>; bell: typeof notifyBell; say: typeof sendGroupMessage };
+const defaultDeps = (db: Firestore): CrewDeps => ({ push: (uid, p) => sendPush(db, uid, p), bell: notifyBell, say: sendGroupMessage });
+const links = (db: Firestore) => db.collection("studioCrewLinks");
+const crew = (db: Firestore) => db.collection("studioCrew");
+const groupsRef = (db: Firestore, hostUid: string) => db.doc(`studioCrewGroups/${hostUid}`);
+const joinUrl = (code: string) => `${SITE_URL}/studio/join/${code}`;
+const okId = (v: unknown) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v ?? ""));
+
+async function person(db: Firestore, uid: string) {
+  const u = (await db.doc(`users/${uid}`).get()).data();
+  if (!u || u.suspended === true) throw new CommunityError(403, "Your account can't do that right now.");
+  return { name: String(u.displayName ?? "A member"), username: String(u.username ?? ""), avatar: String(u.avatar ?? ""), teen: u.teen === true };
+}
+const memberDoc = async (db: Firestore, hostUid: string, uid: string) => (await crew(db).doc(memberId(hostUid, uid)).get()).data() as CrewMember | undefined;
+const accessOf = (m: CrewMember | undefined): CrewAccess | null => (m?.status === "in" ? m.access : null);
+
+// ── The host's team ──
+const linkView = (code: string, l: CrewLink, now: Date): CrewLinkView => {
+  const why = linkProblem(l, now.getTime());
+  const { hostUid: _h, ...rest } = l;
+  void _h;
+  return { ...rest, code, working: !why, why };
+};
+const rowOf = (m: CrewMember, now: Date): CrewRow => {
+  const { hostUid: _h, code: _c, ...rest } = m;
+  void _h; void _c;
+  return { ...rest, ready: isReady(m, now.getTime()) };
+};
+async function linkedGroups(db: Firestore, hostUid: string): Promise<CrewGroup[]> {
+  const cids = (((await groupsRef(db, hostUid).get()).data()?.cids ?? []) as string[]).slice(0, CREW_GROUPS_MAX);
+  if (!cids.length) return [];
+  const docs = await db.getAll(...cids.map((c) => db.doc(`conversations/${c}`)));
+  // A group the host has left, or that is gone, drops off by itself.
+  return docs.filter((d) => d.exists && ((d.data()?.participants ?? []) as string[]).includes(hostUid)).map((d) => ({ cid: d.id, title: String(d.data()?.title ?? "Group"), members: ((d.data()?.participants ?? []) as string[]).length }));
+}
+export type CrewView = { links: CrewLinkView[]; asking: CrewRow[]; team: CrewRow[]; groups: CrewGroup[]; canLink: CrewGroup[]; site: string };
+// Everything the host sees: their links, who is asking, the team, the linked groups, and the groups they could link (they're an admin).
+export async function crewView(db: Firestore, uid: string, now = new Date()): Promise<CrewView> {
+  const [ls, ms, groups, mine] = await Promise.all([
+    links(db).where("hostUid", "==", uid).limit(200).get(), crew(db).where("hostUid", "==", uid).limit(CREW_MAX).get(), linkedGroups(db, uid),
+    db.collection("conversations").where("adminUids", "array-contains", uid).limit(100).get(),
+  ]);
+  const people = ms.docs.map((d) => d.data() as CrewMember);
+  const on = new Set(groups.map((g) => g.cid));
+  return {
+    links: ls.docs.map((d) => linkView(d.id, d.data() as CrewLink, now)).filter((l) => !l.off).sort((a, b) => b.at.localeCompare(a.at)).slice(0, CREW_LINKS_MAX),
+    asking: people.filter((m) => m.status === "asked").sort((a, b) => a.at.localeCompare(b.at)).map((m) => rowOf(m, now)),
+    team: people.filter((m) => m.status === "in").sort((a, b) => a.name.localeCompare(b.name)).map((m) => rowOf(m, now)),
+    groups, site: SITE_URL,
+    canLink: mine.docs.filter((d) => d.data().kind === "group" && d.data().scope !== "team" && !on.has(d.id)).map((d) => ({ cid: d.id, title: String(d.data().title ?? "Group"), members: ((d.data().participants ?? []) as string[]).length })),
+  };
+}
+
+async function hostsGroup(db: Firestore, uid: string, cid: unknown): Promise<{ cid: string; title: string; members: string[]; banned: string[] }> {
+  if (!okId(cid)) throw new CommunityError(400, "Choose a group.");
+  const c = (await db.doc(`conversations/${cid}`).get()).data();
+  if (!c || c.kind !== "group" || c.scope === "team" || !((c.participants ?? []) as string[]).includes(uid)) throw new CommunityError(404, "That group wasn't found.");
+  if (!((c.adminUids ?? []) as string[]).includes(uid)) throw new CommunityError(403, "Only an admin of the group can link it to a show.");
+  return { cid: String(cid), title: String(c.title ?? "Group"), members: c.participants as string[], banned: (c.bannedUids ?? []) as string[] };
+}
+
+export async function makeLink(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date()): Promise<{ link: CrewLinkView; url: string }> {
+  await person(db, uid);
+  const out = cleanLinkInput(b, now);
+  if (!out.ok) throw new CommunityError(400, out.error);
+  const mine = await links(db).where("hostUid", "==", uid).limit(500).get();
+  if (mine.docs.filter((d) => !linkProblem(d.data() as CrewLink, now.getTime())).length >= CREW_LINKS_MAX) throw new CommunityError(400, `You have ${CREW_LINKS_MAX} working links. Withdraw one first.`);
+  const group = b.cid ? await hostsGroup(db, uid, b.cid) : null;
+  const code = randomBytes(12).toString("base64url");
+  const l: CrewLink = { hostUid: uid, ...out.link, used: 0, at: now.toISOString(), ...(group ? { cid: group.cid } : {}) };
+  await links(db).doc(code).set(l);
+  return { link: linkView(code, l, now), url: joinUrl(code) };
+}
+
+// Withdrawing stops the link at once. out: the people who joined with it leave the team too.
+export async function withdrawLink(db: Firestore, uid: string, code: unknown, out: unknown, now = new Date()): Promise<{ removed: number }> {
+  if (!CREW_CODE.test(String(code ?? ""))) throw new CommunityError(404, "That link wasn't found.");
+  const ref = links(db).doc(String(code));
+  const l = (await ref.get()).data() as CrewLink | undefined;
+  if (!l || l.hostUid !== uid) throw new CommunityError(404, "That link wasn't found.");
+  await ref.update({ off: now.toISOString() });
+  const snap = await crew(db).where("hostUid", "==", uid).where("code", "==", String(code)).limit(CREW_MAX).get();
+  let removed = 0;
+  for (const d of snap.docs) {
+    const m = d.data() as CrewMember;
+    // Someone still asking came only by this link, so their request goes with it.
+    if (m.status === "asked" || (out === true && m.status === "in")) { await d.ref.update({ status: "out" }); if (m.status === "in") removed++; }
+  }
+  return { removed };
+}
+
+// Into the NotesChat group the link is for. They asked to join by using the link, so the follow rule doesn't apply; bans and the size do.
+async function intoGroup(db: Firestore, hostUid: string, cid: string, uid: string): Promise<string> {
+  const ref = db.doc(`conversations/${cid}`);
+  return db.runTransaction(async (t) => {
+    const c = (await t.get(ref)).data();
+    if (!c || c.kind !== "group" || !((c.adminUids ?? []) as string[]).includes(hostUid)) return "They're in your team, but the group wasn't found.";
+    const inIt = (c.participants ?? []) as string[];
+    if (inIt.includes(uid)) return "";
+    if (((c.bannedUids ?? []) as string[]).includes(uid)) return "They're in your team, but banned from the group.";
+    if (inIt.length >= GROUP_MEMBERS_MAX) return `They're in your team, but the group is full (${GROUP_MEMBERS_MAX} people). Make another group for this place.`;
+    t.update(ref, { participants: FieldValue.arrayUnion(uid), [`unread.${uid}`]: 0 });
+    return "";
+  });
+}
+
+// What the host does with someone: approve or turn down a request, change their access or details, or take them out.
+export async function setMember(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date(), deps = defaultDeps(db)): Promise<{ note?: string }> {
+  const target = String(b.uid ?? "");
+  const ref = crew(db).doc(memberId(uid, target));
+  const m = target && okId(target) ? (await ref.get()).data() as CrewMember | undefined : undefined;
+  if (!m) throw new CommunityError(404, "They're not in your team.");
+  switch (b.do) {
+    case "approve": {
+      if (m.status !== "asked") return {};
+      await ref.update({ status: "in", at: now.toISOString() });
+      const note = m.cid ? await intoGroup(db, uid, m.cid, target) : "";
+      const me = await person(db, uid);
+      await deps.bell({ uid: target, type: "message", linkHref: `/studio/join/${m.code}`, message: `${me.name} approved you for their show's team` }).catch(() => {});
+      return note ? { note } : {};
+    }
+    case "no": case "out": {
+      await ref.update({ status: "out", readyAt: FieldValue.delete() });
+      return {};
+    }
+    case "access": {
+      if (!isCrewAccess(b.access)) throw new CommunityError(400, "Choose what they can do.");
+      await ref.update({ access: b.access });
+      return {};
+    }
+    case "details": {
+      await ref.update({ ...("place" in b ? { place: cleanPlace(b.place) } : {}), ...("device" in b ? { device: cleanDevice(b.device) } : {}), ...("stops" in b ? { stops: cleanStops(b.stops) } : {}), ...("state" in b ? { state: cleanPlace(b.state) } : {}) });
+      return {};
+    }
+    default: throw new CommunityError(400, "Choose what to do.");
+  }
+}
+
+// ── The volunteer's side of a link ──
+export type InviteView = {
+  host: { name: string; username: string; avatar: string }; access: CrewAccess; label: string; approve: boolean; why: string;
+  me: { status: CrewMember["status"]; access: CrewAccess; state: string; place: string; device: string; stops: string; ready: boolean } | null; live: { id: string; title: string } | null;
+};
+async function linkOf(db: Firestore, code: unknown): Promise<{ code: string; l: CrewLink }> {
+  const c = String(code ?? "");
+  const l = CREW_CODE.test(c) ? (await links(db).doc(c).get()).data() as CrewLink | undefined : undefined;
+  if (!l) throw new CommunityError(404, "This link doesn't work. Ask the person who sent it for a new one.");
+  return { code: c, l };
+}
+async function liveOf(db: Firestore, hostUid: string): Promise<{ id: string; title: string } | null> {
+  const snap = await db.collection("communityRooms").where("hostUid", "==", hostUid).where("status", "==", "live").limit(5).get();
+  const d = snap.docs.find((x) => x.data().pro === true);
+  return d ? { id: d.id, title: String(d.data().title ?? "Live") } : null;
+}
+export async function readInvite(db: Firestore, uid: string | null, code: unknown, now = new Date()): Promise<InviteView> {
+  const { l } = await linkOf(db, code);
+  const [h, m] = await Promise.all([db.doc(`users/${l.hostUid}`).get(), uid ? memberDoc(db, l.hostUid, uid) : undefined]);
+  const u = h.data() ?? {};
+  const inTeam = m?.status === "in";
+  return {
+    host: { name: String(u.displayName ?? "A member"), username: String(u.username ?? ""), avatar: String(u.avatar ?? "") },
+    access: l.access, label: l.label, approve: l.approve, why: m && m.status !== "out" ? "" : linkProblem(l, now.getTime()),
+    me: m ? { status: m.status, access: m.access, state: m.state, place: m.place, device: m.device, stops: m.stops, ready: isReady(m, now.getTime()) } : null,
+    live: inTeam ? await liveOf(db, l.hostUid) : null, // where the show is, only for people in it
+  };
+}
+export async function joinCrew(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date(), deps = defaultDeps(db)): Promise<{ status: CrewMember["status"] }> {
+  const { code, l } = await linkOf(db, b.code);
+  if (uid === l.hostUid) throw new CommunityError(400, "This is your own link. Send it to the people you chose.");
+  const me = await person(db, uid);
+  // A show may be watched by people without an account, so its reporters aren't in teen mode (as for coming on stage).
+  if (me.teen) throw new CommunityError(403, "Reporting on a show isn't open to accounts in teen mode.");
+  if ((await db.doc(`dmBlocks/${l.hostUid}_${uid}`).get()).exists) throw new CommunityError(404, "This link doesn't work. Ask the person who sent it for a new one.");
+  if (l.group && l.cid && !(((await db.doc(`conversations/${l.cid}`).get()).data()?.participants ?? []) as string[]).includes(uid)) throw new CommunityError(403, "This link is only for the people in its NotesChat group.");
+  const state = cleanPlace(b.state), place = cleanPlace(b.place);
+  if (l.access !== "producer" && !place) throw new CommunityError(400, "Say where you'll be, like your polling unit or town.");
+  const mref = crew(db).doc(memberId(l.hostUid, uid)), lref = links(db).doc(code);
+  const details = { state, place, device: cleanDevice(b.device), stops: cleanStops(b.stops), name: me.name, username: me.username, avatar: me.avatar };
+  const status = await db.runTransaction(async (t) => {
+    const [ms, ls] = [await t.get(mref), await t.get(lref)];
+    const cur = ms.data() as CrewMember | undefined, link = ls.data() as CrewLink;
+    if (cur?.status === "in" || cur?.status === "asked") { t.update(mref, details); return cur.status; } // already there: their details, never a new access
+    const why = linkProblem(link, now.getTime());
+    if (why) throw new CommunityError(410, why);
+    // Someone the host took out before always waits for the host again.
+    const next: CrewMember["status"] = link.approve || cur?.status === "out" ? "asked" : "in";
+    t.set(mref, { hostUid: l.hostUid, uid, ...details, access: link.access, status: next, code, at: now.toISOString(), ...(link.cid ? { cid: link.cid } : {}), ...(next === "in" ? { readyAt: now.toISOString() } : {}) } satisfies CrewMember);
+    t.update(lref, { used: FieldValue.increment(1) });
+    return next;
+  });
+  if (status === "in" && l.cid && !l.group) await intoGroup(db, l.hostUid, l.cid, uid).catch(() => "");
+  if (status === "asked") await deps.bell({ uid: l.hostUid, type: "message", linkHref: "/studio/team", message: `${me.name} asked to join your show's team` }).catch(() => {});
+  return { status };
+}
+// "I'm ready to report" (for a day), or not after all.
+export async function setReady(db: Firestore, uid: string, code: unknown, on: unknown, now = new Date()): Promise<{ ready: boolean }> {
+  const { l } = await linkOf(db, code);
+  const m = await memberDoc(db, l.hostUid, uid);
+  if (m?.status !== "in") throw new CommunityError(403, "The host hasn't approved you yet.");
+  await crew(db).doc(memberId(l.hostUid, uid)).update({ readyAt: on === false ? FieldValue.delete() : now.toISOString() });
+  return { ready: on !== false };
+}
+
+// ── NotesChat groups ──
+// Linking a group posts a link in it that only its members can use: each says once that they'll report, so nobody is called up who
+// didn't agree to it.
+export async function linkGroup(db: Firestore, uid: string, cid: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ url: string }> {
+  const g = await hostsGroup(db, uid, cid);
+  const cur = ((await groupsRef(db, uid).get()).data()?.cids ?? []) as string[];
+  if (!cur.includes(g.cid) && cur.length >= CREW_GROUPS_MAX) throw new CommunityError(400, `You can link up to ${CREW_GROUPS_MAX} groups. Take one off first.`);
+  const code = randomBytes(12).toString("base64url");
+  const l: CrewLink = { hostUid: uid, access: "reporter", label: g.title, max: GROUP_MEMBERS_MAX * 2, used: 0, approve: false, endsAt: new Date(now.getTime() + 60 * 86_400_000).toISOString(), at: now.toISOString(), cid: g.cid, group: true };
+  await links(db).doc(code).set(l);
+  await deps.say(db, uid, g.cid, { text: `Will you report for our show? Tap the link, say where you'll be, and the producers can call you up during the live.\n${joinUrl(code)}` }, now);
+  await groupsRef(db, uid).set({ cids: FieldValue.arrayUnion(g.cid), at: now.toISOString() }, { merge: true });
+  return { url: joinUrl(code) };
+}
+export async function unlinkGroup(db: Firestore, uid: string, cid: unknown, now = new Date()): Promise<{ ok: true }> {
+  if (!okId(cid)) throw new CommunityError(400, "Choose a group.");
+  await groupsRef(db, uid).set({ cids: FieldValue.arrayRemove(String(cid)) }, { merge: true });
+  const snap = await links(db).where("hostUid", "==", uid).where("cid", "==", String(cid)).limit(50).get();
+  for (const d of snap.docs) if ((d.data() as CrewLink).group && !d.data().off) await d.ref.update({ off: now.toISOString() });
+  return { ok: true };
+}
+
+// ── The live: the waiting line ──
+type Live = { ref: FirebaseFirestore.DocumentReference; r: RoomDoc };
+async function liveRoom(db: Firestore, id: unknown): Promise<Live> {
+  const ref = okId(id) ? db.doc(`communityRooms/${id}`) : null;
+  const r = ref ? (await ref.get()).data() as RoomDoc | undefined : undefined;
+  if (!ref || !r) throw new CommunityError(404, "That live wasn't found.");
+  if (r.status !== "live") throw new CommunityError(410, "The live has ended.");
+  if (!r.pro) throw new CommunityError(409, "Callers are part of Media Studio Pro. Go live with Media Studio Pro to take them.");
+  return { ref, r };
+}
+const needProducer = (r: RoomDoc, uid: string) => { if (!producesShow(r, uid)) throw new CommunityError(403, "Only the host and the show's producers see this."); };
+const needStage = (r: RoomDoc, uid: string) => { if (!roomCan(r, uid, "approve")) throw new CommunityError(403, "Only the host or a producer brings callers up."); };
+const lineRef = (l: Live) => l.ref.collection("line");
+
+// The number waiting, for the tab's badge and the callers' own place in the line. Counted, never guessed.
+async function countLine(l: Live, now: Date): Promise<number> {
+  const n = (await lineRef(l).count().get()).data().count;
+  if (n !== (l.r.line?.n ?? -1)) await l.ref.update({ "line.n": n, "line.at": now.toISOString(), ...(l.r.line?.open ? {} : { "line.open": lineOpenOf(l.r) }) });
+  return n;
+}
+
+export async function setLineOpen(db: Firestore, uid: string, id: unknown, open: unknown, now = new Date()): Promise<{ open: LineOpen }> {
+  const l = await liveRoom(db, id);
+  needStage(l.r, uid);
+  if (!isLineOpen(open)) throw new CommunityError(400, "Choose who can call in.");
+  await l.ref.update({ line: { open, n: l.r.line?.n ?? 0, at: now.toISOString() } });
+  return { open };
+}
+
+export type LineView = { open: LineOpen; n: number; line: LineRow[]; updates: UpdateRow[] };
+export async function lineView(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<LineView> {
+  const l = await liveRoom(db, id);
+  needProducer(l.r, uid);
+  const [line, updates, n] = await Promise.all([lineRef(l).orderBy("at").limit(LINE_PAGE).get(), l.ref.collection("updates").orderBy("at", "desc").limit(UPDATES_PAGE).get(), countLine(l, now)]);
+  const rows = line.docs.map((d) => ({ uid: d.id, ...(d.data() as LineEntry) }));
+  // A call-up nobody answered: the ringing is settled so it doesn't wait on their phone, and the row says so.
+  await Promise.all(rows.filter((e) => rangOut(e, now.getTime()) && e.callId).map((e) => settleCall(db, e.callId!, "missed", now).catch(() => {})));
+  return { open: lineOpenOf(l.r), n, line: rows.map((e) => ({ ...e, ...(rangOut(e, now.getTime()) ? { noAnswer: true } : {}) })), updates: updates.docs.map((d) => ({ id: d.id, ...(d.data() as SituationUpdate) })) };
+}
+
+// The team, for the producers of a live: who is ready, and in which group (the host's links and requests stay the host's).
+export async function reportersFor(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ people: CrewRow[]; groups: CrewGroup[] }> {
+  const l = await liveRoom(db, id);
+  needProducer(l.r, uid);
+  const [snap, groups] = await Promise.all([crew(db).where("hostUid", "==", l.r.hostUid).where("status", "==", "in").limit(CREW_MAX).get(), linkedGroups(db, l.r.hostUid)]);
+  const people = snap.docs.map((d) => rowOf(d.data() as CrewMember, now)).filter((m) => m.access !== "producer");
+  return { people: people.sort((a, b) => Number(b.ready) - Number(a.ready) || a.state.localeCompare(b.state) || a.name.localeCompare(b.name)), groups };
+}
+
+// What a person's own screen needs: whether they may call in, their place in the line, and their access.
+export type MyLine = { open: LineOpen; access: CrewAccess | null; may: boolean; why: string; entry: (LineEntry & { ahead: number }) | null; place: string };
+export async function myLine(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<MyLine> {
+  const l = await liveRoom(db, id);
+  const [m, d] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get()]);
+  const e = d.data() as LineEntry | undefined;
+  const access = accessOf(m), gate = mayJoinLine(lineOpenOf(l.r), access, calledUp(e, now.getTime()));
+  const ahead = e ? (await lineRef(l).where("at", "<", e.at).count().get()).data().count : 0;
+  return { open: lineOpenOf(l.r), access, may: gate.ok && uid !== l.r.hostUid, why: gate.ok ? "" : gate.why, entry: e ? { ...e, ahead } : null, place: m?.place ?? "" };
+}
+
+// Into the waiting line; someone a producer called up goes straight backstage. Joining again changes how they come in and keeps their place.
+export async function joinLine(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ state: "waiting" | "backstage" }> {
+  const l = await liveRoom(db, id);
+  if (uid === l.r.hostUid) throw new CommunityError(400, "You're the host.");
+  if (l.r.speakers.includes(uid)) return { state: "backstage" };
+  if (!(await mayEnterRoom(db, l.r, uid))) throw new CommunityError(403, "You can't call in to this show.");
+  const [me, m, d] = await Promise.all([person(db, uid), memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get()]);
+  const cur = d.data() as LineEntry | undefined;
+  const called = calledUp(cur, now.getTime());
+  const gate = mayJoinLine(lineOpenOf(l.r), accessOf(m), called);
+  if (!gate.ok) throw new CommunityError(403, gate.why);
+  if (me.teen) throw new CommunityError(403, "Accounts in teen mode can't call in to a show.");
+  const inTeam = m?.status === "in";
+  const place = cleanPlace(b.place) || (inTeam ? m!.place : "");
+  if (!cur && ((await lineRef(l).count().get()).data().count) >= LINE_MAX) throw new CommunityError(409, "The waiting line is full right now. Try again in a few minutes.");
+  const e: LineEntry = {
+    name: me.name, avatar: me.avatar, want: cleanWant(b.want), place, at: cur?.at ?? now.toISOString(), state: "waiting",
+    ...(inTeam ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),
+  };
+  if (called) {
+    // Their seat first: the entry goes only once they're really backstage.
+    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true }, now);
+    await lineRef(l).doc(uid).delete();
+    await countLine(l, now);
+    return { state: "backstage" };
+  }
+  await lineRef(l).doc(uid).set(e);
+  await countLine(l, now);
+  return { state: "waiting" };
+}
+export async function leaveLine(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  await lineRef(l).doc(uid).delete();
+  await countLine(l, now);
+  return { ok: true };
+}
+
+// A producer: someone from the line to backstage, out of the line, or from backstage back to the line (they keep a place at its front).
+export async function lineStep(db: Firestore, uid: string, id: unknown, who: unknown, step: "up" | "drop" | "back", now = new Date()): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  needStage(l.r, uid);
+  const target = String(who ?? "");
+  if (!okId(target)) throw new CommunityError(400, "Choose someone.");
+  const ref = lineRef(l).doc(target);
+  if (step === "drop") { await ref.delete(); await countLine(l, now); return { ok: true }; }
+  if (step === "back") {
+    const c = l.r.callers?.[target], j = l.r.joined?.[target];
+    if (!c || !l.r.speakers.includes(target)) throw new CommunityError(409, "They're not backstage any more.");
+    const first = (await lineRef(l).orderBy("at").limit(1).get()).docs[0]?.data() as LineEntry | undefined;
+    const at = first && first.at <= now.toISOString() ? new Date(Date.parse(first.at) - 1).toISOString() : now.toISOString();
+    await setSpeaker(db, uid, l.ref.id, target, false, now);
+    await ref.set({ name: j?.name ?? "A caller", avatar: j?.avatar ?? "", want: c.want, place: c.place, at, state: "waiting" } satisfies LineEntry);
+    await countLine(l, now);
+    return { ok: true };
+  }
+  const e = (await ref.get()).data() as LineEntry | undefined;
+  if (!e) throw new CommunityError(409, "They've left the line.");
+  if (e.state === "called") throw new CommunityError(409, "They're being called up. They come backstage when they answer.");
+  await bringFromLine(db, uid, l.ref.id, target, { want: e.want, place: e.place, device: e.device, called: false }, now);
+  await ref.delete();
+  await countLine(l, now);
+  return { ok: true };
+}
+
+// ── Calling someone up: it rings like a NotesChat call (calls/{id} with `show`), and answering opens the live ──
+async function settleCall(db: Firestore, callId: string, outcome: "ended" | "declined" | "missed", now: Date): Promise<CallDoc | null> {
+  const ref = db.doc(`calls/${callId}`);
+  return db.runTransaction(async (t) => {
+    const c = (await t.get(ref)).data() as CallDoc | undefined;
+    if (!c?.show || c.status !== "ringing") return null;
+    t.update(ref, { status: outcome, endedAt: now.toISOString(), seconds: 0 });
+    return c;
+  });
+}
+export async function callUp(db: Firestore, uid: string, id: unknown, who: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  needStage(l.r, uid);
+  const target = String(who ?? "");
+  if (!okId(target) || target === l.r.hostUid) throw new CommunityError(400, "Choose someone.");
+  if (l.r.speakers.includes(target) && presentIn(l.r, now.getTime()).includes(target)) throw new CommunityError(409, "They're already backstage or on air.");
+  const [m, d, blocked, u] = await Promise.all([memberDoc(db, l.r.hostUid, target), lineRef(l).doc(target).get(), db.doc(`dmBlocks/${target}_${l.r.hostUid}`).get(), db.doc(`users/${target}`).get()]);
+  const cur = d.data() as LineEntry | undefined;
+  const access = accessOf(m);
+  // Only people who agreed to it: the host's own reporters, or someone who is waiting in this line.
+  if ((!access || access === "updates") && !cur) throw new CommunityError(403, access ? "Their access is for updates only." : "You can call up people in your team, or in the waiting line.");
+  if (blocked.exists || !u.exists || u.data()?.suspended === true) throw new CommunityError(404, "They can't be reached.");
+  if (cur?.calledAt && now.getTime() - Date.parse(cur.calledAt) < RECALL_MS) throw new CommunityError(429, "They were just called. Give them a moment.");
+  const callId = `${now.getTime()}_${randomBytes(5).toString("hex")}`;
+  const name = cur?.name ?? m?.name ?? String(u.data()?.displayName ?? "A member"), avatar = cur?.avatar ?? m?.avatar ?? "";
+  const call: CallDoc = {
+    callerUid: l.r.hostUid, calleeUid: target, kind: "video", status: "ringing", cid: "", callerName: l.r.title, callerAvatar: l.r.poster || l.r.joined?.[l.r.hostUid]?.avatar || "",
+    calleeName: name, calleeAvatar: avatar, createdAt: now.toISOString(), show: l.ref.id,
+  };
+  await db.doc(`calls/${callId}`).set(call);
+  await lineRef(l).doc(target).set({
+    name, avatar, want: cur?.want ?? "both", place: cur?.place || m?.place || "", at: cur?.at ?? now.toISOString(), state: "called", calledAt: now.toISOString(), callId,
+    ...(access ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),
+  } satisfies LineEntry);
+  await countLine(l, now);
+  await deps.push(target, { title: "Your show is calling", body: l.r.title, url: `/live/${l.ref.id}?up=${callId}`, kind: "call", callId, token: ringToken(callId), ttl: 45, urgency: "high" }).catch(() => 0);
+  await deps.bell({ uid: target, type: "message", linkHref: `/live/${l.ref.id}?up=${callId}`, message: `${l.r.title} called you up` }).catch(() => {});
+  return { ok: true };
+}
+// The person called: answering stops the ringing (they pick sound or video next, joinLine); declining tells the producer.
+export async function answerCallUp(db: Firestore, uid: string, callId: unknown, yes: boolean, now = new Date()): Promise<{ room: string }> {
+  const id = String(callId ?? "");
+  const c = /^[0-9]+_[0-9a-f]{10}$/.test(id) ? (await db.doc(`calls/${id}`).get()).data() as CallDoc | undefined : undefined;
+  if (!c?.show || c.calleeUid !== uid) throw new CommunityError(404, "That call wasn't found.");
+  await settleCall(db, id, yes ? "ended" : "declined", now);
+  if (!yes) await declinedCallUp(db, uid, c.show);
+  return { room: c.show };
+}
+export async function declinedCallUp(db: Firestore, uid: string, roomId: string): Promise<void> {
+  const ref = db.doc(`communityRooms/${roomId}/line/${uid}`);
+  if ((await ref.get()).exists) await ref.update({ state: "declined", calledAt: FieldValue.delete(), callId: FieldValue.delete() });
+}
+
+// ── Situation updates ──
+// From anyone waiting, backstage or on air, and from the team. A picture is one they just uploaded to their own folder.
+export async function sendUpdate(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ id: string }> {
+  const l = await liveRoom(db, id);
+  const [m, d] = await Promise.all([memberDoc(db, l.r.hostUid, uid), lineRef(l).doc(uid).get()]);
+  const e = d.data() as LineEntry | undefined, seated = l.r.speakers.includes(uid) || uid === l.r.hostUid;
+  if (!seated && !e && !accessOf(m)) throw new CommunityError(403, "Join the waiting line to send the producers an update.");
+  const text = cleanUpdateText(b.text);
+  let photo = "";
+  if (b.photo) {
+    let base = "";
+    try { base = r2PublicUrl(""); } catch { /* no storage set up: refused below */ }
+    photo = ownStudioFile(b.photo, base, uid, [POSTER_FOLDER]) ?? "";
+    if (!photo) throw new CommunityError(400, "Upload the picture again.");
+  }
+  if (!text && !photo) throw new CommunityError(400, "Write what's happening, or add a picture.");
+  const me = await person(db, uid);
+  const u: SituationUpdate = {
+    uid, name: me.name, place: cleanPlace(b.place) || e?.place || l.r.callers?.[uid]?.place || (accessOf(m) ? m!.place : ""), text, ...(photo ? { photo } : {}), at: now.toISOString(),
+    from: seated ? (onAirOf(l.r, now.getTime()).includes(uid) ? "air" : "backstage") : e ? "line" : "team",
+  };
+  const ref = l.ref.collection("updates").doc();
+  await ref.set(u);
+  if (!l.r.line) await l.ref.update({ line: { open: lineOpenOf(l.r), n: 0, at: now.toISOString() } }); // so the updates are cleared with the live
+  return { id: ref.id };
+}
+export async function updateDone(db: Firestore, uid: string, id: unknown, updateId: unknown, done: unknown, now = new Date()): Promise<{ ok: true }> {
+  const l = await liveRoom(db, id);
+  needProducer(l.r, uid);
+  if (!okId(updateId)) throw new CommunityError(404, "That update wasn't found.");
+  const ref = l.ref.collection("updates").doc(String(updateId));
+  if (!(await ref.get()).exists) throw new CommunityError(404, "That update wasn't found.");
+  await ref.update({ done: done === false ? FieldValue.delete() : now.toISOString() });
+  return { ok: true };
+}
+// Asking the linked groups for updates: a message in each group the asker is in, with the way to answer.
+export async function askGroups(db: Firestore, uid: string, id: unknown, text: unknown, cid: unknown, now = new Date(), deps = defaultDeps(db)): Promise<{ sent: number }> {
+  const l = await liveRoom(db, id);
+  needStage(l.r, uid);
+  const ask = cleanUpdateText(text);
+  if (!ask) throw new CommunityError(400, "Write what you want to know.");
+  const groups = (await linkedGroups(db, l.r.hostUid)).filter((g) => !cid || g.cid === cid);
+  let sent = 0;
+  for (const g of groups) {
+    try { await deps.say(db, uid, g.cid, { text: `${ask}\nSend an update or join the line: ${SITE_URL}/live/${l.ref.id}?line=1` }, now); sent++; } catch { /* not a member of that group: skipped */ }
+  }
+  if (!sent) throw new CommunityError(409, groups.length ? "You're not in the groups linked to this show, so the message can't go out from you." : "Link a NotesChat group first.");
+  return { sent };
+}
+
+// The producers in the team join each new show's crew by themselves (lib/live-shows-server.ts airShow).
+export async function crewProducers(db: Firestore, hostUid: string): Promise<string[]> {
+  const snap = await crew(db).where("hostUid", "==", hostUid).where("access", "==", "producer").limit(20).get();
+  return snap.docs.map((d) => d.data() as CrewMember).filter((m) => m.status === "in").map((m) => m.uid);
+}

@@ -10,8 +10,9 @@ import { getRoomSettings } from "./rooms-server";
 import { goLiveCheck, startProfileLive } from "./profile-lives-server";
 import { STUDIO_FOLDER, applyStudioPatch, cleanLine, ownStudioFile, studioAllowed, studioOf } from "./studio";
 import { LIVE_CATEGORIES } from "./live-popularity";
+import { crewProducers } from "./studio-crew-server";
 import {
-  SHOWS_MAX, cleanAudience, cleanTeam, cleanWhere, newShow, showChecklist, suiteOf, suiteStudio, teamMods, type ShowDoc, type ShowView,
+  ROLE_PERMS, SHOWS_MAX, SHOW_TEAM_MAX, cleanAudience, cleanTeam, cleanWhere, newShow, showChecklist, suiteOf, suiteStudio, teamMods, type ShowDoc, type ShowView,
 } from "./live-shows";
 
 const ID = /^[A-Za-z0-9_-]{6,40}$/;
@@ -102,10 +103,13 @@ export async function airShow(db: Firestore, uid: string, id: unknown, now = new
     throw new CommunityError(409, "This show has gone on air.");
   }
   if (s.title.trim().length < 3) throw new CommunityError(400, "Give your show a title first, like Tolu & Femi's Wedding.");
+  // Producers in the host's reporters' team (lib/studio-crew.ts) help run every show, after the people named for this one.
+  const named = teamMods(s.team);
+  const mods = [...named, ...(await crewProducers(db, uid).catch(() => [])).map((who) => ({ who, perms: ROLE_PERMS.producer }))].slice(0, SHOW_TEAM_MAX);
   const r = await start(db, uid, {
     title: s.title, audience: s.audience, gifts: s.gifts, notify: s.notify, guests: s.guests, record: s.record,
     destinations: { clockit: s.where.clockit, cube: s.where.cube, linkedin: false }, ...(s.where.streams.length ? { streams: s.where.streams } : {}),
-    ...(s.category ? { category: s.category } : {}), ...(s.team.length ? { mods: teamMods(s.team) } : {}),
+    ...(s.category ? { category: s.category } : {}), ...(mods.length ? { mods } : {}),
   }, now);
   const everyone = (await getRoomSettings(db)).studioEveryone === 1;
   const room = db.doc(`communityRooms/${r.id}`);

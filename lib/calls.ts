@@ -23,6 +23,9 @@ export type CallDoc = {
   // A pay-per-minute session's call (lib/ppm.ts): the session's id. Made by the server for the session's two people (no follow needed);
   // the meter is the server's, from both phones' heartbeats (lib/ppm-server.ts), never this doc's acceptedAt.
   ppm?: string;
+  // A show calling one of its reporters up (lib/studio-crew-server.ts callUp): the live's id. Nothing connects phone to phone: answering opens
+  // the live, where they choose sound or video and go backstage.
+  show?: string;
   // On our relay (lib/calls-server.ts callRelayStep): mode "relay" once the call moved there, when, who is sending (uid → when their tracks
   // went up), and each person's public key for this call (end-to-end encryption on the relay). Written by the server only.
   mode?: "direct" | "relay"; relayAt?: string; relayed?: Record<string, string>; e2ee?: Record<string, { pub: string; at: string }>;

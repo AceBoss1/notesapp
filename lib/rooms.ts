@@ -102,6 +102,12 @@ export type RoomDoc = {
   // camCode: the QR code a producer shows for phone cameras (PRO_CAM_CODE_MS). cams: camera-only seats (uid → when): the phone sends
   // picture and sound and shows nothing of the controls.
   camCode?: { code: string; at: string; by: string }; cams?: Record<string, string>;
+  // Callers (lib/studio-crew.ts). line: who may join the waiting line, and how many wait (the people themselves are in line/{uid}, server
+  // only). callers: people brought up from the line, and how they came in (sound, video or both). inputs: extra seats for a producer's own
+  // devices (a WhatsApp tab, a drone's screen, a phone line): the seat's id is not a member's uid, and owner is the member it belongs to.
+  line?: { open: import("./studio-crew").LineOpen; n: number; at?: string };
+  callers?: Record<string, import("./studio-crew").RoomCaller>;
+  inputs?: Record<string, import("./studio-crew").RoomInput>;
   // The producer's sound (lib/studio-mix.ts, 1C): same-room mode, volumes, sync. Server-written by studioStep "mix" and "lat".
   mix?: import("./studio-mix").MixState;
   // Camera labels for the production team (studioStep "label"): viewers see only the picture.

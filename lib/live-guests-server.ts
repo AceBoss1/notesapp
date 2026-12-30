@@ -3,7 +3,7 @@ import { showsSources } from "./live-destinations";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { setting } from "@/lib/config";
 import { CommunityError } from "./community-server";
-import { canPull, stageOf, type RoomChat, type RoomDoc } from "./rooms";
+import { canPull, onAirOf, type RoomChat, type RoomDoc } from "./rooms";
 import { canPullVideo } from "./rooms-live";
 import { defaultDeps, getRoomSettings, type RoomDeps } from "./rooms-server";
 import { RelayError } from "./rooms-relay-server";
@@ -75,7 +75,8 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
   const host = { name: r.hostName, username: r.profile?.hostUsername ?? r.hostUsername ?? "", avatar: r.joined?.[r.hostUid]?.avatar ?? "" };
   let stage: GuestView["stage"] = [], chat: GuestChatLine[] = [];
   if (!no) {
-    stage = stageOf(r, t).map((u) => ({
+    // Only who is on air: people waiting backstage in a Media Studio Pro live aren't shown or named to anyone watching.
+    stage = onAirOf(r, t).map((u) => ({
       uid: u, name: r.joined[u]?.name ?? "", avatar: r.joined[u]?.avatar ?? "",
       sound: r.published?.[u] && !r.micMuted?.[u] ? `${u}@${r.published[u]}` : null,
       video: r.videoOn?.[u] ? `${u}@${r.videoOn[u]}` : null,
