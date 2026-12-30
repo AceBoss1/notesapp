@@ -52,6 +52,7 @@ import { BAND_NAME } from "./live-tickets";
 import { PAYOUT_HOLD_HOURS } from "./cancellation";
 import { DEFAULT_ROOM_FIGURES, MOD_PERMS, ROOM_CHAT_MAX, ROOM_INVITE_MS, ROOM_MODS_MAX, ROOM_SPEAKERS_MAX, type RoomFigures } from "./rooms";
 import { CROWD_MAX } from "./crowd";
+import { sendingNeeds } from "./picture-size";
 import { LINE_MAX } from "./studio-crew";
 import { DEFAULT_RECORDING_FIGURES, RECORDING_NOTICE, type RecordingFigures } from "./live-recording";
 import { FAN_ACTIONS, FAN_DEFAULTS, KOBO_PER_POINT, TOP_FANS, type FanSettings, type SubTier } from "./fans";
@@ -887,6 +888,8 @@ Bring people into your live by video, by sound, or both: viewers who call in, re
 - **Sound from this computer:** for a call through Phone Link on Windows, or a phone on a cable or a podcast box.
 - **A phone that carries calls:** scan the QR code with a spare phone and put it beside the one that takes the call, on loudspeaker. The show hears the caller, and the caller hears the show. No rented number.
 
+**How sharp each camera is.** In a live approved for 720p, every camera shows its size in **Backstage**: **720p** can fill the screen, **480p** looks soft across all of it. When a good report comes in at 480p, open that camera's menu and choose **Side by side** or **Quarter inset** with the person on air: at that size it looks as sharp as the others. **Hold this camera at 480p** saves that person's data. **Put all viewers on 480p** is for when many people watch at once: nobody's picture stops.
+
 If your live is recorded, tell people on a WhatsApp or phone call, and ask them, before you put them on: they don't see the notice that people in the live see.
 
 **Good to know:** wear headphones, because you hear everyone. Accounts in teen mode can't call in or report.`),
@@ -898,6 +901,8 @@ A host can choose you to report on their live, for example from your polling uni
 1. Open the link and sign in, or create a free account. The same account works everywhere on #NotesApp.
 2. Choose your state and say **where you'll be**. Add your device, with its tag if it has one, and your planned stops if you'll move around.
 3. Tap **Ask to join**. You get a notification when the host approves you.
+
+**Your data.** In a live approved for 720p your screen says what you're sending. 720p needs about ${sendingNeeds(720).mbps} Mbps of upload and uses about ${sendingNeeds(720).gb.toFixed(1)} GB an hour; 480p needs about ${sendingNeeds(480).mbps} Mbps and uses about ${sendingNeeds(480).gb.toFixed(1)} GB. On a weak network you stay on air at 480p, and the producer decides how to show it. Tap **Save data** to stay at 480p.
 
 **On the day:**
 

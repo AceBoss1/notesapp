@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { STUDIO_LAYOUTS, type StudioLayout } from "@/lib/studio";
+import { softFull } from "@/lib/picture-size";
 
 // Media Live Studio PRO (owner, 21 Nov 2026: "I need it to look like streamyard"): the studio's chrome around the programme picture.
 // Top bar (name, title, where it goes, Go live / End broadcast), the stage in the middle, the layouts under it, the backstage strip of
@@ -64,10 +65,11 @@ const LAYOUT_ART: Record<StudioLayout, ReactNode> = {
   grid: <><rect x="6" y="2" width="13" height="9.5" rx="1.2" /><rect x="21" y="2" width="13" height="9.5" rx="1.2" /><rect x="6" y="12.5" width="13" height="9.5" rx="1.2" /><rect x="21" y="12.5" width="13" height="9.5" rx="1.2" /></>,
   spotlight: <><rect x="3" y="3" width="24" height="18" rx="1.5" /><rect x="29" y="3" width="8" height="8.5" rx="1.2" /><rect x="29" y="12.5" width="8" height="8.5" rx="1.2" /></>,
   pip: <><rect x="3" y="3" width="34" height="18" rx="1.5" /><rect x="26" y="13" width="9" height="6" rx="1" fill="currentColor" /></>,
+  quarter: <><rect x="3" y="3" width="34" height="18" rx="1.5" /><rect x="19.5" y="11.5" width="16" height="8" rx="1" fill="currentColor" /></>,
 };
 // StreamYard's names first, ours (lib/studio.ts) in the tooltip.
-const LAYOUT_NAME: Record<StudioLayout, string> = { solo: "Solo", auto: "Side by side", grid: "Group", spotlight: "Leader", pip: "Picture in picture" };
-const LAYOUT_ORDER: StudioLayout[] = ["solo", "auto", "grid", "spotlight", "pip"];
+const LAYOUT_NAME: Record<StudioLayout, string> = { solo: "Solo", auto: "Side by side", grid: "Group", spotlight: "Leader", pip: "Picture in picture", quarter: "Quarter inset" };
+const LAYOUT_ORDER: StudioLayout[] = ["solo", "auto", "grid", "spotlight", "pip", "quarter"];
 
 export function LayoutBar({ layout, onPick, disabled, screen, busy }: { layout: StudioLayout; onPick?: (l: StudioLayout) => void; disabled?: boolean; screen?: string; busy?: boolean }) {
   return (
@@ -96,6 +98,7 @@ export type BackstagePerson = {
   primary?: Action; actions: Action[]; busy?: boolean;
   // Media Studio Pro: the team's own label for this camera, and when it joined (only the team sees these; viewers see just the picture).
   label?: string; added?: string;
+  size?: number; // what the camera is really sending (lib/picture-size.ts), in a live approved for 720p
 };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "•";
 
@@ -155,6 +158,7 @@ function PersonTile({ p }: { p: BackstagePerson }) {
           {p.focus && <span className="flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 font-ui text-[9.5px] font-extrabold uppercase tracking-wide text-ink"><Icon name="star" className="h-2.5 w-2.5" />Focus</span>}
           {p.waiting && <span className="rounded bg-[#F5B83D] px-1.5 py-0.5 font-ui text-[9.5px] font-extrabold uppercase tracking-wide text-ink">{p.waiting}</span>}
         </span>
+        {!!p.size && <span className={`absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-ui text-[10px] font-extrabold ${softFull(p.size) ? "bg-[#F5B83D] text-ink" : "bg-[#22633B] text-white"}`} title={softFull(p.size) ? "Soft across the whole screen. Side by side or in a quarter inset it looks as sharp as the others" : "Sharp enough to fill the screen"} data-cam-size>{p.size}p</span>}
         {p.micOff && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 p-1" title="Microphone off"><Icon name="micOff" className="h-3 w-3 text-[#FF8A8A]" /><span className="sr-only">Microphone off</span></span>}
       </div>
       <Menu label={`More for ${p.name}`} actions={p.actions} className="absolute right-1.5 top-1.5 z-10" />

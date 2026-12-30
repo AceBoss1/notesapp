@@ -19,6 +19,7 @@ import {
 } from "@/lib/rooms";
 import { ModSheet, ModeSwitch, Seat, StageModeChoice, type ModPick, type StaffRow } from "./StageControls";
 import { AUDIO_ONLY_KEY, CHALLENGE_POSTER, anyVideo, canVideo, chooseAudioOnly, minutesLeftText, videoConstraints, videoEncoding, FACING_KEY, mirrorSelf, otherFacing, storedFacing, type Facing, videoPullsFor, type HostLive, type NetInfo, type PosterSource } from "@/lib/rooms-live";
+import { CAM_SIZE_EVERY_MS, RID, SAVER_TEXT, SEAT_BEAT_MS, VIEW_KEY, camSizeOf, isWide, lineTooWeak, sendingNeeds, sendsFull, sendsSharp, sentSize, sharpConstraints, sharpEncodings, sizesFor, softFull, startsBig, type InboundRow, type NetLike, type SentRow, type ViewSize } from "@/lib/picture-size";
 import { uploadToR2 } from "@/lib/upload";
 import { ago, capi, field } from "./api";
 import { RECORDING_HELP, RECORDING_NOTICE, isRecorded, recordingPrompt, type RecordingFigures } from "@/lib/live-recording";
@@ -42,6 +43,7 @@ import TalkbackOverlay from "@/components/studio/TalkbackOverlay";
 import PlatformComments from "@/components/studio/PlatformComments";
 import ScorePanel from "@/components/studio/ScorePanel";
 import { CameraCodeSheet, CameraSeat } from "@/components/studio/PhoneCameras";
+import SaverBar from "@/components/studio/SaverBar";
 import { Moments } from "@/components/studio/MomentsPanel";
 import { reelAt } from "@/lib/studio-moments";
 import { Standby } from "@/components/studio/StandbyPanel";
@@ -84,7 +86,7 @@ import { creatorLink } from "@/lib/referrals";
 
 type Ice = { urls: string | string[]; username?: string; credential?: string }[];
 type Card = { id: string; title: string; hostName: string; listening: number; speakers: string[]; recorded?: boolean; faces: { name: string; avatar: string }[] };
-type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk" }[]; host?: HostLive };
+type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk"; two?: true }[]; host?: HostLive };
 type VideoCfg = { on: boolean; kbps: number; fps: number; height: number };
 // Audio only, from this device's choice or its connection (lib/rooms-live.ts chooseAudioOnly). Storage can be missing: then the default.
 const readAudioOnly = () => {
@@ -208,6 +210,11 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   const [videoCfg, setVideoCfg] = useState<VideoCfg>({ on: false, kbps: 0, fps: 0, height: 0 });
   const [audioOnly, setAudioOnly] = useState(false);
   const audioOnlyRef = useRef(false);
+  // 720p in a live approved for it (lib/picture-size.ts): this viewer took one of its places. sharpRef is what the pulls below read.
+  const [sharpView, setSharpView] = useState(false);
+  const sharpRef = useRef(false);
+  const weakRef = useRef(() => {});
+  const [mySize, setMySize] = useState<number | null>(null); // what my own camera is really sending
   const [hostLive, setHostLive] = useState<HostLive | null>(null);
   const [prompt, setPrompt] = useState<HostLive["prompt"]>(null);
   const [posterOpen, setPosterOpen] = useState(false);
@@ -270,10 +277,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     const midToUid = new Map<string, string>();
     const pulled = new Map<string, { uid: string; mid: string }>(); // "uid@when they went up" → the track I receive
     // Live mode: the cameras I receive (keyed like pulled), and mine.
-    const vpulled = new Map<string, { uid: string; mid: string }>();
+    const vpulled = new Map<string, { uid: string; mid: string; two?: boolean; size?: ViewSize; sent?: number }>();
     const videoMap = new Map<string, MediaStream>();
     const showVideo = () => setVideos(Object.fromEntries(videoMap));
     let camScreen = false; // my video track is my screen, not my camera (Notes Live Studio, lib/studio.ts)
+    let camTwo = false; // my camera goes up in several sizes (lib/picture-size.ts)
+    let camSent: number | null = null, camTold: number | null = null; // what it's really sending, and what the room was last told
     let cam: MediaStream | null = null, camTx: RTCRtpTransceiver | null = null, camAt = 0, vcfg: VideoCfg = { on: false, kbps: 0, fps: 0, height: 0 };
     const show = () => setStreams({ ...Object.fromEntries([...conns].filter(([, c]) => c.stream).map(([u, c]) => [u, c.stream!])), ...Object.fromEntries(relayStreams) });
     const audio = () => {
@@ -482,14 +491,54 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       const gone = [...vpulled].filter(([k]) => !keys.has(k));
       for (const [k, v] of gone) { vpulled.delete(k); midToUid.delete(v.mid); videoMap.delete(v.uid); }
       if (gone.length) { showVideo(); await relay({ op: "close", mids: gone.map(([, v]) => v.mid) }).catch(() => {}); }
+      // Whose 720p to ask for: the camera that fills the picture, while I'm on 720p. Asked again when that camera starts sending more.
+      const sizes = sharpRef.current && r.sharp && !r.saver ? sizesFor(studioOn(r) ? studioOf(r) : null, onAirOf(r), r.hostUid, 1280, "big") : {}, of = (u: string): ViewSize => sizes[u] ?? "small";
+      const change = [...vpulled.values()].filter((v) => v.two && ((v.size ?? "small") !== of(v.uid) || (v.size === "big" && (r.camSize?.[v.uid] ?? 0) > (v.sent ?? 0))));
+      if (change.length) await relay({ op: "size", tracks: change.map((v) => ({ mid: v.mid, size: of(v.uid) })) }).then(() => change.forEach((v) => { v.size = of(v.uid); v.sent = r.camSize?.[v.uid]; })).catch(() => {});
       const add = want.filter((w) => !vpulled.has(w.key));
       if (!add.length) return;
       relayPc();
-      const res = await relay({ op: "pull", uids: add.map((a) => a.uid), video: true }).catch(() => null);
+      const res = await relay({ op: "pull", uids: add.map((a) => a.uid), video: true, sizes }).catch(() => null);
       if (!res?.tracks?.length) return;
-      for (const t of res.tracks) { const w = add.find((a) => a.uid === t.uid); if (w) { vpulled.set(w.key, t); midToUid.set(t.mid, t.uid); } }
+      for (const t of res.tracks) { const w = add.find((a) => a.uid === t.uid); if (w) { vpulled.set(w.key, { uid: t.uid, mid: t.mid, two: t.two, size: of(t.uid), sent: r.camSize?.[t.uid] }); midToUid.set(t.mid, t.uid); } }
       await takeOffer(res);
     }).catch(() => {});
+    const camera = (f: Facing) => (latest && sendsSharp(latest, me) ? sharpConstraints(isWide(latest) ? 1080 : 720, f) : videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }, f));
+    // The bigger sizes start and stop with the live's approval, a producer's (or my own) say, and a 1080p screen watching, without the camera
+    // going down: the camera itself is asked for more or less, and each size is set from what it then gives.
+    let tuned = "";
+    const tuneVideo = async (r: RoomDoc) => {
+      if (!camTx || !camTwo || !cam) return;
+      const big = sendsSharp(r, me), full = sendsFull(r, me, onAirOf(r).includes(me)), key = `${big}${full}${facingRef.current}`;
+      if (key === tuned) return;
+      tuned = key;
+      const track = cam.getVideoTracks()[0];
+      if (big) await track.applyConstraints(sharpConstraints(full ? 1080 : 720)).catch(() => {});
+      const now = track.getSettings(), next = sharpEncodings(vcfg, Math.min(now.width ?? 0, now.height ?? 0), { big, full });
+      const p = camTx.sender.getParameters();
+      for (const e of p.encodings ?? []) { const n = next?.find((x) => x.rid === e.rid); if (n) { e.active = n.active !== false; e.scaleResolutionDownBy = n.scaleResolutionDownBy; } }
+      await camTx.sender.setParameters(p);
+    };
+    // What my camera is really sending, told to the room when it changes and stays changed, so the producer sees it. And, when I watch at 720p,
+    // whether my line carries it: if not I'm back on 480p, and told so.
+    let inbound: InboundRow | null = null;
+    const measure = async () => {
+      if (over || !rpc) return;
+      const rows: SentRow[] = [], got: InboundRow = { lost: 0, got: 0, freezes: 0 };
+      (await rpc.getStats()).forEach((x) => {
+        if (x.type === "outbound-rtp" && x.kind === "video") rows.push(x as SentRow);
+        if (x.type === "inbound-rtp" && x.kind === "video") { got.lost += Math.max(0, x.packetsLost ?? 0); got.got += x.packetsReceived ?? 0; got.freezes += x.freezeCount ?? 0; }
+      });
+      if (sharpRef.current && inbound && lineTooWeak(inbound, got)) weakRef.current();
+      inbound = got;
+      if (!camTx || !latest?.sharp) { camSent = camTold = null; setMySize(null); return; }
+      const size = sentSize(rows), steady = size !== null && size === camSent;
+      camSent = size;
+      setMySize(size);
+      if (steady && size !== camTold) await capi("/api/community/rooms", { action: "sharp", op: "sent", id, size }).then(() => { camTold = size; }).catch(() => {});
+    };
+    const measuring = setInterval(() => void measure().catch(() => {}), CAM_SIZE_EVERY_MS);
+    unsubs.push(() => clearInterval(measuring));
     // My camera: a second track on the same connection, capped by the settings; off again without reconnecting.
     const startVideo = (src: boolean | MediaStream = false) => serial(async () => {
       if (camTx || over || !relayMode) return;
@@ -498,15 +547,18 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       // game and the host's camera drawn together, since phones can't share their screen).
       const screen = src === true;
       const stream = typeof src === "object" ? src : screen ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: vcfg.fps || 15 }, audio: false })
-        : await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }, facingRef.current) });
+        : await navigator.mediaDevices.getUserMedia({ video: camera(facingRef.current) });
       const pc = relayPc();
-      const tx = pc.addTransceiver(stream.getVideoTracks()[0], { direction: "sendonly", streams: [stream], sendEncodings: [videoEncoding({ videoKbps: vcfg.kbps, videoFps: vcfg.fps })] });
+      // Approved for 720p: the camera goes up in several sizes. Everyone receives the small one, as in any live, unless they ask for more.
+      const track = stream.getVideoTracks()[0], size = track.getSettings();
+      const two = latest?.sharp && src === false ? sharpEncodings(vcfg, Math.min(size.width ?? 0, size.height ?? 0), { big: sendsSharp(latest, me), full: sendsFull(latest, me, onAirOf(latest).includes(me)) }) : null;
+      const tx = pc.addTransceiver(track, { direction: "sendonly", streams: [stream], sendEncodings: two ?? [videoEncoding({ videoKbps: vcfg.kbps, videoFps: vcfg.fps })] });
       try {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         const r = await relay({ op: "video", offer: { type: offer.type, sdp: offer.sdp ?? "" }, mid: tx.mid });
         if (r.answer) await pc.setRemoteDescription(r.answer);
-        cam = stream; camTx = tx; camAt = Date.now(); setMyCam(stream); tookLive(r.host);
+        cam = stream; camTx = tx; camTwo = !!two; tuned = ""; camSent = camTold = null; camAt = Date.now(); setMyCam(stream); tookLive(r.host);
         // A second camera on this device: offer Flip (the labels only fill in once the camera is allowed, as it now is).
         if (!screen && typeof src !== "object") void navigator.mediaDevices.enumerateDevices().then((d) => setCanFlip(d.filter((x) => x.kind === "videoinput").length > 1)).catch(() => {});
         camScreen = screen; setMyScreen(screen);
@@ -532,7 +584,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     const flip = () => serial(async () => {
       if (!camTx || !cam || camScreen || over) return;
       const next = otherFacing(facingRef.current);
-      const fresh = await navigator.mediaDevices.getUserMedia({ video: videoConstraints({ videoHeight: vcfg.height, videoFps: vcfg.fps }, next) });
+      const fresh = await navigator.mediaDevices.getUserMedia({ video: camera(next) });
       try { await camTx.sender.replaceTrack(fresh.getVideoTracks()[0]); }
       catch (e) { fresh.getTracks().forEach((t) => t.stop()); throw e; }
       cam.getTracks().forEach((t) => t.stop());
@@ -598,6 +650,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
       if (!onStage && micOn) { micOn = false; await stopPush(); stopMic(); }
       // My camera taken down by the server (the budget ran out, the host turned speakers' video off, or I left the stage).
       if (camTx && Date.now() - camAt > 5000 && !r.videoOn?.[me]) void stopVideo(false);
+      void tuneVideo(r).catch(() => {});
       void relaySync(r);
       void videoSync(r);
       void talkSync(r);
@@ -662,7 +715,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
         // A listener connected to the live-rooms worker doesn't heartbeat: the worker says they're here (and tells them when it ends).
         const skip = liveUpRef.current && !!latest && roomRole(latest, me) === "listener";
         if (!skip) capi<{ live: boolean; host?: HostLive; hands?: Record<string, LiveHand> }>("/api/community/rooms", { action: "beat", id }).then((x) => { if (!x.live) finish("The room has ended."); tookLive(x.host); setEdgeHands(x.hands ?? null); }).catch(() => {});
-        if (relayMode && latest) { void relaySync(latest); void videoSync(latest); } // picks up a pull that failed in a race
+        if (relayMode && latest) { void relaySync(latest); void videoSync(latest); void tuneVideo(latest).catch(() => {}); } // picks up a pull that failed in a race
       }, ROOM_BEAT_MS);
       // Who is talking: a ring round their picture while their sound is above a whisper.
       const buf = new Uint8Array(128);
@@ -802,6 +855,49 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     try { localStorage.setItem(AUDIO_ONLY_KEY, a ? "1" : "0"); } catch { /* remembered for this visit only */ }
     liveRef.current.resync();
   };
+
+  // My picture, 480p or 720p (lib/picture-size.ts): wantBig is what I chose, or what my connection suggests; sharpView is what I'm getting. When
+  // everyone is put on 480p the picture carries on in the small size, and 720p comes back by itself, not for all in the same second.
+  const canSharp = room?.sharp?.size === "online" && relayRoom && videoUp && !audioOnly && role === "listener";
+  const saving = canSharp && !!room?.saver;
+  const [wantBig, setWantBig] = useState(false);
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(VIEW_KEY); } catch { /* private window */ }
+    setWantBig(startsBig(stored, (navigator as unknown as { connection?: NetLike }).connection));
+  }, []);
+  const getBig = useRef(async (on: boolean) => { void on; });
+  getBig.current = async (on: boolean) => {
+    if (!on && sharpRef.current) { sharpRef.current = false; setSharpView(false); liveRef.current.resync(); }
+    const got = await capi<{ on: boolean }>("/api/community/rooms", { action: "sharp", op: "view", id, on }).catch(() => ({ on: false }));
+    if (sharpRef.current !== got.on) { sharpRef.current = got.on; setSharpView(got.on); liveRef.current.resync(); }
+  };
+  const setSharp = (on: boolean) => {
+    try { localStorage.setItem(VIEW_KEY, on ? "720" : "480"); } catch { /* private window */ }
+    setWantBig(on);
+    if (on && saving) flash(SAVER_TEXT);
+  };
+  weakRef.current = () => { setWantBig(false); flash("Your connection is having trouble with 720p, so you're on 480p. You can switch back."); };
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    if (!canSharp || !wantBig || saving) {
+      if (saving) wasSaving.current = true;
+      if (sharpRef.current) void getBig.current(false);
+      return;
+    }
+    const first = setTimeout(() => void getBig.current(true), wasSaving.current ? Math.random() * 60_000 : 0);
+    wasSaving.current = false;
+    const t = setInterval(() => void getBig.current(true), SEAT_BEAT_MS);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [canSharp, wantBig, saving, id]);
+  // What the person sending is told: their size, what it uses, and that 480p can still go on air.
+  const usual = videoCfg.kbps || undefined;
+  const sending = !!room?.sharp && !!myCam && !myScreen && mySize ? {
+    size: mySize, held: room.sharpSeats?.[me] === false, onHold: (on: boolean) => void act({ action: "sharp", op: "seat", uid: me, on: !on }, "hold"),
+    text: softFull(mySize)
+      ? room.sharpSeats?.[me] === false ? "You're sending 480p, to save data." : "You're sending 480p. It can still go on air. For 720p, move to a stronger signal or WiFi."
+      : `You're sending ${mySize}p. That's about ${sendingNeeds(mySize >= 1080 ? 1080 : 720, usual).gb.toFixed(1)} GB an hour of your data.`,
+  } : null;
 
   // What both views show: the stage's sound, the moderators sheet, an invitation to the stage, the recording question, the share sheet.
   const reelOn = !!room?.pro && role === "listener" && !!reelAt(studioOf(room).reel); // quiet hours: the saved moments' own sound, not the stage's
@@ -987,12 +1083,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   if (cameraSeat && room) {
     return <><CameraSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} stream={myCam} mirror={mirrorSelf(facing, false)} muted={muted || silenced}
       busy={camBusy} canFlip={canFlip} facing={facing} onCamera={() => void toggleVideo()} onMute={toggleMute} onFlip={() => void flipCamera()}
-      onLeave={() => void act({ action: "speaker", uid: me, on: false })} note={note || (silenced ? "The producer turned your mic off." : "")} />{talkLayer}</>;
+      onLeave={() => void act({ action: "speaker", uid: me, on: false })} note={note || (silenced ? "The producer turned your mic off." : "")} sending={sending} />{talkLayer}</>;
   }
   if (caller && room) {
     return (
       <>
-        <CallerSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} want={caller.want} stream={myCam} mirror={mirrorSelf(facing, myScreen)} muted={muted} silenced={silenced} busy={camBusy || busy === "want"} canFlip={canFlip} note={note} recorded={isRecorded(room)}
+        <CallerSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} want={caller.want} stream={myCam} mirror={mirrorSelf(facing, myScreen)} muted={muted} silenced={silenced} busy={camBusy || busy === "want"} canFlip={canFlip} note={note} recorded={isRecorded(room)} sending={sending}
           dock={room.line?.safety ? <CallerSafety roomId={id} recorded={isRecorded(room)} stopHere={() => { userMutedRef.current = true; micRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; }); setMuted(true); void liveRef.current.stopVideo().catch(() => {}); }} /> : undefined}
           onWant={(want) => void act({ action: "caller_want", want }, "want")} onMute={toggleMute} onFlip={() => void flipCamera()} onLeave={() => void act({ action: "speaker", uid: me, on: false })}
           onUpdate={async (text, photo) => { await capi("/api/studio/crew", { action: "update", id, text, photo }); flash("Your update went to the producers."); }}>
@@ -1025,7 +1121,22 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     const take = async (uids: string[], layout?: StudioLayout) => {
       if (await desk.run("take", { op: "take", uids, ...(layout ? { layout } : {}) })) { setNextShot(null); setPvLayout(null); }
     };
-    const focusing = deskOn && ["solo", "spotlight", "pip"].includes(studio.layout) && stage.length > 1;
+    const focusing = deskOn && ["solo", "spotlight", "pip", "quarter"].includes(studio.layout) && stage.length > 1;
+    // Beside another report, for a camera that would look soft across the whole screen (lib/picture-size.ts): side by side, or in a quarter.
+    const besideWhom = (u: string) => [studio.screen, focusUid, ...onAir].find((x) => !!x && x !== u && onAir.includes(x));
+    const showBeside = async (u: string, layout: "auto" | "quarter") => {
+      const lead = besideWhom(u);
+      if (!lead) return;
+      if (layout === "quarter" && focusUid !== lead) await desk.set("focus", { focus: lead });
+      if (layout === "auto" && studio.focus) await desk.set("focus", { focus: "" });
+      await take([lead, u], layout);
+    };
+    // A feed from an app says nothing about itself, so its size is read from the picture that arrives.
+    const sizeOf = (u: string) => {
+      if (!room.sharp || !room.videoOn?.[u]) return undefined;
+      const t = room.inputs?.[u] ? videos[u]?.getVideoTracks()[0]?.getSettings() : undefined;
+      return room.camSize?.[u] ?? camSizeOf(t?.width ?? 0, t?.height ?? 0) ?? undefined;
+    };
     const people: BackstagePerson[] = [
       ...stage.map((u): BackstagePerson => {
         const removeAction = u !== me && may("down") && over(u);
@@ -1035,18 +1146,20 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           uid: u, name: u === me ? `${nameOf(u)} (you)` : nameOf(u), avatar: room.joined[u]?.avatar ?? "",
           stream: u === me ? myCam : audioOnly ? null : videos[u] ?? null, mirror: u === me && mirrorSelf(facing, myScreen),
           onStage: !room.pro || onAir.includes(u), badge: room.pro ? (onAir.includes(u) ? "On air" : pv.includes(u) ? "In preview" : "Backstage") : u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : "Speaker", micOff: isMicMuted(room, u),
-          talking: !!levels[u] && !isMicMuted(room, u), focus: focusing && focusUid === u, busy: busy === u, primary,
+          talking: !!levels[u] && !isMicMuted(room, u), size: producer ? sizeOf(u) : undefined, focus: focusing && focusUid === u, busy: busy === u, primary,
           ...(pro ? { label: room.camLabels?.[u]?.label, added: clock(room.cams?.[u] ?? room.joined[u]?.at) } : {}),
           actions: [
             ...(pro ? (pv.includes(u) ? [{ label: "Remove from preview", run: () => setNextShot(pv.filter((x) => x !== u)) }]
               : pv.length < PRO_ON_AIR_MAX ? [{ label: "Add to preview", run: () => setNextShot([...pv, u]) }] : []) : []),
             ...(pro ? (onAir.includes(u) ? [{ label: "Take off air now", run: () => void take(onAir.filter((x) => x !== u)) }]
               : onAir.length < PRO_ON_AIR_MAX ? [{ label: "Put on air now", run: () => void take([...onAir, u]) }] : []) : []),
+            ...(pro && deskOn && besideWhom(u) ? [{ label: `Side by side with ${nameOf(besideWhom(u)!)}`, run: () => void showBeside(u, "auto") }, { label: `Quarter inset on ${nameOf(besideWhom(u)!)}`, run: () => void showBeside(u, "quarter") }] : []),
             ...(canEdit && deskOn && stage.length > 1 ? [{ label: "Put in focus", run: () => void desk.set("focus", { focus: u === room.hostUid ? "" : u }) }] : []),
             ...(pro ? [{ label: room.camLabels?.[u] ? "Change this camera's label" : "Label this camera", run: () => {
               const v = window.prompt("A label only your team sees, e.g. Camera 2 · Couple", room.camLabels?.[u]?.label ?? "");
               if (v !== null) void desk.run("label", { op: "label", uid: u, label: v });
             } }] : []),
+            ...(room.sharp && producer && !room.inputs?.[u] ? [{ label: room.sharpSeats?.[u] === false ? "Let this camera send 720p" : "Hold this camera at 480p", run: () => void act({ action: "sharp", op: "seat", uid: u, on: room.sharpSeats?.[u] === false }, u) }] : []),
             ...(canEdit && deskOn && !pro ? [{ label: "Name in the lower third", run: () => void desk.set("lower", { lower: { name: nameOf(u), on: true } }) }] : []),
             ...speakerActions(u).filter((a) => !(removeAction && a.label === "Bring down")).map((a) => ({ ...a, label: a.label === "Bring down" ? "Remove from stage" : a.label, danger: /Bring down|Remove/.test(a.label) })),
           ],
@@ -1127,7 +1240,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           destination={<>
             <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[#35C27A]" />NotesApp Live · {room.communityName || (room.profile ? `@${room.profile.hostUsername}` : room.paid ? "Paid live" : "Live")}</span>
             <span className="rounded-full border border-dashed border-white/25 px-2 py-px text-white/50" title="Sending the same programme to LinkedIn Live is being built">LinkedIn Live · coming soon</span>
-            {role === "host" && relayRoom && videoCfg.on && hostLive && <span>🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</span>}
+            {role === "host" && relayRoom && videoCfg.on && hostLive && <span>🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : hostLive.sharp ? "Approved for 720p: its own hours count, not video minutes" : minutesLeftText(hostLive.minutesLeft)}</span>}
             {room.song && <span className="flex items-center gap-1">♪ <SongTag songId={room.song.id} newTab /></span>}
           </>}
           status={{ live: true, time: duration(secs), viewers: `${listening.toLocaleString("en-GB")} watching`, recording: isRecorded(room) }}
@@ -1168,7 +1281,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {capture}
           </> : undefined}
           layoutBar={<LayoutBar layout={studio.layout} disabled={!canEdit || locked} busy={desk.busy === "layout"} onPick={canEdit ? (l) => void desk.set("layout", { layout: l }) : undefined} screen={studio.screen ? nameOf(studio.screen) : ""} />}
-          backstage={<Backstage people={people} empty={free} onInvite={() => void invite()} inviteHint="An empty seat" />}
+          backstage={<>{room.sharp?.size === "online" && producer && <SaverBar saver={room.saver} busy={busy === "saver"} onChange={(on) => void act({ action: "sharp", op: "saver", on }, "saver")} />}<Backstage people={people} empty={free} onInvite={() => void invite()} inviteHint="An empty seat" /></>}
           controls={controls}
           tabs={[
             {
@@ -1299,7 +1412,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   if (feedView) {
     return (
       <>{callIn}<FeedRoom id={id} me={me} room={room} title={room?.title ?? title ?? ""} preview={preview} note={note} live={live} listening={listening}
-        videos={audioOnly ? {} : videos} streams={streams} screen={programme} stage={stage} relay={relayRoom} audioOnly={audioOnly} toggleAudioOnly={toggleAudioOnly}
+        videos={audioOnly ? {} : videos} streams={streams} screen={programme} stage={stage} relay={relayRoom} audioOnly={audioOnly} toggleAudioOnly={toggleAudioOnly} sharp={canSharp ? { on: sharpView, saving, set: setSharp } : undefined}
         liked={liked} like={() => { if (!liked) { setLiked(true); void act({ action: "event", kind: "like" }); } }}
         livePath={livePath} act={act} onClose={onClose} onClassic={() => setClassic(true)}
         seat={seat} handUp={handUp} askSeat={() => void askSeat()} cancelSeat={() => { if (!live.raise(false)) void act({ action: "hand", up: false }); }} /></>
@@ -1319,7 +1432,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           {room && isRecorded(room) && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#E5383B]/20 px-3 py-1 text-xs font-semibold text-[#FFB4A2]" role="status"><span aria-hidden>●</span>{RECORDING_NOTICE}{room.paid?.record === "safety" ? " for safety review only (no replay)" : ""}. <a href={RECORDING_HELP} target="_blank" rel="noreferrer" className="underline">What this means</a></p>}
           {role === "host" && room?.recording?.status === "failed" && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.recording.why}</p>}
           {role === "host" && room?.note && <p className="mt-1 text-xs text-[#FFB4A2]" role="status">{room.note}</p>}
-          {role === "host" && relayRoom && videoCfg.on && hostLive && <p className="mt-1 text-xs text-white/60">🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : minutesLeftText(hostLive.minutesLeft)}</p>}
+          {role === "host" && relayRoom && videoCfg.on && hostLive && <p className="mt-1 text-xs text-white/60">🎥 {hostLive.election ? "Election coverage: no limit on video minutes" : hostLive.staffPass ? "Staff test pass: video minutes aren't counted" : hostLive.sharp ? "Approved for 720p: its own hours count, not video minutes" : minutesLeftText(hostLive.minutesLeft)}</p>}
           {room?.song && <p className="mt-2 flex items-center gap-2 text-xs font-semibold" role="status">Now playing: <SongTag songId={room.song.id} newTab /></p>}
           {/* A live from a profile (lib/profile-lives-server.ts): follow the host without leaving. */}
           {role !== "host" && (room?.profile?.hostUsername || room?.hostUsername) && <div className="mt-2 inline-block rounded-full bg-white p-0.5"><FollowButton username={(room.profile?.hostUsername || room.hostUsername)!} onFollow={() => void act({ action: "event", kind: "follow" })} /></div>}
@@ -1480,6 +1593,12 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
             {role === "speaker" && <button type="button" onClick={() => act({ action: "speaker", uid: me, on: false })} className="rounded-full bg-white/10 px-4 py-3 font-ui text-sm hover:bg-white/20">Back to listening</button>}
           </>
         )}
+        {canSharp && (
+          <span role="group" aria-label="Picture" title={saving ? SAVER_TEXT : "480p uses about 0.3 GB an hour, 720p about 0.9 GB"} className="flex rounded-full bg-white/10 p-1 font-ui text-sm">
+            {[false, true].map((on) => <button key={String(on)} type="button" onClick={() => setSharp(on)} aria-pressed={sharpView === on} disabled={on && saving} className={`rounded-full px-3 py-2 disabled:opacity-40 ${sharpView === on ? "bg-white font-bold text-ink" : "hover:bg-white/10"}`}>{on ? "720p" : "480p"}</button>)}
+          </span>
+        )}
+        {saving && <p className="basis-full text-center text-xs text-white/70" role="status">{SAVER_TEXT}</p>}
         {relayRoom && !myCam && <button type="button" onClick={toggleAudioOnly} aria-pressed={audioOnly} title="Data saver: don't download video" className={`rounded-full px-4 py-3 font-ui text-sm ${audioOnly ? "bg-white text-ink" : "bg-white/10 hover:bg-white/20"}`}>{audioOnly ? "🔈 Audio only" : "📺 Video when on"}</button>}
         {/* ❤️ Like (once; the count is everyone's) and ↗ Share (the link): each puts a line in the chat (lib/room-events-server.ts). */}
         {role !== "host" && <button type="button" disabled={liked} onClick={() => { setLiked(true); void act<{ likes?: number }>({ action: "event", kind: "like" }); }} aria-pressed={liked} aria-label="Like the live" className={`flex h-12 items-center gap-1.5 rounded-full px-4 font-ui text-sm font-semibold ${liked ? "bg-white text-[#E5383B]" : "bg-white/10 hover:bg-white/20"}`}>{liked ? "❤️" : "🤍"}{room?.likes ? <span>{room.likes.toLocaleString("en-GB")}</span> : null}</button>}
@@ -1508,9 +1627,10 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
 // A viewer's room inside Notes Live's feed, drawn by the full-screen player (components/lives/LivePlayer.tsx). Everything it does goes
 // through the same room as the classic screen above: the chat (over the live-rooms socket, or Firestore), likes, shares and follows as
 // room events, gifts with the live's id, a seat on stage. Moderating and hosting stay in the classic screen.
-function FeedRoom({ id, me, room, title, preview, note, live, listening, videos, streams, screen, stage, relay, audioOnly, toggleAudioOnly, liked, like, livePath, act, onClose, onClassic, seat, handUp, askSeat, cancelSeat }: {
+function FeedRoom({ sharp, id, me, room, title, preview, note, live, listening, videos, streams, screen, stage, relay, audioOnly, toggleAudioOnly, liked, like, livePath, act, onClose, onClassic, seat, handUp, askSeat, cancelSeat }: {
   id: string; me: string; room: RoomDoc | null; title: string; preview?: FeedPreview; note: string; live: LiveChannel; listening: number;
   videos: Record<string, MediaStream>; streams: Record<string, MediaStream>; screen: React.ReactNode; stage: string[]; relay: boolean;
+  sharp?: { on: boolean; saving: boolean; set: (on: boolean) => void };
   audioOnly: boolean; toggleAudioOnly: () => void; liked: boolean; like: () => void; livePath: string;
   act: <T = unknown>(body: Record<string, unknown>, tag?: string) => Promise<T | null>; onClose?: () => void; onClassic: () => void;
   seat: ReturnType<typeof seatAction>; handUp: boolean; askSeat: () => void; cancelSeat: () => void;
@@ -1553,6 +1673,7 @@ function FeedRoom({ id, me, room, title, preview, note, live, listening, videos,
   const more: PlayerMore[] = [
     ...(handUp ? [{ label: "✋ Seat requested · cancel", onClick: cancelSeat }] : seat === "take" ? [{ label: "＋ Take a seat on stage", onClick: askSeat }] : seat === "request" ? [{ label: "✋ Ask to come on stage", onClick: askSeat }] : []),
     ...(giftsOn && room ? room.speakers.filter((u) => u !== me).map((u) => ({ label: `🎁 Gift ${room.joined[u]?.name ?? "a speaker"}`, onClick: () => setGift({ uid: u, name: room.joined[u]?.name ?? "them", kind: "speaker" }) })) : []),
+    ...(sharp ? [{ label: "Picture: 480p (about 0.3 GB an hour)", onClick: () => sharp.set(false), pressed: !sharp.on }, { label: sharp.saving ? "Picture: 720p, back when it's less busy" : "Picture: 720p (about 0.9 GB an hour)", onClick: () => sharp.set(true), pressed: sharp.on }] : []),
     ...(relay ? [{ label: "🔈 Audio only (data saver)", onClick: toggleAudioOnly, pressed: audioOnly }] : []),
     { label: "🗂 Full room view: stage, chat, people, report", onClick: onClassic },
     ...(room && room.hostUid !== me ? [{ label: "🚩 Report this live", onClick: () => setReporting(true) }] : []),

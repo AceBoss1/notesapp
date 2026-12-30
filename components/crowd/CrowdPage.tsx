@@ -134,7 +134,7 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
                     <p className="font-display text-2xl">This live has ended</p>
                     <a href={profile} className={`${pill} mt-4 bg-white text-[#1A1210]`}>See what&apos;s next</a>
                   </div>
-                ) : <CrowdPlayer src={sample || !media ? "" : `${media}/live/${encodeURIComponent(id)}`} poster={now?.poster || poster} title={heading} ready={state === "in"} quiet={quiet} />}
+                ) : <CrowdPlayer src={sample || !media ? "" : `${media}/live/${encodeURIComponent(id)}`} poster={now?.poster || poster} title={heading} ready={state === "in"} quiet={quiet} low={!!now?.low} />}
                 {live && <p className="mt-3 text-white/70">{count(now.watching)} watching here</p>}
                 {quiet && <p className="mt-3 rounded-xl bg-white/10 px-4 py-3 text-sm" role="status">The picture here has stopped for a moment. It comes back by itself, and the same live is on our other channels.</p>}
                 {live && (

@@ -8,6 +8,7 @@ import { crowdLive, crowdOn } from "./crowd-server";
 import { canPullVideo } from "./rooms-live";
 import { defaultDeps, roomSettingsFor, type RoomDeps } from "./rooms-server";
 import { RelayError } from "./rooms-relay-server";
+import { simulcastFor } from "./picture-size";
 import { GUEST_GONE_MS, guestChat, guestLimit, guestNo, isGuestId, type GuestChatLine, type GuestNo } from "./live-guests";
 
 // Watching a live without an account (docs/GUEST_LIVES.md): the server side. Server only.
@@ -174,13 +175,13 @@ export async function guestRelay(db: Firestore, id: unknown, gid: string, body: 
         if (!allowed.length) throw new CommunityError(409, video ? "Nobody on stage has video on right now." : "Nobody on stage is sending sound right now.");
         const records = await db.getAll(...allowed.map((u) => ref.collection("relay").doc(u)));
         const from = records.flatMap((d, i) => {
-          const rec = d.data() as { sessionId?: string; push?: { trackName: string } | null; video?: { trackName: string } | null } | undefined;
+          const rec = d.data() as { sessionId?: string; push?: { trackName: string } | null; video?: { trackName: string; two?: boolean } | null } | undefined;
           const track = video ? rec?.video?.trackName : rec?.push?.trackName;
-          return rec?.sessionId && track ? [{ uid: allowed[i], sessionId: rec.sessionId, trackName: track }] : [];
+          return rec?.sessionId && track ? [{ uid: allowed[i], sessionId: rec.sessionId, trackName: track, two: video && rec.video?.two === true }] : [];
         });
         if (!from.length) throw new CommunityError(409, "Nobody on stage is sending right now.");
         const sessionId = await session();
-        const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName })));
+        const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName, ...(f.two ? { simulcast: simulcastFor("small") } : {}) }))); // guests get the usual size
         const tracks = res.tracks.flatMap((x) => {
           const f = from.find((y) => y.trackName === x.trackName);
           return f && x.mid && !x.errorCode ? [{ uid: f.uid, mid: x.mid, ...(video ? { kind: "video" as const } : {}) }] : [];

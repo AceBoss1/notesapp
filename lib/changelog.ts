@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.352.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Lives by approved accounts can be watched in 720p. Choose 480p or 720p: slow connections and mobile data start at 480p, to save your data. When a live gets very busy everyone moves to 480p for a while, and nobody's video stops." },
+      { kind: "added", text: "The election page has 720p and 480p to choose from, beside Best for my connection, Save data and Sound only." },
+      { kind: "added", text: "Media Studio Pro: in an approved live, reporters' and callers' phones send 720p too. Each phone says what it's sending and what that uses, and one on a weak network stays on air at 480p." },
+      { kind: "added", text: "Media Studio Pro: producers see each camera's size, can put a second report beside the first or in a quarter of the picture, and can put all viewers on 480p with one switch." },
+    ],
+  },
+  {
     version: "v0.350.0",
     bump: "minor",
     date: "2026-12-30",

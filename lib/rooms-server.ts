@@ -27,6 +27,8 @@ import { liveSettingsWithPass, staffListenerCap } from "./staff-pass";
 import { hasStaffPass, roomOnPass } from "./staff-pass-server";
 import { modsMaxOn, settingsOnElection } from "./election-coverage";
 import { isElectionHost, isElectionLive } from "./election-coverage-server";
+import { cleanViewSize, simulcastFor } from "./picture-size";
+import { chooseSharp, keepPicture, noteCamSize, pictureFor, setLiveSaver, setSharpSeat, viewCap } from "./picture-size-server";
 import { liveEntrance } from "./fans-server";
 import { holdsLiveTicket, markLiveEnded } from "./live-door-server";
 import { flushJoins, handleOf, noteJoin, oncePerPerson, postRoomEvent } from "./room-events-server";
@@ -88,20 +90,21 @@ export const defaultDeps: RoomDeps = { relay: () => relayClient() };
 
 // The staff test pass (lib/staff-pass.ts): a room opened under it has no video-minutes budget while the pass stays on. Everything else in
 // the settings (Live mode's switch, the video quality, the prompts' timings) is unchanged.
-async function liveSettingsFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid">, now: Date, s?: RoomSettings): Promise<{ s: RoomSettings; pass: boolean; election: boolean }> {
+// Approved for a sharper picture (lib/picture-size.ts): the approval's own hours count instead of the minutes.
+async function liveSettingsFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid" | "sharp">, now: Date, s?: RoomSettings): Promise<{ s: RoomSettings; pass: boolean; election: boolean }> {
   const base = s ?? (await getRoomSettings(db));
   const [pass, election] = await Promise.all([roomOnPass(db, r, now), isElectionLive(db, r, roomId, now)]);
-  return { s: settingsOnElection(liveSettingsWithPass(base, pass), election), pass, election };
+  return { s: settingsOnElection(liveSettingsWithPass(base, pass || !!r.sharp), election), pass, election };
 }
 // The settings one live runs on: Admin's, or the lifted ones while it's on the election list (lib/election-coverage.ts).
 export async function roomSettingsFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "hostUid">, now = new Date(), base?: RoomSettings): Promise<RoomSettings> {
   return settingsOnElection(base ?? (await getRoomSettings(db)), await isElectionLive(db, r, roomId, now));
 }
 // The host's minutes and prompt, marked when the room is on the pass (their screen says so instead of counting down).
-async function hostLiveFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid">, relay: () => RelayClient, now: Date, s?: RoomSettings): Promise<HostLive> {
+async function hostLiveFor(db: Firestore, roomId: string, r: Pick<RoomDoc, "staffPass" | "hostUid" | "sharp">, relay: () => RelayClient, now: Date, s?: RoomSettings): Promise<HostLive> {
   const live = await liveSettingsFor(db, roomId, r, now, s);
   const h = await hostLive(db, roomId, live.s, relay, now);
-  return live.election ? { ...h, election: true } : live.pass ? { ...h, staffPass: true } : h;
+  return live.election ? { ...h, election: true } : live.pass ? { ...h, staffPass: true } : r.sharp ? { ...h, sharp: true } : h;
 }
 
 
@@ -241,6 +244,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
       note = `The relay isn't answering right now, so this room runs phone to phone: up to ${(staffPass ? staffListenerCap("p2p") : listenerCap("p2p", settings)).toLocaleString("en-GB")} listeners.`;
     }
   }
+  const sharp = mode === "relay" ? await pictureFor(db, uid, undefined, now) : null; // approved for 720p (lib/picture-size.ts)
   const rec = await recordingPlan(db, uid, opts.record, mode === "relay", staffPass || election);
   if (rec.note) note = note ? `${note} ${rec.note}` : rec.note;
   const r: RoomDoc = {
@@ -248,7 +252,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
     cid: base.cid, communityName: base.communityName, ...(base.paid ? { paid: base.paid } : {}), ...(base.profile ? { profile: base.profile } : {}), ...(base.format ? { format: base.format } : {}), title: t, hostUid: uid, hostName: me.name, speakers: [], hands: {}, joined: { [uid]: { ...me, at, seen: at } }, status: "live", mode, createdAt: at, peak: 1,
     stageMode, mods, invites: {}, micMuted: {},
     ...(mode === "relay" ? { published: {}, listening: 0, countedAt: at, chatSlow: 0, handInfo: {}, videoOn: {}, stageVideo: false, ...(liveRoomsOn() ? { edge: true } : {}) } : {}), ...(note ? { note } : {}),
-    ...(posterUrl ? { poster: posterUrl } : {}), ...host, ...(staffPass ? { staffPass: true } : {}),
+    ...(posterUrl ? { poster: posterUrl } : {}), ...host, ...(staffPass ? { staffPass: true } : {}), ...(sharp ? { sharp } : {}),
   };
   await db.doc(`communityRooms/${id}`).set(r);
   // The live-rooms worker: the room's settings and where to send its chat's record (the room still works through Firestore if this fails).
@@ -342,6 +346,8 @@ export async function beatRoom(db: Firestore, uid: string, id: unknown, now = ne
   if (uid === r.hostUid) await hostBeatScore(db, ref.id, r, now).catch((e) => console.error("[rooms] popularity", e)); // the live's points (lib/live-popularity.ts)
   // A live on the election list keeps being recorded, and going out, for as long as it runs (lib/live-recording-server.ts).
   if (r.recording && (uid === r.hostUid || isRoomMod(r, uid))) await keepElectionLive(db, ref.id, r, deps.recording, now).catch((e) => console.error("[rooms] election recording", e));
+  // A sharper picture's approval may have started, ended or run out (lib/picture-size-server.ts).
+  if (r.mode === "relay" && (uid === r.hostUid || r.videoOn?.[uid])) await keepPicture(db, ref.id, r, now).catch((e) => console.error("[rooms] picture size", e));
   // Live mode: the host's beat brings their minutes and prompts (and enforces the budget); a speaker sending video enforces it too.
   // Listeners' beats never touch it, so a big room costs nothing more.
   // On the live-rooms worker the host also gets the raised hands it reported (so they still show if the host's socket is down).
@@ -1067,8 +1073,9 @@ export async function endRoom(db: Firestore, id: string, now = new Date(), deps:
 //   video { offer, mid } → { answer, host? }    the host (and speakers when allowed): their camera goes up as a second track on the same
 //                                               session; refused when Live mode is off or this live's video minutes are used up
 //   unvideo              → { ok, host? }        camera off, back to sound only (no reconnecting); its minutes stop counting
-//   pull { uids, video: true }                  receive cameras instead of microphones (a viewer on Audio only never asks)
-export type RelayStepResult = { answer?: { type: string; sdp: string }; offer?: { type: string; sdp: string } | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk" }[]; ok?: true; host?: HostLive };
+//   pull { uids, video: true, sizes? }          receive cameras instead of microphones (a viewer on Audio only never asks); sizes: { uid: "big" } for 720p
+//   size { tracks }                             change which size of a camera arrives (lib/picture-size.ts)
+export type RelayStepResult = { answer?: { type: string; sdp: string }; offer?: { type: string; sdp: string } | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "audio" | "video" | "talk"; two?: true }[]; ok?: true; host?: HostLive }; // two: a camera that comes in several sizes
 
 export async function relayStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date(), deps: RoomDeps = defaultDeps): Promise<RelayStepResult> {
   const { ref, r } = await roomOf(db, id);
@@ -1087,6 +1094,8 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
     await mineRef.set({ sessionId, at, push: null } satisfies RoomRelayRecord);
     return sessionId;
   };
+  // 720p of a camera is for people who chose it, while nothing holds everyone at 480p (lib/picture-size-server.ts viewCap). Never 1080p here.
+  const cap = async (asked: unknown[]) => (asked.some((x) => x === "big" || x === "full") ? viewCap(db, ref.id, r, uid, now) : "small" as const);
   try {
     switch (body.op) {
       case "push": {
@@ -1157,14 +1166,15 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
         const from = records.flatMap((d, i) => {
           const rec = d.data() as RoomRelayRecord | undefined;
           const track = video ? rec?.video?.trackName : rec?.push?.trackName;
-          return rec?.sessionId && track ? [{ uid: allowed[i], sessionId: rec.sessionId, trackName: track }] : [];
+          return rec?.sessionId && track ? [{ uid: allowed[i], sessionId: rec.sessionId, trackName: track, two: video && rec.video?.two === true }] : [];
         });
         if (!from.length) throw new CommunityError(409, none);
+        const sizes = (body.sizes && typeof body.sizes === "object" ? body.sizes : {}) as Record<string, unknown>, most = await cap(from.filter((f) => f.two).map((f) => sizes[f.uid]));
         const sessionId = await session();
-        const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName })));
+        const res = await relay.pull(sessionId, from.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName, ...(f.two ? { simulcast: simulcastFor(cleanViewSize(sizes[f.uid], most)) } : {}) })));
         const tracks = res.tracks.flatMap((t) => {
           const f = from.find((x) => x.trackName === t.trackName);
-          return f && t.mid && !t.errorCode ? [{ uid: f.uid, mid: t.mid, ...(video ? { kind: "video" as const } : {}) }] : [];
+          return f && t.mid && !t.errorCode ? [{ uid: f.uid, mid: t.mid, ...(video ? { kind: "video" as const } : {}), ...(f.two ? { two: true as const } : {}) }] : [];
         });
         return { offer: res.offer, renegotiate: res.renegotiate, tracks };
       }
@@ -1182,11 +1192,20 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
         const sessionId = await session();
         const trackName = `${uid.slice(0, 40)}-cam-${now.getTime().toString(36)}`;
         const res = await relay.push(sessionId, offer, [{ mid, trackName }]);
-        await mineRef.set({ video: { trackName, mid } }, { merge: true });
+        await mineRef.set({ video: { trackName, mid, ...(/^a=simulcast:send /m.test(offer.sdp) ? { two: true } : {}) } }, { merge: true });
         try { await markVideoOn(db, ref.id, uid, budget, now); }
         catch (e) { await stopVideo(db, ref.id, uid, deps.relay, now).catch(() => {}); throw e; }
         await noteRelay(db, null, now);
         return { answer: res.answer, ...(uid === r.hostUid ? { host: await hostLiveFor(db, ref.id, r, deps.relay, now, settings) } : {}) };
+      }
+      // Which size of the cameras I already receive (lib/picture-size.ts): tracks [{ mid, size }]. Only a camera sent in several sizes changes.
+      case "size": {
+        const list = (Array.isArray(body.tracks) ? body.tracks : []).slice(0, PRO_SEATS_MAX + 1).map((t) => ({ mid: String((t as { mid?: unknown })?.mid ?? "").slice(0, 32), size: (t as { size?: unknown })?.size })).filter((t) => t.mid);
+        const cur = (await mineRef.get()).data() as RoomRelayRecord | undefined;
+        if (!cur?.sessionId || !list.length) return { ok: true };
+        const most = await cap(list.map((t) => t.size));
+        await relay.size?.(cur.sessionId, list.map((t) => ({ mid: t.mid, simulcast: simulcastFor(cleanViewSize(t.size, most)) })));
+        return { ok: true };
       }
       case "unvideo": {
         await stopVideo(db, ref.id, uid, deps.relay, now);
@@ -1302,9 +1321,21 @@ export async function roomLiveStatus(db: Firestore, uid: string, id: unknown, no
   return hostLiveFor(db, ref.id, r, deps.relay, now);
 }
 // The sender's limits for a relay room's cameras (sent on join), from the settings.
-export async function liveVideoConfig(db: Firestore): Promise<{ on: boolean; kbps: number; fps: number; height: number }> {
+// id: a producer's feed also needs to know whether this live is approved for a sharper picture; a person's own page reads that from the room.
+export async function liveVideoConfig(db: Firestore, id?: unknown): Promise<{ on: boolean; kbps: number; fps: number; height: number; sharp?: RoomDoc["sharp"] }> {
   const s = await getRoomSettings(db).catch(() => roomSettings());
-  return { on: s.videoOn > 0, kbps: s.videoKbps, fps: s.videoFps, height: s.videoHeight };
+  const sharp = id ? (await roomOf(db, id)).r.sharp : undefined;
+  return { on: s.videoOn > 0, kbps: s.videoKbps, fps: s.videoFps, height: s.videoHeight, ...(sharp ? { sharp } : {}) };
+}
+// 720p in an approved live: a viewer chooses it or goes back; a producer (or the sender) holds a camera at 480p; a producer puts this live's
+// viewers on 480p; a camera says what it is really sending.
+export async function sharpStep(db: Firestore, uid: string, id: unknown, body: Record<string, unknown>, now = new Date()): Promise<{ ok: true } | { on: boolean; saver?: true }> {
+  const { ref, r } = await roomOf(db, id);
+  if (body.op === "saver") return setLiveSaver(db, uid, ref.id, r, body.on === true, now);
+  if (body.op === "sent") return noteCamSize(db, uid, ref.id, r, body.size);
+  if (body.op === "seat") return setSharpSeat(db, uid, ref.id, r, body.uid, body.on === true);
+  if (!presentIn(r, now.getTime()).includes(uid) && !(await listenerHere(ref, r, uid, now))) throw new CommunityError(409, "Join the room first.");
+  return chooseSharp(db, uid, ref.id, r, body.on === true, now);
 }
 
 // ❤️ Like, ↗ Share and Follow in a live (owner, 7 Nov 2026): a line in the chat, once per person per live (lib/room-events-server.ts).

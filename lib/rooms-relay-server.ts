@@ -1,4 +1,5 @@
 import { setting } from "@/lib/config";
+import type { Simulcast } from "./picture-size";
 
 // The Cloudflare Realtime relay (Serverless SFU, once called "Calls") for audio rooms (lib/rooms.ts, mode "relay"). Server-only: the app
 // token never reaches a browser. Browsers send their offers and answers to /api/community/rooms, which checks who may send or receive
@@ -10,6 +11,7 @@ import { setting } from "@/lib/config";
 //   POST sessions/{id}/tracks/new        { sessionDescription: offer, tracks: [{ location: "local", mid, trackName }] } → { sessionDescription: answer }
 //                                        { tracks: [{ location: "remote", sessionId, trackName }] } → { requiresImmediateRenegotiation, sessionDescription: offer, tracks: [{ mid, trackName }] }
 //   PUT  sessions/{id}/renegotiate       { sessionDescription: answer }
+//   PUT  sessions/{id}/tracks/update     { tracks: [{ mid, simulcast: { preferredRid, … } }] }   (which size of a camera sent in several)
 //   GET  sessions/{id}                   → { tracks: [{ trackName, status: "active" | "inactive" }] }, 410 when nobody is connected, 425 too early
 //   PUT  sessions/{id}/tracks/close      { tracks: [{ mid }], force: true }  (stops the media without an SDP exchange)
 // Errors come back as errorCode / errorDescription, at the top and per track.
@@ -27,8 +29,10 @@ export class RelayError extends Error {
 export type RelayClient = {
   newSession(signal?: AbortSignal): Promise<string>;
   push(sessionId: string, offer: Sdp, tracks: { mid: string; trackName: string }[]): Promise<{ answer: Sdp; tracks: RelayTrack[] }>;
-  pull(sessionId: string, tracks: { sessionId: string; trackName: string }[]): Promise<{ offer: Sdp | null; renegotiate: boolean; tracks: RelayTrack[] }>;
+  pull(sessionId: string, tracks: { sessionId: string; trackName: string; simulcast?: Simulcast }[]): Promise<{ offer: Sdp | null; renegotiate: boolean; tracks: RelayTrack[] }>;
   renegotiate(sessionId: string, answer: Sdp): Promise<void>;
+  // Which size of a camera that comes in several a screen receives (lib/picture-size.ts), by the mid it arrives on.
+  size?(sessionId: string, tracks: { mid: string; simulcast: Simulcast }[]): Promise<void>;
   close(sessionId: string, mids: string[]): Promise<void>;
   // Whether a track still arrives. "unsure": Cloudflare couldn't say (just connecting, or trouble there).
   alive?(sessionId: string, trackName: string): Promise<"up" | "down" | "unsure">;
@@ -82,11 +86,14 @@ export function relayClient(fetcher: typeof fetch = fetch): RelayClient {
       return { answer, tracks: j.tracks ?? [] };
     },
     async pull(sessionId, tracks) {
-      const j = await call<{ sessionDescription?: unknown; requiresImmediateRenegotiation?: boolean; tracks?: RelayTrack[] }>("POST", `sessions/${sid(sessionId)}/tracks/new`, { tracks: tracks.map((t) => ({ location: "remote", sessionId: t.sessionId, trackName: t.trackName })) });
+      const j = await call<{ sessionDescription?: unknown; requiresImmediateRenegotiation?: boolean; tracks?: RelayTrack[] }>("POST", `sessions/${sid(sessionId)}/tracks/new`, { tracks: tracks.map((t) => ({ location: "remote", sessionId: t.sessionId, trackName: t.trackName, ...(t.simulcast ? { simulcast: t.simulcast } : {}) })) });
       return { offer: cleanSdp(j.sessionDescription, "offer"), renegotiate: !!j.requiresImmediateRenegotiation, tracks: j.tracks ?? [] };
     },
     async renegotiate(sessionId, answer) {
       await call("PUT", `sessions/${sid(sessionId)}/renegotiate`, { sessionDescription: answer });
+    },
+    async size(sessionId, tracks) {
+      if (tracks.length) await call("PUT", `sessions/${sid(sessionId)}/tracks/update`, { tracks });
     },
     async close(sessionId, mids) {
       if (!mids.length) return;

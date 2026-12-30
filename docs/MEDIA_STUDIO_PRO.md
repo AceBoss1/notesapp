@@ -287,6 +287,11 @@ A phone's browser can't share its screen, so a screen-sharing app on the flying 
 - **Not tried:** a real drone, and Larix against the real Cloudflare. Rehearse with the phone that will fly.
 - **Tests:** `npm run test:studio-feeds`, `npm run test:studio-feeds-server`.
 
+## Picture sizes and the quarter inset (v0.352.0)
+
+720p from every camera in an approved live, each camera's size backstage, the Quarter inset layout, and the switch that puts all viewers on 480p:
+docs/PICTURE_SIZE.md.
+
 ## Safety (v0.344.0)
 
 Owner, 30 Dec 2026: "Elections in Nigeria do have violence so easy prompt on the backstage and reserve to make producers know where is heavy
