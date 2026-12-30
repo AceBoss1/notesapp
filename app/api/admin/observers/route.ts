@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasAnyDept, isSuper, OBSERVER_DEPTS } from "@/lib/admin-access";
 import { friendlyMessage } from "@/lib/api-errors";
 import { CommunityError } from "@/lib/community-server";
-import { decide, saveObserverSettings, staffView, type Staff } from "@/lib/election-observers-server";
+import { decide, saveObserverSettings, staffView, watchList, type Staff } from "@/lib/election-observers-server";
 import { AccessError, getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,12 @@ const fail = (err: unknown, fallback: string) => {
 };
 const page = async (c: Staff) => NextResponse.json({ ...(await staffView(getAdminDb())), super: c.super }, { headers: { "Cache-Control": "no-store" } });
 
+// ?view=watch → { people }: only those being followed on the day, read every minute while the check-ins are open.
 export async function GET(req: NextRequest) {
   try {
-    return await page(await staff(req));
+    const me = await staff(req);
+    if (req.nextUrl.searchParams.get("view") === "watch") return NextResponse.json({ people: await watchList(getAdminDb()) }, { headers: { "Cache-Control": "no-store" } });
+    return await page(me);
   } catch (err) {
     return fail(err, "Couldn't load the observers");
   }

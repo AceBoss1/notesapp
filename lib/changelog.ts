@@ -28,12 +28,29 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.348.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Observers → Check-ins. On election days and rehearsals, observers tell us when they arrive, every two hours, when they leave and when they're home. Whoever is late shows first, with who to call: them at 20 minutes, then their group and emergency contact at 40." },
+      { kind: "added", text: "For our team: a free Notes Academy course can now be the observers' training. Paste its address in Admin → Observers → Settings, and finishing it counts." },
+    ],
+  },
+  {
     version: "v0.347.0",
     bump: "minor",
     date: "2026-12-30",
     changes: [
       { kind: "added", text: "Media Studio Pro: a lead for each state. Send one person a State lead link, and during your live they get a desk on their phone with only that state's reporters: who is waiting, their updates and who is near trouble." },
       { kind: "added", text: "State leads ring reporters into the waiting line and put people or updates forward with a few words. Producers see those first, and still decide who goes on air." },
+    ],
+  },
+  {
+    version: "v0.346.2",
+    bump: "patch",
+    date: "2026-12-30",
+    changes: [
+      { kind: "changed", text: "The Valentine challenge has its own box on notesapp.name.ng/NigeriaDecides2027, right below the #1MillionNaira challenge, whenever no live is on." },
     ],
   },
   {

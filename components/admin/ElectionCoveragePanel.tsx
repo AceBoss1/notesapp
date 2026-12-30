@@ -156,6 +156,7 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
         <form className="mt-3" onSubmit={(e) => { e.preventDefault(); forCrowd({ action: "promos", promos }, "Saved. Viewers see it within a minute.", setPromoMsg); }}>
           <label className="flex gap-3 border-t border-rule py-3 text-sm"><input type="checkbox" checked={promos.invite} onChange={(e) => setPromos({ ...promos, invite: e.target.checked })} className="mt-0.5 h-4 w-4 accent-crimson" /><span><b className="text-ink">Invite visitors to join</b><span className="block text-slate">Only people without an account see it, after two minutes</span></span></label>
           <h3 className="mt-3 font-ui text-sm font-bold text-ink">Our programmes</h3>
+          <p className="mt-1 text-sm text-slate">They take turns during a live. Between lives, each has its own box on the election page.</p>
           {PROMO_IDS.map((k) => (
             <label key={k} className="flex gap-3 border-b border-rule py-3 text-sm"><input type="checkbox" checked={promos.show.includes(k)} onChange={(e) => setPromos({ ...promos, show: PROMO_IDS.filter((x) => (x === k ? e.target.checked : promos.show.includes(x))) })} className="mt-0.5 h-4 w-4 accent-crimson" /><span><b className="text-ink">{PROMO[k].name}</b><span className="block text-slate">{k === "challenge" || k === "valentine" ? "Says whether it's on now or coming soon by itself" : PROMO[k].line}</span></span></label>
           ))}

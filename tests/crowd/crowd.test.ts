@@ -71,6 +71,7 @@ import { ELECTION_PATH, chosenLive, isElectionPath, livesNow, pageSays, votes } 
   for (const href of ["https://evil.test/x", "//evil.test", "/\\evil.test", "javascript:alert(1)", "https://notesapp.name.ng.evil.test/", ""]) assert.equal(cleanPromos({ own: [{ name: "A", line: "", href }] }).ok, false, href);
   assert.deepEqual(promoCards(pr.promos, { challenge: "now", valentine: "soon" }).map((c) => [c.id, c.label]), [["challenge", "On now from NotesApp"], ["valentine", "Coming soon from NotesApp"], ["own-0", "From NotesApp"]]);
   assert.deepEqual(promoCards(DEFAULT_PROMOS, { challenge: "off", valentine: "now" }).map((c) => [c.id, c.go]), [["valentine", "See how to enter"]]);
+  assert.match(PROMO.valentine.name, /^Valentine challenge/, "the box says what it is");
   assert.ok(!/₦|\d/.test(PROMO.valentine.name + PROMO.valentine.line + PROMO.valentine.go), "no prize or date for it here");
 
   // ── the backup page ──

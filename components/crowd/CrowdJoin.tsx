@@ -35,20 +35,24 @@ export function CrowdInvite({ id, full = false, kind, page = false, member, now 
   );
 }
 
-// One at a time. With more than one they take turns, a minute each, until the viewer chooses for themselves.
-export function CrowdPromo({ cards }: { cards: PromoCard[] }) {
+// Under a live, one at a time: with more than one they take turns, a minute each, until the viewer chooses for themselves. With `each` (the
+// election's page between lives, where there is room), every one has its own box, one below the other (owner, 30 Dec 2026).
+export function CrowdPromo({ cards, each = false }: { cards: PromoCard[]; each?: boolean }) {
   const [i, setI] = useState(0);
   const [chosen, setChosen] = useState(false);
   const n = cards.length;
-  useEffect(() => { if (n < 2 || chosen) return; const t = window.setInterval(() => setI((x) => x + 1), 60_000); return () => window.clearInterval(t); }, [n, chosen]);
+  useEffect(() => { if (n < 2 || chosen || each) return; const t = window.setInterval(() => setI((x) => x + 1), 60_000); return () => window.clearInterval(t); }, [n, chosen, each]);
   if (!n) return null;
-  const c = cards[i % n];
+  if (each) return <aside aria-label="From NotesApp">{cards.map((c) => <PromoBox key={c.id} c={c} />)}</aside>;
+  return <aside aria-label="From NotesApp"><PromoBox c={cards[i % n]} next={n > 1 ? () => { setChosen(true); setI(i + 1); } : undefined} /></aside>;
+}
+function PromoBox({ c, next }: { c: PromoCard; next?: () => void }) {
   return (
-    <aside aria-label="From NotesApp" className="mt-4 rounded-2xl border border-white/25 p-4" data-crowd-promo={c.id}>
-      <div className="flex items-baseline justify-between gap-3 text-sm text-white/70"><p>{c.label}</p>{n > 1 && <button type="button" onClick={() => { setChosen(true); setI(i + 1); }} className="underline">Next</button>}</div>
+    <div className="mt-4 rounded-2xl border border-white/25 p-4" data-crowd-promo={c.id}>
+      <div className="flex items-baseline justify-between gap-3 text-sm text-white/70"><p>{c.label}</p>{next && <button type="button" onClick={next} className="underline">Next</button>}</div>
       <p className="mt-0.5 break-words font-ui font-bold">{c.name}</p>
       {c.line && <p className="mt-0.5 text-sm text-white/85">{c.line}</p>}
       <a href={c.href} target="_blank" rel="noopener" className="mt-2 inline-block font-ui text-sm font-bold underline underline-offset-2">{c.go}</a>
-    </aside>
+    </div>
   );
 }

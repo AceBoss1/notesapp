@@ -1,6 +1,6 @@
 import { sweepChallenge } from "@/lib/challenge-server";
 import { sweepValentine } from "@/lib/valentine-server";
-import { sweepObservers } from "@/lib/election-observers-server";
+import { sweepObservers, warnLate } from "@/lib/election-observers-server";
 import { sweepPaidLives } from "@/lib/live-tickets-server";
 import { sweepPpm } from "@/lib/ppm-server";
 import { sweepTasks } from "@/lib/tasks-server";
@@ -95,6 +95,9 @@ async function run() {
   // First, because it's quick and nothing waits on it: new releases to the Discord #announcements channel (lib/discord.ts). At the end of
   // the run it was cut off by the 5-minute limit whenever the jobs before it ran long.
   await job("discordChangelog", () => announceReleases(db).then((v) => v.length));
+  // Someone late to check in on an election day: they're asked, and the team is told at 20 and 40 minutes (lib/election-checkins.ts). Early in
+  // the run for the same reason; it reads one settings record on every other day.
+  await job("observerCheckIns", () => warnLate(db));
   const now = Date.now();
   const soon = new Date(now + 25 * 3_600_000).toISOString();
   // Range on one field only — no composite index needed; status/flags filtered below.
