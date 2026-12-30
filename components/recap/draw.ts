@@ -56,8 +56,11 @@ export function drawCard(ctx: CanvasRenderingContext2D, r: Recap, handle: string
   ctx.textAlign = "left";
   ctx.fillText(r.partial ? `${r.label.toUpperCase()} · SO FAR` : r.label.toUpperCase(), pad, pad + w * 0.03);
   ctx.fillStyle = PAPER;
+  const title = recapTitle(r);
   ctx.font = `600 ${Math.round(w * 0.075)}px ${SERIF}`;
-  ctx.fillText(fit(ctx, recapTitle(r), w - 2 * pad), pad, pad + w * 0.13);
+  const wide = ctx.measureText(title).width / (w - 2 * pad);
+  if (wide > 1) ctx.font = `600 ${Math.floor((w * 0.075) / wide)}px ${SERIF}`; // the whole title, smaller, never "#Note…"
+  ctx.fillText(title, pad, pad + w * 0.13);
   let y = pad + w * 0.27;
   for (const l of recapLines(r)) {
     ctx.fillStyle = PAPER;
@@ -72,7 +75,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, r: Recap, handle: string
   if (r.top.length) {
     ctx.fillStyle = GOLD;
     ctx.font = `700 ${Math.round(w * 0.026)}px ${FONT}`;
-    ctx.fillText(`YOUR TOP ${r.top.length}`, pad, y + w * 0.01);
+    ctx.fillText(`MY TOP ${r.top.length}`, pad, y + w * 0.01);
     ctx.font = `500 ${Math.round(w * 0.034)}px ${FONT}`;
     ctx.fillStyle = PAPER;
     r.top.forEach((t, i) => ctx.fillText(fit(ctx, `${i + 1}. ${t.title}`, w - 2 * pad), pad, y + w * 0.065 + i * w * 0.05));
@@ -125,7 +128,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, r: Recap, handle: strin
   } else if (r.top.length && i === lines.length + 1) {
     ctx.fillStyle = GOLD;
     ctx.font = `700 ${Math.round(w * 0.04)}px ${FONT}`;
-    ctx.fillText(`YOUR TOP ${r.top.length}`, w / 2, h * 0.6);
+    ctx.fillText(`MY TOP ${r.top.length}`, w / 2, h * 0.6);
     ctx.fillStyle = PAPER;
     ctx.font = `600 ${Math.round(w * 0.048)}px ${FONT}`;
     r.top.forEach((x, j) => ctx.fillText(fit(ctx, `${j + 1}. ${x.title}`, w - 2 * pad), w / 2, h * 0.68 + j * h * 0.06));
