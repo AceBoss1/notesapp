@@ -15,6 +15,8 @@
 
 import { ROOM_LISTENERS_CEILING, ROOM_MODS_MAX, type RoomSettings } from "./rooms";
 import { GROUP_MEMBERS_MAX } from "./messages-rules";
+import type { CrowdLinks } from "./crowd";
+import type { CrowdPromos } from "./crowd-promos";
 
 export const ELECTION_KINDS = ["host", "live", "group"] as const;
 export type ElectionKind = (typeof ELECTION_KINDS)[number];
@@ -22,7 +24,13 @@ export const ELECTION_KIND_LABEL: Record<ElectionKind, string> = { host: "Host",
 // id: the host's uid, the live's id or the group's conversation id. label: what the list shows.
 export type ElectionEntry = { kind: ElectionKind; id: string; label: string; addedAt: string; byEmail?: string };
 export type ElectionDates = { name: string; from: string; until: string };
-export type ElectionCoverage = { on: boolean; dates: ElectionDates[]; entries: ElectionEntry[]; at?: string; byEmail?: string };
+// links: where else the coverage is live (lib/crowd.ts), for the crowd page and the backup page.
+// promos: the invitation to join and our own programmes under the picture (lib/crowd-promos.ts).
+export type ElectionCoverage = { links?: CrowdLinks; promos?: CrowdPromos; on: boolean; dates: ElectionDates[]; entries: ElectionEntry[]; at?: string; byEmail?: string };
+
+// Owner, 30 Dec 2026: "Use notesapp.name.ng during the #NigeriaDecides2027 more". The address the coverage is shared under, and its tag.
+export const ELECTION_SITE = "https://www.notesapp.name.ng";
+export const ELECTION_TAG = "#NigeriaDecides2027";
 
 export const ELECTION_DATES_MAX = 6;
 export const ELECTION_DAYS_MAX = 14; // the longest one set of dates can run

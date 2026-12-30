@@ -111,10 +111,15 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
     };
   }, [watching, id]);
 
+  // A live with a crowd page (lib/crowd.ts): someone without an account who opened its link goes there; swiped to in the feed, it asks.
+  const crowdHref = `/watch/${encodeURIComponent(id)}`;
+  const crowd = v?.crowd === true && !watching;
+  useEffect(() => { if (crowd && window.location.pathname === `/live/${id}`) window.location.replace(crowdHref); }, [crowd, id, crowdHref]);
+
   // In the feed: start watching once, as soon as the live is known to be open to guests.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!feed || autoStarted.current || !v || v.no) return;
+    if (!feed || autoStarted.current || !v || v.no || v.crowd) return;
     autoStarted.current = true; setWatching(true);
   }, [feed, v]);
   const askedOnHeart = useRef(false);
@@ -137,6 +142,11 @@ export default function GuestLive({ id, feed }: { id: string; feed?: { onClose: 
   if (feed) {
     if (err) return <FeedGate title="Couldn't open this live" body={err} onClose={feed.onClose} />;
     if (!v) return <LivePlayer idle title="" host={{ name: "", username: "", avatar: "" }} watching={0} likes={0} status="Loading…" onClose={feed.onClose} />;
+    if (crowd) return (
+      <FeedGate poster={v.poster || v.host.avatar} eyebrow={v.host.name} heading={v.title} title={`${v.watching.toLocaleString("en-GB")} in the live`} onClose={feed.onClose}>
+        <Link href={crowdHref} className="mt-4 inline-block rounded-full bg-white px-6 py-2.5 font-ui text-sm font-bold text-ink">Watch</Link>
+      </FeedGate>
+    );
     if (v.no) {
       const t = GUEST_NO_TEXT[v.no];
       return (

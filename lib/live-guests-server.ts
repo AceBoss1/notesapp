@@ -4,6 +4,7 @@ import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { setting } from "@/lib/config";
 import { CommunityError } from "./community-server";
 import { canPull, onAirOf, type RoomChat, type RoomDoc } from "./rooms";
+import { crowdLive, crowdOn } from "./crowd-server";
 import { canPullVideo } from "./rooms-live";
 import { defaultDeps, roomSettingsFor, type RoomDeps } from "./rooms-server";
 import { RelayError } from "./rooms-relay-server";
@@ -57,6 +58,7 @@ export type GuestView = {
   // The stage: who is on it, and what to receive from each (the key changes when a microphone or camera goes up again).
   stage: { uid: string; name: string; avatar: string; sound: string | null; video: string | null }[];
   chat: GuestChatLine[]; pinned: string;
+  crowd?: true; // on the election list with its stream running: guests watch on /watch/{id} (lib/crowd.ts)
 };
 // Each live's view is shared by every guest for a moment, so a big audience costs a handful of reads, not one per guest.
 const views = new Map<string, { at: number; v: GuestView }>();
@@ -73,6 +75,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
   const no = guestNo(r, settings, { hostTeen: teen, guests: r.guests ?? 0 });
   const t = now.getTime();
   const host = { name: r.hostName, username: r.profile?.hostUsername ?? r.hostUsername ?? "", avatar: r.joined?.[r.hostUid]?.avatar ?? "" };
+  const crowd = !no && (await crowdLive(db, r, key, now)) && (await crowdOn(db, key));
   let stage: GuestView["stage"] = [], chat: GuestChatLine[] = [];
   if (!no) {
     // Only who is on air: people waiting backstage in a Media Studio Pro live aren't shown or named to anyone watching.
@@ -87,7 +90,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
   const v: GuestView = {
     id: key, status: r.status, title: r.title, poster: r.poster ?? "", host, no,
     watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length) + (r.guests ?? 0), guests: r.guests ?? 0, likes: r.likes ?? 0,
-    stage, chat, pinned: r.pinned?.text ?? "",
+    stage, chat, pinned: r.pinned?.text ?? "", ...(crowd ? { crowd: true as const } : {}),
   };
   views.set(key, { at: now.getTime(), v });
   return v;

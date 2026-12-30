@@ -13,6 +13,8 @@
 //   mp3 (a live sent to NotesCube): the sound-only file ("audio", WebM/Opus) is also piped into a second ffmpeg that makes an MP3 as
 //   it records; the MP3 is uploaded as its own file ("mp3", ~1 MB chunks) and its last chunk goes up before the recording is finalized.
 //   A voice-only NotesCube replay is saved from it, so it plays on older iPhones too (docs/CUBE_LIVE.md).
+//   hls (a live on the election list, docs/ELECTION_COVERAGE.md): the picture and sound are also cut into 4-second pieces in three sizes and
+//   sound only (hls.mjs), and each goes up to the app as it is made (?rid=&hls=1), for the page a big crowd watches.
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
 //
@@ -22,6 +24,7 @@
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { startHls } from "./hls.mjs";
 import { SIGNATURE_HEADER, signBody, verifySignature } from "./sign.mjs";
 
 const SECRET = (process.env.RECORDER_SECRET || "").trim();
@@ -31,6 +34,7 @@ const MAX = Math.max(1, Number(process.env.MAX_RECORDINGS || 4));
 if (!SECRET) { console.error("RECORDER_SECRET is required"); process.exit(1); }
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const UPLOAD_MAX = 3.5 * 1024 * 1024; // one chunk to the app (its limit is 4 MB)
 const running = new Map(); // rid → { page, context, uploadUrl, done, stopTimer }
 let browser = null;
 const getBrowser = async () => {
@@ -84,6 +88,24 @@ async function startRecording(job) {
     log("restreaming", job.rid, targets.length);
   }
   if (job.mp3 === true) rec.mp3 = startMp3(job);
+  if (job.hls === true) {
+    const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("hls", "1");
+    rec.hls = await startHls({ log: (x) => log("hls", job.rid, x), upload: (bytes) => toApp(u.toString(), bytes, "application/octet-stream") });
+  }
+  // What goes out live (an address or the crowd's stream) needs the picture as it's made, so the page hands over a second at a time; the
+  // recording's own chunks are still sent up about every ten seconds.
+  const live = targets.length > 0 || !!rec.hls;
+  const pageUrl = new URL(job.pageUrl); if (live) pageUrl.searchParams.set("ms", "1000");
+  const kept = Object.fromEntries(["stage", "audio"].map((f) => [f, { seq: 0, bufs: [], size: 0, at: 0, sent: Promise.resolve() }]));
+  // Uploads of one file go in order, one at a time, without holding up the live pieces behind them.
+  const flush = (file) => {
+    const k = kept[file];
+    if (!k.size) return k.sent;
+    const bytes = Buffer.concat(k.bufs, k.size); k.bufs = []; k.size = 0;
+    const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("file", file); u.searchParams.set("seq", String(++k.seq));
+    k.sent = k.sent.then(() => toApp(u.toString(), bytes, "application/octet-stream")).catch((e) => log("chunk failed", job.rid, file, String(e)));
+    return k.sent;
+  };
   running.set(job.rid, rec);
   const finish = async (info) => {
     if (rec.finished) return;
@@ -92,18 +114,26 @@ async function startRecording(job) {
     if (rec.ff) { try { rec.ff.stdin.end(); } catch { /* already gone */ } setTimeout(() => rec.ff?.kill("SIGTERM"), 10_000).unref(); }
     // The MP3's last chunk goes up before the app completes the files (at most a minute; without it the WebM sound is used).
     if (rec.mp3) await rec.mp3.end();
+    if (rec.hls) await rec.hls.end().catch((e) => log("hls end", job.rid, String(e)));
+    for (const file of ["stage", "audio"]) await flush(file);
     try { await appJson(rec, { action: "finalize", rid: job.rid, hadVideo: !!info?.hadVideo, seconds: Number(info?.seconds) || 0 }); log("finalized", job.rid); }
     catch (e) { log("finalize failed", job.rid, String(e)); }
     running.delete(job.rid);
     await ctx.close().catch(() => {});
   };
   rec.finish = finish;
-  await page.exposeFunction("recorderChunk", async (file, seq, b64) => {
+  await page.exposeFunction("recorderChunk", async (file, _seq, b64) => {
     const bytes = Buffer.from(b64, "base64");
     if (file === "stage" && rec.ff?.stdin.writable) rec.ff.stdin.write(bytes);
+    if (file === "stage") rec.hls?.write(bytes);
     if (file === "audio") rec.mp3?.write(bytes);
-    const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("file", file); u.searchParams.set("seq", String(seq));
-    await toApp(u.toString(), bytes, "application/octet-stream");
+    const k = kept[file];
+    if (!k) return;
+    if (k.size && k.size + bytes.length > UPLOAD_MAX) void flush(file);
+    if (!k.size) k.at = Date.now();
+    k.bufs.push(bytes); k.size += bytes.length;
+    if (!live) await flush(file);
+    else if (Date.now() - k.at >= 9_000 || k.size >= UPLOAD_MAX / 2) void flush(file);
   });
   await page.exposeFunction("recorderEvent", async (type, detail) => {
     log("page", job.rid, type, detail || "");
@@ -117,7 +147,7 @@ async function startRecording(job) {
   });
   // The longest length (Admin → Limits → Live recording): stop, send the rest, finalize.
   rec.stopTimer = setTimeout(() => stopRecording(job.rid), Math.max(60, Number(job.maxSeconds) || 4 * 3600) * 1000);
-  await page.goto(job.pageUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.goto(pageUrl.toString(), { waitUntil: "domcontentloaded", timeout: 60_000 });
   log("recording", job.rid, "room", job.roomId);
 }
 // The MP3 of the sound: ffmpeg reads the WebM/Opus chunks as they come and writes MP3 (mono-friendly 96 kbps, 44.1 kHz), which goes up
@@ -165,6 +195,11 @@ function okJob(j) {
   return !APP_ORIGIN || new URL(j.pageUrl).origin === APP_ORIGIN;
 }
 
+// Cloud Run stops an instance nobody has called for a quarter of an hour, even one busy recording, so while anything is recorded the service
+// calls its own address once a minute (the one the app reached it at, from a signed request).
+let self = "";
+setInterval(() => { if (self && running.size) fetch(`${self}/health`, { signal: AbortSignal.timeout(10_000) }).catch(() => {}); }, 60_000).unref();
+
 http.createServer(async (req, res) => {
   const send = (status, obj) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
   try {
@@ -177,6 +212,7 @@ http.createServer(async (req, res) => {
     const body = JSON.parse(raw.toString() || "{}");
     if (req.url === "/start") {
       if (!okJob(body)) return send(400, { error: "bad job" });
+      if (/^[a-z0-9.-]+\.run\.app$/.test(String(req.headers.host || ""))) self = `https://${req.headers.host}`;
       if (running.has(body.rid)) return send(202, { ok: true, already: true });
       if (running.size >= MAX) return send(503, { error: "busy: this recorder is full" });
       startRecording(body).catch(async (e) => {

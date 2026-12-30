@@ -24,6 +24,9 @@ declare global {
   }
 }
 const CHUNK_MS = 10_000;
+// The live goes out as it happens (Facebook, YouTube, the crowd page): the service adds ?ms=1000, and the page draws 25 pictures a second,
+// at a higher quality, and hands over a second at a time.
+const LIVE_FPS = 25, FILE_FPS = 5;
 const toBase64 = async (b: Blob) => { const bytes = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 export default function RecorderPage({ roomId, token }: { roomId: string; token: string }) {
@@ -31,6 +34,8 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let over = false;
+    const ms = Number(new URLSearchParams(window.location.search).get("ms"));
+    const goesOut = ms >= 500 && ms < CHUNK_MS, chunkMs = goesOut ? ms : CHUNK_MS, fps = goesOut ? LIVE_FPS : FILE_FPS;
     const call = async <T,>(body: Record<string, unknown>): Promise<T> => {
       const r = await fetch("/api/rooms/recorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...body }), cache: "no-store" });
       const j = await r.json().catch(() => ({}));
@@ -72,14 +77,14 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
         g.font = "400 28px sans-serif"; g.fillText(state.stage.map((s) => s.name).join(" · ").slice(0, 80), 640, 430);
       }
     };
-    const drawTimer = setInterval(draw, 200);
-    const picture = canvas.captureStream(5);
+    const drawTimer = setInterval(draw, 1000 / fps);
+    const picture = canvas.captureStream(fps);
     const mixedTrack = mixOut.stream.getAudioTracks()[0];
     const stageStream = new MediaStream([...picture.getVideoTracks(), mixedTrack]);
     const audioStream = new MediaStream([mixedTrack]);
     const pick = (types: string[]) => types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
     const recorders = {
-      stage: new MediaRecorder(stageStream, { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 64_000 }),
+      stage: new MediaRecorder(stageStream, { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? 3_000_000 : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
       audio: new MediaRecorder(audioStream, { mimeType: pick(["audio/webm;codecs=opus", "audio/webm"]), audioBitsPerSecond: 32_000 }),
     };
     const seq = { stage: 0, audio: 0 };
@@ -157,7 +162,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
         state = s;
         if (s.poster && s.poster !== posterSrc) { posterSrc = s.poster; poster.src = s.poster; }
         if (!s.live) { void stop(); return; }
-        if (!started) { started = true; recorders.stage.start(CHUNK_MS); recorders.audio.start(CHUNK_MS); event("recording"); }
+        if (!started) { started = true; recorders.stage.start(chunkMs); recorders.audio.start(chunkMs); event("recording"); }
         sync(s);
       } catch (e) { event("state-failed", String(e)); }
     };

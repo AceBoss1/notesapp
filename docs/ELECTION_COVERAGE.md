@@ -39,6 +39,42 @@ Never lifted: teen rules, bans and suspensions, recording notices and consent, m
 Tests: `npm run test:limits` (`tests/limits/election-coverage.test.ts`) and `tests/community/election-coverage.emulator.ts` in
 `npm run test:rooms-server`.
 
-## Not in this part
+## The page for a crowd (`/watch/{id}`)
 
-The viewer page for a large crowd, the full page and the backup page come next.
+"Our pages hold say 100k views max at a time." A viewer on the relay costs a connection each; a hundred thousand can't. So a listed live that
+is open to everyone (never a paid, followers', subscribers', community or teen's live) also goes out as an ordinary delayed stream:
+
+1. The recorder (`services/room-recorder/hls.mjs`) cuts what it films into 4-second pieces: 720p, 480p, 240p and sound only.
+2. Each piece goes up signed to `/api/rooms/recorder?rid=&hls=1`. `lib/crowd-server.ts` puts it in the public bucket under `live/{id}/`, writes
+   the playlists, and deletes pieces older than four minutes.
+3. At most every 8 seconds it also writes `live/{id}/now.json`: on or ended, the title, how many watch, the last 30 comments (never a teen's),
+   the links to the other channels, and what shows under the picture. `/watch/{id}` reads only that file and the video, from Cloudflare's cache.
+
+- **Counting:** one page in 1, 10, 40 or 100 says "still watching" each minute and stands for that many, so 100,000 people make about 1,000 calls
+  a minute. It is an estimate, and a script could push it up; it is never used for money or a challenge.
+- **Full:** visitors stop getting in at 95,000 and members at 100,000. The page keeps this limit itself; someone already watching is never put out.
+- **`/live/{id}`** sends people without an account to `/watch/{id}` once the first piece has arrived. Members still go into the live itself, over the
+  relay, up to 10,000. Share the `/watch` link: it costs far less.
+- **Under the picture** (`lib/crowd-promos.ts`): the invitation to join (no account, after two minutes, closed for a day with one tap) and our own
+  programmes, ticked in Admin. The challenge and Love did what? say "On now" or "Coming soon" from their own switches. No party's or candidate's message.
+- **The address:** shared links use `ELECTION_SITE` (www.notesapp.name.ng) and `ELECTION_TAG` (#NigeriaDecides2027). People signed in on naapp.tech sign
+  in once more there. The search engines' address and every other link stay on the primary domain.
+- **The backup page** is one file, `live/watch.html`, in the public bucket: it opens when the app doesn't. It is written when the links are saved and
+  when a live's first piece arrives. If the app is down the pieces stop too, so it points to the other channels, which the recorder feeds directly.
+
+### Set up once, before the rehearsal (owner)
+
+1. **Cloudflare → the domain of the media address → Caching → Cache Rules → Create rule.** When *Hostname* equals `media.notesapp.name.ng` and *URI Path*
+   starts with `/live/`: **Eligible for cache**; Edge TTL **Use cache-control header if present**; Browser TTL **Respect origin TTL**. Without it every
+   viewer reads the bucket itself, which costs money for each read.
+2. **Rules → Transform Rules → Modify Response Header**, for the same two conditions: **Set static** `Access-Control-Allow-Origin` to `*`. The files are
+   public, and one kept copy then serves every address of ours.
+3. **Admin → Election coverage → Check it's ready for a crowd** shows three times Ready.
+4. **Admin → Election coverage:** paste the YouTube and Facebook links that always open what's live now, save, and put the backup page's address in
+   the YouTube and Facebook descriptions.
+5. **GitHub → Actions → Deploy room recorder → Run workflow**, size **big**, and set the variable `RECORDER_SIZE` to `big` until the election is over. Never
+   while a live is being recorded.
+6. Rehearse for at least 12 hours, so a change of recording part happens while you watch.
+
+Tests: `npm run test:crowd` (rules, and the recorder's stream with the real ffmpeg), `npm run test:crowd-server` (emulator), and the smoke test's
+`/watch/sample`.

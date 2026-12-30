@@ -9,9 +9,12 @@ import {
 import { GROUP_MEMBERS_MAX } from "@/lib/messages-rules";
 import { PRO_BACKSTAGE_MAX, PRO_ON_AIR_MAX, ROOM_LISTENERS_CEILING, ROOM_MODS_MAX, type RoomSettings } from "@/lib/rooms";
 import { LINE_MAX } from "@/lib/studio-crew";
+import { CHANNEL_NAME, CROWD_CHANNELS, CROWD_MAX, type CrowdLinks } from "@/lib/crowd";
+import { DEFAULT_PROMOS, OWN_PROMOS_MAX, PROMO, PROMO_IDS, type CrowdPromos } from "@/lib/crowd-promos";
+import type { CrowdReady } from "@/lib/crowd-server";
 
 type LogRow = { id: string; at: string; byEmail: string; what: string };
-type Res = { coverage: ElectionCoverage; log: LogRow[]; usual?: Pick<RoomSettings, "videoBudgetMinutes" | "relayListeners" | "hostAwayMinutes">; recordingHours?: number };
+type Res = { coverage: ElectionCoverage; log: LogRow[]; usual?: Pick<RoomSettings, "videoBudgetMinutes" | "relayListeners" | "hostAwayMinutes">; recordingHours?: number; standby?: string; ready?: CrowdReady };
 type Row = { name: string; from: string; until: string }; // from and until as <input type="datetime-local"> has them, in Lagos time
 
 // Dates are typed and shown in Lagos time (UTC+1, no summer time), wherever the admin is.
@@ -26,6 +29,10 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const [res, setRes] = useState<Res | null>(null);
   const [dates, setDates] = useState<Row[]>([]);
   const [what, setWhat] = useState("");
+  const [links, setLinks] = useState<CrowdLinks>({});
+  const [linkMsg, setLinkMsg] = useState("");
+  const [promos, setPromos] = useState<CrowdPromos>(DEFAULT_PROMOS);
+  const [promoMsg, setPromoMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +43,9 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Something went wrong");
-    setRes((old) => ({ ...old, ...(j as Res) }));
+    setRes((old) => ({ ...old, ...(j as Res) }) as Res);
+    if (!body || body.action === "links") setLinks((j as Res).coverage.links ?? {});
+    if (!body || body.action === "promos") setPromos((j as Res).coverage.promos ?? DEFAULT_PROMOS);
     if (!body || body.action === "save") setDates((j as Res).coverage.dates.map((d) => ({ name: d.name, from: toInput(d.from), until: toInput(d.until) })));
   }, [user]);
   useEffect(() => { call().catch((e) => { setBad(true); setMsg(e.message); }); }, [call]);
@@ -44,6 +53,10 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const act = (body: Record<string, unknown>, done: string, then?: () => void) => {
     setBusy(true); setMsg(""); setBad(false);
     call(body).then(() => { setMsg(done); then?.(); }).catch((e) => { setBad(true); setMsg(e.message); }).finally(() => setBusy(false));
+  };
+  const forCrowd = (body: Record<string, unknown>, done: string, say = setLinkMsg) => {
+    setBusy(true); say("");
+    call(body).then(() => say(done)).catch((e) => say(e.message)).finally(() => setBusy(false));
   };
   const save = (on?: boolean) => act({ action: "save", ...(on === undefined ? {} : { on }), dates: dates.map((d) => ({ name: d.name, from: fromInput(d.from), until: fromInput(d.until) })) },
     on === undefined ? "Dates saved." : on ? "Election coverage is on." : "Election coverage is off.");
@@ -56,7 +69,8 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
     ["How long one live can run", usual ? `Recording stops at ${res.recordingHours} hours` : "", "Until the dates end"],
     ["While its host is away", usual ? `Ends after ${n(usual.hostAwayMinutes)} minutes` : "", "Carries on"],
     ["People in the waiting line", n(LINE_MAX), "No limit"],
-    ["Watching in NotesApp at once", usual ? n(usual.relayListeners) : "", n(ROOM_LISTENERS_CEILING)],
+    ["In the live itself at once", usual ? n(usual.relayListeners) : "", n(ROOM_LISTENERS_CEILING)],
+    ["On the page anyone can watch", "", n(CROWD_MAX)],
     ["Producers and moderators in a live", n(ROOM_MODS_MAX), n(ELECTION_MODS_MAX)],
     ["People in a group", n(GROUP_MEMBERS_MAX), n(ELECTION_GROUP_MEMBERS_MAX)],
     ["On screen at once", `${PRO_ON_AIR_MAX}, and ${PRO_BACKSTAGE_MAX} backstage`, `${PRO_ON_AIR_MAX}, and ${PRO_BACKSTAGE_MAX} backstage`],
@@ -108,6 +122,60 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
           <button className="btn-primary disabled:opacity-50" disabled={busy || !what.trim()}>Add</button>
         </form>
         {msg && <p className={`mt-2 text-sm ${bad ? "text-crimson" : "text-slate"}`} role={bad ? "alert" : "status"}>{msg}</p>}
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl text-ink">Where else it&apos;s live</h2>
+        <p className="mt-1 text-sm text-slate">People see these buttons while they watch, and when NotesApp is full. Use the link that always opens what&apos;s live now, like youtube.com/@yourchannel/live. Leave one empty and its button is hidden.</p>
+        <form className="mt-3 grid gap-2 sm:grid-cols-[6rem_1fr] sm:items-center" onSubmit={(e) => { e.preventDefault(); forCrowd({ action: "links", links }, "Links saved."); }}>
+          {CROWD_CHANNELS.map((k) => [
+            <label key={k} htmlFor={`link-${k}`} className="text-sm font-semibold text-ink">{CHANNEL_NAME[k]}</label>,
+            <input key={`${k}-in`} id={`link-${k}`} value={links[k] ?? ""} onChange={(e) => setLinks({ ...links, [k]: e.target.value })} inputMode="url" className={field} />,
+          ])}
+          <div className="flex flex-wrap items-center gap-3 sm:col-start-2">
+            <button className="btn-primary disabled:opacity-50" disabled={busy}>Save links</button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => forCrowd({ action: "check" }, "")}>Check it&apos;s ready for a crowd</button>
+          </div>
+        </form>
+        {linkMsg && <p className="mt-2 text-sm text-slate" role="status">{linkMsg}</p>}
+        {res.ready && (
+          <ul className="mt-3 space-y-1 text-sm" role="status">
+            {res.ready.why ? <li className="text-crimson">{res.ready.why}</li> : ([["Cloudflare keeps a copy for the crowd", res.ready.cached], ["New pictures reach people quickly", res.ready.fresh], ["The page can read the video", res.ready.readable]] as const).map(([t, ok]) => (
+              <li key={t} className={ok ? "text-ink" : "font-semibold text-crimson"}>{ok ? "Ready: " : "Not yet: "}{t}</li>
+            ))}
+          </ul>
+        )}
+        {res.standby && <p className="mt-3 break-words text-sm text-slate">Backup page, if NotesApp is slow or down: <a href={res.standby} target="_blank" rel="noreferrer" className="text-crimson underline">{res.standby}</a>. Put it in the YouTube and Facebook descriptions. It appears once you save the links.</p>}
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl text-ink">What viewers see</h2>
+        <p className="mt-1 text-sm text-slate">Under the picture, never over it.</p>
+        <form className="mt-3" onSubmit={(e) => { e.preventDefault(); forCrowd({ action: "promos", promos }, "Saved. Viewers see it within a minute.", setPromoMsg); }}>
+          <label className="flex gap-3 border-t border-rule py-3 text-sm"><input type="checkbox" checked={promos.invite} onChange={(e) => setPromos({ ...promos, invite: e.target.checked })} className="mt-0.5 h-4 w-4 accent-crimson" /><span><b className="text-ink">Invite visitors to join</b><span className="block text-slate">Only people without an account see it, after two minutes</span></span></label>
+          <h3 className="mt-3 font-ui text-sm font-bold text-ink">Our programmes</h3>
+          {PROMO_IDS.map((k) => (
+            <label key={k} className="flex gap-3 border-b border-rule py-3 text-sm"><input type="checkbox" checked={promos.show.includes(k)} onChange={(e) => setPromos({ ...promos, show: PROMO_IDS.filter((x) => (x === k ? e.target.checked : promos.show.includes(x))) })} className="mt-0.5 h-4 w-4 accent-crimson" /><span><b className="text-ink">{PROMO[k].name}</b><span className="block text-slate">{k === "challenge" || k === "valentine" ? "Says whether it's on now or coming soon by itself" : PROMO[k].line}</span></span></label>
+          ))}
+          <h3 className="mt-4 font-ui text-sm font-bold text-ink">Your own</h3>
+          {promos.own.map((o, i) => {
+            const set = (p: Partial<typeof o>) => setPromos({ ...promos, own: promos.own.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+            return (
+              <div key={i} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1.4fr_1fr_auto]">
+                <input value={o.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} placeholder="Name" aria-label={`Name of your programme ${i + 1}`} className={field} />
+                <input value={o.line} onChange={(e) => set({ line: e.target.value })} maxLength={100} placeholder="One line about it" aria-label={`Line about your programme ${i + 1}`} className={field} />
+                <input value={o.href} onChange={(e) => set({ href: e.target.value })} placeholder="Link on NotesApp" aria-label={`Link of your programme ${i + 1}`} className={field} />
+                <button type="button" onClick={() => setPromos({ ...promos, own: promos.own.filter((_, j) => j !== i) })} className="justify-self-start text-sm font-semibold text-crimson">Remove</button>
+              </div>
+            );
+          })}
+          <p className="mt-2 text-xs text-slate">Our own programmes only. No party&apos;s or candidate&apos;s message goes here.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className="btn-primary disabled:opacity-50" disabled={busy}>Save</button>
+            {promos.own.length < OWN_PROMOS_MAX && <button type="button" className="btn-ghost" onClick={() => setPromos({ ...promos, own: [...promos.own, { name: "", line: "", href: "" }] })}>Add your own</button>}
+            {promoMsg && <span className="text-sm text-slate" role="status">{promoMsg}</span>}
+          </div>
+        </form>
       </section>
 
       <section>

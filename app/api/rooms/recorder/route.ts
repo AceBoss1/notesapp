@@ -4,6 +4,7 @@ import { setting } from "@/lib/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { CommunityError } from "@/lib/community-server";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/recorder-sign";
+import { ingestPiece } from "@/lib/crowd-server";
 import { finalizeRecording, ingestChunk, replayToCube, recorderConfigured, recorderRelay, recorderState, recorderStatus } from "@/lib/live-recording-server";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const maxDuration = 60;
 // The room recorder's side of live recording (lib/live-recording-server.ts, docs/RECORDER.md).
 // Signed by the recorder service (X-Recorder-Signature over the body, RECORDER_SECRET):
 //   POST ?rid=&file=stage|audio|mp3&seq=n   body: the chunk's bytes (under 4 MB)  → { ok, parts }
+//   POST ?rid=&hls=1                        body: one piece of the crowd's stream in every size (lib/crowd.ts readPiece) → { ok, n }
 //   POST { action: "status", rid, status: "recording" | "failed", why? }
 //   POST { action: "finalize", rid, hadVideo, seconds }                         → { status }
 // From the recorder page, with its room token (receive-only; nothing else):
@@ -32,6 +34,7 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     if (sp.get("rid")) {
       if (!signed) return NextResponse.json({ error: "Bad signature." }, { status: 401 });
+      if (sp.get("hls") === "1") return NextResponse.json(await ingestPiece(db, sp.get("rid"), raw));
       return NextResponse.json(await ingestChunk(db, sp.get("rid"), sp.get("file"), sp.get("seq"), raw));
     }
     const body = JSON.parse(new TextDecoder().decode(raw) || "{}") as Record<string, unknown>;

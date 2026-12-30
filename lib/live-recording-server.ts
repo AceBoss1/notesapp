@@ -19,6 +19,7 @@ import { recordingHoursWithPass } from "./staff-pass";
 import { hasStaffPass, roomOnPass } from "./staff-pass-server";
 import { electionActive } from "./election-coverage";
 import { getElectionCoverage, isElectionHost, isElectionLive } from "./election-coverage-server";
+import { crowdLive, endCrowd } from "./crowd-server";
 import { holdsLiveTicket } from "./live-door-server";
 import {
   CHUNK_MAX_BYTES, ELECTION_PART_HOURS, PART_QUIET_MS, PART_YOUNG_MS, PART_YOUNG_TRIES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
@@ -232,6 +233,8 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
       ...(targets.length ? { restream: targets[0], restreams: targets } : {}),
       // NotesCube: an MP3 of the sound too, for a voice-only replay saved as NotesCube audio (it plays on older iPhones, WebM may not).
       ...(room.profile?.cube ? { mp3: true } : {}),
+      // The crowd page (lib/crowd.ts): the delayed stream anyone can watch, for a live on the election list.
+      ...(election && (await crowdLive(db, room, roomId, now)) ? { hls: true } : {}),
     });
   } catch (e) {
     const why = e instanceof Error ? e.message.slice(0, 200) : "the recorder didn't answer";
@@ -252,6 +255,7 @@ export async function stopRoomRecording(db: Firestore, room: Pick<RoomDoc, "reco
   const keepUntil = keepUntilFrom(now, s.keepDays);
   await ref.update({ endedAt: now.toISOString(), keepUntil, firstKeepUntil: keepUntil, ...(r.status === "starting" || r.status === "recording" ? { status: "finalizing" } : {}) });
   if (r.status === "starting" || r.status === "recording") await deps.recorder().stop(rid).catch((e) => console.warn("[recording] stop failed:", e instanceof Error ? e.message : e));
+  else await endCrowd(db, r.roomId, undefined, now).catch((e) => console.error("[crowd] end", e)); // no recorder left to send the end
 }
 
 // A speaker's one tap: they agree to speak on the record, and their microphone may go up (lib/rooms.ts canPush).
@@ -463,6 +467,7 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
   // Stopped at its longest length while the room goes on: the room says so (the notice stays, since the start was recorded).
   await markRoom(db, r.roomId, ref.id, { "recording.status": "stopped" });
   await nextPart(db, r.roomId, ref.id, now, deps).catch((e) => console.error("[recording] next part", e));
+  await endCrowd(db, r.roomId, undefined, now).catch((e) => console.error("[crowd] end", e)); // only when the live itself is over
   return { status };
 }
 
