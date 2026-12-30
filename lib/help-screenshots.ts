@@ -95,6 +95,12 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/go-live-media-studio-pro/computer.webp", caption: "On a computer: the checklist beside the step you're on. Here, the graphics a Wedding suite started.", width: 1280, height: 847 },
     { src: "/help/screenshots/go-live-media-studio-pro/preview.webp", caption: "Preview as a viewer: the picture as it will go out. Nobody else sees it until you press Go on air.", width: 1280, height: 847 },
   ],
+  "studio-screens-obs": [
+    { src: "/help/screenshots/studio-screens-obs/links.webp", caption: "Screens, in the studio: a private link for OBS with its steps, and one for an LED screen.", width: 540, height: 1035 },
+    { src: "/help/screenshots/studio-screens-obs/control.webp", caption: "The window on the event's computer: the cameras and their keys. Sample people.", width: 1280, height: 560 },
+    { src: "/help/screenshots/studio-screens-obs/hall.webp", caption: "What the hall sees on the LED screen. Sample people.", width: 1280, height: 720 },
+    { src: "/help/screenshots/studio-screens-obs/offline.webp", caption: "When the internet drops, a plugged-in camera takes the live's place.", width: 1280, height: 600 },
+  ],
   "live-facebook-youtube": [
     { src: "/help/screenshots/live-facebook-youtube/where.webp", caption: "Go live → Where it goes out: Facebook, YouTube and Another stream address sit under #NotesApp, ClockIt-Na, NotesCube and LinkedIn.", width: 540, height: 919 },
     { src: "/help/screenshots/live-facebook-youtube/form.webp", caption: "Tap Add key: where to find the key on that platform, and a box to paste it. It's kept encrypted.", width: 540, height: 919 },

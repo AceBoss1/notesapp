@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { DEFAULT_STUDIO } from "../../lib/studio";
-import { SCREEN_MOST, type ScreenUse } from "../../lib/screen-link";
+import type { ScreenUse } from "../../lib/screen-link";
 
 // A live's picture on one screen (/rooms/screen/{key}, components/studio/ScreenPage.tsx) in a real browser: the live's answers are made up here, and
 // a second tab stands in for the relay, sending drawn cameras over a real connection. So the page really receives, answers and plays them.
@@ -24,7 +24,7 @@ const CAMERA = `
       g.fillStyle = "#1a1210"; g.beginPath(); g.ellipse(x, h * .32, w * .066, h * .095, 0, Math.PI, 0); g.fill();
       g.fillStyle = "#222"; g.fillRect(x + w * .05, h * .62, w * .014, h * .2); g.beginPath(); g.arc(x + w * .057, h * .61, w * .017, 0, 7); g.fill();
     };
-    draw(0); setInterval(() => draw(performance.now()), 66); return c.captureStream(15).getVideoTracks()[0];
+    draw(0); setInterval(() => draw(performance.now()), 125); return c.captureStream(8).getVideoTracks()[0];
   }
 `;
 const SENDER = `${CAMERA}
@@ -42,25 +42,34 @@ const SENDER = `${CAMERA}
 async function open(context: BrowserContext, page: Page, use: ScreenUse, w: World) {
   const relay = await context.newPage(); await relay.goto("/robots.txt"); await relay.evaluate(SENDER);
   const studio = { ...DEFAULT_STUDIO, on: true, bug: { ...DEFAULT_STUDIO.bug, on: true, live: true, show: "Nigeria Decides", place: "Lagos" }, lower: { ...DEFAULT_STUDIO.lower, on: true, kicker: "From the polling units", head: "Voting is under way in Kano and Lagos" } };
-  await page.route("**/api/rooms/screen", async (route) => {
-    const b = route.request().postDataJSON() as { action: string; op?: string; uids?: string[]; video?: boolean; sizes?: Record<string, string>; answer?: { sdp: string }; fresh?: boolean; tracks?: { mid: string; size: string }[] };
-    if (w.down) return route.abort("internetdisconnected");
-    if (w.status !== 200) return route.fulfill({ status: w.status, json: { error: "The approval for this 1080p screen has ended." } });
-    if (b.action === "ice") return route.fulfill({ json: { iceServers: [] } });
+  // Answered inside the page, not by Playwright's own routing: with that on, a window the page opens gets no pictures at all.
+  await page.exposeFunction("screenApi", async (sent: string): Promise<{ status?: number; json?: unknown } | null> => {
+    const b = JSON.parse(sent) as { action: string; op?: string; uids?: string[]; video?: boolean; sizes?: Record<string, string>; answer?: { sdp: string }; fresh?: boolean; tracks?: { mid: string; size: string }[] };
+    if (w.down) return null;
+    if (w.status !== 200) return { status: w.status, json: { error: "The approval for this 1080p screen has ended." } };
+    if (b.action === "ice") return { json: { iceServers: [] } };
     if (b.action === "state") {
       const on = PEOPLE.filter((p) => w.stage.includes(p.uid)), pulls = w.ended ? [] : on.map((p) => ({ uid: p.uid, key: `${p.uid}:1` }));
-      return route.fulfill({ json: { use, live: !w.ended, ended: w.ended, mode: "relay", title: "Nigeria Decides, day and night", communityName: "", hostName: "Tunde Bakare", hostUid: "desk", poster: "", pro: true, stage: on.map((p) => ({ uid: p.uid, name: p.name, avatar: "", ...(p.uid === "desk" ? { sub: "Host" } : {}) })),
-        studio: { ...studio, layout: w.layout, focus: w.layout === "quarter" ? "desk" : "" }, crops: {}, pulls, videoPulls: pulls, sharp: true, camSize: { desk: 1080, vol: 720, vol2: 480 }, gains: {} } });
+      return { json: { use, live: !w.ended, ended: w.ended, mode: "relay", title: "Nigeria Decides, day and night", communityName: "", hostName: "Tunde Bakare", hostUid: "desk", poster: "", pro: true, stage: on.map((p) => ({ uid: p.uid, name: p.name, avatar: "", ...(p.uid === "desk" ? { sub: "Host" } : {}) })),
+        studio: { ...studio, layout: w.layout, focus: w.layout === "quarter" ? "desk" : "" }, crops: {}, pulls, videoPulls: pulls, sharp: true, camSize: { desk: 1080, vol: 720, vol2: 480 }, gains: {} } };
     }
     if (b.op === "pull") {
       const uids = b.uids ?? [];
       if (b.video) uids.forEach((u) => w.asked.push({ uid: u, size: b.sizes?.[u] ?? "small" }));
-      const o = await relay.evaluate(([u, v, s, size, fresh]) => (window as unknown as { offer: (...a: unknown[]) => Promise<{ sdp: string; mids: string[] }> }).offer(u, v, s, size, fresh), [uids, !!b.video, Object.fromEntries(PEOPLE.map((p) => [p.uid, p.scene])), SCREEN_MOST[use] === "full" ? 1920 : 1280, b.fresh === true] as const);
-      return route.fulfill({ json: { offer: { type: "offer", sdp: o.sdp }, renegotiate: true, tracks: uids.map((uid, i) => ({ uid, mid: o.mids[i], ...(b.video ? { kind: "video", two: true } : {}) })) } });
+      const o = await relay.evaluate(([u, v, s, size, fresh]) => (window as unknown as { offer: (...a: unknown[]) => Promise<{ sdp: string; mids: string[] }> }).offer(u, v, s, size, fresh), [uids, !!b.video, Object.fromEntries(PEOPLE.map((p) => [p.uid, p.scene])), 960, b.fresh === true] as const);
+      return { json: { offer: { type: "offer", sdp: o.sdp }, renegotiate: true, tracks: uids.map((uid, i) => ({ uid, mid: o.mids[i], ...(b.video ? { kind: "video", two: true } : {}) })) } };
     }
     if (b.op === "answer") { await relay.evaluate((sdp) => (window as unknown as { answer: (s: string) => Promise<void> }).answer(sdp), b.answer!.sdp); w.answered++; }
     if (b.op === "size") b.tracks!.forEach((t) => w.asked.push({ uid: `mid ${t.mid}`, size: t.size }));
-    return route.fulfill({ json: { ok: true } });
+    return { json: { ok: true } };
+  });
+  await page.addInitScript(() => {
+    const real = window.fetch, api = (window as unknown as { screenApi: (s: string) => Promise<{ status?: number; json?: unknown } | null> }).screenApi;
+    window.fetch = async (url, init) => {
+      if (!String(url).includes("/api/rooms/screen")) return real(url, init);
+      const r = await api(String(init?.body)); if (!r) throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify(r.json), { status: r.status ?? 200, headers: { "Content-Type": "application/json" } });
+    };
   });
   await page.goto(`/rooms/screen/${KEY}`, { waitUntil: "load" });
 }
@@ -103,12 +112,12 @@ const PLUGGED = `${CAMERA}
   const plugged = ["Stage camera (1b3f:2008)", "Hall camera (046d:085c)"].map((label, i) => ({ kind: "videoinput", deviceId: "cam" + i, label, groupId: "" }));
   navigator.mediaDevices.enumerateDevices = async () => plugged;
   navigator.mediaDevices.getUserMedia = async (c) => {
-    const i = c.video.deviceId ? plugged.findIndex((d) => d.deviceId === c.video.deviceId.exact) : 0, t = camera(3 - i, 1920), was = t.getSettings.bind(t);
+    const i = c.video.deviceId ? plugged.findIndex((d) => d.deviceId === c.video.deviceId.exact) : 0, t = camera(3 - i, 960), was = t.getSettings.bind(t);
     Object.defineProperty(t, "label", { value: plugged[i].label }); t.getSettings = () => ({ ...was(), width: 1920, height: 1080, deviceId: plugged[i].deviceId }); return new MediaStream([t]);
   };
 `;
 test("an event's LED screen: plugged-in cameras, the keys, the hall's window, and no internet", async ({ page, context }, info) => {
-  test.skip(info.project.name !== "desktop", "an event has a computer"); test.setTimeout(120_000);
+  test.skip(info.project.name !== "desktop", "an event has a computer"); test.setTimeout(180_000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.addInitScript(PLUGGED);

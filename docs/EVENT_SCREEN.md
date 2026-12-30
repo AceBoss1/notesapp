@@ -51,4 +51,5 @@ centre may watch which live, and when. A centre that goes on air should turn its
 ## Not tried
 
 A real LED wall, real OBS, YouTube's backup with a 1080p and a 720p sender, and 1080p cameras over the real Cloudflare. Rehearse each before the day.
-Tests: `npm run test:limits` (`tests/limits/screen-link.test.ts`), `npm run test:picture-server` (`tests/studio/screen.emulator.ts`).
+Tests: `npm run test:limits` (`tests/limits/screen-link.test.ts`), `npm run test:picture-server` (`tests/studio/screen.emulator.ts`), and in a
+browser `tests/smoke/screen.spec.ts`.
