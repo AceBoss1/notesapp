@@ -11,6 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.344.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Safety questions for callers in Media Studio Pro: three taps say how it is around them and whether their camera and sound are safe. Only producers see it, the worst places come first, and a camera or microphone someone said isn't safe can't go on air." },
+      { kind: "added", text: "Keep me hidden: a reporter goes on air as \"Reporter in Kano\", with no name, picture, badge or exact place. I'm in danger takes them off air at once and tells the producers, who can answer with a message that never makes a sound." },
+      { kind: "added", text: "2027 Volunteer Election Reporter badge: for reporters a host on our election list approved, after an ID check by Dojah. It shows beside their name while they report, and is theirs to show on their profile or not from 7 February." },
+      { kind: "added", text: "Standby guests: presenters, commentators and party representatives wait in their own tab, ready to bring in, with each party's time on air counted for the day." },
+      { kind: "added", text: "Saved moments: a producer marks any camera and keeps the 30 seconds before and the minute after, with a tag, a place and a note. Trim it, download it, or play a list in quiet hours. Viewers always see \"Recorded earlier\", where and when." },
+      { kind: "added", text: "Media Studio Pro lives carry \"powered by Media Studio PRO by NotesApp\" and where to join free, each with its own switch under Brand." },
+      { kind: "added", text: "Help: Stay safe while you report, and Standby guests, saved moments and quiet hours." },
+    ],
+  },
+  {
     version: "v0.343.0",
     bump: "minor",
     date: "2026-12-30",

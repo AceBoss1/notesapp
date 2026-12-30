@@ -144,7 +144,7 @@ function Quiet(p: MomentsPanelProps) {
       {playing ? <button type="button" disabled={!p.mayPlay || p.busy === "stop"} onClick={p.onStop} className={`w-full rounded-full bg-[#E5122F] px-4 py-3 font-ui text-sm font-bold disabled:opacity-40 ${ring}`} data-back-live>Back to live</button>
         : <button type="button" disabled={!p.mayPlay || !list.length || p.busy === "play"} onClick={p.onPlay} className={`w-full rounded-full bg-white px-4 py-3 font-ui text-sm font-bold text-ink disabled:opacity-40 ${ring}`} data-play-reel>Play them now{total ? ` · ${lengthText(total)}` : ""}</button>}
       <p className="text-[#FFD98A]">Viewers always see &quot;{list[0] ? recordedLabel(list[0]) : "Recorded earlier · Kano, 2:32 PM"}&quot;, so nobody takes it for live. Taking any camera to air cuts straight back.</p>
-      <p className="text-white/50">This plays on #NotesApp. YouTube and Facebook get only your cameras, so they keep the live picture.</p>
+      <p className="text-white/50">This goes out to YouTube and Facebook too. People watching without an account see your cameras, so keep one on air.</p>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { standbyTitle } from "./studio-standby";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { linkedinRtmpTarget } from "./linkedin-live-server";
 import { streamTargetsFor } from "./stream-destinations-server";
@@ -291,7 +292,8 @@ export async function recorderState(db: Firestore, token: unknown, now = new Dat
   const poster = typeof r.poster === "string" ? r.poster : "";
   return {
     live: r.status === "live", mode: r.mode, title: r.title, communityName: r.communityName, hostName: r.hostName, poster,
-    stage: onAirOf(r, now.getTime()).filter((u) => r.joined?.[u]).map((u) => ({ uid: u, name: r.joined[u].name, avatar: r.joined[u].avatar ?? "", ...(u === r.hostUid ? { sub: "Host" } : r.mods?.[u] ? { sub: "Moderator" } : {}) })),
+    stage: onAirOf(r, now.getTime()).filter((u) => r.joined?.[u]).map((u) => ({ uid: u, name: r.joined[u].name, avatar: r.joined[u].avatar ?? "", ...(u === r.hostUid ? { sub: "Host" } : r.mods?.[u] ? { sub: "Moderator" } : r.callers?.[u]?.standby ? { sub: standbyTitle(r.callers[u].standby) } : {}), ...(r.callers?.[u]?.badge ? { badge: true } : {}) })),
+    pro: r.pro === true,
     // Media Studio Pro's picture (lib/studio.ts): drawn by the recorder page for what goes out, just as viewers in the live see it.
     studio: studioOn(r) ? studioOf(r) : null,
     pulls: r.status === "live" ? pullsFor(r, RECORDER_UID, now.getTime()) : [],

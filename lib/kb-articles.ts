@@ -872,6 +872,8 @@ Bring people into your live by video, by sound, or both: viewers who call in, re
 
 **Updates.** Anyone waiting, backstage or in your team can send a line and a picture. Only producers see them. **Show on screen** puts one on the lower third, marked **Provisional** with its place, because nobody has checked it yet.
 
+**Safety questions.** Switch them on in the **Waiting** list when callers may be near trouble. Each caller says how it is around them, and whether their camera and sound are safe. You see the worst places first, with what each person can do: **Bring backstage**, **Bring hidden**, **Sound only** or **Ask first**. **Where it's heavy** adds them up by state. Call-ups never ring near violence, and a camera someone said isn't safe can't go on air. If someone taps **I'm in danger**, they come off air at once and a red banner shows over every tab: **Send a silent message**, or tap **Seen**. Reporters can read [Stay safe while you report](/help/stay-safe-reporting).
+
 **Add feed** (in the controls, on a computer with Chrome or Edge):
 
 - **A WhatsApp call:** answer it in WhatsApp Web in another tab, share that tab with its sound, and draw the frame round the caller so names and numbers stay out. They hear you through this computer's microphone, but not your other guests.
@@ -904,7 +906,44 @@ You can turn your sound or video on and off, switch cameras, or **Leave** at any
 
 **What others see:** the host and producers see your name, place, device and stops, and may say your place on air. #NotesApp doesn't follow where you are.
 
-**Stay safe.** If a place doesn't feel safe, leave first and tell the producers later. You can say no to a call at any time.`),
+**The 2027 Volunteer Election Reporter badge.** If your host is on our election list, your link's page shows **Get your reporter badge**. Tap **Check my ID**: Dojah checks your NIN and your face on its own page, and we only get pass or fail. With that and your host's approval, the badge shows beside your name while you report. It says you're a volunteer, not an INEC official. From 7 February 2027 you can show it on your profile or not, if you took part.
+
+**Stay safe.** If a place doesn't feel safe, leave first and tell the producers later. You can say no to a call at any time. Read [Stay safe while you report](/help/stay-safe-reporting) before the day.`),
+    A("stay-safe-reporting", "Stay safe while you report", "Publishing and earning", `
+Your safety comes before any picture. When a show has its safety questions on, you can tell its producers how it is where you are with three taps, and only they see it.
+
+**Say how it is.** Tap **How is it where you are?** while you wait or while you're backstage:
+
+- **Around you:** Calm, Tense, or Violence nearby
+- **Your camera:** Safe to show openly, Keep me hidden, or Not safe
+- **Your sound:** I can talk, I can only whisper, Sound around me only, or Not safe
+
+Change it any time. A camera or microphone you said isn't safe can't go on air until you change your answer.
+
+**Keep me hidden.** Viewers see only "Reporter in Kano", with no name, picture, badge or exact place. When a producer is ready for you, tap **Go backstage, hidden**. Point your camera away from yourself and anyone near you, and away from signs that show exactly where you are. Your voice isn't changed, so someone who knows you may recognise it, and the live may be recorded.
+
+**Your phone stays quiet.** If you say there's violence nearby, or that sound isn't safe, producers can't ring you, their messages show on your screen without a sound, and the show's own sound is off on your phone. While you're hidden you can turn it on with earphones in. Turn your phone's own ringer off too: we can't silence other apps or ordinary calls.
+
+**I'm in danger.** One tap takes you off air and tells the producers. Get to safety first. Your screen shows when a producer has seen it. We don't call the police or an ambulance for you: 112 is Nigeria's emergency number, though it may not answer in every state. When you're out of danger, tap **I'm safe now**.
+
+**Before the day:** tell someone you trust where you'll be, charge your phone, know two ways out, and don't film where it isn't allowed. You never have to go back for a better picture.`),
+    A("studio-standby-moments", "Standby guests, saved moments and quiet hours", "Publishing and earning", `
+For long shows in Media Studio Pro: have your guests ready, keep the moments you couldn't show, and fill the quiet hours with them. See it with sample people on [the studio's try-out](/studio?pro=1).
+
+**Put someone on standby.** On [your show's team](/studio/team), tap **Change** beside a person and set **On standby as**: Main presenter, Commentator or Party representative (with the party's name). Add what they cover, or when. In the studio, the **Standby** tab lists them. **Bring in** rings them, and they come backstage when they answer.
+
+**Equal time for parties.** Each party's minutes on air are counted for the day, Lagos time. A party with much less than the others is marked, so you can bring them in next.
+
+**Mark a moment.** Open **Moments**, choose any camera, on air or backstage, say what it is and where, and tap **Save this moment**. It keeps the 30 seconds before you tapped and the minute after. Keep the tab open until it says saved. Two things to know:
+
+- The picture is kept only while the show is being recorded, because everyone on camera has then agreed. Otherwise only the tag and the time are noted.
+- The 30 seconds before are there once you've had that camera chosen for 30 seconds. Use Chrome or Edge on a computer.
+
+**Find and use them.** **Saved** shows what hasn't been shown yet, by place or by tag. **Trim** changes the part that plays, **Download** saves the file for editing. Moments are kept for 30 days.
+
+**Quiet hours.** Tap **Add to quiet hours**, put them in order, choose whether they repeat, and tap **Play them now**. They go on by themselves, even if you close the studio, until someone taps **Back to live** or takes a camera to air. Viewers always see **Recorded earlier**, with where and when.
+
+**Good to know:** quiet hours also go out to YouTube and Facebook when your studio is on. People watching on NotesApp without an account see your cameras, so keep one on air.`),
     A("studio-talkback", "Talkback in Media Studio Pro: talk to your cameras and send cues", "Publishing and earning", `
 In a Media Studio Pro live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
 

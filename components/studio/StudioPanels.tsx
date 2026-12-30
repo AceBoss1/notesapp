@@ -257,7 +257,7 @@ export function BrandPanel({ studio, desk, onError, locked, pro }: { studio: Stu
 
       {pro && (
         <div className={card} data-mark-switches>
-          <Head title="NotesApp on the picture" hint="Above the ticker, on #NotesApp only" />
+          <Head title="NotesApp on the picture" hint="Above the ticker" />
           {([["mark", "Powered by Media Studio PRO"], ["join", `Join free at ${showDomain()}`]] as const).map(([k, label]) => (
             <div key={k} className="mt-1.5 flex items-center justify-between gap-2 text-xs"><span>{label}</span><Toggle label={label} on={studio.bug[k]} disabled={busy === "bug"} onChange={(on) => void set("bug", { bug: { [k]: on } })} /></div>
           ))}

@@ -1784,4 +1784,6 @@ Notesville Naira is never cashed out.
 
 - **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell two days before the month ends (v0.339.3; it was the 1st). See `docs/RECAP.md`.
 
+- **Safety, the election reporter's badge, standby guests and saved moments (v0.344.0):** see those parts of `docs/MEDIA_STUDIO_PRO.md`. Before the elections: put the host on Admin → Election coverage and switch it on (the badge needs it), check Dojah has balance for the volunteers' ID checks, publish the firestore rules, and rehearse I'm in danger and Keep me hidden on real phones.
+
 - **Callers and reporters in Media Studio Pro (v0.340.0):** call-ins with a waiting line, reporters rung from the studio, private volunteer links, updates to the producers, WhatsApp, phone-line, computer-sound and drone feeds. See `docs/MEDIA_STUDIO_PRO.md` "Callers, the waiting line and reporters". Before a big show: rehearse on real phones, and check the live's video minutes.
