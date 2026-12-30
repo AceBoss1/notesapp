@@ -202,6 +202,9 @@ test("a crowd live: the sample page, the full page and the invitation", async ({
   for (const [when, words] of [["before", "Our live opens here on Friday 15 January"], ["break", "We're back in a moment"], ["between", "Our live is back here on Friday 5 February"], ["after", "Thank you for watching with us"]]) {
     await page.goto(`/watch/sample?page=${when}`, { waitUntil: "load" });
     await expect(page.locator("[data-election-page]")).toContainText(words);
+    await expect(page.locator("[data-crowd-promo]"), "each programme in its own box").toHaveCount(2);
+    await expect(page.locator("[data-crowd-promo]").nth(0)).toContainText("#1MillionNaira");
+    await expect(page.locator("[data-crowd-promo]").nth(1)).toContainText("Valentine challenge");
     await shot(`election-${when}`);
   }
   await page.goto("/nigeriadecides2027", { waitUntil: "load" });

@@ -76,7 +76,7 @@ export default function ElectionPage({ info, media, at, sample }: { info: Electi
           ))}
         </ul>
         {says.phase === "after" ? <a href="/lives" className="mt-7 block rounded-full bg-white py-3.5 text-center font-ui font-bold text-[#1A1210]">See who&apos;s live now</a> : info.invite && says.phase !== "break" && <CrowdInvite id="" kind="hear" member={isMember} now={!!sample} />}
-        <CrowdPromo cards={info.promos} />
+        <CrowdPromo cards={info.promos} each />
       </main>
     </div>
   );
