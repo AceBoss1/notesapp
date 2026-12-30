@@ -88,6 +88,8 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await fly.getByRole("button", { name: "On air", exact: true }).click();
   await expect(fly.locator('[data-feed-state="on"]')).toContainText("ON AIR");
   await expect(fly.locator("[data-open-larix]")).toHaveAttribute("href", /^larix:\/\/set\/v1\?/);
+  await fly.getByRole("button", { name: "A DJI drone" }).click();
+  await expect(fly.locator("[data-rtmp]")).toContainText("rtmp://");
   await shot("nolaptop", '[data-try="nolaptop"]');
   await shot("safety", '[data-try="safety"]');
   await page.locator('[data-try="safety"]').getByRole("button", { name: "I'm in danger" }).click();

@@ -83,10 +83,20 @@ const offer = "v=0\r\nm=audio 9 X 111\r\na=mid:0\r\na=rtpmap:111 opus/48000/2\r\
   // A new code ends the old one. Removing the feed ends its code.
   const k2 = await F.feedCode(db, "fhost", "feedroom", seat, true, at(), deps); assert.notEqual(k2.key, k.key); await fails(F.feedStart(db, k.key, offer, at(), deps), 404);
   await R.removeInput(db, "fhost", "feedroom", seat, at(), deps); await fails(F.feedStart(db, k2.key, offer, at(), deps), 404);
+  // A DJI drone: an address on our own server, only while that server says it's on, with a key short enough to type.
+  const dj = await R.addInput(db, "fhost", "feedroom", { kind: "dji" }); let dk = await F.feedCode(db, "fhost", "feedroom", dj.seat); assert.match(dk.key, /^[a-z2-9]{12}$/); assert.equal(dk.address, undefined); assert.equal((await F.feedPage(db, dk.key)).address, "");
+  for (const ip of ["10.0.0.4", "localhost", "1.2.3", "300.1.1.1", "1.2.3.4.5", ""]) await fails(F.feedServerBeat(db, { from: "feed-server", ip, port: 1935, feeds: [] }), 400, ip);
+  await fails(F.feedServerBeat(db, { ip: "203.0.113.9", port: 1935 }), 400, "not the feed server's own call");
+  let bt = await F.feedServerBeat(db, { from: "feed-server", ip: "203.0.113.9", port: 1935, feeds: [{ key: dk.key, kbps: 2900 }, { key: "zzzzzzzzzzzz" }, { key: "../x" }] }); assert.deepEqual(bt, { stop: ["zzzzzzzzzzzz"], wanted: true });
+  dk = await F.feedCode(db, "fhost", "feedroom", dj.seat); assert.equal(dk.address, `rtmp://203.0.113.9/live/${dk.key}`); assert.equal((await F.feedPage(db, dk.key)).address, dk.address);
+  assert.equal(await F.feedServer(db, at(120_000)), null, "quiet for two minutes: it's off");
+  await F.feedStart(db, dk.key, offer, at(), deps); assert.ok((await rd()).videoOn![dj.seat]); await R.removeInput(db, "fhost", "feedroom", dj.seat, at(), deps);
+  bt = await F.feedServerBeat(db, { from: "feed-server", ip: "203.0.113.9", port: 1935, feeds: [{ key: dk.key }] }); assert.deepEqual(bt.stop, [dk.key], "removed: the drone is cut off");
   // The end of the live cuts what's still coming and clears the keys.
   const two = await R.addInput(db, "fprod", "feedroom", { kind: "phone" }), k3 = await F.feedCode(db, "fprod", "feedroom", two.seat); await F.feedStart(db, k3.key, offer, at(), deps);
   const closes = log.filter((l) => l.op === "close").length; await F.endFeeds(db, "feedroom", at(), deps); assert.equal(log.filter((l) => l.op === "close").length, closes + 1);
   await R.endRoom(db, "feedroom"); assert.equal((await db.collection("studioFeedKeys").where("room", "==", "feedroom").get()).size, 0); await fails(F.feedPage(db, k3.key), 404);
+  assert.equal((await F.feedServerBeat(db, { from: "feed-server", ip: "203.0.113.9", port: 1935, feeds: [] })).wanted, false, "no show wants it: it may switch itself off");
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -282,6 +282,8 @@ A phone's browser can't share its screen, so a screen-sharing app on the flying 
   phone is still the whole picture; only the part inside is shown. Don't use it to hide something private.
 - **The end:** ending the live, removing the feed or making a new code ends the key and cuts the picture.
 - **Cost:** as any camera: Cloudflare bills what goes out to viewers (first 1,000 GB a month free, then 0.05 US dollars a GB, seen 30 Dec 2026).
+- **A DJI drone** (v0.350.0): `InputKind` "dji", the same feed with a key of 12 letters and an RTMP address on our own server, offered only while
+  that server is on: docs/DRONE_FEED_SERVER.md.
 - **Not tried:** a real drone, and Larix against the real Cloudflare. Rehearse with the phone that will fly.
 - **Tests:** `npm run test:studio-feeds`, `npm run test:studio-feeds-server`.
 

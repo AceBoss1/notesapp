@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.350.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Media Studio Pro: a DJI drone straight from DJI Fly, with no other app and no laptop. Scan the producer's QR code, paste one address in DJI Fly's own livestream menu, and the picture arrives backstage. It's switched on for shows that need it." },
+    ],
+  },
+  {
     version: "v0.349.0",
     bump: "minor",
     date: "2026-12-30",
