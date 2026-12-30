@@ -32,7 +32,7 @@ const T = new Date("2027-01-10T09:00:00Z"), OPEN = new Date("2027-02-10T10:00:00
   for (const c of ["electionObservers", "electionReporters", "volunteerPacks", "volunteerPackPhones", "volunteerPackLog", "courses", "courseSlugs", "enrolments", "certificates", "payments", "wallets", "walletTx", "goldSubscriptions", "tierSubscriptions"]) for (const d of (await db.collection(c).get()).docs) await db.recursiveDelete(d.ref);
   await db.doc("serverConfig/volunteerPack").delete(); await db.doc("serverConfig/volunteerPackState").delete();
   await db.doc("users/fr-e").set({ uid: "fr-e", username: "emmanuel", displayName: "Emmanuel Adams", role: "admin", accountTier: "enterprise" });
-  await db.doc("academies/fr-e").set({ name: "Notes Academy", marginKobo: 500_000, ownerUid: "fr-e" });
+  await db.doc("academies/fr-e").set({ name: "Notes Academy", subtext: "", website: "", logoUrl: "", signerName: "Emmanuel Adams", signerTitle: "Founder/Dean", signatureUrl: "", accreditation: null, marginKobo: 500_000, ownerUid: "fr-e", updatedAt: T.toISOString() });
   await Promise.all(["fr-a", "fr-b", "fr-c", "fr-d", "fr-x"].map((u) => user(u)));
 
   // ── the course ── seeded as a draft, published by its teacher, and his recordings survive a re-seed
