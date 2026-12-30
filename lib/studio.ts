@@ -27,6 +27,7 @@ export const STUDIO_LAYOUTS = [
   { id: "spotlight", label: "Spotlight", hint: "One person large, the others beside them" },
   { id: "grid", label: "Grid", hint: "Equal tiles in rows" },
   { id: "pip", label: "Picture in picture", hint: "One person full screen, the others small in the corner" },
+  { id: "quarter", label: "Quarter inset", hint: "One person full screen, a second in a quarter of it" },
 ] as const;
 export type StudioLayout = (typeof STUDIO_LAYOUTS)[number]["id"];
 export const isStudioLayout = (v: unknown): v is StudioLayout => STUDIO_LAYOUTS.some((l) => l.id === v);
@@ -83,7 +84,7 @@ export const SUBS = { line: 140, lines: 2, gapMs: 2000, holdMs: 4500, pieceSec: 
 
 export type StudioState = {
   on: boolean; layout: StudioLayout; theme: StudioTheme;
-  focus: string; // who is large in Solo, Spotlight and Picture in picture ("" = the host)
+  focus: string; // who is large in Solo, Spotlight, Picture in picture and Quarter inset ("" = the host)
   bug: StudioBug; lower: StudioLower; ticker: StudioTicker;
   caption: string; // the subtitle line under the picture ("" = none)
   comment: StudioComment | null; queue: StudioComment[];
@@ -246,7 +247,8 @@ export function programTiles(s: Pick<StudioState, "layout" | "focus" | "screen">
   const lead = [s.screen, s.focus, hostUid].find((u) => !!u && stage.includes(u)) ?? stage[0];
   if (s.layout === "solo") return [lead];
   if (s.layout === "auto" && !s.screen && !s.focus) return [...stage];
-  return [lead, ...stage.filter((u) => u !== lead)];
+  const rest = stage.filter((u) => u !== lead);
+  return [lead, ...(s.layout === "quarter" ? rest.slice(0, 1) : rest)]; // two pictures at most: a third is heard, not seen
 }
 // The layout drawn for a number of tiles: Auto turns into the plainest one that fits, and one person alone is always Solo.
 export function layoutFor(layout: StudioLayout, tiles: number, screen: boolean): Exclude<StudioLayout, "auto"> | "row" {

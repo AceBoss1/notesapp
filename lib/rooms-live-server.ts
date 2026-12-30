@@ -69,7 +69,7 @@ export async function markVideoOff(db: Firestore, roomId: string, uids: string[]
     for (const u of uids) st = liveVideoOff(st, u, at);
     if (raw || Object.keys(st.open).length) t.set(ref, st);
     const gone = uids.filter((u) => r?.videoOn?.[u]);
-    if (r && gone.length) t.update(room, Object.fromEntries(gone.map((u) => [`videoOn.${u}`, FieldValue.delete()])));
+    if (r && gone.length) t.update(room, Object.fromEntries(gone.flatMap((u) => [`videoOn.${u}`, ...(r.camSize?.[u] ? [`camSize.${u}`] : [])].map((k) => [k, FieldValue.delete()]))));
     return r?.edge ? gone : [];
   }).then(async (gone) => { for (const u of gone) await tellLiveRoom(roomId, { op: "video", uid: u, on: false }); });
 }
@@ -115,6 +115,16 @@ export async function hostLive(db: Firestore, roomId: string, s: RoomSettings, r
     prompt = { kind, text: promptText(kind, s), at };
   }
   return { budgetMinutes: s.videoBudgetMinutes, minutesLeft: minutesLeft(st0, s, t), videoOn: Object.keys(st0.open).length > 0, prompt, graceUntil: st0.graceUntil ?? null };
+}
+
+// The live's sharper picture ended with its approval (lib/picture-size-server.ts), whose hours stood in for the video minutes: the minutes
+// start from the beginning now, so no camera goes down because of the time before.
+export async function freshMinutes(db: Firestore, roomId: string, now = new Date()): Promise<void> {
+  const ref = stateRef(db, roomId), at = now.toISOString();
+  await db.runTransaction(async (t) => {
+    const raw = (await t.get(ref)).data(), st = asState(raw);
+    if (raw) t.set(ref, { ...st, usedMs: 0, graceUntil: null, burstSince: Object.keys(st.open).length ? at : null, open: Object.fromEntries(Object.keys(st.open).map((u) => [u, at])) });
+  });
 }
 
 // When the room ends: the cameras' time is closed and the total returned (kept on the room doc for replays, step 2c).

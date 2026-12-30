@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ProgramFrame from "@/components/studio/ProgramFrame";
 import type { StudioState } from "@/lib/studio";
 import { reelAt } from "@/lib/studio-moments";
+import { sizesFor, type ViewSize } from "@/lib/picture-size";
 
 // The recorder page (lib/live-recording-server.ts, docs/RECORDER.md). Run by the room recorder service in headless Chromium, never on a
 // phone. With its room token it joins the relay as a silent, receive-only participant (the server allows only pull, answer and close),
@@ -16,8 +17,8 @@ import { reelAt } from "@/lib/studio-moments";
 // window.recorderDone({ hadVideo, seconds }) tells the service to finalize.
 
 type Pull = { uid: string; key: string };
-type State = { crops?: Record<string, import("@/lib/studio-crew").Crop>; live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string; badge?: boolean }[]; pro?: boolean; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[] };
-type RelayRes = { offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "video" }[] };
+type State = { crops?: Record<string, import("@/lib/studio-crew").Crop>; live: boolean; mode: string; title: string; communityName: string; hostName: string; hostUid: string; poster: string; stage: { uid: string; name: string; avatar?: string; sub?: string; badge?: boolean }[]; pro?: boolean; studio?: StudioState | null; pulls: Pull[]; videoPulls: Pull[]; sharp?: boolean };
+type RelayRes = { offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string; kind?: "video"; two?: true }[] };
 declare global {
   interface Window {
     recorderChunk?: (file: "stage" | "audio", seq: number, base64: string) => Promise<void>;
@@ -118,7 +119,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     };
     const pick = (types: string[]) => types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
     const make = (picture: MediaStream) => ({
-      stage: new MediaRecorder(new MediaStream([...picture.getVideoTracks(), mixedTrack]), { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? 3_000_000 : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
+      stage: new MediaRecorder(new MediaStream([...picture.getVideoTracks(), mixedTrack]), { mimeType: pick(["video/webm;codecs=vp8,opus", "video/webm"]), videoBitsPerSecond: goesOut ? (new URLSearchParams(window.location.search).get("sharp") === "1" ? 5_000_000 : 3_000_000) : 1_200_000, audioBitsPerSecond: goesOut ? 96_000 : 64_000 }),
       audio: new MediaRecorder(audioStream, { mimeType: pick(["audio/webm;codecs=opus", "audio/webm"]), audioBitsPerSecond: 32_000 }),
     });
     let recorders: ReturnType<typeof make> | null = null;
@@ -149,7 +150,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     const pc = new RTCPeerConnection({ bundlePolicy: "max-bundle" });
     let fresh = true;
     const midToUid = new Map<string, string>();
-    const pulled = new Map<string, { uid: string; mid: string; video: boolean }>(); // "a:uid@when" (sound) or "v:uid@when" (camera)
+    const pulled = new Map<string, { uid: string; mid: string; video: boolean; two?: boolean; size?: ViewSize }>(); // "a:uid@when" (sound) or "v:uid@when" (camera)
     pc.ontrack = (e) => {
       const uid = e.transceiver?.mid ? midToUid.get(e.transceiver.mid) : undefined;
       if (!uid) return;
@@ -165,11 +166,23 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
     };
     const relay = async (body: Record<string, unknown>) => { const r = await call<RelayRes>({ action: "relay", ...body, ...(fresh ? { fresh: true } : {}) }); fresh = false; return r; };
     let queue: Promise<unknown> = Promise.resolve();
-    const pullSome = async (add: Pull[], video: boolean) => {
+    // A camera that comes in several sizes (lib/picture-size.ts): 720p while it fills most of the picture.
+    const sizesNow = (s: State): Record<string, ViewSize> => (s.sharp ? sizesFor(s.studio ?? null, s.stage.map((x) => x.uid), s.hostUid, 1280, "big") : {});
+    const resize = async (s: State) => {
+      const sizes = sizesNow(s), of = (u: string) => sizes[u] ?? "small";
+      const change = [...pulled.values()].filter((v) => v.two && ((v.size ?? "small") !== of(v.uid) || (v.size === "big" && short(cams.get(v.uid)) && Date.now() - asked > 30_000)));
+      if (!change.length) return;
+      asked = Date.now();
+      await relay({ op: "size", tracks: change.map((v) => ({ mid: v.mid, size: of(v.uid) })) });
+      for (const v of change) v.size = of(v.uid);
+    };
+    let asked = 0;
+    const short = (v?: HTMLVideoElement) => !!v?.videoWidth && Math.min(v.videoWidth, v.videoHeight) < 600; // the small one still comes: asked for again
+    const pullSome = async (add: Pull[], video: boolean, sizes: Record<string, ViewSize> = {}) => {
       if (!add.length) return;
-      const res = await relay({ op: "pull", uids: add.map((a) => a.uid), ...(video ? { video: true } : {}) }).catch(() => null);
+      const res = await relay({ op: "pull", uids: add.map((a) => a.uid), ...(video ? { video: true, sizes } : {}) }).catch(() => null);
       if (!res?.tracks?.length) return;
-      for (const t of res.tracks) { const w = add.find((a) => a.uid === t.uid); if (w) { pulled.set(w.key, { uid: t.uid, mid: t.mid, video }); midToUid.set(t.mid, t.uid); } }
+      for (const t of res.tracks) { const w = add.find((a) => a.uid === t.uid); if (w) { pulled.set(w.key, { uid: t.uid, mid: t.mid, video, two: t.two, size: sizes[t.uid] }); midToUid.set(t.mid, t.uid); } }
       if (res.offer) {
         await pc.setRemoteDescription(res.offer);
         const a = await pc.createAnswer(); await pc.setLocalDescription(a);
@@ -188,7 +201,8 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       if (gone.length) await relay({ op: "close", mids: gone.map(([, v]) => v.mid) }).catch(() => {});
       const add = want.filter((p) => !pulled.has(p.key));
       await pullSome(add.filter((p) => p.key.startsWith("a:")), false);
-      await pullSome(add.filter((p) => p.key.startsWith("v:")), true);
+      await pullSome(add.filter((p) => p.key.startsWith("v:")), true, sizesNow(s));
+      await resize(s);
     }).catch((e) => event("relay-failed", String(e))); };
 
     let started = false;

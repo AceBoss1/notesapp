@@ -6,9 +6,10 @@ import { capi } from "@/components/community/api";
 import { cropPixels, isFullCrop, type Crop, type InputKind } from "@/lib/studio-crew";
 import { ROOM_BEAT_MS, pullsFor, type RoomDoc } from "@/lib/rooms";
 import { videoEncoding } from "@/lib/rooms-live";
+import { CAM_SIZE_EVERY_MS, sentSize, sharpEncodings, type Approved, type SentRow } from "@/lib/picture-size";
 
 type RelayRes = { answer?: RTCSessionDescriptionInit; offer?: RTCSessionDescriptionInit | null; renegotiate?: boolean; tracks?: { uid: string; mid: string }[] };
-type Added = { seat: string; label: string; iceServers: RTCIceServer[]; video: { on: boolean; kbps: number; fps: number; height: number } };
+type Added = { seat: string; label: string; iceServers: RTCIceServer[]; video: { on: boolean; kbps: number; fps: number; height: number; sharp?: Approved } };
 export type InputLink = { seat: string; label: string; stop: (tell?: boolean) => void; dropVideo: () => void; hear: (r: RoomDoc) => void; mute: (on: boolean) => void };
 
 export async function openInput(o: {
@@ -27,13 +28,15 @@ export async function openInput(o: {
   };
   const stop = (why = "", tell = true) => {
     if (over) return;
-    over = true; clearInterval(beat); pc.close();
+    over = true; clearInterval(beat); clearInterval(measuring); pc.close();
     o.audio?.stop(); o.video?.stop();
     if (tell) void capi("/api/community/rooms", { action: "input_remove", id: o.roomId, seat: a.seat }).catch(() => {});
     o.onEnd(why);
   };
   const push = (track: MediaStreamTrack, op: "push" | "video") => serial(async () => {
-    const tx = pc.addTransceiver(track, op === "video" ? { direction: "sendonly", sendEncodings: [{ ...videoEncoding({ videoKbps: a.video.kbps, videoFps: a.video.fps }), scaleResolutionDownBy: Math.max(1, (o.height ?? a.video.height) / a.video.height) }] } : { direction: "sendonly" });
+    // In a live approved for 720p a feed goes up in several sizes, like a camera (never 1080p: these are shared screens and calls).
+    const two = op === "video" && a.video.sharp ? sharpEncodings(a.video, o.height ?? 0, { big: true, full: false }) : null;
+    const tx = pc.addTransceiver(track, two ? { direction: "sendonly", sendEncodings: two } : op === "video" ? { direction: "sendonly", sendEncodings: [{ ...videoEncoding({ videoKbps: a.video.kbps, videoFps: a.video.fps }), scaleResolutionDownBy: Math.max(1, (o.height ?? a.video.height) / a.video.height) }] } : { direction: "sendonly" });
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     const r = await relay({ op, offer: { type: offer.type, sdp: offer.sdp ?? "" }, mid: tx.mid });
@@ -66,6 +69,15 @@ export async function openInput(o: {
   const beat = setInterval(() => {
     capi<{ live: boolean }>("/api/community/rooms", { action: "beat", id: o.roomId, seat: a.seat }).then((x) => { if (!x.live) stop("", false); }).catch((e) => { if (/removed/i.test(String(e?.message))) stop("The producer removed this feed.", false); });
   }, ROOM_BEAT_MS);
+  // What it's really sending, for the producer (lib/picture-size.ts): told once it has said the same thing twice.
+  let sent: number | null = null, told: number | null = null;
+  const measuring = setInterval(() => { if (o.video && a.video.sharp) void (async () => {
+    const rows: SentRow[] = [];
+    (await pc.getStats()).forEach((x) => { if (x.type === "outbound-rtp" && x.kind === "video") rows.push(x as SentRow); });
+    const size = sentSize(rows), steady = size !== null && size === sent;
+    sent = size;
+    if (steady && size !== told) { await capi("/api/community/rooms", { action: "sharp", op: "sent", id: o.roomId, seat: a.seat, size }); told = size; }
+  })().catch(() => {}); }, CAM_SIZE_EVERY_MS);
   try {
     if (o.audio) await push(o.audio, "push");
     if (o.video) await push(o.video, "video");

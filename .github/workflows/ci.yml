@@ -239,6 +239,7 @@ jobs:
       - run: npm run test:studio-crew-server
       - run: npm run test:studio-leads-server
       - run: npm run test:studio-feeds && npm run test:studio-feeds-server
+      - run: npm run test:picture-server
       - run: npm run test:studio-safety-server
       - run: npm run test:studio-moments-server
       - run: npm run test:observers-server

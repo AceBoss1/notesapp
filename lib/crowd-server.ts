@@ -13,6 +13,7 @@ import { getElectionCoverage, isElectionLive } from "./election-coverage-server"
 import { showsSources } from "./live-destinations";
 import { guestChat, openToGuests } from "./live-guests";
 import { type ElectionPageInfo, type OnNow } from "./election-page";
+import { getPictureConfig } from "./picture-size-server";
 import type { RecordingDoc } from "./live-recording";
 import { lineOpenOf } from "./studio-crew";
 import type { RoomChat, RoomDoc } from "./rooms";
@@ -58,13 +59,13 @@ export async function ingestPiece(db: Firestore, rid: unknown, raw: Uint8Array, 
   // The last pieces of a part that's over still count until the next part has sent its first.
   if (room.recording?.rid !== id && state?.rid !== id) throw new CommunityError(409, "Another recording has taken over.");
   if (!(await crowdLive(db, room.status === "live" ? room : { ...room, status: "live" }, rec.roomId, now))) throw new CommunityError(409, "This live has no crowd page.");
-  const t = takePiece(state ?? null, { rid: id, seq: p.seq, d: p.d, sizes: p.files.map((f) => f.size) });
+  const t = takePiece(state ?? null, { rid: id, seq: p.seq, d: p.d, sizes: p.files.map((f) => f.size), low: !!room.saver || (await getPictureConfig(db, now.getTime()).catch(() => null))?.saver === true });
   if (!t) return { ok: true, duplicate: true };
   await Promise.all(p.files.map((f) => store.put(pieceKey(rec.roomId, f.size, t.piece.n), f.bytes, "video/mp2t", PIECE_CACHE)));
   const nowDue = !state?.nowAt || now.getTime() - Date.parse(state.nowAt) >= CROWD_NOW_MS;
   const next: CrowdState = { ...t.state, pieceAt: now.toISOString(), ...(nowDue ? { nowAt: now.toISOString() } : {}) };
   await ref.set(next);
-  await writeLists(store, rec.roomId, next, t.state.part !== state?.part || p.files.length !== state?.sizes.length);
+  await writeLists(store, rec.roomId, next, t.state.part !== state?.part || t.state.sizes.length !== state?.sizes.length);
   if (t.drop !== null) await Promise.all(CROWD_SIZES.map((s) => store.del(pieceKey(rec.roomId, s, t.drop!))));
   if (nowDue) await writeNow(db, rec.roomId, room, store, now).catch((e) => console.error("[crowd] now", e));
   if (!state) await writeStandby(db, store).catch((e) => console.error("[crowd] standby", e));
@@ -90,9 +91,10 @@ async function promoStates(db: Firestore, now: Date): Promise<Partial<Record<Pro
   return states.s;
 }
 export async function crowdNow(db: Firestore, id: string, r: RoomDoc, now = new Date(), ended = r.status !== "live"): Promise<CrowdNow> {
-  const [snap, cover, watching] = await Promise.all([
-    db.collection(`communityRooms/${id}/chat`).orderBy("at", "desc").limit(CROWD_CHAT * 2).get(), getElectionCoverage(db, now.getTime()), crowdCount(db, id, now),
+  const [snap, cover, watching, state] = await Promise.all([
+    db.collection(`communityRooms/${id}/chat`).orderBy("at", "desc").limit(CROWD_CHAT * 2).get(), getElectionCoverage(db, now.getTime()), crowdCount(db, id, now), crowdRef(db, id).get().then((d) => d.data() as CrowdState | undefined),
   ]);
+  const low = state?.pieces?.[state.pieces.length - 1]?.low === true;
   const marks = showsSources(r.profile);
   // Teens' own lines never leave the live (lib/live-guests.ts guestChat); joins, likes and gifts stay in the room too.
   const chat = guestChat(snap.docs.reverse().map((d) => ({ id: d.id, m: d.data() as RoomChat & { teen?: boolean } })), marks).filter((c) => !c.ev).slice(-CROWD_CHAT)
@@ -100,7 +102,7 @@ export async function crowdNow(db: Firestore, id: string, r: RoomDoc, now = new 
   return {
     v: 1, id, status: ended ? "ended" : "live", title: r.title, tag: ELECTION_TAG, poster: r.poster ?? "", host: { name: r.hostName, username: r.profile?.hostUsername ?? r.hostUsername ?? "", avatar: r.joined?.[r.hostUid]?.avatar ?? "" },
     watching: ended ? 0 : watching, sample: sampleFor(watching), at: now.toISOString(), callIn: lineOpenOf(r) === "everyone", chat, pinned: r.pinned?.text ?? "", links: cover.links ?? {},
-    invite: (cover.promos ?? DEFAULT_PROMOS).invite, promos: promoCards(cover.promos ?? DEFAULT_PROMOS, await promoStates(db, now)),
+    invite: (cover.promos ?? DEFAULT_PROMOS).invite, promos: promoCards(cover.promos ?? DEFAULT_PROMOS, await promoStates(db, now)), ...(low && !ended ? { low: true as const } : {}),
   };
 }
 // now.json for this live, and latest.json, which the backup page reads when its link names no live.

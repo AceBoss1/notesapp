@@ -14,7 +14,9 @@
 //   it records; the MP3 is uploaded as its own file ("mp3", ~1 MB chunks) and its last chunk goes up before the recording is finalized.
 //   A voice-only NotesCube replay is saved from it, so it plays on older iPhones too (docs/CUBE_LIVE.md).
 //   hls (a live on the election list, docs/ELECTION_COVERAGE.md): the picture and sound are also cut into 4-second pieces in three sizes and
-//   sound only (hls.mjs), and each goes up to the app as it is made (?rid=&hls=1), for the page a big crowd watches.
+//   sound only (hls.mjs), and each goes up to the app as it is made (?rid=&hls=1), for the page a big crowd watches. When this
+//   machine falls behind, 720p stops and 480p carries on (keepHigh: true switches that off).
+//   sharp: the account is approved for 720p cameras (docs/PICTURE_SIZE.md): what goes out is sent at a higher bitrate.
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
 //
@@ -78,11 +80,13 @@ async function startRecording(job) {
   // LinkedIn Live: ffmpeg reads the stage file (WebM, as MediaRecorder makes it) and sends H.264/AAC over RTMP. If it stops, the
   // recording carries on.
   const targets = restreamTargets(job);
+  // sharp: a live approved for 720p cameras (lib/picture-size.ts in the app). YouTube asks for at least 3 Mbps at 720p.
+  const kbps = job.sharp === true ? 4000 : 2500;
   if (targets.length) {
     // One address: plain FLV. Several: the tee output, each marked to carry on if another fails.
     const out = targets.length === 1 ? ["-f", "flv", targets[0]] : ["-map", "0:v?", "-map", "0:a?", "-f", "tee", targets.map((t) => `[f=flv:onfail=ignore]${t}`).join("|")];
     const ff = spawn("ffmpeg", ["-loglevel", "error", "-fflags", "+genpts", "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-b:v", "2500k", "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", ...out],
+      "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-g", "60", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", ...out],
       { stdio: ["pipe", "ignore", "pipe"] });
     ff.stderr.on("data", (d) => log("restream", job.rid, String(d).replace(/rtmps?:\/\/\S+/g, "[address]").slice(0, 300)));
     ff.on("exit", (code) => { log("restream ended", job.rid, code); rec.ff = null; });
@@ -93,12 +97,12 @@ async function startRecording(job) {
   if (job.mp3 === true) rec.mp3 = startMp3(job);
   if (job.hls === true) {
     const u = new URL(job.uploadUrl); u.searchParams.set("rid", job.rid); u.searchParams.set("hls", "1");
-    rec.hls = await startHls({ log: (x) => log("hls", job.rid, x), upload: (bytes) => toApp(u.toString(), bytes, "application/octet-stream") });
+    rec.hls = await startHls({ dropWhenBehind: job.keepHigh !== true, log: (x) => log("hls", job.rid, x), upload: (bytes) => toApp(u.toString(), bytes, "application/octet-stream") });
   }
   // What goes out live (an address or the crowd's stream) needs the picture as it's made, so the page hands over a second at a time; the
   // recording's own chunks are still sent up about every ten seconds.
   const live = targets.length > 0 || !!rec.hls;
-  const pageUrl = new URL(job.pageUrl); if (live) pageUrl.searchParams.set("ms", "1000");
+  const pageUrl = new URL(job.pageUrl); if (live) pageUrl.searchParams.set("ms", "1000"); if (live && job.sharp === true) pageUrl.searchParams.set("sharp", "1");
   const kept = Object.fromEntries(["stage", "audio"].map((f) => [f, { seq: 0, bufs: [], size: 0, at: 0, sent: Promise.resolve() }]));
   // Uploads of one file go in order, one at a time, without holding up the live pieces behind them.
   const flush = (file) => {

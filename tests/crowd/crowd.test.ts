@@ -35,6 +35,23 @@ import { ELECTION_PATH, chosenLive, isElectionPath, livesNow, pageSays, votes } 
   assert.ok(!masterPlaylist(["low", "sound"]).includes("high"), "only the sizes that came");
   assert.equal(pieceKey("x1", "low", 9), "live/x1/low/9.ts");
 
+  // ── strain: 720p shows the 480p pieces, so nobody's player stops (lib/picture-size.ts) ──
+  {
+    let c: CrowdState | null = null;
+    const go = (rid: string, seq: number, low: boolean, got = sizes) => { c = takePiece(c, { rid, seq, d: 4, sizes: got, low })!.state; };
+    go("a", 1, false); go("a", 2, true); go("a", 3, true); go("a", 4, false);
+    const files = (x: string) => x.match(/\w+\/\d+\.ts|DISCONTINUITY$/gm);
+    assert.deepEqual(files(mediaPlaylist(c!, "high")), ["high/1.ts", "DISCONTINUITY", "mid/2.ts", "mid/3.ts", "DISCONTINUITY", "high/4.ts"]);
+    assert.deepEqual(files(mediaPlaylist(c!, "mid")), ["mid/1.ts", "mid/2.ts", "mid/3.ts", "mid/4.ts"], "the others don't change");
+    go("a", 5, false, sizes.filter((x) => x !== "high"));
+    assert.ok(c!.sizes.includes("high"), "the recorder stopped making 720p: the list carries on");
+    assert.match(mediaPlaylist(c!, "high"), /DISCONTINUITY\n#EXTINF:4.000,\nmid\/5.ts\n$/);
+    for (let i = 6; i <= 12; i++) go("a", i, false, sizes.filter((x) => x !== "high"));
+    assert.match(mediaPlaylist(c!, "high"), /MEDIA-SEQUENCE:5\n#EXT-X-DISCONTINUITY-SEQUENCE:3\n/, "changes that left the list are still counted");
+    go("b", 1, false, sizes.filter((x) => x !== "high"));
+    assert.ok(!c!.sizes.includes("high"), "a new part that never had 720p doesn't offer it");
+  }
+
   // ── what the recorder sends ──
   const pack = (h: unknown, body: number[]) => { const j = new TextEncoder().encode(JSON.stringify(h)); const o = new Uint8Array(4 + j.length + body.length); new DataView(o.buffer).setUint32(0, j.length); o.set(j, 4); o.set(body, 4 + j.length); return o; };
   const ok = readPiece(pack({ seq: 2, d: 4, sizes: [["mid", 2], ["sound", 1]] }, [1, 2, 3]))!;

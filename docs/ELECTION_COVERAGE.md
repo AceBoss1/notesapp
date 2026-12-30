@@ -44,7 +44,8 @@ Tests: `npm run test:limits` (`tests/limits/election-coverage.test.ts`) and `tes
 "Our pages hold say 100k views max at a time." A viewer on the relay costs a connection each; a hundred thousand can't. So a listed live that
 is open to everyone (never a paid, followers', subscribers', community or teen's live) also goes out as an ordinary delayed stream:
 
-1. The recorder (`services/room-recorder/hls.mjs`) cuts what it films into 4-second pieces: 720p, 480p, 240p and sound only.
+1. The recorder (`services/room-recorder/hls.mjs`) cuts what it films into 4-second pieces: 720p, 480p, 240p and sound only. When its machine falls
+   behind, or an admin or producer says so, people on 720p get the 480p pieces with no gap (docs/PICTURE_SIZE.md).
 2. Each piece goes up signed to `/api/rooms/recorder?rid=&hls=1`. `lib/crowd-server.ts` puts it in the public bucket under `live/{id}/`, writes
    the playlists, and deletes pieces older than four minutes.
 3. At most every 8 seconds it also writes `live/{id}/now.json`: on or ended, the title, how many watch, the last 30 comments (never a teen's),

@@ -17,7 +17,7 @@ import { sendHearts } from "@/lib/live-popularity-server";
 import {
   addInput, removeInput, seatFor, setCallerWant, answerInvite, camCode, camJoin, mixStep, talkStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
- markRoomEvent, studioStep, myAwayLive } from "@/lib/rooms-server";
+ markRoomEvent, sharpStep, studioStep, myAwayLive } from "@/lib/rooms-server";
 
 export const dynamic = "force-dynamic";
 const fail = (err: unknown, fallback: string) => (err instanceof CommunityError ? NextResponse.json({ error: err.message }, { status: err.status }) : failOther(err, fallback));
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       case "input_add": {
         const limited = await rateLimit(req, "room-input", me.uid, 30, 600);
         if (limited) return limited;
-        return NextResponse.json({ ...(await addInput(db, me.uid, body.id, body)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
+        return NextResponse.json({ ...(await addInput(db, me.uid, body.id, body)), iceServers: await iceServers(), video: await liveVideoConfig(db, body.id) });
       }
       case "input_remove": return NextResponse.json(await removeInput(db, me.uid, body.id, body.seat));
       // Feeds an app on a phone sends (lib/studio-feeds-server.ts): its code, the frame round it, and whether it still arrives.
@@ -102,6 +102,13 @@ export async function POST(req: NextRequest) {
       case "feed_server": return NextResponse.json({ on: !!(await feedServer(db)) });
       case "feed_crop": return NextResponse.json(await setFeedCrop(db, me.uid, body.id, body.seat, body.crop));
       case "feed_check": return NextResponse.json(await checkFeeds(db, me.uid, body.id));
+      // 720p in an approved live (lib/picture-size.ts): { op: "view", on } (a viewer's choice) · { op: "seat", uid, on } (a producer, or the sender:
+      // on false holds that camera at 480p) · { op: "saver", on } (a producer: every viewer on 480p) · { op: "sent", size, seat? } (a camera's own).
+      case "sharp": {
+        const limited = await rateLimit(req, "room-sharp", me.uid, 60, 600);
+        if (limited) return limited;
+        return NextResponse.json(await sharpStep(db, body.op === "sent" ? await seatFor(db, me.uid, body.id, body.seat) : me.uid, body.id, body));
+      }
       case "caller_want": return NextResponse.json(await setCallerWant(db, me.uid, body.id, body.want));
       case "people": return NextResponse.json(await roomPeople(db, me.uid, body.id, body.after));
       case "chat": {

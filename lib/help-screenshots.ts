@@ -17,12 +17,14 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/studio-callers/on-screen.webp", caption: "An update on the lower third, marked Provisional, with an election reporter's badge beside a name.", width: 1280, height: 593 },
     { src: "/help/screenshots/studio-callers/state-desk.webp", caption: "A state lead's desk on their phone: only Lagos, with someone put forward to the producers. Sample people.", width: 540, height: 1098 },
     { src: "/help/screenshots/studio-callers/feed-phone.webp", caption: "What the phone that flies the drone shows after scanning the producer's code. Sample show.", width: 540, height: 1398 },
+    { src: "/help/screenshots/studio-callers/sizes.webp", caption: "In a live approved for 720p: each camera's size, the switch that puts all viewers on 480p, and a camera's menu. Sample people.", width: 1280, height: 557 },
   ],
   "report-for-a-show": [
     { src: "/help/screenshots/report-for-a-show/join.webp", caption: "Your private link: your state, where you'll be, your device and any planned stops.", width: 540, height: 886 },
     { src: "/help/screenshots/report-for-a-show/waiting.webp", caption: "Your place in the line, with Send an update. With safety questions on, how it is and I'm in danger are there too.", width: 540, height: 360 },
     { src: "/help/screenshots/report-for-a-show/badge.webp", caption: "Get your reporter badge: an ID check by Dojah, and your host's approval.", width: 540, height: 692 },
     { src: "/help/screenshots/report-for-a-show/state-desk.webp", caption: "A state lead's desk: a reporter in danger at the top, and the reporters to ring.", width: 540, height: 997 },
+    { src: "/help/screenshots/report-for-a-show/sending.webp", caption: "In a live approved for 720p, your screen says what you're sending and what it uses.", width: 540, height: 1002 },
   ],
   "stay-safe-reporting": [
     { src: "/help/screenshots/stay-safe-reporting/questions.webp", caption: "How is it where you are? Three answers, seen only by the producers, and I'm in danger below.", width: 540, height: 1149 },

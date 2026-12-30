@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { STUDIO_LAYOUTS, type StudioLayout } from "@/lib/studio";
+import { softFull } from "@/lib/picture-size";
 
 // Media Live Studio PRO (owner, 21 Nov 2026: "I need it to look like streamyard"): the studio's chrome around the programme picture.
 // Top bar (name, title, where it goes, Go live / End broadcast), the stage in the middle, the layouts under it, the backstage strip of
@@ -64,10 +66,11 @@ const LAYOUT_ART: Record<StudioLayout, ReactNode> = {
   grid: <><rect x="6" y="2" width="13" height="9.5" rx="1.2" /><rect x="21" y="2" width="13" height="9.5" rx="1.2" /><rect x="6" y="12.5" width="13" height="9.5" rx="1.2" /><rect x="21" y="12.5" width="13" height="9.5" rx="1.2" /></>,
   spotlight: <><rect x="3" y="3" width="24" height="18" rx="1.5" /><rect x="29" y="3" width="8" height="8.5" rx="1.2" /><rect x="29" y="12.5" width="8" height="8.5" rx="1.2" /></>,
   pip: <><rect x="3" y="3" width="34" height="18" rx="1.5" /><rect x="26" y="13" width="9" height="6" rx="1" fill="currentColor" /></>,
+  quarter: <><rect x="3" y="3" width="34" height="18" rx="1.5" /><rect x="19.5" y="11.5" width="16" height="8" rx="1" fill="currentColor" /></>,
 };
 // StreamYard's names first, ours (lib/studio.ts) in the tooltip.
-const LAYOUT_NAME: Record<StudioLayout, string> = { solo: "Solo", auto: "Side by side", grid: "Group", spotlight: "Leader", pip: "Picture in picture" };
-const LAYOUT_ORDER: StudioLayout[] = ["solo", "auto", "grid", "spotlight", "pip"];
+const LAYOUT_NAME: Record<StudioLayout, string> = { solo: "Solo", auto: "Side by side", grid: "Group", spotlight: "Leader", pip: "Picture in picture", quarter: "Quarter inset" };
+const LAYOUT_ORDER: StudioLayout[] = ["solo", "auto", "grid", "spotlight", "pip", "quarter"];
 
 export function LayoutBar({ layout, onPick, disabled, screen, busy }: { layout: StudioLayout; onPick?: (l: StudioLayout) => void; disabled?: boolean; screen?: string; busy?: boolean }) {
   return (
@@ -96,6 +99,7 @@ export type BackstagePerson = {
   primary?: Action; actions: Action[]; busy?: boolean;
   // Media Studio Pro: the team's own label for this camera, and when it joined (only the team sees these; viewers see just the picture).
   label?: string; added?: string;
+  size?: number; // what the camera is really sending (lib/picture-size.ts), in a live approved for 720p
 };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "•";
 
@@ -105,23 +109,34 @@ function Preview({ stream, mirror }: { stream: MediaStream; mirror?: boolean }) 
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-// A small menu: opens under its button, closes on Escape or a click outside, and focuses its first item.
+// A small menu: opens under its button, or above it where there's no room below, over everything else (the row of tiles would cut it off). Closes on
+// Escape, a click outside or a scroll, and focuses its first item.
 export function Menu({ label, actions, className = "", icon = "more", text }: { label: string; actions: Action[]; className?: string; icon?: string; text?: string }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<CSSProperties>({ visibility: "hidden" });
   const id = useId();
+  useLayoutEffect(() => {
+    if (!open) return;
+    const b = box.current?.getBoundingClientRect(), m = list.current?.getBoundingClientRect();
+    if (!b || !m) return;
+    const below = window.innerHeight - b.bottom - 12, above = b.top - 12, up = m.height > below && above > below;
+    setAt({ right: Math.max(8, Math.min(window.innerWidth - b.right, window.innerWidth - m.width - 8)), maxHeight: Math.max(120, up ? above : below), ...(up ? { bottom: window.innerHeight - b.top + 4 } : { top: b.bottom + 4 }) });
+    return () => setAt({ visibility: "hidden" });
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    box.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", out);
-    return () => document.removeEventListener("mousedown", out);
+    list.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    const out = (e: Event) => { if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false); };
+    const away = () => setOpen(false);
+    document.addEventListener("mousedown", out); document.addEventListener("scroll", out, true); window.addEventListener("resize", away);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("scroll", out, true); window.removeEventListener("resize", away); };
   }, [open]);
   if (!actions.length) return null;
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape") { setOpen(false); box.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      const items = [...(box.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
+      const items = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
       const i = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
       e.preventDefault();
@@ -131,10 +146,11 @@ export function Menu({ label, actions, className = "", icon = "more", text }: { 
     <div ref={box} className={/\babsolute\b/.test(className) ? className : `relative ${className}`} onKeyDown={keys}>
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={label} title={label} onClick={() => setOpen((v) => !v)}
         className={`flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-1 text-white backdrop-blur hover:bg-black/80 ${ring}`}><Icon name={icon} className="h-4 w-4" />{text && <span className="font-ui text-[11px] font-semibold">{text}</span>}</button>
-      {open && (
-        <div id={id} role="menu" className="absolute right-0 top-full z-40 mt-1 min-w-[170px] overflow-hidden rounded-lg border border-white/10 bg-[#241b1d] py-1 shadow-2xl">
+      {open && createPortal(
+        <div ref={list} id={id} role="menu" style={at} className="fixed z-[170] w-max min-w-[170px] max-w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-white/10 bg-[#241b1d] py-1 shadow-2xl">
           {actions.map((a) => <button key={a.label} type="button" role="menuitem" onClick={() => { setOpen(false); a.run(); }} className={`block w-full px-3 py-2 text-left font-ui text-xs font-semibold hover:bg-white/10 focus:bg-white/10 focus:outline-none ${a.danger ? "text-[#FF8A8A]" : "text-white"}`}>{a.label}</button>)}
-        </div>
+        </div>,
+        document.fullscreenElement ?? document.body,
       )}
     </div>
   );
@@ -155,6 +171,7 @@ function PersonTile({ p }: { p: BackstagePerson }) {
           {p.focus && <span className="flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 font-ui text-[9.5px] font-extrabold uppercase tracking-wide text-ink"><Icon name="star" className="h-2.5 w-2.5" />Focus</span>}
           {p.waiting && <span className="rounded bg-[#F5B83D] px-1.5 py-0.5 font-ui text-[9.5px] font-extrabold uppercase tracking-wide text-ink">{p.waiting}</span>}
         </span>
+        {!!p.size && <span className={`absolute bottom-1.5 right-1.5 rounded px-1.5 py-0.5 font-ui text-[10px] font-extrabold ${softFull(p.size) ? "bg-[#F5B83D] text-ink" : "bg-[#22633B] text-white"}`} title={softFull(p.size) ? "Soft across the whole screen. Side by side or in a quarter inset it looks as sharp as the others" : "Sharp enough to fill the screen"} data-cam-size>{p.size}p</span>}
         {p.micOff && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 p-1" title="Microphone off"><Icon name="micOff" className="h-3 w-3 text-[#FF8A8A]" /><span className="sr-only">Microphone off</span></span>}
       </div>
       <Menu label={`More for ${p.name}`} actions={p.actions} className="absolute right-1.5 top-1.5 z-10" />
@@ -268,13 +285,16 @@ export default function StudioShell({ title, destination, status, primary, notic
       <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${embedded ? "lg:overflow-hidden" : "overflow-y-auto lg:overflow-hidden"}`}>
         {/* The stage, the layouts, backstage and the controls */}
         <main className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
+          {/* The picture takes what room there is and never less than this: on a laptop the rest scrolls under it (30 Dec 2026: it was squeezed to nothing). */}
+          <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {notice && <div className="flex-none px-3 pt-3 sm:px-4">{notice}</div>}
-          <div className="flex-none p-3 sm:px-4 lg:min-h-0 lg:flex-1 lg:[container-type:size]">
+          <div className="flex-none p-3 sm:px-4 lg:min-h-[270px] lg:flex-1 lg:[container-type:size]">
             <div className="mx-auto w-full lg:w-[min(100cqw,calc(100cqh*16/9))]">{stage}</div>
           </div>
           {belowStage && <div className="mx-auto w-full max-w-4xl flex-none px-3 sm:px-4">{belowStage}</div>}
           {layoutBar && <div className="flex flex-none justify-center px-3 pt-1 sm:px-4">{layoutBar}</div>}
           {backstage && <div className="flex-none border-t border-white/5 px-2 pt-2 sm:px-3 lg:mt-2">{backstage}</div>}
+          </div>
           <div className="hidden flex-none border-t border-white/10 bg-[#171012] px-3 py-2 lg:block">{bar}</div>
         </main>
 
