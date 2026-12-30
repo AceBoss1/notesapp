@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.351.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: \"Live Field Reporting: Elections and Public Events\", a free course by Emmanuel Adams, is ready to add to Notes Academy as a draft: 12 lessons, six short videos with words on the screen, and a final quiz." },
+      { kind: "added", text: "For our team: Admin → Live Field Reporting holds the course's settings for volunteers, and the list of short recordings Emmanuel can film and add to its lessons." },
+      { kind: "changed", text: "For our team: on this course the certificate is free for people the team selected on the observers' page. Everyone else pays #NotesApp's own certificate fee, with nothing added." },
+    ],
+  },
+  {
     version: "v0.348.0",
     bump: "minor",
     date: "2026-12-30",

@@ -64,7 +64,7 @@ export default function CertificateClaim({ slug }: { slug: string }) {
         <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="min-w-0">
             <div className="rounded-2xl border border-rule p-1.5">{q ? <Certificate face={{ ...q.face, learnerName: name || q.face.learnerName }} verifyUrl={`${SITE_URL}/certificates/NA-C-XXXXXXXX`} preview /> : <div className="aspect-[1.414] animate-pulse rounded-xl bg-paper" />}</div>
-            <p className="mt-2 text-sm text-slate">Verifiable by anyone with its QR code or ID. You can add it to LinkedIn and share it once it&apos;s yours.</p>
+            <p className="mt-2 text-sm text-slate">Verifiable by anyone with its QR code or ID. You can add it to LinkedIn and share it once it&apos;s yours.{q?.noMargin && <> It shows that you finished a course. It isn&apos;t INEC accreditation or a press card.</>}</p>
           </div>
           <div className="min-w-0">
             <h2 className="font-display text-3xl text-ink">Get your certificate</h2>
@@ -74,17 +74,18 @@ export default function CertificateClaim({ slug }: { slug: string }) {
             <p className="mt-1 text-xs text-slate">Check the spelling: it can&apos;t be changed after it&apos;s issued.</p>
             {q?.included && (
               <>
-                <p className="mt-4 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">Your certificate is included in the price you paid for this course. There&apos;s nothing more to pay.</p>
+                <p className="mt-4 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">{q.volunteer ? <>You&apos;re a selected volunteer, so your certificate is free.</> : <>Your certificate is included in the price you paid for this course. There&apos;s nothing more to pay.</>}</p>
                 <button onClick={pay} disabled={busy} className="btn-primary mt-4 w-full !py-3.5 text-base">{busy ? "Issuing…" : "Get my certificate"}</button>
               </>
             )}
             {q && !q.included && (
               <>
                 <div className="mt-4 rounded-2xl bg-paper p-4 text-sm">
-                  <p className="flex justify-between"><span>Certificate</span><span>{naira(q.startKobo)}</span></p>
+                  <p className="flex justify-between"><span>{q.noMargin ? <>#NotesApp&apos;s certificate fee</> : "Certificate"}</span><span>{naira(q.startKobo)}</span></p>
                   <p className="mt-1 flex justify-between text-slate"><span>Late claim fee</span><span>{naira(q.lateKobo)}</span></p>
                   <p className="mt-3 flex justify-between border-t border-rule pt-3 font-ui text-base font-bold text-ink"><span>Total</span><span>{naira(q.kobo)}</span></p>
                 </div>
+                {q.noMargin && <p className="mt-3 text-xs text-slate">{q.course.ownerName} adds nothing to it. If our team selects you as a volunteer later, the fee comes back to you as NotesApp Credit.</p>}
                 <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
                   {q.lateKobo > 0
                     ? <>A late claim fee applies because it&apos;s been more than a week since you finished. It goes up by {naira(q.weeklyKobo)} a week, up to {naira(q.capKobo)} at most.</>

@@ -6,6 +6,8 @@ import {
   type Academy, type Certificate, type CertificateFace, type SetupInput,
 } from "./certificates";
 import { SITE_URL } from "@/lib/host";
+import { isReportingCourse } from "./course-media";
+import { certificateFree } from "./field-reporting-server";
 
 // The server side of certificates (lib/certificates.ts has the shapes and the rules). Server only.
 
@@ -34,8 +36,8 @@ export async function saveAcademy(db: Firestore, uid: string, input: SetupInput,
   });
 }
 
-type CourseDoc = { title: string; slug: string; minutes: number; ownerUid: string; ownerName: string; ownerUsername?: string; status: string; certified?: unknown; priceKobo?: number; certificateIncluded?: boolean; tutorUids?: string[] };
-type EnrolDoc = { completedAt?: string | null; certificateId?: string; purchaseRef?: string };
+type CourseDoc = { title: string; slug: string; minutes: number; ownerUid: string; ownerName: string; ownerUsername?: string; status: string; certified?: unknown; priceKobo?: number; certificateIncluded?: boolean; tutorUids?: string[]; seedKey?: string };
+type EnrolDoc = { completedAt?: string | null; certificateId?: string; purchaseRef?: string; volunteer?: boolean };
 
 export type Quote = {
   course: { id: string; title: string; slug: string; ownerName: string; hours: number };
@@ -43,6 +45,8 @@ export type Quote = {
   startKobo: number; lateKobo: number; kobo: number; marginKobo: number;
   graceUntil: string; weeklyKobo: number; capKobo: number;
   face: CertificateFace; certificateId: string | null;
+  volunteer: boolean; // our reporting course, and the team selected them: free, claimed the same way (lib/field-reporting-server.ts)
+  noMargin: boolean; // our reporting course: the price is #NotesApp's own fee, and the teacher adds nothing (owner, 30 Dec 2026)
   included: boolean; // a paid course whose price includes the certificate: claimed without paying (POST /api/academy/certificate)
 };
 
@@ -57,7 +61,9 @@ export async function quote(db: Firestore, uid: string, courseId: string, learne
   const [academy, owner] = await Promise.all([academyOf(db, c.ownerUid), db.doc(`users/${c.ownerUid}`).get()]);
   const staff = STAFF_ROLES.includes(String(owner.data()?.role));
   const late = currentPricing().certificateLate;
-  const marginKobo = academy?.marginKobo ?? 0;
+  const noMargin = isReportingCourse(c);
+  const marginKobo = noMargin ? 0 : academy?.marginKobo ?? 0;
+  const volunteer = await certificateFree(db, uid, c, e);
   const startKobo = currentPricing().coursePackages.certificateMinKobo + marginKobo;
   const price = certificatePrice(startKobo, e.completedAt, now, late);
   const roundUp = (k: number) => Math.ceil(k / 100) * 100;
@@ -69,7 +75,8 @@ export async function quote(db: Firestore, uid: string, courseId: string, learne
     weeklyKobo: roundUp(startKobo * late.weeklyRate), capKobo: roundUp(startKobo * late.capRate),
     face: faceFor(academy, { ...c, staff }, { name: learnerName, completedAt: e.completedAt }, { id: "NA-C-XXXXXXXX", issuedAt: now.toISOString() }),
     certificateId: e.certificateId ?? null,
-    included: (Number(c.priceKobo) || 0) > 0 && c.certificateIncluded === true && !!e.purchaseRef,
+    volunteer, noMargin,
+    included: volunteer || ((Number(c.priceKobo) || 0) > 0 && c.certificateIncluded === true && !!e.purchaseRef),
   };
 }
 
@@ -79,6 +86,7 @@ export async function checkoutFor(db: Firestore, uid: string, courseId: unknown,
   const name = cleanLearnerName(learnerName);
   const q = await quote(db, uid, courseId, name, now);
   if (q.certificateId) throw new AcademyError("You already have this certificate.", 409);
+  if (q.volunteer) throw new AcademyError("You're a selected volunteer, so your certificate is free: claim it without paying.", 409);
   if (q.included) throw new AcademyError("Your certificate is included in the course's price: claim it without paying.", 409);
   const c = (await db.doc(`courses/${courseId}`).get()).data() as CourseDoc;
   return { q, name, ownerUid: c.ownerUid, teacherKobo: teacherGross(q.startKobo, q.marginKobo, q.lateKobo) };

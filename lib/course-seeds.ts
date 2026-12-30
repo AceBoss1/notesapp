@@ -1,10 +1,11 @@
-// Two Notes Academy courses written for the owner, Emmanuel Adams (@emmanuel), seeded into production from Admin → Academy
-// (POST /api/admin/course-seeds; the writing is in lib/course-seeds-server.ts). Pure data, client-safe: the admin card shows what each
+// Two of the three Notes Academy courses written for the owner, Emmanuel Adams (@emmanuel), seeded into production from Admin → Academy
+// (POST /api/admin/course-seeds; the third is lib/course-seeds-reporting.ts, and the writing is in lib/course-seeds-server.ts). Pure data, client-safe: the admin card shows what each
 // seed holds before anyone confirms. Lessons are Markdown, as text lessons are (components/academy/LessonPlayer.tsx renders them with
 // remark). A YouTube lesson's notes are the same Markdown, and its credit is what YouTube's oEmbed returned for the video, word for word
 // (checked on 1 Nov 2026). Never add a video whose id hasn't been checked that way.
 import type { CourseLevel, CourseModule, VideoCredit } from "./courses";
 import { AI_COURSE_SEEDS } from "./course-seeds-ai";
+import { REPORTING_COURSE } from "./course-seeds-reporting";
 
 export const SEED_OWNER_USERNAME = "emmanuel";
 
@@ -1204,8 +1205,8 @@ What you'll be able to do:
   lessons: IT_ORDERED,
 };
 
-// Emmanuel's own two courses, then LWB Academy's seven on AI (lib/course-seeds-ai.ts, owned by the @lwb organisation).
-export const COURSE_SEEDS: SeedCourse[] = [RESTART_COURSE, IT_SUPPORT_COURSE];
+// Emmanuel's own three courses, then LWB Academy's seven on AI (lib/course-seeds-ai.ts, owned by the @lwb organisation).
+export const COURSE_SEEDS: SeedCourse[] = [RESTART_COURSE, IT_SUPPORT_COURSE, REPORTING_COURSE];
 export const ALL_COURSE_SEEDS: SeedCourse[] = [...COURSE_SEEDS, ...AI_COURSE_SEEDS];
 export const seedByKey = (key: unknown) => ALL_COURSE_SEEDS.find((c) => c.key === key) ?? null;
 
