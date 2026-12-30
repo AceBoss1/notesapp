@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.342.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Our biggest lives, like election coverage, have a page built for up to 100,000 people at a time, with no account needed. Choose Save data or Sound only when your signal is weak." },
+      { kind: "added", text: "When that page is full, or its picture stops for a moment, it shows where else the same live is on, such as YouTube and Facebook. Members get in first when a place opens." },
+      { kind: "added", text: "Watching without an account? After two minutes the page invites you to join, under the picture. Close it with one tap, or join and come straight back to the live." },
+      { kind: "added", text: "Help: Watch a big live, and what to do when it's full. See the page with sample words at /watch/sample." },
+      { kind: "added", text: "For our team: Admin → Election coverage has the links to our other channels, a check that Cloudflare is ready for a crowd, the backup page's address, and the programmes shown under the picture." },
+      { kind: "changed", text: "For our team: a live that goes out as it happens is filmed at 25 pictures a second, up from 5, and the recorder stays awake for as long as it records. Deploy it with the bigger size before the election." },
+    ],
+  },
+  {
     version: "v0.341.0",
     bump: "minor",
     date: "2026-12-30",

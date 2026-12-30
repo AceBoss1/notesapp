@@ -84,3 +84,30 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await shot("reporters", info.project.name === "desktop" ? studio : "[data-callers]");
   expect(errors, "no script errors").toEqual([]);
 });
+
+// The page for a big crowd (/watch/sample): made-up words, no sign-in. Pictures are kept with the run, as above.
+test("a crowd live: the sample page, the full page and the invitation", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const shot = (name: string) => page.screenshot({ path: info.outputPath(`screen-${info.project.name}-${name}.png`), fullPage: true });
+  await page.goto("/watch/sample", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nigeria Decides, day and night");
+  await expect(page.locator("main")).toContainText("61,204 watching here");
+  await expect(page.locator("[data-crowd-invite]")).toContainText("Join free and be part of it");
+  await expect(page.locator("[data-crowd-invite]").getByRole("link", { name: "Join free" })).toHaveAttribute("href", "/signup?next=%2Fwatch%2Fsample");
+  await shot("crowd");
+  await expect(page.locator("[data-crowd-promo]")).toContainText("#1MillionNaira");
+  await page.locator("[data-crowd-promo]").getByRole("button", { name: "Next" }).click();
+  await expect(page.locator("[data-crowd-promo]")).toContainText("Coming soon");
+  await page.getByRole("button", { name: "Close the invitation" }).click();
+  await expect(page.locator("[data-crowd-invite]")).toHaveCount(0);
+  await page.goto("/watch/sample?full=1", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("NotesApp is full right now");
+  await expect(page.getByRole("link", { name: /Watch on YouTube/ })).toBeVisible();
+  await page.getByRole("button", { name: "Try NotesApp again" }).click();
+  await expect(page.locator("main")).toContainText("Still full");
+  await shot("crowd-full");
+  await page.goto("/watch/not-a-live-1", { waitUntil: "networkidle" });
+  await expect(page.locator("main")).toContainText("This live isn't on");
+  expect(errors, "no script errors").toEqual([]);
+});

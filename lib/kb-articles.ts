@@ -51,6 +51,7 @@ import { PPM_ADD_STEP, PPM_EARLY_MS, PPM_RATE_MAX_KOBO, PPM_RATE_MIN_KOBO } from
 import { BAND_NAME } from "./live-tickets";
 import { PAYOUT_HOLD_HOURS } from "./cancellation";
 import { DEFAULT_ROOM_FIGURES, MOD_PERMS, ROOM_CHAT_MAX, ROOM_INVITE_MS, ROOM_MODS_MAX, ROOM_SPEAKERS_MAX, type RoomFigures } from "./rooms";
+import { CROWD_MAX } from "./crowd";
 import { LINE_MAX } from "./studio-crew";
 import { DEFAULT_RECORDING_FIGURES, RECORDING_NOTICE, type RecordingFigures } from "./live-recording";
 import { FAN_ACTIONS, FAN_DEFAULTS, KOBO_PER_POINT, TOP_FANS, type FanSettings, type SubTier } from "./fans";
@@ -789,6 +790,22 @@ Try **Pro** or **Business** free for 15 days, with no card. While the trial runs
 **How we work it out:** for each payment in the trial we show what we actually took on the plan you tried, and what your own plan's rates take today. A fan tier's uplift is counted the same way on both. Refunded payments aren't counted, and ad share isn't in the comparison because it's paid monthly. Only you see these figures.
 
 **Later:** if your trial didn't pay yet and your own last 30 days pass the point where the plan would pay for itself, we send you one message, and never more than once every two months. Nothing is sent while you're on a paid plan.`),
+    A("watch-a-big-live", "Watch a big live, and what to do when it's full", "Publishing and earning", `
+Our biggest lives, like election coverage, have a page of their own, built for up to ${CROWD_MAX.toLocaleString("en-GB")} people at a time. You don't need an account. See how it looks, with sample words, on [the sample page](/watch/sample).
+
+**Watch:** open the live's link and tap the play button. Nothing plays, and no data is used, before you do. The picture runs some seconds behind.
+
+**Use less data:** under the picture, change **Best for my connection** to **Save data** for a smaller picture, or **Sound only** when your signal is weak.
+
+**Take part:** **Ask to join the line** (or **Join the live**) and **Add yours** under Comments take you into the live itself. That needs a free account, and you come straight back to the live after you join.
+
+**If NotesApp is full:** you see buttons to the same live on our other channels, such as YouTube and Facebook. Watch there, or tap **Try NotesApp again** in a while. Members get in first when a place opens.
+
+**If the picture stops for a moment:** it comes back by itself. The other channels are always listed under the picture.
+
+**If the page doesn't open at all:** use the backup page linked under our live on YouTube and Facebook. It is kept apart from the app and has the same buttons.
+
+If you use both naapp.tech and notesapp.name.ng, sign in once on each: your browser keeps them apart. Your account is the same on both.`),
     A("watch-a-live-without-an-account", "Watching a live without an account", "Publishing and earning", `
 Anyone can watch a live its host made open to **Everyone**, even without a #NotesApp account. Open the link, tap **▶ Watch**, and the live plays, with the chat to read, the number watching and the hearts.
 

@@ -7,7 +7,7 @@ ENV NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
-COPY server.mjs sign.mjs ./
+COPY server.mjs hls.mjs sign.mjs ./
 USER pwuser
 ENV PORT=8080
 EXPOSE 8080

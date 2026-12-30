@@ -1,0 +1,94 @@
+// The crowd page's rules (lib/crowd.ts, lib/crowd-standby.ts, crowdReady): the pieces and playlists, the door, the count's weights, the
+// links and the backup page. Run: npm run test:crowd → "ALL OK".
+import assert from "node:assert/strict";
+import { CROWD_GUESTS_MAX, CROWD_KEEP, CROWD_MAX, CROWD_QUIET_MS, CROWD_SIZES, CROWD_WINDOW, SAMPLES, cleanLinks, cleanSample, crowdDoor, crowdLink, crowdQuiet, linkList, masterPlaylist, mediaPlaylist, pieceKey, readPiece, sampleFor, takePiece, type CrowdState } from "../../lib/crowd";
+import { DEFAULT_PROMOS, PROMO, cleanPromos, promoCards } from "../../lib/crowd-promos";
+import { standbyHtml } from "../../lib/crowd-standby";
+import { crowdReady, type CrowdStore } from "../../lib/crowd-server";
+import { ELECTION_SITE, ELECTION_TAG } from "../../lib/election-coverage";
+
+(async () => {
+  // ── pieces: numbers only go up, across recording parts ──
+  const sizes = [...CROWD_SIZES];
+  let s: CrowdState | null = null;
+  const take = (rid: string, seq: number, d = 4) => { const t = takePiece(s, { rid, seq, d, sizes }); if (t) s = t.state; return t; };
+  for (let i = 1; i <= 5; i++) assert.equal(take("a", i)!.piece.n, i);
+  assert.equal(take("a", 5), null, "a piece sent twice counts once");
+  assert.equal(take("a", 3), null);
+  assert.equal(take("a", 7)!.piece.n, 7, "one that was skipped leaves a gap, never a repeat");
+  const b = take("b", 1)!;
+  assert.deepEqual([b.piece.n, b.piece.part], [8, 2], "the next part carries on from there");
+  for (let i = 2; i <= 4; i++) take("b", i, 4.4);
+  assert.equal(s!.pieces.length, CROWD_WINDOW);
+  assert.equal(b.drop, null);
+  for (let i = 5; i <= CROWD_KEEP; i++) take("b", i);
+  assert.equal(take("b", CROWD_KEEP + 1)!.drop, CROWD_KEEP + 8 - CROWD_KEEP, "old ones are deleted, one for each new one");
+
+  const st: CrowdState = { rid: "b", part: 2, base: 2, last: 4, sizes, pieces: [{ n: 1, d: 4, part: 1 }, { n: 2, d: 2.5, part: 1 }, { n: 3, d: 4.36, part: 2 }, { n: 4, d: 4, part: 2 }] };
+  const m = mediaPlaylist(st, "mid");
+  assert.equal(m, "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:1\n#EXT-X-DISCONTINUITY-SEQUENCE:0\n#EXTINF:4.000,\nmid/1.ts\n#EXTINF:2.500,\nmid/2.ts\n#EXT-X-DISCONTINUITY\n#EXTINF:4.360,\nmid/3.ts\n#EXTINF:4.000,\nmid/4.ts\n");
+  assert.ok(mediaPlaylist(st, "mid", true).endsWith("#EXT-X-ENDLIST\n"));
+  assert.match(mediaPlaylist({ ...st, pieces: st.pieces.slice(2) }, "low"), /MEDIA-SEQUENCE:3\n#EXT-X-DISCONTINUITY-SEQUENCE:1\n/, "a break that left the list is still counted");
+  const master = masterPlaylist(sizes);
+  assert.deepEqual(master.match(/\w+\.m3u8/g), ["mid.m3u8", "high.m3u8", "low.m3u8", "sound.m3u8"]);
+  assert.ok(!masterPlaylist(["low", "sound"]).includes("high"), "only the sizes that came");
+  assert.equal(pieceKey("x1", "low", 9), "live/x1/low/9.ts");
+
+  // ── what the recorder sends ──
+  const pack = (h: unknown, body: number[]) => { const j = new TextEncoder().encode(JSON.stringify(h)); const o = new Uint8Array(4 + j.length + body.length); new DataView(o.buffer).setUint32(0, j.length); o.set(j, 4); o.set(body, 4 + j.length); return o; };
+  const ok = readPiece(pack({ seq: 2, d: 4, sizes: [["mid", 2], ["sound", 1]] }, [1, 2, 3]))!;
+  assert.deepEqual(ok.files.map((f) => [f.size, [...f.bytes]]), [["mid", [1, 2]], ["sound", [3]]]);
+  for (const bad of [pack({ seq: 0, d: 4, sizes: [["mid", 3]] }, [1, 2, 3]), pack({ seq: 1, d: 99, sizes: [["mid", 3]] }, [1, 2, 3]), pack({ seq: 1, d: 4, sizes: [["mid", 9]] }, [1, 2, 3]), pack({ seq: 1, d: 4, sizes: [["mid", 2]] }, [1, 2, 3]),
+    pack({ seq: 1, d: 4, sizes: [["../x", 3]] }, [1, 2, 3]), pack({ seq: 1, d: 4, sizes: [["mid", 1], ["mid", 2]] }, [1, 2, 3]), new Uint8Array(3), new Uint8Array(40)]) assert.equal(readPiece(bad), null);
+
+  // ── the door: members first, and nobody waits at an ended live ──
+  const at = new Date().toISOString();
+  assert.equal(crowdDoor({ status: "live", watching: CROWD_GUESTS_MAX - 1 }, false), "in");
+  assert.equal(crowdDoor({ status: "live", watching: CROWD_GUESTS_MAX }, false), "full");
+  assert.equal(crowdDoor({ status: "live", watching: CROWD_GUESTS_MAX }, true), "in");
+  assert.equal(crowdDoor({ status: "live", watching: CROWD_MAX }, true), "full");
+  assert.equal(crowdDoor({ status: "ended", watching: 0 }, false), "ended");
+  assert.equal(crowdQuiet({ status: "live", at }), false);
+  assert.equal(crowdQuiet({ status: "live", at }, Date.parse(at) + CROWD_QUIET_MS + 1), true);
+
+  // ── counting ──
+  assert.equal(sampleFor(20), 1, "a small crowd is counted one by one");
+  for (const n of [0, 499, 500, 5_000, 25_000, CROWD_MAX]) { assert.ok((SAMPLES as readonly number[]).includes(sampleFor(n))); assert.ok(n / sampleFor(n) <= 1_000, `${n} watching: at most a thousand calls a minute`); }
+  assert.deepEqual([cleanSample(40), cleanSample(1e9), cleanSample("40")], [40, 1, 1]);
+
+  // ── the other channels' links ──
+  const l = cleanLinks({ youtube: "youtube.com/@na/live", facebook: " https://www.facebook.com/na.notesapp/live ", linkedin: "" });
+  assert.ok(l.ok);
+  assert.deepEqual(linkList(l.links).map((x) => x.url), ["https://youtube.com/@na/live", "https://www.facebook.com/na.notesapp/live"]);
+  for (const bad of ["https://youtube.com.evil.test/x", "javascript:alert(1)", "https://user:pw@youtube.com/", "https://facebook.com/x"]) assert.equal(cleanLinks({ youtube: bad }).ok, false, bad);
+
+  // ── the invitation and our programmes ──
+  assert.deepEqual(cleanPromos(undefined), { ok: true, promos: DEFAULT_PROMOS });
+  const pr = cleanPromos({ invite: false, show: ["valentine", "x", "challenge"], own: [{ name: "Watch party", line: "Bring your street.", href: "https://notesapp.name.ng/events/1?a=b" }, { name: "", line: "", href: "" }] });
+  assert.ok(pr.ok);
+  assert.deepEqual(pr.promos, { invite: false, show: ["challenge", "valentine"], own: [{ name: "Watch party", line: "Bring your street.", href: "/events/1?a=b" }] });
+  for (const href of ["https://evil.test/x", "//evil.test", "/\\evil.test", "javascript:alert(1)", "https://notesapp.name.ng.evil.test/", ""]) assert.equal(cleanPromos({ own: [{ name: "A", line: "", href }] }).ok, false, href);
+  assert.deepEqual(promoCards(pr.promos, { challenge: "now", valentine: "soon" }).map((c) => [c.id, c.label]), [["challenge", "On now from NotesApp"], ["valentine", "Coming soon from NotesApp"], ["own-0", "From NotesApp"]]);
+  assert.deepEqual(promoCards(DEFAULT_PROMOS, { challenge: "off", valentine: "now" }).map((c) => [c.id, c.go]), [["valentine", "See how to enter"]]);
+  assert.ok(!/₦|\d/.test(PROMO.valentine.name + PROMO.valentine.line + PROMO.valentine.go), "no prize or date for it here");
+
+  // ── the backup page ──
+  const html = standbyHtml({ site: ELECTION_SITE, tag: ELECTION_TAG, links: { youtube: 'https://www.youtube.com/@na/live?a="><script>' } });
+  assert.ok(html.includes("Watch on YouTube") && html.includes(ELECTION_TAG) && html.includes(`${ELECTION_SITE}/lives`));
+  assert.ok(!html.includes('"><script>'), "a link can't break out of its button");
+  assert.match(html, /data-k="linkedin" href="#" hidden/, "no link, no button");
+  assert.equal(html.match(/<script>/g)!.length, 1);
+  assert.ok(!/<(link|img|script src)/.test(html), "it loads nothing but itself");
+  new Function(html.split("<script>")[1].split("</script>")[0]); // the script is whole
+  assert.equal(crowdLink(ELECTION_SITE, "a/b"), "https://www.notesapp.name.ng/watch/a%2Fb");
+
+  // ── is Cloudflare ready? ──
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL = "https://media.test";
+  const store: CrowdStore = { async put() {}, async del() {} };
+  const answer = (h: Record<string, string>) => (async () => new Response("{}", { headers: h })) as unknown as typeof fetch;
+  assert.equal((await crowdReady(ELECTION_SITE, store, answer({ "cf-cache-status": "HIT", "cache-control": "public, max-age=30", "access-control-allow-origin": "*" }))).ok, true);
+  const no = await crowdReady(ELECTION_SITE, store, answer({ "cf-cache-status": "DYNAMIC", "cache-control": "max-age=14400" }));
+  assert.deepEqual([no.ok, no.cached, no.fresh, no.readable], [false, false, false, false]);
+  assert.match((await crowdReady(ELECTION_SITE, store, (async () => { throw new Error("no answer"); }) as unknown as typeof fetch)).why!, /no answer/);
+  console.log("ALL OK");
+})().catch((e) => { console.error(e); process.exit(1); });

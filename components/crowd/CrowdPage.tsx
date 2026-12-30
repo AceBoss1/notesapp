@@ -1,0 +1,181 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CROWD_BEAT_MS, CROWD_GUESTS_MAX, CROWD_MAX, crowdDoor, crowdLink, crowdQuiet, linkList, type CrowdLinks, type CrowdNow } from "@/lib/crowd";
+import { sampleNow } from "@/lib/crowd-sample";
+import { ELECTION_SITE } from "@/lib/election-coverage";
+import { CHAT_SOURCE_LABEL } from "@/lib/live-destinations";
+import { CrowdInvite, CrowdPromo } from "./CrowdJoin";
+import CrowdPlayer from "./CrowdPlayer";
+
+// The page a big crowd watches (lib/crowd.ts; the sample was approved by the owner on 30 Dec 2026): the video, how many are watching, the
+// line and the comments, and always where else the same live is on. When it's full it says so and sends people to those channels; members
+// are let in first. Everything here comes from files beside the video, so it keeps going when the app is busy.
+const count = (n: number) => n.toLocaleString("en-GB");
+const POLL_MS = 10_000;
+
+async function isMember(): Promise<boolean> {
+  const [{ onAuthStateChanged }, { auth }] = await Promise.all([import("firebase/auth"), import("@/lib/firebase")]);
+  return new Promise((res) => { const t = setTimeout(() => res(false), 5_000); const off = onAuthStateChanged(auth, (u) => { clearTimeout(t); res(!!u); setTimeout(() => off(), 0); }); });
+}
+
+export default function CrowdPage({ id, media, title, poster, sample }: { id: string; media: string; title: string; poster: string; sample?: CrowdNow }) {
+  const [now, setNow] = useState<CrowdNow | null>(sample ?? null);
+  const [state, setState] = useState<"loading" | "missing" | "full" | "in">(sample ? "in" : "loading");
+  const [quiet, setQuiet] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [note, setNote] = useState("");
+  const inside = useRef(false);
+  const member = useRef<boolean | null>(null);
+  const nowRef = useRef<CrowdNow | null>(null);
+  const direct = useRef(true); // read the file beside the video; the app's own copy once that didn't work
+
+  const read = useCallback(async (): Promise<CrowdNow | null> => {
+    if (sample) return sampleNow(new URLSearchParams(window.location.search).has("full"));
+    if (direct.current && media) {
+      try {
+        const r = await fetch(`${media}/live/${encodeURIComponent(id)}/now.json`);
+        if (r.ok) return (await r.json()) as CrowdNow;
+        if (r.status !== 404) direct.current = false;
+      } catch { direct.current = false; }
+    }
+    const r = await fetch(`/api/lives/crowd?id=${encodeURIComponent(id)}`);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error();
+    return (await r.json()) as CrowdNow;
+  }, [id, media, sample]);
+
+  const look = useCallback(async () => {
+    try {
+      const n = await read();
+      if (!n) { if (!nowRef.current) setState("missing"); return; }
+      nowRef.current = n; setNow(n); setQuiet(crowdQuiet(n));
+      if (inside.current) return;
+      // Only a nearly full live needs to know who has an account, so the sign-in code isn't even loaded before then.
+      if (n.status === "live" && n.watching >= CROWD_GUESTS_MAX && member.current === null) member.current = await isMember().catch(() => false);
+      const door = crowdDoor(n, member.current === true);
+      if (door === "in") inside.current = true;
+      setState(door === "full" ? "full" : "in");
+    } catch {
+      if (nowRef.current) setQuiet(crowdQuiet(nowRef.current)); // keep what's on screen
+      else setState((s) => (s === "loading" ? "missing" : s));
+    }
+  }, [read]);
+  useEffect(() => {
+    let dead = false, t = 0;
+    const loop = async () => { if (document.visibilityState === "visible" || !nowRef.current) await look(); if (!dead) t = window.setTimeout(loop, POLL_MS + Math.random() * 4_000); };
+    void loop();
+    return () => { dead = true; window.clearTimeout(t); };
+  }, [look]);
+
+  // "Still watching": one page in `sample` says so once a minute, and stands for that many.
+  const live = state === "in" && now?.status === "live";
+  useEffect(() => {
+    if (!live || sample) return;
+    const beat = () => {
+      const k = nowRef.current?.sample ?? 1;
+      if (Math.random() * k < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, sample: k }), keepalive: true }).catch(() => {});
+    };
+    beat();
+    const t = window.setInterval(beat, CROWD_BEAT_MS);
+    return () => window.clearInterval(t);
+  }, [live, id, sample]);
+
+  // Commenting and joining the line happen in the live itself, which needs an account.
+  const goIn = async () => {
+    if (sample) { setNote("On a real live this takes you into the live."); return; }
+    const to = `/live/${encodeURIComponent(id)}`;
+    window.location.href = (await isMember().catch(() => false)) ? to : `/signup?next=${encodeURIComponent(`${to}?from=guest`)}`;
+  };
+  const share = async () => {
+    const url = crowdLink(ELECTION_SITE, id);
+    try {
+      if (navigator.share) await navigator.share({ title: now?.title || "Live on #NotesApp", text: `${now?.title || "Live now"} ${now?.tag ?? ""}`.trim(), url });
+      else { await navigator.clipboard.writeText(url); setNote("Link copied."); }
+    } catch { /* closed */ }
+  };
+  const again = async () => { setChecking(true); await look(); setChecking(false); setNote(inside.current ? "" : "Still full. Try again in a minute."); };
+
+  const heading = now?.title || title || "Live on NotesApp";
+  const links = now?.links;
+  const pill = "rounded-full px-5 py-2.5 font-ui text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  const profile = now?.host.username ? `/u/${now.host.username}` : "/lives";
+  return (
+    <div className="min-h-[100dvh] bg-[#1A1210] text-white" style={{ backgroundImage: "radial-gradient(120% 24rem at 50% 0, #5c0820, transparent)" }} data-crowd={state}>
+      <main className="mx-auto max-w-5xl px-5 pb-12 pt-7 sm:px-8">
+        <p className="font-ui text-xs font-medium tracking-[0.18em] text-white/70"><a href="/" className="hover:underline">#NOTESAPP</a> LIVE</p>
+        {state === "full" ? (
+          <section className="mx-auto max-w-xl pt-6" data-crowd-full>
+            <h1 className="font-display text-4xl leading-tight">NotesApp is full right now</h1>
+            <p className="mt-2 text-lg text-white/85">{count(CROWD_MAX)} people are watching here. The same live is on our other channels.</p>
+            <Channels links={links} />
+            <button type="button" onClick={() => void again()} disabled={checking} className="mt-7 w-full rounded-full bg-white py-3.5 font-ui font-bold text-[#1A1210] disabled:opacity-60">{checking ? "Checking…" : "Try NotesApp again"}</button>
+            <p className="mt-4 text-center text-sm text-white/70" role="status">{note || "Members get in first when a place opens"}</p>
+            {now?.invite && <CrowdInvite id={id} full member={isMember} now={!!sample} />}
+            <CrowdPromo cards={now?.promos ?? []} />
+          </section>
+        ) : state === "missing" ? (
+          <section className="mx-auto max-w-xl pt-6">
+            <h1 className="font-display text-4xl leading-tight">{title || "This live isn't on"}</h1>
+            <p className="mt-2 text-white/85">It hasn&apos;t started, or it has ended.</p>
+            <a href="/lives" className={`${pill} mt-6 inline-block bg-white text-[#1A1210]`}>See who&apos;s live now</a>
+          </section>
+        ) : (
+          <>
+            <h1 className="mt-1 break-words font-display text-3xl leading-tight sm:text-4xl">{heading}</h1>
+            {now?.tag && <p className="mt-1 font-ui text-sm font-semibold text-[#FFB9C8]">{now.tag}</p>}
+            <div className="mt-5 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem]">
+              <div className="min-w-0">
+                {now?.status === "ended" ? (
+                  <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-black/50 px-6 text-center">
+                    <p className="font-display text-2xl">This live has ended</p>
+                    <a href={profile} className={`${pill} mt-4 bg-white text-[#1A1210]`}>See what&apos;s next</a>
+                  </div>
+                ) : <CrowdPlayer src={sample || !media ? "" : `${media}/live/${encodeURIComponent(id)}`} poster={now?.poster || poster} title={heading} ready={state === "in"} quiet={quiet} />}
+                {live && <p className="mt-3 text-white/70">{count(now.watching)} watching here</p>}
+                {quiet && <p className="mt-3 rounded-xl bg-white/10 px-4 py-3 text-sm" role="status">The picture here has stopped for a moment. It comes back by itself, and the same live is on our other channels.</p>}
+                {live && (
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    <button type="button" onClick={() => void goIn()} className={`${pill} bg-white text-[#1A1210]`}>{now.callIn ? "Ask to join the line" : "Join the live"}</button>
+                    <button type="button" onClick={() => void share()} className={`${pill} bg-white/15`}>Share</button>
+                  </div>
+                )}
+                {note && <p className="mt-2 text-sm text-white/80" role="status">{note}</p>}
+                {live && now.invite && <CrowdInvite id={id} member={isMember} now={!!sample} />}
+                {now && <CrowdPromo cards={now.promos ?? []} />}
+                {now?.status !== "ended" && linkList(links).length > 0 && (
+                  <nav aria-label="Where else to watch" className="mt-6">
+                    <p className="text-sm text-white/70">Also live on</p>
+                    <div className="mt-2 flex flex-wrap gap-2">{linkList(links).map((l) => <a key={l.kind} href={l.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/25 px-4 py-2 font-ui text-sm font-semibold hover:bg-white/10">{l.name}</a>)}</div>
+                  </nav>
+                )}
+              </div>
+              {live && (
+                <section className="mt-6 self-start rounded-2xl bg-white/10 p-4 lg:mt-0" aria-label="Comments">
+                  <div className="flex items-baseline justify-between gap-3"><h2 className="font-ui font-bold">Comments</h2><button type="button" onClick={() => void goIn()} className="text-sm text-white/80 underline">Add yours</button></div>
+                  {now.pinned && <p className="mt-3 rounded-lg bg-white/10 px-3 py-2 text-sm"><b>Pinned</b> {now.pinned}</p>}
+                  <ul className="mt-2 max-h-[28rem] divide-y divide-white/15 overflow-y-auto">
+                    {!now.chat.length && <li className="py-3 text-sm text-white/70">No comments yet.</li>}
+                    {[...now.chat].reverse().map((c) => <li key={c.id} className="break-words py-3"><b>{c.name}</b>{c.src && <span className="text-sm text-white/70"> on {CHAT_SOURCE_LABEL[c.src].replace("#", "")}</span>}<br />{c.text}</li>)}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Channels({ links }: { links: CrowdLinks | undefined }) {
+  return (
+    <nav aria-label="Where else to watch" className="mt-7 space-y-3">
+      {linkList(links).map((l) => (
+        <a key={l.kind} href={l.url} className="flex items-center justify-between rounded-2xl bg-white/15 px-5 py-4 font-ui text-lg font-semibold hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+          Watch on {l.name}<span aria-hidden>›</span>
+        </a>
+      ))}
+    </nav>
+  );
+}

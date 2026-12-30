@@ -116,6 +116,7 @@ jobs:
       - run: npm run test:site-nana
       - run: npm run test:merch
       - run: npm run test:live-guests
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null && npm run test:crowd
       - run: npm run test:gtm
       - run: npm run test:events-discover
       - run: npm run test:ops
@@ -256,6 +257,7 @@ jobs:
       - run: npm run test:merch-server
       # Watching a live without an account against the emulator: the guest view, the limit, receive-only relay steps, teens, sign-ups
       - run: npm run test:live-guests-server
+      - run: npm run test:crowd-server
       # What a free trial kept you against the emulator: the running total, the result at the end, the one nudge, Admin's figures
       - run: npm run test:gtm-server
       # Events, meetings, sessions' places and invitations against the emulator
