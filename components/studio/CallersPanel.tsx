@@ -4,7 +4,7 @@
 // try-out on /studio?pro=1 draws the same panel with sample people.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capi, ago } from "@/components/community/api";
-import { CALLER_WANTS, LINE_OPENS, accessLabel, type CrewGroup, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
+import { CALLER_WANTS, LINE_OPENS, accessLabel, pickText, type CrewGroup, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import { AROUND, GO_LABEL, answered, goUp, heatOf, heatText, safetyText, type SafetyRow } from "@/lib/studio-safety";
 import type { LineView } from "@/lib/studio-crew-server";
 import { DangerBanner, QuietForm } from "./Safety";
@@ -109,6 +109,7 @@ function Line(p: CallersProps) {
                   <p className="mt-0.5 text-white/60">{[e.place, e.device, wantLabel(e.want)].filter(Boolean).join(" · ")}</p>
                   {p.safety && answered(e.safety) && <p className="mt-0.5 text-white/60">{e.region ? `${e.region} · ` : ""}{safetyText(e.safety)}</p>}
                   {e.stops && <p className="mt-0.5 text-white/45">Stops: {e.stops}</p>}
+                  {e.pick && <p className="mt-1 rounded bg-[#F5B83D]/15 px-2 py-1 text-[#FFD98A]" data-pick>{pickText(e.pick)}</p>}
                   <p className="mt-0.5 text-white/40">Since {ago(e.at)}</p>
                 </div>
               </div>
@@ -140,10 +141,11 @@ function Updates(p: CallersProps) {
     <>
       <p className="text-white/55">Only the producers see these. Showing one puts it on the lower third, marked <b className="text-white/80">Provisional</b> with its place.</p>
       <ul className="space-y-1.5" data-updates>
-        {p.updates.map((u) => (
+        {[...p.updates].sort((a, b) => Number(!!b.pick && !b.done) - Number(!!a.pick && !a.done)).map((u) => (
           <li key={u.id} className={`rounded-lg border border-white/10 bg-white/[0.03] p-3 ${u.done ? "opacity-55" : ""}`}>
             <p className="font-ui"><b>{u.name}</b><span className={tag(u.from === "air" ? "red" : "grey")}>{u.from === "air" ? "On air" : u.from === "backstage" ? "Backstage" : u.from === "line" ? "Waiting" : "Team"}</span></p>
             <p className="mt-0.5 text-white/50">{[u.place, ago(u.at)].filter(Boolean).join(" · ")}</p>
+            {u.pick && <p className="mt-1 rounded bg-[#F5B83D]/15 px-2 py-1 text-[#FFD98A]" data-pick>{pickText(u.pick)}</p>}
             {u.text && <p className="mt-1.5 text-[13px] leading-snug text-white/90">{u.text}</p>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {u.photo && <a href={u.photo} target="_blank" rel="noreferrer"><img src={u.photo} alt={`Sent by ${u.name}`} className="mt-2 max-h-48 w-full rounded-lg object-cover" /></a>}
@@ -193,7 +195,7 @@ function People(p: CallersProps) {
               <span className="min-w-0 flex-1">
                 <span className="font-ui text-[13px] font-bold">{m.name}</span>
                 <span className={tag(s?.onAir ? "red" : m.ready ? "green" : "grey")}>{s ? (s.onAir ? "On air" : "Backstage") : m.ready ? "Ready" : "Away"}</span>
-                <span className="mt-0.5 block truncate text-white/55">{[m.place, m.state, m.device].filter(Boolean).join(" · ")}{m.access === "updates" ? ` · ${accessLabel("updates")}` : ""}</span>
+                <span className="mt-0.5 block truncate text-white/55">{[m.place, m.state, m.device].filter(Boolean).join(" · ")}{m.access !== "reporter" ? ` · ${accessLabel(m.access, m.leads)}` : ""}</span>
                 {m.stops && <span className="block truncate text-white/40">Stops: {m.stops}</span>}
               </span>
               {p.mayStage && !s && m.access !== "updates" && (waiting.has(m.uid)
