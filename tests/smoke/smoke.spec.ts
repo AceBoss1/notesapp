@@ -203,6 +203,53 @@ test("observers: closed until it's opened, and the sample steps work", async ({ 
   expect(errors, "no script errors").toEqual([]);
 });
 
+// Viewing centres (/election/viewing): closed on the real page, and every step on the sample page with made-up people. Pictures as above.
+test("viewing centres: closed until it's opened, and the sample steps work", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const shot = (name: string, sel: string) => page.locator(sel).first().screenshot({ path: info.outputPath(`screen-${info.project.name}-viewing-${name}.png`) });
+  await page.goto("/election/viewing", { waitUntil: "load" });
+  await expect(page.locator("[data-closed]")).toContainText("isn't open yet");
+  await page.goto("/election/viewing/screen", { waitUntil: "load" });
+  await expect(page.locator("main")).toContainText("Sign in on this computer");
+  await page.goto("/election/viewing/sample", { waitUntil: "load" });
+  await expect(page.locator("[data-strip]")).toContainText("Sound is off while our volunteer is on air");
+  await shot("screen", '[data-try="screen"]');
+  const signup = page.locator('[data-try="signup"]');
+  await expect(signup.locator("option", { hasText: "Nigeria" })).toHaveCount(0);
+  // The page is drawn before it's awake, so the first typing is tried until it holds.
+  await expect(async () => { await signup.getByRole("combobox").selectOption({ label: "Ghana" }); await expect(signup.locator("[data-country-note]")).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 20_000 });
+  await signup.getByLabel("Name of the centre").fill("Peckham Community Hall");
+  await signup.getByRole("combobox").selectOption({ label: "United Kingdom" });
+  await expect(signup).toContainText("TV Licence");
+  await shot("signup", '[data-try="signup"]');
+  await shot("approved", '[data-try="approved"]');
+  await shot("volunteer", '[data-try="volunteer"]');
+  const consent = page.locator('[data-try="consent"]');
+  await expect(consent.getByRole("button", { name: "I agree" })).toBeDisabled();
+  await consent.getByRole("radio", { name: "My voice only" }).click();
+  await consent.getByLabel("Name to show").fill("Chidinma");
+  await expect(consent.getByRole("button", { name: "I agree" })).toBeDisabled();
+  await consent.getByRole("checkbox").check();
+  await expect(consent.getByRole("button", { name: "I agree" })).toBeEnabled();
+  await shot("consent", '[data-try="consent"]');
+  await shot("out", '[data-try="out"]');
+  const team = page.locator('[data-try="team"]');
+  await expect(team.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await team.getByLabel(/Saw the venue's yes/).check();
+  await team.getByRole("button", { name: "No", exact: true }).click();
+  await expect(team.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
+  await shot("team", '[data-try="team"]');
+  await team.getByRole("button", { name: /^Approved/ }).click();
+  await expect(team).toContainText("Bissonnet Hall");
+  await team.getByRole("button", { name: /Bissonnet Hall/ }).click();
+  await shot("team-approved", '[data-try="team"]');
+  await team.getByRole("tab", { name: "Settings" }).click();
+  await expect(team.getByRole("switch", { name: /Allow centres in Nigeria/ })).not.toBeChecked();
+  await shot("settings", '[data-try="team"]');
+  expect(errors, "no script errors").toEqual([]);
+});
+
 // The page for a big crowd (/watch/sample): made-up words, no sign-in. Pictures are kept with the run, as above.
 test("a crowd live: the sample page, the full page and the invitation", async ({ page }, info) => {
   test.setTimeout(120_000);

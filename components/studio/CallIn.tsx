@@ -10,6 +10,7 @@ import { capi } from "@/components/community/api";
 import { uploadToR2 } from "@/lib/upload";
 import { CALLER_WANTS, PLACE_MAX, UPDATE_TEXT_MAX, wantsCam, wantsMic, type CallerWant } from "@/lib/studio-crew";
 import { safeWant } from "@/lib/studio-safety";
+import { QUIET_TEXT, quietDay, type CentreMark } from "@/lib/viewing-centres";
 import type { MyLine } from "@/lib/studio-crew-server";
 import { HiddenReady, HiddenSeatView, SafetyDock, goUpHidden, safetyMarked, useMySafety, type HiddenUp } from "./Safety";
 
@@ -107,7 +108,7 @@ export default function CallInLayer({ roomId, title, line, flash, onAir, recorde
     if (!by) return;
     for (const k of ["up", "line"]) q.delete(k);
     window.history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : ""));
-    (up ? capi("/api/studio/crew", { action: "answer", callId: up, yes: true }).catch(() => {}) : Promise.resolve()).then(load).then((m) => { if (m) setOpen(true); });
+    (up ? capi("/api/studio/crew", { action: "answer", callId: up, yes: true }).catch(() => {}) : Promise.resolve()).then(load).then((m) => { if (m) setOpen(!!up || !m.entry); }); // already in the line (a viewing centre's volunteer): their place shows instead
   }, [load]);
   // My place moves as others go up: asked now and then, only while I'm waiting.
   const waiting = !!mine?.entry && mine.entry.state !== "declined", asks = !!line?.safety;
@@ -179,7 +180,8 @@ function Self({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
   return <video ref={ref} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" style={mirror ? { transform: "scaleX(-1)" } : undefined} />;
 }
 
-export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, dock, sending, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
+export function CallerSeat({ centre, title, onAir, want, stream, mirror, muted, silenced, busy, canFlip, note, recorded, dock, sending, onWant, onMute, onFlip, onUpdate, onLeave, children }: {
+  centre?: CentreMark; // a viewing centre's volunteer: who is with them, and what they agreed to
   title: string; onAir: boolean; want: CallerWant; stream: MediaStream | null; mirror: boolean; muted: boolean; silenced: boolean; busy: boolean; canFlip: boolean; note?: string; recorded?: boolean; dock?: React.ReactNode; sending?: Sending | null;
   onWant: (w: CallerWant) => void; onMute: () => void; onFlip: () => void; onUpdate: (text: string, photo: string) => Promise<void>; onLeave: () => void; children?: React.ReactNode;
 }) {
@@ -198,7 +200,10 @@ export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced
         )}
         <span className={`absolute left-3 top-[calc(env(safe-area-inset-top)_+_0.75rem)] rounded px-2.5 py-1.5 font-ui text-xs font-extrabold tracking-wide ${onAir ? "bg-[#E5122F]" : "bg-white text-ink"}`} data-cam-state>{onAir ? "● ON AIR" : "BACKSTAGE"}</span>
         <span className="absolute right-3 top-[calc(env(safe-area-inset-top)_+_0.75rem)] max-w-[55%] truncate rounded bg-black/55 px-2 py-1 text-xs">{title}</span>
-        {sending && <SendingSize s={sending} className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_3.5rem)]" />}
+        <div className="absolute inset-x-3 top-[calc(env(safe-area-inset-top)_+_3.5rem)] space-y-2">
+          {sending && <SendingSize s={sending} />}
+          {centre && <p className="rounded-lg bg-white/90 px-3 py-2 text-center text-xs font-semibold text-ink" data-centre-note>{centre.guests.length > 0 && `Only ${centre.guests.join(", ")} agreed to go on air. `}{onAir ? "The hall's sound is off. Listen on your earphones." : "Put your earphones in now."}{quietDay() && <span className="mt-1 block">{QUIET_TEXT}</span>}</p>}
+        </div>
         <p className="absolute inset-x-3 bottom-3 rounded-lg bg-black/65 px-3 py-2 text-center text-xs" role="status">{note || (silenced ? "The producer turned your sound off." : onAir ? "You're live. Everyone watching sees and hears you." : `The producers can see and hear you. Viewers can't yet.${recorded ? " This show is recorded." : ""}`)}</p>
       </div>
       {dock}
@@ -206,7 +211,7 @@ export function CallerSeat({ title, onAir, want, stream, mirror, muted, silenced
         {mic ? <button type="button" disabled={silenced} onClick={onMute} aria-pressed={muted} className={`${btn} ${muted || silenced ? "bg-[#E5122F]" : "bg-white/15"}`}>{muted || silenced ? "Sound off" : "Sound on"}</button>
           : <button type="button" onClick={() => onWant("both")} className={`${btn} bg-white/15`}>Add my sound</button>}
         {/* Someone on video alone keeps it: without it they'd have nothing on air, and their sound is never switched on for them. */}
-        {want !== "video" && <button type="button" disabled={busy} onClick={() => onWant(cam ? "audio" : "both")} className={`${btn} bg-white/15`}>{cam ? "Stop video" : "Add video"}</button>}
+        {want !== "video" && centre?.how !== "audio" && <button type="button" disabled={busy} onClick={() => onWant(cam ? "audio" : "both")} className={`${btn} bg-white/15`}>{cam ? "Stop video" : "Add video"}</button>}
         {stream && canFlip && <button type="button" disabled={busy} onClick={onFlip} className={`${btn} bg-white/15`}>Flip</button>}
         <button type="button" onClick={() => setUpdate(true)} className={`${btn} bg-white text-ink`}>Update</button>
         <button type="button" onClick={onLeave} className={`${btn} bg-white/10 text-white/80`}>Leave</button>

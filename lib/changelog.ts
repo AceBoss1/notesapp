@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.354.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "For our team: Admin → Viewing centres. Halls, churches and community groups abroad will be able to show the 2027 elections on a big screen, and bring people there into the live, each with their own yes. Sign-up stays closed until a super admin opens it." },
+    ],
+  },
+  {
     version: "v0.353.0",
     bump: "minor",
     date: "2026-12-30",

@@ -1,3 +1,4 @@
+import { centreWant, type CentreMark } from "./viewing-centres";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { acceptedSource, onClockit } from "./live-destinations";
 import { activityMarks } from "./live-highlights";
@@ -656,13 +657,13 @@ const tagOf = (m: { device?: string; place?: string } | null | undefined) => [m?
 
 // From the waiting line to backstage. The caller agreed by joining the line (or by answering a call-up), so there's no second question;
 // room bans and the teen rules still apply, and a seat must be free. by: the producer, or the caller themselves answering a call-up.
-export async function bringFromLine(db: Firestore, by: string, id: unknown, target: string, e: { want: CallerWant; place: string; device?: string; called: boolean; badge?: boolean; standby?: StandbyInfo }, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
+export async function bringFromLine(db: Firestore, by: string, id: unknown, target: string, e: { want: CallerWant; place: string; device?: string; called: boolean; badge?: boolean; standby?: StandbyInfo; centre?: CentreMark }, now = new Date(), deps: RoomDeps = defaultDeps): Promise<StageMove> {
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
   if (!(by === target && e.called)) need(r, by, "approve");
   const why = await stageBarred(db, r, ref.id, target);
   if (why) throw new CommunityError(403, by === target ? why.replace("They've", "You've").replace("They're", "You're") : why);
-  const out = await moveStage(db, ref, target, "line", now, deps, { want: e.want, place: e.place, at: now.toISOString(), ...(e.badge ? { badge: true } : {}), ...(e.standby ? { standby: e.standby } : {}) });
+  const out = await moveStage(db, ref, target, "line", now, deps, { want: e.want, place: e.place, at: now.toISOString(), ...(e.badge ? { badge: true } : {}), ...(e.standby ? { standby: e.standby } : {}), ...(e.centre ? { centre: e.centre } : {}) });
   const label = tagOf(e);
   if (label) await ref.update({ [`camLabels.${target}`]: { label, at: now.toISOString(), by } });
   if (by !== target) await logMod(db, ref.id, r, by, "bring up from the line", target);
@@ -675,6 +676,8 @@ export async function setCallerWant(db: Firestore, uid: string, id: unknown, wan
   const { ref, r } = await roomOf(db, id);
   if (!r.callers?.[uid]) throw new CommunityError(409, "You're not on the show.");
   const s = safetyOn(r) ? await safetyOf(db, ref.id, uid) : undefined, w = cleanWant(want);
+  const centre = r.callers[uid].centre;
+  if (centre && centreWant(centre, w) !== w) throw new CommunityError(403, "Someone with you agreed to their voice only, so the camera stays off.");
   if (safeWant(w, s) !== w) throw new CommunityError(403, "You said that isn't safe where you are. Change your answer first.");
   await ref.update({ [`callers.${uid}.want`]: w });
   return { ok: true };

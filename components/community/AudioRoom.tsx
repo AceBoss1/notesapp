@@ -49,6 +49,7 @@ import { Moments } from "@/components/studio/MomentsPanel";
 import { reelAt } from "@/lib/studio-moments";
 import { Standby } from "@/components/studio/StandbyPanel";
 import { standbyTitle } from "@/lib/studio-standby";
+import { centreTitle } from "@/lib/viewing-centres";
 import { Callers } from "@/components/studio/CallersPanel";
 import CallInLayer, { CallerSeat } from "@/components/studio/CallIn";
 import { CallerSafety, DangerBanner } from "@/components/studio/Safety";
@@ -1088,7 +1089,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
   if (caller && room) {
     return (
       <>
-        <CallerSeat title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} want={caller.want} stream={myCam} mirror={mirrorSelf(facing, myScreen)} muted={muted} silenced={silenced} busy={camBusy || busy === "want"} canFlip={canFlip} note={note} recorded={isRecorded(room)} sending={sending}
+        <CallerSeat centre={caller.centre} title={room.title ?? title ?? "the live"} onAir={onAir.includes(me)} want={caller.want} stream={myCam} mirror={mirrorSelf(facing, myScreen)} muted={muted} silenced={silenced} busy={camBusy || busy === "want"} canFlip={canFlip} note={note} recorded={isRecorded(room)} sending={sending}
           dock={room.line?.safety ? <CallerSafety roomId={id} recorded={isRecorded(room)} stopHere={() => { userMutedRef.current = true; micRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; }); setMuted(true); void liveRef.current.stopVideo().catch(() => {}); }} /> : undefined}
           onWant={(want) => void act({ action: "caller_want", want }, "want")} onMute={toggleMute} onFlip={() => void flipCamera()} onLeave={() => void act({ action: "speaker", uid: me, on: false })}
           onUpdate={async (text, photo) => { await capi("/api/studio/crew", { action: "update", id, text, photo }); flash("Your update went to the producers."); }}>
@@ -1258,7 +1259,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           stage={<div className="relative">
             <ProgramFrame studio={studio} stage={room.pro ? onAir : stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
               person={(u) => ({ name: nameOf(u), avatar: room.joined[u]?.avatar ?? "" })}
-              sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
+              sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : centreTitle(room.callers?.[u]?.centre) || standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
             {room.pro && <span className="pointer-events-none absolute right-2 top-2 z-20 rounded bg-[#E5122F] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide">PROGRAM</span>}
             {/* Getting ready: what's set shows here only, until the studio goes on air. */}
             {!deskOn && <span className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-[#F5B83D] px-1.5 py-0.5 font-ui text-[10px] font-extrabold tracking-wide text-ink" data-studio-preview>ONLY YOU SEE THIS</span>}
@@ -1296,7 +1297,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
               ),
             },
             ...(room.pro && producesShow(room, me) ? [{ id: "callers", label: "Callers", icon: "phone" as const, badge: (room.line?.n ?? 0) + freshUpdates, body: <Callers roomId={id} at={room.line?.at ?? ""} onTrouble={setInTrouble} onFresh={setFreshUpdates} seatsFree={free} mayStage={may("approve")} mayShow={canEdit && deskOn} host={role === "host"} flash={flash}
-              seated={Object.entries(room.callers ?? {}).filter(([u]) => room.speakers.includes(u)).map(([u, c]) => ({ uid: u, name: nameOf(u), place: c.place, onAir: onAir.includes(u) }))}
+              seated={Object.entries(room.callers ?? {}).filter(([u]) => room.speakers.includes(u)).map(([u, c]) => ({ uid: u, name: nameOf(u), place: c.place, onAir: onAir.includes(u), ...(c.centre ? { centre: c.centre } : {}) }))}
               onTeam={() => setCrewOpen(true)} onShow={(u) => { const s = updateStrap(u); void desk.set("lower", { lower: { kicker: s.kicker, head: s.head, style: "headline", on: true } }).then(() => flash("On screen as provisional. Turn it off under Banners.")); }} /> }] : []),
             ...(room.pro && producesShow(room, me) ? [{ id: "standby", label: "Standby", icon: "standby" as const, body: <Standby roomId={id} mayStage={may("approve")} host={role === "host"} onTeam={() => setCrewOpen(true)} flash={flash} /> }] : []),
             ...(room.pro && producesShow(room, me) ? [{ id: "moments", label: "Moments", icon: "moment" as const, body: <Moments roomId={id} reel={studio.reel} mayPlay={canEdit && deskOn} flash={flash}
@@ -1408,7 +1409,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
     <div className="w-full">
       <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
         person={(u) => ({ name: room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest"), avatar: room.joined[u]?.avatar ?? "" })}
-        sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
+        sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : centreTitle(room.callers?.[u]?.centre) || standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
     </div>
   ) : null;
   if (feedView) {
@@ -1460,7 +1461,7 @@ export function RoomScreen({ id, me, title, onDone, skin, preview, onClose, star
           <div className="mx-auto mb-5 w-full max-w-5xl">
             <ProgramFrame studio={studioOf(room)} stage={stage} hostUid={room.hostUid} me={me} videos={audioOnly ? {} : videos} myCam={myCam} talking={levels} crops={crops}
               person={(u) => ({ name: room.joined[u]?.name ?? (u === room.hostUid ? room.hostName : "Guest"), avatar: room.joined[u]?.avatar ?? "" })}
-              sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
+              sub={(u) => (u === room.hostUid ? "Host" : isRoomMod(room, u) ? "Moderator" : centreTitle(room.callers?.[u]?.centre) || standbyTitle(room.callers?.[u]?.standby))} badge={(u) => !!room.callers?.[u]?.badge} pro={!!room.pro} reelSound={role === "listener"} hideSubs={!cc} />
             {subsBar}
           </div>
         )}

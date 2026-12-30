@@ -591,6 +591,11 @@ service cloud.firestore {
     // The election observers' portal (lib/election-observers-server.ts): people's details and our team's decisions. Server-only.
     match /electionObservers/{uid} { allow read, write: if false; }
     match /electionObserversLog/{id} { allow read, write: if false; }
+    // Viewing centres (lib/viewing-centres-server.ts): centres' contacts, who agreed to go on air, a volunteer's turn, and our decisions. Server-only.
+    match /viewingCentres/{uid} { allow read, write: if false; }
+    match /viewingGuests/{id} { allow read, write: if false; }
+    match /viewingTurns/{uid} { allow read, write: if false; }
+    match /viewingCentresLog/{id} { allow read, write: if false; }
     // Our reporting course's Volunteer Appreciation Pack (lib/field-reporting-server.ts): who opened one, one for each phone number, and what a
     // super admin changed. Server-only.
     match /volunteerPacks/{uid} { allow read, write: if false; }

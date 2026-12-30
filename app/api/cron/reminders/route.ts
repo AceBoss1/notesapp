@@ -2,6 +2,7 @@ import { sweepChallenge } from "@/lib/challenge-server";
 import { sweepValentine } from "@/lib/valentine-server";
 import { sweepObservers, warnLate } from "@/lib/election-observers-server";
 import { sweepPacks } from "@/lib/field-reporting-server";
+import { sweepCentres } from "@/lib/viewing-centres-server";
 import { sweepPaidLives } from "@/lib/live-tickets-server";
 import { sweepPpm } from "@/lib/ppm-server";
 import { sweepTasks } from "@/lib/tasks-server";
@@ -166,6 +167,8 @@ async function run() {
   // The election observers' portal: everyone's details deleted 30 days after the last vote (lib/election-observers-server.ts).
   await job("volunteerPacks", () => sweepPacks(db)); // before sweepObservers: it needs to know who was selected (lib/field-reporting-server.ts)
   await job("electionObservers", () => sweepObservers(db));
+  // Viewing centres: sign-ups deleted 30 days after the last vote, the people who went on air after six months (lib/viewing-centres-server.ts).
+  await job("viewingCentres", () => sweepCentres(db));
   await job("replayTranscripts", () => transcribeReplays(db));
   // Public replays saved to NotesCube: published once Stream has them ready, content checks first (lib/cube/replays-server.ts).
   await job("cubeReplays", () => publishCubeReplays(db, cubeDeps()));

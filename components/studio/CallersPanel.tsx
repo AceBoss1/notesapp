@@ -7,6 +7,7 @@ import { capi, ago } from "@/components/community/api";
 import { CALLER_WANTS, LINE_OPENS, accessLabel, pickText, type CrewGroup, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
 import { AROUND, GO_LABEL, answered, goUp, heatOf, heatText, safetyText, type SafetyRow } from "@/lib/studio-safety";
 import type { LineView } from "@/lib/studio-crew-server";
+import type { CentreMark } from "@/lib/viewing-centres";
 import { DangerBanner, QuietForm } from "./Safety";
 import { Icon, ring } from "./StudioShell";
 
@@ -16,7 +17,7 @@ const soft = `shrink-0 rounded-full bg-white/10 px-3 py-1.5 font-ui text-[11px] 
 const tag = (tone: "red" | "amber" | "green" | "grey") => `ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle font-ui text-[9.5px] font-extrabold uppercase tracking-wide ${tone === "red" ? "bg-[#E5122F] text-white" : tone === "amber" ? "bg-[#F5B83D] text-ink" : tone === "green" ? "bg-[#35C27A] text-ink" : "bg-white/15 text-white"}`;
 const wantLabel = (w: LineRow["want"]) => CALLER_WANTS.find((x) => x.id === w)!.label;
 
-export type SeatedCaller = { uid: string; name: string; place: string; onAir: boolean };
+export type SeatedCaller = { uid: string; name: string; place: string; onAir: boolean; centre?: CentreMark };
 export type CallersProps = {
   open: LineOpen; n: number; line: LineRow[]; updates: UpdateRow[]; people: CrewRow[] | null; groups: CrewGroup[]; seated: SeatedCaller[];
   mayStage: boolean; mayShow: boolean; host: boolean; busy: string; err: string; seatsFree: number;
@@ -49,6 +50,9 @@ export default function CallersPanel(p: CallersProps) {
 }
 
 const aroundTag = (a: string | undefined) => (a ? <span className={tag(a === "violence" ? "red" : a === "tense" ? "amber" : "green")}>{AROUND.find((x) => x.id === a)!.label}</span> : <span className={tag("grey")}>Not answered</span>);
+
+// A viewing centre's volunteer: who agreed and is with them, and what it's about, so the presenter knows who they're about to meet.
+const CentreLine = ({ c }: { c?: CentreMark }) => (c ? <span className="mt-0.5 block break-words text-white/80" data-centre-line>{c.kind === "room" ? "Showing the room" : `With ${c.guests.join(", ")}`}{c.about && `: ${c.about}`}{c.how === "audio" && <b className="block text-[#FFD98A]">Voice only: no picture goes out</b>}</span> : null);
 
 function Line(p: CallersProps) {
   const [to, setTo] = useState(""); // who a silent message is being written to
@@ -83,7 +87,7 @@ function Line(p: CallersProps) {
             ))}
             {p.seated.map((c) => (
               <li key={c.uid} className="rounded-lg bg-white/[0.05] px-3 py-2"><div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 basis-56"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{p.safety && hot.has(c.uid) && aroundTag(hot.get(c.uid)!.around)}{c.place && <span className="block truncate text-white/55">{c.place}</span>}</span>
+                <span className="min-w-0 flex-1 basis-56"><b className="font-ui">{c.name}</b><span className={tag(c.onAir ? "red" : "grey")}>{c.onAir ? "On air" : "Backstage"}</span>{p.safety && hot.has(c.uid) && aroundTag(hot.get(c.uid)!.around)}{c.place && <span className="block truncate text-white/55">{c.place}</span>}<CentreLine c={c.centre} /></span>
                 {p.safety && <><button type="button" disabled={p.busy === c.uid} onClick={() => void p.onQuiet(c.uid, { ask: true })} className={soft}>Ask how it is</button>{more(c.uid)}</>}
                 {p.mayStage && <button type="button" disabled={p.busy === c.uid} onClick={() => p.onBack(c.uid)} className={soft}>Back to the line</button>}
                 </div>{write(c.uid)}
@@ -101,12 +105,13 @@ function Line(p: CallersProps) {
                 <span className="mt-0.5 w-5 shrink-0 text-center font-ui text-sm font-bold text-white/40">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-ui text-[13px] font-bold">{e.name}
-                    {e.team && <span className={tag("grey")}>Team</span>}
+                    {e.centre ? <span className={tag("grey")}>Viewing centre</span> : e.team && <span className={tag("grey")}>Team</span>}
                     {p.safety && aroundTag(e.safety?.around)}
                     {e.state === "called" && <span className={tag(e.noAnswer ? "grey" : "amber")}>{e.noAnswer ? "No answer" : e.quiet ? "Told silently" : "Ringing"}</span>}
                     {e.state === "declined" && <span className={tag("grey")}>Can&apos;t talk now</span>}
                   </p>
                   <p className="mt-0.5 text-white/60">{[e.place, e.device, wantLabel(e.want)].filter(Boolean).join(" · ")}</p>
+                  <CentreLine c={e.centre} />
                   {p.safety && answered(e.safety) && <p className="mt-0.5 text-white/60">{e.region ? `${e.region} · ` : ""}{safetyText(e.safety)}</p>}
                   {e.stops && <p className="mt-0.5 text-white/45">Stops: {e.stops}</p>}
                   {e.pick && <p className="mt-1 rounded bg-[#F5B83D]/15 px-2 py-1 text-[#FFD98A]" data-pick>{pickText(e.pick)}</p>}

@@ -1789,6 +1789,8 @@ Notesville Naira is never cashed out.
 
 - **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell two days before the month ends (v0.339.3; it was the 1st). See `docs/RECAP.md`.
 
+- **Viewing centres (v0.354.0):** `/election/viewing` and Admin → Viewing centres. Merging opens nothing: sign-up is off, and Nigeria is off the country list. The steps to open it are in `docs/VIEWING_CENTRES.md` "Opening it".
+
 - **Live Field Reporting (v0.351.0):** a free course by Emmanuel Adams (add it in Admin → Academy; it arrives as a draft), its certificate free for selected volunteers, and Admin → Live Field Reporting. Merging gives nobody anything: the volunteers' pack has its own switch, off. The steps are in `docs/FIELD_REPORTING.md` "Opening it".
 
 - **Observers' check-ins and course (v0.348.0):** Admin → Observers → Check-ins shows who is late on election and rehearsal days, and a Notes Academy course can be the training. Before the day: add the rehearsal days, name who is warned, and rehearse it. See `docs/ELECTION_OBSERVERS.md` "Check-ins".

@@ -76,6 +76,8 @@ export async function dropHidden(db: Firestore, roomId: string, seat: string): P
 // May this seat send what it's asking to send? A camera or a microphone someone said isn't safe is refused here, whatever their phone does.
 export async function safeToSend(db: Firestore, roomId: string, uid: string, seat: string, what: "video" | "push"): Promise<void> {
   const r = (await db.doc(`communityRooms/${roomId}`).get()).data() as RoomDoc | undefined;
+  // Beside someone who agreed to their voice only, no camera goes up, whether or not the safety questions are on (lib/viewing-centres.ts).
+  if (what === "video" && r?.callers?.[seat]?.centre?.how === "audio") throw new CommunityError(403, "Someone with you agreed to their voice only, so the camera stays off.");
   if (!r || !safetyOn(r)) return;
   const caller = r.callers?.[seat], hidden = r.inputs?.[seat]?.kind === "hidden";
   if (!caller && !hidden) return;

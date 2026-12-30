@@ -25,6 +25,8 @@ import { answered, cleanSafety, goUp, isHot, safeWant, safetyRank, staysSilent, 
 import { setStandby } from "./studio-standby-server";
 import { hotOnes, markDanger, mySafetyView, pingProducers, producersOf, quietNote, safetyOf, safetyOn, saveSafety, startHidden, type MySafety } from "./studio-safety-server";
 import { ownStudioFile } from "./studio";
+import { centreWant } from "./viewing-centres";
+import { centreMark, turnRef } from "./viewing-turns-server";
 import {
   CREW_CODE, CREW_GROUPS_MAX, CREW_LINKS_MAX, CREW_MAX, LINE_MAX, LINE_PAGE, RECALL_MS, UPDATES_PAGE, calledUp, cleanDevice, cleanLinkInput, cleanPlace,
   cleanLeads, cleanStops, cleanUpdateText, cleanWant, isCrewAccess, isLineOpen, isReady, lineOpenOf, linkProblem, mayJoinLine, memberId, pickedFirst, rangOut,
@@ -185,7 +187,7 @@ async function linkOf(db: Firestore, code: unknown): Promise<{ code: string; l: 
   if (!l) throw new CommunityError(404, "This link doesn't work. Ask the person who sent it for a new one.");
   return { code: c, l };
 }
-async function liveOf(db: Firestore, hostUid: string): Promise<{ id: string; title: string } | null> {
+export async function liveOf(db: Firestore, hostUid: string): Promise<{ id: string; title: string } | null> {
   const snap = await db.collection("communityRooms").where("hostUid", "==", hostUid).where("status", "==", "live").limit(5).get();
   const d = snap.docs.find((x) => x.data().pro === true);
   return d ? { id: d.id, title: String(d.data().title ?? "Live") } : null;
@@ -331,6 +333,7 @@ export async function reportersFor(db: Firestore, uid: string, id: unknown, now 
 }
 
 // What a person's own screen needs: whether they may call in, their place in the line, and their access.
+const CENTRE_FIRST = "Start from your viewing centre's page, so the people with you can say yes first.";
 export type MyLine = { open: LineOpen; access: CrewAccess | null; may: boolean; why: string; entry: (LineEntry & { ahead: number }) | null; place: string; safety: MySafety };
 export async function myLine(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<MyLine> {
   const l = await liveRoom(db, id);
@@ -338,7 +341,8 @@ export async function myLine(db: Firestore, uid: string, id: unknown, now = new 
   const e = d.data() as LineEntry | undefined, safety = mySafetyView(l.r, s);
   const access = accessOf(m), gate = mayJoinLine(lineOpenOf(l.r), access, calledUp(e, now.getTime()));
   const ahead = e ? (await lineRef(l).where("at", "<", e.at).count().get()).data().count : 0;
-  return { open: lineOpenOf(l.r), access, may: gate.ok && uid !== l.r.hostUid, why: gate.ok ? "" : gate.why, entry: e ? { ...e, ahead } : null, place: m?.place ?? "", safety: { ...safety, state: safety.state || m?.state || e?.region || "" } };
+  const alone = gate.ok && (await centreMark(db, m, l.ref.id, e?.centre, now)).gone; // a viewing centre's volunteer with nobody's yes yet
+  return { open: lineOpenOf(l.r), access, may: gate.ok && !alone && uid !== l.r.hostUid, why: alone ? CENTRE_FIRST : gate.ok ? "" : gate.why, entry: e ? { ...e, ahead } : null, place: m?.place ?? "", safety: { ...safety, state: safety.state || m?.state || e?.region || "" } };
 }
 
 // Into the waiting line; someone a producer called up goes straight backstage. Joining again changes how they come in and keeps their place.
@@ -354,23 +358,27 @@ export async function joinLine(db: Firestore, uid: string, id: unknown, b: Recor
   if (!gate.ok) throw new CommunityError(403, gate.why);
   if (me.teen) throw new CommunityError(403, "Accounts in teen mode can't call in to a show.");
   const inTeam = m?.status === "in";
-  const place = cleanPlace(b.place) || (inTeam ? m!.place : "");
+  // A viewing centre's volunteer comes on only with a turn: the people beside them have each agreed (lib/viewing-centres.ts).
+  const centre = await centreMark(db, m, l.ref.id, cur?.centre, now);
+  if (centre.gone) throw new CommunityError(409, CENTRE_FIRST);
+  const place = centre.mark?.place || cleanPlace(b.place) || (inTeam ? m!.place : "");
   // A live on the election list has no limit on its line (lib/election-coverage.ts).
   if (!cur && ((await lineRef(l).count().get()).data().count) >= LINE_MAX && !(await isElectionLive(db, l.r, l.ref.id, now))) throw new CommunityError(409, "The waiting line is full right now. Try again in a few minutes.");
   const s = safetyOn(l.r) ? await safetyOf(db, l.ref.id, uid) : undefined;
   if (called && safetyOn(l.r) && !answered(s)) throw new CommunityError(409, "Say how it is where you are first.");
-  const want = safeWant(cleanWant(b.want), s);
+  const asked = centre.mark ? centreWant(centre.mark, cleanWant(b.want)) : cleanWant(b.want), want = safeWant(asked, s);
   if (called && !want) throw new CommunityError(409, "You said camera and sound aren't safe. Send the producers an update instead.");
   const region = s?.state || (inTeam ? m!.state : "");
   const e: LineEntry = {
-    name: me.name, avatar: me.avatar, want: want ?? cleanWant(b.want), place, ...(region ? { region } : {}), ...(answered(s) ? { safety: plain(s) } : {}), at: cur?.at ?? now.toISOString(), state: "waiting", ...(cur?.pick ? { pick: cur.pick, picked: true } : {}),
+    name: me.name, avatar: me.avatar, want: want ?? asked, place, ...(centre.mark ? { centre: centre.mark } : {}), ...(region ? { region } : {}), ...(answered(s) ? { safety: plain(s) } : {}), at: cur?.at ?? now.toISOString(), state: "waiting", ...(cur?.pick ? { pick: cur.pick, picked: true } : {}),
     ...(inTeam ? { team: true, ...(m!.device ? { device: m!.device } : {}), ...(m!.stops ? { stops: m!.stops } : {}) } : {}),
   };
   // Hidden: their own seat, made when they press the button (goHidden); until then they keep their place and the call.
   if (called && s?.camera === "hidden") return { state: "hidden" };
   if (called) {
     // Their seat first: the entry goes only once they're really backstage.
-    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true, badge: await wearsBadge(db, l.r.hostUid, uid), standby: m?.standby }, now);
+    await bringFromLine(db, uid, l.ref.id, uid, { want: e.want, place, device: m?.device, called: true, badge: await wearsBadge(db, l.r.hostUid, uid), standby: m?.standby, centre: e.centre }, now);
+    if (e.centre) await turnRef(db, uid).delete();
     await lineRef(l).doc(uid).delete();
     await countLine(l, now);
     return { state: "backstage" };
@@ -400,7 +408,7 @@ export async function lineStep(db: Firestore, uid: string, id: unknown, who: unk
     const first = (await lineRef(l).orderBy("at").limit(1).get()).docs[0]?.data() as LineEntry | undefined;
     const at = first && first.at <= now.toISOString() ? new Date(Date.parse(first.at) - 1).toISOString() : now.toISOString();
     await setSpeaker(db, uid, l.ref.id, target, false, now);
-    await ref.set({ name: j?.name ?? "A caller", avatar: j?.avatar ?? "", want: c.want, place: c.place, at, state: "waiting" } satisfies LineEntry);
+    await ref.set({ name: j?.name ?? "A caller", avatar: j?.avatar ?? "", want: c.want, place: c.place, at, state: "waiting", ...(c.centre ? { centre: c.centre, team: true } : {}) } satisfies LineEntry);
     await countLine(l, now);
     return { ok: true };
   }
@@ -416,7 +424,9 @@ export async function lineStep(db: Firestore, uid: string, id: unknown, who: unk
     if (go === "hidden") { await ref.update({ state: "called", calledAt: now.toISOString(), quiet: true }); await countLine(l, now); return { ok: true }; }
     want = w;
   }
-  await bringFromLine(db, uid, l.ref.id, target, { want, place: e.place, device: e.device, called: false, badge: await wearsBadge(db, l.r.hostUid, target), standby: (await memberDoc(db, l.r.hostUid, target))?.standby }, now);
+  await bringFromLine(db, uid, l.ref.id, target, { want, place: e.place, device: e.device, called: false, badge: await wearsBadge(db, l.r.hostUid, target), standby: (await memberDoc(db, l.r.hostUid, target))?.standby, centre: e.centre }, now);
+  // Their turn is used: the next people they bring say yes for themselves.
+  if (e.centre) await turnRef(db, target).delete();
   await ref.delete();
   await countLine(l, now);
   return { ok: true };
