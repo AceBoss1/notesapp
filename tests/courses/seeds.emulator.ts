@@ -42,18 +42,18 @@ const now = new Date("2026-11-01T10:00:00Z");
   assert.equal(pb.action, "rewrite"); assert.equal(pb.courseId, IT); assert.deepEqual(pb.before, { lessons: 8, minutes: 30, enrolCount: 2, reviews: 1 });
   assert.ok(pb.progressNote && /certificate/.test(pb.progressNote), "the card says what happens to learners");
   assert.equal((await db.collection("courses").where("ownerUid", "==", "u_e").get()).size, 1, "a dry run writes nothing");
-  assert.equal(plans.length, 9, "Emmanuel's two and LWB Academy's seven");
+  assert.equal(plans.length, 10, "Emmanuel's three and LWB Academy's seven");
   // @lwb doesn't exist yet: its seven are blocked, and seeding them is refused
   const noOrg = plans.filter((p) => p.ownerUsername === "lwb");
   assert.equal(noOrg.length, 7); assert.ok(noOrg.every((p) => p.action === "blocked" && /@lwb/.test(p.reason ?? "") && p.group === "LWB Academy (@lwb)"));
   await assert.rejects(seedCourses(db, "lwb", now), (e) => e instanceof SeedError && e.status === 404);
 
-  // seed both
+  // seed all three
   const r1 = await seedCourses(db, "emmanuel", now);
-  assert.deepEqual(r1.map((r) => r.done), ["create", "rewrite"]);
+  assert.deepEqual(r1.map((r) => r.done), ["create", "rewrite", "create"]);
   const mine = async () => (await db.collection("courses").where("ownerUid", "==", "u_e").get()).docs;
-  assert.equal((await mine()).length, 2);
-  const a = (await mine()).find((d) => d.id !== IT)!;
+  assert.equal((await mine()).length, 3);
+  const a = (await mine()).find((d) => d.data().seedKey === RESTART_COURSE.key)!;
   const ad = a.data();
   assert.equal(ad.status, "draft", "a new course is a draft the owner publishes himself"); assert.equal(ad.slug, RESTART_COURSE.slug); assert.equal(ad.ownerName, "Emmanuel Adams");
   assert.equal(ad.lessonCount, RESTART_COURSE.lessons.length); assert.equal(ad.cover, RESTART_COURSE.cover); assert.equal(ad.free, true); assert.equal(ad.level, "beginner");
@@ -83,8 +83,8 @@ const now = new Date("2026-11-01T10:00:00Z");
   // seed again: no duplicates, the same lessons, ticks and a published status kept
   await setPublished(db, "u_e", a.id, true, now);
   const r2 = await seedCourses(db, "emmanuel", new Date("2026-11-02T10:00:00Z"));
-  assert.deepEqual(r2.map((r) => r.done), ["update", "rewrite"]);
-  assert.equal((await mine()).length, 2, "seeding twice makes no copies");
+  assert.deepEqual(r2.map((r) => r.done), ["update", "rewrite", "update"]);
+  assert.equal((await mine()).length, 3, "seeding twice makes no copies");
   assert.equal((await db.collection("courseSlugs").where("courseId", "==", a.id).get()).size, 1);
   assert.equal((await db.doc(`courses/${a.id}`).get()).data()!.status, "published", "the owner's publish is kept");
   assert.equal((await db.collection(`courses/${IT}/lessons`).get()).size, 14);
@@ -95,7 +95,7 @@ const now = new Date("2026-11-01T10:00:00Z");
   // a course that belongs to someone else is never touched
   await db.doc(`courses/${IT}`).update({ ownerUid: "u_o", ownerUsername: "other" });
   const blocked = await planSeeds(db, { owner: "emmanuel" });
-  assert.equal(blocked.length, 2); assert.equal(blocked.find((p) => p.key === IT_SUPPORT_COURSE.key)!.action, "blocked");
+  assert.equal(blocked.length, 3); assert.equal(blocked.find((p) => p.key === IT_SUPPORT_COURSE.key)!.action, "blocked");
   await assert.rejects(seedCourses(db, null, now, { only: IT_SUPPORT_COURSE.key }), (x) => x instanceof SeedError && x.status === 409);
   assert.equal((await db.doc(`courses/${IT}`).get()).data()!.ownerUid, "u_o");
   await db.doc(`courses/${IT}`).update({ ownerUid: "u_e", ownerUsername: "emmanuel" });
@@ -151,7 +151,7 @@ const now = new Date("2026-11-01T10:00:00Z");
   assert.equal((await lwbCourses()).length, 7, "re-seeding makes no copies");
   assert.equal((await db.doc(`courses/${first.id}`).get()).data()!.createdByUid, "u_e");
   // Emmanuel's own courses are untouched by LWB's seeding
-  assert.equal((await mine()).length, 2);
+  assert.equal((await mine()).length, 3);
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

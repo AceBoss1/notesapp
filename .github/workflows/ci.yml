@@ -134,6 +134,8 @@ jobs:
       - run: npm run test:studio-moments
       # the election observers' portal: enrolling, choosing, training, tags and planned stops
       - run: npm run test:observers
+      # our reporting course: its words, its videos, the certificate's price and the volunteers' appreciation pack
+      - run: npm run test:field-reporting
       - run: npm run test:fans
       - run: npm run test:global
       - run: npm run test:throwaway
@@ -242,6 +244,7 @@ jobs:
       - run: npm run test:studio-safety-server
       - run: npm run test:studio-moments-server
       - run: npm run test:observers-server
+      - run: npm run test:field-reporting-server
       - run: npm run test:fans-server
       - run: npm run test:recording-server
       - run: npm run test:live-rooms-server

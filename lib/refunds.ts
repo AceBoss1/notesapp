@@ -29,6 +29,8 @@ async function moveRefund(reference: string, amountKobo?: number): Promise<void>
   // Notesville Naira has already been spent in the game, maybe; it is game money and final (Terms, Notes Life).
   if (p?.kind === "store_cart") throw new Error("Refund a basket's orders one by one (each is its own order).");
   if (p?.kind === "life_naira") throw new Error("Notesville Naira purchases are final and can't be refunded here.");
+  // A volunteer's certificate fee went back as NotesApp Credit already (lib/field-reporting-server.ts returnFee): never twice.
+  if (p?.kind === "certificate" && p.creditRefundedKobo) throw new Error("This fee already went back to them as NotesApp Credit.");
   // A refund takes back any referral or affiliate earning the payment made (lib/referrals-server.ts).
   await reverseEarningsFor(db, reference).catch((e) => console.error("reverse earnings", reference, e));
   // A refunded certificate (or a refunded course whose certificate came with it) stops being valid; its verification page says it was revoked and why.

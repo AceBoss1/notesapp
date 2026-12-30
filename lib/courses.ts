@@ -101,6 +101,8 @@ export type Course = {
   tutors?: Tutor[]; tutorUids?: string[]; // accepted co-tutors (the lead is the owner)
   isOrg?: boolean; createdByUid?: string; // published by an organisation; who on its team made it
   madeByName?: string; madeByUsername?: string; // an organisation's course: that team member, credited as its teacher
+  seedKey?: string; // one of our own seeded courses (lib/course-seeds.ts), and the teacher's recordings on the reporting one (lib/course-media.ts)
+  recordings?: Record<string, string>;
   tutorOn?: boolean; // the Nana tutor is switched on for its learners (lib/tutor-server.ts; the teacher's notes are in courseTutor/)
 };
 export type LessonKind = "youtube" | "text" | "video" | "pdf" | "quiz";
@@ -124,6 +126,7 @@ export type Lesson = {
 };
 export type Enrolment = {
   courseId: string; uid: string; enrolledAt: string; done: Record<string, string>; lastLessonId: string | null; completedAt: string | null; certificateId?: string;
+  volunteer?: boolean; // our reporting course: they finished it as someone the team had selected, so the certificate stays free (lib/field-reporting-server.ts)
   purchaseRef?: string; // a paid course: the payment that bought it
 };
 

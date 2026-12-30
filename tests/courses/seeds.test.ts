@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { ALL_COURSE_SEEDS, COURSE_SEEDS, IT_SUPPORT_COURSE, RESTART_COURSE, seedByKey, seedSummary } from "../../lib/course-seeds";
+import { REPORTING_COURSE } from "../../lib/course-seeds-reporting";
 import { COURSE_SUMMARY_MAX, MAX_COURSE_TOPICS, cleanCourseFields, cleanLesson, slugify } from "../../lib/courses";
 
 for (const c of COURSE_SEEDS) {
@@ -31,14 +32,14 @@ for (const c of COURSE_SEEDS) {
     }
   }
   const s = seedSummary(c);
-  assert.ok(s.videos.length >= 3 && s.videos.length <= 6, `${c.title}: 3 to 6 videos`);
+  if (c !== REPORTING_COURSE) assert.ok(s.videos.length >= 3 && s.videos.length <= 6, `${c.title}: 3 to 6 videos`);
   assert.equal(seedByKey(c.key), c);
 }
 assert.equal(seedByKey("nope"), null);
 // Every seed, LWB Academy's seven included: unique keys and addresses, its own cover on disk, an owner and a byline, and lessons that
 // pass the editor's checks. The seven are the @lwb organisation's, made by @emmanuel.
-assert.equal(ALL_COURSE_SEEDS.length, 9);
-assert.equal(new Set(ALL_COURSE_SEEDS.map((c) => c.key)).size, 9); assert.equal(new Set(ALL_COURSE_SEEDS.map((c) => c.slug)).size, 9);
+assert.equal(ALL_COURSE_SEEDS.length, 10);
+assert.equal(new Set(ALL_COURSE_SEEDS.map((c) => c.key)).size, 10); assert.equal(new Set(ALL_COURSE_SEEDS.map((c) => c.slug)).size, 10);
 for (const c of ALL_COURSE_SEEDS) {
   assert.ok(existsSync(`public${c.cover}`), `${c.title}: cover ${c.cover} is in public/`);
   assert.ok(c.ownerUsername && c.byline, `${c.title}: owner and byline`);

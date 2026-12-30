@@ -72,7 +72,7 @@ const base: CoverSpec = { template: "band", palette: "crimson", pattern: "adire"
   assert.equal(shorter("One Two Three Four Five Six"), "One Two Three");
   assert.notDeepEqual(designFor({ id: "x", title: "Same" }, { seed: 0 }), designFor({ id: "x", title: "Same" }, { seed: 3 }), "Try another varies");
   for (const s of SAMPLE_COVERS) assert.ok(isCoverSpec(s.spec), `${s.slug} is a valid design`);
-  assert.equal(SAMPLE_COVERS.length, 9);
+  assert.equal(SAMPLE_COVERS.length, 10);
 
   // ── every template's words fit, with short and long titles and every layout ──
   const titles = ["Excel", "IT Support Training", "AI for NGOs, Churches and Public Organisations", "The Complete Practical Guide to Bookkeeping, Taxes, Payroll and Planning for Small Business"];
