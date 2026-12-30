@@ -39,7 +39,7 @@ export default function GroupMembers({ cid, group, members, banned = [], meUid, 
     <section className="mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-rule bg-card p-4 text-sm" aria-label="Group members">
       {/* It scrolls inside itself, so the buttons at the end are in reach however many members there are. */}
       {onClose && <button type="button" onClick={onClose} className="float-right -mr-1 -mt-1 rounded-full px-3 py-1.5 font-ui text-xs font-bold text-crimson hover:bg-paper">Done</button>}
-      <p className="font-ui font-bold text-ink">{members.length} member{members.length === 1 ? "" : "s"}{team ? " · the team" : ` (up to ${GROUP_MEMBERS_MAX})`}</p>
+      <p className="font-ui font-bold text-ink">{members.length} member{members.length === 1 ? "" : "s"}{team ? " · the team" : ` (up to ${group.membersMax ?? GROUP_MEMBERS_MAX})`}</p>
       <ul className="mt-2 divide-y divide-rule">
         {members.map((m) => (
           <li key={m.uid} className="flex flex-wrap items-center gap-2 py-2">

@@ -101,6 +101,7 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/clockit", label: "ClockIt-Na", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/cube", label: "NotesCube", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/lives", label: "Notes Live", need: ["content", "moderation", "product"], group: "Content" },
+  { href: "/admin/election", label: "Election coverage", need: "super", group: "Content" }, // lives, groups and hosts without the usual limits (lib/election-coverage.ts)
   { href: "/admin/events", label: "Events", need: ["content", "moderation", "product"], group: "Content" },
   { href: "/admin/market", label: "Notes Market", need: ["content", "moderation", "product", "support"], group: "Content" },
   { href: "/admin/academy", label: "Academy", need: ["content", "moderation"], group: "Content" },

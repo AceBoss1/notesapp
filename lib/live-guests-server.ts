@@ -5,7 +5,7 @@ import { setting } from "@/lib/config";
 import { CommunityError } from "./community-server";
 import { canPull, onAirOf, type RoomChat, type RoomDoc } from "./rooms";
 import { canPullVideo } from "./rooms-live";
-import { defaultDeps, getRoomSettings, type RoomDeps } from "./rooms-server";
+import { defaultDeps, roomSettingsFor, type RoomDeps } from "./rooms-server";
 import { RelayError } from "./rooms-relay-server";
 import { GUEST_GONE_MS, guestChat, guestLimit, guestNo, isGuestId, type GuestChatLine, type GuestNo } from "./live-guests";
 
@@ -68,7 +68,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
   const hit = views.get(key);
   if (hit && now.getTime() - hit.at < VIEW_MS) return hit.v;
   const { ref, r } = await roomOf(db, key);
-  const settings = await getRoomSettings(db);
+  const settings = await roomSettingsFor(db, ref.id, r, now);
   const teen = await hostIsTeen(db, r.hostUid, now.getTime());
   const no = guestNo(r, settings, { hostTeen: teen, guests: r.guests ?? 0 });
   const t = now.getTime();
@@ -97,7 +97,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
 export async function guestJoin(db: Firestore, id: unknown, gid: string, now = new Date()): Promise<{ ok: true }> {
   if (!isGuestId(gid)) throw new CommunityError(401, "Open the live again.");
   const { ref, r } = await roomOf(db, id);
-  const settings = await getRoomSettings(db);
+  const settings = await roomSettingsFor(db, ref.id, r, now);
   const g = guestsOf(ref).doc(gid);
   const already = (await g.get()).exists;
   const count = already ? 0 : await guestsNow(ref, now);
@@ -146,7 +146,7 @@ async function recountGuests(db: Firestore, ref: FirebaseFirestore.DocumentRefer
 export async function guestRelay(db: Firestore, id: unknown, gid: string, body: Record<string, unknown>, deps: RoomDeps = defaultDeps, now = new Date()) {
   if (!isGuestId(gid)) throw new CommunityError(401, "Open the live again.");
   const { ref, r } = await roomOf(db, id);
-  const settings = await getRoomSettings(db);
+  const settings = await roomSettingsFor(db, ref.id, r, now);
   const no = guestNo(r, settings, { hostTeen: await hostIsTeen(db, r.hostUid, now.getTime()), guests: 0 });
   if (no) throw new CommunityError(no === "ended" ? 410 : 403, no);
   const g = guestsOf(ref).doc(gid);

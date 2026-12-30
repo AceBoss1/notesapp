@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { User } from "firebase/auth";
+import {
+  ELECTION_DATES_MAX, ELECTION_DAYS_MAX, ELECTION_GROUP_MEMBERS_MAX, ELECTION_KIND_LABEL, ELECTION_MODS_MAX, electionActive, electionStatus,
+  type ElectionCoverage, type ElectionEntry,
+} from "@/lib/election-coverage";
+import { GROUP_MEMBERS_MAX } from "@/lib/messages-rules";
+import { PRO_BACKSTAGE_MAX, PRO_ON_AIR_MAX, ROOM_LISTENERS_CEILING, ROOM_MODS_MAX, type RoomSettings } from "@/lib/rooms";
+import { LINE_MAX } from "@/lib/studio-crew";
+
+type LogRow = { id: string; at: string; byEmail: string; what: string };
+type Res = { coverage: ElectionCoverage; log: LogRow[]; usual?: Pick<RoomSettings, "videoBudgetMinutes" | "relayListeners" | "hostAwayMinutes">; recordingHours?: number };
+type Row = { name: string; from: string; until: string }; // from and until as <input type="datetime-local"> has them, in Lagos time
+
+// Dates are typed and shown in Lagos time (UTC+1, no summer time), wherever the admin is.
+const LAGOS_MS = 3_600_000;
+const toInput = (iso: string) => new Date(Date.parse(iso) + LAGOS_MS).toISOString().slice(0, 16);
+const fromInput = (v: string) => { const t = Date.parse(`${v}:00.000Z`); return Number.isFinite(t) ? new Date(t - LAGOS_MS).toISOString() : ""; };
+const n = (x: number) => x.toLocaleString("en-GB");
+
+// Admin → Election coverage (lib/election-coverage.ts): the switch, the dates, the list and what the list changes. The sample was approved
+// by the owner on 30 Dec 2026.
+export default function ElectionCoveragePanel({ user }: { user: User }) {
+  const [res, setRes] = useState<Res | null>(null);
+  const [dates, setDates] = useState<Row[]>([]);
+  const [what, setWhat] = useState("");
+  const [msg, setMsg] = useState("");
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const call = useCallback(async (body?: Record<string, unknown>) => {
+    const r = await fetch("/api/admin/election", {
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}), headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" },
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Something went wrong");
+    setRes((old) => ({ ...old, ...(j as Res) }));
+    if (!body || body.action === "save") setDates((j as Res).coverage.dates.map((d) => ({ name: d.name, from: toInput(d.from), until: toInput(d.until) })));
+  }, [user]);
+  useEffect(() => { call().catch((e) => { setBad(true); setMsg(e.message); }); }, [call]);
+
+  const act = (body: Record<string, unknown>, done: string, then?: () => void) => {
+    setBusy(true); setMsg(""); setBad(false);
+    call(body).then(() => { setMsg(done); then?.(); }).catch((e) => { setBad(true); setMsg(e.message); }).finally(() => setBusy(false));
+  };
+  const save = (on?: boolean) => act({ action: "save", ...(on === undefined ? {} : { on }), dates: dates.map((d) => ({ name: d.name, from: fromInput(d.from), until: fromInput(d.until) })) },
+    on === undefined ? "Dates saved." : on ? "Election coverage is on." : "Election coverage is off.");
+  const setDate = (i: number, patch: Partial<Row>) => setDates(dates.map((d, k) => (k === i ? { ...d, ...patch } : d)));
+
+  if (!res) return <p className="mt-6 text-sm text-slate" role={bad ? "alert" : "status"}>{msg || "Loading…"}</p>;
+  const c = res.coverage, usual = res.usual;
+  const gets: [string, string, string][] = [
+    ["Video minutes in a live", usual ? n(usual.videoBudgetMinutes) : "", "No limit"],
+    ["How long one live can run", usual ? `Recording stops at ${res.recordingHours} hours` : "", "Until the dates end"],
+    ["While its host is away", usual ? `Ends after ${n(usual.hostAwayMinutes)} minutes` : "", "Carries on"],
+    ["People in the waiting line", n(LINE_MAX), "No limit"],
+    ["Watching in NotesApp at once", usual ? n(usual.relayListeners) : "", n(ROOM_LISTENERS_CEILING)],
+    ["Producers and moderators in a live", n(ROOM_MODS_MAX), n(ELECTION_MODS_MAX)],
+    ["People in a group", n(GROUP_MEMBERS_MAX), n(ELECTION_GROUP_MEMBERS_MAX)],
+    ["On screen at once", `${PRO_ON_AIR_MAX}, and ${PRO_BACKSTAGE_MAX} backstage`, `${PRO_ON_AIR_MAX}, and ${PRO_BACKSTAGE_MAX} backstage`],
+  ];
+  const field = "min-w-0 rounded border border-rule bg-card px-2 py-1.5 text-sm";
+  return (
+    <div className="mt-6 space-y-8">
+      <section className="rounded-lg border border-rule bg-card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-4">
+          <p className="font-semibold text-ink" id="election-switch">Election coverage is {c.on ? "on" : "off"}</p>
+          <button type="button" role="switch" aria-checked={c.on} aria-labelledby="election-switch" disabled={busy} onClick={() => save(!c.on)}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${c.on ? "bg-crimson" : "bg-rule"}`}>
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${c.on ? "left-6" : "left-1"}`} />
+          </button>
+        </div>
+        <p className={`mt-1 text-sm ${electionActive(c) ? "font-semibold text-crimson" : "text-slate"}`} role="status">{electionStatus(c)}</p>
+        <ul className="mt-4 space-y-3">
+          {dates.map((d, i) => (
+            <li key={i} className="grid gap-2 border-t border-rule pt-3 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-center">
+              <input value={d.name} onChange={(e) => setDate(i, { name: e.target.value })} aria-label={`Name of dates ${i + 1}`} className={field} />
+              <input type="datetime-local" value={d.from} onChange={(e) => setDate(i, { from: e.target.value })} aria-label={`${d.name || "Dates"} start`} className={field} />
+              <span className="text-sm text-slate">to</span>
+              <input type="datetime-local" value={d.until} onChange={(e) => setDate(i, { until: e.target.value })} aria-label={`${d.name || "Dates"} end`} className={field} />
+              <button type="button" disabled={dates.length === 1} onClick={() => setDates(dates.filter((_, k) => k !== i))} className="justify-self-start text-sm font-semibold text-crimson disabled:opacity-40">Remove</button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" className="btn-primary disabled:opacity-50" disabled={busy} onClick={() => save()}>Save dates</button>
+          {dates.length < ELECTION_DATES_MAX && <button type="button" className="btn-ghost" onClick={() => setDates([...dates, { name: "", from: "", until: "" }])}>Add dates</button>}
+          <span className="text-xs text-slate">Lagos time. Each can run for at most {ELECTION_DAYS_MAX} days.</span>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl text-ink">Who&apos;s on the list</h2>
+        <ul className="mt-3 divide-y divide-rule border-y border-rule">
+          {!c.entries.length && <li className="py-3 text-sm text-slate">Nobody yet.</li>}
+          {c.entries.map((e: ElectionEntry) => (
+            <li key={`${e.kind}:${e.id}`} className="flex items-center gap-3 py-3 text-sm">
+              <span className="w-16 shrink-0 rounded-full bg-paper px-2 py-0.5 text-center font-ui text-xs font-bold text-ink">{ELECTION_KIND_LABEL[e.kind]}</span>
+              <span className="min-w-0 flex-1 break-words text-ink">{e.label}{e.kind === "host" && <span className="text-slate"> every live they start</span>}</span>
+              <button type="button" disabled={busy} onClick={() => { if (confirm(`Take ${e.label} off the list? The usual limits come back within a minute.`)) act({ action: "remove", kind: e.kind, id: e.id }, `${e.label} is off the list.`); }} className="shrink-0 font-semibold text-crimson disabled:opacity-50">Remove</button>
+            </li>
+          ))}
+        </ul>
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (what.trim()) act({ action: "add", what }, "Added.", () => setWhat("")); }}>
+          <input value={what} onChange={(e) => setWhat(e.target.value)} placeholder="A @username, or a live's or a group's link" aria-label="Add a host, a live or a group" className={`${field} flex-1 basis-64`} />
+          <button className="btn-primary disabled:opacity-50" disabled={busy || !what.trim()}>Add</button>
+        </form>
+        {msg && <p className={`mt-2 text-sm ${bad ? "text-crimson" : "text-slate"}`} role={bad ? "alert" : "status"}>{msg}</p>}
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl text-ink">What they get</h2>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead><tr className="border-b border-rule"><th className="py-2 pr-4"><span className="sr-only">Limit</span></th><th className="px-2 py-2 font-semibold">Everyone else</th><th className="px-2 py-2 font-semibold">On this list</th></tr></thead>
+            <tbody>{gets.map(([a, b, d]) => <tr key={a} className="border-b border-rule"><td className="py-2 pr-4 text-ink">{a}</td><td className="px-2 py-2 text-slate">{b}</td><td className="px-2 py-2 font-semibold text-ink">{d}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm text-slate">A long live is recorded in parts of 11 hours. The next part starts by itself, and what goes out to YouTube and Facebook goes on with it. Teen rules, bans, consent to be recorded and moderation still apply to everyone.</p>
+      </section>
+
+      {res.log.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-slate">Changes ({res.log.length})</summary>
+          <ul className="mt-2 space-y-1">{res.log.map((l) => <li key={l.id} className="break-words text-slate">{new Date(l.at).toLocaleString("en-GB")} · {l.byEmail}: {l.what}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}

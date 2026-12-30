@@ -17,9 +17,11 @@ import { RelayError, cleanSdp, relayClient, type RelayClient } from "./rooms-rel
 import { readRecorderToken, recorderToken, signBody } from "./recorder-sign";
 import { recordingHoursWithPass } from "./staff-pass";
 import { hasStaffPass, roomOnPass } from "./staff-pass-server";
+import { electionActive } from "./election-coverage";
+import { getElectionCoverage, isElectionHost, isElectionLive } from "./election-coverage-server";
 import { holdsLiveTicket } from "./live-door-server";
 import {
-  CHUNK_MAX_BYTES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
+  CHUNK_MAX_BYTES, ELECTION_PART_HOURS, PART_QUIET_MS, PART_YOUNG_MS, PART_YOUNG_TRIES, RECORDING_FILES, afterUnpublish, audienceFor, cleanRecordingOverrides, cleanReplayTitle, dueForDeletion, isListed, keepUntilFrom,
   mayWatch, partReady, recordingFigures, recordingSettings, replayJournalDraft, shouldRecord,
   type RecordingDoc, type RecordingFigures, type RecordingFile, type RecordingFileKind, type RecordingSettings, type ReplayDoc, type RoomRecordingState,
 } from "./live-recording";
@@ -208,10 +210,12 @@ export async function startRoomRecording(db: Firestore, roomId: string, now = ne
   const s = await getRecordingSettings(db);
   // A room on the staff test pass (lib/staff-pass.ts) records up to the top of the "Longest recording" range.
   const pass = await roomOnPass(db, room, now);
-  const hours = recordingHoursWithPass(s.maxHours, pass);
+  // On the election list (lib/election-coverage.ts) each part runs ELECTION_PART_HOURS and the next one starts by itself (nextPart below).
+  const election = await isElectionLive(db, room, roomId, now);
+  const hours = election ? ELECTION_PART_HOURS : recordingHoursWithPass(s.maxHours, pass);
   const rec: RecordingDoc = {
     roomId, cid: room.cid, communityName: room.communityName, title: room.title, hostUid: room.hostUid, hostName: room.hostName,
-    status: "starting", startedAt: now.toISOString(), published: false, files: {}, stage: [room.hostUid], ...(st.forced ? { forced: true } : {}), ...(pass ? { staffPass: true } : {}),
+    status: "starting", startedAt: now.toISOString(), published: false, files: {}, stage: [room.hostUid], ...(st.forced ? { forced: true } : {}), ...(pass ? { staffPass: true } : {}), ...(election ? { hours } : {}), ...(st.part ? { part: st.part } : {}),
     ...(room.paid ? { liveEventId: room.paid.eventId, ...(room.paid.record !== "replay" ? { safetyOnly: true } : {}) } : {}),
   };
   await recRef(db, st.rid).set(rec);
@@ -336,18 +340,52 @@ export async function recorderRelay(db: Firestore, token: unknown, body: Record<
 }
 
 // ── From the recorder service (signed requests; the route checks the signature) ──
-export async function recorderStatus(db: Firestore, rid: unknown, status: unknown, why: unknown, now = new Date()): Promise<{ ok: true }> {
+export async function recorderStatus(db: Firestore, rid: unknown, status: unknown, why: unknown, now = new Date(), deps?: Partial<RecordingDeps>): Promise<{ ok: true }> {
   const { ref, r } = await readRec(db, rid);
   if (status === "recording" && r.status === "starting") {
     await ref.update({ status: "recording" });
-    await db.doc(`communityRooms/${r.roomId}`).update({ "recording.status": "on" }).catch(() => {});
+    await markRoom(db, r.roomId, ref.id, { "recording.status": "on" });
   } else if (status === "failed" && (r.status === "starting" || r.status === "recording")) {
     const s = await getRecordingSettings(db);
     const w = String(why ?? "").slice(0, 200) || "the recorder stopped";
     await ref.update({ status: r.files.stage || r.files.audio ? "finalizing" : "failed", why: w, ...(r.keepUntil ? {} : { keepUntil: keepUntilFrom(now, s.keepDays), firstKeepUntil: keepUntilFrom(now, s.keepDays) }) });
-    await db.doc(`communityRooms/${r.roomId}`).update({ "recording.status": "failed", "recording.why": "The recorder stopped, so the rest of this live isn't being recorded." }).catch(() => {});
+    await markRoom(db, r.roomId, ref.id, { "recording.status": "failed", "recording.why": "The recorder stopped, so the rest of this live isn't being recorded." });
+    await nextPart(db, r.roomId, ref.id, now, deps).catch((e) => console.error("[recording] next part", e));
   }
   return { ok: true };
+}
+
+// What the room says about its recording, only while this recording is still the room's (a later part has its own).
+async function markRoom(db: Firestore, roomId: string, rid: string, patch: Record<string, unknown>) {
+  const ref = db.doc(`communityRooms/${roomId}`);
+  await db.runTransaction(async (t) => {
+    const room = (await t.get(ref)).data() as RoomDoc | undefined;
+    if (room?.recording?.rid === rid) t.update(ref, patch);
+  }).catch(() => {});
+}
+
+// The next part of a live on the election list (lib/election-coverage.ts; owner, 30 Dec 2026: "If the election goes on for 3 days, the
+// live stay for 3 days"): one recording stopped (it reached its longest length, or the recorder went down) and the live is still on, so
+// another starts at once, and what goes out to Facebook, YouTube or another address goes on with it. Once for each part (the room's rid
+// moves in a transaction). Parts that die young PART_YOUNG_TRIES times in a row stop it, so a broken recorder isn't asked for ever.
+export async function nextPart(db: Firestore, roomId: string, rid: string, now = new Date(), deps?: Partial<RecordingDeps>, fresh = false): Promise<string | null> {
+  const ref = db.doc(`communityRooms/${roomId}`);
+  const room = (await ref.get()).data() as RoomDoc | undefined;
+  if (!room || room.status !== "live" || room.recording?.rid !== rid || !(await isElectionLive(db, room, roomId, now))) return null;
+  const last = (await recRef(db, rid).get()).data() as RecordingDoc | undefined;
+  const young = !!last && now.getTime() - Date.parse(last.startedAt) < PART_YOUNG_MS;
+  const next = `${now.getTime()}_${randomBytes(6).toString("hex")}`;
+  const moved = await db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data() as RoomDoc | undefined;
+    if (!cur || cur.status !== "live" || cur.recording?.rid !== rid) return false;
+    const tries = young && !fresh ? (cur.recording.young ?? 0) + 1 : 0;
+    if (tries >= PART_YOUNG_TRIES) return false;
+    t.update(ref, { recording: { on: true, rid: next, status: "starting", part: (cur.recording.part ?? 1) + 1, ...(tries ? { young: tries } : {}), ...(cur.recording.forced ? { forced: true } : {}) } satisfies RoomRecordingState });
+    return true;
+  });
+  if (!moved) return null;
+  await startRoomRecording(db, roomId, now, { ...realRecordingDeps(), ...deps });
+  return next;
 }
 
 // One chunk (~10 seconds) of one file. Chunks of a file come in order, one at a time (the recorder waits for each answer); a chunk sent
@@ -361,7 +399,7 @@ export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, 
   if (!bytes.byteLength || bytes.byteLength > CHUNK_MAX_BYTES) throw fail(413, "A chunk must be under 4 MB.");
   if (r.status !== "starting" && r.status !== "recording" && r.status !== "finalizing") throw fail(409, "This recording is closed.");
   const s = await getRecordingSettings(db);
-  const hours = recordingHoursWithPass(s.maxHours, await roomOnPass(db, r, now));
+  const hours = r.hours ?? recordingHoursWithPass(s.maxHours, await roomOnPass(db, r, now));
   if (now.getTime() - Date.parse(r.startedAt) > (hours * 3600 + 300) * 1000) throw fail(413, "The recording has reached its longest length.");
   const store = deps.store();
   const prev = r.files[kind];
@@ -372,7 +410,7 @@ export async function ingestChunk(db: Firestore, rid: unknown, kindIn: unknown, 
   f.pending = [...f.pending, { seq, size: bytes.byteLength, key: pendingKey }];
   f.lastSeq = seq; f.size += bytes.byteLength;
   if (partReady(f.pending)) await flushPart(store, f);
-  await ref.update({ [`files.${kind}`]: f, ...(r.status === "starting" ? { status: "recording" } : {}) });
+  await ref.update({ [`files.${kind}`]: f, lastAt: now.toISOString(), ...(r.status === "starting" ? { status: "recording" } : {}) });
   return { ok: true, parts: f.parts.length };
 }
 // The waiting chunks, joined in order into the next part (the small objects go once the part is up).
@@ -423,7 +461,8 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
     ...(status === "failed" && !r.why ? { why: "Nothing was recorded." } : {}),
   });
   // Stopped at its longest length while the room goes on: the room says so (the notice stays, since the start was recorded).
-  await db.doc(`communityRooms/${r.roomId}`).update({ "recording.status": "stopped" }).catch(() => {});
+  await markRoom(db, r.roomId, ref.id, { "recording.status": "stopped" });
+  await nextPart(db, r.roomId, ref.id, now, deps).catch((e) => console.error("[recording] next part", e));
   return { status };
 }
 
@@ -527,10 +566,11 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
   const open = await db.collection("roomRecordings").where("status", "in", ["starting", "recording", "finalizing"]).limit(50).get();
   for (const d of open.docs) {
     const r = d.data() as RecordingDoc;
-    const quiet = now.getTime() - Date.parse(r.endedAt ?? r.startedAt) > (r.endedAt ? 2 * 3600_000 : (recordingHoursWithPass(s.maxHours, r.staffPass === true) + 2) * 3600_000);
+    const quiet = now.getTime() - Date.parse(r.endedAt ?? r.startedAt) > (r.endedAt ? 2 * 3600_000 : ((r.hours ?? recordingHoursWithPass(s.maxHours, r.staffPass === true)) + 2) * 3600_000);
     if (!quiet) continue;
     await finalizeRecording(db, d.id, {}, deps, now).then(() => finished++).catch((e) => console.error("[recording] couldn't finish", d.id, e));
   }
+  await keepElectionLives(db, deps, now).catch((e) => console.error("[recording] election lives", e));
   // NotesCube replays the recorder's own finish didn't get to save (or whose copy failed): ready in the last two days.
   const ready = await db.collection("roomRecordings").where("status", "==", "ready").where("readyAt", ">=", new Date(now.getTime() - 2 * 86_400_000).toISOString()).limit(100).get().catch(() => null);
   for (const d of ready?.docs ?? []) {
@@ -546,6 +586,33 @@ export async function sweepRecordings(db: Firestore, deps: RecordingDeps = realR
     await replayToCube(db, d.id, deps, now).catch((e) => console.error("[recording] couldn't save to NotesCube", d.id, e));
   }
   return { deleted, finished };
+}
+
+// Lives on the election list: a part whose recorder went down without a word is closed (the next part starts from there), and
+// a recording that couldn't start or stopped for good is tried again. Only while the dates run.
+export async function keepElectionLives(db: Firestore, deps: RecordingDeps = realRecordingDeps(), now = new Date()): Promise<number> {
+  if (!electionActive(await getElectionCoverage(db, now.getTime()), now.getTime())) return 0;
+  const snap = await db.collection("communityRooms").where("status", "==", "live").limit(300).get();
+  let started = 0;
+  for (const d of snap.docs) {
+    if (await keepElectionLive(db, d.id, d.data() as RoomDoc, deps, now).catch((e) => { console.error("[recording] election live", d.id, e); return false; })) started++;
+  }
+  return started;
+}
+// One live, also asked on its host's and moderators' heartbeats (lib/rooms-server.ts beatRoom), so a gap is minutes, not a cron's wait.
+export async function keepElectionLive(db: Firestore, roomId: string, r: RoomDoc, deps: RecordingDeps = realRecordingDeps(), now = new Date()): Promise<boolean> {
+  const st = r.recording;
+  if (r.status !== "live" || !st?.on || !(await isElectionLive(db, r, roomId, now))) return false;
+  const rec = (await recRef(db, st.rid).get()).data() as RecordingDoc | undefined;
+  if (!rec) return false;
+  const gone = (rec.status === "recording" || rec.status === "starting") && now.getTime() - Date.parse(rec.lastAt ?? rec.startedAt) > PART_QUIET_MS;
+  // One that couldn't start is tried again after PART_QUIET_MS, not at once.
+  const over = (rec.status === "failed" || rec.status === "ready") && now.getTime() - Date.parse(rec.readyAt ?? rec.endedAt ?? rec.startedAt) > PART_QUIET_MS;
+  if (!gone && !over) return false;
+  // Closing a part starts the next one by itself (finalizeRecording); a second ask finds the room has moved on.
+  if (gone) await finalizeRecording(db, st.rid, {}, deps, now).catch((e) => console.error("[recording] couldn't close a part", st.rid, e));
+  await nextPart(db, roomId, st.rid, now, deps, true);
+  return true;
 }
 
 // ── For the host and for safety review ──
@@ -600,7 +667,7 @@ export async function publishReplay(db: Firestore, uid: string, rid: unknown, in
   // A paid live recorded for safety only (the host's choice, announced to everyone as they joined) is never offered as a replay.
   if (r.safetyOnly) throw fail(409, "This paid live was recorded for safety review only, so it can't be offered as a replay.");
   // A team member on the staff test pass (lib/staff-pass.ts) skips the plan switch; teen rules and the audience checks below still apply.
-  if (limitFor("replayPublish", await memberTier(db, uid), await getLimitOverrides(db)) <= 0 && !(await hasStaffPass(db, uid, now))) throw fail(403, "Your plan doesn't include publishing replays.");
+  if (limitFor("replayPublish", await memberTier(db, uid), await getLimitOverrides(db)) <= 0 && !(await hasStaffPass(db, uid, now)) && !(await isElectionHost(db, uid, now))) throw fail(403, "Your plan doesn't include publishing replays.");
   const host = (await db.doc(`users/${uid}`).get()).data() ?? {};
   const { audience, why } = audienceFor(input.audience, { hostTeen: host.teen === true, teenOnStage: r.teenOnStage === true });
   const f = r.files.stage?.done ? r.files.stage : r.files.audio?.done ? r.files.audio : null;
