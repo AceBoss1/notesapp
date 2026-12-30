@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.349.1",
+    bump: "patch",
+    date: "2026-12-30",
+    changes: [
+      { kind: "changed", text: "The Valentine challenge has its own box on notesapp.name.ng/NigeriaDecides2027, right below the #1MillionNaira challenge, whenever no live is on." },
+    ],
+  },
+  {
     version: "v0.346.0",
     bump: "minor",
     date: "2026-12-30",
