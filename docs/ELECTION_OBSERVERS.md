@@ -59,8 +59,9 @@ ticks itself when `enrolments/{courseId}_{uid}.completedAt` is there. Only the s
 hold a quiz that has to be passed. People who finished it before enrolling here count at once. Anyone who already passed the page's own quiz keeps
 that, and taking the course out of Settings takes nobody's training away. The practice call stays here.
 
-**Rewards for finishing the course:** INEC's observer guidelines (2014 copy, section 1(H)(l)) say observers must "not accept any gift or favours that
-might influence their work". Give them for the course, never for observing, reporting or voting, and get a lawyer's answer first.
+**The Volunteer Appreciation Pack** (built with the course) is for people who were chosen, passed and took part, from 7 February. INEC's observer
+guidelines (2014 copy, section 1(H)(l)) say observers must "not accept any gift or favours that might influence their work", so it waits for the last
+vote and for a lawyer's answer, and what someone reported never counts for or against them.
 
 ## Opening it
 
