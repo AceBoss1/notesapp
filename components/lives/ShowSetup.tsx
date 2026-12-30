@@ -13,6 +13,7 @@ import { LIVE_CATEGORIES } from "@/lib/live-popularity";
 import { SHOW_PRODUCT, SHOW_STEPS, SHOW_SUITES, SHOW_TEAM_MAX, SHOW_TEAM_ROLES, readyCount, type ShowStep, type ShowTeamRole, type ShowView } from "@/lib/live-shows";
 import type { StudioPatch } from "@/lib/studio";
 import type { StreamKind } from "@/lib/stream-destinations";
+import CrewManager from "@/components/studio/CrewManager";
 import StreamChannels from "./StreamChannels";
 import { Summary } from "./ProfileLive";
 
@@ -214,6 +215,11 @@ function Team({ show, save }: { show: Show; save: Save }) {
         </div>
       )}
       <p className="mt-2 text-xs text-slate">We check each username when you go on air.</p>
+      <div className="mt-6 border-t border-rule pt-5">
+        <h2 className="font-ui text-lg font-bold text-ink">Reporters and callers</h2>
+        <p className="mb-4 mt-1 text-sm text-slate">People you can call up during the live, for every show you run. Producers you approve here get the studio when you go on air.</p>
+        <CrewManager />
+      </div>
     </div>
   );
 }

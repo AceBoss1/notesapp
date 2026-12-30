@@ -1783,3 +1783,5 @@ Notesville Naira is never cashed out.
 - **NotesChat button (v0.307.0):** chat button on sites, business and organisation pages and any website (`public/chat.js`), guests leave name and number, organisation admins answer as the organisation. See `docs/CHAT-BUTTON.md`.
 
 - **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell two days before the month ends (v0.339.3; it was the 1st). See `docs/RECAP.md`.
+
+- **Callers and reporters in Media Studio Pro (v0.340.0):** call-ins with a waiting line, reporters rung from the studio, private volunteer links, updates to the producers, WhatsApp, phone-line, computer-sound and drone feeds. See `docs/MEDIA_STUDIO_PRO.md` "Callers, the waiting line and reporters". Before a big show: rehearse on real phones, and check the live's video minutes.

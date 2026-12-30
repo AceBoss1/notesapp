@@ -208,16 +208,16 @@ export function CallStage({ kind, name, avatar, status, live, over, muted, camOf
   );
 }
 
-export type IncomingCallProps = { kind: CallKind; name: string; avatar: string; username?: string; group?: string; onAccept: () => void; onDecline: () => void };
+export type IncomingCallProps = { kind: CallKind; name: string; avatar: string; username?: string; group?: string; show?: boolean; onAccept: () => void; onDecline: () => void };
 
 // Phones: the whole screen, like a phone call. Desktop: a card at the top right, over whatever page is open.
-// A group call (`group` is the group's name) rings the same way, with Join and Not now.
-export function IncomingCall({ kind, name, avatar, username, group, onAccept, onDecline }: IncomingCallProps) {
+// A group call (`group` is the group's name) rings the same way, with Join and Not now. show: a live show calling its reporter up (`name` is the show).
+export function IncomingCall({ kind, name, avatar, username, group, show, onAccept, onDecline }: IncomingCallProps) {
   const [host, setHost] = useState("");
   useEffect(() => setHost(window.location.host), []);
-  const label = group ? `Group ${noun(kind)} in ${group}, started by ${name}` : `Incoming ${noun(kind)} from ${name}`;
-  const title = group ? `Group ${noun(kind)}` : `Incoming ${noun(kind)}`;
-  const sub = group ? `${name} started a call in ${group}` : `${name} is calling you on #NotesApp`;
+  const label = show ? `${name} is calling you up` : group ? `Group ${noun(kind)} in ${group}, started by ${name}` : `Incoming ${noun(kind)} from ${name}`;
+  const title = show ? "Your show is calling" : group ? `Group ${noun(kind)}` : `Incoming ${noun(kind)}`;
+  const sub = show ? `${name}: a producer wants you backstage` : group ? `${name} started a call in ${group}` : `${name} is calling you on #NotesApp`;
   const yes = group ? "Join" : "Answer", no = group ? "Not now" : "Decline";
 
   return (
@@ -237,7 +237,7 @@ export function IncomingCall({ kind, name, avatar, username, group, onAccept, on
           <p className="font-mono text-[13px] uppercase tracking-eyebrow text-paper/80">#NotesApp {noun(kind)}</p>
           <div className="mt-4"><CallAvatar src={avatar} name={name} ring="white" /></div>
           <p className="mt-6 max-w-full break-words font-display text-[36px] leading-tight">{name}</p>
-          <p className="mt-4 font-ui text-[15px] text-white/75">{group ? `${group} · group call` : `${username ? `@${username} · ` : ""}calling…`}</p>
+          <p className="mt-4 font-ui text-[15px] text-white/75">{show ? "You go backstage first, not on air" : group ? `${group} · group call` : `${username ? `@${username} · ` : ""}calling…`}</p>
         </div>
         <div className="flex justify-between px-12 pb-[calc(env(safe-area-inset-bottom)_+_2.5rem)] min-[380px]:px-16">
           <div className="flex flex-col items-center gap-3">

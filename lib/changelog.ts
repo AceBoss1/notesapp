@@ -11,6 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.340.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Callers in Media Studio Pro: viewers tap Call in on your live, choose video, sound or both, and wait in a line that holds up to 500 people. A producer brings them backstage, then on air." },
+      { kind: "added", text: "Your own reporters: send private links to the people you chose, on WhatsApp or anywhere, for Updates only, Reporter or Producer. You approve each person, set how many and until when, and can withdraw a link at once." },
+      { kind: "added", text: "Call up: a producer taps a reporter's name and their phone rings like a NotesChat call. Link a NotesChat group and call people up from there, or ask the whole group for news." },
+      { kind: "added", text: "Situation updates: anyone waiting, backstage or in your team sends the producers a line and a picture. Showing one on screen marks it Provisional, with its place." },
+      { kind: "added", text: "Add feed: a WhatsApp call from a browser tab, a drone's or a phone's screen with its marks trimmed off, this computer's sound, or a spare phone beside the one that takes your calls. Each waits backstage as its own camera." },
+      { kind: "added", text: "Help: Take callers and call up reporters in Media Studio Pro, and Report for a show. Try the screens at /studio/callers." },
+      { kind: "changed", text: "While a guest waits backstage in a Media Studio Pro live, people watching without an account no longer see their name in the list of who is on stage." },
+    ],
+  },
+  {
     version: "v0.339.3",
     bump: "patch",
     date: "2026-12-28",

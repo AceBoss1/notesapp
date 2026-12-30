@@ -85,7 +85,11 @@ export default function CallManager() {
     setGroupOn({ cid: c.cid, title: c.title, kind: c.kind, id: c.id });
   }, [groupCalls]);
 
-  const accept = useCallback((c: CallDoc & { id: string }) => { setActive({ role: "callee", id: c.id, kind: c.kind, name: c.callerName, avatar: c.callerAvatar, ...(c.ppm ? { ppm: c.ppm } : {}) }); setRinging(null); }, []);
+  const accept = useCallback((c: CallDoc & { id: string }) => {
+    // A producer calling someone up to a show (lib/studio-crew-server.ts callUp): answering opens the live, which takes it from there.
+    if (c.show) { setRinging(null); window.location.href = `/live/${encodeURIComponent(c.show)}?up=${encodeURIComponent(c.id)}`; return; }
+    setActive({ role: "callee", id: c.id, kind: c.kind, name: c.callerName, avatar: c.callerAvatar, ...(c.ppm ? { ppm: c.ppm } : {}) }); setRinging(null);
+  }, []);
   // Opened from the ringing notification's Answer (…?answer=<call id>): answer straight away.
   useEffect(() => {
     if (!ringing || activeRef.current) return;
@@ -97,7 +101,7 @@ export default function CallManager() {
   return (
     <>
       {ringing && !active && (
-        <Incoming call={ringing}
+        <Incoming call={ringing} show={!!ringing.show}
           onAccept={() => accept(ringing)}
           onDecline={() => { api("/api/calls", { body: { action: "end", id: ringing.id, reason: "declined" } }).catch(() => {}); setRinging(null); }} />
       )}
@@ -132,9 +136,9 @@ function useRingtone(on: boolean) {
   }, [on]);
 }
 
-function Incoming({ call, group, onAccept, onDecline }: { call: Pick<CallDoc, "kind" | "callerName" | "callerAvatar">; group?: string; onAccept: () => void; onDecline: () => void }) {
+function Incoming({ call, group, show, onAccept, onDecline }: { call: Pick<CallDoc, "kind" | "callerName" | "callerAvatar">; group?: string; show?: boolean; onAccept: () => void; onDecline: () => void }) {
   useRingtone(true);
-  return <IncomingCall kind={call.kind} name={call.callerName} avatar={call.callerAvatar} group={group} onAccept={onAccept} onDecline={onDecline} />;
+  return <IncomingCall kind={call.kind} name={call.callerName} avatar={call.callerAvatar} group={group} show={show} onAccept={onAccept} onDecline={onDecline} />;
 }
 
 function CallScreen({ active, onDone }: { active: Active; onDone: () => void }) {

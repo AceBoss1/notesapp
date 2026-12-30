@@ -213,3 +213,30 @@ no extension for now, download only (trim-and-send to an editor later, as a paid
 - **Setup:** the private bucket needs a CORS rule allowing `PUT` from our site's origins, or phones'
   pieces are refused.
 - **Tests:** `npm run test:camera-recordings`; `tests/shows/camera-recordings.emulator.ts` in `test:rooms-server`.
+
+## Callers, the waiting line and reporters (Phase 2, v0.340.0)
+
+Owner, 30 Dec 2026: "host need to be able to allow call ins", a reserve waiting line bigger than backstage, situation updates to the
+producer, reporters called up from NotesChat groups, private links for chosen volunteers "with different access everywhere", and a drone's
+picture without its marks. Samples approved the same day ("Build it"). First used for the elections of 16 January and 6 February 2027.
+
+- **Rules** in `lib/studio-crew.ts` (pure, client-safe); **server** in `lib/studio-crew-server.ts`, only through `/api/studio/crew`.
+  Browsers can't read or write any of it (firestore.rules): `studioCrewLinks/{code}`, `studioCrew/{hostUid}_{uid}`,
+  `studioCrewGroups/{hostUid}`, `communityRooms/{id}/line/{uid}`, `communityRooms/{id}/updates/{id}` (the last two go with the live).
+- **On the room doc:** `line { open, n, at }`, `callers[uid] { want, place, at }`, `inputs[seat] { owner, kind, label, at }`.
+- **The line:** up to 500, longest waiting first; `line_up` gives a seat backstage (`moveStage`, why "line"). Nobody goes straight on air.
+- **Call up** writes a `calls/{id}` with `show` (the live's id), so CallManager and the push notification ring as for a call. There is no
+  phone-to-phone connection: answering opens `/live/{id}?up={callId}`. Only the host's team, or people in this line, can be rung.
+- **Links:** Updates only, Reporter, Producer (one person, always approved). People, days, approval, a NotesChat group to put them in.
+  Withdrawing works at once. Linking a group posts a link in it that only its members can use, so nobody is rung who didn't agree.
+  Approved producers become moderators with the studio role when the show goes on air (`airShow`).
+- **Input feeds** are extra seats owned by an account (`<uid>-<hex>`), each with its own small relay connection
+  (`components/studio/input-link.ts`), at most 6 a live; a feed whose device went quiet for 3 minutes gives its seat back. The crop is done
+  on the producer's computer (MediaStreamTrackProcessor, or a canvas), so what's outside the frame never leaves it.
+- **Phones:** Android and iPhone don't let a web page take a phone call's own sound, so a spare phone listens beside the loudspeaker.
+- **WhatsApp** has no way to ring or read a WhatsApp group from here; a call is answered in WhatsApp Web and its tab shared.
+- **Video minutes:** every feed and caller with video counts towards the live's video minutes, like a camera.
+- **Screens:** `CallersPanel`, `CrewManager` (/studio/team, the Team step, a sheet in the studio), `CrewJoin` (/studio/join/{code}), `CallIn`,
+  `CallPhone` (/studio/device/{id}), `InputFeeds`; to try with sample people: /studio/callers and /studio?pro=1.
+- **Next:** a lead for each state (sees and brings up that state's reporters), and a drone's picture straight from the flying phone (WHIP).
+- **Tests:** `npm run test:studio-crew`, `npm run test:studio-crew-server`, and the smoke test opens the screens and keeps pictures.

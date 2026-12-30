@@ -1,0 +1,108 @@
+"use client";
+// The callers' part of Media Studio Pro to try with sample people, nothing sent anywhere: CallersTryPanel is the Callers tab on /studio?pro=1,
+// CallersTry is /studio/callers, the screens a caller, a volunteer, the call phone and the drone's frame show. The real components, drawn
+// with made-up names. A phone's box holds "fixed" screens inside it because it has a transform.
+import { useState } from "react";
+import { FULL_CROP, isFullCrop, type CallerWant, type Crop, type CrewRow, type LineOpen, type LineRow, type UpdateRow } from "@/lib/studio-crew";
+import type { CrewView, InviteView } from "@/lib/studio-crew-server";
+import { CallerSeat, WaitingCard, WantForm } from "./CallIn";
+import { CallPhoneView } from "./CallPhone";
+import CallersPanel, { type SeatedCaller } from "./CallersPanel";
+import { CrewJoinView } from "./CrewJoin";
+import { CrewManagerView } from "./CrewManager";
+import { CropBar, CropFrame } from "./InputFeeds";
+
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+const row = (uid: string, name: string, state: string, place: string, device: string, ready: boolean, stops = "", access: CrewRow["access"] = "reporter"): CrewRow =>
+  ({ uid, name, username: name.toLowerCase().split(" ")[0], avatar: "", access, status: "in", state, place, device, stops, at: ago(4000), ready, ...(ready ? { readyAt: ago(60) } : {}) });
+const TEAM: CrewRow[] = [
+  row("t1", "Amina Yusuf", "Kano", "Unit 102, Dala", "KAN-007, phone and tripod", true, "11:30 Unit 104, 14:00 collation centre"),
+  row("t2", "Bayo Adeleke", "Lagos", "Unit 019, Mushin", "LAG-014, phone", true),
+  row("t3", "Chika Obi", "Enugu", "Ward 4, Nsukka", "ENU-003, phone", true),
+  row("t4", "Dayo Peters", "Lagos", "Unit 033, Yaba", "LAG-021, drone and phone", true, "09:00 Yaba, 13:00 Surulere"),
+  row("t5", "Ebiere Tamuno", "Rivers", "Unit 008, Obio", "RIV-002, phone", false),
+  row("t6", "Farouk Bello", "Kaduna", "Unit 051, Zaria", "", false, "", "updates"),
+];
+const LINE: LineRow[] = [
+  { uid: "t1", name: "Amina Yusuf", avatar: "", want: "both", place: "Unit 102, Dala", at: ago(6), state: "waiting", team: true, device: "KAN-007, phone and tripod", stops: "11:30 Unit 104, 14:00 collation centre" },
+  { uid: "w1", name: "Ngozi Umeh", avatar: "", want: "audio", place: "Unit 011, Onitsha", at: ago(4), state: "waiting" },
+  { uid: "t3", name: "Chika Obi", avatar: "", want: "both", place: "Ward 4, Nsukka", at: ago(2), state: "called", calledAt: ago(0), team: true, device: "ENU-003, phone" },
+  { uid: "w2", name: "Segun Ajayi", avatar: "", want: "video", place: "Unit 027, Ibadan", at: ago(1), state: "waiting" },
+];
+const UPDATES: UpdateRow[] = [
+  { id: "u1", uid: "t1", name: "Amina Yusuf", place: "Unit 102, Dala", text: "Voting has started. About 200 people in the line, calm.", at: ago(3), from: "line" },
+  { id: "u2", uid: "t4", name: "Dayo Peters", place: "Unit 033, Yaba", text: "Materials arrived 40 minutes late. Counting tables are being set up now.", at: ago(9), from: "team" },
+  { id: "u3", uid: "t5", name: "Ebiere Tamuno", place: "Unit 008, Obio", text: "Rain here. People are waiting under the school roof.", at: ago(21), from: "team", done: ago(15) },
+];
+const GROUPS = [{ cid: "g1", title: "Lagos reporters", members: 42 }, { cid: "g2", title: "Kano reporters", members: 38 }];
+
+export function CallersTryPanel({ onShow, flash, start }: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) {
+  const [open, setOpen] = useState<LineOpen>("everyone"), [line, setLine] = useState(LINE), [updates, setUpdates] = useState(UPDATES);
+  const [seated, setSeated] = useState<SeatedCaller[]>([{ uid: "t2", name: "Bayo Adeleke", place: "Unit 019, Mushin", onAir: false }]);
+  const drop = (uid: string) => setLine((l) => l.filter((e) => e.uid !== uid));
+  return <CallersPanel start={start} open={open} n={line.length + 23} line={line} updates={updates} people={TEAM} groups={GROUPS} seated={seated} seatsFree={12} mayStage mayShow host busy="" err=""
+    onOpen={setOpen} onDrop={drop} onView={() => {}} onTeam={() => flash("In a live, this opens your team: links, requests and groups. See it on the callers' page.")}
+    onUp={(uid) => { const e = line.find((x) => x.uid === uid); if (e) { drop(uid); setSeated((s) => [...s, { uid, name: e.name, place: e.place, onAir: false }]); } }}
+    onBack={(uid) => { const c = seated.find((x) => x.uid === uid); setSeated((s) => s.filter((x) => x.uid !== uid)); if (c) setLine((l) => [{ uid, name: c.name, avatar: "", want: "both", place: c.place, at: ago(0), state: "waiting", team: true }, ...l]); }}
+    onCall={(uid) => { const m = TEAM.find((x) => x.uid === uid); if (m && !line.some((e) => e.uid === uid)) setLine((l) => [...l, { uid, name: m.name, avatar: "", want: "both", place: m.place, at: ago(0), state: "called", calledAt: ago(0), team: true, device: m.device }]); flash("In a live, their phone rings like a NotesChat call. They come backstage when they answer."); }}
+    onShow={onShow} onDone={(u, done) => setUpdates((l) => l.map((x) => (x.id === u.id ? { ...x, done: done ? ago(0) : undefined } : x)))} onAsk={async () => { flash("In a live, this goes to your NotesChat groups."); return true; }} />;
+}
+
+function Phone({ title, children, dark, id }: { title: string; children: React.ReactNode; dark?: boolean; id: string }) {
+  return (
+    <figure className="w-full max-w-[360px]" data-try={id}>
+      <div className={`relative h-[640px] overflow-hidden rounded-[2rem] border-[6px] border-ink shadow-xl ${dark ? "bg-black" : "bg-paper"}`} style={{ transform: "translateZ(0)" }}>{children}</div>
+      <figcaption className="mt-2 text-center font-ui text-sm font-semibold text-ink">{title}</figcaption>
+    </figure>
+  );
+}
+const Scene = () => <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(#8fb7d6 0 38%, #b9c7a0 38% 46%, #c9a777 46%)" }}><div className="absolute bottom-[30%] left-[12%] h-[34%] w-[46%] rounded-sm" style={{ background: "#e9dcc3" }} /><div className="absolute bottom-[30%] left-[24%] h-[18%] w-[12%] bg-[#6b4a2f]" /><div className="absolute bottom-[18%] right-[12%] h-[26%] w-[14%] rounded-t-full bg-[#3a4f7a]" /></div>;
+// A drone app's screen, drawn: the picture with numbers and buttons round its edges.
+const DroneScreen = () => (
+  <svg viewBox="0 0 640 360" className="block w-full" role="img" aria-label="A drone app's screen, with numbers and buttons round the edges">
+    <rect width="640" height="360" fill="#7d9a63" /><path d="M0 210 640 120v46L0 262Z" fill="#9b9285" /><path d="M250 0h44l70 360h-52Z" fill="#a79e90" />
+    {[[70, 60], [150, 40], [430, 40], [520, 70], [90, 300], [190, 290], [450, 250], [560, 270]].map(([x, y], i) => <g key={i}><rect x={x} y={y} width="62" height="40" fill={i % 2 ? "#b5543d" : "#c9c2b4"} /><path d={`M${x} ${y + 20}h62`} stroke="#0003" strokeWidth="2" /></g>)}
+    {Array.from({ length: 26 }, (_, i) => <circle key={i} cx={300 + (i % 9) * 9} cy={150 + Math.floor(i / 9) * 9} r="3" fill="#222" />)}
+    <g fill="#fff" fontFamily="sans-serif" fontSize="13" fontWeight="700"><rect width="640" height="26" fill="#000a" /><text x="12" y="18">GPS 14   N mode</text><text x="520" y="18">71%   12:08</text><rect y="330" width="640" height="30" fill="#000a" /><text x="12" y="350">H 48.2 m   D 112 m   3.1 m/s</text></g>
+    <circle cx="612" cy="180" r="17" fill="none" stroke="#fff" strokeWidth="4" /><circle cx="612" cy="180" r="10" fill="#e5122f" /><rect x="10" y="160" width="26" height="40" rx="5" fill="#000a" />
+  </svg>
+);
+const INVITE: InviteView = { host: { name: "The Emerging Voices", username: "emergingvoices", avatar: "" }, access: "reporter", label: "Lagos volunteers", approve: true, why: "", me: null, live: null };
+const CREW: CrewView = {
+  site: "https://naapp.tech", groups: GROUPS, canLink: [{ cid: "g3", title: "Rivers reporters", members: 12 }], team: TEAM,
+  asking: [{ ...row("a1", "Halima Sani", "Kano", "Unit 077, Fagge", "phone", false), status: "asked" }],
+  links: [
+    { code: "sample-link-aaaa", access: "reporter", label: "Lagos volunteers", max: 40, used: 17, approve: true, endsAt: new Date(Date.now() + 12 * 86_400_000).toISOString(), at: ago(3000), working: true, why: "" },
+    { code: "sample-link-bbbb", access: "updates", label: "Results from wards", max: 200, used: 64, approve: false, endsAt: new Date(Date.now() + 12 * 86_400_000).toISOString(), at: ago(4000), working: true, why: "" },
+    { code: "sample-link-cccc", access: "producer", label: "Night producer", max: 1, used: 1, approve: true, endsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), at: ago(6000), working: false, why: "Everyone this link was for has joined." },
+  ],
+};
+
+export default function CallersTry() {
+  const [inv, setInv] = useState<InviteView>(INVITE), [want, setWant] = useState<CallerWant | null>(null), [seatWant, setSeatWant] = useState<CallerWant>("audio"), [muted, setMuted] = useState(false), [air, setAir] = useState(false);
+  const [on, setOn] = useState(true), [label, setLabel] = useState("Phone line"), [vol, setVol] = useState(0.8), [crop, setCrop] = useState<Crop>({ x: 0.08, y: 0.1, w: 0.82, h: 0.8 }), [note, setNote] = useState("");
+  const said = () => setNote("This is a try-out: nothing is changed or sent.");
+  return (
+    <div className="space-y-14">
+      <section><h2 className="font-display text-2xl text-ink">On a volunteer&apos;s or a caller&apos;s phone</h2>
+        <div className="mt-5 grid justify-items-center gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          <Phone id="join" title="The private link you send them"><div className="h-full overflow-y-auto p-3"><CrewJoinView key={inv.me?.status ?? "new"} v={inv} code="sample" signedIn err="" act={async (b) => setInv((v) => (b.action === "ready" ? { ...v, me: { ...v.me!, ready: b.on === true } } : { ...v, me: { status: "in", access: "reporter", state: String(b.state ?? ""), place: String(b.place ?? ""), device: String(b.device ?? ""), stops: String(b.stops ?? ""), ready: false } }))} /></div></Phone>
+          <Phone id="callin" title={want ? "Waiting to come on" : "Calling in from the live"} dark><Scene />{want ? <WaitingCard ahead={2} want={want} onUpdate={said} onChange={() => setWant(null)} onLeave={() => setWant(null)} /> : <div className="absolute inset-x-2 bottom-2 rounded-2xl bg-white p-4 text-ink"><WantForm title="Nigeria Decides" called={false} place="" busy={false} err="" onJoin={(w) => setWant(w)} onClose={said} /></div>}</Phone>
+          <Phone id="seat" title={air ? "On air by sound" : "Backstage by sound"} dark><CallerSeat title="Nigeria Decides" onAir={air} want={seatWant} stream={null} mirror={false} muted={muted} silenced={false} busy={false} canFlip={false} onWant={setSeatWant} onMute={() => setMuted((m) => !m)} onFlip={() => {}} onUpdate={async () => {}} onLeave={() => setAir((a) => !a)} /></Phone>
+        </div>
+        {note && <p className="mt-3 text-center text-sm text-slate" role="status">{note}</p>}
+      </section>
+      <section className="grid items-start gap-10 lg:grid-cols-2">
+        <div data-try="crop"><h2 className="font-display text-2xl text-ink">A drone&apos;s picture, without its marks</h2>
+          <p className="mb-4 mt-1 text-slate">Show the flying phone on your computer, share that window, and drag the frame inside the numbers and buttons. Only what&apos;s inside goes out.</p>
+          <CropFrame picture={<DroneScreen />} crop={crop} onCrop={setCrop} /><CropBar onCrop={setCrop} />
+          <p className="mt-2 text-sm text-slate">{isFullCrop(crop) ? "The whole picture goes out, marks included." : `${Math.round(crop.w * crop.h * 100)}% of the picture goes out.`} <button type="button" onClick={() => setCrop(FULL_CROP)} className="text-crimson underline">Start again</button></p></div>
+        <div data-try="callphone"><h2 className="font-display text-2xl text-ink">A phone that carries your calls</h2>
+          <p className="mb-4 mt-1 text-slate">A spare phone beside the one that takes the call, on loudspeaker. No rented number: people ring the line you already have.</p>
+          <CallPhoneView on={on} onAir={false} silenced={false} label={label} setLabel={setLabel} level={0.45} muted={muted} vol={vol} setVol={setVol} busy={false} err="" onStart={() => setOn(true)} onMute={() => setMuted((m) => !m)} onStop={() => setOn(false)} /></div>
+      </section>
+      <section data-try="crew"><h2 className="font-display text-2xl text-ink">Your team, links and groups</h2><p className="mb-5 mt-1 text-slate">Sample people. Yours is at <a href="/studio/team" className="font-semibold text-crimson underline">your show&apos;s team</a>.</p>
+        <div className="card p-5"><CrewManagerView v={CREW} busy="" err="" note={note} run={async () => { said(); return null; }} /></div></section>
+    </div>
+  );
+}

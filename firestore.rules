@@ -1267,6 +1267,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // A host's reporters' team (lib/studio-crew-server.ts): the private links, the people and the linked groups. Server-only.
+    match /studioCrewLinks/{code} { allow read, write: if false; }
+    match /studioCrew/{id} { allow read, write: if false; }
+    match /studioCrewGroups/{hostUid} { allow read, write: if false; }
     match /communityRooms/{roomId} {
       // In the room: in `joined` (the stage, and everyone in a phone-to-phone room) or, in a relay room, a listener with a people doc.
       function listening() { return exists(/databases/$(database)/documents/communityRooms/$(roomId)/people/$(request.auth.uid)); }
@@ -1310,6 +1314,10 @@ service cloud.firestore {
       // Stream a game (lib/live-games-server.ts): who voted on each move and the vote counters. Server-only: the top votes, the moves
       // and the result everyone sees are on the room doc, which only the server writes.
       match /games/{rest=**} { allow read, write: if false; }
+      // Media Studio Pro (lib/studio-crew-server.ts): the waiting line and the situation updates to the producers. Server-only: who is waiting,
+      // and where they are, is never readable by the people watching.
+      match /line/{uid} { allow read, write: if false; }
+      match /updates/{updateId} { allow read, write: if false; }
       match /links/{linkId} {
         allow read: if isSignedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
         allow create: if inRoom() && request.resource.data.from == request.auth.uid

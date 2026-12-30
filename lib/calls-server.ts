@@ -115,6 +115,11 @@ export async function endCall(db: Firestore, uid: string, id: unknown, asked: un
   });
   if (!res) return { outcome: null };
   const { c, outcome, seconds } = res;
+  // A show calling its reporter up (lib/studio-crew-server.ts): the producer sees the answer on the line; there's no conversation to write in.
+  if (c.show) {
+    if (outcome === "declined") await (await import("./studio-crew-server")).declinedCallUp(db, c.calleeUid, c.show).catch((e) => console.error("call-up declined", e));
+    return { outcome };
+  }
   // A pay-per-minute session's call: the session settles on the server's meter (charge what was used, the rest back).
   if (c.ppm) await (await import("./ppm-server")).ppmCallEnded(db, c.ppm, ref.id, now).catch((e) => console.error("ppm call end", c.ppm, e));
   if (res.c.status === "ringing") await deps.push(c.calleeUid, { title: "", body: "", url: "", kind: "call_end", callId: ref.id, ttl: 60, urgency: "high" }).catch(() => 0); // stops the ringing on their devices

@@ -6,6 +6,8 @@
   html {
     scroll-behavior: smooth;
   }
+  /* Someone who asked their phone or computer for less motion gets there at once. */
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body {
     @apply bg-paper text-ink font-body;
   }

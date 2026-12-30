@@ -15,6 +15,8 @@ import ScorePanel from "./ScorePanel";
 import { applyScore, cleanRundown } from "@/lib/studio-score";
 import { DEFAULT_MIX, cleanMixPatch, type MixState } from "@/lib/studio-mix";
 import { CameraCodeSheet } from "./PhoneCameras";
+import { CallersTryPanel } from "./CallersTry";
+import { updateStrap } from "@/lib/studio-crew";
 import { PRO_ON_AIR_MAX, PRO_SEATS_MAX } from "@/lib/rooms";
 import type { StudioLayout } from "@/lib/studio";
 import StudioShell, { Backstage, Icon, LayoutBar, Sheet, SettingRow, ring, type BackstagePerson, type Control } from "./StudioShell";
@@ -241,6 +243,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
             </div>
           ),
         },
+        ...(pro ? [{ id: "callers", label: "Callers", icon: "phone" as const, badge: 27, body: <CallersTryPanel flash={flash} onShow={(u) => { const s = updateStrap(u); void desk.set("lower", { lower: { kicker: s.kicker, head: s.head, style: "headline", on: true } }); flash("On screen as provisional. Turn it off under Banners."); }} /> }] : []),
         { id: "banners", label: "Banners", icon: "banners", body: <BannersPanel studio={studio} stage={stage} nameOf={(u) => PEOPLE[u]?.name ?? "Guest"} labelOf={(u) => (pro ? LABELS[u] ?? "" : "")} desk={desk} tryOut /> },
         { id: "brand", label: "Brand", icon: "brand", body: <BrandPanel studio={studio} desk={desk} onError={onError} /> },
         ...(pro ? [{ id: "score", label: "Score", icon: "score" as const, body: <ScorePanel score={studio.score} rundown={studio.rundown} busy={false}
@@ -296,7 +299,7 @@ export default function StudioDemo({ pro = false }: { pro?: boolean }) {
           ),
         },
       ]}
-      overlay={qr ? <CameraCodeSheet link="https://www.notesapp.name.ng/live/try-out?cam=demo-code" seatsLeft={PRO_SEATS_MAX + 1 - stage.length} onNew={() => flash("In a live, this makes a new code and ends the old one.")} onClose={() => setQr(false)} /> : settings && (
+      overlay={qr ? <CameraCodeSheet link="https://www.notesapp.name.ng/live/try-out?cam=demo-code" callLink="https://www.notesapp.name.ng/studio/device/try-out?code=demo-code" seatsLeft={PRO_SEATS_MAX + 1 - stage.length} onNew={() => flash("In a live, this makes a new code and ends the old one.")} onClose={() => setQr(false)} /> : settings && (
         <Sheet title="Studio settings" onClose={() => setSettings(false)}>
           <SettingRow label="Subtitles on my screen" hint="Only changes what you see (CC)"><Toggle on={cc} onChange={setCc} label="Subtitles on my screen" /></SettingRow>
           <SettingRow label="Editors and moderators" hint="In a live, the host names who runs the graphics and the comments"><span className="flex items-center gap-1 text-xs text-white/50"><Icon name="lock" className="h-3.5 w-3.5" />In a live</span></SettingRow>

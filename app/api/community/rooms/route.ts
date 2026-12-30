@@ -11,7 +11,7 @@ import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import { gameStep } from "@/lib/live-games-server";
 import { sendHearts } from "@/lib/live-popularity-server";
 import {
-  answerInvite, camCode, camJoin, mixStep, talkStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
+  addInput, removeInput, seatFor, setCallerWant, answerInvite, camCode, camJoin, mixStep, talkStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
  markRoomEvent, studioStep, myAwayLive } from "@/lib/rooms-server";
 
@@ -70,7 +70,8 @@ export async function POST(req: NextRequest) {
       }
       case "join": return NextResponse.json({ ...(await joinRoom(db, me.uid, body.id)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "consent": return NextResponse.json(await consentToRecording(db, me.uid, body.id));
-      case "beat": return NextResponse.json(await beatRoom(db, me.uid, body.id));
+      // seat: an input feed of mine (lib/studio-crew.ts RoomInput) rather than me.
+      case "beat": return NextResponse.json(await beatRoom(db, await seatFor(db, me.uid, body.id, body.seat), body.id));
       case "leave": return NextResponse.json(await leaveRoom(db, me.uid, body.id, undefined, undefined, { end: body.end === true }));
       case "away": return NextResponse.json(await myAwayLive(db, me.uid), { headers: { "Cache-Control": "no-store" } });
       case "hand": await raiseHand(db, me.uid, body.id, body.up); return NextResponse.json({ ok: true });
@@ -79,8 +80,16 @@ export async function POST(req: NextRequest) {
       case "relay": {
         const limited = await rateLimit(req, "room-relay", me.uid, 240, 600);
         if (limited) return limited;
-        return NextResponse.json(await relayStep(db, me.uid, body.id, body));
+        return NextResponse.json(await relayStep(db, await seatFor(db, me.uid, body.id, body.seat), body.id, body));
       }
+      // Media Studio Pro: extra seats for a producer's own devices (lib/rooms-server.ts addInput), and a caller adding or dropping sound or video.
+      case "input_add": {
+        const limited = await rateLimit(req, "room-input", me.uid, 30, 600);
+        if (limited) return limited;
+        return NextResponse.json({ ...(await addInput(db, me.uid, body.id, body)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
+      }
+      case "input_remove": return NextResponse.json(await removeInput(db, me.uid, body.id, body.seat));
+      case "caller_want": return NextResponse.json(await setCallerWant(db, me.uid, body.id, body.want));
       case "people": return NextResponse.json(await roomPeople(db, me.uid, body.id, body.after));
       case "chat": {
         const limited = await rateLimit(req, "room-chat", me.uid, 30, 60);

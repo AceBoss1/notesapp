@@ -9,7 +9,8 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-24.04 # pinned: GitHub moved ubuntu-latest to 26.04, where Playwright 1.56 can't install Chromium (5 Nov 2026)
-    timeout-minutes: 30
+    # The tests now take 24 to 30 minutes (30 Dec 2026: two runs with every test passing were cancelled on the last steps at 30:05).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -125,6 +126,8 @@ jobs:
       - run: npm run test:content-checks
       # audio rooms: rooms, the relay and Live mode (tests/community/rooms*.test.ts)
       - run: npm run test:rooms
+      # Media Studio Pro's callers, waiting line, reporters' links and the drone's frame
+      - run: npm run test:studio-crew
       - run: npm run test:fans
       - run: npm run test:global
       - run: npm run test:throwaway
@@ -227,6 +230,7 @@ jobs:
       - run: npm run test:content-checks-server
       # audio rooms against the emulator: the relay and Live mode (video on/off, the budget) with a stand-in Cloudflare
       - run: npm run test:rooms-server
+      - run: npm run test:studio-crew-server
       - run: npm run test:fans-server
       - run: npm run test:recording-server
       - run: npm run test:live-rooms-server
@@ -316,3 +320,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-traces, path: test-results, retention-days: 7 }
+      # Pictures the smoke test takes of public try-out screens (made-up people), to look at before merging and for the help articles.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: test-results/**/screen-*.png, retention-days: 7, if-no-files-found: ignore }
