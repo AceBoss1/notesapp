@@ -83,6 +83,12 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
     await expect(panel).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(panel).toContainText("Amina Yusuf");
+  // Nothing may stick out past a phone's edge: the page would slide sideways and taps would land beside the buttons.
+  expect.soft(await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= w) return [];
+    return [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > w + 0.5).slice(0, 12).map((e) => `${e.tagName} ${e.getAttribute("class") ?? ""} ${(e.textContent ?? "").slice(0, 30)}`);
+  }), "wider than the screen").toEqual([]);
   const studio = '[role="region"][aria-label^="Media Live Studio PRO"]';
   await shot("line", info.project.name === "desktop" ? studio : "[data-callers]");
   await panel.getByRole("button", { name: "Bring backstage" }).first().click();
