@@ -1786,6 +1786,8 @@ Notesville Naira is never cashed out.
 
 - **Recaps (v0.306.0):** your month and year at `/profile/recap`, picture and video sharing with #NotesApp sounds, a bell two days before the month ends (v0.339.3; it was the 1st). See `docs/RECAP.md`.
 
+- **Observers' check-ins and course (v0.348.0):** Admin → Observers → Check-ins shows who is late on election and rehearsal days, and a Notes Academy course can be the training. Before the day: add the rehearsal days, name who is warned, and rehearse it. See `docs/ELECTION_OBSERVERS.md` "Check-ins".
+
 - **Election observers' portal (v0.345.0):** `/election/observers` and Admin → Observers. Merging opens nothing: enrolment and Dojah checks each have a switch, both off. The steps to open it are in `docs/ELECTION_OBSERVERS.md` "Opening it".
 
 - **Safety, the election reporter's badge, standby guests and saved moments (v0.344.0):** see those parts of `docs/MEDIA_STUDIO_PRO.md`. Before the elections: put the host on Admin → Election coverage and switch it on (the badge needs it), check Dojah has balance for the volunteers' ID checks, publish the firestore rules, and rehearse I'm in danger and Keep me hidden on real phones.

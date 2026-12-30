@@ -89,6 +89,35 @@ const RIGHT: Record<string, number> = { q1: 1, q2: 1, q3: 1, q4: 2, q5: 1, q6: 0
   assert.equal((await S.observerView(db, "ob-a", T, deps)).me?.joined?.status, "in");
   await fails(dec("ob-a", { do: "decline" }), 409, /team/);
 
+  // ── the training as a Notes Academy course: finishing it there is enough, and only the real record counts ──
+  await user("ob-d"); await S.enrol(db, "ob-d", form, T); await S.saveEquipment(db, "ob-d", { camera: 720, sound: true, mbps: 3 }, T); await dec("ob-d", { do: "group", yes: true, onAir: true }); await dec("ob-d", { do: "choose", access: "reporter" });
+  const course = (x: Record<string, unknown>) => db.doc("courses/ob-course").set({ title: "Reporting", slug: "ob-reporting", status: "published", priceKobo: 0, ...x });
+  await db.doc("courseSlugs/ob-reporting").set({ courseId: "ob-course" });
+  const setCourse = (v: string) => S.saveObserverSettings(db, boss, { course: v }, T);
+  await fails(setCourse("https://www.naapp.tech/academy/no-such-course"), 400, /wasn't found/); await course({ status: "draft" }); await fails(setCourse("/academy/ob-reporting"), 400, /published/); await course({ priceKobo: 100 }); await fails(setCourse("/academy/ob-reporting"), 400, /free/);
+  await course({}); assert.equal((await setCourse("https://www.naapp.tech/academy/ob-reporting?ref=x")).course?.id, "ob-course");
+  await course({ status: "draft" }); await S.saveObserverSettings(db, boss, { course: "/academy/ob-reporting", perState: 5 }, T); await course({}); // unchanged: not looked up again
+  await fails(S.lessonDone(db, "ob-d", "film"), 409, /course now/); await fails(S.takeQuiz(db, "ob-d", RIGHT, T), 409, /course now/);
+  await db.doc("enrolments/ob-course_ob-d").set({ courseId: "ob-course", uid: "ob-d", completedAt: null }); assert.equal((await S.observerView(db, "ob-d", T, deps)).me?.training, undefined); await fails(S.pickPractice(db, "ob-d", "2027-01-09T09:20:00.000Z", T), 409, /training/);
+  await db.doc("enrolments/ob-course_ob-d").update({ completedAt: "2027-01-03T08:00:00.000Z" }); assert.equal((await S.staffView(db, T, deps)).people.find((p) => p.uid === "ob-d")?.training?.course, "ob-course");
+  await S.pickPractice(db, "ob-d", "2027-01-09T09:20:00.000Z", T); assert.equal((await got("ob-a")).training?.course, undefined, "whoever passed the page's own quiz keeps that");
+  await setCourse(""); assert.equal((await S.observerView(db, "ob-d", T, deps)).course, null); assert.ok((await got("ob-d")).training?.passedAt, "taking the course away takes nobody's training away");
+
+  // ── checking in on the day ── ob-a is in the team, first stop 8:00 AM in Lagos.
+  const D = (t: string) => new Date(`2027-01-16T${t}:00.000Z`); // UTC, an hour behind Lagos
+  await fails(S.checkIn(db, "ob-a", "arrived", T), 409, /today/); await fails(S.checkIn(db, "ob-a", "spoke", D("07:00")), 400); await fails(dec("ob-d", { do: "spoke" }, D("07:00")), 409);
+  await fails(S.saveObserverSettings(db, boss, { watchers: ["nobody-here"] }, T), 400, /username/);
+  const heard = async (at: Date) => { bells.length = 0; const n = await S.warnLate(db, at, deps); return [n, ...[...bells].sort()].join(" "); };
+  assert.equal(await heard(T), "0", "nothing on any other day"); assert.equal(await heard(D("06:59")), "0");
+  assert.equal(await heard(D("07:05")), "1 ob-a", "due: only they are asked"); assert.equal(await heard(D("07:15")), "0", "never twice for the same thing");
+  assert.equal(await heard(D("07:25")), "1 ob-a ob-host", "20 minutes: them, and the show's host when nobody else is named");
+  await S.saveObserverSettings(db, boss, { watchers: ["@OB_B"] }, T); assert.equal(await heard(D("07:45")), "1 ob-b", "40 minutes: the people named"); assert.equal(await heard(D("09:00")), "0");
+  await S.checkIn(db, "ob-a", "arrived", D("09:00")); await S.checkIn(db, "ob-a", "arrived", D("09:00")); assert.equal((await got("ob-a")).watch?.checks.length, 1, "a double press is one check-in");
+  assert.equal(await heard(D("10:55")), "0"); assert.equal(await heard(D("11:01")), "1 ob-a"); await dec("ob-a", { do: "spoke" }, D("11:30")); assert.equal(await heard(D("13:00")), "0", "our own call counts");
+  await S.checkIn(db, "ob-a", "left", D("13:10")); await S.checkIn(db, "ob-a", "home", D("14:00")); assert.equal(await heard(D("22:00")), "0"); assert.deepEqual((await got("ob-a")).watch?.checks.map((c) => c.kind), ["arrived", "spoke", "left", "home"]);
+  assert.deepEqual((await S.watchList(db)).map((o) => o.uid), ["ob-a"], "only people in the team");
+  await S.forget(db, "ob-d");
+
   // ── asking, turning down, leaving, and the end ──
   await dec("ob-b", { do: "ask", what: "practice" }); await fails(dec("ob-b", { do: "ask", what: "practice" }), 429);
   await dec("ob-c", { do: "decline" }); await fails(S.enrol(db, "ob-c", form, T), 409);
