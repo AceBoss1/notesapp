@@ -292,7 +292,13 @@ export function cleanSettings(cur: ObserverSettings, b: Record<string, unknown>)
   return { ok: true, settings: s };
 }
 export const enrolmentOpen = (s: Pick<ObserverSettings, "open" | "closesAt">, now = Date.now()) => s.open && now < Date.parse(s.closesAt);
-export const lagosTime = (iso: string, long = false) => new Date(iso).toLocaleString("en-GB", { weekday: long ? "long" : "short", day: "numeric", month: long ? "long" : "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" }).replace(/\b(am|pm)\b/, (x) => x.toUpperCase());
+// Written out by hand: servers and browsers word the same date differently ("8 Jan, 11:59 pm" or "8 Jan at 11:59 PM"), and the page must match.
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export function lagosTime(iso: string, long = false): string {
+  const d = new Date(Date.parse(iso) + 3_600_000), short = (w: string) => (long ? w : w.slice(0, 3));
+  return `${short(DAYS[d.getUTCDay()])} ${d.getUTCDate()} ${short(MONTHS[d.getUTCMonth()])}, ${timeText(d.toISOString().slice(11, 16))}`;
+}
 
 // What the observer's own page gets.
 export type SlotView = Slot & { left: number };
