@@ -124,17 +124,18 @@ export function sumYear(year: string, months: Recap[], partial: boolean): Recap 
 export const quiet = (r: Recap) => r.views.total + r.followersGained + r.reactions + r.published.total + r.followed === 0;
 export const n = (x: number) => x.toLocaleString("en-GB");
 
-// The lines on the picture and the video, in order.
+// The words on the picture and the video are the creator's own, since they post them ("My December", not "Your December": owner, 30 Dec
+// 2026). The page and the bell speak to them, so those say "your". The lines, in order:
 export function recapLines(r: Recap): { big: string; small: string }[] {
   return [
     { big: n(r.views.total), small: r.views.total === 1 ? "view" : "views" },
     { big: `+${n(r.followersGained)}`, small: r.followersGained === 1 ? "new follower" : "new followers" },
     { big: n(r.reactions), small: r.reactions === 1 ? "reaction" : "reactions" },
     { big: n(r.published.total), small: r.published.total === 1 ? "thing published" : "things published" },
-    { big: n(r.followed), small: r.followed === 1 ? "account you followed" : "accounts you followed" },
+    { big: n(r.followed), small: r.followed === 1 ? "account I followed" : "accounts I followed" },
   ];
 }
-export const recapTitle = (r: Recap) => (isYearPeriod(r.period) ? `Your ${r.label} on #NotesApp` : `Your ${r.label.split(" ")[0]} on #NotesApp`);
+export const recapTitle = (r: Recap) => (isYearPeriod(r.period) ? `My ${r.label} on #NotesApp` : `My ${r.label.split(" ")[0]} on #NotesApp`);
 
 // The recap video (components/recap/RecapVideo.tsx): 15 or 30 seconds, from up to 12 of the creator's own pictures, with a house sound.
 export const RECAP_VIDEO_SECONDS = [15, 30] as const;
