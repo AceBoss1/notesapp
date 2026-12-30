@@ -13,6 +13,8 @@ import type { SafetyRow } from "@/lib/studio-safety";
 import { CrewJoinView } from "./CrewJoin";
 import { CrewManagerView } from "./CrewManager";
 import { ReporterBadgeCard } from "./ReporterBadge";
+import { StateDeskView } from "./StateDesk";
+import type { LeadView } from "@/lib/studio-lead-server";
 import MomentsPanel, { type MarkCam } from "./MomentsPanel";
 import StandbyPanel from "./StandbyPanel";
 import type { MomentRow, StudioReel } from "@/lib/studio-moments";
@@ -29,10 +31,11 @@ const TEAM: CrewRow[] = [
   row("t4", "Dayo Peters", "Lagos", "Unit 033, Yaba", "LAG-021, drone and phone", true, "09:00 Yaba, 13:00 Surulere"),
   row("t5", "Ebiere Tamuno", "Rivers", "Unit 008, Obio", "RIV-002, phone", false),
   row("t6", "Farouk Bello", "Kaduna", "Unit 051, Zaria", "", false, "", "updates"),
+  { ...row("t7", "Ada Eze", "Anambra", "Awka", "", true, "", "lead"), leads: "Anambra" },
 ];
 const LINE: LineRow[] = [
   { uid: "t1", name: "Amina Yusuf", avatar: "", want: "both", place: "Unit 102, Dala", at: ago(6), state: "waiting", region: "Kano", safety: { around: "violence", camera: "no", sound: "whisper" }, team: true, device: "KAN-007, phone and tripod", stops: "11:30 Unit 104, 14:00 collation centre" },
-  { uid: "w1", name: "Ngozi Umeh", avatar: "", want: "audio", place: "Unit 011, Onitsha", at: ago(4), state: "waiting", region: "Anambra", safety: { around: "tense", camera: "hidden", sound: "talk" } },
+  { uid: "w1", name: "Ngozi Umeh", avatar: "", want: "audio", place: "Unit 011, Onitsha", at: ago(4), state: "waiting", region: "Anambra", safety: { around: "tense", camera: "hidden", sound: "talk" }, picked: true, pick: { by: "ld", name: "Ada Eze", state: "Anambra", note: "Counting has started there", at: ago(2) } },
   { uid: "t3", name: "Chika Obi", avatar: "", want: "both", place: "Ward 4, Nsukka", at: ago(2), state: "called", calledAt: ago(0), region: "Enugu", safety: { around: "calm", camera: "open", sound: "talk" }, team: true, device: "ENU-003, phone" },
   { uid: "w2", name: "Segun Ajayi", avatar: "", want: "video", place: "Unit 027, Ibadan", at: ago(1), state: "waiting" },
 ];
@@ -47,6 +50,16 @@ const HOT: SafetyRow[] = [
   { uid: "w1", name: "Ngozi Umeh", place: "Unit 011, Onitsha", state: "Anambra", around: "tense", camera: "hidden", sound: "talk", at: ago(3), hot: true },
   { uid: "h1", name: "Yusuf Danladi", place: "Unit 077, Fagge", state: "Kano", around: "tense", camera: "hidden", sound: "talk", at: ago(8), hot: true, seat: "h-1" },
 ];
+export const DESK: LeadView = {
+  title: "Nigeria Decides", state: "Lagos", open: "team", safety: true,
+  line: [
+    { uid: "l1", name: "Bayo Adeleke", avatar: "", want: "both", place: "Unit 019, Mushin", at: ago(7), state: "waiting", region: "Lagos", team: true, device: "LAG-014, phone", safety: { around: "calm", camera: "open", sound: "talk" }, picked: true, pick: { by: "me", name: "You", state: "Lagos", note: "Counting has started", at: ago(1) } },
+    { uid: "l2", name: "Kemi Ojo", avatar: "", want: "audio", place: "Unit 044, Surulere", at: ago(3), state: "waiting", region: "Lagos", safety: { around: "tense", camera: "no", sound: "whisper" } },
+  ],
+  updates: [{ id: "k1", uid: "l3", name: "Dayo Peters", place: "Unit 033, Yaba", text: "Materials arrived 40 minutes late. Counting tables are being set up now.", at: ago(9), from: "team" }, { id: "k2", uid: "l1", name: "Bayo Adeleke", place: "Unit 019, Mushin", text: "About 150 people in the line, calm.", at: ago(26), from: "team", done: ago(20), shown: ago(20) }],
+  people: [row("l1", "Bayo Adeleke", "Lagos", "Unit 019, Mushin", "LAG-014, phone", true), row("l3", "Dayo Peters", "Lagos", "Unit 033, Yaba", "LAG-021, drone and phone", true, "09:00 Yaba, 13:00 Surulere"), row("l4", "Tola Ige", "Lagos", "Unit 007, Epe", "", false)],
+  seated: [], hot: [],
+};
 const GROUPS = [{ cid: "g1", title: "Lagos reporters", members: 42 }, { cid: "g2", title: "Kano reporters", members: 38 }];
 
 export function CallersTryPanel({ onShow, flash, start }: { onShow: (u: UpdateRow) => void; flash: (m: string) => void; start?: "line" | "updates" | "people" }) {
@@ -103,7 +116,7 @@ const DroneScreen = () => (
     <circle cx="612" cy="180" r="17" fill="none" stroke="#fff" strokeWidth="4" /><circle cx="612" cy="180" r="10" fill="#e5122f" /><rect x="10" y="160" width="26" height="40" rx="5" fill="#000a" />
   </svg>
 );
-const INVITE: InviteView = { host: { name: "The Emerging Voices", username: "emergingvoices", avatar: "" }, access: "reporter", label: "Lagos volunteers", approve: true, why: "", me: null, live: null };
+const INVITE: InviteView = { host: { name: "The Emerging Voices", username: "emergingvoices", avatar: "" }, access: "reporter", leads: "", label: "Lagos volunteers", approve: true, why: "", me: null, live: null };
 const CREW: CrewView = {
   site: "https://naapp.tech", groups: GROUPS, canLink: [{ cid: "g3", title: "Rivers reporters", members: 12 }], team: TEAM,
   asking: [{ ...row("a1", "Halima Sani", "Kano", "Unit 077, Fagge", "phone", false), status: "asked" }],
@@ -118,6 +131,13 @@ export default function CallersTry() {
   const [inv, setInv] = useState<InviteView>(INVITE), [want, setWant] = useState<CallerWant | null>(null), [seatWant, setSeatWant] = useState<CallerWant>("audio"), [muted, setMuted] = useState(false), [air, setAir] = useState(false);
   const [on, setOn] = useState(true), [label, setLabel] = useState("Phone line"), [vol, setVol] = useState(0.8), [crop, setCrop] = useState<Crop>({ x: 0.08, y: 0.1, w: 0.82, h: 0.8 }), [note, setNote] = useState("");
   const [danger, setDanger] = useState(false);
+  const [desk, setDesk] = useState(DESK), [deskNote, setDeskNote] = useState("");
+  const deskAct = async (_: string, b: Record<string, unknown>, say = "") => {
+    const pick = b.on === false ? undefined : { by: "me", name: "You", state: "Lagos", note: String(b.note ?? ""), at: ago(0) };
+    if (b.action === "lead_pick") setDesk((d) => ({ ...d, line: d.line.map((e) => (e.uid === b.uid ? { ...e, pick } : e)) }));
+    if (b.action === "lead_update") setDesk((d) => ({ ...d, updates: d.updates.map((u) => (u.id === b.updateId ? { ...u, pick } : u)) }));
+    setDeskNote(say ? `In a live: ${say}` : ""); return true;
+  };
   const said = () => setNote("This is a try-out: nothing is changed or sent.");
   return (
     <div className="space-y-14">
@@ -130,13 +150,19 @@ export default function CallersTry() {
         {note && <p className="mt-3 text-center text-sm text-slate" role="status">{note}</p>}
       </section>
       <section><h2 className="font-display text-2xl text-ink">Safety first</h2>
-        <p className="mt-1 text-slate">Three taps say how it is where they are. Only the producers see it, and nothing on the reporter&apos;s phone ever makes a sound.</p>
+        <p className="mt-1 text-slate">Three taps say how it is where they are. Only the producers and the state&apos;s lead see it, and nothing on the reporter&apos;s phone ever makes a sound.</p>
         <div className="mt-5 grid justify-items-center gap-8 sm:grid-cols-2 lg:grid-cols-3">
           <Phone id="safety" title={danger ? "After “I'm in danger”" : "Waiting or backstage"}><div className="h-full overflow-y-auto bg-white p-4 text-ink">{danger ? <DangerCard sent seen msg={{ text: "We see you. Stay out of sight.", at: ago(0) }} onSafe={() => setDanger(false)} /> : <SafetyForm mine={{ around: "tense", camera: "hidden", sound: "talk" }} state="Kano" busy={false} err="" recorded onSave={said} onDanger={() => setDanger(true)} />}</div></Phone>
           <Phone id="hidden" title="On air, hidden" dark><HiddenSeatView label="Reporter in Kano" onAir cam={false} mic muted={muted} hears={false} stream={null} onMute={() => setMuted((m) => !m)} onHear={said} onLeave={said}
             dock={<SafetyDock mine={{ around: "tense", camera: "hidden", sound: "talk" }} msg={{ text: "Go on. We hear you well.", at: ago(1) }} onForm={said} onDanger={said} />} /></Phone>
           <Phone id="badge" title="The election reporter's badge"><div className="h-full overflow-y-auto p-3"><div className="card p-4"><ReporterBadgeCard b={{ offered: true, id: "passed", approved: true, badge: true, tookPart: true, mayShow: false, show: false }} host="The Emerging Voices" busy={false} onCheck={said} onShow={said} /></div></div></Phone>
         </div>
+      </section>
+      <section className="grid items-start gap-8 lg:grid-cols-2" data-try="desk">
+        <div><h2 className="font-display text-2xl text-ink">A lead for each state</h2>
+          <p className="mt-1 text-slate">One person you trust looks after one state from their phone. They see only that state&apos;s reporters, ring them into the waiting line, and put the best ones forward with a few words. Your producers see those at the top, and still decide who goes on air.</p>
+          <p className="mt-3 text-slate">Make their link in your team: <b>New link</b>, <b>State lead</b>, then the state.</p></div>
+        <div className="flex justify-center"><Phone id="statedesk" title="The state lead's phone"><div className="h-full overflow-y-auto p-3"><StateDeskView v={desk} id="sample" act={deskAct} busy="" err="" note={deskNote} /></div></Phone></div>
       </section>
       <section className="grid items-start gap-10 lg:grid-cols-2">
         <div data-try="crop"><h2 className="font-display text-2xl text-ink">A drone&apos;s picture, without its marks</h2>

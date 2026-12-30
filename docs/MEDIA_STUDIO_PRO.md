@@ -227,7 +227,7 @@ picture without its marks. Samples approved the same day ("Build it"). First use
 - **The line:** up to 500, longest waiting first; `line_up` gives a seat backstage (`moveStage`, why "line"). Nobody goes straight on air.
 - **Call up** writes a `calls/{id}` with `show` (the live's id), so CallManager and the push notification ring as for a call. There is no
   phone-to-phone connection: answering opens `/live/{id}?up={callId}`. Only the host's team, or people in this line, can be rung.
-- **Links:** Updates only, Reporter, Producer (one person, always approved). People, days, approval, a NotesChat group to put them in.
+- **Links:** Updates only, Reporter, State lead and Producer (these two for one person, always approved). People, days, approval, a NotesChat group to put them in.
   Withdrawing works at once. Linking a group posts a link in it that only its members can use, so nobody is rung who didn't agree.
   Approved producers become moderators with the studio role when the show goes on air (`airShow`).
 - **Input feeds** are extra seats owned by an account (`<uid>-<hex>`), each with its own small relay connection
@@ -239,8 +239,27 @@ picture without its marks. Samples approved the same day ("Build it"). First use
 - **Screens:** `CallersPanel`, `CrewManager` (/studio/team, the Team step, a sheet in the studio), `CrewJoin` (/studio/join/{code}), `CallIn`,
   `CallPhone` (/studio/device/{id}), `InputFeeds`; to try with sample people: /studio/callers and /studio?pro=1.
 - See also "Safety", "The election reporter's badge", "Standby guests" and "Saved moments" below (v0.344.0).
-- **Next:** a lead for each state (sees and brings up that state's reporters), and a drone's picture straight from the flying phone (WHIP).
+- **Next:** a drone's picture straight from the flying phone (WHIP).
 - **Tests:** `npm run test:studio-crew`, `npm run test:studio-crew-server`, and the smoke test opens the screens and keeps pictures.
+
+## State leads (v0.347.0)
+
+Owner, 30 Dec 2026: "Build ... state leads" (planned since "We just need to have a wide range of volunteers with different access everywhere").
+
+- **Access** `lead`, with `leads` (one of `NIGERIAN_STATES`) on the link and on the member. One person to a link, always approved by the host;
+  the host can also make a team member a lead under Change on /studio/team. A state can have more than one lead.
+- **The desk** `/studio/state/{live}` (`components/studio/StateDesk.tsx`), opened from their link while the show is live; made for a phone.
+  Server `lib/studio-lead-server.ts`, through `/api/studio/crew`: GET `view=lead`, POST `lead_call`, `lead_pick`, `lead_update`, `lead_quiet`.
+  Every step reads the member again, so taking someone out closes the desk at once.
+- **They see one state:** `line.region`, `updates.region` and `studioCrew.state` equal to theirs, and safety rows of that state without the
+  hidden seat. `region` is what the person said with their safety answers, else the state they joined with. A viewer who calls in without the
+  safety questions has no region, so only producers see them.
+- **They bring people to the line, never backstage.** A lead's ring is `callUp(..., lead)`: the entry carries `viaLead`, so `calledUp` is false
+  and answering puts them in the waiting line. It doesn't work while the line is closed. Near violence it stays silent, as a producer's does.
+- **Put forward:** `line/{uid}.pick { by, name, state, note, at }` with `picked: true`, and `updates/{id}.pick`. Producers' lists sort by safety,
+  then picks, then the longest waiting; a pick far down the line is still loaded.
+- **Danger** also pushes to the state's leads (no name, no place). Only a producer can mark it Seen.
+- **Tests:** `npm run test:studio-crew`, `npm run test:studio-leads-server`.
 
 ## Safety (v0.344.0)
 

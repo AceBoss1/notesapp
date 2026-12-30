@@ -236,6 +236,7 @@ jobs:
       # audio rooms against the emulator: the relay and Live mode (video on/off, the budget) with a stand-in Cloudflare
       - run: npm run test:rooms-server
       - run: npm run test:studio-crew-server
+      - run: npm run test:studio-leads-server
       - run: npm run test:studio-safety-server
       - run: npm run test:studio-moments-server
       - run: npm run test:observers-server

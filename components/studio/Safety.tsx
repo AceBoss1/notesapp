@@ -34,7 +34,7 @@ export function SafetyForm({ mine, state: state0, busy, err, recorded, onSave, o
   return (
     <div data-safety-form>
       <p className="font-ui text-lg font-bold">How is it where you are?</p>
-      <p className="mt-0.5 text-sm text-ink/70">Only the producers see this. Change it any time.</p>
+      <p className="mt-0.5 text-sm text-ink/70">Only the producers, and your state&apos;s lead, see this. Change it any time.</p>
       {!state0 && <label className="mt-3 block text-sm font-bold">Your state<select value={state} onChange={(e) => setState(e.target.value)} className="mt-1 w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm font-normal"><option value="">Choose your state</option>{NIGERIAN_STATES.map((s) => <option key={s}>{s}</option>)}<option>Outside Nigeria</option></select></label>}
       <Choice title="Around you" list={AROUND} value={a.around} onPick={(around) => setA((x) => ({ ...x, around }))} />
       <Choice title="Your camera" list={CAMERA_SAFE} value={a.camera} onPick={(camera) => setA((x) => ({ ...x, camera }))} />
