@@ -857,7 +857,7 @@ Bring people into your live by video, by sound, or both: viewers who call in, re
 
 **Add feed** (in the controls, on a computer with Chrome or Edge):
 
-- **A WhatsApp call:** answer it in WhatsApp Web in another tab, share that tab with its sound, and draw the frame round the caller so names and numbers stay out.
+- **A WhatsApp call:** answer it in WhatsApp Web in another tab, share that tab with its sound, and draw the frame round the caller so names and numbers stay out. They hear you through this computer's microphone, but not your other guests.
 - **A drone or a phone's screen:** show the flying phone on your computer, share that window, and drag the frame inside the numbers and buttons. Marks across the middle of the picture stay.
 - **Sound from this computer:** for a call through Phone Link on Windows, or a phone on a cable or a podcast box.
 - **A phone that carries calls:** scan the QR code with a spare phone and put it beside the one that takes the call, on loudspeaker. The show hears the caller, and the caller hears the show. No rented number.

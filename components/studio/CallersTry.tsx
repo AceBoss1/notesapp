@@ -56,7 +56,7 @@ function Phone({ title, children, dark, id }: { title: string; children: React.R
     </figure>
   );
 }
-const Scene = () => <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(#8fb7d6 0 38%, #b9c7a0 38% 46%, #c9a777 46%)" }}><div className="absolute bottom-[30%] left-[12%] h-[34%] w-[46%] rounded-sm bg-[#e9dcc3]" /><div className="absolute bottom-[30%] left-[24%] h-[18%] w-[12%] bg-[#6b4a2f]" /><div className="absolute bottom-[18%] right-[12%] h-[26%] w-[14%] rounded-t-full bg-[#3a4f7a]" /></div>;
+const Scene = () => <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(#8fb7d6 0 38%, #b9c7a0 38% 46%, #c9a777 46%)" }}><div className="absolute bottom-[30%] left-[12%] h-[34%] w-[46%] rounded-sm" style={{ background: "#e9dcc3" }} /><div className="absolute bottom-[30%] left-[24%] h-[18%] w-[12%] bg-[#6b4a2f]" /><div className="absolute bottom-[18%] right-[12%] h-[26%] w-[14%] rounded-t-full bg-[#3a4f7a]" /></div>;
 // A drone app's screen, drawn: the picture with numbers and buttons round its edges.
 const DroneScreen = () => (
   <svg viewBox="0 0 640 360" className="block w-full" role="img" aria-label="A drone app's screen, with numbers and buttons round the edges">
