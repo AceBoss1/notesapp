@@ -50,7 +50,7 @@ const entry = async (u: string) => (await room.collection("line").doc(u).get()).
   assert.deepEqual([v.line.map((e) => e.uid), v.updates.map((u) => u.uid), v.people.map((p) => p.uid).sort()], [["la"], ["la"], ["la", "lc"]]);
   assert.deepEqual([k.line.map((e) => e.uid), k.updates.map((u) => u.uid), k.people.map((p) => p.uid)], [["lb"], ["lb"], ["lb"]], "and never themselves");
   // A lead is not a producer.
-  for (const p of [K.lineView(db, "llag", ID), K.reportersFor(db, "llag", ID), K.lineStep(db, "llag", ID, "la", "up"), K.lineStep(db, "llag", ID, "la", "drop"), K.callUp(db, "llag", ID, "lc", now(), deps), K.setLineOpen(db, "llag", ID, "everyone"), K.setSafety(db, "llag", ID, false), K.quietly(db, "llag", ID, "la", { text: "hi" })]) await fails(p, 403);
+  await Promise.all([K.lineView(db, "llag", ID), K.reportersFor(db, "llag", ID), K.lineStep(db, "llag", ID, "la", "up"), K.lineStep(db, "llag", ID, "la", "drop"), K.callUp(db, "llag", ID, "lc", now(), deps), K.setLineOpen(db, "llag", ID, "everyone"), K.setSafety(db, "llag", ID, false), K.quietly(db, "llag", ID, "la", { text: "hi" })].map((p) => fails(p, 403)));
 
   // Putting forward: only their own, and it's the first the producers see.
   await fails(L.leadPick(db, "lkan", ID, "la", true, ""), 403, /state/); await fails(L.leadPick(db, "llag", ID, "lc", true, ""), 409);
