@@ -33,7 +33,7 @@ const approve = async (who: string, sizes: string[], until = 5 * 3600_000) => { 
 (async () => {
   for (const u of ["host", "ed", "view"]) await db.doc(`users/${u}`).set({ uid: u, username: u, displayName: u, emailVerified: true });
   await room.set({
-    hostUid: "host", hostName: "Host", status: "live", mode: "relay", title: "The show", pro: true, program: ["host"], stageVideo: true, speakers: ["ed"], createdAt: iso(), stageMode: "approve", hands: {}, videoOn: {}, editors: { ed: { name: "Ed", at: iso() } },
+    hostUid: "host", hostName: "Host", status: "live", mode: "relay", title: "The show", pro: true, program: ["host"], stageVideo: true, speakers: ["ed"], createdAt: iso(), stageMode: "approve", hands: {}, videoOn: {}, mods: { ed: { name: "Ed", at: iso(), by: "host", perms: ["studio"] } },
     joined: { host: { ...here, name: "Host" }, ed: { ...here, name: "Ed" } }, profile: { hostUsername: "host", audience: "everyone", gifts: true, notified: false },
   });
   await room.collection("people").doc("view").set({ ...here, name: "view" });
@@ -54,6 +54,7 @@ const approve = async (who: string, sizes: string[], until = 5 * 3600_000) => { 
   // ── an event's screen: 1080p, on the host's approval ──
   await fails(S.screenLink(db, "host", "scr1", "screen", false, at()), 403);
   await P.savePictureSwitches(db, admin, { on: true }, at()); await approve("@host", ["screen"]);
+  await P.keepPicture(db, "scr1", await rd(), at()); assert.equal((await rd()).sharp?.size, "screen");
   const led = await S.screenLink(db, "host", "scr1", "screen", false, at()); await S.screenState(db, led.key, at()); assert.ok(isWide(await rd(), T), "cameras on air are asked for 1080p");
   await pull(led.key); await pull(led.key, "small"); assert.deepEqual(asked.splice(0), ["a", "c"]);
 
