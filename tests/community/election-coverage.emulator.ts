@@ -79,6 +79,8 @@ const boss = { uid: "el-boss", email: "boss@example.test", super: true };
   await fails(R.joinRoom(db, "el-l2", plain.id, t(1)), 409);
   for (const u of ["el-l0", "el-l1", "el-l2", "el-l3"]) await R.joinRoom(db, u, live.id, t(1));
   await R.relayStep(db, "el-host", live.id, { op: "video", offer, mid: "1" }, t(2), deps);
+  // The recorder is sending, so the host's heartbeats leave its part alone (one that went quiet would be closed: tried below).
+  await S.ingestChunk(db, (await room(live.id)).recording!.rid, "stage", 1, new Uint8Array(10), recDeps, t(595));
   await R.beatRoom(db, "el-host", live.id, t(600), deps);
   const beat = await R.beatRoom(db, "el-host", live.id, t(620), deps);
   assert.equal(beat.host?.election, true);
@@ -111,7 +113,7 @@ const boss = { uid: "el-boss", email: "boss@example.test", super: true };
   assert.equal((await rec(rid1)).hours, ELECTION_PART_HOURS);
   assert.equal(starts.at(-1)?.maxSeconds, ELECTION_PART_HOURS * 3600);
   await S.recorderStatus(db, rid1, "recording", "", t(5));
-  await S.ingestChunk(db, rid1, "stage", 1, new Uint8Array(10), recDeps, t(10));
+  await S.ingestChunk(db, rid1, "stage", 2, new Uint8Array(10), recDeps, t(11 * H - 5));
   await S.finalizeRecording(db, rid1, { hadVideo: true, seconds: 39_600 }, recDeps, t(11 * H));
   const r2 = (await room(live.id)).recording!;
   assert.notEqual(r2.rid, rid1, "the next part started by itself");

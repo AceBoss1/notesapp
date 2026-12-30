@@ -51,6 +51,7 @@ test("a forged unsubscribe link does nothing", async ({ request }) => {
 // with the run ("screens"), for looking over a change and for the help articles.
 test("callers: the try-out screens open and work", async ({ page }, info) => {
   test.setTimeout(120_000); // two pages and a picture of every screen
+  await page.emulateMedia({ reducedMotion: "reduce" }); // pages that glide while scrolling move a button from under the tap
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const shot = (name: string, sel: string) => page.locator(sel).first().screenshot({ path: info.outputPath(`screen-${info.project.name}-${name}.png`) });
