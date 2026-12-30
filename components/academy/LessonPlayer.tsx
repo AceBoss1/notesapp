@@ -8,6 +8,7 @@ import { remark } from "remark";
 import html from "remark-html";
 import { remarkLinkify } from "@/lib/linkify";
 import { fetchLesson, submitQuiz, useCourse, type LessonContent } from "@/lib/courses-client";
+import { loadYouTubeApi, type YTPlayer } from "@/lib/youtube-player";
 import { courseHref, durationLabel, isPaid, lessonHref, nairaLabel, plural, progressOf, youtubeEmbed, type Enrolment, type Lesson, type Quiz, type QuizGrade, type VideoCredit } from "@/lib/courses";
 import { deviceLabel, getDeviceId } from "@/lib/device";
 import dynamic from "next/dynamic";
@@ -335,27 +336,6 @@ function YouTubeWithNotes({ videoId, credit, notes, onWatched }: { videoId: stri
 }
 
 // ---- video lessons ----
-type YTPlayer = { getCurrentTime(): number; getDuration(): number; getPlayerState(): number };
-type YTNamespace = { Player: new (el: HTMLIFrameElement, opts: { events?: Record<string, (e: unknown) => void> }) => YTPlayer };
-declare global { interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void } }
-
-let ytApi: Promise<YTNamespace> | null = null;
-function loadYouTubeApi(): Promise<YTNamespace> {
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (!ytApi) {
-    ytApi = new Promise<YTNamespace>((resolve, reject) => {
-      const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { prev?.(); if (window.YT) resolve(window.YT); };
-      const s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      s.async = true;
-      s.onerror = () => { ytApi = null; reject(new Error("YouTube's player didn't load")); };
-      document.head.appendChild(s);
-    });
-  }
-  return ytApi;
-}
-
 // The privacy-enhanced embed, responsive 16:9. Seconds actually played are added up (seeking ahead doesn't count), and
 // onWatched fires once they reach 90% of the video.
 function YouTubeLesson({ videoId, onWatched }: { videoId: string; onWatched?: () => void }) {

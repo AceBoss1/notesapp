@@ -283,6 +283,14 @@ test("a crowd live: the sample page, the full page and the invitation", async ({
     await expect(page.locator("[data-crowd-promo]").nth(1)).toContainText("Valentine challenge");
     await shot(`election-${when}`);
   }
+  // While the crowd watches YouTube's player: nothing of ours in front of it, both counts beside each other. The sample asks YouTube for nothing.
+  await page.goto("/watch/sample?page=youtube", { waitUntil: "load" });
+  await expect(page.locator("[data-tube-player]")).toBeVisible();
+  await expect(page.locator("[data-crowd-player]")).toHaveCount(0);
+  await expect(page.locator("[data-tube-counts]")).toContainText("82,540 watching on NotesApp");
+  await expect(page.locator("[data-tube-counts]")).toContainText("84,510 on YouTube");
+  await expect(page.getByRole("navigation", { name: "Where else to watch" })).not.toContainText("YouTube");
+  await shot("crowd-youtube");
   await page.goto("/nigeriadecides2027", { waitUntil: "load" });
   await expect(page).toHaveURL(/\/NigeriaDecides2027$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nigeria Decides 2027");

@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CROWD_BEAT_MS, CROWD_GUESTS_MAX, CROWD_MAX, crowdDoor, crowdLink, crowdQuiet, linkList, type CrowdLinks, type CrowdNow } from "@/lib/crowd";
 import { sampleNow } from "@/lib/crowd-sample";
+import { TUBE_CROWD, tubeCounts, type TubeNow } from "@/lib/crowd-tube";
+import type { PromoCard } from "@/lib/crowd-promos";
 import { ELECTION_SITE } from "@/lib/election-coverage";
 import { electionHref } from "@/lib/election-page";
 import { CHAT_SOURCE_LABEL } from "@/lib/live-destinations";
 import { CrowdInvite, CrowdPromo } from "./CrowdJoin";
 import CrowdPlayer from "./CrowdPlayer";
+import TubePlayer from "./TubePlayer";
 
 // The page a big crowd watches (lib/crowd.ts; the sample was approved by the owner on 30 Dec 2026): the video, how many are watching, the
 // line and the comments, and always where else the same live is on. When it's full it says so and sends people to those channels; members
@@ -20,14 +23,22 @@ export async function isMember(): Promise<boolean> {
   return new Promise((res) => { const t = setTimeout(() => res(false), 5_000); const off = onAuthStateChanged(auth, (u) => { clearTimeout(t); res(!!u); setTimeout(() => off(), 0); }); });
 }
 
+// tube: YouTube's player instead of ours (lib/crowd-tube.ts), with no limit on how many. id is then the live of ours that's on beside it, or
+// "" when there's none, and rest what the page shows without one.
 // page: shown at the election's own address (components/crowd/ElectionPage.tsx), above: its row of lives when several are on (many).
-export default function CrowdPage({ id, media, title, poster, sample, page, many, above }: { id: string; media: string; title: string; poster: string; sample?: CrowdNow; page?: boolean; many?: boolean; above?: ReactNode }) {
+export type TubeRest = { links: CrowdLinks; promos: PromoCard[]; invite: boolean };
+export default function CrowdPage({ id, media, title, poster, sample, page, many, above, tube, rest }: { tube?: TubeNow; rest?: TubeRest; id: string; media: string; title: string; poster: string; sample?: CrowdNow; page?: boolean; many?: boolean; above?: ReactNode }) {
   const [now, setNow] = useState<CrowdNow | null>(sample ?? null);
-  const [state, setState] = useState<"loading" | "missing" | "full" | "in">(sample ? "in" : "loading");
+  const [state, setState] = useState<"loading" | "missing" | "full" | "in">(sample || tube ? "in" : "loading");
+  const [playing, setPlaying] = useState(false); // YouTube's player is
+  const [refused, setRefused] = useState(false); // YouTube won't show this video here
+  const tubeRef = useRef(tube);
+  tubeRef.current = tube;
+  useEffect(() => setRefused(false), [tube?.id]);
   const [quiet, setQuiet] = useState(false);
   const [checking, setChecking] = useState(false);
   const [note, setNote] = useState("");
-  const inside = useRef(false);
+  const inside = useRef(!!tube); // YouTube's player has room for everyone
   const member = useRef<boolean | null>(null);
   const nowRef = useRef<CrowdNow | null>(null);
   const direct = useRef(true); // read the file beside the video; the app's own copy once that didn't work
@@ -48,9 +59,10 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
   }, [id, media, sample]);
 
   const look = useCallback(async () => {
+    if (!id) return;
     try {
       const n = await read();
-      if (!n) { if (!nowRef.current) setState("missing"); return; }
+      if (!n) { if (!nowRef.current && !tubeRef.current) setState("missing"); return; }
       nowRef.current = n; setNow(n); setQuiet(crowdQuiet(n));
       if (inside.current) return;
       // Only a nearly full live needs to know who has an account, so the sign-in code isn't even loaded before then.
@@ -60,20 +72,20 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
       setState(door === "full" ? "full" : "in");
     } catch {
       if (nowRef.current) setQuiet(crowdQuiet(nowRef.current)); // keep what's on screen
-      else setState((s) => (s === "loading" ? "missing" : s));
+      else if (!tubeRef.current) setState((s) => (s === "loading" ? "missing" : s));
     }
-  }, [read]);
+  }, [id, read]);
   useEffect(() => {
     let dead = false, t = 0;
-    const loop = async () => { if (document.visibilityState === "visible" || !nowRef.current) await look(); if (!dead) t = window.setTimeout(loop, POLL_MS + Math.random() * 4_000); };
+    const loop = async () => { if (document.visibilityState === "visible" || !nowRef.current) await look(); if (!dead) t = window.setTimeout(loop, (tubeRef.current && tubeRef.current.s > 100 ? 3 : 1) * POLL_MS + Math.random() * 4_000); }; // a crowd of hundreds of thousands reads less often
     void loop();
     return () => { dead = true; window.clearTimeout(t); };
   }, [look]);
 
   // "Still watching": one page in `sample` says so once a minute, and stands for that many.
-  const live = state === "in" && now?.status === "live";
+  const live = state === "in" && !!id && now?.status === "live";
   useEffect(() => {
-    if (!live || sample) return;
+    if (!live || sample || tubeRef.current) return;
     const beat = () => {
       const k = nowRef.current?.sample ?? 1;
       if (Math.random() * k < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, sample: k }), keepalive: true }).catch(() => {});
@@ -82,6 +94,17 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
     const t = window.setInterval(beat, CROWD_BEAT_MS);
     return () => window.clearInterval(t);
   }, [live, id, sample]);
+  // The same on YouTube's player, only while it plays. A big crowd's first word is spread over a minute.
+  useEffect(() => {
+    if (!playing || sample) return;
+    const beat = () => {
+      const k = tubeRef.current?.s ?? 1;
+      if (Math.random() * k < 1) void fetch("/api/lives/crowd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: TUBE_CROWD, sample: k }), keepalive: true }).catch(() => {});
+    };
+    let t = 0;
+    const first = window.setTimeout(() => { beat(); t = window.setInterval(beat, CROWD_BEAT_MS); }, (tubeRef.current?.s ?? 1) > 1 ? Math.random() * CROWD_BEAT_MS : 1_000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [playing, sample]);
 
   // Commenting and joining the line happen in the live itself, which needs an account.
   const goIn = async () => {
@@ -99,7 +122,9 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
   const again = async () => { setChecking(true); await look(); setChecking(false); setNote(inside.current ? "" : "Still full. Try again in a minute."); };
 
   const heading = now?.title || title || "Live on NotesApp";
-  const links = now?.links;
+  const links = now?.links ?? rest?.links, promos = now?.promos ?? rest?.promos ?? [];
+  const counts = tube ? tubeCounts(tube) : null, ours = !tube || (refused && live && !!media); // which player
+  const elsewhere = linkList(links).filter((l) => !tube || l.kind !== "youtube");
   const pill = "rounded-full px-5 py-2.5 font-ui text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
   const profile = now?.host.username ? `/u/${now.host.username}` : "/lives";
   return (
@@ -129,27 +154,38 @@ export default function CrowdPage({ id, media, title, poster, sample, page, many
             {now?.tag && <p className="mt-1 font-ui text-sm font-semibold text-[#FFB9C8]">{now.tag}</p>}
             <div className="mt-5 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem]">
               <div className="min-w-0">
-                {now?.status === "ended" ? (
+                {tube && !ours ? (refused ? (
+                  <div className="flex aspect-video flex-col items-center justify-center bg-black/50 px-6 text-center">
+                    <p className="font-ui text-lg font-semibold">This live plays on YouTube only</p>
+                    <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(tube.id)}`} target="_blank" rel="noopener" className={`${pill} mt-4 bg-white text-[#1A1210]`}>Watch on YouTube</a>
+                  </div>
+                ) : <TubePlayer id={tube.id} title={heading} onPlaying={setPlaying} onRefused={() => setRefused(true)} sample={!!sample} />) : now?.status === "ended" ? (
                   <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-black/50 px-6 text-center">
                     <p className="font-display text-2xl">This live has ended</p>
                     <a href={profile} className={`${pill} mt-4 bg-white text-[#1A1210]`}>See what&apos;s next</a>
                   </div>
                 ) : <CrowdPlayer src={sample || !media ? "" : `${media}/live/${encodeURIComponent(id)}`} poster={now?.poster || poster} title={heading} ready={state === "in"} quiet={quiet} low={!!now?.low} />}
-                {live && <p className="mt-3 text-white/70">{count(now.watching)} watching here</p>}
-                {quiet && <p className="mt-3 rounded-xl bg-white/10 px-4 py-3 text-sm" role="status">The picture here has stopped for a moment. It comes back by itself, and the same live is on our other channels.</p>}
-                {live && (
+                {live && !tube && <p className="mt-3 text-white/70">{count(now.watching)} watching here</p>}
+                {counts && (counts.ours !== null || counts.youtube !== null) && (
+                  <div className="mt-3 text-white/80" data-tube-counts>
+                    <p className="flex flex-wrap gap-x-5">{counts.ours !== null && <span><b className="font-ui text-lg text-white">{count(counts.ours)}</b> watching on NotesApp</span>}{counts.youtube !== null && <span><b className="font-ui text-lg text-white">{count(counts.youtube)}</b> on YouTube</span>}</p>
+                    {counts.ours !== null && counts.youtube !== null && <p className="text-sm text-white/65">NotesApp&apos;s number is our own count, not YouTube&apos;s.</p>}
+                  </div>
+                )}
+                {quiet && ours && <p className="mt-3 rounded-xl bg-white/10 px-4 py-3 text-sm" role="status">The picture here has stopped for a moment. It comes back by itself, and the same live is on our other channels.</p>}
+                {(live || tube) && (
                   <div className="mt-4 flex flex-wrap gap-2.5">
-                    <button type="button" onClick={() => void goIn()} className={`${pill} bg-white text-[#1A1210]`}>{now.callIn ? "Ask to join the line" : "Join the live"}</button>
+                    {live && <button type="button" onClick={() => void goIn()} className={`${pill} bg-white text-[#1A1210]`}>{now.callIn ? "Ask to join the line" : "Join the live"}</button>}
                     <button type="button" onClick={() => void share()} className={`${pill} bg-white/15`}>Share</button>
                   </div>
                 )}
                 {note && <p className="mt-2 text-sm text-white/80" role="status">{note}</p>}
-                {live && now.invite && <CrowdInvite id={id} page={page} member={isMember} now={!!sample} />}
-                {now && <CrowdPromo cards={now.promos ?? []} />}
-                {now?.status !== "ended" && linkList(links).length > 0 && (
+                {(live ? now.invite : !!tube && rest?.invite) && <CrowdInvite id={id} page={page} member={isMember} now={!!sample} />}
+                {(now || tube) && <CrowdPromo cards={promos} />}
+                {(tube || now?.status !== "ended") && elsewhere.length > 0 && (
                   <nav aria-label="Where else to watch" className="mt-6">
                     <p className="text-sm text-white/70">Also live on</p>
-                    <div className="mt-2 flex flex-wrap gap-2">{linkList(links).map((l) => <a key={l.kind} href={l.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/25 px-4 py-2 font-ui text-sm font-semibold hover:bg-white/10">{l.name}</a>)}</div>
+                    <div className="mt-2 flex flex-wrap gap-2">{elsewhere.map((l) => <a key={l.kind} href={l.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/25 px-4 py-2 font-ui text-sm font-semibold hover:bg-white/10">{l.name}</a>)}</div>
                   </nav>
                 )}
               </div>

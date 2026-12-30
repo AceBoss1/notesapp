@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.355.0",
+    bump: "minor",
+    date: "2026-12-30",
+    changes: [
+      { kind: "added", text: "Our election live can play in YouTube's own player on notesapp.name.ng/NigeriaDecides2027, for any number of people. Tap play to watch. The page shows how many are watching on NotesApp and on YouTube." },
+      { kind: "added", text: "For our team: Admin → Election coverage → What the crowd watches. One tap moves everyone between YouTube's player and our own." },
+    ],
+  },
+  {
     version: "v0.354.0",
     bump: "minor",
     date: "2026-12-30",

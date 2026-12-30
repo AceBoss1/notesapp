@@ -8,7 +8,8 @@ import { CrowdInvite, CrowdPromo } from "./CrowdJoin";
 import CrowdPage, { isMember } from "./CrowdPage";
 
 // /NigeriaDecides2027 (lib/election-page.ts): the live that's on, or when the next one is. The page asks for the list of lives every few
-// seconds, so the next live starts here by itself, and someone watching one that ends is taken to the one that's still on.
+// seconds, so the next live starts here by itself, and someone watching one that ends is taken to the one that's still on. When Admin has
+// the crowd on YouTube's player (lib/crowd-tube.ts) the page shows that, whichever of our lives is on beside it.
 const POLL_MS = 10_000;
 export default function ElectionPage({ info, media, at, sample }: { info: ElectionPageInfo; media: string; at: number; sample?: OnNow }) {
   const [on, setOn] = useState<OnNow | null>(sample ?? null);
@@ -25,10 +26,13 @@ export default function ElectionPage({ info, media, at, sample }: { info: Electi
     }
     try { const r = await fetch("/api/lives/crowd?on=1"); if (r.ok) setOn((await r.json()) as OnNow); } catch { /* keep what's on screen */ }
   }, [media, sample]);
+  const yt = on ? on.yt : info.yt;
+  const big = useRef(false);
+  big.current = !!yt && yt.s > 100;
   useEffect(() => {
     setAsked(new URLSearchParams(window.location.search).get("live"));
     let dead = false, t = 0;
-    const loop = async () => { if (document.visibilityState === "visible") await look(); if (!dead) t = window.setTimeout(loop, POLL_MS + Math.random() * 4_000); };
+    const loop = async () => { if (document.visibilityState === "visible") await look(); if (!dead) t = window.setTimeout(loop, (big.current ? 3 : 1) * POLL_MS + Math.random() * 4_000); };
     void loop();
     return () => { dead = true; window.clearTimeout(t); };
   }, [look]);
@@ -37,6 +41,9 @@ export default function ElectionPage({ info, media, at, sample }: { info: Electi
   const live = chosenLive(lives, asked, watching.current);
   useEffect(() => { watching.current = live?.id ?? null; }, [live?.id]);
   const choose = (l: OnLive) => { setAsked(l.id); window.history.replaceState(null, "", `${window.location.pathname}?live=${encodeURIComponent(l.id)}`); };
+  if (yt) {
+    return <CrowdPage key="tube" id={live?.id ?? ""} media={media} title={live?.title ?? ELECTION_TITLE} poster="" page tube={yt} rest={{ links: info.links, promos: info.promos, invite: info.invite }} />;
+  }
   if (live) {
     return (
       <CrowdPage key={live.id} id={live.id} media={media} title={live.title} poster="" page many={lives.length > 1}

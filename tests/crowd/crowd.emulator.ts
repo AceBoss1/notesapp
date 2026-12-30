@@ -6,6 +6,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import * as C from "../../lib/crowd-server";
 import { CROWD_NOW_MS, type CrowdNow } from "../../lib/crowd";
+import { TUBE_CROWD, type TubeCheck } from "../../lib/crowd-tube";
 import { ELECTION_TAG } from "../../lib/election-coverage";
 import * as E from "../../lib/election-coverage-server";
 import { guestView, resetGuestViews } from "../../lib/live-guests-server";
@@ -32,7 +33,7 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
 
 (async () => {
   E.resetElectionCache(); C.resetCrowdSamples();
-  await Promise.all(["_latest", "_on", "cr-live", "cr-plain", "cr-paid"].map(async (d) => db.recursiveDelete(db.doc(`liveCrowds/${d}`))));
+  await Promise.all(["_latest", "_on", "_election", "cr-live", "cr-plain", "cr-paid"].map(async (d) => db.recursiveDelete(db.doc(`liveCrowds/${d}`))));
   await db.doc("serverConfig/electionCoverage").delete();
   await db.doc("users/cr-host").set({ uid: "cr-host", username: "cr_host" });
   await db.doc("users/cr-teen").set({ uid: "cr-teen", username: "cr_teen", teen: true });
@@ -95,21 +96,54 @@ const rec = (rid: string, roomId: string) => db.doc(`roomRecordings/${rid}`).set
   assert.equal((await C.electionPageInfo(db, t(12))).again, "/u/cr_host");
   await db.doc("communityRooms/cr-live").update({ speakers: [] });
 
+  // ── the crowd on YouTube's player ──
+  const V = "dQw4w9WgXcQ", W = "aaaaaaaaaaa";
+  const on = () => JSON.parse(text("live/on.json")) as Awaited<ReturnType<typeof C.onNow>>;
+  const yes: TubeCheck = { embeds: true, state: "live", viewers: 84_510 };
+  let asked = 0;
+  const ask = async () => { asked++; return yes; };
+  await fails(C.checkTube(V, async () => ({ ...yes, embeds: false }), "k".repeat(30)), 400);
+  await fails(C.checkTube(V, async () => null, "k".repeat(30)), 400);
+  assert.equal(await C.checkTube(V, async () => { throw new Error("down"); }, "k".repeat(30)), "unsure");
+  assert.equal(await C.checkTube(V, ask, ""), "nokey");
+  assert.equal(asked, 0);
+  await fails(C.crowdBeat(db, TUBE_CROWD, 1, t(13)), 404);
+  await assert.rejects(E.saveElectionTube(db, { ...boss, super: false }, { on: true, link: V }, t(13)));
+  await assert.rejects(E.saveElectionTube(db, boss, { on: true, link: "https://www.youtube.com/@na/live" }, t(13)), /own link/);
+  await C.setTube(db, (await E.saveElectionTube(db, boss, { on: true, link: `https://youtu.be/${V}` }, t(13))).tube, store, t(13));
+  assert.deepEqual([on().yt, on().lives.map((l) => l.id)], [{ id: V, s: 1 }, ["cr-live"]]);
+  assert.equal((await C.electionPageInfo(db, t(13))).yt?.id, V, "there from the first paint");
+  for (let i = 0; i < 3; i++) await C.crowdBeat(db, TUBE_CROWD, 100, t(14));
+  await C.tickTube(db, store, t(14), ask);
+  assert.deepEqual([on().yt!.n, on().yt!.y, on().yt!.s], [3, 84_510, 100], "YouTube's number sets how many pages call home");
+  C.resetTubeTicks();
+  assert.equal(await C.tickTube(db, store, t(18), ask), null, "another server, too soon");
+  C.resetTubeTicks();
+  await C.tickTube(db, store, t(26), ask);
+  assert.deepEqual([asked, on().yt!.y], [1, 84_510], "YouTube is asked once a minute, and its number stays meanwhile");
+  await C.ingestPiece(db, "cr-live-rec-1", piece(3), store, t(27));
+  assert.equal(on().yt?.id, V, "a live's own line leaves it there");
+  await C.setTube(db, { on: true, id: W }, store, t(28));
+  assert.deepEqual([on().yt!.id, on().yt!.n, on().yt!.y], [W, 3, undefined], "a new video keeps our count and waits for YouTube's");
+  await C.setTube(db, (await E.saveElectionTube(db, boss, { on: false, link: W }, t(29))).tube, store, t(29));
+  assert.deepEqual([on().yt, (await E.getElectionCoverage(db, 0)).tube], [undefined, { on: false, id: W }]);
+  await fails(C.crowdBeat(db, TUBE_CROWD, 1, t(30)), 404);
+
   // ── the next recording part goes on ──
   await db.doc("communityRooms/cr-live").update({ "recording.rid": "cr-live-rec-2" });
   await rec("cr-live-rec-2", "cr-live");
-  assert.equal((await C.ingestPiece(db, "cr-live-rec-1", piece(3), store, t(16))).n, 3, "the old part's last piece still counts");
-  assert.equal((await C.ingestPiece(db, "cr-live-rec-2", piece(1), store, t(20))).n, 4);
-  await fails(C.ingestPiece(db, "cr-live-rec-1", piece(4), store, t(24)), 409);
-  assert.match(text("live/cr-live/low.m3u8"), /low\/3\.ts\n#EXT-X-DISCONTINUITY\n/);
+  assert.equal((await C.ingestPiece(db, "cr-live-rec-1", piece(4), store, t(31))).n, 4, "the old part's last piece still counts");
+  assert.equal((await C.ingestPiece(db, "cr-live-rec-2", piece(1), store, t(35))).n, 5);
+  await fails(C.ingestPiece(db, "cr-live-rec-1", piece(5), store, t(39)), 409);
+  assert.match(text("live/cr-live/low.m3u8"), /low\/4\.ts\n#EXT-X-DISCONTINUITY\n/);
 
   // ── the end ──
-  assert.equal(await C.endCrowd(db, "cr-live", store, t(30)), false, "not while it's on");
+  assert.equal(await C.endCrowd(db, "cr-live", store, t(40)), false, "not while it's on");
   await db.doc("communityRooms/cr-live").update({ status: "ended" });
-  assert.equal(await C.endCrowd(db, "cr-live", store, t(30)), true);
+  assert.equal(await C.endCrowd(db, "cr-live", store, t(40)), true);
   assert.equal(now().status, "ended");
   const over = await C.onNow(db);
-  assert.deepEqual([over.lives, over.last], [[], t(30).toISOString()]);
+  assert.deepEqual([over.lives, over.last], [[], t(40).toISOString()]);
   assert.match(text("live/cr-live/mid.m3u8"), /ENDLIST/);
   assert.equal(await C.endCrowd(db, "cr-plain", store, t(30)), false);
   await db.doc("serverConfig/electionCoverage").delete();

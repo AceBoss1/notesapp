@@ -80,6 +80,25 @@ is open to everyone (never a paid, followers', subscribers', community or teen's
 - The backup page keeps its own address: this one can't answer while the app is down.
 - To retire it for another event, change `ELECTION_PATH`, `ELECTION_TITLE` and `ELECTION_TAG` together.
 
+## The crowd on YouTube's player
+
+"Can we stream YouTube to our #NigeriaDecides2027 page so everyone views the YouTube live from our page... and still maintain our views count on YouTube
+and separate on notesapp"; "Allow the views to double count" (owner, 30 Dec 2026; samples approved the same day).
+
+- **Admin → Election coverage → What the crowd watches** (`serverConfig/electionCoverage.tube`): YouTube's player or ours, and the YouTube live's own link.
+  The page reads the choice from `live/on.json` (`yt`), so everyone moves in under a minute. It works with none of our own lives on, so a recorder that
+  stops doesn't take the page down.
+- **YouTube's rules** (developers.google.com/youtube/terms): its own player, at least 200 by 200, nothing in front of it, no copy of its video. Its numbers
+  stand beside ours, marked, and are never added to them. A video that starts by itself isn't counted, so viewers tap play. Advertisers' video adverts
+  and commercial breaks may not be in what goes to YouTube, in lives too (support.google.com/youtube/answer/154235); a still card of up to 5 seconds may.
+- **Counts** (`tickTube`): ours from the pages while YouTube's player plays there (`liveCrowds/_election`), one page in up to 10,000 for a crowd of
+  millions; YouTube's once a minute with `YOUTUBE_API_KEY` (1,440 of the 10,000 units a day). Without the key only ours shows.
+- **The link is checked** when it's saved: a video YouTube won't play on other sites is refused, with what to change (Allow embedding). Admin plays it too.
+- **If YouTube stops:** choose Our own player. It needs a live of ours that is being recorded. A viewer whose YouTube player refuses the video gets ours by
+  itself when there is one, or a button to YouTube.
+- **Each new YouTube live has a new link.** Paste it and press "Move everyone to this live": people watching go on with it. Keep each under 12 hours, or YouTube
+  may not keep its replay (support.google.com/youtube/answer/6247592).
+
 ## What goes out (YouTube, Facebook, LinkedIn and the crowd page)
 
 - For a live that goes out as it happens, the recorder adds `?ms=1000` and `RecorderPage` fills the tab, 1280×720, with the studio's own picture

@@ -8,6 +8,7 @@ import {
 } from "./crowd";
 import { DEFAULT_PROMOS, promoCards, type PromoId, type PromoState } from "./crowd-promos";
 import { standbyHtml } from "./crowd-standby";
+import { TUBE_ASK_MS, TUBE_CROWD, TUBE_TICK_MS, readTube, type Tube, type TubeCheck, type TubeNow } from "./crowd-tube";
 import { ELECTION_SITE, ELECTION_TAG } from "./election-coverage";
 import { getElectionCoverage, isElectionLive } from "./election-coverage-server";
 import { showsSources } from "./live-destinations";
@@ -124,7 +125,7 @@ async function noteOn(db: Firestore, store: CrowdStore, l: { id: string; title: 
   const next = await db.runTransaction(async (t) => {
     const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
     const old = cur?.lives?.find((x) => x.id === l.id);
-    const o: OnNow = { v: 1, at, last: at, lives: [...(cur?.lives ?? []).filter((x) => x.id !== l.id), ...(ended ? [] : [{ ...l, since: old?.since ?? at, at }])].slice(-20) };
+    const o: OnNow = { v: 1, at, last: at, lives: [...(cur?.lives ?? []).filter((x) => x.id !== l.id), ...(ended ? [] : [{ ...l, since: old?.since ?? at, at }])].slice(-20), ...(cur?.yt ? { yt: cur.yt } : {}) };
     t.set(onRef(db), o);
     return o;
   });
@@ -135,7 +136,7 @@ export const onNow = async (db: Firestore, now = new Date()): Promise<OnNow> => 
 export async function electionPageInfo(db: Firestore, now = new Date()): Promise<ElectionPageInfo> {
   const c = await getElectionCoverage(db, now.getTime()), host = c.entries.find((e) => e.kind === "host")?.label.replace(/^@/, "") ?? "";
   const p = c.promos ?? DEFAULT_PROMOS;
-  return { dates: c.dates, links: c.links ?? {}, invite: p.invite, promos: promoCards(p, await promoStates(db, now)), again: host ? `/u/${encodeURIComponent(host)}` : "" };
+  return { dates: c.dates, links: c.links ?? {}, invite: p.invite, promos: promoCards(p, await promoStates(db, now)), again: host ? `/u/${encodeURIComponent(host)}` : "", ...(c.tube?.on && c.tube.id ? { yt: { id: c.tube.id, s: 1 } } : {}) };
 }
 // Whether someone with an account who opened a live's link goes to the page (its host and anyone with a job or a place in it don't).
 export async function opensOnPage(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ page: boolean }> {
@@ -169,6 +170,73 @@ export const standbyUrl = (id?: string) => (mediaBase() ? `${mediaBase()}/live/w
 export async function writeStandby(db: Firestore, store: CrowdStore = realCrowdStore(), links?: CrowdLinks): Promise<void> {
   await store.put("live/on.json", JSON.stringify(await onNow(db)), JSON_TYPE, NOW_CACHE); // there before the first live, so nobody is told it is missing
   await store.put("live/watch.html", standbyHtml({ site: ELECTION_SITE, tag: ELECTION_TAG, links: links ?? (await getElectionCoverage(db, 0)).links ?? {} }), "text/html; charset=utf-8", PAGE_CACHE);
+}
+
+// ── The crowd on YouTube's player (lib/crowd-tube.ts) ──
+//   liveCrowds/_on: { yt } beside the lives, as live/on.json has it · liveCrowds/_election: { sample, tickAt, askAt } and its beats
+// YouTube is asked about one video: whether it plays on other sites, whether it's live, and how many are watching.
+export type AskTube = (id: string) => Promise<TubeCheck | null>;
+export const tubeKey = () => (setting("YOUTUBE_API_KEY") || "").trim();
+export const askTube: AskTube = async (id) => {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status,snippet,liveStreamingDetails&id=${encodeURIComponent(id)}&key=${encodeURIComponent(tubeKey())}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  if (!r.ok) throw new Error(`YouTube answered ${r.status}.`);
+  return readTube(await r.json());
+};
+// Before it's switched on: one that YouTube says can't play here is refused, with what to change.
+export async function checkTube(id: string, ask: AskTube = askTube, key = tubeKey()): Promise<TubeCheck | "nokey" | "unsure"> {
+  if (key.length < 20) return "nokey";
+  let c: TubeCheck | null;
+  try { c = await ask(id); } catch (e) { console.error("[crowd] youtube", e); return "unsure"; }
+  if (!c) throw new CommunityError(400, "YouTube can't find that video. Check the link, and that the live is Public or Unlisted.");
+  if (!c.embeds) throw new CommunityError(400, "YouTube won't play that video on other sites. In YouTube Studio open the live, choose Edit, tick Allow embedding, save, and try again.");
+  return c;
+}
+// Admin's switch reaches everyone watching: the page reads on.json every few seconds.
+export async function setTube(db: Firestore, tube: Tube | undefined, store: CrowdStore = realCrowdStore(), now = new Date()): Promise<void> {
+  const on = !!tube?.on && !!tube.id, at = now.toISOString();
+  const next = await db.runTransaction(async (t) => {
+    const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
+    const { yt, ...rest } = cur ?? ({ v: 1, at, lives: [] } as OnNow);
+    // The same video keeps its numbers; a new one keeps ours and waits for YouTube's.
+    const o: OnNow = { ...rest, at, ...(on ? { yt: yt?.id === tube!.id ? yt : { id: tube!.id, s: yt?.s ?? 1, ...(yt?.at ? { n: yt.n, at: yt.at } : {}) } } : {}) };
+    t.set(onRef(db), o);
+    return o;
+  });
+  if (on) await crowdRef(db, TUBE_CROWD).set({ sample: next.yt!.s, askAt: 0 }, { merge: true }); else await crowdRef(db, TUBE_CROWD).delete();
+  samples.delete(TUBE_CROWD);
+  await store.put("live/on.json", JSON.stringify(next), JSON_TYPE, NOW_CACHE);
+}
+// New numbers for the page, from whichever "still watching" comes when they're due. One of our servers at a time (tickAt).
+let ticked = 0;
+export const resetTubeTicks = () => { ticked = 0; };
+export async function tickTube(db: Firestore, store: CrowdStore = realCrowdStore(), now = new Date(), ask: AskTube | null = tubeKey().length < 20 ? null : askTube): Promise<TubeNow | null> {
+  const ms = now.getTime(), ref = crowdRef(db, TUBE_CROWD);
+  if (ms - ticked < TUBE_TICK_MS) return null; // this server looked a moment ago, so a crowd's calls don't queue for one doc
+  ticked = ms;
+  const due = await db.runTransaction(async (t) => {
+    const d = (await t.get(ref)).data() as { tickAt?: number; askAt?: number } | undefined;
+    if (!d || ms - (d.tickAt ?? 0) < TUBE_TICK_MS) return null;
+    const asks = !!ask && ms - (d.askAt ?? 0) >= TUBE_ASK_MS;
+    t.update(ref, { tickAt: ms, ...(asks ? { askAt: ms } : {}) });
+    return { asks };
+  });
+  const id = due && ((await onRef(db).get()).data() as OnNow | undefined)?.yt?.id;
+  if (!due || !id) return null;
+  const [n, said] = await Promise.all([crowdCount(db, TUBE_CROWD, now), due.asks ? ask!(id).catch((e) => { console.error("[crowd] youtube", e); return null; }) : null]);
+  const next = await db.runTransaction(async (t) => {
+    const cur = (await t.get(onRef(db))).data() as OnNow | undefined;
+    if (cur?.yt?.id !== id) return null; // moved on meanwhile
+    const { y: oldY, yAt: oldAt } = cur.yt, at = now.toISOString();
+    const y = said ? said.viewers ?? undefined : oldY, yAt = said ? at : oldAt;
+    // YouTube's number says how big the crowd is before ours has been counted, so a rush never has every page calling home.
+    const yt: TubeNow = { id, n, at, s: sampleFor(Math.max(n, y ?? 0)), ...(y !== undefined && yAt ? { y, yAt } : {}) };
+    const o: OnNow = { ...cur, yt };
+    t.set(onRef(db), o);
+    return o;
+  });
+  if (!next) return null;
+  await Promise.all([ref.update({ sample: next.yt!.s }), store.put("live/on.json", JSON.stringify(next), JSON_TYPE, NOW_CACHE)]);
+  return next.yt!;
 }
 
 // ── Counting ──

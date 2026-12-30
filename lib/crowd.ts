@@ -134,8 +134,8 @@ export function readPiece(raw: Uint8Array): PieceUpload | null {
 
 // ── How many are watching ──
 // One page in `sample` says "still here", and stands for that many. Everyone answers while the crowd is small, so a small count is exact.
-export const sampleFor = (watching: number) => (watching < 500 ? 1 : watching < 5_000 ? 10 : watching < 25_000 ? 40 : 100);
-export const SAMPLES = [1, 10, 40, 100] as const;
+export const sampleFor = (watching: number) => (watching < 500 ? 1 : watching < 5_000 ? 10 : watching < 25_000 ? 40 : watching <= CROWD_MAX ? 100 : watching < 500_000 ? 500 : watching < 2_000_000 ? 2_000 : 10_000);
+export const SAMPLES = [1, 10, 40, 100, 500, 2_000, 10_000] as const; // past 100: only a crowd on YouTube's player (lib/crowd-tube.ts) has no limit
 export const cleanSample = (v: unknown) => ((SAMPLES as readonly unknown[]).includes(v) ? (v as number) : 1);
 
 // ── What the page shows ──

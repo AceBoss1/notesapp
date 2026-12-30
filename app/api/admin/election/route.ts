@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { AccessError, getAdminDb, verifyAdminAccess } from "@/lib/firebase-admin";
 import { isSuper } from "@/lib/admin-access";
-import { ElectionError, addElectionEntry, electionLog, getElectionCoverage, removeElectionEntry, saveElection, saveElectionLinks, saveElectionPromos } from "@/lib/election-coverage-server";
-import { crowdReady, standbyUrl, writeStandby } from "@/lib/crowd-server";
+import { ElectionError, addElectionEntry, electionLog, getElectionCoverage, removeElectionEntry, saveElection, saveElectionLinks, saveElectionPromos, saveElectionTube } from "@/lib/election-coverage-server";
+import { checkTube, crowdReady, setTube, standbyUrl, writeStandby } from "@/lib/crowd-server";
+import { cleanTube, tubeSays } from "@/lib/crowd-tube";
+import { CommunityError } from "@/lib/community-server";
 import { ELECTION_SITE } from "@/lib/election-coverage";
 import { getRoomSettings } from "@/lib/rooms-server";
 import { getRecordingSettings } from "@/lib/live-recording-server";
@@ -13,6 +15,7 @@ const bearer = (req: NextRequest) => req.headers.get("authorization")?.replace(/
 
 // Admin → Election coverage (lib/election-coverage.ts), super admins only. GET → { coverage, log, usual, recordingHours }. POST { action: "save", on?, dates? },
 // { action: "links", links } (where else it's live: YouTube, Facebook, LinkedIn), { action: "check" } (is Cloudflare ready for a crowd?),
+// { action: "tube", on, link } (the crowd watches our YouTube live in YouTube's own player, lib/crowd-tube.ts; checked with YouTube first),
 // { action: "promos", promos } (what viewers see under the picture, lib/crowd-promos.ts), { action: "add", what } (a @username, or a live's or a group's link) or { action: "remove", kind, id }. Every change is logged.
 async function superCaller(req: NextRequest) {
   const a = await verifyAdminAccess(bearer(req));
@@ -20,7 +23,7 @@ async function superCaller(req: NextRequest) {
   return { uid: a.uid, email: a.email, super: true };
 }
 const fail = (err: unknown, fallback: string) => {
-  if (err instanceof ElectionError) return NextResponse.json({ error: err.message }, { status: err.status });
+  if (err instanceof ElectionError || err instanceof CommunityError) return NextResponse.json({ error: err.message }, { status: err.status });
   const f = friendlyMessage(err, fallback);
   return NextResponse.json({ error: f.message }, { status: f.status });
 };
@@ -45,6 +48,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const db = getAdminDb();
     if (body.action === "check") return NextResponse.json({ ready: await crowdReady(ELECTION_SITE) });
+    if (body.action === "tube") {
+      const t = cleanTube(body), check = t.ok && t.tube.on ? await checkTube(t.tube.id) : null;
+      const saved = await saveElectionTube(db, me, body);
+      await setTube(db, saved.tube);
+      return NextResponse.json({ coverage: saved, log: await electionLog(db), tubeSays: check ? tubeSays(check) : "" });
+    }
     const coverage = body.action === "links" ? await saveElectionLinks(db, me, body.links)
       : body.action === "promos" ? await saveElectionPromos(db, me, body.promos) : body.action === "add" ? await addElectionEntry(db, me, body.what)
       : body.action === "remove" ? await removeElectionEntry(db, me, body.kind, body.id)

@@ -799,7 +799,9 @@ Our biggest lives, like election coverage, have a page of their own, built for u
 
 **Watch:** open the live's link and tap the play button. Nothing plays, and no data is used, before you do. The picture runs some seconds behind.
 
-**Use less data:** under the picture, change **Best for my connection** to **Save data** for a smaller picture, or **Sound only** when your signal is weak.
+**When it plays in YouTube's player:** some of our biggest lives do, on the same page, and there's room for everyone. Tap YouTube's play button. To use less data, choose a smaller picture under its settings (the gear). You see two numbers: how many are watching on NotesApp, which is our own count, and how many on YouTube.
+
+**Use less data in our own player:** under the picture, change **Best for my connection** to **Save data** for a smaller picture, or **Sound only** when your signal is weak.
 
 **Take part:** **Ask to join the line** (or **Join the live**) and **Add yours** under Comments take you into the live itself. That needs a free account, and you come straight back to the live after you join.
 

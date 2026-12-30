@@ -1,5 +1,6 @@
 import type { CrowdLinks } from "./crowd";
 import type { PromoCard } from "./crowd-promos";
+import type { TubeNow } from "./crowd-tube";
 import type { ElectionDates } from "./election-coverage";
 
 // The election's one address (owner, 30 Dec 2026: "Can we have a fixed page for both elections... notesapp.name.ng/NigeriaDecides2027
@@ -15,7 +16,8 @@ export const electionHref = (live?: string) => ELECTION_PATH + (live ? `?live=${
 
 // The lives on now, as live/on.json has them. at: when each was last heard of. last: when any was, for "we're back in a moment".
 export type OnLive = { id: string; title: string; host: string; since: string; at: string };
-export type OnNow = { v: 1; at: string; lives: OnLive[]; last?: string };
+// yt: the crowd watches YouTube's player instead (lib/crowd-tube.ts), whichever of the lives is on.
+export type OnNow = { v: 1; at: string; lives: OnLive[]; last?: string; yt?: TubeNow };
 export const ON_GONE_MS = 15 * 60_000; // one not heard of for this long isn't offered any more (its end was never written)
 export const livesNow = (o: OnNow | null | undefined, now = Date.now()): OnLive[] =>
   (Array.isArray(o?.lives) ? o!.lives : []).filter((l) => now - Date.parse(l.at) < ON_GONE_MS).sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
@@ -32,7 +34,7 @@ export const dayText = (ms: number) => { const d = lagos(ms); return `${DAYS[d.g
 // Each set of dates starts the evening before its vote (lib/election-coverage.ts), so the vote is the day it is twelve hours later.
 export type VoteRow = { name: string; day: string; month: string; state: "ahead" | "now" | "done" };
 export type PagePhase = "before" | "break" | "between" | "after";
-export type ElectionPageInfo = { dates: ElectionDates[]; links: CrowdLinks; invite: boolean; promos: PromoCard[]; again: string };
+export type ElectionPageInfo = { dates: ElectionDates[]; links: CrowdLinks; invite: boolean; promos: PromoCard[]; again: string; yt?: TubeNow };
 export function votes(dates: ElectionDates[], now = Date.now()): VoteRow[] {
   return [...dates].sort((a, b) => a.from.localeCompare(b.from)).map((d) => {
     const v = lagos(Date.parse(d.from) + 12 * 3_600_000);

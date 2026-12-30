@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { CROWD_GUESTS_MAX, CROWD_KEEP, CROWD_MAX, CROWD_QUIET_MS, CROWD_SIZES, CROWD_WINDOW, SAMPLES, cleanLinks, cleanSample, crowdDoor, crowdLink, crowdQuiet, linkList, masterPlaylist, mediaPlaylist, pieceKey, readPiece, sampleFor, takePiece, type CrowdState } from "../../lib/crowd";
 import { DEFAULT_PROMOS, PROMO, cleanPromos, promoCards } from "../../lib/crowd-promos";
+import { cleanTube, readTube, tubeCounts } from "../../lib/crowd-tube";
 import { standbyHtml } from "../../lib/crowd-standby";
 import { crowdReady, type CrowdStore } from "../../lib/crowd-server";
 import { DEFAULT_ELECTION_DATES, ELECTION_SITE, ELECTION_TAG } from "../../lib/election-coverage";
@@ -71,8 +72,24 @@ import { ELECTION_PATH, chosenLive, isElectionPath, livesNow, pageSays, votes } 
 
   // ── counting ──
   assert.equal(sampleFor(20), 1, "a small crowd is counted one by one");
-  for (const n of [0, 499, 500, 5_000, 25_000, CROWD_MAX]) { assert.ok((SAMPLES as readonly number[]).includes(sampleFor(n))); assert.ok(n / sampleFor(n) <= 1_000, `${n} watching: at most a thousand calls a minute`); }
+  for (const n of [0, 499, 500, 5_000, 25_000, CROWD_MAX, CROWD_MAX + 1, 499_999, 1_999_999, 9_000_000]) { assert.ok((SAMPLES as readonly number[]).includes(sampleFor(n))); assert.ok(n / sampleFor(n) <= 1_000, `${n} watching: at most a thousand calls a minute`); }
   assert.deepEqual([cleanSample(40), cleanSample(1e9), cleanSample("40")], [40, 1, 1]);
+
+  // ── the crowd on YouTube's player ──
+  const ID = "dQw4w9WgXcQ";
+  for (const link of [`https://www.youtube.com/live/${ID}?si=x`, `youtu.be/${ID}`, `https://www.youtube.com/watch?v=${ID}`]) assert.deepEqual(cleanTube({ on: true, link }), { ok: true, tube: { on: true, id: ID } });
+  assert.deepEqual(cleanTube({ on: false, id: ID }), { ok: true, tube: { on: false, id: ID } }, "switched off, the link stays");
+  assert.deepEqual(cleanTube(undefined), { ok: true, tube: { on: false, id: "" } });
+  for (const link of ["https://www.youtube.com/@na/live", "https://evil.test/watch?v=dQw4w9WgXcQ", "javascript:alert(1)"]) assert.equal(cleanTube({ on: true, link }).ok, false, link);
+  assert.equal(cleanTube({ on: true }).ok, false, "no link, no YouTube");
+  const said = (status: object, live: string, d: object = {}) => readTube({ items: [{ status, snippet: { liveBroadcastContent: live }, liveStreamingDetails: d }] });
+  assert.deepEqual(said({ embeddable: true }, "live", { concurrentViewers: "84510" }), { embeds: true, state: "live", viewers: 84_510 });
+  assert.deepEqual(said({ embeddable: false }, "upcoming"), { embeds: false, state: "soon", viewers: null });
+  assert.equal(said({ embeddable: true }, "none")!.state, "over");
+  assert.equal(readTube({ items: [] }), null);
+  const tubeAt = "2027-01-16T10:00:00.000Z", T0 = Date.parse(tubeAt);
+  assert.deepEqual(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt, y: 7, yAt: tubeAt }, T0 + 1_000), { ours: 5, youtube: 7 });
+  assert.deepEqual(tubeCounts({ id: ID, s: 1, n: 5, at: tubeAt }, T0 + 6 * 60_000), { ours: null, youtube: null }, "an old number isn't shown");
 
   // ── the other channels' links ──
   const l = cleanLinks({ youtube: "youtube.com/@na/live", facebook: " https://www.facebook.com/na.notesapp/live ", linkedin: "" });

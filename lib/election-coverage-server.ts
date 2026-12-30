@@ -5,6 +5,7 @@ import {
 } from "./election-coverage";
 import { cleanLinks, linkList } from "./crowd";
 import { DEFAULT_PROMOS, cleanPromos } from "./crowd-promos";
+import { cleanTube } from "./crowd-tube";
 
 // Server side of election coverage (lib/election-coverage.ts). serverConfig/electionCoverage holds the switch, the dates and the list
 // (server-only in firestore.rules), read through a 30-second cache like the other settings; electionCoverageLog keeps every change.
@@ -20,10 +21,10 @@ export const resetElectionCache = () => { cache = null; };
 
 const asCoverage = (x: unknown): ElectionCoverage => {
   const d = (x ?? {}) as Partial<ElectionCoverage>;
-  const dates = cleanDates(d.dates), links = cleanLinks(d.links), promos = cleanPromos(d.promos);
+  const dates = cleanDates(d.dates), links = cleanLinks(d.links), promos = cleanPromos(d.promos), tube = cleanTube(d.tube);
   return {
     on: d.on === true, dates: dates.ok ? dates.dates : ELECTION_OFF.dates, entries: Array.isArray(d.entries) ? d.entries : [],
-    links: links.ok ? links.links : {}, promos: promos.ok ? promos.promos : DEFAULT_PROMOS, ...(d.at ? { at: d.at } : {}), ...(d.byEmail ? { byEmail: d.byEmail } : {}),
+    links: links.ok ? links.links : {}, promos: promos.ok ? promos.promos : DEFAULT_PROMOS, tube: tube.ok ? tube.tube : { on: false, id: "" }, ...(d.at ? { at: d.at } : {}), ...(d.byEmail ? { byEmail: d.byEmail } : {}),
   };
 };
 export async function getElectionCoverage(db: Firestore, now = Date.now()): Promise<ElectionCoverage> {
@@ -52,7 +53,7 @@ async function change(db: Firestore, c: ElectionCaller, now: Date, edit: (cur: E
   const next = await db.runTransaction(async (t) => {
     const ref = db.doc(DOC);
     const e = edit(asCoverage((await t.get(ref)).data()));
-    const saved: ElectionCoverage = { on: e.next.on, dates: e.next.dates, entries: e.next.entries, links: e.next.links ?? {}, promos: e.next.promos ?? DEFAULT_PROMOS, at, byEmail: c.email };
+    const saved: ElectionCoverage = { on: e.next.on, dates: e.next.dates, entries: e.next.entries, links: e.next.links ?? {}, promos: e.next.promos ?? DEFAULT_PROMOS, tube: e.next.tube ?? { on: false, id: "" }, at, byEmail: c.email };
     t.set(ref, saved);
     t.set(db.collection("electionCoverageLog").doc(), { at, byUid: c.uid, byEmail: c.email, what: e.what });
     return saved;
@@ -84,6 +85,15 @@ export function saveElectionPromos(db: Firestore, c: ElectionCaller, input: unkn
     const p = cleanPromos(input ?? {});
     if (!p.ok) throw new ElectionError(400, p.error);
     return { next: { ...cur, promos: p.promos }, what: `under the picture: ${[p.promos.invite ? "invitation to join" : "", ...p.promos.show, ...p.promos.own.map((o) => o.name)].filter(Boolean).join(", ") || "nothing"}` };
+  });
+}
+
+// Whether the crowd watches YouTube's player or ours, and which YouTube live.
+export function saveElectionTube(db: Firestore, c: ElectionCaller, input: unknown, now = new Date()): Promise<ElectionCoverage> {
+  return change(db, c, now, (cur) => {
+    const t = cleanTube(input);
+    if (!t.ok) throw new ElectionError(400, t.error);
+    return { next: { ...cur, tube: t.tube }, what: `the crowd watches ${t.tube.on ? "YouTube's player" : "our own player"}${t.tube.id ? `: youtu.be/${t.tube.id}` : ""}` };
   });
 }
 

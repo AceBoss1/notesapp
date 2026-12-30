@@ -11,11 +11,13 @@ import { PRO_BACKSTAGE_MAX, PRO_ON_AIR_MAX, ROOM_LISTENERS_CEILING, ROOM_MODS_MA
 import { LINE_MAX } from "@/lib/studio-crew";
 import { CHANNEL_NAME, CROWD_CHANNELS, CROWD_MAX, type CrowdLinks } from "@/lib/crowd";
 import { DEFAULT_PROMOS, OWN_PROMOS_MAX, PROMO, PROMO_IDS, type CrowdPromos } from "@/lib/crowd-promos";
+import { youtubeVideoId } from "@/lib/platform-comments";
 import { ELECTION_PATH } from "@/lib/election-page";
 import type { CrowdReady } from "@/lib/crowd-server";
+import TubePlayer from "@/components/crowd/TubePlayer";
 
 type LogRow = { id: string; at: string; byEmail: string; what: string };
-type Res = { coverage: ElectionCoverage; log: LogRow[]; usual?: Pick<RoomSettings, "videoBudgetMinutes" | "relayListeners" | "hostAwayMinutes">; recordingHours?: number; standby?: string; ready?: CrowdReady };
+type Res = { coverage: ElectionCoverage; log: LogRow[]; usual?: Pick<RoomSettings, "videoBudgetMinutes" | "relayListeners" | "hostAwayMinutes">; recordingHours?: number; standby?: string; ready?: CrowdReady; tubeSays?: string };
 type Row = { name: string; from: string; until: string }; // from and until as <input type="datetime-local"> has them, in Lagos time
 
 // Dates are typed and shown in Lagos time (UTC+1, no summer time), wherever the admin is.
@@ -34,6 +36,8 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const [linkMsg, setLinkMsg] = useState("");
   const [promos, setPromos] = useState<CrowdPromos>(DEFAULT_PROMOS);
   const [promoMsg, setPromoMsg] = useState("");
+  const [tube, setTube] = useState("");
+  const [tubeMsg, setTubeMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,9 +49,11 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Something went wrong");
     setRes((old) => ({ ...old, ...(j as Res) }) as Res);
+    if (!body || body.action === "tube") { const id = (j as Res).coverage.tube?.id; setTube(id ? `https://youtu.be/${id}` : ""); }
     if (!body || body.action === "links") setLinks((j as Res).coverage.links ?? {});
     if (!body || body.action === "promos") setPromos((j as Res).coverage.promos ?? DEFAULT_PROMOS);
     if (!body || body.action === "save") setDates((j as Res).coverage.dates.map((d) => ({ name: d.name, from: toInput(d.from), until: toInput(d.until) })));
+    return j as Res;
   }, [user]);
   useEffect(() => { call().catch((e) => { setBad(true); setMsg(e.message); }); }, [call]);
 
@@ -58,6 +64,10 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
   const forCrowd = (body: Record<string, unknown>, done: string, say = setLinkMsg) => {
     setBusy(true); say("");
     call(body).then(() => say(done)).catch((e) => say(e.message)).finally(() => setBusy(false));
+  };
+  const saveTube = (on: boolean) => {
+    setBusy(true); setTubeMsg("");
+    call({ action: "tube", on, link: tube }).then((j) => setTubeMsg(on ? j.tubeSays || "The crowd is on YouTube's player." : "The crowd is on our own player.")).catch((e) => setTubeMsg(e.message)).finally(() => setBusy(false));
   };
   const save = (on?: boolean) => act({ action: "save", ...(on === undefined ? {} : { on }), dates: dates.map((d) => ({ name: d.name, from: fromInput(d.from), until: fromInput(d.until) })) },
     on === undefined ? "Dates saved." : on ? "Election coverage is on." : "Election coverage is off.");
@@ -123,6 +133,29 @@ export default function ElectionCoveragePanel({ user }: { user: User }) {
           <button className="btn-primary disabled:opacity-50" disabled={busy || !what.trim()}>Add</button>
         </form>
         {msg && <p className={`mt-2 text-sm ${bad ? "text-crimson" : "text-slate"}`} role={bad ? "alert" : "status"}>{msg}</p>}
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl text-ink">What the crowd watches</h2>
+        <p className="mt-1 text-sm text-slate">On the election&apos;s page. A change reaches everyone watching in under a minute.</p>
+        <form className="mt-3" onSubmit={(e) => { e.preventDefault(); if (c.tube?.on) saveTube(true); }}>
+          <div role="radiogroup" aria-label="What the crowd watches" className="divide-y divide-rule border-y border-rule">
+            {([[true, "YouTube's player", "Any number of people, and YouTube counts everyone who taps play. NotesApp keeps its own count too."], [false, "Our own player", `Up to ${n(CROWD_MAX)} people. Use this if YouTube stops.`]] as const).map(([v, t, about]) => (
+              <button key={t} type="button" role="radio" aria-checked={!!c.tube?.on === v} disabled={busy} onClick={() => { if (!!c.tube?.on !== v) saveTube(v); }} className="flex w-full gap-3 py-3 text-left text-sm disabled:opacity-60">
+                <span aria-hidden className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${!!c.tube?.on === v ? "border-crimson" : "border-slate"}`}>{!!c.tube?.on === v && <span className="h-2 w-2 rounded-full bg-crimson" />}</span>
+                <span><b className="text-ink">{t}</b><span className="block text-slate">{about}</span></span>
+              </button>
+            ))}
+          </div>
+          <label htmlFor="tube-link" className="mt-3 block text-sm font-semibold text-ink">Our YouTube live</label>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <input id="tube-link" value={tube} onChange={(e) => setTube(e.target.value)} placeholder="https://youtube.com/live/…" inputMode="url" className={`${field} flex-1 basis-64`} />
+            {c.tube?.on && <button className="btn-primary disabled:opacity-50" disabled={busy || !tube.trim()}>Move everyone to this live</button>}
+          </div>
+          <p className="mt-1 text-sm text-slate">Open the live on YouTube, tap Share and paste that link. Each new YouTube live has a new one. Keep each under 12 hours, so YouTube keeps its replay.</p>
+        </form>
+        {tubeMsg && <p className="mt-2 text-sm text-ink" role="status">{tubeMsg}</p>}
+        {youtubeVideoId(tube) && <div className="mt-3 max-w-md"><p className="mb-1 text-sm text-slate">Try it here, as viewers get it:</p><TubePlayer key={youtubeVideoId(tube)} id={youtubeVideoId(tube)!} title="Our YouTube live" onRefused={() => setTubeMsg("YouTube won't play this one on other sites. In YouTube Studio open the live, choose Edit, tick Allow embedding and save.")} /></div>}
       </section>
 
       <section>

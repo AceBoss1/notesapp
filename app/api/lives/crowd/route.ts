@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { friendlyMessage } from "@/lib/api-errors";
 import { CommunityError } from "@/lib/community-server";
-import { crowdBeat, crowdView, onNow, opensOnPage } from "@/lib/crowd-server";
+import { crowdBeat, crowdView, onNow, opensOnPage, tickTube } from "@/lib/crowd-server";
+import { TUBE_CROWD } from "@/lib/crowd-tube";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 //                         shared by everyone for a few seconds (Vercel's cache), so a crowd asking costs one read.
 //   GET ?on=1           → the lives on now, as live/on.json has them, for the election's own page
 //   POST { action: "door", id }, signed in → { page }: whether this live's link opens on that page for them, or in the live
-//   POST { id, sample } → "still watching": one page in `sample` says so once a minute
+//   POST { id, sample } → "still watching": one page in `sample` says so once a minute (id "_election": playing YouTube's player)
 const fail = (err: unknown) => {
   if (err instanceof CommunityError) return NextResponse.json({ error: err.message }, { status: err.status });
   const f = friendlyMessage(err, "Couldn't open the live");
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
       const me = await verifySignedInRequest(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")).catch(() => null);
       return NextResponse.json(me ? await opensOnPage(getAdminDb(), me.uid, b.id) : { page: false }, { headers: { "Cache-Control": "no-store" } });
     }
-    return NextResponse.json(await crowdBeat(getAdminDb(), b.id, b.sample), { headers: { "Cache-Control": "no-store" } });
+    const counted = await crowdBeat(getAdminDb(), b.id, b.sample);
+    if (b.id === TUBE_CROWD) await tickTube(getAdminDb()).catch((e) => console.error("[crowd] youtube numbers", e));
+    return NextResponse.json(counted, { headers: { "Cache-Control": "no-store" } });
   } catch (err) { return fail(err); }
 }
