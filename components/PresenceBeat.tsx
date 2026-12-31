@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { VIEWER_PLACE_KEY, placeParam } from "@/lib/promo-place";
 import { BEAT_MS } from "@/lib/social-graph";
 
 // The "I'm here" heartbeat behind online and last seen. While a signed-in member has a tab open and visible it writes presence/<uid>
@@ -30,8 +31,15 @@ export default function PresenceBeat() {
       uid = u?.uid ?? null;
       on = false;
       clearInterval(timer);
-      if (!u) return;
-      try { on = (await getDoc(doc(db, "users", u.uid))).data()?.showOnline !== false; } catch { on = false; }
+      if (!u) { try { localStorage.removeItem(VIEWER_PLACE_KEY); } catch { /* private mode */ } return; }
+      try {
+        const me = (await getDoc(doc(db, "users", u.uid))).data();
+        on = me?.showOnline !== false;
+        // The part of their place they show (users/{uid}.place; nothing for teens, children or "Nobody"): adverts and boosts focused
+        // on a place reach them by it (lib/promo-place.ts). Kept in this browser only.
+        const shown = placeParam(me?.place);
+        if (shown) localStorage.setItem(VIEWER_PLACE_KEY, shown); else localStorage.removeItem(VIEWER_PLACE_KEY);
+      } catch { on = false; }
       start();
     });
     document.addEventListener("visibilitychange", onVisible);

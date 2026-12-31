@@ -144,7 +144,8 @@ export const ADMIN_SECTIONS: Section[] = [
   { href: "/admin/arcade-tournaments", label: "Arcade tournaments", need: TOURNAMENT_ADMIN_DEPTS, group: "Growth" },
   { href: "/admin/partners", label: "Partner Network", need: ["growth", "executive", "marketing"], group: "Growth" },
   { href: "/admin/traction", label: "Traction", need: ["marketing", "growth", "finance"], group: "Growth" },
-  { href: "/admin/growth", label: "Growth", need: ["marketing", "growth", "finance"], group: "Growth" }, // where members come from and whether they stay (docs/GROWTH.md)
+  { href: "/admin/growth", label: "Growth", need: ["marketing", "growth", "finance"], group: "Growth" },
+  { href: "/admin/places", label: "Where people are", need: ["marketing", "growth", "finance"], group: "Growth" }, // visitors, members, customers, engagers and viewers by place (lib/visit-places.ts) // where members come from and whether they stay (docs/GROWTH.md)
   { href: "/admin/digest", label: "Monthly digest", need: "super", group: "Growth" },
   { href: "/admin/announcements", label: "Announcements", need: "super", group: "Growth" },
   { href: "/admin/errors", label: "Errors", need: ["product", "engineering"], group: "Platform" },

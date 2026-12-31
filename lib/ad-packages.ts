@@ -24,6 +24,7 @@ export type AdCampaign = {
   windowDays: number;
   amountKobo: number;
   placements: string[];
+  place?: import("./promo-place").PromoPlace; // half its showings to members who show this place (lib/promo-place.ts)
   creative: { title: string; text: string; image: string; href: string; billboard?: string; square?: string }; // billboard: Notes Life and Run, 1600 × 900; square: Notes Arcade, 1080 × 1080
   status: CampaignStatus;
   createdAt: string;

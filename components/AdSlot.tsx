@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { myShownPlace } from "@/lib/promo-place";
 import { AD_FOOTER, AdPlacement, AdProvider, publisherShowsAds } from "@/lib/ads";
 
 // video and videoSec: a video advert's player address and length, sent only to the spots that play video (lib/video-ads.ts).
@@ -10,13 +11,15 @@ type Loaded = { ads: Ad[]; rotateSec: number };
 // One shared fetch per placement per tab. rotateSec comes from Admin → Ads (30 seconds unless changed).
 const cache = new Map<string, Promise<Loaded>>();
 export function loadAds(placement: string): Promise<Loaded> {
-  let p = cache.get(placement);
+  // The viewer's own shown place (lib/promo-place.ts): adverts focused on it come to them.
+  const place = myShownPlace();
+  let p = cache.get(`${placement}|${place}`);
   if (!p) {
-    p = fetch(`/api/ads?placement=${placement}`)
+    p = fetch(`/api/ads?placement=${placement}${place ? `&place=${encodeURIComponent(place)}` : ""}`)
       .then((r) => (r.ok ? r.json() : { ads: [] }))
       .then((j) => ({ ads: (j.ads as Ad[]) || [], rotateSec: Number(j.rotateSec) || 30 }))
       .catch(() => ({ ads: [], rotateSec: 30 }));
-    cache.set(placement, p);
+    cache.set(`${placement}|${place}`, p);
   }
   return p;
 }
@@ -86,7 +89,7 @@ export default function AdSlot({
   }, [ads, stay, seen]);
 
   function track(event: "impression" | "click", adId: string) {
-    const body = JSON.stringify({ adId, event, placement, publisherUid, ...(item ? { item } : {}) });
+    const body = JSON.stringify({ adId, event, place: myShownPlace(), placement, publisherUid, ...(item ? { item } : {}) });
     try {
       if (navigator.sendBeacon) navigator.sendBeacon("/api/ads/track", new Blob([body], { type: "application/json" }));
       else fetch("/api/ads/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});

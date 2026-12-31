@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { completeMediaPost, deleteMediaPost, myMediaReaction, reactMediaPost, updateMediaPost, viewMediaPost } from "@/lib/media-server";
 import { mediaCaller, mediaDeps, mediaFail, mediaViewer, mediaWriterGate } from "@/lib/media-api";
+import { placeFromHeaders } from "@/lib/visit-places";
 import { isBotRequest, viewVisitor } from "@/lib/guest-viewers-server";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const limited = await rateLimit(req, "media-view", viewer?.uid ?? clientIp(req), 300, 600);
     if (limited) return limited;
     // A signed-out visitor's view counts once a day (lib/guest-viewers.ts); crawlers and link previews never count.
-    if (viewer || !isBotRequest(req)) await viewMediaPost(db, viewer, params.id, undefined, viewer ? undefined : viewVisitor(req, null));
+    if (viewer || !isBotRequest(req)) await viewMediaPost(db, viewer, params.id, undefined, viewer ? undefined : viewVisitor(req, null), placeFromHeaders((n) => req.headers.get(n)));
     return NextResponse.json({ ok: true, ...(await myMediaReaction(db, viewer, params.id)) });
   } catch (err) {
     return mediaFail(err, "Couldn't do that");

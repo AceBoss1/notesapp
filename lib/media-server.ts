@@ -35,6 +35,8 @@ import {
   DOWNLOAD_GIVE_UP_MS, NOT_MARKED_YET, VIDEO_DL_NOT_SET_UP, VIDEO_DL_PREPARING, cornerOnlyRemix, downloadView, shapeOf, videoDownloadName, withFilename,
   type VideoDownload, type WatermarkSettings,
 } from "./media-mark";
+import { countVisitPlace } from "./visit-places-server";
+import type { VisitPlace } from "./visit-places";
 import { getWatermarkSettings, markProfile, type MarkProfileDeps } from "./media-mark-server";
 
 // Server side of Media (phase M1; lib/media-rules.ts has the rules, docs/MEDIA.md the plan). Clients never read or write mediaPosts,
@@ -629,14 +631,17 @@ export async function deleteMediaPost(db: Firestore, uid: string, id: string, de
 // Counts each signed-in member once; the owner's own views don't count. (M2's feed adds watch time and completion.)
 // A signed-out visitor's view (Adams, 18 Dec 2026: their views count on ClockIt-Na) needs `visitor` (lib/guest-viewers-server.ts
 // viewVisitor): it counts once a day for them, on a post anyone may see. It isn't a song play (members' first views are).
-export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date(), visitor?: string): Promise<void> {
+export async function viewMediaPost(db: Firestore, viewer: Person | null, id: string, now = new Date(), visitor?: string, place?: VisitPlace | null): Promise<void> {
   if (!viewer) {
     if (!visitor || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return;
     const g = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
     if (!g) return;
     const ownerDoc = (await db.doc(`users/${g.ownerUid}`).get()).data();
     if (!mediaVisible({ owner: ownerDoc, audience: g.audience, status: g.status, rel: await relationOf(db, null, { uid: g.ownerUid, username: g.ownerUsername }) })) return;
-    if (await firstViewToday(db, "media", id, visitor, now)) await db.doc(`mediaPosts/${id}`).update({ viewCount: FieldValue.increment(1) });
+    if (await firstViewToday(db, "media", id, visitor, now)) {
+      await db.doc(`mediaPosts/${id}`).update({ viewCount: FieldValue.increment(1) });
+      await countVisitPlace(db, place ?? null, { ownerUid: g.ownerUid, group: "watch" }, now); // where viewers are (lib/visit-places.ts)
+    }
     return;
   }
   const p = (await db.doc(`mediaPosts/${id}`).get()).data() as MediaPostDoc | undefined;
@@ -653,6 +658,7 @@ export async function viewMediaPost(db: Firestore, viewer: Person | null, id: st
   });
   // A first view of a post with a NotesApp Sounds song is one play of it (the artist's analytics and royalty).
   // A video with an Original sound (lib/original-sounds.ts) counts a play of it the same way (no royalty: lib/sounds-server.ts).
+  if (fresh) await countVisitPlace(db, place ?? null, { ownerUid: p.ownerUid, group: "watch" }, now);
   const playing = p.songId ?? originalSoundOf(p);
   if (fresh && playing) await countPlay(db, playing, "media", 1, now); // `now`: the month the play counts towards (tests pass a fixed date)
 }

@@ -79,6 +79,11 @@ export type AdCreative = {
   href: string;
   placements: AdPlacement[];
   weight: number; // 1–10, relative share of rotation
+  // A paid campaign focused on a place (lib/promo-place.ts): the place, and (filled in when loaded, never stored) what it has delivered.
+  place?: import("./promo-place").PromoPlace;
+  impressionsBudget?: number;
+  delivered?: number;
+  inPlaceDelivered?: number;
   active: boolean;
   startsAt?: string;
   endsAt?: string;

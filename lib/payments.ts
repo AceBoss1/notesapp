@@ -53,6 +53,7 @@ import { afterHotelPay, confirmPaylonyHotel, readHotelPay, writeHotelPay, type H
 import { logBadge, logBadgeIn } from "./badge-log-server";
 import { noticeFields, noticePerson } from "./clockit-notices-server";
 import type { MediaPostDoc } from "./media-rules";
+import type { PromoPlace } from "./promo-place";
 import { clockitHref } from "./clockit";
 
 // Server-only. All money-state changes happen here, via the Admin SDK
@@ -71,7 +72,7 @@ export type PaymentRecord = {
   commissionRate: number; // NotesApp's cut, 0–1, fixed at checkout time
   booking?: { username: string; date: string; slot: string; minutes: number; where?: import("./booking-time").SessionPlace };
   subscription?: { username: string; planCode: string; tier?: SubTier }; // tier: lib/fans.ts (Premium when missing)
-  boost?: { noteId?: string; itemId?: string; packageId: string }; // a post, or a store item
+  boost?: { noteId?: string; itemId?: string; packageId: string; place?: PromoPlace }; // a post, or a store item; place: half its showings there (lib/promo-place.ts)
   // referralFirst: a referred friend's first plan (lib/referrals.ts firstPeriodOffer): the card check or the year less a month now,
   // and the plan's subscription started on Paystack for the end of that first period.
   // couponFirst: a #NotesApp code on the first payment (lib/discounts.ts "plan"): that period at the lower price now, and the
@@ -569,6 +570,8 @@ export async function fulfillPayment(reference: string, paidWith?: { cartRef: st
         impressionsPurchased: pk.impressions,
         impressionsDelivered: 0,
         clicks: 0,
+        // Focused on a place (lib/promo-place.ts): half the showings to members who show it; placeDelivered counts those.
+        ...(current.boost.place ? { place: current.boost.place, placeDelivered: 0, placeClicks: 0 } : {}),
         maxPerDay: pk.maxPerDay,
         daily: {},
         startsAt: now,

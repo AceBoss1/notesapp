@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
+import { myShownPlace } from "@/lib/promo-place";
 import { auth } from "@/lib/firebase";
 
 export type Boost = { id: string; href: string; kind: "post" | "item"; title: string; author: string; image: string };
@@ -14,7 +15,7 @@ export async function beacon(boostId: string, type: "impression" | "click") {
     fetch("/api/boosts/impression", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ boostId, type }),
+      body: JSON.stringify({ boostId, type, place: myShownPlace() }), // the viewer's shown place, for boosts focused on one (lib/promo-place.ts)
       keepalive: true,
     }).catch(() => {});
   } catch {}
@@ -78,7 +79,8 @@ export default function BoostedStrip({ limit = 12, kind, owner, title }: { limit
   const [onScreen, setOnScreen] = useState(false);
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
-    const q = new URLSearchParams({ limit: String(limit), ...(kind ? { kind } : {}), ...(owner ? { owner } : {}) });
+    const place = myShownPlace();
+    const q = new URLSearchParams({ limit: String(limit), ...(kind ? { kind } : {}), ...(owner ? { owner } : {}), ...(place ? { place } : {}) });
     fetch(`/api/boosts/active?${q}`)
       .then((r) => r.json())
       .then((d) => { setBoosts(d.boosts || []); if (d.show) setShow(d.show); })

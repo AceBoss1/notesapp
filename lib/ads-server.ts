@@ -19,16 +19,18 @@ async function markReadyVideos(db: ReturnType<typeof getAdminDb>, ads: AdCreativ
 }
 
 // Impressions delivered so far per ad id (sums the daily adStats docs).
-export async function deliveredByAd(ids: string[]): Promise<Record<string, { impressions: number; clicks: number }>> {
-  const out: Record<string, { impressions: number; clicks: number }> = {};
+export async function deliveredByAd(ids: string[]): Promise<Record<string, { impressions: number; clicks: number; inPlace: number; inPlaceClicks: number }>> {
+  const out: Record<string, { impressions: number; clicks: number; inPlace: number; inPlaceClicks: number }> = {};
   const db = getAdminDb();
   for (let i = 0; i < ids.length; i += 30) {
     const snap = await db.collection("adStats").where("adId", "in", ids.slice(i, i + 30)).get();
     for (const d of snap.docs) {
       const x = d.data();
-      const t = (out[x.adId] ||= { impressions: 0, clicks: 0 });
+      const t = (out[x.adId] ||= { impressions: 0, clicks: 0, inPlace: 0, inPlaceClicks: 0 });
       t.impressions += Number(x.impressions) || 0;
       t.clicks += Number(x.clicks) || 0;
+      t.inPlace += Number(x.inPlace) || 0; // shown to members in the campaign's place (lib/promo-place.ts)
+      t.inPlaceClicks += Number(x.inPlaceClicks) || 0;
     }
   }
   return out;
@@ -54,6 +56,7 @@ const loadStoredAds = async () => {
   const done = new Set<string>();
   for (const c of campaigns) {
     const d = delivered[c.id]?.impressions ?? 0;
+    c.delivered = d; c.inPlaceDelivered = delivered[c.id]?.inPlace ?? 0; // for a campaign focused on a place (lib/promo-place.ts)
     const over = (c.impressionsBudget ?? Infinity) <= d || (c.endsAt ? new Date(c.endsAt).getTime() < now : false);
     if (!over) continue;
     done.add(c.id);

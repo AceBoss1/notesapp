@@ -5,6 +5,7 @@ import { countView } from "@/lib/cube/watch-server";
 import { cubeViewer, visitorKey } from "@/lib/cube/api";
 import { isBotAgent } from "@/lib/cube/rules";
 import { lagosDay } from "@/lib/cube/core-server";
+import { placeFromHeaders } from "@/lib/visit-places";
 import { trafficSource } from "@/lib/cube/analytics-server";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // Where the viewer came from: the page that sent them (the player passes document.referrer), as one of a few source names.
     const body = (await req.json().catch(() => ({}))) as { ref?: unknown };
     const source = trafficSource(body.ref, req.headers.get("host") || "");
-    return NextResponse.json(await countView(getAdminDb(), viewer, params.id, { visitorKey: visitorKey(req, viewer), day: lagosDay(), bot, source }));
+    return NextResponse.json(await countView(getAdminDb(), viewer, params.id, { visitorKey: visitorKey(req, viewer), day: lagosDay(), bot, source, place: placeFromHeaders((n) => req.headers.get(n)) }));
   } catch {
     return NextResponse.json({ counted: false });
   }

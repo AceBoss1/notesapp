@@ -11,6 +11,8 @@ import { BOOST_PACKAGES } from "@/lib/boost-config";
 import { startCheckout } from "@/lib/checkout";
 import DiscountCodeField from "@/components/DiscountCodeField";
 import { formatNaira } from "@/lib/booking-time";
+import PromoPlacePicker from "@/components/PromoPlacePicker";
+import { parsePlaceParam, type PromoPlace } from "@/lib/promo-place";
 import type { StoreItem } from "@/lib/store";
 
 // Boost a store item: same packages and rules as post boosts. The item then rotates in the Boosted
@@ -25,6 +27,9 @@ export default function BoostItemPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [disc, setDisc] = useState<{ code: string; discountKobo: number } | null>(null);
+  // Focus on a place (lib/promo-place.ts): analytics' "Boost in Ikeja" opens this with ?place=NG~Lagos~Ikeja.
+  const [place, setPlace] = useState<PromoPlace | null>(null);
+  useEffect(() => { setPlace(parsePlaceParam(new URLSearchParams(window.location.search).get("place"))); }, []);
 
   useEffect(
     () =>
@@ -48,7 +53,7 @@ export default function BoostItemPage() {
     setError("");
     const price = BOOST_PACKAGES.find((p) => p.id === packageId)?.priceKobo;
     try {
-      await startCheckout(user, { kind: "boost", itemId, packageId, ...(disc ? { code: disc.code } : {}) }, { amountKobo: price === undefined ? undefined : Math.max(0, price - (disc?.discountKobo ?? 0)) });
+      await startCheckout(user, { kind: "boost", itemId, packageId, ...(place ? { place } : {}), ...(disc ? { code: disc.code } : {}) }, { amountKobo: price === undefined ? undefined : Math.max(0, price - (disc?.discountKobo ?? 0)) });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start payment.");
       setBusy(null);
@@ -70,6 +75,7 @@ export default function BoostItemPage() {
         visitor per day (bots and your own views excluded). Delivery is spread over several days, and any impressions not delivered by the end of
         the window are refunded pro-rata.
       </p>
+      <div className="mt-6"><PromoPlacePicker value={place} onChange={setPlace} what="your boost" /></div>
       <DiscountCodeField target="boost" subtotalKobo={Math.min(...BOOST_PACKAGES.map((p) => p.priceKobo))} onChange={setDisc} className="mt-3" />
       <div className="mt-8 grid gap-5 sm:grid-cols-3">
         {BOOST_PACKAGES.map((p) => (

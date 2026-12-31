@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import { myShownPlace } from "@/lib/promo-place";
 import { AD_FOOTER, fitsSpot, forSpot, spotPicture } from "@/lib/ads";
 
 // An advert spot inside Notes Arcade (owner, 20 Nov 2026: "advert spots in every game, the center of the ludo is a great advert
@@ -73,7 +74,7 @@ export default function ArcadeAdSpot({ variant, game, offset = 0, pin }: { varia
   const pic = ad ? spotPicture(ad, shape) : undefined;
 
   function track(event: "impression" | "click", adId: string) {
-    const body = JSON.stringify({ adId, event, placement, game });
+    const body = JSON.stringify({ adId, event, place: myShownPlace(), placement, game });
     try {
       if (navigator.sendBeacon) navigator.sendBeacon("/api/ads/track", new Blob([body], { type: "application/json" }));
       else fetch("/api/ads/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});

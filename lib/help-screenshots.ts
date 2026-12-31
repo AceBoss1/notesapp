@@ -8,6 +8,7 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
   "your-place": [
     { src: "/help/screenshots/your-place/edit.webp", caption: "Edit profile → Your place: country, state and city or town, and what shows on your profile. Sample member.", width: 900, height: 704 },
     { src: "/help/screenshots/your-place/profile.webp", caption: "What others see: only the part you chose, here Lagos State, Nigeria. Sample member.", width: 585, height: 620 },
+    { src: "/help/screenshots/your-place/signup-required.webp", caption: "Joining: your place is needed to continue. You still choose what shows on your profile, or Nobody. Sample member.", width: 585, height: 1478 },
     { src: "/help/screenshots/your-place/signup.webp", caption: "Joining: after you add your place, the people to follow start with your country, and you can try a narrower place. Sample members.", width: 585, height: 996 },
     { src: "/help/screenshots/your-place/signup-ikeja.webp", caption: "The same list narrowed to Ikeja: only people who show Ikeja on their profile. Sample members.", width: 585, height: 996 },
     { src: "/help/screenshots/your-place/feed-near.webp", caption: "Feed → Near you: starts with your country; Try a narrower place picks your state or city. Sample members.", width: 900, height: 883 },
@@ -15,6 +16,15 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/your-place/events-near.webp", caption: "Events → Featured events near you, on Lagos State: events in Ikeja, Lagos and Epe, with online events in their own section. Sample events.", width: 900, height: 577 },
     { src: "/help/screenshots/your-place/jobs-near.webp", caption: "Explore → Jobs near you: starts with your country; remote jobs show with every place. Sample jobs.", width: 585, height: 1170 },
     { src: "/help/screenshots/your-place/communities-near.webp", caption: "Communities on Lagos State: Lagos State first, then the rest of Nigeria, then everywhere. Sample communities.", width: 585, height: 1170 },
+  ],
+  "analytics": [
+    { src: "/help/screenshots/analytics/where-they-are.webp", caption: "Analytics → Where they are → Followers, by state, with the top city and Boost in Ikeja. Sample members.", width: 585, height: 1051 },
+    { src: "/help/screenshots/analytics/customers-cities.webp", caption: "Customers by city, as shares. Places with fewer than 5 people are grouped into Other places. Sample customers.", width: 900, height: 392 },
+  ],
+  "place-targeting": [
+    { src: "/help/screenshots/place-targeting/picker.webp", caption: "Boost → Where should your boost reach? Focus on a place: half to members who show Ikeja, half to people elsewhere.", width: 900, height: 621 },
+    { src: "/help/screenshots/place-targeting/wider.webp", caption: "Under 100 members show Epe, so it suggests Lagos State instead. Sample counts.", width: 585, height: 1222 },
+    { src: "/help/screenshots/place-targeting/results.webp", caption: "Boost performance: how many showings and clicks came from the place. Sample boost.", width: 900, height: 331 },
   ],
   "referrals": [
     { src: "/help/screenshots/referrals/shared.webp", caption: "Your referral link shared on WhatsApp: Connect with your name on #NotesApp, with your picture. Sample member.", width: 476, height: 424 },

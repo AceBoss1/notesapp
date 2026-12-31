@@ -7,6 +7,7 @@ import { isPlacement, AD_PLACEMENTS } from "@/lib/ads";
 import { lagosDay, loadActiveAds } from "@/lib/ads-server";
 import { setting } from "@/lib/config";
 import { countItemAd } from "@/lib/ad-earnings-server";
+import { adPromoState, parsePlaceParam, slotFor, viewerIn } from "@/lib/promo-place";
 import { AD_ITEM_PRODUCT, isAdItemKind } from "@/lib/ad-earnings";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +31,16 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(req, "ad-track", clientIp(req), 90, 60);
   if (limited) return limited;
   try {
-    const { adId, event, placement, publisherUid, item } = await req.json().catch(() => ({}));
+    const { adId, event, placement, publisherUid, item, place } = await req.json().catch(() => ({}));
     if ((event !== "impression" && event !== "click") || !isPlacement(placement) || typeof adId !== "string") {
       return NextResponse.json({ error: "Invalid event." }, { status: 400 });
     }
     // Only count real, active ads (stops junk stat documents).
-    if (!(await loadActiveAds()).some((a) => a.id === adId && a.placements?.includes(placement))) return NextResponse.json({ ok: true, counted: false });
+    const ad = (await loadActiveAds()).find((a) => a.id === adId && a.placements?.includes(placement));
+    if (!ad) return NextResponse.json({ ok: true, counted: false });
+    // A campaign focused on a place (lib/promo-place.ts): a showing to a member in its place counts for its half too.
+    const viewer = parsePlaceParam(place);
+    const inPlace = !!ad.place && (event === "impression" ? slotFor(adPromoState(ad), viewer) === "in" : viewerIn(viewer, ad.place));
 
     const db = getAdminDb();
     const day = lagosDay();
@@ -53,7 +58,7 @@ export async function POST(req: NextRequest) {
     const field = event === "impression" ? "impressions" : "clicks";
     const inc = FieldValue.increment(1);
     const writes: Promise<unknown>[] = [
-      db.doc(`adStats/${adId}_${day}`).set({ adId, day, [field]: inc, byPlacement: { [placement]: { [field]: inc } } }, { merge: true }),
+      db.doc(`adStats/${adId}_${day}`).set({ adId, day, [field]: inc, byPlacement: { [placement]: { [field]: inc } }, ...(inPlace ? { [event === "impression" ? "inPlace" : "inPlaceClicks"]: inc } : {}) }, { merge: true }),
     ];
     if (AD_PLACEMENTS[placement].scope === "publisher" && typeof publisherUid === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(publisherUid)) {
       writes.push(db.doc(`adPublisherStats/${publisherUid}_${day}`).set({ publisherUid, day, [field]: inc }, { merge: true }));

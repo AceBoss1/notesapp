@@ -24,6 +24,7 @@ import { FullIcon, ModeButtons, PipIcon, useCanvasPip, useFullscreen, type ModeS
 import { captionBox, wrapText } from "@/lib/screen-modes";
 import { useCaptionPrefs } from "@/lib/caption-prefs-client";
 import { captionLook, captionSummary, type CaptionLook } from "@/lib/caption-prefs";
+import { myShownPlace } from "@/lib/promo-place";
 import { CaptionSheet, captionLineStyle } from "@/components/captions/CaptionSettings";
 
 type Part = { episodes: number[]; ads: number; priceKobo: number };
@@ -673,7 +674,7 @@ function AdBreak({ onDone, onClose }: { onDone: () => void; onClose: () => void 
   useEffect(() => { loadAds("drama").then((l) => setAd(weightedOrder(l.ads)[0] ?? null)); }, []);
   // The view and any click count for the advertiser and the month's ad revenue per view (adStats), like any other ad spot.
   const track = (event: "impression" | "click", adId: string) => {
-    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "drama" })], { type: "application/json" })); } catch { /* never breaks the player */ }
+    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, place: myShownPlace(), placement: "drama" })], { type: "application/json" })); } catch { /* never breaks the player */ }
   };
   useEffect(() => { if (ad) track("impression", ad.id); }, [ad]);
   useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((x) => x - 1), 1000); return () => clearTimeout(t); }, [left]);

@@ -8,6 +8,8 @@ import { meaningPool, videoVector } from "./ai-server";
 import { cubeFanPoints, videoTopGifters } from "./gifts-server";
 import { likeEarns } from "./gifts";
 import { keepCubeViewer } from "../valentine-server";
+import { countVisitPlace } from "../visit-places-server";
+import type { VisitPlace } from "../visit-places";
 import { bumpCube, recordWatch, type CubeSource } from "./analytics-server";
 
 // The watch page and everything a viewer does there (owner, 2 Dec 2026): the video, my state, Up next, views, likes, history (private:
@@ -89,7 +91,7 @@ async function sameMeaning(db: Firestore, v: CubeVideoStored): Promise<CubeVideo
 // expireAt for Firestore's TTL. visitorKey is a salted hash (lib/cube/api.ts visitorKey: the account for a member, IP + browser for a
 // guest, as /api/ads/track does it), so no IP or account id is ever stored. Bots and the creator's own views don't count.
 export async function countView(
-  db: Firestore, viewer: CubeViewer | null, id: string, o: { visitorKey: string; day: string; bot: boolean; source?: CubeSource }, now = new Date(),
+  db: Firestore, viewer: CubeViewer | null, id: string, o: { visitorKey: string; day: string; bot: boolean; source?: CubeSource; place?: VisitPlace | null }, now = new Date(),
 ): Promise<{ counted: boolean }> {
   const { v } = await visibleVideo(db, viewer, id);
   if (!viewCounts({ viewerUid: viewer?.uid ?? null, channelUid: v.channelUid, bot: o.bot }) || v.status !== "ready" || !v.publishedAt) return { counted: false };
@@ -105,6 +107,7 @@ export async function countView(
   if (viewer && v.valentine) await keepCubeViewer(db, id, viewer.uid, now).catch(() => {});
   // The creator's analytics (lib/cube/analytics-server.ts): never fails the view.
   await bumpCube(db, db, v.channelUid, id, { views: 1, [viewer ? "members" : "guests"]: 1 }, now, o.source ?? "external").catch(() => {});
+  await countVisitPlace(db, o.place ?? null, { ownerUid: v.channelUid, group: "watch" }, now); // where viewers are (lib/visit-places.ts)
   return { counted: true };
 }
 

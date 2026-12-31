@@ -14,6 +14,9 @@ export default function BoostablePosts() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [posts, setPosts] = useState<NoteWithComputed[] | null>(null);
   const [items, setItems] = useState<StoreItem[]>([]);
+  // From analytics' "Boost in Ikeja" (/boost?place=…): each Boost link keeps the place, so it opens already chosen (lib/promo-place.ts).
+  const [placeQ, setPlaceQ] = useState("");
+  useEffect(() => { const p = new URLSearchParams(window.location.search).get("place"); if (p) setPlaceQ(`?place=${encodeURIComponent(p)}`); }, []);
 
   useEffect(
     () =>
@@ -64,7 +67,7 @@ export default function BoostablePosts() {
                   <p className="truncate font-ui text-sm font-bold text-ink">{p.title}</p>
                   <p className="font-mono text-xs text-slate">👁 {p.viewCount || 0} views</p>
                 </div>
-                <Link href={`/boost/${p.id}`} className="btn-primary shrink-0 !px-4 !py-2 text-xs">
+                <Link href={`/boost/${p.id}${placeQ}`} className="btn-primary shrink-0 !px-4 !py-2 text-xs">
                   Boost
                 </Link>
               </li>
@@ -86,7 +89,7 @@ export default function BoostablePosts() {
                     <p className="font-mono text-xs text-slate">{i.price}{i.kind === "digital" ? " · download" : ""}</p>
                   </div>
                 </div>
-                <Link href={`/boost/item/${i.id}`} className="btn-primary shrink-0 !px-4 !py-2 text-xs">
+                <Link href={`/boost/item/${i.id}${placeQ}`} className="btn-primary shrink-0 !px-4 !py-2 text-xs">
                   Boost
                 </Link>
               </li>

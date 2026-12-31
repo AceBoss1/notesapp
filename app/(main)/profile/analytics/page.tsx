@@ -10,13 +10,14 @@ import SelectBox from "@/components/ui/SelectBox";
 import { formatNaira } from "@/lib/booking-time";
 import AdEarningsPanel, { useAdEarnings } from "@/components/analytics/AdEarningsPanel";
 import { AD_ITEM_KINDS, AD_ITEM_PRODUCT, isAdItemKind, type AdItemKind } from "@/lib/ad-earnings";
+import WherePanel from "@/components/analytics/WherePanel";
 import { LOW_STOCK, RANGE_DAYS, SOURCE_LABEL, change, salesCsv, type Report } from "@/lib/analytics";
 
 // Your analytics (lib/analytics.ts, docs/SITES.md phase 1): what you earned, orders and customers, best sellers and stock, bookings, visits and
 // promotion, for 7 days on every plan, 30 and 90 days with customers and the download on Pro, and visits by page and source on Business.
 type Account = { uid: string; username: string; name: string };
 type Data = { report: Report; tier: string; ranges: number[]; accounts: Account[]; can: { customers: boolean; download: boolean; visits: boolean } };
-const TABS = [["overview", "Overview"], ["sales", "Sales"], ["orders", "Orders"], ["products", "Products"], ["customers", "Customers"], ["visits", "Visits"], ["promotion", "Promotion"], ["adshare", "Ad share"]] as const;
+const TABS = [["overview", "Overview"], ["sales", "Sales"], ["orders", "Orders"], ["products", "Products"], ["customers", "Customers"], ["visits", "Visits"], ["where", "Where they are"], ["promotion", "Promotion"], ["adshare", "Ad share"]] as const;
 type Tab = (typeof TABS)[number][0];
 const KIND: Record<string, string> = {
   order: "Store orders", digital: "Downloads", booking: "Sessions", subscription: "Subscriptions", gift: "Gifts", course: "Courses",
@@ -279,6 +280,10 @@ export default function AnalyticsPage() {
                 )}
                 <p className="text-xs text-slate">Visits are counted once per visitor per page every 30 minutes (store items and courses once a day), not counting your own, and only from the day analytics started.</p>
               </div>
+            )}
+
+            {tab === "where" && (
+              <div className="mt-3"><WherePanel mode="member" user={user} days={days} as={as || undefined} /></div>
             )}
 
             {tab === "adshare" && (

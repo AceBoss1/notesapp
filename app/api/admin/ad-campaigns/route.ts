@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
         ...(c.creative.billboard ? { billboard: c.creative.billboard } : {}),
         ...(c.creative.square ? { square: c.creative.square } : {}),
         placements: c.placements, weight: 5, active: true, provider: "notesapp",
-        campaignId: c.id, impressionsBudget: c.impressionsBudget, endsAt, advertiser: c.advertiserName, createdAt: now,
+        campaignId: c.id, impressionsBudget: c.impressionsBudget, endsAt, advertiser: c.advertiserName, createdAt: now, startsAt: now,
+        ...(c.place ? { place: c.place } : {}), // Focus on a place (lib/promo-place.ts)
       });
       // The money is ad revenue from the day the ad goes live (a rejection would have refunded it).
       batch.set(db.doc(`adRevenue/campaign_${c.id}`), {

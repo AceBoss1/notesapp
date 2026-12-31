@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.367.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Analytics → Where they are: where your viewers, followers, customers and engagers come from, by country, state or region, and city. Shown as shares; a place with fewer than 5 people goes into Other places, so nobody can be picked out." },
+      { kind: "added", text: "Boosts and adverts can focus on a place: half the showings go to members who show it, half to everyone else. In the last days anything either half still lacks goes to everyone, so nothing you paid for is lost. The price is the same." },
+      { kind: "added", text: "The form shows about how many members show the place, and suggests a wider one when fewer than 100 do, such as Lagos State instead of Ikeja. Results show the showings and clicks from the place." },
+      { kind: "added", text: "Boost in … from Analytics → Where they are opens Boost with your top city already chosen." },
+      { kind: "changed", text: "Your place is now part of joining. You still choose what shows on your profile, and Nobody keeps it off completely." },
+      { kind: "added", text: "For our team: Admin → Where people are, with visitors, members, customers, engagers and viewers by place over 7, 30 or 90 days, and each campaign's place in Admin → Ads." },
+    ],
+  },
+  {
     version: "v0.366.0",
     bump: "minor",
     date: "2026-12-31",

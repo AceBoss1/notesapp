@@ -217,10 +217,27 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       .catch(() => setCandidates([]));
   }, [step, newUser, inviter]);
 
-  // Their place (optional, components/YourPlace.tsx) and the place filter it gives the list: Everyone, their city, state or country.
+  // Their place (components/YourPlace.tsx) and the place filter it gives the list: Everyone, their city, state or country.
   // People are found only by the part of their place they chose to show (lib/member-place.ts).
+  // Required to continue (owner, 31 Dec 2026: "putting location while signup is mandatory, however they can choose what people can see,
+  // can even turn off location from public view totally by selecting nothing"): "Who can see it" keeps Nobody. Children's profiles have
+  // no place (allowed: false), so they skip it.
   const [myPlace, setMyPlace] = useState<MyPlace | null>(null);
+  const [placeAllowed, setPlaceAllowed] = useState<boolean | undefined>(undefined);
   const [placeOpen, setPlaceOpen] = useState(false);
+  useEffect(() => {
+    if (step !== "follow" || !newUser) return;
+    let live = true;
+    newUser.getIdToken().then((t) => fetch("/api/place", { headers: { Authorization: `Bearer ${t}` } })).then((r) => r.json())
+      .then((j: { place?: MyPlace | null; allowed?: boolean }) => {
+        if (!live) return;
+        setPlaceAllowed(j.allowed !== false);
+        if (j.place) { setMyPlace(j.place); setRing(0); }
+      })
+      .catch(() => { if (live) setPlaceAllowed(true); });
+    return () => { live = false; };
+  }, [step, newUser]);
+  const placeDone = placeAllowed === false || !!myPlace;
   const [ring, setRing] = useState(-1); // -1 = everyone
   // Widest first (owner, 31 Dec 2026: "default space should be country then suggesting try a narrower space as in state or city").
   const myRings = useMemo(() => rings(myPlace, { teen: myPlace?.teen }).reverse(), [myPlace]);
@@ -242,7 +259,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
     : MANDATORY_USERNAMES.includes(inviter) ? null : { username: inviter, displayName: inviterProfile?.displayName || `@${inviter}`, avatar: inviterProfile?.avatar || "", note: "Invited you" };
   const autoCount = MANDATORY_JOURNALS.length + (extra ? 1 : 0);
   const optionalTarget = Math.min(OPTIONAL_REQUIRED, candidates?.length ?? 0);
-  const canContinue = mandatoryWritten && chosen.size >= optionalTarget;
+  const canContinue = mandatoryWritten && chosen.size >= optionalTarget && placeDone;
 
   function toggle(username: string) {
     setChosen((prev) => {
@@ -323,17 +340,14 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
               ))}
               <button type="button" onClick={() => setPlaceOpen((o) => !o)} className="font-ui text-xs text-slate underline">Change</button>
             </div>
-          ) : !placeOpen && (
-            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-rule bg-card p-3">
-              <span className="text-xl" aria-hidden>📍</span>
-              <p className="flex-1 text-sm text-ink"><span className="font-semibold">Find people near you.</span> <span className="text-slate">Add your place to see who&apos;s from your city, state or country. Optional, and you choose who sees it.</span></p>
-              <button type="button" onClick={() => setPlaceOpen(true)} className="btn-primary !px-4 !py-2 text-xs">Add my place</button>
-            </div>
-          )}
-          {placeOpen && (
-            <div className="mt-3 rounded-xl border border-rule bg-card p-4">
+          ) : null}
+          {(placeOpen || (placeAllowed === true && !myPlace)) && (
+            <div className="mt-3 rounded-xl border border-crimson/40 bg-card p-4" data-signup-place>
+              {!myPlace && (
+                <p className="mb-3 text-sm text-ink"><span className="font-semibold">📍 Where are you?</span> <span className="text-slate">Needed to continue, so we can show you people near you. You choose who sees it: pick &ldquo;Nobody&rdquo; to keep it off your profile completely.</span></p>
+              )}
               <YourPlace heading={false} onSaved={(p) => { setMyPlace(p); setPlaceOpen(false); setRing(p ? 0 : -1); /* their country first */ }} />
-              <button type="button" onClick={() => setPlaceOpen(false)} className="mt-2 font-ui text-xs text-slate underline">Not now</button>
+              {myPlace && <button type="button" onClick={() => setPlaceOpen(false)} className="mt-2 font-ui text-xs text-slate underline">Keep it as it is</button>}
             </div>
           )}
           {ring >= 0 && ring < myRings.length - 1 && (
@@ -398,6 +412,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
         >
           {finishing ? "Setting up your feed…" : "Continue"}
         </button>
+        {!placeDone && placeAllowed !== undefined && <p className="mt-2 text-center text-xs text-slate">Add your place above to continue (you can choose Nobody for who sees it).</p>}
       </section>
       </>
     );

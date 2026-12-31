@@ -24,6 +24,7 @@ import { SONG, songTalk } from "@/lib/songs";
 import { Sound, loadSoundPrefs, saveSoundPrefs, type Ambience, type Sfx, type SoundPrefs } from "./sound";
 import { familyHost } from "@/lib/host";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
+import { myShownPlace } from "@/lib/promo-place";
 import { SITE } from "@/lib/site";
 
 type Player = LifePlayer & { cooking: number; swimming: number; serverNow: number };
@@ -71,7 +72,7 @@ export default function LifeGame() {
   const [lifeAd, setLifeAd] = useState<Ad | null>(null);
   useEffect(() => { loadAds("life").then((l) => setLifeAd(weightedOrder(l.ads.filter((a) => a.provider === "notesapp" && a.billboard))[0] ?? null)).catch(() => {}); }, []);
   const adTrack = (event: "impression" | "click", adId: string) => {
-    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "life" })], { type: "application/json" })); } catch { /* never breaks the game */ }
+    try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, place: myShownPlace(), placement: "life" })], { type: "application/json" })); } catch { /* never breaks the game */ }
   };
   const [spot, setSpot] = useState<RoomSpot>("rug");
   const [mspot, setMspot] = useState<C.MarketSpot | null>(null); // where you're standing on the Wuse streets

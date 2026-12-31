@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminApp, getAdminDb } from "@/lib/firebase-admin";
 import { getAuth } from "firebase-admin/auth";
+import { boostPromoState, parsePlaceParam, slotFor, viewerIn } from "@/lib/promo-place";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 // Validated impression / click for a boost. The browser only calls this
@@ -22,7 +23,8 @@ export async function POST(req: NextRequest) {
     const ip = clientIp(req);
     if (await rateLimit(req, "boost-imp", ip, 120, 600)) return NextResponse.json({ counted: false });
 
-    const { boostId, type } = await req.json();
+    const { boostId, type, place } = await req.json();
+    const viewer = parsePlaceParam(place); // the viewer's own shown place (lib/promo-place.ts)
     if (typeof boostId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(boostId) || (type !== "impression" && type !== "click")) {
       return NextResponse.json({ error: "Invalid" }, { status: 400 });
     }
@@ -46,14 +48,18 @@ export async function POST(req: NextRequest) {
       if (type === "impression") {
         if (b.impressionsDelivered >= b.impressionsPurchased) return false;
         if ((b.daily?.[today] || 0) >= b.maxPerDay) return false;
+        // Focused on a place: only while this viewer's half has room (or in the last days, anyone).
+        const slot = slotFor(boostPromoState(b), viewer);
+        if (!slot) return false;
         const done = b.impressionsDelivered + 1 >= b.impressionsPurchased;
         t.update(boostRef, {
           impressionsDelivered: FieldValue.increment(1),
+          ...(slot === "in" ? { placeDelivered: FieldValue.increment(1) } : {}),
           [`daily.${today}`]: FieldValue.increment(1),
           ...(done ? { status: "completed", completedAt: new Date().toISOString() } : {}),
         });
       } else {
-        t.update(boostRef, { clicks: FieldValue.increment(1) });
+        t.update(boostRef, { clicks: FieldValue.increment(1), ...(b.place && viewerIn(viewer, b.place) ? { placeClicks: FieldValue.increment(1) } : {}) });
       }
       t.set(seenRef, { at: new Date().toISOString(), expireAt: new Date(Date.now() + 3 * 86_400_000) }); // set a Firestore TTL policy on `expireAt`
       return true;

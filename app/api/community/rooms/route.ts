@@ -15,6 +15,7 @@ import { mintLiveToken } from "@/lib/live-rooms-server";
 import { battleStep, sendTaps } from "@/lib/live-wars-server";
 import { gameStep } from "@/lib/live-games-server";
 import { sendHearts } from "@/lib/live-popularity-server";
+import { placeFromHeaders } from "@/lib/visit-places";
 import {
   addInput, removeInput, seatFor, setCallerWant, answerInvite, camCode, camJoin, mixStep, talkStep, askConsent, banFromLive, beatRoom, cameraOff, closeRoom, declineRequest, inviteToStage, joinRoom, leaveRoom, liveRoomFigures, liveRooms, liveVideoConfig, muteSpeaker,
   pinMessage, raiseHand, relayStep, removeChat, roomLiveStatus, roomModLog, roomPeople, roomStaff, sendRoomChat, setPoster, setRoomMods, setRoomSong, setSpeaker, setStageMode, setStageVideo, startRoom, takeSeat,
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
         const poster = body.poster && typeof body.poster === "object" ? body.poster : undefined;
         return NextResponse.json({ ...(await startRoom(db, me.uid, body.cid, body.title, undefined, undefined, poster, { record: body.record === true, stageMode: body.stageMode, mods: body.mods })), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       }
-      case "join": return NextResponse.json({ ...(await joinRoom(db, me.uid, body.id)), iceServers: await iceServers(), video: await liveVideoConfig(db) });
+      case "join": return NextResponse.json({ ...(await joinRoom(db, me.uid, body.id, undefined, placeFromHeaders((n) => req.headers.get(n)))), iceServers: await iceServers(), video: await liveVideoConfig(db) });
       case "consent": return NextResponse.json(await consentToRecording(db, me.uid, body.id));
       // seat: an input feed of mine (lib/studio-crew.ts RoomInput) rather than me.
       case "beat": return NextResponse.json(await beatRoom(db, await seatFor(db, me.uid, body.id, body.seat), body.id));

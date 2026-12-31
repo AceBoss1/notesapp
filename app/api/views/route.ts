@@ -5,6 +5,8 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getAllNotes } from "@/lib/firestore-notes";
 import { getAllUsers } from "@/lib/users";
 import { countOwnerVisit, sourceFrom } from "@/lib/visits-server";
+import { countVisitPlace } from "@/lib/visit-places-server";
+import { placeFromHeaders } from "@/lib/visit-places";
 
 // Records one visit into a per-day bucket (pageViews/{kind}_{id}_{yyyymmdd})
 // so /api/trending can rank by a recent window instead of all-time.
@@ -58,6 +60,8 @@ export async function POST(req: NextRequest) {
       .doc(`pageViews/${kind}_${id}_${day.replace(/-/g, "")}`)
       .set({ kind, id, day, count: FieldValue.increment(1) }, { merge: true });
     await countOwnerVisit(db, ownerUid, kind, id, sourceFrom(body, req.headers.get("host"))).catch(() => {});
+    // Where it came from, estimated from the address (lib/visit-places.ts): the site's day, and the owner's Viewers.
+    await countVisitPlace(db, placeFromHeaders((n) => req.headers.get(n)), { ownerUid, group: kind === "replay" ? "watch" : "visit" });
     return NextResponse.json({ ok: true, counted: true });
   } catch (err) {
     console.error("view tracking failed:", err);

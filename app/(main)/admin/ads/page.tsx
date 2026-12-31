@@ -13,6 +13,7 @@ import { AD_FOOTER, AD_PLACEMENTS, AdCreative, AdPlacement } from "@/lib/ads";
 import { AD_IMAGE, AD_TEXT_MAX, AD_TITLE_MAX, BILLBOARD_IMAGE, SQUARE_IMAGE } from "@/lib/ad-config";
 import ImageCrop from "@/components/advertise/ImageCrop";
 import AdSettings from "@/components/admin/AdSettings";
+import { promoPlaceLabel } from "@/lib/promo-place";
 import { HOUSE_ADS, HOUSE_ADS_END } from "@/lib/house-ads";
 
 type Row = AdCreative & { createdAt?: string };
@@ -265,7 +266,7 @@ export default function AdminAdsPage() {
               return (
                 <div key={c.id} className="border-t border-rule pt-3 text-sm">
                   <p className="font-semibold text-ink">{c.creative.title} <span className="font-mono text-[11px] text-slate">{c.status}</span></p>
-                  <p className="text-xs text-slate">{c.advertiserName} · {c.email} · {c.packageName} {formatNaira(c.amountKobo)} · {c.impressionsBudget.toLocaleString()} imps · {c.placements.join(", ")}</p>
+                  <p className="text-xs text-slate">{c.advertiserName} · {c.email} · {c.packageName} {formatNaira(c.amountKobo)} · {c.impressionsBudget.toLocaleString()} imps · {c.placements.join(", ")}{c.place ? ` · 📍 ${promoPlaceLabel(c.place)} (half its showings)` : ""}</p>
                   <p className="text-xs"><a href={c.creative.href} target="_blank" rel="noopener noreferrer nofollow" className="text-crimson underline">{c.creative.href}</a></p>
                   {c.creative.text && <p className="text-xs text-ink">{c.creative.text}</p>}
                   {(() => {

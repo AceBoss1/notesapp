@@ -7,6 +7,7 @@ import { iceServers } from "@/lib/calls-server";
 import { isLocalHost } from "@/lib/host";
 import { GUEST_COOKIE, GUEST_PASS_MS } from "@/lib/live-guests";
 import { checkGuestPass, issueGuestPass } from "@/lib/live-guest-pass";
+import { placeFromHeaders } from "@/lib/visit-places";
 import { guestBeat, guestConverted, guestJoin, guestKey, guestLeave, guestRelay, guestView } from "@/lib/live-guests-server";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
         const limited = await rateLimit(req, "guest-live-join", ip, 30, 600);
         if (limited) return limited;
         const pass = gid ? null : issueGuestPass(key, now.getTime());
-        await guestJoin(db, b.id, gid ?? pass!.id, now);
+        await guestJoin(db, b.id, gid ?? pass!.id, now, placeFromHeaders((n) => req.headers.get(n)));
         const res = NextResponse.json({ iceServers: await iceServers() }, { headers: NO_STORE });
         if (pass) res.cookies.set(GUEST_COOKIE, pass.pass, cookieOpts(req, Math.floor(GUEST_PASS_MS / 1000)));
         return res;

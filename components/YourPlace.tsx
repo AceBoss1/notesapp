@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { auth } from "@/lib/firebase";
 import { ALL_COUNTRIES, flagOf } from "@/lib/countries";
+import { VIEWER_PLACE_KEY, placeParam } from "@/lib/promo-place";
 import { NIGERIA, PLACE_SHOW, SHOW_LABEL, STATES_BY_COUNTRY, placeLabel, publicPlace, stateLabel, type PlaceShow, type SavedPlace } from "@/lib/member-place";
 
 export type MyPlace = SavedPlace & { teen: boolean };
@@ -62,6 +63,8 @@ export default function YourPlace({ heading = true, teen: teenProp, onSaved, sav
     try {
       const { place } = await call("POST", remove ? { country: "" } : draft);
       if (!place) { setState(""); setCity(""); setHad(false); } else setHad(true);
+      // What adverts and boosts focused on a place go by in this browser (lib/promo-place.ts): only the part shown.
+      try { const shown = placeParam(publicPlace(place, { teen: place?.teen })); if (shown) localStorage.setItem(VIEWER_PLACE_KEY, shown); else localStorage.removeItem(VIEWER_PLACE_KEY); } catch { /* private mode */ }
       setMsg({ ok: true, text: remove ? "Your place is removed." : "Saved." });
       onSaved?.(place);
     } catch (e) {

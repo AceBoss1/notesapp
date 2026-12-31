@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const campaigns = snap.docs.map((d) => d.data() as AdCampaign).filter((c) => c.status !== "awaiting_payment").sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     const live = campaigns.filter((c) => c.status === "live" || c.status === "completed").map((c) => c.id);
     const stats = live.length ? await deliveredByAd(live) : {};
-    return NextResponse.json({ campaigns: campaigns.map((c) => ({ ...c, stats: stats[c.id] ?? { impressions: 0, clicks: 0 } })) });
+    return NextResponse.json({ campaigns: campaigns.map((c) => ({ ...c, stats: stats[c.id] ?? { impressions: 0, clicks: 0, inPlace: 0, inPlaceClicks: 0 } })) });
   } catch (err) {
     const f = friendlyMessage(err, "Couldn't load your campaigns");
     return NextResponse.json({ error: f.message }, { status: f.status });

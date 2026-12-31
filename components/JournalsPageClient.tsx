@@ -33,6 +33,7 @@ import { LiveNowStrip } from "@/components/lives/ProfileLive";
 import ReplaysStrip from "@/components/replays/ReplaysStrip";
 import FeedCard from "@/components/feed/FeedCard";
 import { followsTopic, mergeNewestFirst, type Entry, type MixItem, type MixPage } from "@/lib/feed-mix";
+import { myShownPlace } from "@/lib/promo-place";
 import { toMillis } from "@/lib/dates";
 
 // Journals (/journals): the feed (Moda redesign, October 2026). Since v0.229.0 it mixes every kind of post with the journals, newest
@@ -99,7 +100,7 @@ export default function JournalsPageClient() {
     getAllUsers().then(setUsers).catch(() => setUsers([]));
     fetch("/api/public/feed").then((r) => (r.ok ? r.json() : Promise.reject())).then((d: MixPage) => { setMix(d.items || []); setMixNext(d.next ?? null); })
       .catch(() => { setMix([]); setMixNext(null); }); // the journals still show if the rest can't load
-    fetch("/api/boosts/active?kind=post&limit=feed").then((r) => r.json()).then((d) => setBoosts(d.boosts || [])).catch(() => {});
+    fetch(`/api/boosts/active?kind=post&limit=feed${myShownPlace() ? `&place=${encodeURIComponent(myShownPlace())}` : ""}`).then((r) => r.json()).then((d) => setBoosts(d.boosts || [])).catch(() => {});
   }, [router]);
   useEffect(() => {
     if (!user) { setFollowing(new Set()); return; }

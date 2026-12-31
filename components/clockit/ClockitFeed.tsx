@@ -46,6 +46,7 @@ import { slideAt } from "@/lib/photo-reel";
 import { clockitProfileHref } from "@/lib/clockit-profile";
 import { creatorLink } from "@/lib/referrals";
 import NearYouBar, { useMyPlace } from "@/components/NearYouBar";
+import { myShownPlace } from "@/lib/promo-place";
 import StoryNote from "@/components/valentine/StoryNote";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
@@ -327,7 +328,7 @@ function Centre({ children }: { children: React.ReactNode }) {
 // The slide counts on the video just before it (the one the viewer watched to get there), for that creator's and admins' analytics
 // (lib/ad-earnings.ts).
 function track(adId: string, event: "impression" | "click", afterId?: string) {
-  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "clockit", ...(afterId ? { item: { kind: "clockit", id: afterId } } : {}) })], { type: "application/json" })); } catch { /* never breaks the feed */ }
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, place: myShownPlace(), placement: "clockit", ...(afterId ? { item: { kind: "clockit", id: afterId } } : {}) })], { type: "application/json" })); } catch { /* never breaks the feed */ }
 }
 function AdSlide({ ad, afterId, active, paused, muted, onTap, onEnded, onSound }: { ad: Ad; afterId?: string; active: boolean; paused: boolean; muted: boolean; onTap: () => void; onEnded: () => void; onSound: () => void }) {
   const counted = useRef(false);

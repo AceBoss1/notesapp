@@ -7,6 +7,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { formatNaira } from "@/lib/booking-time";
+import { promoPlaceLabel, type PromoPlace } from "@/lib/promo-place";
 import PageHero from "@/components/PageHero";
 
 type Boost = {
@@ -26,6 +27,9 @@ type Boost = {
   status: string;
   refundedKobo?: number;
   createdAt: string;
+  place?: PromoPlace; // focused on a place (lib/promo-place.ts)
+  placeDelivered?: number;
+  placeClicks?: number;
 };
 
 const isLive = (b: Boost) => b.status === "active" && new Date(b.endsAt).getTime() > Date.now() && b.impressionsDelivered < b.impressionsPurchased;
@@ -127,6 +131,13 @@ export default function BoostPerformancePage() {
           <p><span className="block font-mono text-[10px] uppercase text-slate">Click rate</span>{ctr(b)}</p>
           <p><span className="block font-mono text-[10px] uppercase text-slate">Refunded</span>{b.refundedKobo ? formatNaira(b.refundedKobo) : "—"}</p>
         </div>
+        {b.place && (
+          <p className="mt-2 rounded-xl bg-paper px-3 py-2 text-xs text-ink" data-boost-place>
+            📍 Focused on <b>{promoPlaceLabel(b.place)}</b>: shown {(b.placeDelivered ?? 0).toLocaleString()} times in {promoPlaceLabel(b.place)}
+            {b.impressionsDelivered ? ` (${Math.round(((b.placeDelivered ?? 0) / b.impressionsDelivered) * 100)}%)` : ""} · {(b.placeClicks ?? 0).toLocaleString()} clicks from there.
+            <span className="block text-slate">Half goes to members who show {promoPlaceLabel(b.place)}, half to people elsewhere; in the last days anything left goes to everyone.</span>
+          </p>
+        )}
         <Daily daily={b.daily} />
         {live && <button type="button" onClick={() => cancel(b)} disabled={busy === b.reference} className="mt-3 mr-4 text-xs text-slate underline hover:text-crimson disabled:opacity-50">{busy === b.reference ? "Cancelling…" : "Cancel this boost (50% of the undelivered share is forfeited)"}</button>}
         {b.itemId ? <Link href={`/shop/${b.itemId}`} className="mt-3 inline-block text-xs text-crimson underline">View item</Link> : b.slug && <Link href={`/journals/${b.slug}`} className="mt-3 inline-block text-xs text-crimson underline">View post</Link>}

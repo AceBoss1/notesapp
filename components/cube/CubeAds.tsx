@@ -5,6 +5,7 @@ import { cubeApi } from "@/lib/cube/client";
 import { HEADS_UP_TEXT, NO_ADS, ON_AIR_TEXT, dueBreak, pickAd, upcomingBreak, type CubeAd, type CubeAdPlan } from "@/lib/cube/ads";
 import type { CubeVideoView } from "@/lib/cube/types";
 import { loadSdk, type PlayerControl } from "./CubePlayer";
+import { myShownPlace } from "@/lib/promo-place";
 import { CubeIcon } from "./icons";
 
 // NotesCube's sponsored breaks, drawn over the player (Adams, 17 Dec 2026: "smart ads like YouTube type ads that prompts text "sponsored
@@ -16,7 +17,7 @@ type Phase = { kind: "idle" } | { kind: "soon"; at: number; left: number } | { k
 
 // The video is named too, so the break counts on it for its creator's and admins' analytics (lib/ad-earnings.ts).
 function track(adId: string, event: "impression" | "click", videoId: string) {
-  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, placement: "cube", item: { kind: "cube", id: videoId } })], { type: "application/json" })); } catch { /* never breaks the player */ }
+  try { navigator.sendBeacon?.("/api/ads/track", new Blob([JSON.stringify({ adId, event, place: myShownPlace(), placement: "cube", item: { kind: "cube", id: videoId } })], { type: "application/json" })); } catch { /* never breaks the player */ }
 }
 
 export default function CubeAds({ video, control, mine }: { video: CubeVideoView; control: PlayerControl | null; mine: boolean }) {

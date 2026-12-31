@@ -310,7 +310,7 @@ Add where you are so you can find people near you. It's optional, and you choose
 
 People can only find you by what you show. If you saved Ikeja but show state and country, you come up under Lagos State and Nigeria, never when someone picks Ikeja.
 
-**When you join:** on the step where you follow at least 5 people, add your place and the list starts with your country. Tap your state or city to narrow it, or **Everyone** to see all.
+**When you join:** your place is needed to finish joining. On the step where you follow at least 5 people, choose your country and state (and, if you like, your city) and tap **Save my place**; the list then starts with your country. Tap your state or city to narrow it, or **Everyone** to see all. You still choose who sees it: pick **Nobody** to keep it off your profile completely.
 
 **Near you, everywhere:** once you add a place, look near you in:
 - **Feed → Near you**: journals and posts by people who show a place inside yours
@@ -1250,6 +1250,8 @@ Your recap is ready **two days before the month ends**. If you published anythin
 
 **Organisations:** teammates with store access can switch to the organisation's analytics.
 
+**Where they are:** the **Where they are** tab shows where your viewers, followers, customers and people who engage with you come from, by country, state or region, and city. Viewers come from the visit itself (we keep only the country, state and city, never the address it came from); followers, customers and engagers from the place they chose to show. Everything is shown as shares, and a place with fewer than 5 people is grouped into **Other places**, so nobody can be picked out. Teens and members who hide their place count only by country. The top city has a **Boost in …** button that opens Boost with that place already chosen (see [Boosts and adverts focused on a place](/help/place-targeting)).
+
 **How visits are counted:** once per visitor per page every 30 minutes (store items and courses once a day), never your own, and only from the day analytics started. Apps such as WhatsApp often hide where a visit came from; add \`?utm_source=whatsapp\` (or instagram, facebook…) to links you share so those visits are counted right. Customers' details are for running your orders only.`),
     A("add-your-bank-account", "Adding or changing your bank account, step by step", "Publishing and earning", `
 Your bank account is where your earnings go. You add it once, under **Rates & payouts**.
@@ -1287,7 +1289,23 @@ A boost puts a published post, or an item in your store, in front of more reader
 Packages:
 ${BOOST_PACKAGES.map((p) => `- **${p.name}**: ${money(p.priceKobo)} for ${n(p.impressions)} impressions, delivered over at least ${p.minDays} days, running up to ${p.windowDays} days.`).join("\n")}
 
-Boosts have no commission, and anything not delivered by the end is refunded pro rata, by itself, within about 15 minutes of the boost ending, the way you paid (card or wallet); you get a bell saying how much. You can also cancel a running boost under Boost performance: impressions already delivered are spent, you get half of the undelivered share back and forfeit the other half. If #NotesApp cancels a boost, the whole undelivered share is refunded and you are told why. See [Boost](/boost).`),
+Boosts have no commission, and anything not delivered by the end is refunded pro rata, by itself, within about 15 minutes of the boost ending, the way you paid (card or wallet); you get a bell saying how much. You can also cancel a running boost under Boost performance: impressions already delivered are spent, you get half of the undelivered share back and forfeit the other half. If #NotesApp cancels a boost, the whole undelivered share is refunded and you are told why. See [Boost](/boost).
+
+**Focusing on a place:** you can aim half of a boost at members who show a place, such as Lagos State or Ikeja. See [Boosts and adverts focused on a place](/help/place-targeting).`),
+    A("place-targeting", "Boosts and adverts focused on a place", "Publishing and earning", `
+When you boost a post or a store item, or buy an advert, **Where should it reach?** lets you choose **Everyone** (as before) or **Focus on a place**.
+
+**How the split works:** pick a country, and if you like a state or region and a city. **Half** of the showings you paid for go to members who show that place on their profile; the other half go to people everywhere else, so it still grows. For 10,000 showings aimed at the FCT, about 5,000 go to members who show the FCT and about 5,000 to everyone else. Showings aren't unique people: the same person can see your boost on different days.
+
+**Nothing is lost:** in the last days of the campaign (at least the last 2, more for a long campaign), whatever either half still lacks goes to everyone, so you get every showing you paid for. Anything not delivered by the end is refunded as usual. The price is the same either way.
+
+**How many people:** the form shows about how many members show the place you picked. If fewer than 100 do, it suggests a wider place with more, such as Lagos State instead of Ikeja, so your half fills in time.
+
+**Who is counted:** only members who chose to show that place. Teens, children and members who hide their place are never targeted by place. Other campaigns may focus on the same place, and members there see each in turn.
+
+**From your analytics:** **Analytics → Where they are** shows where your followers and customers are, with a **Boost in …** button for the top city.
+
+**Results:** under **Boost performance** and **Advertise → My campaigns**, a focused campaign shows how many showings and clicks came from the place.`),
     A("co-authoring", "Co-authoring a post", "Publishing and earning", `
 Pro, Business and Enterprise publishers can write a post with other members. The lead invites up to ${MAX_CO_AUTHORS} co-authors by username on a draft, and for each one chooses **what they can do** and **their share** of what the post earns (the lead keeps at least ${MIN_LEAD_PERCENT}%).
 
@@ -1321,7 +1339,7 @@ Co-tutors who joined before access levels existed keep what they had: they can v
     A("ads-and-ad-share", "Ads and ad share", "Publishing and earning", `
 **Advertising on #NotesApp:** anyone can buy a banner campaign, paid online and priced by validated impressions:
 ${AD_PACKAGES.map((p) => `- **${p.name}**: ${money(p.priceKobo)} for ${n(p.impressions)} impressions, up to ${p.windowDays} days.`).join("\n")}
-Every ad is reviewed; if we cannot run it you are refunded in full, and impressions not delivered by the end are refunded pro rata, by themselves, soon after the campaign ends; you get an email saying how much. Start at [Advertise](/advertise).
+You can aim half of a campaign at members who show a place (see [Boosts and adverts focused on a place](/help/place-targeting)). Every ad is reviewed; if we cannot run it you are refunded in full, and impressions not delivered by the end are refunded pro rata, by themselves, soon after the campaign ends; you get an email saying how much. Start at [Advertise](/advertise).
 
 **Sizes and spots:** one picture works everywhere: **1200 × 628 px** (1.91 : 1; at least 600 × 314, up to 2400 × 1256 for sharp screens), JPG, PNG or WebP, best under 500 KB and at most 1 MB, with the logo and words inside the middle 960 × 502. The campaign form crops other shapes for you before you pay. The headline is up to 60 characters and the text up to 120. Adverts can show on the home page, the journal feed, Trending, publishers' profiles and posts (when they show adverts), Notes Market, Notes Academy, Explore, search results, free course pages, the monthly digest (each email sent counts as an impression) and, if you choose, on a billboard in Notes Life, which needs its own 1600 × 900 picture, and in Notes Arcade's games: the wide spot under every game (a 1600 × 900 billboard picture, if you add one, also stands on Naija Run's roadside billboards) and, if you tick **Notes Arcade square spots**, the square spots in the middle of the Ludo and Naija Landlord boards, which need their own square picture of **${SQUARE_IMAGE.width} × ${SQUARE_IMAGE.height} px** (1 : 1, at least ${SQUARE_IMAGE.minWidth} × ${SQUARE_IMAGE.minHeight}, logo and words inside the middle ${SQUARE_IMAGE.safe.width} × ${SQUARE_IMAGE.safe.height}). A square picture never shows in a wide spot, nor a wide one in a square. Never in Messages, checkout, lessons, paid course pages, certificates or the editors. When a spot has several adverts, each stays about 30 seconds. All of it, with templates to download: [Advert sizes and spots](/advertise/specifications).
 

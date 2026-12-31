@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { ttlCache } from "@/lib/ttl-cache";
+import { boostPromoState as promoState, parsePlaceParam, placeRank, slotFor } from "@/lib/promo-place";
 import { adConfig } from "@/lib/ad-config-server";
 
 // One read of the active boosts serves everyone for a minute.
@@ -29,6 +30,8 @@ export async function GET(req: NextRequest) {
     // ?kind=item|post narrows the strip; ?owner=<uid> shows only that publisher's boosts (a store page).
     const want = req.nextUrl.searchParams.get("kind");
     const owner = req.nextUrl.searchParams.get("owner") || "";
+    // ?place=: the viewer's own shown place (lib/promo-place.ts), for boosts focused on a place.
+    const viewer = parsePlaceParam(req.nextUrl.searchParams.get("place"));
     const now = Date.now();
     const today = new Date().toISOString().slice(0, 10);
     const boosts = (await activeBoosts())
@@ -38,9 +41,10 @@ export async function GET(req: NextRequest) {
           b.impressionsDelivered < b.impressionsPurchased &&
           (b.daily?.[today] || 0) < b.maxPerDay &&
           (want !== "item" && want !== "post" ? true : (b.itemId ? "item" : "post") === want) &&
-          (!owner || b.publisherUid === owner)
+          (!owner || b.publisherUid === owner) &&
+          slotFor(promoState(b), viewer, now) !== null
       )
-      .sort((a, b) => a.impressionsDelivered / a.impressionsPurchased - b.impressionsDelivered / b.impressionsPurchased)
+      .sort((a, b) => placeRank(a, viewer) - placeRank(b, viewer) || a.impressionsDelivered / a.impressionsPurchased - b.impressionsDelivered / b.impressionsPurchased)
       .slice(0, limit)
       .map((b) => ({ id: b.id, href: b.itemId ? `/shop/${b.itemId}` : `/journals/${b.slug}`, kind: b.itemId ? "item" : "post", title: b.title, author: b.author, image: b.image }));
     return NextResponse.json({ boosts, show }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });

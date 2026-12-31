@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import type { AdCampaign } from "@/lib/ad-packages";
+import { promoPlaceLabel } from "@/lib/promo-place";
 import { formatNaira } from "@/lib/booking-time";
 
-type Row = AdCampaign & { stats: { impressions: number; clicks: number } };
+type Row = AdCampaign & { stats: { impressions: number; clicks: number; inPlace?: number; inPlaceClicks?: number } };
 const LABEL: Record<AdCampaign["status"], string> = {
   awaiting_payment: "Awaiting payment", in_review: "In review", live: "Live", completed: "Completed", rejected: "Not approved (refund started)",
 };
@@ -55,6 +56,12 @@ export default function MyCampaignsPage() {
               <p className="mt-1 text-xs text-ink">
                 {c.stats.impressions.toLocaleString()} / {c.impressionsBudget.toLocaleString()} views · {c.stats.clicks.toLocaleString()} clicks
                 {c.stats.impressions ? ` · ${((c.stats.clicks / c.stats.impressions) * 100).toFixed(1)}% click rate` : ""}
+              </p>
+            )}
+            {c.place && (
+              <p className="mt-1 text-xs text-ink" data-campaign-place>
+                📍 Focused on <b>{promoPlaceLabel(c.place)}</b>
+                {(c.status === "live" || c.status === "completed") ? `: ${(c.stats.inPlace ?? 0).toLocaleString()} views in ${promoPlaceLabel(c.place)}${c.stats.impressions ? ` (${Math.round(((c.stats.inPlace ?? 0) / c.stats.impressions) * 100)}%)` : ""} · ${(c.stats.inPlaceClicks ?? 0).toLocaleString()} clicks from there` : " (half its views go to members who show it)"}
               </p>
             )}
             {c.rejectedReason && <p className="mt-1 text-xs text-crimson">Reason: {c.rejectedReason}</p>}

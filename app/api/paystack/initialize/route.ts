@@ -65,6 +65,7 @@ import { cardChargeKobo } from "@/lib/giving";
 import { ticketCheckout } from "@/lib/tickets-server";
 import { LiveEventError, liveTicketCheckout } from "@/lib/live-tickets-server";
 import { EventError } from "@/lib/events-server";
+import { cleanPromoPlace } from "@/lib/promo-place";
 import { ReferralError, affiliateFor, offerIdFor, offerPercent, referralByCode, referralOfferFor, referrerByUsername, type Referrer } from "@/lib/referrals-server";
 
 // Starts a Paystack checkout for a 1:1 session or a monthly journal
@@ -512,6 +513,7 @@ export async function POST(req: NextRequest) {
       await db.doc(`adCampaigns/${reference}`).set({
         id: reference, uid: user.uid, email: user.email, advertiserName, packageId: pk.id, packageName: pk.name,
         impressionsBudget: pk.impressions, windowDays: pk.windowDays, amountKobo: pk.priceKobo, placements,
+        ...(cleanPromoPlace(body.place) ? { place: cleanPromoPlace(body.place) } : {}), // Focus on a place (lib/promo-place.ts)
         creative: { title, text, image, href, ...(billboard ? { billboard } : {}), ...(square ? { square } : {}) }, status: "awaiting_payment", createdAt: now,
       });
       const record: PaymentRecord = {
@@ -915,6 +917,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "This post already has an active boost." }, { status: 409 });
         }
       }
+      const place = cleanPromoPlace(body.place); // Focus on a place (lib/promo-place.ts), or everyone
       const reference = newReference();
       const origin = await callbackOrigin(req);
       const code = await codeFor(NOTESAPP_OWNER, "boost", pk.priceKobo);
@@ -927,7 +930,7 @@ export async function POST(req: NextRequest) {
       const record: PaymentRecord = {
         reference, kind: "boost", uid: user.uid, email: user.email, amountKobo,
         status: "pending", publisherUid: user.uid, publisherUsername: "", commissionRate: 0, ...(code ? { discount: paymentDiscount(code, pk.priceKobo) } : {}),
-        boost: { ...(itemId ? { itemId } : { noteId }), packageId: pk.id }, createdAt: new Date().toISOString(),
+        boost: { ...(itemId ? { itemId } : { noteId }), packageId: pk.id, ...(place ? { place } : {}) }, createdAt: new Date().toISOString(),
       };
       await savePayment(record);
       return NextResponse.json({ authorizationUrl: tx.authorization_url, reference });

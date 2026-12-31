@@ -12,6 +12,8 @@ import { startCheckout } from "@/lib/checkout";
 import { uploadToR2 } from "@/lib/upload";
 import { formatNaira } from "@/lib/booking-time";
 import { AD_IMAGE, AD_TEXT_MAX, AD_TITLE_MAX, BILLBOARD_IMAGE, SQUARE_IMAGE } from "@/lib/ad-config";
+import PromoPlacePicker from "@/components/PromoPlacePicker";
+import type { PromoPlace } from "@/lib/promo-place";
 import ImageCrop from "@/components/advertise/ImageCrop";
 
 type Target = "image" | "billboard" | "square";
@@ -31,6 +33,7 @@ export default function NewCampaignPage() {
   const [cropping, setCropping] = useState<{ file: File; for: Target } | null>(null);
   const [placements, setPlacements] = useState<AdPlacement[]>(["home", "journals", "trending"]);
   const [agreed, setAgreed] = useState(false);
+  const [place, setPlace] = useState<PromoPlace | null>(null); // Focus on a place (lib/promo-place.ts), or everyone
   const [busy, setBusy] = useState(false);
   const bannerDrop = useFileDrop((fs) => { const f = fs.find((x) => x.type.startsWith("image/")); if (f) setCropping({ file: f, for: "image" }); }, true);
   const [error, setError] = useState("");
@@ -77,7 +80,7 @@ export default function NewCampaignPage() {
       await startCheckout(user, {
         kind: "ad", packageId, advertiserName: advertiserName.trim(), title: title.trim(), text: text.trim(),
         image, ...((placements.includes("life") || placements.includes("arcade")) && billboard ? { billboard } : {}),
-        ...(placements.includes("arcadesq") ? { square } : {}), href: href.trim(), placements, agreed,
+        ...(placements.includes("arcadesq") ? { square } : {}), href: href.trim(), placements, agreed, ...(place ? { place } : {}),
       }, { amountKobo: pkg.priceKobo });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't start payment.");
@@ -182,6 +185,8 @@ export default function NewCampaignPage() {
             </div>
           )}
         </fieldset>
+
+        <PromoPlacePicker value={place} onChange={setPlace} what="your advert" />
 
         <div className="card p-4 text-sm">
           <p className="font-ui font-bold text-ink">What we don&apos;t run</p>

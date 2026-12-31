@@ -11,6 +11,7 @@ import { encodeStep, stepDt } from "@/lib/arcade/run-replay";
 import { ENTRY } from "@/lib/arcade/run.entry";
 import { arcadeStore } from "@/lib/arcade/store";
 import type { TourneyProps } from "@/lib/arcade/tournament-games";
+import { myShownPlace } from "@/lib/promo-place";
 import {
   LANE_GLIDE_MS, LANE_WIDTH, OBSTACLES, PEPPER_MS, STRIDE_M, createRun, jumpHeight, nextRandom, score, step,
   type ObstacleKind, type Obstacle, type Pickup, type RunEvent, type RunInput, type RunState, type Speed,
@@ -128,7 +129,7 @@ export default function RunGame({ tournament: davido, tourney, extra }: Props = 
     return () => { live = false; };
   }, []);
   const trackAd = useCallback((event: "impression" | "click", adId: string) => {
-    const body = JSON.stringify({ adId, event, placement: "arcade", game: "run" });
+    const body = JSON.stringify({ adId, event, place: myShownPlace(), placement: "arcade", game: "run" });
     try {
       if (navigator.sendBeacon) navigator.sendBeacon("/api/ads/track", new Blob([body], { type: "application/json" }));
       else fetch("/api/ads/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});

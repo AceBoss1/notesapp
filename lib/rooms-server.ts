@@ -51,6 +51,8 @@ import { tookPart } from "./election-badge-server";
 import { airMoved, countAir } from "./studio-standby-server";
 import type { StandbyInfo } from "./studio-standby";
 import { dropHidden, ownsHidden, safetyOf, safetyOn } from "./studio-safety-server";
+import { countVisitPlace } from "./visit-places-server";
+import type { VisitPlace } from "./visit-places";
 import { STUDIO_CLOSED, STUDIO_FOLDER, STUDIO_MAX, applyStudioPatch, cleanComment, isStudioLayout, cleanLine, clipKindOf, ownStudioFile, queueWith, studioAllowed, studioOf, type StudioState, sayLine, subsFor, subsQuiet } from "./studio";
 
 // Audio rooms (lib/rooms.ts). The server opens, joins, keeps and closes them and decides who is on stage; in a phone-to-phone room the
@@ -266,7 +268,7 @@ async function openRoom(db: Firestore, uid: string, base: Pick<RoomDoc, "cid" | 
 
 // Joining: the listener cap is the room's mode's setting, read now (lib/rooms.ts listenerCap); someone already in (a reload) always gets back in.
 // The staff test pass (lib/staff-pass.ts): a team member on it, or anyone joining a room opened under it, meets only the hard ceiling.
-export async function joinRoom(db: Firestore, uid: string, id: unknown, now = new Date()): Promise<{ ok: true; mode: RoomMode; cap: number; awayMs?: number }> {
+export async function joinRoom(db: Firestore, uid: string, id: unknown, now = new Date(), place?: VisitPlace | null): Promise<{ ok: true; mode: RoomMode; cap: number; awayMs?: number }> {
   const { ref, r } = await roomOf(db, id);
   if (!(await mayEnter(db, r, uid))) throw new CommunityError(403, NOT_IN_TEXT(r));
   // Removed from this live by the host or a moderator (banFromLive, or on the live-rooms worker): kept out until it ends.
@@ -299,6 +301,7 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
     await recount(db, ref.id, now).catch(() => null);
     if (arriving) await announceEntrance(db, ref, r.hostUid, uid, "in", now);
     if (arriving && uid !== r.hostUid) await noteJoin(db, ref.id, uid, now).catch(() => {}); // "@ada joined" in the chat
+    if (arriving && uid !== r.hostUid) await countVisitPlace(db, place ?? null, { ownerUid: r.hostUid, group: "watch" }, now); // where viewers are
     return { ok: true, mode: "relay", cap };
   }
   const res = await db.runTransaction(async (t) => {
@@ -313,6 +316,7 @@ export async function joinRoom(db: Firestore, uid: string, id: unknown, now = ne
   });
   if (res.arriving) await announceEntrance(db, ref, r.hostUid, uid, "in", now);
   if (res.arriving && uid !== r.hostUid) await noteJoin(db, ref.id, uid, now).catch(() => {});
+  if (res.arriving && uid !== r.hostUid) await countVisitPlace(db, place ?? null, { ownerUid: r.hostUid, group: "watch" }, now);
   return { ok: true, mode: res.mode, cap: res.cap, ...back };
 }
 

@@ -9,6 +9,8 @@ import { canPullVideo } from "./rooms-live";
 import { defaultDeps, roomSettingsFor, type RoomDeps } from "./rooms-server";
 import { RelayError } from "./rooms-relay-server";
 import { simulcastFor } from "./picture-size";
+import { countVisitPlace } from "./visit-places-server";
+import type { VisitPlace } from "./visit-places";
 import { GUEST_GONE_MS, guestChat, guestLimit, guestNo, isGuestId, type GuestChatLine, type GuestNo } from "./live-guests";
 
 // Watching a live without an account (docs/GUEST_LIVES.md): the server side. Server only.
@@ -98,7 +100,7 @@ export async function guestView(db: Firestore, id: unknown, now = new Date()): P
 }
 
 // ── Coming in, staying, leaving ──────────────────────────────────────────────────────────────────────────────────────────────
-export async function guestJoin(db: Firestore, id: unknown, gid: string, now = new Date()): Promise<{ ok: true }> {
+export async function guestJoin(db: Firestore, id: unknown, gid: string, now = new Date(), place?: VisitPlace | null): Promise<{ ok: true }> {
   if (!isGuestId(gid)) throw new CommunityError(401, "Open the live again.");
   const { ref, r } = await roomOf(db, id);
   const settings = await roomSettingsFor(db, ref.id, r, now);
@@ -109,7 +111,7 @@ export async function guestJoin(db: Firestore, id: unknown, gid: string, now = n
   if (no) throw new CommunityError(no === "ended" ? 410 : 403, no);
   const at = now.toISOString();
   await g.set({ at, seen: at }, { merge: true });
-  if (!already) await Promise.all([bump(db, now, { views: 1 }), recountGuests(db, ref, now, true)]);
+  if (!already) await Promise.all([bump(db, now, { views: 1 }), recountGuests(db, ref, now, true), countVisitPlace(db, place ?? null, { ownerUid: r.hostUid, group: "watch" }, now)]);
   return { ok: true };
 }
 // "Still watching": every GUEST_BEAT_MS. Adds to the day's guest time, and recounts the live's guests when the count is due.

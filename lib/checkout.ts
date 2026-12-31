@@ -32,15 +32,15 @@ export async function startCheckout(
   body: { code?: string } & (
     | { kind: "booking"; username: string; date: string; slot: string; mode?: "in_person" | "online" }
     | { kind: "subscription"; username: string; tier?: "premium" | "vip" | "vvip" }
-    | { kind: "boost"; noteId: string; packageId: string }
-    | { kind: "boost"; itemId: string; packageId: string }
+    | { kind: "boost"; noteId: string; packageId: string; place?: import("./promo-place").PromoPlace }
+    | { kind: "boost"; itemId: string; packageId: string; place?: import("./promo-place").PromoPlace }
     | { kind: "digital"; itemId: string; acceptFinal: boolean }
     | { kind: "course"; courseId: string }
     | { kind: "tier"; tier: "pro" | "business"; interval: "monthly" | "annually" }
     | { kind: "badge" }
     | { kind: "gold_deposit" }
     | { kind: "gold" }
-    | { kind: "ad"; packageId: string; advertiserName: string; title: string; text: string; image: string; href: string; placements: string[]; agreed: boolean }
+    | { kind: "ad"; packageId: string; advertiserName: string; title: string; text: string; image: string; href: string; placements: string[]; agreed: boolean; place?: import("./promo-place").PromoPlace }
     | { kind: "store"; itemId: string; quantity: number; variant?: string[]; address: import("./merch").DeliveryAddress }
     | { kind: "store_cart"; lines: import("./cart").CartLine[]; address: import("./merch").DeliveryAddress }
     | { kind: "merch"; product: string; colour?: string; logoId?: string; place?: import("./merch").MerchPlace; size?: string; name?: string; pattern?: string; quantity: number; address: import("./merch").DeliveryAddress }
