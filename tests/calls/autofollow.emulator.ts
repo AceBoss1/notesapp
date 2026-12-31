@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { startCall, type CallDeps } from "../../lib/calls-server";
-import { MANDATORY_USERNAMES } from "../../lib/journals-directory";
+import { MANDATORY_JOURNALS } from "../../lib/journals-directory";
 
 if (!getApps().length) initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -12,7 +12,7 @@ const deps = { push: async () => 1, bell: async () => {} } as unknown as CallDep
 const fails = async (p: Promise<unknown>, re: RegExp) => { await assert.rejects(p, (e: unknown) => e instanceof Error && re.test(e.message)); };
 
 (async () => {
-  const founder = MANDATORY_USERNAMES.find((u) => u !== "notesapp")!;
+  const founder = MANDATORY_JOURNALS.find((j) => j.type === "person")!.username; // @emmanuel
   await db.doc("users/af_founder").set({ username: founder, displayName: "Founder" });
   await db.doc("users/af_cofounder").set({ username: "af_cofounder", displayName: "Co-founder" });
   await db.doc("users/af_stranger").set({ username: "af_stranger", displayName: "Stranger" });

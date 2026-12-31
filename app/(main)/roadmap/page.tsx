@@ -456,6 +456,7 @@ export default async function RoadmapPage() {
               <li><Link href="/profile/referrals" className="text-crimson underline">Referrals</Link> (a friend&apos;s first month of a plan free; 20% of their plan payments to you for 12 months) and the <Link href="/affiliates" className="text-crimson underline">affiliate marketplace</Link>: promote publishers&apos; products for a share of each sale, taken as cash or as Credit with 10% more</li>
               <li>Your invite link on <Link href="/profile/referrals" className="text-crimson underline">Referrals</Link>: an install link with your name, and how many opened it, joined, installed the app and are still active (<Link href="/help/invite-link" className="text-crimson underline">how it&apos;s counted</Link>)</li>
               <li>&ldquo;Let&apos;s connect on #NotesApp&rdquo;: your referral and invite links show <i>Connect with your name on #NotesApp</i> when shared, with a picture of your name and photo, and a Share button sends them</li>
+              <li>Invited friends follow you: whoever joins through your referral or install link follows you from day one, along with #NotesApp, NotesApp and our founder. #NigeriaDecides2027 is now in More from #NotesApp too.</li>
               <li>Comments, likes, shares, follow — all real, all working</li>
             </ul>
           </div>

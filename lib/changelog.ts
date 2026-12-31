@@ -11,6 +11,19 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.363.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Friends you invite follow you: whoever joins through your referral link, your install link or your own site follows you from day one, along with #NotesApp, NotesApp and our founder. Members who join without anyone's link follow Chimdinma Onwuegbu as before." },
+      { kind: "fixed", text: "Your referral link now shows \"Connect with your name on #NotesApp\" in WhatsApp and other apps that don't follow links on, not the site's usual preview." },
+      { kind: "added", text: "#NigeriaDecides2027 is in More from #NotesApp, just below the #1MillionNairaNotesAppChallenge." },
+      { kind: "added", text: "Announcements can include each member's own invite link and connect card. The New Year message now shows yours, with how inviting friends earns you every month." },
+      { kind: "added", text: "The monthly digest shows your own invite card and link, with how inviting friends and family earns you every month." },
+      { kind: "changed", text: "Joining now asks you to follow at least 5 people of your choice, with the people suggested for you first (and why), and you can follow more. NotesApp (@na-notesapp) is now one of the accounts every new member follows." },
+    ],
+  },
+  {
     version: "v0.362.1",
     bump: "patch",
     date: "2026-12-31",

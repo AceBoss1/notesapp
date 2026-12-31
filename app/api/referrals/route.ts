@@ -53,7 +53,10 @@ export async function POST(req: NextRequest) {
       // Growth measurement, separate from the referral: it never changes the referral's answer.
       await recordSignupSource(db, u.uid, req.cookies.get(FIRST_TOUCH_COOKIE)?.value, { installed: req.cookies.get(INSTALL_COOKIE)?.value === "1" })
         .catch((e) => console.error("growth signup source", e));
-      return NextResponse.json(r);
+      // Who the new account follows (lib/follows.ts startingFollows): the person whose link it was, even when the referral itself
+      // can't be counted (their email isn't confirmed yet, say). Any real, active member but themselves.
+      const by = r.by ?? await linkSender(db, req.cookies.get(REFERRAL_COOKIE)?.value, u.uid);
+      return NextResponse.json({ ...r, ...(by ? { by } : {}) });
     }
     // A referral milestone's Bonus Credits (lib/referral-milestones.ts).
     if (body.action === "milestone") return NextResponse.json(await claimMilestone(db, u, body.id, { walletLive: WALLET_LIVE }));
@@ -68,4 +71,13 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (e) { return fail(e); }
+}
+
+async function linkSender(db: ReturnType<typeof getAdminDb>, raw: unknown, uid: string): Promise<string | null> {
+  const name = String(raw ?? "").toLowerCase();
+  if (!/^[a-z0-9_-]{2,30}$/.test(name)) return null;
+  const owner = String((await db.doc(`usernames/${name}`).get()).data()?.uid ?? "");
+  if (!owner || owner === uid) return null;
+  const d = (await db.doc(`users/${owner}`).get()).data();
+  return d && d.suspended !== true && d.kid !== true ? name : null;
 }

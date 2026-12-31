@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, signOut, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { signUpProfile, isUsernameTaken, getAllUsers, UserProfile } from "@/lib/users";
+import { signUpProfile, isUsernameTaken, getAllUsers, getUserByUsername, UserProfile } from "@/lib/users";
 import { throwawayError } from "@/lib/throwaway-emails-client";
-import { followJournal } from "@/lib/follows";
-import { MANDATORY_JOURNALS, MANDATORY_USERNAMES, isReservedUsername } from "@/lib/journals-directory";
+import { claimInviter, followJournal, startingFollows } from "@/lib/follows";
+import { MANDATORY_JOURNALS, MANDATORY_USERNAMES, STARTER_JOURNAL, isReservedUsername } from "@/lib/journals-directory";
 import { protectedNameIn, protectedNameMessage } from "@/lib/protected-names";
 import Avatar from "@/components/Avatar";
 import { NameBadgeIcons } from "@/components/PersonName";
@@ -22,7 +22,9 @@ import SocialSignIn from "@/components/SocialSignIn";
 import { needsCompletion, socialSignInBusy } from "@/lib/social-auth-client";
 import { socialHref } from "@/lib/social-links";
 
-const OPTIONAL_REQUIRED = 2; // "2 more of their choice" — total target is 3 mandatory + 2 = 5
+// Owner, 31 Dec 2026: "everyone need to follow at least 5 to continue": at least 5 of their own choice, on top of the auto-followed
+// journals and the inviter (or @chimdinma). They may pick more.
+const OPTIONAL_REQUIRED = 5;
 
 function normalizeUsername(v: string) {
   return v
@@ -61,10 +63,29 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
   const [newUser, setNewUser] = useState<User | null>(null);
   const [newUsername, setNewUsername] = useState("");
   const [candidates, setCandidates] = useState<UserProfile[] | null>(null);
+  const [allUsers, setAllUsers] = useState<UserProfile[] | null>(null);
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [finishing, setFinishing] = useState(false);
   const [mandatoryWritten, setMandatoryWritten] = useState(false);
+  // Who to follow, best first (POST /api/suggestions, lib/suggestions-server.ts), asked once the starting follows are written so it can
+  // use the inviter's circle: username → why ("Followed by @ada").
+  const [suggested, setSuggested] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (step !== "follow" || !newUser || !mandatoryWritten) return;
+    newUser.getIdToken().then((t) => fetch("/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ for: "people" }) }))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { people?: { username: string; why: string }[] } | null) => j?.people && setSuggested(new Map(j.people.map((x) => [x.username, x.why]))))
+      .catch(() => {});
+  }, [step, newUser, mandatoryWritten]);
+  // Whoever's referral or install link brought them (null: no one; undefined: not known yet). They follow that person in
+  // @chimdinma's place (lib/follows.ts startingFollows).
+  const [inviter, setInviter] = useState<string | null | undefined>(undefined);
+  const [inviterCard, setInviterCard] = useState<{ displayName: string; avatar: string } | null>(null);
+  useEffect(() => {
+    if (!inviter) return;
+    getUserByUsername(inviter).then((p) => p && setInviterCard({ displayName: p.displayName || "", avatar: p.avatar || "" })).catch(() => {});
+  }, [inviter]);
 
   // Already signed in with Google or LinkedIn, profile not made yet: finish it here.
   useEffect(() => {
@@ -160,11 +181,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
         }
       }
       // Whoever's referral link brought them (an httpOnly cookie the server reads). Non-fatal: nothing to claim is the usual case.
-      fetch("/api/referrals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await cred.user.getIdToken()}` },
-        body: JSON.stringify({ action: "claim" }),
-      }).catch(() => {});
+      claimInviter(await cred.user.getIdToken()).then(setInviter, () => setInviter(null));
       // Non-fatal: the banner offers a resend if this fails.
       // (Google and LinkedIn have confirmed the email already.)
       if (!cred.user.emailVerified) sendEmailVerification(cred.user).catch((e) => console.warn("Verification email failed:", e));
@@ -177,39 +194,42 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
     }
   }
 
-  // The 3 mandatory journals — @NotesApp + both founders — are written
-  // the moment step 2 opens, not left for the member to opt into.
-  // Free-tier members can't unfollow these (lib/follows.ts + rules
-  // enforce it), which is why there's no checkbox for them below.
+  // The starting follows — the auto-followed journals, then the inviter or @chimdinma — are written the moment step 2 opens, once
+  // we know who invited them, not left for the member to opt into (lib/follows.ts startingFollows).
   useEffect(() => {
-    if (step !== "follow" || !newUser || mandatoryWritten) return;
-    Promise.all(
-      MANDATORY_JOURNALS.map((j) => followJournal(newUser.uid, j.username, true))
-    ).then(() => setMandatoryWritten(true));
-  }, [step, newUser, mandatoryWritten]);
+    if (step !== "follow" || !newUser || mandatoryWritten || inviter === undefined) return;
+    startingFollows(newUser.uid, inviter).then(() => setMandatoryWritten(true), (e) => { console.warn("[signup] starting follows", e); setMandatoryWritten(true); });
+  }, [step, newUser, mandatoryWritten, inviter]);
 
   useEffect(() => {
     if (step !== "follow") return;
     getAllUsers()
+      .then((all) => { setAllUsers(all); return all; })
       .then((all) =>
         setCandidates(
           all.filter(
-            (u) => u.uid !== newUser?.uid && !MANDATORY_USERNAMES.includes(u.username)
+            (u) => u.uid !== newUser?.uid && !MANDATORY_USERNAMES.includes(u.username) && u.username !== inviter
           )
         )
       )
       .catch(() => setCandidates([]));
-  }, [step, newUser]);
+  }, [step, newUser, inviter]);
 
   const filtered = useMemo(() => {
     if (!candidates) return [];
     const q = search.trim().toLowerCase();
-    if (!q) return candidates;
-    return candidates.filter(
-      (u) => u.displayName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)
-    );
-  }, [candidates, search]);
+    const list = q ? candidates.filter((u) => u.displayName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : candidates;
+    // Suggested first, in the order suggested; then people with a photo; the rest as they came.
+    const rank = new Map(Array.from(suggested.keys()).map((u, i) => [u, i]));
+    return list.map((u, i) => ({ u, i })).sort((a, b) => (rank.get(a.u.username) ?? 1e6) - (rank.get(b.u.username) ?? 1e6) || Number(!a.u.avatar) - Number(!b.u.avatar) || a.i - b.i).map((x) => x.u);
+  }, [candidates, search, suggested]);
 
+  // The fourth starting follow: the person who invited them, or @chimdinma when no one did (and nothing extra when the inviter is
+  // already one of the auto-followed journals).
+  const inviterProfile = inviter ? inviterCard ?? allUsers?.find((u) => u.username === inviter) : undefined;
+  const extra = inviter === undefined ? null : !inviter ? { username: STARTER_JOURNAL.username, displayName: STARTER_JOURNAL.displayName, avatar: STARTER_JOURNAL.avatar, note: "" }
+    : MANDATORY_USERNAMES.includes(inviter) ? null : { username: inviter, displayName: inviterProfile?.displayName || `@${inviter}`, avatar: inviterProfile?.avatar || "", note: "Invited you" };
+  const autoCount = MANDATORY_JOURNALS.length + (extra ? 1 : 0);
   const optionalTarget = Math.min(OPTIONAL_REQUIRED, candidates?.length ?? 0);
   const canContinue = mandatoryWritten && chosen.size >= optionalTarget;
 
@@ -218,7 +238,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       const next = new Set(prev);
       if (next.has(username)) {
         next.delete(username);
-      } else if (next.size < OPTIONAL_REQUIRED) {
+      } else {
         next.add(username);
       }
       return next;
@@ -254,18 +274,17 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
     );
 
   if (step === "follow") {
-    const totalFollowing = 3 + chosen.size;
+    const totalFollowing = autoCount + chosen.size;
     return (
       <>
-        <Hero max="max-w-xl" eyebrow="Almost there" title={<>Follow 5 journals to continue</>}>
-          <p>You're following {totalFollowing} of 5. Your feed starts with
-          the official #NotesApp journal and both founders — every new
-          member does.</p>
+        <Hero max="max-w-xl" eyebrow="Almost there" title={<>Follow at least {OPTIONAL_REQUIRED} people to continue</>}>
+          <p>You've chosen {Math.min(chosen.size, OPTIONAL_REQUIRED)} of {OPTIONAL_REQUIRED}{chosen.size > OPTIONAL_REQUIRED ? ` (${chosen.size} in all)` : ""}, and you're following {totalFollowing}. Your feed starts with #NotesApp and our founder
+          {extra?.note ? <>, and {extra.displayName}, who invited you</> : extra ? <>, and {extra.displayName}</> : null}.</p>
         </Hero>
         <section className={embedded ? "text-left" : "mx-auto max-w-xl px-4 py-10"}>
 
         <div className="mt-6 grid gap-3">
-          {MANDATORY_JOURNALS.map((j) => (
+          {[...MANDATORY_JOURNALS, ...(extra ? [extra] : [])].map((j) => (
             <div key={j.username} className="card flex items-center gap-3 p-4">
               <Avatar src={j.avatar} alt={j.displayName} size={40} />
               <div className="flex-1">
@@ -273,7 +292,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
                 <p className="font-mono text-xs text-slate">@{j.username}</p>
               </div>
               <span className="rounded-full bg-crimson/10 px-3 py-1 font-mono text-[10px] uppercase tracking-wideish text-crimson-bright">
-                ✓ Auto-followed
+                {"note" in j && j.note ? `✓ ${j.note}` : "✓ Auto-followed"}
               </span>
             </div>
           ))}
@@ -281,7 +300,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
 
         <div className="mt-10">
           <p className="eyebrow">
-            Choose {optionalTarget} more{optionalTarget < OPTIONAL_REQUIRED ? " (that's everyone else here so far)" : ""}
+            Choose at least {optionalTarget}{optionalTarget < OPTIONAL_REQUIRED ? " (that's everyone else here so far)" : ""}
           </p>
           <input
             value={search}
@@ -295,18 +314,16 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
           ) : candidates.length === 0 ? (
             <p className="mt-6 text-sm text-slate">
               No other journals to follow yet — more professionals are
-              joining soon. You can continue with just the 3 above.
+              joining soon. You can continue with just the {autoCount} above.
             </p>
           ) : (
             <div className="mt-4 grid gap-3">
               {filtered.map((u) => {
                 const isChosen = chosen.has(u.username);
-                const disabled = !isChosen && chosen.size >= OPTIONAL_REQUIRED;
                 return (
                   <button
                     key={u.uid}
                     type="button"
-                    disabled={disabled}
                     onClick={() => toggle(u.username)}
                     className={`card flex items-center gap-3 p-4 text-left transition-colors disabled:opacity-40 ${
                       isChosen ? "border-crimson bg-crimson/5" : "hover:border-crimson"
@@ -316,6 +333,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
                     <div className="flex-1">
                       <p className="font-ui text-sm font-semibold text-ink">{u.displayName}<NameBadgeIcons username={u.username} size={13} badges={badgesOf(u)} /></p>
                       <p className="font-mono text-xs text-slate">@{u.username}</p>
+                      {suggested.get(u.username) && <p className="mt-0.5 font-ui text-[11px] text-crimson">{suggested.get(u.username)}</p>}
                     </div>
                     <span
                       className={`font-ui text-xs font-semibold ${

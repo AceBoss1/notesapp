@@ -39,7 +39,7 @@ async function member(uid: string, username: string, extra: Record<string, unkno
   assert.deepEqual(await referrerByUsername(db, "AMAKA"), { uid: "amaka", username: "amaka" });
 
   // a new member is claimed once; an old account isn't
-  assert.deepEqual(await claimReferral(db, "ada", "amaka"), { claimed: true });
+  assert.deepEqual(await claimReferral(db, "ada", "amaka"), { claimed: true, by: "amaka" }, "and who it was, for the follow");
   assert.equal((await claimReferral(db, "ada", "stylebyamaka")).reason, "already", "the first link wins");
   assert.equal((await claimReferral(db, "old", "amaka")).reason, "too-old");
   assert.equal((await db.doc("users/ada").get()).data()?.referredBy, undefined, "never on the public profile");

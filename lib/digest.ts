@@ -138,6 +138,25 @@ ${c.steps.map((x, i) => `<p style="margin:0 0 4px;font-family:${SANS};font-size:
 </div></td></tr>`;
 }
 
+// ── Invite friends and family (owner, 31 Dec 2026: "add it to the monthly digest for jan 1") ──
+// Under the challenge: the reader's own "Let's connect on #NotesApp" card (app/api/og/connect/[username]) linking to their invite link,
+// the link itself, and what inviting earns (lib/referrals.ts: 20% of a friend's Pro plan, ₦5,000 a month, for 12 months).
+export const INVITE_HEADLINE = "Invite friends and family, and earn every month";
+export const INVITE_WORDS = "Everyone who joins #NotesApp through your link follows you from day one. When a friend you invited takes Pro, you earn ₦1,000 every month from their plan, for a whole year: invite 25 friends on Pro and that's ₦25,000 a month. Your referral milestones pay Bonus Credits too.";
+export const inviteLink = (site: string, username: string) => `${site.replace(/\/$/, "")}/r/${encodeURIComponent(username)}`;
+function inviteBlock(d: DigestEmail): string {
+  const u = d.reader.username;
+  if (!/^[a-z0-9_-]{2,30}$/.test(u)) return "";
+  const link = inviteLink(d.site, u);
+  return `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:22px 24px 6px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};" data-digest-invite>
+<p style="margin:0 0 8px;font-family:${SANS};font-size:19px;font-weight:800;line-height:1.3;color:${C.crimson};">${esc(INVITE_HEADLINE)}</p>
+<p style="margin:0 0 14px;font-family:${SANS};font-size:15px;line-height:1.55;color:${C.ink};">${esc(INVITE_WORDS)}</p>
+<p style="margin:0 0 8px;font-family:${SANS};font-size:13px;color:${C.muted};">This is how your link looks when you share it:</p>
+<a href="${esc(link)}"><img src="${esc(d.site)}/api/og/connect/${esc(u)}" width="552" alt="Let&rsquo;s connect on #NotesApp: ${esc(d.reader.name)}" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:8px;"></a>
+<p style="margin:12px 0 0;font-family:${SANS};font-size:15px;color:${C.ink};">Your link: <a href="${esc(link)}" style="color:${C.link};font-weight:700;">${esc(link.replace(/^https?:\/\//, ""))}</a></p>
+</td></tr>`;
+}
+
 function itemCell(it: DigestItem): string {
   const img = it.image
     ? `<img src="${esc(it.image)}" width="260" height="150" alt="" style="display:block;width:100%;max-width:260px;height:150px;object-fit:cover;border:0;border-radius:6px;">`
@@ -203,7 +222,8 @@ export function renderDigestHtml(digest: DigestEmail): string {
   <p style="margin:22px 0 14px;font-family:${SERIF};font-size:34px;line-height:1.1;color:${C.ink};"><img src="${esc(d.site)}/images/brand/icon-192.png" width="34" height="34" alt="#" style="display:inline-block;width:34px;height:34px;border:0;border-radius:8px;vertical-align:-5px;margin-right:8px;"><strong style="color:${C.crimson};">NotesApp</strong> <span class="na-title-line" style="display:inline;">Monthly Digest</span></p>
 </td></tr>
 ${challengeBlock(d.challenge)}
-<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:${d.challenge ? "20px" : "0"} 24px 0;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
+${inviteBlock(d)}
+<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:20px 24px 0;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
   <p style="margin:0;padding:12px 0;border-top:1px solid ${C.ink};border-bottom:1px solid ${C.rule};font-family:${SANS};font-size:15px;font-weight:800;letter-spacing:1px;color:${C.ink};">THIS MONTH&rsquo;S HIGHLIGHTS</p>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:0 24px;border-left:1px solid ${C.rule};border-right:1px solid ${C.rule};">
@@ -235,6 +255,7 @@ export function renderDigestText(digest: DigestEmail): string {
   const d = tagged(digest);
   const lines = [`Stories for ${d.reader.name} (@${d.reader.username})`, ""];
   if (d.challenge) lines.push(`#1MillionNairaNotesAppChallenge. ${d.challenge.headline}.`, d.challenge.intro, ...d.challenge.prizes.map((x) => `- ${x.amount}: ${x.what}`), "How to win:", ...d.challenge.steps.map((x, i) => `${i + 1}. ${x}`), `See the challenge: ${d.challenge.href}`, "");
+  if (/^[a-z0-9_-]{2,30}$/.test(d.reader.username)) lines.push(`${INVITE_HEADLINE}.`, INVITE_WORDS, `Your link: ${inviteLink(d.site, d.reader.username)}`, "");
   lines.push("#NotesApp Monthly Digest: this month's highlights", "");
   for (const s of d.stories) {
     lines.push(`${s.title}`, `${s.writerName}${s.inName ? ` in ${s.inName}` : ""} · ${s.readMinutes} min read${s.views ? ` · ${count(s.views)} views` : ""}${s.premium ? " · Members only" : ""}`, s.summary, `Read more: ${s.href}`, "");

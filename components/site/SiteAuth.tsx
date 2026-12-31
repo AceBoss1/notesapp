@@ -5,8 +5,8 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "fire
 import { auth } from "@/lib/firebase";
 import { signUpProfile, isUsernameTaken } from "@/lib/users";
 import { throwawayError } from "@/lib/throwaway-emails-client";
-import { followJournal } from "@/lib/follows";
-import { MANDATORY_JOURNALS, isReservedUsername } from "@/lib/journals-directory";
+import { startingFollows } from "@/lib/follows";
+import { isReservedUsername } from "@/lib/journals-directory";
 import { protectedNameIn, protectedNameMessage } from "@/lib/protected-names";
 import { useSite } from "./SiteContext";
 import { NameBadgeIcons } from "@/components/PersonName";
@@ -93,8 +93,8 @@ function AuthModal({ mode, setMode, onDone, onClose }: { mode: Mode; setMode: (m
       if (throwaway) { setError(throwaway); return; }
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await signUpProfile({ uid: cred.user.uid, email, username: clean, displayName: displayName || clean });
-      // Same starting follows as every new account, plus this site's owner.
-      await Promise.all([...MANDATORY_JOURNALS.map((j) => followJournal(cred.user.uid, j.username, true)), followJournal(cred.user.uid, site.username, false)]).catch(() => {});
+      // Same starting follows as every new account, with this site's owner as the one who brought them (in @chimdinma's place).
+      await startingFollows(cred.user.uid, site.username).catch(() => {});
       // The confirmation email comes in the member's name; failing to send it never blocks sign-up (it can be asked for again).
       fetch("/api/auth/branded", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await cred.user.getIdToken()}` }, body: JSON.stringify({ kind: "verify" }) })
         .then((r) => setSentVerify(r.ok)).catch(() => {});

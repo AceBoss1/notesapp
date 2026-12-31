@@ -9,7 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { MANDATORY_USERNAMES } from "./journals-directory";
+import { MANDATORY_JOURNALS, MANDATORY_USERNAMES, STARTER_JOURNAL } from "./journals-directory";
 import { getJournalCounts } from "./journal-counts";
 import { api } from "./moments-client";
 
@@ -59,6 +59,24 @@ export async function followJournal(
   };
   await setDoc(doc(db, FOLLOWS, followId(uid, username)), follow);
   if (!mandatory && !MANDATORY_USERNAMES.includes(username)) tellFollowed(username);
+}
+
+// A new account's starting follows (Adams, 31 Dec 2026): the auto-followed journals (lib/journals-directory.ts MANDATORY_JOURNALS),
+// then whoever's link brought them, as an ordinary follow they can undo, or @chimdinma (STARTER_JOURNAL, locked as before) when no one
+// did. inviter is the username the server recorded from the referral or install link (POST /api/referrals { action: "claim" }).
+export async function startingFollows(uid: string, inviter?: string | null): Promise<void> {
+  const by = (inviter || "").toLowerCase();
+  await Promise.all([
+    ...MANDATORY_JOURNALS.map((j) => followJournal(uid, j.username, true)),
+    by ? (MANDATORY_USERNAMES.includes(by) ? Promise.resolve() : followJournal(uid, by, false)) : followJournal(uid, STARTER_JOURNAL.username, true),
+  ]);
+}
+
+// Records who brought a new account (the referral cookie, read by the server) and answers with their username, or null.
+export async function claimInviter(idToken: string): Promise<string | null> {
+  const r = await fetch("/api/referrals", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ action: "claim" }) }).catch(() => null);
+  const j = r?.ok ? await r.json().catch(() => null) : null;
+  return typeof j?.by === "string" && /^[a-z0-9_-]{2,30}$/.test(j.by) ? j.by : null;
 }
 
 // The person followed hears about it (lib/clockit-notices-server.ts tellFollows, which checks the follow is there). Follows made close

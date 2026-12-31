@@ -48,13 +48,14 @@ export const NA_NOTESAPP_PROFILE: JournalDirectoryEntry = {
   verified: true,
 };
 
-// The three journals every new member is auto-following from the
-// moment they sign up, and can't unfollow on the free tier (see
-// lib/follows.ts — enforced both client-side and in firestore.rules).
-// @na-notesapp is deliberately NOT in this list — it's a regular
-// followable channel, not a mandatory one.
+// The journals every new member is auto-following from the moment they sign up, and can't unfollow on the free tier (see
+// lib/follows.ts — enforced both client-side and in firestore.rules): @notesapp, @emmanuel and, since 31 Dec 2026, @na-notesapp.
+// A fourth follow depends on how they came (Adams, 31 Dec 2026: "the new user is automatically made to follow the person they used
+// their invite link ... replace @chimdinma with the inviter username automatically ... so only people who come in without link follow
+// Chimdinma"): STARTER_JOURNAL below, or whoever's referral or install link brought them (lib/follows.ts startingFollows).
 export const MANDATORY_JOURNALS: JournalDirectoryEntry[] = [
   OFFICIAL_NOTESAPP_PROFILE,
+  { ...NA_NOTESAPP_PROFILE, mandatory: true },
   {
     username: ADMIN_PROFILES["ezurukam@gmail.com"].username,
     displayName: ADMIN_PROFILES["ezurukam@gmail.com"].displayName,
@@ -66,20 +67,23 @@ export const MANDATORY_JOURNALS: JournalDirectoryEntry[] = [
     firestoreBacked: true,
     verified: true,
   },
-  {
-    username: ADMIN_PROFILES["precheks.info@gmail.com"].username,
+];
+
+export const MANDATORY_USERNAMES = MANDATORY_JOURNALS.map((j) => j.username);
+
+// Followed at sign-up only by members who came without anyone's link. Their follow is written locked (mandatory: true), as it
+// always was, so firestore.rules keeps it; a member who came through a link follows the person who sent it instead.
+export const STARTER_JOURNAL: JournalDirectoryEntry = {
+  username: ADMIN_PROFILES["precheks.info@gmail.com"].username,
     displayName: ADMIN_PROFILES["precheks.info@gmail.com"].displayName,
     avatar: ADMIN_PROFILES["precheks.info@gmail.com"].avatar,
     bio: "Guest Writer, #NotesApp.",
-    mandatory: true,
+    mandatory: false,
     type: "person",
     synthetic: false,
     firestoreBacked: true,
     verified: true,
-  },
-];
-
-export const MANDATORY_USERNAMES = MANDATORY_JOURNALS.map((j) => j.username);
+  };
 
 // Every member follows these accounts and can't unfollow them, so "does X follow Y" counts them as followed even when the follow
 // record was never written: sign-up only writes it at its follow step, so members who joined another way can be missing it.
@@ -93,6 +97,7 @@ export const VERIFIED_USERNAMES = [
   OFFICIAL_NOTESAPP_PROFILE.username,
   NA_NOTESAPP_PROFILE.username,
   ...MANDATORY_JOURNALS.filter((j) => j.type === "person").map((j) => j.username),
+  STARTER_JOURNAL.username,
 ];
 
 // Maps a note's free-text `author` display name to a stable username,
@@ -106,9 +111,7 @@ export const VERIFIED_USERNAMES = [
 export function resolveAuthorUsername(displayName: string): string | null {
   if (displayName === NA_NOTESAPP_PROFILE.displayName) return NA_NOTESAPP_PROFILE.username;
   if (displayName === OFFICIAL_NOTESAPP_PROFILE.displayName) return OFFICIAL_NOTESAPP_PROFILE.username;
-  const founder = MANDATORY_JOURNALS.find(
-    (j) => j.type === "person" && j.displayName === displayName
-  );
+  const founder = FOUNDER_JOURNALS.find((j) => j.displayName === displayName);
   return founder ? founder.username : null;
 }
 
@@ -129,9 +132,7 @@ export const CHANNEL_JOURNALS: JournalDirectoryEntry[] = [
 // Individual founders — "People" in the /journals taxonomy. Any other
 // signed-up member is also a "person" journal; this constant is only
 // the two who get the featured spotlight treatment.
-export const FOUNDER_JOURNALS: JournalDirectoryEntry[] = MANDATORY_JOURNALS.filter(
-  (j) => j.type === "person"
-);
+export const FOUNDER_JOURNALS: JournalDirectoryEntry[] = [...MANDATORY_JOURNALS.filter((j) => j.type === "person"), STARTER_JOURNAL];
 
 // Mirrors firestore.rules' usernames/{username} create-rule regex —
 // used client-side (app/signup/page.tsx) for a friendly error instead

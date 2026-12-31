@@ -2,8 +2,7 @@
 
 import type { User } from "firebase/auth";
 import { signUpProfile, isUsernameTaken } from "./users";
-import { followJournal } from "./follows";
-import { MANDATORY_JOURNALS } from "./journals-directory";
+import { claimInviter, startingFollows } from "./follows";
 import { quickUsername } from "./book-call";
 
 // The account a booking page makes for someone who signed in with Google or LinkedIn for the first time and ticked "#NotesApp will
@@ -26,8 +25,9 @@ export async function quickProfile(user: User): Promise<string> {
     username = quickUsername(user.displayName, user.email, 4);
     await signUpProfile({ uid: user.uid, email: user.email || "", username, displayName: name });
   }
-  await Promise.all(MANDATORY_JOURNALS.map((j) => followJournal(user.uid, j.username, true))).catch(() => {});
-  // Whoever's referral link brought them (an httpOnly cookie the server reads). Non-fatal.
-  fetch("/api/referrals", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify({ action: "claim" }) }).catch(() => {});
+  // Whoever's referral or install link brought them (an httpOnly cookie the server reads), then the starting follows: that person, or
+  // @chimdinma when no one did (lib/follows.ts startingFollows). Non-fatal.
+  const inviter = await claimInviter(await user.getIdToken()).catch(() => null);
+  await startingFollows(user.uid, inviter).catch(() => {});
   return username;
 }

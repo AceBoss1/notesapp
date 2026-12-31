@@ -164,6 +164,7 @@ const apps = (clockit = false): MenuSection => ({
     { href: "/drama", label: "NotesDrama", icon: "drama" }, // short drama series (components/drama)
     ...(clockit ? [{ href: "/clockit", label: "ClockIt-Na", icon: "clockit" as const }] : []), // short videos (lib/clockit.ts)
     { href: "/challenge", label: "#1MillionNairaNotesAppChallenge", icon: "events" }, // owner, 21 Dec 2026: "for now"
+    { href: "/NigeriaDecides2027", label: "#NigeriaDecides2027", icon: "events" }, // owner, 31 Dec 2026: "just below the #1m naira challenge link"
     { href: "/life", label: "Notes Life", icon: "life" },
     { href: "/academy", label: "Notes Academy", icon: "academy" },
     { href: "/exam-prep", label: "Naija Exam Prep", icon: "exam" },

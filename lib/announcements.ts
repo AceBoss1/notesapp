@@ -8,7 +8,9 @@ import { REVIEWERS_PATH } from "./prep-reviewers";
 // One announcement = a bell to every member and an email to members whose email choices allow announcements (emailPrefs/{uid}:
 // `announcements` not false; a member who switched the monthly digest off and never chose here is treated as "no" too). The body is
 // plain text with a little markdown: "## " starts a heading, "- " a bullet, **bold**, and bare https:// links. "{name}" becomes the
-// member's first name.
+// member's first name. "{link}" becomes the member's own invite link (/r/<username>), and "{card}" on a line of its own their
+// "Let's connect on #NotesApp" card (app/api/og/connect/[username]) linking to it (owner, 31 Dec 2026: the New Year announcement "with the
+// users card and link"). Where there's no member (the web page), {link} is the Referrals page and the card line is left out.
 
 export type AnnouncementStatus = "draft" | "sending" | "sent";
 export type Announcement = {
@@ -56,12 +58,18 @@ export const absoluteUrl = (u: string, site = SITE_URL) => (u.startsWith("/") ? 
 
 // The member's first name for "{name}" (or "there": "Hello there").
 export const firstName = (displayName: unknown) => String(displayName ?? "").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu, "") || "there";
-export const personalise = (s: string, name: string) => s.replace(/\{name\}/g, name);
+export function personalise(s: string, name: string, username?: string, site = SITE_URL): string {
+  const u = /^[a-z0-9_-]{2,30}$/.test(username ?? "") ? username! : "";
+  const link = u ? `${site.replace(/\/$/, "")}/r/${u}` : `${site.replace(/\/$/, "")}/referrals`;
+  return s.replace(/\{name\}/g, name)
+    .replace(/^[ \t]*\{card\}[ \t]*$/gm, u ? `[![Let’s connect on #NotesApp](/api/og/connect/${u})](${link})` : "")
+    .replace(/\{link\}/g, link);
+}
 
 // ---- the body as plain text (the email's text part, the bell page's fallback) ----
 // A picture on its own line: ![words](/images/...), or [![words](/images/...)](link) to make it a link. Only pictures on our own site
 // (owner, 25 Dec 2026: the challenge graphic in the Christmas email). The plain-text email leaves the picture out.
-const PICTURE = /^(?:\[)?!\[([^\]]*)\]\((\/images\/[\w/.-]+\.(?:png|jpe?g|gif|webp))\)(?:\]\(((?:\/|https:\/\/)[^\s)]*)\))?$/;
+const PICTURE = /^(?:\[)?!\[([^\]]*)\]\((\/images\/[\w/.-]+\.(?:png|jpe?g|gif|webp)|\/api\/og\/connect\/[a-z0-9_-]{2,30})\)(?:\]\(((?:\/|https:\/\/)[^\s)]*)\))?$/;
 export function bodyText(body: string): string {
   return body.split("\n").filter((l) => !PICTURE.test(l.trim())).map((l) => l.replace(/^##\s+/, "").replace(/\*\*(.+?)\*\*/g, "$1")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -298,6 +306,8 @@ http://notesapp.name.ng | http://naapp.tech`,
 // The New Year 2027 announcement (owner, 25 Dec 2026: "Abuja was not built in a day..."; the owner's own words, with their picks of what we
 // launched filled in, and their point that Abuja grew because everyone played their part). The graphic is our own drawing: a 1981 masterplan
 // becoming the #NotesApp skyline in January 2027 (public/images/brand/new-year-2027-email.jpg; the portrait for social is new-year-2027-social.jpg).
+// Owner, 31 Dec 2026: add each member's own card and link, and that they can earn by inviting friends and family ({card} and {link}, above;
+// the figures are the referral share in lib/referrals.ts: 20% of a friend's Pro plan, ₦5,000 a month, for 12 months).
 export const NEW_YEAR_SEED = "new-year-2027";
 export const NEW_YEAR_DRAFT: AnnouncementInput = {
   title: "Happy New Year from #NotesApp",
@@ -339,6 +349,16 @@ We are not just launching apps. We are building a digital city, together.
 We see you. We see the late-night posts, the lives with five viewers, the course nobody has bought yet, the shop still waiting for its first order. Don't relent. Rome wasn't built in a day, and neither was Abuja. Every journal, every video, every live is a brick. One day, jungle must mature for the hustler, and your day is coming. Keep creating.
 
 And the #1MillionNairaNotesAppChallenge has begun: bring your people and build with us. ${HOME_URL}/challenge
+
+## Invite your friends and family, and earn every month
+
+Everyone who joins #NotesApp through your link follows you from day one. And when a friend you invited takes Pro, you earn ₦1,000 every month from their plan, for a whole year. Invite 25 friends on Pro and that's ₦25,000 a month. Your referral milestones pay Bonus Credits too, up to ₦25,000 when 100 friends join.
+
+This is how your link looks when you share it:
+
+{card}
+
+Your link: {link}
 
 Happy New Year from all of us at #NotesApp.
 

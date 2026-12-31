@@ -54,10 +54,10 @@ export async function POST(req: NextRequest) {
       case "preview": {
         const c = checkAnnouncement(b);
         if (!c.ok) return NextResponse.json({ error: c.error }, { status: 400 });
-        const e = renderAnnouncementEmail(c.value, { uid, name });
+        const e = renderAnnouncementEmail(c.value, { uid, name, username: String(me?.username || "") });
         return NextResponse.json({ subject: e.subject, preheader: c.value.preheader, html: e.html, text: e.text });
       }
-      case "send_test": return NextResponse.json(await sendTest(db, b.id, { uid, name, email: await getUserEmail(uid) }));
+      case "send_test": return NextResponse.json(await sendTest(db, b.id, { uid, name, username: String(me?.username || ""), email: await getUserEmail(uid) }));
       case "send_all": {
         if (!ready().linkSecret) return NextResponse.json({ error: "Set EMAIL_LINK_SECRET (or CRON_SECRET) in Vercel first: the unsubscribe links are signed with it." }, { status: 409 });
         return NextResponse.json(await startSending(db, b.id, uid));

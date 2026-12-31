@@ -104,16 +104,16 @@ export async function deleteDraft(db: Firestore, id: unknown) {
 
 // ---- the email ----
 export type RenderedEmail = { subject: string; text: string; html: string; headers: Record<string, string> };
-export function renderAnnouncementEmail(a: Pick<Announcement, "subject" | "preheader" | "body" | "linkLabel" | "linkUrl">, who: { uid: string; name: string }): RenderedEmail {
+export function renderAnnouncementEmail(a: Pick<Announcement, "subject" | "preheader" | "body" | "linkLabel" | "linkUrl">, who: { uid: string; name: string; username?: string }): RenderedEmail {
   const name = firstName(who.name);
-  const body = personalise(a.body, name);
+  const body = personalise(a.body, name, who.username);
   const action = a.linkUrl ? { label: a.linkLabel, url: absoluteUrl(a.linkUrl) } : undefined;
   const unsub = announcementsUnsubscribeUrl(who.uid);
   const footer = `You get this because you're a #NotesApp member. <a href="${unsub}" style="color:#6B5E5A;">Unsubscribe from announcements</a> &middot; <a href="${EMAIL_SETTINGS_URL}" style="color:#6B5E5A;">Email settings</a>`;
   const text = `${bodyText(body)}${action ? `\n\n${action.label}: ${action.url}` : ""}\n\nUnsubscribe from announcements: ${unsub}`;
   return {
-    subject: personalise(a.subject, name), text,
-    html: renderEmailHtml(bodyText(body), action, undefined, { bodyHtml: bodyHtml(body), preheader: personalise(a.preheader, name), footer }),
+    subject: personalise(a.subject, name, who.username), text,
+    html: renderEmailHtml(bodyText(body), action, undefined, { bodyHtml: bodyHtml(body), preheader: personalise(a.preheader, name, who.username), footer }),
     headers: { "List-Unsubscribe": `<${unsub}>, <mailto:${CONTACT_EMAIL}?subject=unsubscribe%20announcements>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   };
 }
@@ -121,7 +121,7 @@ export type Send = typeof sendEmail;
 
 // "Send me a test": to the admin's own email, any number of times while it's a draft. It must reach you after the last change
 // before Send to everyone is allowed.
-export async function sendTest(db: Firestore, id: unknown, me: { uid: string; email: string | null; name: string }, send: Send = sendEmail, now = new Date()) {
+export async function sendTest(db: Firestore, id: unknown, me: { uid: string; email: string | null; name: string; username?: string }, send: Send = sendEmail, now = new Date()) {
   const a = await getAnnouncement(db, id);
   if (!me.email) throw new AnnouncementError(400, "Your account has no email address.");
   const e = renderAnnouncementEmail(a, me);
@@ -175,7 +175,7 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
       const mark = db.doc(`announcementSends/${a.id}_${d.id}`);
       try { await mark.create({ announcementId: a.id, uid: d.id, at: iso(now) }); } catch { continue; } // reached already
       const name = String(u.displayName || u.username || "");
-      await db.collection("notifications").add({ recipientUid: d.id, type: "announcement", message: personalise(a.bell, firstName(name)).slice(0, 280), linkHref: announcementPath(a.id), read: false, createdAt: iso(now) });
+      await db.collection("notifications").add({ recipientUid: d.id, type: "announcement", message: personalise(a.bell, firstName(name), String(u.username || "")).slice(0, 280), linkHref: announcementPath(a.id), read: false, createdAt: iso(now) });
       counts.bells++;
       const to = email.get(d.id);
       let emailed = false, why = "";
@@ -183,7 +183,7 @@ export async function sendBatch(db: Firestore, id: unknown, opts: { send?: Send;
       else if (u.teen === true) why = "teen mode";
       else if (!wants.get(d.id)) why = "switched off";
       else {
-        const e = renderAnnouncementEmail(a, { uid: d.id, name });
+        const e = renderAnnouncementEmail(a, { uid: d.id, name, username: String(u.username || "") });
         emailed = await send({ to, subject: e.subject, text: e.text, html: e.html, headers: e.headers, bulk: true });
         if (!emailed) why = "not accepted by the email service";
       }

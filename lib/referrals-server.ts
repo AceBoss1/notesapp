@@ -35,7 +35,7 @@ export async function referrerByUsername(db: Firestore, username: unknown, notUi
 // ---- who brought a new member ----
 
 // Recorded once, for an account a week old at most that has never paid for a plan, and never for yourself.
-export async function claimReferral(db: Firestore, uid: string, refUsername: unknown, now = new Date()): Promise<{ claimed: boolean; reason?: string }> {
+export async function claimReferral(db: Firestore, uid: string, refUsername: unknown, now = new Date()): Promise<{ claimed: boolean; reason?: string; by?: string }> {
   const ref = await referrerByUsername(db, refUsername, uid);
   if (!ref) return { claimed: false, reason: "no-referrer" };
   const userRef = db.doc(`users/${uid}`), refDoc = db.doc(`referrals/${uid}`);
@@ -47,7 +47,7 @@ export async function claimReferral(db: Firestore, uid: string, refUsername: unk
     const created = Date.parse(String(u.createdAt ?? ""));
     if (!Number.isFinite(created) || now.getTime() - created > 7 * 86_400_000) return { claimed: false, reason: "too-old" };
     t.set(refDoc, { uid, referredBy: ref.uid, referredByUsername: ref.username, referredAt: now.toISOString() });
-    return { claimed: true };
+    return { claimed: true, by: ref.username }; // by: the new account follows them (lib/follows.ts startingFollows)
   });
 }
 

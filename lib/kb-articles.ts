@@ -300,7 +300,7 @@ Views, "watched to the end" and likes are from signed-in members, never your own
     A("referrals", "Referrals and affiliates", "Publishing and earning", `
 **Your link:** go to **Account → Referrals** ([/profile/referrals](/profile/referrals)) and copy your link (it looks like \`/r/yourname\`), or tap **Share** to send it with "Let's connect on #NotesApp 👋". Verify your email first: links only earn for verified members.
 
-**How it looks when shared:** on WhatsApp, Facebook, X and the rest your link shows **Connect with *your name* on #NotesApp**, with a "Let's connect on #NotesApp" picture of your name, @username and profile photo (your initials if you have none). Whoever opens it sees who invited them above the sign-up form. A product link from the affiliate marketplace keeps that product's own preview.
+**How it looks when shared:** on WhatsApp, Facebook, X and the rest your link shows **Connect with *your name* on #NotesApp**, with a "Let's connect on #NotesApp" picture of your name, @username and profile photo (your initials if you have none). Whoever opens it sees who invited them above the sign-up form, and **follows you from the moment they join** (along with #NotesApp's own accounts), through your referral link, your install link or your own site. A product link from the affiliate marketplace keeps that product's own preview.
 
 **Your code:** the same page shows your code, which is your username in capitals. A friend can type it under **Have a discount code?** when they choose a plan, instead of using your link; it counts the same. If a friend uses your code and someone else's link, the first one recorded wins.
 
