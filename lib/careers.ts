@@ -8,14 +8,21 @@ import { PLAN_MONTHS, PLAN_SHARE } from "./referrals";
 // (for a shortlist she says who shows the must-haves, unranked: lib/shortlist.ts).
 
 export type RoleStatus = "draft" | "open" | "closed";
-export type Arrangement = "salary" | "salary_options" | "options_only" | "affiliate_options";
+export type Arrangement = "salary" | "salary_options" | "options_only" | "affiliate_options" | "volunteer";
 export const ARRANGEMENT_LABEL: Record<Arrangement, string> = {
   salary: "Salary",
   salary_options: "Salary and stock options",
   options_only: "Stock options only (contract role)",
   affiliate_options: "Affiliate rewards and employee stock options",
+  volunteer: "Volunteer, unpaid",
 };
 export const isArrangement = (v: unknown): v is Arrangement => typeof v === "string" && v in ARRANGEMENT_LABEL;
+// A call for volunteers (owner, 31 Dec 2026: the #NigeriaDecides2027 volunteers): unpaid, so its page says so instead of talking about pay, it comes
+// before the paid roles on both pages, and nobody gets an offer letter, an agreement or an option grant for it (HIRE_ARRANGEMENTS).
+export const isVolunteer = (r: { arrangement?: unknown }) => r.arrangement === "volunteer";
+export const HIRE_ARRANGEMENTS = (Object.keys(ARRANGEMENT_LABEL) as Arrangement[]).filter((a) => a !== "volunteer");
+export const UNPAID_TEXT = "This is unpaid volunteer work.";
+export const VOLUNTEER_QUESTION = "Which way would you help, in which state or country, on which vote, and why you?";
 // Contract roles: no employment offer letter (a contractor or ambassador agreement instead), still an option grant.
 export const isContractArrangement = (a: Arrangement) => a === "options_only" || a === "affiliate_options";
 // Where a role shows (owner, 26 Dec 2026: "careers is our internal page... notejob is external and we can choose whole publishing a job to
@@ -285,6 +292,37 @@ export const SEED_ROLES: (Omit<CareerRole, "id" | "status" | "createdAt" | "upda
       "Confident talking to groups and in group chats, and active on social media",
       "Honest with people about what NotesApp does: never promises earnings, and never pushes anyone to pay",
       "Has a NotesApp account in good standing",
+    ],
+  },
+  {
+    // Added 31 Dec 2026 (the owner: "Put the call for volunteers for the #NigeriaDecides2027 on notesapp careers and notesjob", then "Put it live
+    // with all three"). Unpaid, so it says so and promises nothing in return. It points to no page that is still closed (the observers' portal and
+    // viewing centre sign-up): people apply here, and the team takes them on. It has no closing date of its own: close it after 6 February.
+    seedKey: "election-volunteers", title: "Volunteers for #NigeriaDecides2027", dept: "content", reportsTo: "the editor in charge",
+    hours: "January 16 and February 6, 2027", location: "From home, or in your area", arrangement: "volunteer", showOn: "both",
+    summary: "Help people follow Nigeria's 2027 elections live on notesapp.name.ng. We need helpers at home, accredited observers in the field, and hosts for viewing centres abroad. It's unpaid, and for people aged 18 or over.",
+    about: [
+      "#NigeriaDecides2027 is our live show for the elections of January 16 (President and National Assembly) and February 6 (governors and state assemblies). There are three ways to help. Tell us which one when you apply.",
+      "1. At the desk, from home: note key moments as reports come in, cut short clips, keep the comments civil, or join our round-ups in Hausa, Yoruba, Igbo or Pidgin.",
+      "2. In the field, if you're already an accredited observer: send updates, photos or live video from your area. Your observer group must agree in writing first. If we choose you, you'll do a free ID check with our partner, Dojah.",
+      "3. At a viewing centre outside Nigeria: bring people together around a big screen, free and open to every side, and help those who want to speak on the show.",
+      "Apply by January 8 to help on January 16, or by January 22 to help on February 6. Applying doesn't mean you've been chosen. We'll tell you either way.",
+      "#NotesApp isn't INEC, and this isn't INEC recruitment. Volunteering with us doesn't make you an INEC observer or give you accreditation.",
+      "Please don't send us your NIN, your voter's card or a picture of an INEC tag, and don't tell us how you vote. We'll never ask you to pay.",
+    ].join("\n\n"),
+    responsibilities: [
+      "Join a short training and a rehearsal before the day",
+      "Report only what you can see or check, and leave results to INEC",
+      "Stay neutral: nothing for or against a party or a candidate, on air or in the comments",
+      "Put safety first: stop or leave whenever you feel unsafe, with no reason needed",
+    ],
+    requirements: [
+      "Aged 18 or over",
+      "Not a candidate, party agent or party worker",
+      "A phone or laptop with good internet",
+      "For the desk: free for at least one eight-hour shift",
+      "For the field: accredited with a group on INEC's list that agrees to you taking part",
+      "For a viewing centre: a venue outside Nigeria that has said yes, with a big screen",
     ],
   },
 ];

@@ -12,7 +12,7 @@ import { useTurnstile } from "@/components/Turnstile";
 
 // Applying for a role with your NotesApp account (lib/careers-server.ts apply): a short note, links, optional phone and city, and consent.
 // The same form on Careers and on NotesJob (page: where to come back to after signing in). Someone who reviews hiring sends a test application instead, said here before they send it.
-export default function ApplyForm({ roleId, roleTitle, consentText, futureText, page = "careers" }: { roleId: string; roleTitle: string; consentText: string; futureText: string; page?: RolePage }) {
+export default function ApplyForm({ roleId, roleTitle, consentText, futureText, page = "careers", question = "Why this role, and what would you bring to it?" }: { roleId: string; roleTitle: string; consentText: string; futureText: string; page?: RolePage; question?: string }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [coverNote, setCoverNote] = useState("");
   const [links, setLinks] = useState("");
@@ -69,7 +69,7 @@ export default function ApplyForm({ roleId, roleTitle, consentText, futureText, 
   return (
     <form onSubmit={submit} className="mt-4 grid gap-3 text-sm">
       {reviewer && <p className="rounded-xl border border-rule bg-paper p-3 text-xs text-ink">You review hiring for #NotesApp, so this goes in as a <strong>test application</strong>. It&apos;s marked Test in the team hub, isn&apos;t counted with real applicants, its bells come only to you, and you can clear it when you&apos;re done.</p>}
-      <label>Why this role, and what would you bring to it?<textarea required rows={7} minLength={40} maxLength={4000} value={coverNote} onChange={(e) => setCoverNote(e.target.value)} className={field} /></label>
+      <label>{question}<textarea required rows={7} minLength={40} maxLength={4000} value={coverNote} onChange={(e) => setCoverNote(e.target.value)} className={field} /></label>
       <label>Links to your work (one per line, https)<textarea rows={3} value={links} onChange={(e) => setLinks(e.target.value)} className={field} placeholder="https://www.linkedin.com/in/…" /></label>
       <label>Phone (optional)<input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} /></label>
       <label>City (optional)<input value={city} onChange={(e) => setCity(e.target.value)} className={field} /></label>

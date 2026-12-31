@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.360.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "A call for volunteers for #NigeriaDecides2027, our live show for the 2027 elections, on Careers and NotesJob: help at the desk from home, in the field if you're an accredited observer whose group agrees, or at a viewing centre outside Nigeria. It's unpaid, and for people aged 18 or over." },
+      { kind: "added", text: "Careers and NotesJob: a call for volunteers comes first and is marked Volunteer, so nobody takes it for a paid role." },
+    ],
+  },
+  {
     version: "v0.359.0",
     bump: "minor",
     date: "2026-12-31",

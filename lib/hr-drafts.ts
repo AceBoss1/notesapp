@@ -1,5 +1,5 @@
 import { COMPANY_INFO } from "./site";
-import { isArrangement, isContractArrangement, type Arrangement } from "./careers";
+import { isArrangement, isContractArrangement, isVolunteer, type Arrangement } from "./careers";
 
 // Nana-HR's onboarding drafts (owner, 3 Nov 2026: "using the documents I sent for [an executive hire], Nana-HR could be drafting such for new
 // hires"). Three templates taken from those documents with every personal detail removed: the offer of employment (NOTESAPP
@@ -111,7 +111,7 @@ const or = (v: string, open: string) => v || `[${open}]`;
 
 export function cleanTerms(b: Record<string, unknown>): DraftTerms {
   const name = s(b.name, 100);
-  const arrangement: Arrangement = isArrangement(b.arrangement) ? b.arrangement : "salary_options";
+  const arrangement: Arrangement = isArrangement(b.arrangement) && !isVolunteer(b) ? b.arrangement : "salary_options"; // a volunteer gets no papers
   return {
     name, firstName: s(b.firstName, 60) || name.split(" ")[0] || "", title: s(b.title, 120), reportsTo: s(b.reportsTo, 100) || "the Chief Executive Officer",
     worksWith: s(b.worksWith, 200), offerDate: s(b.offerDate, 40), startDate: s(b.startDate, 40), hoursPerWeek: s(b.hoursPerWeek, 10) || "20",
