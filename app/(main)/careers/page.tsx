@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { openRoles } from "@/lib/careers-server";
-import { ARRANGEMENT_LABEL, isVolunteer, type CareerRole } from "@/lib/careers";
+import VolunteerRoles from "@/components/careers/VolunteerRoles";
+import { ARRANGEMENT_LABEL, isVolunteer, rolePath, topRoles, type CareerRole } from "@/lib/careers";
 import { DEPT_LABEL } from "@/lib/admin-access";
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export const revalidate = 300; // 5 minutes (was a minute): what it lists change
 export default async function CareersPage() {
   let roles: CareerRole[] = [];
   try { roles = await openRoles(getAdminDb(), "careers"); } catch { roles = []; }
-  const calls = roles.filter(isVolunteer), jobs = roles.filter((r) => !isVolunteer(r)); // volunteers first, under their own heading
+  const calls = topRoles(roles).filter(isVolunteer), jobs = roles.filter((r) => !isVolunteer(r)); // volunteers first, under their own heading
   return (
     <>
       <PageHero eyebrow="Company / Careers" title={<>Work at #NotesApp</>}>
@@ -26,7 +27,7 @@ export default async function CareersPage() {
         {calls.length > 0 && (
           <section className="mb-12">
             <h2 className="font-display text-3xl text-ink">Volunteer with us</h2>
-            <ul className="mt-6 space-y-4">{calls.map((r) => <RoleCard key={r.id} role={r} />)}</ul>
+            <ul className="mt-6 space-y-4">{calls.map((r) => <RoleCard key={r.id} role={r} inside={roles.filter((x) => x.partOf === r.id)} />)}</ul>
           </section>
         )}
         <h2 className="font-display text-3xl text-ink">Open roles</h2>
@@ -47,8 +48,9 @@ export default async function CareersPage() {
   );
 }
 
-// One role in the list. A call for volunteers is outlined and says Volunteer, so nobody takes it for a paid job.
-function RoleCard({ role: r }: { role: CareerRole }) {
+// One role in the list. A call for volunteers is outlined and says Volunteer, so nobody takes it for a paid job; the roles inside it are named by
+// experience and skill, and its own page has a line on each.
+function RoleCard({ role: r, inside = [] }: { role: CareerRole; inside?: CareerRole[] }) {
   const volunteer = isVolunteer(r);
   return (
     <li className={`card p-6 ${volunteer ? "!border-crimson" : ""}`}>
@@ -56,7 +58,8 @@ function RoleCard({ role: r }: { role: CareerRole }) {
       <h3 className="mt-1 font-display text-2xl text-ink"><Link href={`/careers/${r.id}`} className="hover:text-crimson">{r.title}</Link></h3>
       {r.summary && <p className="mt-2 text-slate">{r.summary}</p>}
       <p className="mt-3 text-sm text-ink">{r.location} · {r.hours} · {ARRANGEMENT_LABEL[r.arrangement]}</p>
-      <Link href={`/careers/${r.id}`} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper">{volunteer ? "See how to help and apply" : "See the role and apply"}</Link>
+      {inside.length > 0 && <VolunteerRoles roles={inside.map((x) => ({ ...x, href: rolePath(x) }))} />}
+      <Link href={`/careers/${r.id}`} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2 font-ui text-sm font-semibold text-paper">{inside.length > 0 ? `See all ${inside.length} volunteer roles` : volunteer ? "See how to help and apply" : "See the role and apply"}</Link>
     </li>
   );
 }

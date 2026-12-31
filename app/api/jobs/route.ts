@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const uid = await optionalUid(req);
     const db = getAdminDb();
     const [jobs, roles, notices] = await Promise.all([listJobs(db, uid), openRoles(db, "jobs").catch(() => []), sharedNotices(db, "open").catch(() => [])]);
-    const careers = roles.map((r) => ({ id: r.id, href: rolePath(r, "jobs"), title: r.title, dept: DEPT_LABEL[r.dept] ?? "", summary: r.summary, location: r.location, hours: r.hours, arrangement: ARRANGEMENT_LABEL[r.arrangement], ...(isVolunteer(r) ? { volunteer: true } : {}) }));
+    const careers = roles.map((r) => ({ id: r.id, href: rolePath(r, "jobs"), title: r.title, dept: DEPT_LABEL[r.dept] ?? "", summary: r.summary, location: r.location, hours: r.hours, arrangement: ARRANGEMENT_LABEL[r.arrangement], ...(isVolunteer(r) ? { volunteer: true } : {}), ...(r.partOf ? { partOf: r.partOf, group: r.group, seedKey: r.seedKey } : {}) }));
     return NextResponse.json({ ...jobs, careers, notices });
   } catch (err) {
     return jobsFail(err, "Couldn't load jobs");

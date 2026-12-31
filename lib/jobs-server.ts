@@ -10,7 +10,7 @@ import {
   cleanScore, scoreSummary, type JobScore, type ScoreSummary,
   isJobAppStatus, jobsForQuestion, matchScore, openingOfJob, type Opening, type WorkMode, matchingTier, type Job, type JobApplication, type Seeker,
 } from "./jobs";
-import { ARRANGEMENT_LABEL, rolePath, showsOn, type CareerRole } from "./careers";
+import { ARRANGEMENT_LABEL, fullTitle, isVolunteer, rolePath, showsOn, type CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 import type { JobOffer } from "./job-offers";
 import { NOTICES, isSharedId, jobsOfNotice, noticeCard, noticeOpen, sharedJob, type NoticeCard } from "./shared-jobs";
@@ -454,7 +454,7 @@ export async function removeJobAfterReport(db: Firestore, jobId: string, now = n
 
 // ---- Nana ----
 // One of our own roles as Nana is given it. A role says how it's paid (salary, stock options), never an amount.
-const openingOfRole = (r: CareerRole): Opening => ({ title: r.title, org: "#NotesApp (our own team)", place: r.location, kind: r.hours, pay: ARRANGEMENT_LABEL[r.arrangement] ?? "", summary: r.summary, href: rolePath(r) });
+const openingOfRole = (r: CareerRole): Opening => ({ title: fullTitle(r), org: "#NotesApp (our own team)", place: r.location, kind: r.hours, pay: ARRANGEMENT_LABEL[r.arrangement] ?? "", summary: r.summary, href: rolePath(r) });
 
 // The open job someone is reading when they ask Nana ("how much is this role?", "is it open to people abroad?"), from the page the chat
 // is on: /jobs/{id} for either kind, /careers/{id} for ours. Null on any other page, or when the job has closed. (Nana's gaps, 27 Dec 2026.)
@@ -478,6 +478,12 @@ export async function jobsForNana(db: Firestore, question: string, now = new Dat
     mode: (/remote/i.test(r.location) ? "remote" : /hybrid/i.test(r.location) ? "hybrid" : "onsite") as WorkMode, createdAt: r.openedAt || r.createdAt,
   }));
   const fromJobs = jobsForQuestion(question, jobs).map(openingOfJob);
-  const fromUs = jobsForQuestion(question, ours, 3).map((x): Opening => openingOfRole(x.r));
-  return { matches: [...fromJobs, ...fromUs].slice(0, 6), open: jobs.length, careers: roles.filter((r) => showsOn(r, "careers")).length };
+  // Someone looking for a job hears of paid ones; the unpaid volunteer roles come up when they ask to volunteer or about the election (the call first),
+  // or when nothing paid fits.
+  const paid = ours.filter((x) => !isVolunteer(x.r)), unpaid = ours.filter((x) => isVolunteer(x.r));
+  const asked = /\bvolunteer|\bunpaid\b|\belections?\b|nigeria ?decides/i.test(question);
+  const calls = asked ? unpaid.filter((x) => !x.r.partOf) : [];
+  const fit = jobsForQuestion(question, paid, 3), help = asked || !(fit.length || fromJobs.length) ? jobsForQuestion(question, unpaid.filter((x) => !calls.includes(x)), 3) : [];
+  const fromUs = [...calls, ...(asked ? [...help, ...fit] : [...fit, ...help])].slice(0, 4).map((x): Opening => openingOfRole(x.r));
+  return { matches: [...fromJobs, ...fromUs].slice(0, 6), open: jobs.length, careers: roles.filter((r) => showsOn(r, "careers") && !r.partOf).length };
 }

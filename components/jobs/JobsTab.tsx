@@ -7,11 +7,12 @@ import JobsSubTabs from "./JobsSubTabs";
 import NoticeCardView from "./NoticeCardView";
 import { SharedRowCard } from "./SharedJobsList";
 import { jobsApi, useAuthUser, useReviewsHiring } from "./useAuthUser";
-import { OWN_ROLES } from "@/lib/careers";
+import { OWN_ROLES, topRoles } from "@/lib/careers";
+import { inGroups, type VolunteerGroup } from "@/lib/volunteer-roles";
 import { JOBS_BRAND, matchesWords, type Job } from "@/lib/jobs";
 import type { NoticeCard, SharedRow } from "@/lib/shared-jobs";
 
-type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string; volunteer?: boolean };
+type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string; volunteer?: boolean; partOf?: string; group?: VolunteerGroup; seedKey?: string };
 type Data = { jobs: Job[]; forYou: (Job & { reasons: string[] })[]; careers?: CareerCard[]; notices?: NoticeCard[] };
 const ROLES_SHOWN = 2;
 const SHARED_SHOWN = 12; // of the shared notices' jobs, in a search here; the rest are on the notice's own page
@@ -41,7 +42,8 @@ export default function JobsTab({ query }: { query: string }) {
   const forYou = useMemo(() => (data?.forYou ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => (data?.jobs ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, r.arrangement, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
-  const roles = allRoles || q || !notices.length ? careers : careers.slice(0, ROLES_SHOWN);
+  const top = q ? careers : topRoles(careers); // the roles inside a call for volunteers are in its card, and by themselves in a search
+  const roles = allRoles || q || !notices.length ? top : top.slice(0, ROLES_SHOWN);
   if (!data) return <p className="py-16 text-center text-sm text-slate">Loading…</p>;
   return (
     <div>
@@ -70,10 +72,11 @@ export default function JobsTab({ query }: { query: string }) {
                 <p className="mt-1 font-display text-xl text-ink">{r.title}</p>
                 <p className="mt-1 text-sm text-slate">{[r.location, r.hours, r.arrangement].filter(Boolean).join(" · ")}</p>
                 {r.summary && <p className={`mt-2 text-sm text-ink ${r.volunteer ? "" : "line-clamp-2"}`}>{r.summary}</p>}
+                {!q && <CallRoles roles={careers.filter((x) => x.partOf === r.id)} />}
               </Link>
             ))}
           </div>
-          {roles.length < careers.length && <button type="button" onClick={() => setAllRoles(true)} className="mt-3 font-ui text-sm font-semibold text-crimson underline">See all {careers.length} roles at #NotesApp</button>}
+          {roles.length < top.length && <button type="button" onClick={() => setAllRoles(true)} className="mt-3 font-ui text-sm font-semibold text-crimson underline">See all {top.length} roles at #NotesApp</button>}
         </section>
       )}
       {forYou.length > 0 && (
@@ -100,5 +103,16 @@ export default function JobsTab({ query }: { query: string }) {
           : <div className="mt-3 grid gap-3 sm:grid-cols-2">{all.map((j) => <JobCard key={j.id} job={j} />)}</div>}
       </section>}
     </div>
+  );
+}
+
+// What a call for volunteers needs, a line for each group: the card opens the call, where each role has its own page.
+function CallRoles({ roles }: { roles: CareerCard[] }) {
+  if (!roles.length) return null;
+  return (
+    <>
+      <ul className="mt-3 space-y-1.5 text-sm text-ink">{inGroups(roles).map((g) => <li key={g.id}><span className="font-ui font-semibold">{g.label}:</span> {g.roles.map((r) => r.title).join(", ")}</li>)}</ul>
+      <p className="mt-3 font-ui text-sm font-semibold text-crimson">See all {roles.length} volunteer roles</p>
+    </>
   );
 }

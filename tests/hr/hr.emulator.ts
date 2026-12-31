@@ -12,7 +12,8 @@ import { SEED_DOCS, seedStaffLibrary } from "../../lib/staff-library-seed";
 import { listDocs, readDoc } from "../../lib/staff-ops-server";
 import { hrLibraryFor, hrRecordsFor } from "../../lib/nana-hr-server";
 import { apply, hiringBoard, makeDrafts, openRoles, saveRole, setApplicationStatus, setRoleStatus, summarise, type Staff } from "../../lib/careers-server";
-import { CareersError } from "../../lib/careers";
+import { CareersError, SEED_ROLES } from "../../lib/careers";
+import { CALL_ID, VOLUNTEER_ROLES } from "../../lib/volunteer-roles";
 
 initializeApp({ projectId: "demo-notesapp" });
 const db = getFirestore();
@@ -61,8 +62,9 @@ const refused = async (p: Promise<unknown>, status: number) => { await assert.re
 
   // ── Careers ──
   const open = await openRoles(db);
-  assert.deepEqual(open.map((r) => r.id).sort(), ["seed-campus-ambassador", "seed-care-lead", "seed-chief-of-staff", "seed-cmo", "seed-community-strategist", "seed-election-volunteers", "seed-executive-assistant", "seed-partnerships-lead", "seed-safety-lead", "seed-ua-lead"]);
-  assert.equal(open[0].id, "seed-election-volunteers", "a call for volunteers comes first");
+  assert.deepEqual(open.map((r) => r.id).sort(), ["seed-campus-ambassador", "seed-care-lead", "seed-chief-of-staff", "seed-cmo", "seed-community-strategist", "seed-executive-assistant", "seed-partnerships-lead", "seed-safety-lead", "seed-ua-lead", ...VOLUNTEER_ROLES.map((r) => `seed-${r.seedKey}`)].sort());
+  assert.equal(open[0].id, CALL_ID, "a call for volunteers comes first");
+  assert.ok(open.slice(1, VOLUNTEER_ROLES.length).every((r) => r.partOf === CALL_ID), "then the roles inside it");
   {
     // A site seeded before the Community Strategist, the Chief of Staff and the Executive Assistant were added gets each once; a seeded role someone deleted
     // never comes back.
@@ -72,7 +74,7 @@ const refused = async (p: Promise<unknown>, status: number) => { await assert.re
     await db.doc("careerRoles/seed-chief-of-staff").delete();
     await db.doc("careerRoles/seed-safety-lead").delete();
     await db.doc("staffMeta/careersSeed").set({ roles: ["cmo", "ua-lead", "partnerships-lead", "care-lead", "safety-lead"], marketingSplit: "x" });
-    assert.equal(await seedRoles(db), 3);
+    assert.equal(await seedRoles(db), 3); // the volunteer roles are there already (their ids are fixed)
     assert.equal((await db.doc("careerRoles/seed-community-strategist").get()).data()?.status, "open");
     const ea = (await db.doc("careerRoles/seed-executive-assistant").get()).data()!;
     assert.deepEqual([ea.status, ea.dept, ea.title], ["open", "executive", "Executive Assistant"]);
@@ -81,6 +83,31 @@ const refused = async (p: Promise<unknown>, status: number) => { await assert.re
     await db.doc("careerRoles/seed-safety-lead").set((await db.doc("careerRoles/seed-care-lead").get()).data()!); // put it back for the rest
   }
   await db.doc("users/u_ada").set({ displayName: "Ada Obi" });
+  {
+    // A site where the call was open before it had roles: its own words change once, unless someone edited it, and it keeps its address and applications.
+    const { rolesIn, seedRoles } = await import("../../lib/careers-server");
+    const ref = db.doc(`careerRoles/${CALL_ID}`), marker = db.doc("staffMeta/careersSeed"), at = "2026-12-31T01:55:00.000Z", inside = VOLUNTEER_ROLES.slice(1).map((r) => r.seedKey);
+    const before = async (extra: Record<string, unknown>) => {
+      await ref.set({ ...(await ref.get()).data()!, summary: "Before", createdAt: at, updatedAt: at, openedAt: at, ...extra });
+      for (const k of inside) await db.doc(`careerRoles/seed-${k}`).delete();
+      await marker.set({ marketingSplit: "x", roles: SEED_ROLES.map((r) => r.seedKey).filter((k) => !inside.includes(k)) });
+    };
+    await apply(db, { uid: "u_ada", email: "u_ada@x.test" }, CALL_ID, { coverNote: "I can help at the desk on January 16, and I have moderated comments before.", consent: true });
+    await before({});
+    assert.equal(await seedRoles(db), 19);
+    const cur = (await ref.get()).data()!; assert.match(cur.summary, /fits your experience or skill/); assert.deepEqual([cur.status, cur.openedAt], ["open", at]);
+    assert.equal((await db.doc(`careerApplications/${CALL_ID}_u_ada`).get()).data()?.status, "new", "nobody's application is lost");
+    await before({ updatedAt: "2026-12-31T02:30:00.000Z" });
+    assert.equal(await seedRoles(db), 19); assert.equal((await ref.get()).data()?.summary, "Before", "words someone edited stay theirs"); assert.equal(await seedRoles(db), 0, "once only");
+    const all = await openRoles(db), call = all.find((r) => r.id === CALL_ID)!;
+    assert.equal((await rolesIn(db, call, "jobs")).length, 19); assert.equal((await rolesIn(db, all.find((r) => r.partOf)!)).length, 0); assert.equal((await rolesIn(db, all.find((r) => r.id === "seed-cmo")!)).length, 0);
+    await apply(db, { uid: "u_ada", email: "u_ada@x.test" }, "seed-election-presenters", { coverNote: "I have presented a weekly show on campus radio for three years.", consent: true });
+    assert.equal((await db.doc("careerApplications/seed-election-presenters_u_ada").get()).data()?.roleTitle, "Presenters (#NigeriaDecides2027 volunteer)");
+    // Closing the call closes every role inside it, with the 6-month clock on all their applications.
+    await setRoleStatus(db, staff("u_sup", sup), CALL_ID, "closed");
+    assert.equal((await openRoles(db)).filter((r) => r.id === CALL_ID || r.partOf).length, 0);
+    for (const id of [CALL_ID, "seed-election-presenters"]) { const a = db.doc(`careerApplications/${id}_u_ada`); assert.ok((await a.get()).data()?.purgeAt); await a.delete(); }
+  }
   const note = "I led customer care for a Lagos fintech for four years and trained a team of six.";
   await apply(db, { uid: "u_ada", email: "u_ada@x.test" }, "seed-care-lead", { coverNote: note, consent: true });
   await refused(apply(db, { uid: "u_ada", email: "u_ada@x.test" }, "seed-care-lead", { coverNote: note, consent: true }), 409);

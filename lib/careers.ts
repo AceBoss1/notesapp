@@ -1,6 +1,7 @@
 import { isDept, type Dept } from "./admin-access";
 import type { NanaCheck } from "./shortlist";
 import { PLAN_MONTHS, PLAN_SHARE } from "./referrals";
+import { CALL_NAME, VOLUNTEER_ROLES, type VolunteerGroup } from "./volunteer-roles";
 
 // Careers and hiring (owner, 3 Nov 2026: "Nana-HR Spec is OK, build into team hub"). Roles are written in the team hub, opened by a
 // super admin, and listed on the public careers page (/careers); people apply with their NotesApp account; Nana-HR summarises each
@@ -22,7 +23,11 @@ export const isArrangement = (v: unknown): v is Arrangement => typeof v === "str
 export const isVolunteer = (r: { arrangement?: unknown }) => r.arrangement === "volunteer";
 export const HIRE_ARRANGEMENTS = (Object.keys(ARRANGEMENT_LABEL) as Arrangement[]).filter((a) => a !== "volunteer");
 export const UNPAID_TEXT = "This is unpaid volunteer work.";
-export const VOLUNTEER_QUESTION = "Which way would you help, in which state or country, on which vote, and why you?";
+export const VOLUNTEER_QUESTION = "What can you do, which days can you help on, and why you?";
+// The roles that stand by themselves in a list: a role inside a call is reached through the call, while the call is there.
+export const topRoles = <T extends { id: string; partOf?: string }>(roles: T[]): T[] => roles.filter((r) => !r.partOf || !roles.some((c) => c.id === r.partOf));
+// A role inside a call, named so it makes sense by itself: in an application, a bell, or what Nana is given.
+export const fullTitle = (r: { title: string; partOf?: string }) => (r.partOf ? `${r.title} (${CALL_NAME} volunteer)` : r.title);
 // Contract roles: no employment offer letter (a contractor or ambassador agreement instead), still an option grant.
 export const isContractArrangement = (a: Arrangement) => a === "options_only" || a === "affiliate_options";
 // Where a role shows (owner, 26 Dec 2026: "careers is our internal page... notejob is external and we can choose whole publishing a job to
@@ -50,6 +55,9 @@ export type CareerRole = {
   id: string; title: string; dept: Dept; reportsTo: string; summary: string; about: string;
   responsibilities: string[]; requirements: string[]; hours: string; location: string; arrangement: Arrangement;
   showOn?: ShowOn; // missing = both
+  // A call for volunteers has a role for each kind of work (lib/volunteer-roles.ts): partOf is the call's id, group where it's listed under it.
+  // question: what the form asks first, on a volunteer role.
+  partOf?: string; group?: VolunteerGroup; question?: string;
   status: RoleStatus; openedAt?: string; closedAt?: string; createdAt: string; updatedAt: string; createdByUid: string; seedKey?: string;
 };
 export type AppStatus = "new" | "reviewing" | "shortlisted" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
@@ -294,35 +302,7 @@ export const SEED_ROLES: (Omit<CareerRole, "id" | "status" | "createdAt" | "upda
       "Has a NotesApp account in good standing",
     ],
   },
-  {
-    // Added 31 Dec 2026 (the owner: "Put the call for volunteers for the #NigeriaDecides2027 on notesapp careers and notesjob", then "Put it live
-    // with all three"). Unpaid, so it says so and promises nothing in return. It points to no page that is still closed (the observers' portal and
-    // viewing centre sign-up): people apply here, and the team takes them on. It has no closing date of its own: close it after 6 February.
-    seedKey: "election-volunteers", title: "Volunteers for #NigeriaDecides2027", dept: "content", reportsTo: "the editor in charge",
-    hours: "January 16 and February 6, 2027", location: "From home, or in your area", arrangement: "volunteer", showOn: "both",
-    summary: "Help people follow Nigeria's 2027 elections live on notesapp.name.ng. We need helpers at home, accredited observers in the field, and hosts for viewing centres abroad. It's unpaid, and for people aged 18 or over.",
-    about: [
-      "#NigeriaDecides2027 is our live show for the elections of January 16 (President and National Assembly) and February 6 (governors and state assemblies). There are three ways to help. Tell us which one when you apply.",
-      "1. At the desk, from home: note key moments as reports come in, cut short clips, keep the comments civil, or join our round-ups in Hausa, Yoruba, Igbo or Pidgin.",
-      "2. In the field, if you're already an accredited observer: send updates, photos or live video from your area. Your observer group must agree in writing first. If we choose you, you'll do a free ID check with our partner, Dojah.",
-      "3. At a viewing centre outside Nigeria: bring people together around a big screen, free and open to every side, and help those who want to speak on the show.",
-      "Apply by January 8 to help on January 16, or by January 22 to help on February 6. Applying doesn't mean you've been chosen. We'll tell you either way.",
-      "#NotesApp isn't INEC, and this isn't INEC recruitment. Volunteering with us doesn't make you an INEC observer or give you accreditation.",
-      "Please don't send us your NIN, your voter's card or a picture of an INEC tag, and don't tell us how you vote. We'll never ask you to pay.",
-    ].join("\n\n"),
-    responsibilities: [
-      "Join a short training and a rehearsal before the day",
-      "Report only what you can see or check, and leave results to INEC",
-      "Stay neutral: nothing for or against a party or a candidate, on air or in the comments",
-      "Put safety first: stop or leave whenever you feel unsafe, with no reason needed",
-    ],
-    requirements: [
-      "Aged 18 or over",
-      "Not a candidate, party agent or party worker",
-      "A phone or laptop with good internet",
-      "For the desk: free for at least one eight-hour shift",
-      "For the field: accredited with a group on INEC's list that agrees to you taking part",
-      "For a viewing centre: a venue outside Nigeria that has said yes, with a big screen",
-    ],
-  },
+  // Added 31 Dec 2026 (the owner: "Put the call for volunteers for the #NigeriaDecides2027 on notesapp careers and notesjob"): the call, and a role for
+  // each kind of work under it (lib/volunteer-roles.ts).
+  ...VOLUNTEER_ROLES,
 ];
