@@ -2,6 +2,7 @@
 
 import ReporterBadgeSwitch from "@/components/studio/ReporterBadge";
 import WorkFields from "@/components/WorkFields";
+import YourPlace from "@/components/YourPlace";
 import RolesFields from "@/components/RolesFields";
 import { cleanExperience, cleanWork, type Experience, type Work } from "@/lib/profile-work";
 import WorkPostOffer from "@/components/work/WorkPostOffer";
@@ -240,6 +241,12 @@ export default function ProfileEditPage() {
           )}
         </div>
       </form>
+      {/* #place: Your place (lib/member-place.ts), saved on its own; children's profiles have none. */}
+      {(profile as { kid?: boolean }).kid !== true && (
+        <section id="place" className="card mt-10 scroll-mt-28 p-6">
+          <YourPlace teen={(profile as { teen?: boolean }).teen === true} />
+        </section>
+      )}
       {canHaveSite(profile) && (
         <section className="card mt-10 p-6" aria-labelledby="site-h">
           <h2 id="site-h" className="font-display text-xl text-ink">Your site</h2>

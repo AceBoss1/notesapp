@@ -297,6 +297,25 @@ Views, "watched to the end" and likes are from signed-in members, never your own
 
 **What isn't shown:** watch time and where viewers came from, because NotesDrama doesn't record them. Viewers are signed-in members, each counted once; plays include guests; your own views don't count.
 `),
+    A("your-place", "Your place and people near you", "Getting started", `
+Add where you are so you can find people near you. It's optional, and you choose who sees it.
+
+**Adding your place:** **Me → Edit profile → Your place**. Choose your **country**, then your **state** (a list for Nigeria; type your state or region elsewhere) and, if you like, your **city or town**. Tap **Save my place**. You can change it or tap **Remove my place** at any time. You can also add it when you join, or from **Find people near you** at the top of For you (**Not now** hides that card for 30 days).
+
+**Who can see it:** you choose what shows on your profile:
+- **City, state and country**, for example Ikeja, Lagos State, Nigeria
+- **State and country** (the starting choice), for example Lagos State, Nigeria
+- **Country only**
+- **Nobody**: you can still look near you, but nobody can find you by place
+
+People can only find you by what you show. If you saved Ikeja but show state and country, you come up under Lagos State and Nigeria, never when someone picks Ikeja.
+
+**When you join:** on the step where you follow at least 5 people, add your place and the list starts with your country. Tap your state or city to narrow it, or **Everyone** to see all.
+
+**What we never do:** we never read your phone's location, and we never show a street or a distance. #NotesApp's team can see the place you save, including the parts you hide, to keep the community safe.
+
+**Teens and children:** in teen mode your place is never on your profile and keeps your state at most. Nobody can find you by it; it only helps you find public journals, videos and lives from your state. Children's profiles don't have a place.
+`),
     A("referrals", "Referrals and affiliates", "Publishing and earning", `
 **Your link:** go to **Account → Referrals** ([/profile/referrals](/profile/referrals)) and copy your link (it looks like \`/r/yourname\`), or tap **Share** to send it with "Let's connect on #NotesApp 👋". Verify your email first: links only earn for verified members.
 

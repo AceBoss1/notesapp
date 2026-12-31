@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.364.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Your place: add your country, state and city or town in Edit profile, and choose what shows on your profile: city, state and country; state and country; country only; or nobody. People can find you only by what you show. We never read your phone's location." },
+      { kind: "added", text: "When you join, add your place and the people to follow start with your country, with your state and city a tap away to narrow it." },
+      { kind: "added", text: "A \"Find people near you\" card at the top of For you, for members who haven't added a place. Not now hides it for 30 days." },
+      { kind: "added", text: "In teen mode your place stays private and keeps your state at most; children's profiles have no place." },
+    ],
+  },
+  {
     version: "v0.363.0",
     bump: "minor",
     date: "2026-12-31",

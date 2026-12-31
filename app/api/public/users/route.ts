@@ -15,6 +15,7 @@ export async function GET() {
       industry: u.industry,
       jobTitle: u.jobTitle,
       workplace: u.workplace,
+      place: u.place, // only the part they chose to show (lib/member-place.ts)
       avatar: u.avatar,
       social: u.social || {},
       role: u.role,

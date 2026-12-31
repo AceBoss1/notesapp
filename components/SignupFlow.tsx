@@ -21,6 +21,8 @@ import PasswordInput from "@/components/PasswordInput";
 import SocialSignIn from "@/components/SocialSignIn";
 import { needsCompletion, socialSignInBusy } from "@/lib/social-auth-client";
 import { socialHref } from "@/lib/social-links";
+import YourPlace, { type MyPlace } from "@/components/YourPlace";
+import { placeShort, rings, inRing } from "@/lib/member-place";
 
 // Owner, 31 Dec 2026: "everyone need to follow at least 5 to continue": at least 5 of their own choice, on top of the auto-followed
 // journals and the inviter (or @chimdinma). They may pick more.
@@ -215,14 +217,23 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       .catch(() => setCandidates([]));
   }, [step, newUser, inviter]);
 
+  // Their place (optional, components/YourPlace.tsx) and the place filter it gives the list: Everyone, their city, state or country.
+  // People are found only by the part of their place they chose to show (lib/member-place.ts).
+  const [myPlace, setMyPlace] = useState<MyPlace | null>(null);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [ring, setRing] = useState(-1); // -1 = everyone
+  // Widest first (owner, 31 Dec 2026: "default space should be country then suggesting try a narrower space as in state or city").
+  const myRings = useMemo(() => rings(myPlace, { teen: myPlace?.teen }).reverse(), [myPlace]);
   const filtered = useMemo(() => {
     if (!candidates) return [];
     const q = search.trim().toLowerCase();
-    const list = q ? candidates.filter((u) => u.displayName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : candidates;
+    const r = myRings[ring];
+    const list = (q ? candidates.filter((u) => u.displayName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : candidates)
+      .filter((u) => !r || inRing(u.place, r));
     // Suggested first, in the order suggested; then people with a photo; the rest as they came.
     const rank = new Map(Array.from(suggested.keys()).map((u, i) => [u, i]));
     return list.map((u, i) => ({ u, i })).sort((a, b) => (rank.get(a.u.username) ?? 1e6) - (rank.get(b.u.username) ?? 1e6) || Number(!a.u.avatar) - Number(!b.u.avatar) || a.i - b.i).map((x) => x.u);
-  }, [candidates, search, suggested]);
+  }, [candidates, search, suggested, myRings, ring]);
 
   // The fourth starting follow: the person who invited them, or @chimdinma when no one did (and nothing extra when the inviter is
   // already one of the auto-followed journals).
@@ -302,6 +313,37 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
           <p className="eyebrow">
             Choose at least {optionalTarget}{optionalTarget < OPTIONAL_REQUIRED ? " (that's everyone else here so far)" : ""}
           </p>
+          {myRings.length > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Who to show">
+              {[{ label: "Everyone" }, ...myRings].map((r, i) => (
+                <button key={r.label} type="button" onClick={() => setRing(i - 1)} aria-pressed={ring === i - 1}
+                  className={`rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${ring === i - 1 ? "border-crimson bg-crimson text-paper" : "border-rule bg-card text-ink hover:border-crimson"}`}>
+                  {i > 0 && "📍 "}{r.label}
+                </button>
+              ))}
+              <button type="button" onClick={() => setPlaceOpen((o) => !o)} className="font-ui text-xs text-slate underline">Change</button>
+            </div>
+          ) : !placeOpen && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-rule bg-card p-3">
+              <span className="text-xl" aria-hidden>📍</span>
+              <p className="flex-1 text-sm text-ink"><span className="font-semibold">Find people near you.</span> <span className="text-slate">Add your place to see who&apos;s from your city, state or country. Optional, and you choose who sees it.</span></p>
+              <button type="button" onClick={() => setPlaceOpen(true)} className="btn-primary !px-4 !py-2 text-xs">Add my place</button>
+            </div>
+          )}
+          {placeOpen && (
+            <div className="mt-3 rounded-xl border border-rule bg-card p-4">
+              <YourPlace heading={false} onSaved={(p) => { setMyPlace(p); setPlaceOpen(false); setRing(p ? 0 : -1); /* their country first */ }} />
+              <button type="button" onClick={() => setPlaceOpen(false)} className="mt-2 font-ui text-xs text-slate underline">Not now</button>
+            </div>
+          )}
+          {ring >= 0 && ring < myRings.length - 1 && (
+            <p className="mt-2 text-xs text-slate">Try a narrower place: {myRings.slice(ring + 1).map((r, i) => (
+              <span key={r.label}>{i > 0 && " or "}<button type="button" onClick={() => setRing(ring + 1 + i)} className="font-semibold text-crimson underline">{r.label}</button></span>
+            ))}.</p>
+          )}
+          {ring >= 0 && filtered.length === 0 && candidates && candidates.length > 0 && (
+            <p className="mt-3 text-sm text-slate">Nobody here shows {myRings[ring]?.label} yet. Try a wider place, or Everyone.</p>
+          )}
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -332,7 +374,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
                     <Avatar src={u.avatar} alt={u.displayName} size={40} />
                     <div className="flex-1">
                       <p className="font-ui text-sm font-semibold text-ink">{u.displayName}<NameBadgeIcons username={u.username} size={13} badges={badgesOf(u)} /></p>
-                      <p className="font-mono text-xs text-slate">@{u.username}</p>
+                      <p className="font-mono text-xs text-slate">@{u.username}{placeShort(u.place) && <span className="ml-2 font-ui text-crimson">📍 {placeShort(u.place)}</span>}</p>
                       {suggested.get(u.username) && <p className="mt-0.5 font-ui text-[11px] text-crimson">{suggested.get(u.username)}</p>}
                     </div>
                     <span

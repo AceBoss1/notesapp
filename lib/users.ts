@@ -72,6 +72,9 @@ export type UserProfile = {
   industry?: string;
   jobTitle?: string;
   workplace?: string;
+  // Their place, only the part they chose to show (lib/member-place.ts publicPlace). Written only by the server (/api/place); the whole
+  // place they saved is private, in places/{uid}.
+  place?: { country: string; state?: string; city?: string };
   experience?: Experience[]; // other roles, now and past (lib/profile-work.ts cleanExperience); the main one is jobTitle/workplace
   // "staff" = in-house writers, "volunteer" = external contributing
   // writers (Precheks' own terms, in parens so the mapping's explicit

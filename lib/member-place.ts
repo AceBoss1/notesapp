@@ -1,0 +1,147 @@
+// Your place (owner, 31 Dec 2026: "if the person has put city or state or country, they can choose from that filter who to follow",
+// then "build all" on the place samples). Pure and client-safe: the rules for what a member saves, what others see and how "near you"
+// matches, shared by the Edit profile screen, the server (lib/member-place-server.ts) and the tests (tests/places/member-place.test.ts).
+//
+// - A member saves a country, and in it a state and a city or town, all optional and changeable or removable at any time.
+// - They choose what shows on their profile: city, state and country; state and country; country only; or nobody.
+// - The full place is private (places/{uid}, the member and our team only). Only the part they chose to show is copied onto their public
+//   profile (users/{uid}.place), so "near you" can only ever find them by what they show: Amaka saved Ikeja but shows state and country,
+//   so she comes up under Lagos State and Nigeria, never when someone picks Ikeja.
+// - Teen mode: never on the profile, state at most (no city), and nobody finds them by place; it only helps them look near themselves.
+// - Children's profiles have no place at all.
+// - We never read a phone's location and never show a street or a distance.
+import { COUNTRIES, flagOf } from "./countries";
+import { NIGERIAN_STATES } from "./merch";
+
+export const PLACE_SHOW = ["city", "state", "country", "none"] as const;
+export type PlaceShow = (typeof PLACE_SHOW)[number];
+export const SHOW_LABEL: Record<PlaceShow, string> = {
+  city: "City, state and country",
+  state: "State and country",
+  country: "Country only",
+  none: "Nobody",
+};
+
+// What the member saved (private).
+export type SavedPlace = { country: string; state: string; city: string; show: PlaceShow };
+// What others see (users/{uid}.place): only the parts the member chose to show.
+export type PublicPlace = { country: string; state?: string; city?: string };
+
+export const NIGERIA = "NG";
+export const STATES_BY_COUNTRY: Record<string, readonly string[]> = { [NIGERIA]: NIGERIAN_STATES };
+const CITY_MAX = 40;
+const STATE_MAX = 40;
+
+export class PlaceError extends Error {
+  constructor(message: string, public status = 400) {
+    super(message);
+  }
+}
+
+export const countryName = (code: string) => COUNTRIES.find((c) => c.code === code)?.name ?? "";
+export const isCountry = (code: unknown): code is string => typeof code === "string" && COUNTRIES.some((c) => c.code === code);
+export const countryFlag = (code: string) => (isCountry(code) ? flagOf(code) : "");
+
+// "Lagos" → "Lagos State"; the FCT keeps its own name. Other countries' states and regions show as typed.
+export function stateLabel(state: string, country: string): string {
+  if (!state) return "";
+  if (country !== NIGERIA || /^FCT/.test(state)) return state;
+  return `${state} State`;
+}
+
+// Letters, spaces and the usual marks in place names; a tidy, capitalised form ("  ikeja  gra " → "Ikeja Gra").
+function tidyName(v: unknown, max: number): string {
+  const s = String(v ?? "").normalize("NFC").replace(/<[^>]*>?/g, "").replace(/[^\p{L}\p{M}\s'’.\-()]/gu, "").replace(/\s+/g, " ").trim().slice(0, max);
+  return s.replace(/(^|[\s\-(])(\p{Ll})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+}
+
+// The same place written differently still matches: case, spaces and "State" don't count.
+export const placeKey = (v: string | undefined) => String(v ?? "").toLowerCase().replace(/\bstate\b/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+
+// Checks what a member sends (Edit profile, sign-up). Empty country = remove the place.
+export function cleanPlace(b: { country?: unknown; state?: unknown; city?: unknown; show?: unknown }): SavedPlace | null {
+  const country = String(b.country ?? "").trim().toUpperCase();
+  if (!country) return null;
+  if (!isCountry(country)) throw new PlaceError("Choose your country from the list.");
+  const list = STATES_BY_COUNTRY[country];
+  let state = String(b.state ?? "").trim();
+  if (list) {
+    if (state && !list.includes(state)) {
+      const hit = list.find((s) => placeKey(s) === placeKey(state));
+      if (!hit) throw new PlaceError(`Choose your state from the list.`);
+      state = hit;
+    }
+  } else state = tidyName(state, STATE_MAX);
+  const city = state ? tidyName(b.city, CITY_MAX) : ""; // a city goes with a state
+  const show: PlaceShow = (PLACE_SHOW as readonly unknown[]).includes(b.show) ? (b.show as PlaceShow) : "state";
+  return { country, state, city, show };
+}
+
+export type Age = { teen?: boolean; kid?: boolean };
+
+// What a member may keep: teens keep the country and state only, children nothing.
+export function allowedSaved(p: SavedPlace | null, age: Age): SavedPlace | null {
+  if (!p || age.kid) return null;
+  if (age.teen) return { ...p, city: "", show: "none" };
+  return p;
+}
+
+// What goes on the public profile: only the parts they chose to show, and nothing for teens, children or "Nobody".
+export function publicPlace(p: SavedPlace | null, age: Age = {}): PublicPlace | null {
+  const s = allowedSaved(p, age);
+  if (!s || s.show === "none") return null;
+  if (s.show === "country") return { country: s.country };
+  if (s.show === "state") return s.state ? { country: s.country, state: s.state } : { country: s.country };
+  return { country: s.country, ...(s.state ? { state: s.state } : {}), ...(s.state && s.city ? { city: s.city } : {}) };
+}
+
+// "Ikeja, Lagos State, Nigeria" / "Lagos State, Nigeria" / "Nigeria".
+export function placeLabel(p: Partial<PublicPlace> | null | undefined): string {
+  if (!p?.country || !isCountry(p.country)) return "";
+  return [p.city, stateLabel(p.state ?? "", p.country), countryName(p.country)].filter(Boolean).join(", ");
+}
+// The smallest part only, for a byline: "Ikeja", "Lagos State" or "Nigeria".
+export function placeShort(p: Partial<PublicPlace> | null | undefined): string {
+  if (!p?.country || !isCountry(p.country)) return "";
+  return p.city || stateLabel(p.state ?? "", p.country) || countryName(p.country);
+}
+
+// ── Near you ──
+// The rings a member can look in, smallest first: their city, their state, their country (from their own saved place, which is private,
+// so a teen or someone who shows nobody can still look). "Everyone" is always there too.
+export type Ring = { level: "city" | "state" | "country"; label: string; country: string; state?: string; city?: string };
+export function rings(mine: Partial<SavedPlace> | null | undefined, age: Age = {}): Ring[] {
+  if (!mine?.country || !isCountry(mine.country) || age.kid) return [];
+  const out: Ring[] = [];
+  if (mine.city && mine.state && !age.teen) out.push({ level: "city", label: mine.city, country: mine.country, state: mine.state, city: mine.city });
+  if (mine.state) out.push({ level: "state", label: stateLabel(mine.state, mine.country), country: mine.country, state: mine.state });
+  out.push({ level: "country", label: countryName(mine.country), country: mine.country });
+  return out;
+}
+
+// Is someone (by what they show) inside a ring?
+export function inRing(theirs: Partial<PublicPlace> | null | undefined, r: Ring): boolean {
+  if (!theirs?.country || theirs.country !== r.country) return false;
+  if (r.level === "country") return true;
+  if (placeKey(theirs.state) !== placeKey(r.state)) return false;
+  return r.level === "state" || placeKey(theirs.city) === placeKey(r.city);
+}
+
+// Sorts a list nearest first, for "That's everything from Ikeja. Next, Lagos State.": each item gets the smallest ring it is in (0 =
+// city), items in none come last (Infinity). The order inside a ring is kept.
+export function nearestFirst<T>(items: T[], placeOf: (t: T) => Partial<PublicPlace> | null | undefined, rs: Ring[]): { item: T; ring: number }[] {
+  const tagged = items.map((item, i) => {
+    const p = placeOf(item);
+    const ring = rs.findIndex((r) => inRing(p, r));
+    return { item, ring: ring < 0 ? Infinity : ring, i };
+  });
+  return tagged.sort((a, b) => a.ring - b.ring || a.i - b.i).map(({ item, ring }) => ({ item, ring }));
+}
+
+// "That's everything from Ikeja. Next, Lagos State." between two rings (or "Next, everywhere.").
+export function nextRingNote(rs: Ring[], from: number, to: number): string {
+  const here = rs[from]?.label;
+  if (!here) return "";
+  const next = Number.isFinite(to) ? rs[to]?.label : "";
+  return `That's everything from ${here}. Next, ${next || "everywhere"}.`;
+}

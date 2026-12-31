@@ -15,6 +15,7 @@ import { beacon, useBoostImpression, type Boost } from "@/components/BoostedStri
 import FeedPost from "@/components/feed/FeedPost";
 import { feedAuthorOf, type FeedAuthor } from "@/lib/feed-author";
 import { MostRead, WhoToFollow, type FollowRow } from "@/components/feed/FeedModules";
+import PlaceInvite from "@/components/PlaceInvite";
 import SuggestedAccounts from "@/components/people/SuggestedAccounts";
 import { useSuggestions } from "@/lib/suggestions-client";
 import LifeFeedCard from "@/components/life/LifeFeedCard";
@@ -243,6 +244,7 @@ export default function JournalsPageClient() {
           <div className="hidden lg:block">{tabsRow}</div>
           {composer}
           {filterBar}
+          {tab === "foryou" && !query && !error && <PlaceInvite className={GAP} />}
           {error ? (
             <p className="bg-card px-6 py-12 text-center text-sm text-slate">Couldn&apos;t load journals right now. Try again in a minute. ({error})</p>
           ) : notes === null || (mix === null && tab !== "top") ? (

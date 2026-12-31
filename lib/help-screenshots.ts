@@ -5,6 +5,12 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "your-place": [
+    { src: "/help/screenshots/your-place/edit.webp", caption: "Edit profile → Your place: country, state and city or town, and what shows on your profile. Sample member.", width: 900, height: 704 },
+    { src: "/help/screenshots/your-place/profile.webp", caption: "What others see: only the part you chose, here Lagos State, Nigeria. Sample member.", width: 585, height: 620 },
+    { src: "/help/screenshots/your-place/signup.webp", caption: "Joining: after you add your place, the people to follow start with your country, and you can try a narrower place. Sample members.", width: 585, height: 996 },
+    { src: "/help/screenshots/your-place/signup-ikeja.webp", caption: "The same list narrowed to Ikeja: only people who show Ikeja on their profile. Sample members.", width: 585, height: 996 },
+  ],
   "referrals": [
     { src: "/help/screenshots/referrals/shared.webp", caption: "Your referral link shared on WhatsApp: Connect with your name on #NotesApp, with your picture. Sample member.", width: 476, height: 424 },
     { src: "/help/screenshots/referrals/card.webp", caption: "The \"Let's connect on #NotesApp\" picture: your name, @username and photo, or your initials if you have none.", width: 1200, height: 630 },

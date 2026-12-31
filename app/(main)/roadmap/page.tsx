@@ -457,6 +457,7 @@ export default async function RoadmapPage() {
               <li>Your invite link on <Link href="/profile/referrals" className="text-crimson underline">Referrals</Link>: an install link with your name, and how many opened it, joined, installed the app and are still active (<Link href="/help/invite-link" className="text-crimson underline">how it&apos;s counted</Link>)</li>
               <li>&ldquo;Let&apos;s connect on #NotesApp&rdquo;: your referral and invite links show <i>Connect with your name on #NotesApp</i> when shared, with a picture of your name and photo, and a Share button sends them</li>
               <li>Invited friends follow you: whoever joins through your referral or install link follows you from day one, along with #NotesApp, NotesApp and our founder. #NigeriaDecides2027 is now in More from #NotesApp too.</li>
+              <li>Your place: add your country, state and city in <Link href="/help/your-place" className="text-crimson underline">Edit profile</Link> and choose what shows (city, state and country; state and country; country only; or nobody). When you join, the people to follow start with your country, and you can narrow it to your state or city</li>
               <li>Comments, likes, shares, follow — all real, all working</li>
             </ul>
           </div>

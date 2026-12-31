@@ -194,6 +194,7 @@ export async function eraseAccount(db: Firestore, uid: string, deleteFile: (key:
   const username = u?.username as string | undefined;
 
   // --- content and relationships: deleted ---
+  await db.doc(`places/${uid}`).delete(); // their saved place (lib/member-place.ts)
   const notes = await db.collection("notes").where("authorUid", "==", uid).get();
   // Videos on their posts (and uploads never attached to a post) live in the media bucket: remove the files too.
   const uploads = await db.collection("videoUploads").where("uid", "==", uid).get();

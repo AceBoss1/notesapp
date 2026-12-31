@@ -8,6 +8,7 @@ import {
   type AccessDoc, type ExamId, type Pack, type Progress, type Question, type QuestionInput, type StudentQuestion, type Subject, type OfflinePass,
 } from "./exam-prep";
 import { DEFAULT_SUBJECTS } from "./exam-prep-catalog";
+import { trimPlace } from "./member-place-server";
 import { YoungError, teenBirth } from "./young";
 
 // Server-only. Naija Exam Prep (lib/exam-prep.ts has the rules and the shape of everything). Every function takes the database so
@@ -589,6 +590,7 @@ export async function setTeen(db: Firestore, uid: string, parentEmail: unknown, 
   const born = !birth?.month && !birth?.year && had ? String(had) : birthOf(birth?.month, birth?.year, now);
   const t = token(18);
   await db.doc(`users/${uid}`).set({ teen: true }, { merge: true });
+  await trimPlace(db, uid).catch(() => {}); // teen mode: their place comes off their profile and keeps the state at most (lib/member-place.ts)
   await db.doc(`prepTeens/${uid}`).set({ uid, parentEmail: email, birth: born, tokenHash: hash(t), askedAt: iso(now), confirmedAt: null }, { merge: true });
   const sent = await send(email, `${origin}/exam-prep/confirm?t=${encodeURIComponent(t)}&u=${encodeURIComponent(uid)}`).catch(() => false);
   await db.doc(`prepTeens/${uid}`).update({ emailSent: sent });

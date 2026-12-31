@@ -14,6 +14,7 @@ import { recordView } from "@/lib/track";
 import { getUserByUsername, getCommentsByUser, badgeLevel, goldKindOf, isTeamMember, canPublish, hasVerifiedBadge, roleLabelFor, UserProfile, CommentActivity, Suspension } from "@/lib/users";
 import ElectionTag from "@/components/studio/ElectionTag";
 import { NameBadgeIcons } from "@/components/PersonName";
+import { placeLabel } from "@/lib/member-place";
 import { NO_BADGES } from "@/lib/name-badges";
 import { GOLD_BADGE_TITLE, type BadgeLevel } from "@/lib/badges";
 import { getAllNotes, isNoteBy, NoteWithComputed } from "@/lib/firestore-notes";
@@ -303,6 +304,8 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
   // Under the name: the key facts as icon rows (only what the profile has; work is hidden while suspended).
   const facts: Fact[] = [
     ...(!suspended && profile.headline ? [{ key: "work", icon: <BriefcaseIcon className="h-[18px] w-[18px]" />, text: profile.headline }] : []),
+    // Their place, only the part they chose to show (lib/member-place.ts); never for teens or children, whose profiles carry none.
+    ...(!suspended && placeLabel(realProfile?.place) ? [{ key: "place", icon: <span aria-hidden className="text-[15px] leading-none">📍</span>, text: placeLabel(realProfile?.place) }] : []),
     ...(firstLink ? [{ key: "link", icon: <LinkIcon className="h-[18px] w-[18px]" />, text: linkText(firstLink.key, firstLink.href), href: firstLink.href, external: true }] : []),
   ];
   // The About sections on the All tab.

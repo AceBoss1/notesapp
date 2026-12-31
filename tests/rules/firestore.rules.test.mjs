@@ -2414,3 +2414,18 @@ test("the digital card's People I've met and its counts are server-only, even fo
   await assertFails(setDoc(doc(as("alice"), "cardStats/alice_20261222"), { uid: "alice", open: { nfc: 999 } }));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "cardStats/alice_20261221")));
 });
+
+test("your place: the saved place is private to the member and our team, and only the server writes it or the shown part", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, "users/alice"), { uid: "alice", username: "alice", displayName: "Alice", bio: "", avatar: "", social: {}, suspended: false, accountTier: "standard", role: "reader", place: { country: "NG", state: "Lagos" } });
+    await setDoc(doc(d, "places/alice"), { uid: "alice", country: "NG", state: "Lagos", city: "Ikeja", show: "state" });
+  });
+  await assertSucceeds(getDoc(doc(as("alice"), "places/alice")));
+  await assertSucceeds(getDoc(doc(as("boss", { admin: true }), "places/alice")));
+  await assertFails(getDoc(doc(as("bob"), "places/alice")));
+  await assertFails(getDoc(doc(anon(), "places/alice")));
+  await assertFails(getDocs(collection(as("bob"), "places")));
+  await assertFails(setDoc(doc(as("alice"), "places/alice"), { country: "NG", state: "Lagos", city: "Lekki", show: "city" }));
+  await assertFails(updateDoc(doc(as("alice"), "users/alice"), { place: { country: "NG", state: "Lagos", city: "Lekki" } }));
+});
