@@ -4,15 +4,21 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/IntentLink";
 import JobCard from "./JobCard";
 import JobsSubTabs from "./JobsSubTabs";
+import NoticeCardView from "./NoticeCardView";
+import { SharedRowCard } from "./SharedJobsList";
 import { jobsApi, useAuthUser, useReviewsHiring } from "./useAuthUser";
 import { OWN_ROLES } from "@/lib/careers";
-import { JOBS_BRAND, type Job } from "@/lib/jobs";
+import { JOBS_BRAND, matchesWords, type Job } from "@/lib/jobs";
+import type { NoticeCard, SharedRow } from "@/lib/shared-jobs";
 
 type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string };
-type Data = { jobs: Job[]; forYou: (Job & { reasons: string[] })[]; careers?: CareerCard[] };
+type Data = { jobs: Job[]; forYou: (Job & { reasons: string[] })[]; careers?: CareerCard[]; notices?: NoticeCard[] };
+const ROLES_SHOWN = 2;
+const SHARED_SHOWN = 12; // of the shared notices' jobs, in a search here; the rest are on the notice's own page
 
 // Explore → Jobs (Notes Jobs): our own open roles at #NotesApp first (featured, those that show on NotesJob; whoever reviews our hiring gets Manage our roles), "Jobs for you" for a signed-in member (Business and Enterprise jobs that fit their interests, industry,
-// job title and city), then every open job, newest first. The search box above Explore filters both.
+// job title and city), then the public job notices we share (one card each: lib/shared-jobs.ts), then every open job, newest first.
+// The search box above Explore filters all of them, the jobs inside a notice too.
 export default function JobsTab({ query }: { query: string }) {
   const user = useAuthUser();
   const reviewer = useReviewsHiring(user);
@@ -22,16 +28,26 @@ export default function JobsTab({ query }: { query: string }) {
     jobsApi<Data>(user, "/api/jobs").then(setData).catch(() => setData({ jobs: [], forYou: [], careers: [] }));
   }, [user]);
   const q = query.trim().toLowerCase();
+  const notices = data?.notices ?? [];
+  const [rows, setRows] = useState<SharedRow[] | null>(null); // the jobs inside the notices, fetched once someone searches
+  const [allRoles, setAllRoles] = useState(false); // our own roles: the first few while a notice waits under them, so it isn't a long scroll away
+  const wantRows = q.length > 1 && notices.length > 0 && rows === null;
+  useEffect(() => {
+    if (!wantRows) return;
+    jobsApi<{ rows: SharedRow[] }>(null, "/api/jobs/shared").then((d) => setRows(d.rows)).catch(() => setRows([]));
+  }, [wantRows]);
+  const found = useMemo(() => (q.length > 1 && rows ? rows.filter((r) => matchesWords(q, [r.title, r.dept, r.faculty, r.cadre, r.campus, r.grade, ...notices.map((n) => n.employer)])) : []), [rows, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const hit = (j: Job) => !q || [j.title, j.orgName, j.city, j.summary, j.industry].some((x) => (x || "").toLowerCase().includes(q));
   const forYou = useMemo(() => (data?.forYou ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => (data?.jobs ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
+  const roles = allRoles || q || !notices.length ? careers : careers.slice(0, ROLES_SHOWN);
   if (!data) return <p className="py-16 text-center text-sm text-slate">Loading…</p>;
   return (
     <div>
       <div className="mb-4"><JobsSubTabs active="all" /></div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate">{JOBS_BRAND}: jobs from verified organisations. Apply with your NotesApp account.</p>
+        <p className="text-sm text-slate">{JOBS_BRAND}: jobs from verified organisations, and public notices we share.</p>
         <div className="flex flex-wrap gap-2 text-sm">
           <Link href="/profile/applications" className="rounded-full border border-rule px-4 py-1.5 font-ui font-semibold hover:border-crimson">I need a job</Link>
           <Link href="/profile/jobs" className="rounded-full bg-crimson px-4 py-1.5 font-ui font-semibold text-paper">Post a job</Link>
@@ -48,7 +64,7 @@ export default function JobsTab({ query }: { query: string }) {
           </div>
           <p className="mt-1 text-sm text-slate">We&apos;re hiring. Remote across Nigeria; apply with your NotesApp account.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {careers.map((r) => (
+            {roles.map((r) => (
               <Link key={r.id} href={r.href} className="card block p-5 hover:border-crimson">
                 <p className="font-ui text-xs font-semibold uppercase tracking-wide text-crimson">#NotesApp{r.dept ? ` · ${r.dept}` : ""} <span className="ml-1 rounded-full bg-crimson px-2 py-0.5 text-[10px] text-paper">Featured</span></p>
                 <p className="mt-1 font-display text-xl text-ink">{r.title}</p>
@@ -57,6 +73,7 @@ export default function JobsTab({ query }: { query: string }) {
               </Link>
             ))}
           </div>
+          {roles.length < careers.length && <button type="button" onClick={() => setAllRoles(true)} className="mt-3 font-ui text-sm font-semibold text-crimson underline">See all {careers.length} roles at #NotesApp</button>}
         </section>
       )}
       {forYou.length > 0 && (
@@ -65,11 +82,23 @@ export default function JobsTab({ query }: { query: string }) {
           <div className="mt-3 grid gap-3 sm:grid-cols-2">{forYou.map((j) => <JobCard key={j.id} job={j} reasons={j.reasons} />)}</div>
         </section>
       )}
-      <section className="mt-6">
+      {notices.length > 0 && (!q || found.length > 0) && (
+        <section className="mt-6">
+          <h2 className="font-display text-2xl text-ink">Big recruitments</h2>
+          {!q ? <div className="mt-3 grid gap-3 lg:grid-cols-2">{notices.map((n) => <NoticeCardView key={n.slug} notice={n} />)}</div> : (
+            <>
+              <p className="mt-1 text-sm text-slate">{found.length} job{found.length === 1 ? "" : "s"} at {notices.map((n) => n.short).join(" and ")} match{found.length === 1 ? "es" : ""}. You apply on the employer&apos;s own portal.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">{found.slice(0, SHARED_SHOWN).map((r) => <SharedRowCard key={r.id} row={r} />)}</div>
+              {found.length > SHARED_SHOWN && <p className="mt-3 text-sm">{notices.map((n) => <Link key={n.slug} href={`/jobs/at/${n.slug}?q=${encodeURIComponent(q)}`} className="font-semibold text-crimson underline">See all {found.length} at {n.short}</Link>)}</p>}
+            </>
+          )}
+        </section>
+      )}
+      {!(all.length === 0 && found.length > 0) && <section className="mt-6">
         <h2 className="font-display text-2xl text-ink">All jobs</h2>
         {all.length === 0 ? <p className="mt-3 text-sm text-slate">{q ? "No jobs match that search." : "No jobs yet. Verified organisations can post one for free."}</p>
           : <div className="mt-3 grid gap-3 sm:grid-cols-2">{all.map((j) => <JobCard key={j.id} job={j} />)}</div>}
-      </section>
+      </section>}
     </div>
   );
 }

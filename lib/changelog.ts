@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.359.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "NotesJob: 381 jobs at Nnamdi Azikiwe University (UNIZIK), each with its own page. Search them, or choose a kind of job, a rank or a faculty. Apply opens that job on the university's own portal, and applications close on 29 January 2027. It's a public notice we share; UNIZIK didn't post it here." },
+      { kind: "added", text: "NotesJob: Past jobs. A job moves there by itself when it closes, and its page stays, without the Apply button." },
+    ],
+  },
+  {
     version: "v0.358.2",
     bump: "patch",
     date: "2026-12-31",

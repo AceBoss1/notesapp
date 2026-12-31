@@ -67,7 +67,7 @@ const db = getFirestore();
   const { jobsBlock, jobPaths } = await import("../../lib/nana-prompt");
   const forNana = await S.jobsForNana(db, "I want more remote work for customers services representative so I can apply");
   // the Notes Jobs job first, then our own customer care roles (ours, and the seeded ones), and nothing unrelated
-  assert.equal(forNana.matches[0].title, "Customer support agent"); assert.equal(forNana.open, 3);
+  assert.equal(forNana.matches[0].title, "Customer support agent"); assert.equal(forNana.open, 3 + (await S.openSharedJobs(db)).length, "ours here, and the public notices we share while they're open");
   assert.ok(forNana.matches.some((o) => o.href === "/careers/r_care"));
   assert.ok(forNana.matches.every((o) => /customer/i.test(o.title)), forNana.matches.map((o) => o.title).join(", "));
   assert.ok(jobsBlock(forNana).includes("[Customer care lead](/careers/r_care) at #NotesApp (our own team)"));
@@ -169,6 +169,24 @@ const db = getFirestore();
   assert.equal((await db.collection("jobScores").where("jobId", "==", j1.id).get()).size, 0, "scorecards go with the job");
   assert.equal((await db.doc(`jobApplications/${d.id}`).get()).data()!.status, "hired");
 
+  // past jobs: those that have closed, newest first, never one taken down; and the public notices we share (lib/shared-jobs.ts)
+  const { jobsOfNotice, noticeBySlug } = await import("../../lib/shared-jobs");
+  const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  await db.doc("jobs/past_a").set({ orgUid: "org_free", orgName: "Small Co", title: "Past A", status: "open", createdAt: iso(-40), closesAt: iso(-9), requirements: [], responsibilities: [], topics: [] });
+  await db.doc("jobs/past_b").set({ orgUid: "org_free", orgName: "Small Co", title: "Past B", status: "closed", createdAt: iso(-40), closesAt: iso(-2), requirements: [], responsibilities: [], topics: [] });
+  await db.doc("jobs/past_gone").set({ orgUid: "org_free", orgName: "Small Co", title: "Gone", status: "removed", createdAt: iso(-40), closesAt: iso(-1), requirements: [], responsibilities: [], topics: [] });
+  const past = (await S.pastJobs(db)).map((x) => x.id);
+  assert.ok(past.indexOf("past_b") >= 0 && past.indexOf("past_b") < past.indexOf("past_a")); assert.ok(!past.includes("past_gone"));
+  const before = new Date("2027-01-10T12:00:00Z"), after = new Date("2027-01-30T00:00:00Z"), sid = "unizik-2026-acad-301";
+  assert.equal((await S.sharedNotices(db, "open", before))[0].total, 381); assert.equal((await S.sharedNotices(db, "past", before)).length, 0);
+  assert.equal((await S.sharedNotices(db, "open", after)).length, 0); assert.equal((await S.sharedNotices(db, "past", after))[0].total, 381);
+  assert.ok(!(await S.listJobs(db, null, before)).jobs.some((x) => x.shared), "a notice's jobs stay out of the board's list and Nana Jobs");
+  assert.ok((await S.jobsForNana(db, "any mathematics lecturer jobs?", before)).matches.some((m) => /UNIZIK/.test(m.org)), "Nana finds them when asked");
+  await refused(S.applyToJob(db, { uid: "u_bola" }, sid, { coverNote: "x".repeat(60), consent: true }, before), 409);
+  // a report takes one shared job down, and only that one
+  const srep = await createReport(db, "u_bola", { kind: "job", targetId: sid, reason: "scam" });
+  await resolveReport(db, "u_admin", srep.id, "actioned", "", { remove: async () => {}, publicUrl: (k: string) => k });
+  assert.equal((await S.getJob(db, sid))?.status, "removed"); assert.equal((await S.openSharedJobs(db, before)).length, jobsOfNotice(noticeBySlug("unizik")!).length - 1);
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

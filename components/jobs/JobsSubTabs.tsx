@@ -1,9 +1,10 @@
 import Link from "@/components/IntentLink";
 
-// The three tabs of Jobs (Nana Jobs mockup 1): the job board on Explore, Nana Jobs, and your applications.
-export default function JobsSubTabs({ active }: { active: "all" | "nana" | "applied" }) {
+// The tabs of Jobs (Nana Jobs mockup 1): the job board on Explore, jobs that have closed, Nana Jobs, and your applications.
+export default function JobsSubTabs({ active }: { active: "all" | "past" | "nana" | "applied" }) {
   const tabs = [
     { id: "all", href: "/explore?tab=jobs", label: "All jobs" },
+    { id: "past", href: "/jobs/past", label: "Past jobs" },
     { id: "nana", href: "/jobs/nana", label: "🧭 Nana Jobs" },
     { id: "applied", href: "/profile/applications", label: "Applied" },
   ] as const;

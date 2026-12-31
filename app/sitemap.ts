@@ -11,6 +11,7 @@ import { CUBE_HOME_URL, PREP_URL } from "@/lib/host";
 import { EXAM_IDS } from "@/lib/exam-prep";
 import { ARCADE_GAMES } from "@/lib/arcade/catalogue";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { NOTICES } from "@/lib/shared-jobs";
 import { valentineSettings } from "@/lib/valentine-server";
 import { sitemapTournaments, withTimeout } from "@/lib/arcade/tournament-share-server";
 
@@ -38,6 +39,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/changelog`, changeFrequency: "weekly", priority: 0.3 },
     { url: `${SITE.url}/security`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE.url}/careers`, changeFrequency: "weekly", priority: 0.5 },
+    { url: `${SITE.url}/jobs/past`, changeFrequency: "daily", priority: 0.3 },
+    ...NOTICES.map((n) => ({ url: `${SITE.url}/jobs/at/${n.slug}`, changeFrequency: "weekly" as const, priority: 0.6 })),
     { url: `${SITE.url}/partners`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE.url}/partners/directory`, changeFrequency: "daily", priority: 0.5 },
     { url: `${SITE.url}/anya`, changeFrequency: "weekly", priority: 0.5 },

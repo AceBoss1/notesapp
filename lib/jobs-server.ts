@@ -13,9 +13,11 @@ import {
 import { ARRANGEMENT_LABEL, rolePath, showsOn, type CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 import type { JobOffer } from "./job-offers";
+import { NOTICES, isSharedId, jobsOfNotice, noticeCard, noticeOpen, sharedJob, type NoticeCard } from "./shared-jobs";
 
 // Notes Jobs on the server (lib/jobs.ts has the rules). Collections, all server-only (firestore.rules):
-//   jobs/{id}                      a job; status open | closed | removed (removed = taken down after a report)
+//   jobs/{id}                      a job; status open | closed | removed (removed = taken down after a report). A public notice we share
+//                                  (lib/shared-jobs.ts) isn't stored here, except one taken down after a report: { status: removed, sharedJob: true }
 //   jobApplications/{jobId}_{uid}  one application per member per job; TTL on purgeAt (6 months after the job closes)
 //   jobSeekers/{uid}               the member's private job settings: "I need a job" (openToWork) and their city
 //   jobInvites/{jobId}_{uid}       a firm's invitation to apply, so a member is invited to a job once
@@ -148,8 +150,41 @@ export async function deleteJob(db: Firestore, me: Me, jobId: unknown): Promise<
 
 export async function getJob(db: Firestore, jobId: string): Promise<Job | null> {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(jobId)) return null;
+  if (isSharedId(jobId)) {
+    const j = sharedJob(jobId);
+    if (!j) return null;
+    return (await db.doc(`${JOBS}/${jobId}`).get()).data()?.status === "removed" ? { ...j, status: "removed" } : j;
+  }
   const d = (await db.doc(`${JOBS}/${jobId}`).get()).data();
   return d ? toJob(jobId, d) : null;
+}
+
+// ---- public notices we share, and past jobs ----
+
+// The shared jobs taken down after a report (usually none, so this reads next to nothing).
+export async function removedShared(db: Firestore): Promise<Set<string>> {
+  const snap = await db.collection(JOBS).where("sharedJob", "==", true).get();
+  return new Set(snap.docs.filter((d) => d.data().status === "removed").map((d) => d.id));
+}
+export async function sharedNotices(db: Firestore, when: "open" | "past", now = new Date()): Promise<NoticeCard[]> {
+  const list = NOTICES.filter((n) => noticeOpen(n, now) === (when === "open"));
+  if (!list.length) return [];
+  const removed = await removedShared(db);
+  return list.map((n) => noticeCard(n, removed)).filter((c) => c.total > 0);
+}
+export async function openSharedJobs(db: Firestore, now = new Date()): Promise<Job[]> {
+  const list = NOTICES.filter((n) => noticeOpen(n, now));
+  if (!list.length) return [];
+  const removed = await removedShared(db);
+  return list.flatMap(jobsOfNotice).filter((j) => !removed.has(j.id));
+}
+
+// Jobs that have closed, the latest first (the owner, 30 Dec 2026: "the job archives as past jobs after the due date"): those whose closing
+// time has passed and those a firm closed early (closing sets closesAt). Never one taken down after a report.
+export const PAST_MAX = 100;
+export async function pastJobs(db: Firestore, now = new Date()): Promise<Job[]> {
+  const snap = await db.collection(JOBS).where("closesAt", "<=", now.toISOString()).orderBy("closesAt", "desc").limit(PAST_MAX).get();
+  return snap.docs.map((d) => toJob(d.id, d.data())).filter((j) => j.status !== "removed");
 }
 
 // Every open job, newest first; for a signed-in member, the Business and Enterprise jobs that fit them come first as "Jobs for you".
@@ -406,6 +441,11 @@ export async function setSeeker(db: Firestore, uid: string, b: Record<string, un
 export async function removeJobAfterReport(db: Firestore, jobId: string, now = new Date()): Promise<void> {
   const ref = db.doc(`${JOBS}/${jobId}`);
   const cur = (await ref.get()).data();
+  const shared = cur ? null : sharedJob(jobId);
+  if (shared) { // a public notice we shared: nobody applied here and no organisation posted it, so there's nobody to tell
+    await ref.set({ status: "removed", sharedJob: true, title: shared.title, updatedAt: now.toISOString() });
+    return;
+  }
   if (!cur || cur.status === "removed") return;
   await ref.update({ status: "removed", updatedAt: now.toISOString() });
   await startPurge(db, jobId, now);
@@ -431,7 +471,8 @@ export async function jobOnPage(db: Firestore, page: string | undefined, now = n
 // The openings that fit what someone asked Nana: Notes Jobs jobs and #NotesApp's own roles, on whichever page they show (lib/nana-prompt.ts jobsBlock).
 export async function jobsForNana(db: Firestore, question: string, now = new Date()): Promise<{ matches: Opening[]; open: number; careers: number }> {
   const { openRoles } = await import("./careers-server"); // loaded here: careers-server reaches back to nana-server
-  const [{ jobs }, roles] = await Promise.all([listJobs(db, null, now), openRoles(db).catch(() => [] as CareerRole[])]);
+  const [{ jobs: posted }, roles, shared] = await Promise.all([listJobs(db, null, now), openRoles(db).catch(() => [] as CareerRole[]), openSharedJobs(db, now).catch(() => [] as Job[])]);
+  const jobs = [...posted, ...shared]; // the public notices we share too: someone asking for a lecturer's job should hear of them
   const ours = roles.map((r) => ({
     r, title: r.title, summary: r.summary, requirements: r.requirements, industry: "", city: r.location, state: "",
     mode: (/remote/i.test(r.location) ? "remote" : /hybrid/i.test(r.location) ? "hybrid" : "onsite") as WorkMode, createdAt: r.openedAt || r.createdAt,

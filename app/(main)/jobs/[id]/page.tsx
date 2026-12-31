@@ -8,7 +8,8 @@ import RoleView from "@/components/careers/RoleView";
 import { openRole } from "@/lib/careers-server";
 import { rolePath, showsOn } from "@/lib/careers";
 import { getJob } from "@/lib/jobs-server";
-import { JOBS_BRAND, JOB_TYPE_LABEL, consentText, payText, placeText } from "@/lib/jobs";
+import { JOBS_BRAND, JOB_TYPE_LABEL, closeDay, consentText, payText, placeText } from "@/lib/jobs";
+import SharedJobView from "@/components/jobs/SharedJobView";
 import { INDUSTRY_LABEL, isIndustry } from "@/lib/profile-work";
 
 export const revalidate = 300; // 5 minutes (was a minute): what it lists changes often, so it stays fairly fresh (owner, 14 Dec 2026: fewer requests)
@@ -35,6 +36,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
     return <RoleView role={r} page="jobs" />;
   }
   if (j.status === "removed") notFound();
+  if (j.shared) return <SharedJobView job={j} open={live(j.status, j.closesAt)} />; // a public notice we share (lib/shared-jobs.ts)
   const open = live(j.status, j.closesAt);
   const pay = payText(j);
   return (
@@ -48,7 +50,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
             <Link href={`/u/${j.orgUsername}`} className="font-semibold text-crimson">{j.orgName}</Link> · {placeText(j)} · {JOB_TYPE_LABEL[j.type]}
             {pay ? ` · ${pay}` : ""}{isIndustry(j.industry) ? ` · ${INDUSTRY_LABEL[j.industry]}` : ""}
           </p>
-          <p className="mt-1 text-xs text-slate">{open ? `Applications close ${new Date(j.closesAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : "This job is no longer taking applications."}</p>
+          <p className="mt-1 text-xs text-slate">{open ? `Applications close ${closeDay(j.closesAt)}` : `This job closed on ${closeDay(j.closesAt)}. It's kept here as a past job.`}</p>
           {j.about && <p className="mt-6 whitespace-pre-wrap text-ink">{j.about}</p>}
           {j.responsibilities.length > 0 && (<><h2 className="mt-8 font-display text-2xl text-ink">What you&apos;ll do</h2><ul className="mt-3 list-disc space-y-1 pl-5 text-ink">{j.responsibilities.map((x) => <li key={x}>{x}</li>)}</ul></>)}
           <h2 className="mt-8 font-display text-2xl text-ink">What they&apos;re looking for</h2>
@@ -64,7 +66,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
               <a href={j.applyUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn-primary mt-4 inline-block !px-6 !py-2">Apply on {j.orgName}&apos;s site</a>
               <p className="mt-3 text-xs text-slate">You&apos;re leaving NotesApp. Never pay to apply.</p>
             </div>
-          ) : open ? <JobApplyForm jobId={j.id} jobTitle={j.title} org={j.orgName} consent={consentText(j.orgName)} /> : <p className="mt-3 text-sm text-slate">This job has closed. <Link href="/explore?tab=jobs" className="text-crimson underline">See open jobs</Link></p>}
+          ) : open ? <JobApplyForm jobId={j.id} jobTitle={j.title} org={j.orgName} consent={consentText(j.orgName)} /> : <p className="mt-3 text-sm text-slate">This job has closed. <Link href="/explore?tab=jobs" className="text-crimson underline">See open jobs</Link> or <Link href="/jobs/past" className="text-crimson underline">past jobs</Link></p>}
         </aside>
       </div>
     </>
