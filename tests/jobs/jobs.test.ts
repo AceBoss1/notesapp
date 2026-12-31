@@ -19,7 +19,7 @@ assert.equal(paid.payMinKobo, 15_000_000); assert.equal(paid.payMaxKobo, 25_000_
 assert.equal(payText({ payMinKobo: 15_000_000, payMaxKobo: 25_000_000, payPeriod: "month" }), "₦150,000 to ₦250,000 a month");
 assert.equal(payText({}), "");
 assert.equal(placeText({ mode: "hybrid", city: "Abuja", state: "FCT" }), "Abuja, FCT · Hybrid");
-assert.equal(placeText({ mode: "remote", city: "", state: "" }), "Remote");
+assert.equal(placeText({ mode: "remote", city: "", state: "" }), "Remote, from anywhere in the world"); // a remote job says where it hires from (owner, 31 Dec 2026)
 assert.ok(cleanJob({ ...base, topics: ["marketing", "not-a-topic"] }).topics.every((t) => t !== "not-a-topic"), "only real topics");
 
 assert.throws(() => cleanJobApplication({ coverNote: "too short", consent: true }), JobsError);

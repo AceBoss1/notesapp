@@ -4,31 +4,37 @@ import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import PageHero from "@/components/PageHero";
 import { jobsApi, useAuthUser } from "@/components/jobs/useAuthUser";
-import { JOBS_BRAND, JOB_APP_STATUS_LABEL, type JobApplication } from "@/lib/jobs";
+import { JOBS_BRAND, JOB_APP_STATUS_LABEL, WORK_MODES, reachLabel, workText, type JobApplication, type SeekReach, type WorkMode } from "@/lib/jobs";
+import type { SeekerSettings } from "@/lib/jobs-server";
+import { countryName, stateLabel } from "@/lib/member-place";
 import type { JobOffer } from "@/lib/job-offers";
 import { OfferAnswer } from "@/components/jobs/OfferAnswer";
 import { APP_STATUS_LABEL, type AppStatus } from "@/lib/careers";
 import { ApplicationThread } from "@/components/ApplicationThread";
 import JobsSubTabs from "@/components/jobs/JobsSubTabs";
 
-// Your job search (Notes Jobs): "I need a job" and your city (private: used only to match jobs to you, never shown), and the jobs you
-// applied for, with where each one is.
+// Your job search (Notes Jobs): "I need a job", where and how you can work (remote, hybrid, on-site, and how far from your place, up to
+// anywhere in the world), the "Open to work" badge, and the jobs you applied for, with where each one is.
+const MODE_INFO: Record<WorkMode, { icon: string; label: string; copy: string }> = {
+  remote: { icon: "🏠", label: "Remote", copy: "From anywhere. Remote jobs that hire from your country, or from anywhere in the world, can reach you." },
+  hybrid: { icon: "🔁", label: "Hybrid", copy: "Some days at the office, within how far you'd go." },
+  onsite: { icon: "🏢", label: "On-site", copy: "Every day at the office, within how far you'd go." },
+};
 export default function MyApplicationsPage() {
   const user = useAuthUser();
-  const [seeker, setSeeker] = useState<{ openToWork: boolean; city: string } | null>(null);
-  const [city, setCity] = useState("");
+  const [seeker, setSeeker] = useState<SeekerSettings | null>(null);
   const [apps, setApps] = useState<(JobApplication & { offer?: JobOffer })[] | null>(null);
   const [ours, setOurs] = useState<{ id: string; roleId: string; roleTitle: string; status: string; createdAt: string; test?: boolean }[]>([]);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!user) return;
-    jobsApi<{ openToWork: boolean; city: string }>(user, "/api/account/job-seeker").then((s) => { setSeeker(s); setCity(s.city); }).catch(() => setSeeker({ openToWork: false, city: "" }));
+    jobsApi<SeekerSettings>(user, "/api/account/job-seeker").then(setSeeker).catch(() => setSeeker({ openToWork: false, city: "", modes: [...WORK_MODES], reach: "state", showOnProfile: false, place: null }));
     jobsApi<{ applications: (JobApplication & { offer?: JobOffer })[] }>(user, "/api/jobs/apply").then((d) => setApps(d.applications)).catch(() => setApps([]));
     jobsApi<{ applications: typeof ours }>(user, "/api/careers/apply").then((d) => setOurs(d.applications)).catch(() => setOurs([]));
   }, [user]);
   async function save(b: Record<string, unknown>, done: string) {
     setMsg("");
-    try { const s = await jobsApi<{ openToWork: boolean; city: string }>(user, "/api/account/job-seeker", b); setSeeker(s); setMsg(done); }
+    try { const s = await jobsApi<SeekerSettings>(user, "/api/account/job-seeker", b); setSeeker(s); setMsg(done); }
     catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't save"); }
   }
   if (user === undefined) return <p className="p-8 text-sm text-slate">Loading…</p>;
@@ -48,11 +54,37 @@ export default function MyApplicationsPage() {
                 <input type="checkbox" checked={seeker.openToWork} onChange={(e) => void save({ openToWork: e.target.checked }, e.target.checked ? "Switched on. We'll tell you about jobs that fit you." : "Switched off. Firms can't find you, and we won't send job bells.")} className="mt-1" />
                 <span><strong>I need a job.</strong> When it&apos;s on, you get a bell (up to {3} a day) for jobs that fit you from Business and Enterprise organisations, and those organisations can see your public profile among suggested candidates and invite you to apply. They never see your email, phone or city. Turn it off any time.</span>
               </label>
-              <form className="mt-4 flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); void save({ city }, "City saved."); }}>
-                <label>Your city (private, only for matching)<input value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} className="mt-1 block w-60 rounded-xl border border-rule bg-card px-3 py-2 outline-none focus:border-crimson" placeholder="Lagos" /></label>
-                <button className="rounded-full border border-rule px-4 py-2 font-ui font-semibold">Save</button>
-              </form>
-              <p className="mt-3 text-xs text-slate">We match jobs to your <Link href="/profile/edit" className="underline">job title and industry</Link>, the <Link href="/interests" className="underline">topics you follow</Link> and your city.</p>
+              <h3 className="mt-5 font-ui text-sm font-bold text-ink">Where can you work? <span className="font-normal text-slate">Pick all that suit you</span></h3>
+              <div className="mt-2 space-y-2" data-work-modes>{WORK_MODES.slice().reverse().map((m) => {
+                const on = seeker.modes.includes(m), info = MODE_INFO[m];
+                return (
+                  <label key={m} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${on ? "border-crimson bg-crimson/5" : "border-rule"}`}>
+                    <input type="checkbox" checked={on} className="mt-1" onChange={() => void save({ modes: on ? seeker.modes.filter((x) => x !== m) : [...seeker.modes, m] }, "Saved.")} />
+                    <span><b className="text-ink">{info.icon} {info.label}</b><span className="block text-xs text-slate">{info.copy}</span></span>
+                  </label>
+                );
+              })}</div>
+              {(seeker.modes.includes("hybrid") || seeker.modes.includes("onsite")) && (
+                <>
+                  <h3 className="mt-5 font-ui text-sm font-bold text-ink">How far would you go for hybrid or on-site work?</h3>
+                  {seeker.place
+                    ? <p className="mt-1 text-sm text-ink">📍 <b>{[seeker.place.city, seeker.place.state && stateLabel(seeker.place.state, seeker.place.country), countryName(seeker.place.country)].filter(Boolean).join(", ")}</b> <span className="text-slate">(from <Link href="/profile/edit" className="underline">Your place</Link>)</span></p>
+                    : <p className="mt-1 text-sm text-slate">Add <Link href="/profile/edit" className="text-crimson underline">your place</Link> to match hybrid and on-site jobs near you, or choose anywhere in the world.</p>}
+                  <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="How far you'd go" data-work-reach>{(["city", "state", "country", "world"] as SeekReach[]).filter((r) => r === "world" || (seeker.place && (r === "country" || (r === "state" && seeker.place.state) || (r === "city" && seeker.place.city)))).map((r) => (
+                    <button key={r} type="button" onClick={() => void save({ reach: r }, "Saved.")} className={`rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${seeker.reach === r ? "border-crimson bg-crimson text-paper" : "border-rule bg-card text-ink"}`}>
+                      {r === "world" ? "🌍 Anywhere in the world" : r === "city" ? `${seeker.place?.city} only` : `Anywhere in ${reachLabel(r, seeker.place)}`}
+                    </button>
+                  ))}</div>
+                  <p className="mt-1 text-xs text-slate">Firms never see your city.</p>
+                </>
+              )}
+              <h3 className="mt-5 font-ui text-sm font-bold text-ink">On your profile</h3>
+              <label className="mt-2 flex items-start gap-3 text-sm text-ink">
+                <input type="checkbox" checked={seeker.showOnProfile} onChange={(e) => void save({ showOnProfile: e.target.checked }, e.target.checked ? "Your profile now shows Open to work." : "Open to work is off your profile.")} className="mt-1" data-show-open />
+                <span><strong>Show &ldquo;Open to work&rdquo; on my profile</strong>{seeker.openToWork && seeker.modes.length ? <>: <span className="text-green-800">💼 {workText(seeker.modes, seeker.reach === "city" ? "state" : seeker.reach, seeker.place ? { country: seeker.place.country, ...(seeker.place.state ? { state: seeker.place.state } : {}) } : null)}</span></> : null}
+                  <span className="block text-xs text-slate">Shows how you can work and your state at most, never your city, and only while &ldquo;I need a job&rdquo; is on. It never shows more of your place than your profile already does.</span></span>
+              </label>
+              <p className="mt-3 text-xs text-slate">We match jobs to how and where you can work, your <Link href="/profile/edit" className="underline">job title and industry</Link> and the <Link href="/interests" className="underline">topics you follow</Link>.</p>
             </>
           )}
           {msg && <p className="mt-3 text-sm text-ink" role="status">{msg}</p>}

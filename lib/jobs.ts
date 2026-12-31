@@ -6,6 +6,7 @@ import type { AccountTier } from "./users";
 import { INDUSTRY_LABEL, isIndustry } from "./profile-work";
 import type { NanaCheck } from "./shortlist";
 import { ALL_COUNTRIES } from "./countries";
+import { countryName, stateLabel } from "./member-place";
 import { cleanTopics, topicLabel } from "./topics";
 
 export const JOBS_BRAND = "Notes Jobs";
@@ -15,7 +16,7 @@ export type JobType = (typeof JOB_TYPES)[number];
 export const JOB_TYPE_LABEL: Record<JobType, string> = { full_time: "Full-time", part_time: "Part-time", contract: "Contract", internship: "Internship", volunteer: "Volunteer" };
 export const WORK_MODES = ["onsite", "hybrid", "remote"] as const;
 export type WorkMode = (typeof WORK_MODES)[number];
-export const WORK_MODE_LABEL: Record<WorkMode, string> = { onsite: "On site", hybrid: "Hybrid", remote: "Remote" };
+export const WORK_MODE_LABEL: Record<WorkMode, string> = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" };
 export const PAY_PERIODS = ["month", "year", "hour", "project"] as const;
 export type PayPeriod = (typeof PAY_PERIODS)[number];
 export const PAY_PERIOD_LABEL: Record<PayPeriod, string> = { month: "a month", year: "a year", hour: "an hour", project: "for the project" };
@@ -34,6 +35,7 @@ export type Job = {
   id: string; orgUid: string; orgName: string; orgUsername: string; orgTier: AccountTier;
   title: string; summary: string; about: string; responsibilities: string[]; requirements: string[];
   type: JobType; mode: WorkMode; city: string; state: string; country?: string; // country: the job's (any; jobs posted before are Nigeria's)
+  remoteFrom?: string; // a remote job: the one country it hires from, or "" (or missing) for anywhere in the world
   payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
   industry: string; topics: string[];
   status: JobStatus; createdAt: string; updatedAt: string; closesAt: string; postedByUid: string; applicationCount?: number;
@@ -61,7 +63,56 @@ export type JobApplication = {
   summary?: { text: string; at: string }; // Nana-HR's screening summary, for the firm's hiring team only (never sent to the applicant)
   nanaScore?: NanaScore; // Nana-HR's scores on the written application, for the firm's hiring team only (never sent to the applicant)
 };
-export type Seeker = { industry?: string; jobTitle?: string; interests?: string[]; city?: string };
+export type Seeker = {
+  industry?: string; jobTitle?: string; interests?: string[]; city?: string;
+  // Where they can work (owner, 31 Dec 2026): the ways (remote, hybrid, on site) and how far they'd go for hybrid or on-site work,
+  // from their own place (Your place) up to anywhere in the world. Members who set "I need a job" before this have neither: every
+  // way of working, matched on the city they typed, as before.
+  modes?: WorkMode[]; reach?: SeekReach; place?: { country: string; state?: string; city?: string } | null;
+};
+
+// ---- Where a member can work ----
+export const SEEK_REACHES = ["city", "state", "country", "world"] as const;
+export type SeekReach = (typeof SEEK_REACHES)[number];
+export const cleanModes = (v: unknown): WorkMode[] => (Array.isArray(v) ? WORK_MODES.filter((m) => v.includes(m)) : []);
+export const isReach = (v: unknown): v is SeekReach => SEEK_REACHES.includes(v as SeekReach);
+const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase().replace(/\s+state$/, "") === b.trim().toLowerCase().replace(/\s+state$/, "");
+// How far they'd go, in words: "Ikeja", "Lagos State", "Nigeria", "anywhere in the world".
+export function reachLabel(reach: SeekReach, place?: Seeker["place"]): string {
+  if (reach === "world" || !place?.country) return "anywhere in the world";
+  if (reach === "country" || !place.state) return countryName(place.country) || place.country;
+  if (reach === "state" || !place.city) return stateLabel(place.state, place.country);
+  return place.city;
+}
+// The profile badge and what firms see: "Remote · Hybrid in Lagos State". Never the city, unless the member's reach is their city
+// and they chose to show it; the badge passes the state at most.
+export function workText(modes: WorkMode[], reach: SeekReach, place?: Seeker["place"]): string {
+  const near = modes.filter((m) => m !== "remote").map((m) => WORK_MODE_LABEL[m]);
+  const where = reachLabel(reach, place);
+  const parts = [...(modes.includes("remote") ? ["Remote"] : []), ...(near.length ? [`${near.join(" or ")} ${where === "anywhere in the world" ? where : `in ${where}`}`] : [])];
+  return parts.join(" · ");
+}
+// Whether a job suits where and how a member can work, and why. A remote job suits anyone who works remote, unless it hires from one
+// country only; a hybrid or on-site job suits those who work that way and whose place is within how far they'd go.
+export function workFit(job: Pick<Job, "mode" | "city" | "state" | "country" | "remoteFrom">, s: Seeker): { ok: boolean; reason?: string } {
+  if (!s.modes?.length) return { ok: true }; // set before ways of working existed: as before
+  if (!s.modes.includes(job.mode)) return { ok: false };
+  const p = s.place;
+  if (job.mode === "remote") {
+    if (job.remoteFrom && p?.country && job.remoteFrom !== p.country) return { ok: false };
+    return { ok: true, reason: "Works remote" };
+  }
+  const reach = s.reach ?? "state";
+  const label = WORK_MODE_LABEL[job.mode];
+  if (reach === "world") return { ok: true, reason: `${label} anywhere in the world` };
+  if (!p?.country) return { ok: false };
+  const jc = job.country || "NG";
+  if (jc !== p.country) return { ok: false };
+  if (reach === "country") return { ok: true, reason: `${label} in ${countryName(p.country) || p.country}` };
+  if (!p.state || !same(job.state, p.state)) return { ok: false };
+  if (reach === "state") return { ok: true, reason: `${label} in ${stateLabel(p.state, p.country)}` };
+  return same(job.city, p.city) ? { ok: true, reason: `${label} nearby` } : { ok: false }; // never the city: firms see these reasons
+}
 
 // ---- Interview scorecards ----
 // Each person on the hiring team scores an applicant once (and can change it): 1 to 5 on each thing the job asks for ("What you're
@@ -173,7 +224,7 @@ const kobo = (v: unknown) => {
 // What a firm sends when it posts or edits a job. Pay is optional; when given it is in naira and needs a period.
 export function cleanJob(b: Record<string, unknown>): {
   title: string; summary: string; about: string; responsibilities: string[]; requirements: string[]; type: JobType; mode: WorkMode;
-  city: string; state: string; country: string; industry: string; topics: string[]; payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
+  city: string; state: string; country: string; remoteFrom: string; industry: string; topics: string[]; payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
   applyWithNotesApp: boolean; applyUrl?: string; openDays: number;
 } {
   const title = line(b.title, 100);
@@ -189,6 +240,8 @@ export function cleanJob(b: Record<string, unknown>): {
   const city = line(b.city, 60), state = line(b.state, 40);
   const country = typeof b.country === "string" && ALL_COUNTRIES.some((c) => c.code === b.country) ? b.country : "NG";
   if (mode !== "remote" && !city) throw new JobsError("Say which city the job is in.");
+  // A remote job hires from anywhere in the world ("") or from one country.
+  const remoteFrom = mode === "remote" && typeof b.remoteFrom === "string" && ALL_COUNTRIES.some((c) => c.code === b.remoteFrom) ? b.remoteFrom : "";
   const payMinKobo = b.payMin === "" || b.payMin == null ? undefined : kobo(b.payMin);
   const payMaxKobo = b.payMax === "" || b.payMax == null ? undefined : kobo(b.payMax);
   if ((b.payMin || b.payMax) && !(payMinKobo || payMaxKobo)) throw new JobsError("Pay must be an amount in naira.");
@@ -204,7 +257,7 @@ export function cleanJob(b: Record<string, unknown>): {
   if (days < 7 || days > OPEN_DAYS_MAX) throw new JobsError(`A job stays open for 7 to ${OPEN_DAYS_MAX} days.`);
   return {
     title, summary, about: para(b.about, 4000), responsibilities: list(b.responsibilities, 200, 12), requirements, type, mode,
-    city, state, country, industry, topics,
+    city, state, country, remoteFrom, industry, topics,
     ...(payMinKobo ? { payMinKobo } : {}), ...(payMaxKobo ? { payMaxKobo } : {}), ...(payMinKobo || payMaxKobo ? { payPeriod } : {}),
     applyWithNotesApp, ...(applyUrl ? { applyUrl } : {}),
     openDays: days,
@@ -229,7 +282,10 @@ const sameCity = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase(
 
 // How well a job fits a member, and why (the reasons are what the firm and the member see). Industry 3, each shared topic 2 (up to 4),
 // each word of the job title in the member's own job title 2 (up to 4), the same city 2 (or 1 for a remote job, which suits anyone).
-export function matchScore(job: Pick<Job, "industry" | "topics" | "title" | "city" | "mode">, s: Seeker): { score: number; reasons: string[] } {
+export function matchScore(job: Pick<Job, "industry" | "topics" | "title" | "city" | "mode"> & Partial<Pick<Job, "state" | "country" | "remoteFrom">>, s: Seeker): { score: number; reasons: string[] } {
+  // Where and how they can work comes first: a job they can't do there never fits, however well the rest matches.
+  const fit = workFit({ state: "", ...job }, s);
+  if (!fit.ok) return { score: 0, reasons: [] };
   let score = 0;
   const reasons: string[] = [];
   if (job.industry && s.industry === job.industry) { score += 3; reasons.push(`Works in ${INDUSTRY_LABEL[job.industry as keyof typeof INDUSTRY_LABEL] ?? job.industry}`); }
@@ -240,7 +296,8 @@ export function matchScore(job: Pick<Job, "industry" | "topics" | "title" | "cit
     const hit = Array.from(words(job.title)).filter((w) => mine.has(w));
     if (hit.length) { score += Math.min(4, hit.length * 2); reasons.push(`Job title: ${s.jobTitle}`); }
   }
-  if (job.mode === "remote") { score += 1; reasons.push("Remote"); }
+  if (fit.reason) { score += job.mode === "remote" ? 1 : 2; reasons.push(fit.reason); }
+  else if (job.mode === "remote") { score += 1; reasons.push("Remote"); }
   else if (sameCity(job.city, s.city)) { score += 2; reasons.push(`In ${job.city}`); }
   return { score, reasons };
 }
@@ -251,8 +308,12 @@ export const payText = (j: Pick<Job, "payMinKobo" | "payMaxKobo" | "payPeriod">)
   const range = j.payMinKobo && j.payMaxKobo ? `${n(j.payMinKobo)} to ${n(j.payMaxKobo)}` : j.payMinKobo ? `From ${n(j.payMinKobo)}` : `Up to ${n(j.payMaxKobo!)}`;
   return `${range} ${PAY_PERIOD_LABEL[j.payPeriod ?? "month"]}`;
 };
-export const placeText = (j: Pick<Job, "mode" | "city" | "state">) =>
-  j.mode === "remote" ? (j.city ? `Remote (${j.city})` : "Remote") : [j.city, j.state].filter(Boolean).join(", ") + (j.mode === "hybrid" ? " · Hybrid" : "");
+// Where the job is, without the way of working (job cards show that as a tag): "Lekki, Lagos", "From anywhere in the world".
+export const whereText = (j: Pick<Job, "mode" | "city" | "state"> & { remoteFrom?: string }) =>
+  j.mode === "remote" ? (j.remoteFrom ? `From anywhere in ${countryName(j.remoteFrom) || j.remoteFrom}` : "From anywhere in the world") : [j.city, j.state].filter(Boolean).join(", ");
+// In words, for text: "Remote, from anywhere in the world", "Lekki, Lagos · Hybrid", "Ikeja, Lagos · On-site".
+export const placeText = (j: Pick<Job, "mode" | "city" | "state"> & { remoteFrom?: string }) =>
+  j.mode === "remote" ? `Remote, ${whereText(j).charAt(0).toLowerCase()}${whereText(j).slice(1)}` : `${whereText(j)} · ${WORK_MODE_LABEL[j.mode]}`;
 
 // ---- Nana and Notes Jobs ----
 // Nana hears "I want remote work as a customer service rep" without the word "job"; these find that, and the open jobs that fit.

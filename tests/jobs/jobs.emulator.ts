@@ -190,6 +190,25 @@ const db = getFirestore();
   const srep = await createReport(db, "u_bola", { kind: "job", targetId: sid, reason: "scam" });
   await resolveReport(db, "u_admin", srep.id, "actioned", "", { remove: async () => {}, publicUrl: (k: string) => k });
   assert.equal((await S.getJob(db, sid))?.status, "removed"); assert.equal((await S.openSharedJobs(db, before)).length, jobsOfNotice(noticeBySlug("unizik")!).length - 1);
+  // Where and how they can work (owner, 31 Dec 2026): only-remote members never hear of on-site jobs; the Open to work badge shows the
+  // ways and the state they show, never the city, and goes when they switch off.
+  await db.doc("users/u_kemi").set({ username: "kemi", displayName: "Kemi", industry: "media", jobTitle: "Community lead", interests: ["marketing", "socialmedia"], place: { country: "NG", state: "Lagos" } });
+  await db.doc("places/u_kemi").set({ country: "NG", state: "Lagos", city: "Ikeja", show: "state" });
+  await refused(S.setSeeker(db, "u_kemi", { openToWork: true, modes: [] }), 400);
+  let k = await S.setSeeker(db, "u_kemi", { openToWork: true, modes: ["remote"], showOnProfile: true });
+  assert.deepEqual(k.modes, ["remote"]); assert.equal(k.place?.city, "Ikeja", "her own page shows her saved place");
+  assert.equal((await db.doc("users/u_kemi").get()).data()?.openToWork, "Remote");
+  const onsite = await S.postJob(db, { uid: "org_biz" }, "org_biz", { ...job, title: "Community lead", city: "Ikeja", state: "Lagos" });
+  assert.ok(!(await S.suggestedCandidates(db, { uid: "org_biz" }, onsite.id)).some((c) => c.uid === "u_kemi"), "only remote: not for an on-site job");
+  k = await S.setSeeker(db, "u_kemi", { modes: ["remote", "onsite"], reach: "city" });
+  const kc = (await S.suggestedCandidates(db, { uid: "org_biz" }, onsite.id)).find((x) => x.uid === "u_kemi");
+  assert.ok(kc, "on-site in Ikeja now fits");
+  assert.equal(kc!.works, "Remote · On-site in Lagos State");
+  assert.ok(!JSON.stringify(kc).includes("Ikeja"), "firms never see her city");
+  assert.equal((await db.doc("users/u_kemi").get()).data()?.openToWork, "Remote · On-site in Lagos State", "the badge says the state, not Ikeja");
+  await S.setSeeker(db, "u_kemi", { openToWork: false });
+  assert.equal((await db.doc("users/u_kemi").get()).data()?.openToWork, undefined, "switched off: the badge goes");
+
   console.log("ALL OK");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -6,13 +6,14 @@ import { effectiveTier } from "./effective-tier";
 import { headline } from "./profile-work";
 import type { UserProfile } from "./users";
 import {
-  BELLS_PER_DAY, BELLS_PER_JOB, IN_THE_RUNNING, JOBS_BRAND, JOB_APP_STATUS_LABEL, JobsError, KEEP_DAYS, STRONG_MATCH, SUGGESTED_MAX, cleanJob, cleanJobApplication,
+  cleanModes, isReach, WORK_MODES, type SeekReach, BELLS_PER_DAY, BELLS_PER_JOB, IN_THE_RUNNING, JOBS_BRAND, JOB_APP_STATUS_LABEL, JobsError, KEEP_DAYS, STRONG_MATCH, SUGGESTED_MAX, cleanJob, cleanJobApplication,
   cleanScore, scoreSummary, type JobScore, type ScoreSummary,
   isJobAppStatus, jobsForQuestion, matchScore, openingOfJob, type Opening, type WorkMode, matchingTier, type Job, type JobApplication, type Seeker,
 } from "./jobs";
 import { ARRANGEMENT_LABEL, fullTitle, isVolunteer, rolePath, showsOn, type CareerRole } from "./careers";
 import { inviteToTeam, OrgInviteError } from "./org-invites-server";
 import type { JobOffer } from "./job-offers";
+import { badgeText, refreshWorkBadge } from "./work-badge-server";
 import { NOTICES, isSharedId, jobsOfNotice, noticeCard, noticeOpen, sharedJob, type NoticeCard } from "./shared-jobs";
 
 // Notes Jobs on the server (lib/jobs.ts has the rules). Collections, all server-only (firestore.rules):
@@ -68,8 +69,16 @@ export async function actingFor(db: Firestore, me: Me, orgUid: unknown): Promise
 const seekerOf = async (db: Firestore, uid: string): Promise<Seeker & { openToWork: boolean }> => {
   const [u, s] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`${SEEKERS}/${uid}`).get()]);
   const p = u.data() ?? {}, k = s.data() ?? {};
-  return { industry: p.industry, jobTitle: p.jobTitle, interests: Array.isArray(p.interests) ? p.interests : [], city: k.city, openToWork: k.openToWork === true };
+  const pl = k.modes ? (await db.doc(`places/${uid}`).get()).data() : undefined;
+  return { industry: p.industry, jobTitle: p.jobTitle, interests: Array.isArray(p.interests) ? p.interests : [], ...seekWhere(k, pl), openToWork: k.openToWork === true };
 };
+// Where and how a member can work, from their job settings and their saved place (places/{uid}, private; never shown to firms).
+const seekWhere = (k: Record<string, unknown>, pl: Record<string, unknown> | undefined): Pick<Seeker, "city" | "modes" | "reach" | "place"> => ({
+  city: typeof k.city === "string" ? k.city : "",
+  ...(Array.isArray(k.modes) ? { modes: cleanModes(k.modes), reach: isReach(k.reach) ? k.reach : "state" } : {}),
+  place: pl && typeof pl.country === "string" ? { country: pl.country, ...(typeof pl.state === "string" && pl.state ? { state: pl.state } : {}), ...(typeof pl.city === "string" && pl.city ? { city: pl.city } : {}) } : null,
+});
+const placesOf = async (db: Firestore, ids: string[]) => new Map((ids.length ? await db.getAll(...ids.map((id) => db.doc(`places/${id}`))) : []).map((d) => [d.id, d.data()]));
 
 export async function postJob(db: Firestore, me: Me, orgUid: unknown, body: Record<string, unknown>, now = new Date()): Promise<Job> {
   const { orgUid: id, org } = await actingFor(db, me, orgUid);
@@ -341,32 +350,34 @@ export async function scoreApplication(db: Firestore, me: Me, appId: unknown, bo
 
 // Business and Enterprise: members who switched on "I need a job" and fit the job well, with why. Only public profile details are
 // shown (never their email, phone or city); a member who switches it off disappears from every list at once.
-export async function suggestedCandidates(db: Firestore, me: Me, jobId: unknown): Promise<{ uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean }[]> {
+export async function suggestedCandidates(db: Firestore, me: Me, jobId: unknown): Promise<{ uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean; works?: string }[]> {
   const job = await getJob(db, String(jobId ?? ""));
   if (!job) throw new JobsError("That job isn't there any more.", 404);
   const { org } = await actingFor(db, me, job.orgUid);
   if (!matchingTier(effectiveTier(org))) throw new JobsError("Suggested candidates come with the Business and Enterprise plans.", 403);
   const seekers = await db.collection(SEEKERS).where("openToWork", "==", true).limit(1000).get();
-  const out: { uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean; score: number }[] = [];
+  const out: { uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean; score: number; works?: string }[] = [];
   const ids = seekers.docs.map((d) => d.id).filter((id) => id !== job.orgUid);
   // members who already applied are on the applications list, not suggested; profiles and applications are read in one go each
   const [profiles, apps] = ids.length
     ? await Promise.all([db.getAll(...ids.map((id) => db.doc(`users/${id}`))), db.getAll(...ids.map((id) => db.doc(`${APPS}/${job.id}_${id}`)))])
     : [[], []];
   const profileOf = new Map(profiles.map((d) => [d.id, d.data()]));
+  const placeOf = await placesOf(db, ids);
   const applied = new Set(apps.filter((d) => d.exists).map((d) => d.id.slice(job.id.length + 1)));
   for (const s of seekers.docs) {
     if (s.id === job.orgUid || applied.has(s.id)) continue;
     const p = profileOf.get(s.id);
     if (!p || p.suspended === true || p.accountKind === "organisation" || p.teen === true || !p.username) continue;
-    const m = matchScore(job, { industry: p.industry, jobTitle: p.jobTitle, interests: p.interests ?? [], city: s.data().city });
+    const m = matchScore(job, { industry: p.industry, jobTitle: p.jobTitle, interests: p.interests ?? [], ...seekWhere(s.data(), placeOf.get(s.id)) });
     if (m.score < STRONG_MATCH) continue;
-    out.push({ uid: s.id, username: String(p.username), displayName: String(p.displayName || p.username), avatar: String(p.avatar ?? ""), headline: headline(p), reasons: m.reasons.filter((r) => !r.startsWith("In ")).concat(m.reasons.some((r) => r.startsWith("In ")) ? ["Same city"] : []), invited: false, score: m.score });
+    const k = s.data(); const works = Array.isArray(k.modes) ? badgeText(k.modes, isReach(k.reach) ? k.reach : "state", p.place) : "";
+    out.push({ ...(works ? { works } : {}), uid: s.id, username: String(p.username), displayName: String(p.displayName || p.username), avatar: String(p.avatar ?? ""), headline: headline(p), reasons: m.reasons.filter((r) => !r.startsWith("In ")).concat(m.reasons.some((r) => r.startsWith("In ")) ? ["Same city"] : []), invited: false, score: m.score });
   }
   out.sort((a, b) => b.score - a.score);
   const top = out.slice(0, SUGGESTED_MAX);
   const invites = top.length ? await db.getAll(...top.map((c) => db.doc(`${INVITES}/${job.id}_${c.uid}`))) : [];
-  return top.map((c, i) => ({ uid: c.uid, username: c.username, displayName: c.displayName, avatar: c.avatar, headline: c.headline, reasons: c.reasons, invited: invites[i]?.exists ?? false }));
+  return top.map((c, i) => ({ uid: c.uid, username: c.username, displayName: c.displayName, avatar: c.avatar, headline: c.headline, reasons: c.reasons, invited: invites[i]?.exists ?? false, ...(c.works ? { works: c.works } : {}) }));
 }
 
 export async function inviteToApply(db: Firestore, me: Me, jobId: unknown, uid: unknown, now = new Date()): Promise<void> {
@@ -395,7 +406,8 @@ export async function notifyMatches(db: Firestore, job: Job, now = new Date()): 
     if (s.id === job.orgUid) continue;
     const p = (await db.doc(`users/${s.id}`).get()).data();
     if (!p || p.suspended === true || p.accountKind === "organisation" || p.teen === true) continue;
-    const m = matchScore(job, { industry: p.industry, jobTitle: p.jobTitle, interests: p.interests ?? [], city: s.data().city });
+    const pl = s.data().modes ? (await db.doc(`places/${s.id}`).get()).data() : undefined;
+    const m = matchScore(job, { industry: p.industry, jobTitle: p.jobTitle, interests: p.interests ?? [], ...seekWhere(s.data(), pl) });
     if (m.score >= STRONG_MATCH) fits.push({ uid: s.id, score: m.score });
   }
   fits.sort((a, b) => b.score - a.score);
@@ -418,23 +430,38 @@ export async function notifyMatches(db: Firestore, job: Job, now = new Date()): 
 
 // ---- "I need a job" ----
 
-export async function getSeeker(db: Firestore, uid: string): Promise<{ openToWork: boolean; city: string }> {
-  const d = (await db.doc(`${SEEKERS}/${uid}`).get()).data();
-  return { openToWork: d?.openToWork === true, city: String(d?.city ?? "") };
+export type SeekerSettings = { openToWork: boolean; city: string; modes: WorkMode[]; reach: SeekReach; showOnProfile: boolean; place: Seeker["place"] };
+// "I need a job", with where and how they can work (owner, 31 Dec 2026). modes: remote, hybrid, on site (none saved yet means all three,
+// as before); reach: how far they'd go for hybrid or on-site work, from their city to anywhere in the world; place: their saved place
+// (Your place), read here so the page can show it; showOnProfile: the "Open to work" badge.
+export async function getSeeker(db: Firestore, uid: string): Promise<SeekerSettings> {
+  const [k, pl] = await Promise.all([db.doc(`${SEEKERS}/${uid}`).get(), db.doc(`places/${uid}`).get()]);
+  const d = k.data();
+  const w = seekWhere(d ?? {}, pl.data());
+  return { openToWork: d?.openToWork === true, city: String(d?.city ?? ""), modes: Array.isArray(d?.modes) ? cleanModes(d!.modes) : [...WORK_MODES], reach: isReach(d?.reach) ? d!.reach : "state", showOnProfile: d?.showOnProfile === true, place: w.place };
 }
-export async function setSeeker(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date()): Promise<{ openToWork: boolean; city: string }> {
+export async function setSeeker(db: Firestore, uid: string, b: Record<string, unknown>, now = new Date()): Promise<SeekerSettings> {
   const cur = await getSeeker(db, uid);
   const next = {
     openToWork: typeof b.openToWork === "boolean" ? b.openToWork : cur.openToWork,
     city: typeof b.city === "string" ? b.city.replace(/\s+/g, " ").trim().slice(0, 60) : cur.city,
+    modes: Array.isArray(b.modes) ? cleanModes(b.modes) : cur.modes,
+    reach: isReach(b.reach) ? b.reach : cur.reach,
+    showOnProfile: typeof b.showOnProfile === "boolean" ? b.showOnProfile : cur.showOnProfile,
   };
+  if (!next.modes.length) throw new JobsError("Tick at least one way you can work: remote, hybrid or on-site.");
   if (next.openToWork) {
     const p = (await db.doc(`users/${uid}`).get()).data();
     if (p?.teen === true) throw new JobsError("Job matching is for members aged 18 and over.", 403);
     if (p?.accountKind === "organisation") throw new JobsError("\"I need a job\" is for personal accounts.", 403);
   }
-  await db.doc(`${SEEKERS}/${uid}`).set({ ...next, updatedAt: now.toISOString() });
-  return next;
+  // Ways of working are stored once the member chooses them; until then they're matched as before (on the city they typed).
+  const had = Array.isArray((await db.doc(`${SEEKERS}/${uid}`).get()).data()?.modes);
+  const chose = had || Array.isArray(b.modes) || isReach(b.reach);
+  const { modes, reach, ...rest } = next;
+  await db.doc(`${SEEKERS}/${uid}`).set({ ...rest, ...(chose ? { modes, reach } : {}), updatedAt: now.toISOString() });
+  await refreshWorkBadge(db, uid);
+  return { ...next, place: cur.place };
 }
 
 // ---- reports (Trust & safety): a job taken down after a report ----

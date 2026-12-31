@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.368.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Your job search: tick how you can work (remote, hybrid, on-site) and how far you'd go for hybrid and on-site work: your city, state, country or anywhere in the world. Jobs are matched to it." },
+      { kind: "added", text: "Show \"Open to work\" on your profile, with how you can work and your state at most, while \"I need a job\" is on. It never shows your city." },
+      { kind: "added", text: "Jobs near you: filter by remote, hybrid or on-site, or tap Anywhere in the world for jobs in every country. Every job card shows how the job is done." },
+      { kind: "added", text: "Posting a remote job: choose whether it hires from anywhere in the world or only your country. Suggested candidates show how each can work, never their city." },
+    ],
+  },
+  {
     version: "v0.367.0",
     bump: "minor",
     date: "2026-12-31",

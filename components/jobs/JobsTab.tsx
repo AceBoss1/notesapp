@@ -9,7 +9,8 @@ import { SharedRowCard } from "./SharedJobsList";
 import { jobsApi, useAuthUser, useReviewsHiring } from "./useAuthUser";
 import { OWN_ROLES, topRoles } from "@/lib/careers";
 import { inGroups, type VolunteerGroup } from "@/lib/volunteer-roles";
-import { JOBS_BRAND, matchesWords, type Job } from "@/lib/jobs";
+import { JOBS_BRAND, WORK_MODES, matchesWords, type Job, type WorkMode } from "@/lib/jobs";
+import { MODE_TAG } from "./JobCard";
 import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
 import type { NoticeCard, SharedRow } from "@/lib/shared-jobs";
 
@@ -41,13 +42,28 @@ export default function JobsTab({ query }: { query: string }) {
   const found = useMemo(() => (q.length > 1 && rows ? rows.filter((r) => matchesWords(q, [r.title, r.dept, r.faculty, r.cadre, r.campus, r.grade, ...notices.map((n) => n.employer)])) : []), [rows, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const hit = (j: Job) => !q || [j.title, j.orgName, j.city, j.summary, j.industry].some((x) => (x || "").toLowerCase().includes(q));
   const forYou = useMemo(() => (data?.forYou ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const all = useMemo(() => (data?.jobs ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Remote, hybrid, on-site (owner, 31 Dec 2026): none chosen shows all; a member who needs a job starts on the ways they ticked, and
+  // on anywhere in the world if that is how far they'd go.
+  const [modes, setModes] = useState<WorkMode[]>([]);
+  const [world, setWorld] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    jobsApi<{ openToWork: boolean; modes: WorkMode[]; reach: string }>(user, "/api/account/job-seeker").then((s) => {
+      if (!s.openToWork) return;
+      if (s.modes.length && s.modes.length < WORK_MODES.length) setModes(s.modes);
+      if (s.reach === "world") setWorld(true);
+    }).catch(() => {});
+  }, [user]);
+  const all = useMemo(() => (data?.jobs ?? []).filter(hit).filter((j) => !modes.length || modes.includes(j.mode)), [data, q, modes]); // eslint-disable-line react-hooks/exhaustive-deps
   // Near you (lib/member-place.ts): jobs by where the job is, nearest first, starting with the member's country. Remote jobs suit anyone,
   // so they stay with the place chosen; nothing is ever hidden, the rest follows further out.
   const near = useMyPlace();
   const [nearRing, setNearRing] = useState(0);
   const here = near.rings[near.rings.length - 1];
-  const sections = useMemo(() => nearSections(all, (j) => (j.mode === "remote" ? here : j.state || j.city ? { country: j.country || "NG", state: j.state, city: j.city } : undefined), near.rings, nearRing), [all, near.rings, nearRing, here]);
+  // A remote job sits with your place, unless it hires from one other country only; anywhere in the world lists every job, newest first.
+  const sections = useMemo(() => world || !near.rings.length ? [{ items: all, note: "" }]
+    : nearSections(all, (j) => (j.mode === "remote" ? (j.remoteFrom && j.remoteFrom !== here?.country ? { country: j.remoteFrom } : here) : j.state || j.city ? { country: j.country || "NG", state: j.state, city: j.city } : undefined), near.rings, nearRing),
+  [all, near.rings, nearRing, here, world]);
   const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, r.arrangement, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
   const top = q ? careers : topRoles(careers); // the roles inside a call for volunteers are in its card, and by themselves in a search
   const roles = allRoles || q || !notices.length ? top : top.slice(0, ROLES_SHOWN);
@@ -106,12 +122,21 @@ export default function JobsTab({ query }: { query: string }) {
       )}
       {!(all.length === 0 && found.length > 0) && <section className="mt-6">
         <h2 className="font-display text-2xl text-ink">{near.rings.length ? "Jobs near you" : "All jobs"}</h2>
-        {near.signedIn && near.allowed && <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} what="jobs" className="mt-2" />}
-        {all.length === 0 ? <p className="mt-3 text-sm text-slate">{q ? "No jobs match that search." : "No jobs yet. Verified organisations can post one for free."}</p>
+        {near.signedIn && near.allowed && <NearYouBar near={near} chosen={world ? -1 : nearRing} onChoose={(i) => { setWorld(false); setNearRing(i); }} what="jobs" className="mt-2" />}
+        <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Ways of working" data-job-modes>
+          <button type="button" onClick={() => setWorld(!world)} aria-pressed={world} className={`rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${world ? "border-crimson bg-crimson text-paper" : "border-rule bg-card text-ink"}`}>🌍 Anywhere in the world</button>
+          <span className="mx-1 h-5 w-px bg-rule" aria-hidden />
+          <button type="button" onClick={() => setModes([])} aria-pressed={!modes.length} className={`rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${!modes.length ? "border-crimson bg-crimson text-paper" : "border-rule bg-card text-ink"}`}>All</button>
+          {(["remote", "hybrid", "onsite"] as WorkMode[]).map((m) => {
+            const on = modes.includes(m);
+            return <button key={m} type="button" aria-pressed={on} onClick={() => setModes(on ? modes.filter((x) => x !== m) : [...modes, m])} className={`rounded-full border px-3 py-1.5 font-ui text-xs font-semibold ${on ? `border-current ${MODE_TAG[m]}` : "border-rule bg-card text-ink"}`}>{on ? "✓ " : ""}{m === "remote" ? "🏠 Remote" : m === "hybrid" ? "🔁 Hybrid" : "🏢 On-site"}</button>;
+          })}
+        </div>
+        {all.length === 0 ? <p className="mt-3 text-sm text-slate">{q ? "No jobs match that search." : modes.length ? "No jobs work that way yet. Tap All to see every job." : "No jobs yet. Verified organisations can post one for free."}</p>
           : sections.map((sec, i) => (
             <div key={i}>
               {sec.note && <NearNote text={sec.note} className="mt-4 rounded-lg" />}
-              {i === 0 && !sec.items.length && near.rings.length > 0 && <p className="mt-3 text-sm text-slate">No jobs in {near.rings[nearRing]?.label} yet.</p>}
+              {i === 0 && !sec.items.length && near.rings.length > 0 && !world && <p className="mt-3 text-sm text-slate">No jobs in {near.rings[nearRing]?.label} yet.</p>}
               {sec.items.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2">{sec.items.map((j) => <JobCard key={j.id} job={j} />)}</div>}
             </div>
           ))}

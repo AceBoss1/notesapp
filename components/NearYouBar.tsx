@@ -53,7 +53,7 @@ export default function NearYouBar({ near, chosen, onChoose, dark = false, class
       </div>
     );
   }
-  const narrower = near.rings.slice(chosen + 1);
+  const narrower = chosen < 0 ? [] : near.rings.slice(chosen + 1); // none chosen (Jobs → anywhere in the world): no "narrower"
   return (
     <div className={className}>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Near you">

@@ -305,6 +305,7 @@ export default function ProfilePageClient({ params, initialTab }: { params: { us
   const facts: Fact[] = [
     ...(!suspended && profile.headline ? [{ key: "work", icon: <BriefcaseIcon className="h-[18px] w-[18px]" />, text: profile.headline }] : []),
     // Their place, only the part they chose to show (lib/member-place.ts); never for teens or children, whose profiles carry none.
+    ...(!suspended && realProfile?.openToWork ? [{ key: "work", icon: <span aria-hidden className="text-[15px] leading-none">💼</span>, text: `Open to work · ${realProfile.openToWork}` }] : []),
     ...(!suspended && placeLabel(realProfile?.place) ? [{ key: "place", icon: <span aria-hidden className="text-[15px] leading-none">📍</span>, text: placeLabel(realProfile?.place) }] : []),
     ...(firstLink ? [{ key: "link", icon: <LinkIcon className="h-[18px] w-[18px]" />, text: linkText(firstLink.key, firstLink.href), href: firstLink.href, external: true }] : []),
   ];

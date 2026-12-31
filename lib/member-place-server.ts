@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
+import { refreshWorkBadge } from "./work-badge-server";
 import { PlaceError, allowedSaved, cleanPlace, nearestFirst, publicPlace, rings, type SavedPlace } from "./member-place";
 
 // Your place on the server (lib/member-place.ts has the rules). The whole place is kept private in places/{uid} (firestore.rules: the member
@@ -29,6 +30,7 @@ export async function savePlace(db: Firestore, uid: string, b: Record<string, un
   const saved = allowedSaved(cleanPlace(b), age);
   if (!saved) {
     await Promise.all([db.doc(`places/${uid}`).delete(), db.doc(`users/${uid}`).update({ place: FieldValue.delete() })]);
+    await refreshWorkBadge(db, uid).catch(() => {});
     return { place: null };
   }
   const shown = publicPlace(saved, age);
@@ -37,6 +39,7 @@ export async function savePlace(db: Firestore, uid: string, b: Record<string, un
     db.doc(`places/${uid}`).set({ ...saved, uid, updatedAt: at }),
     db.doc(`users/${uid}`).update({ place: shown ?? FieldValue.delete() }),
   ]);
+  await refreshWorkBadge(db, uid).catch(() => {}); // the "Open to work" badge shows the state they show
   return { place: { ...saved, teen: age.teen, updatedAt: at } };
 }
 
