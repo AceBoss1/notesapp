@@ -72,6 +72,9 @@ const db = getFirestore();
   assert.ok(forNana.matches.every((o) => /customer/i.test(o.title)), forNana.matches.map((o) => o.title).join(", "));
   assert.ok(jobsBlock(forNana).includes("[Customer care lead](/careers/r_care) at #NotesApp (our own team)"));
   assert.ok(jobPaths(forNana).every((p) => p.startsWith("/jobs/") || p.startsWith("/careers/")));
+  // Unpaid volunteer roles come up when someone asks to volunteer (the call first), never in place of a job they asked for
+  const vol = (await S.jobsForNana(db, "Can I volunteer as a presenter for the election?")).matches;
+  assert.equal(vol[0].href, "/careers/seed-election-volunteers"); assert.ok(vol.some((o) => o.href === "/careers/seed-election-presenters") && vol.every((o) => o.pay === "Volunteer, unpaid"), vol.map((o) => o.title).join(", "));
   // One of ours that shows only on NotesJob opens there, and isn't counted as on /careers (owner, 26 Dec 2026)
   await db.doc("careerRoles/r_care").update({ showOn: "jobs" });
   const moved = await S.jobsForNana(db, "I want more remote work for customers services representative so I can apply");

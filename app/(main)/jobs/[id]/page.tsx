@@ -5,8 +5,8 @@ import PageHero from "@/components/PageHero";
 import { JobApplyForm, ReportJob } from "@/components/jobs/JobApply";
 import { getAdminDb } from "@/lib/firebase-admin";
 import RoleView from "@/components/careers/RoleView";
-import { openRole } from "@/lib/careers-server";
-import { rolePath, showsOn } from "@/lib/careers";
+import { openRole, rolesIn } from "@/lib/careers-server";
+import { fullTitle, rolePath, showsOn } from "@/lib/careers";
 import { getJob } from "@/lib/jobs-server";
 import { JOBS_BRAND, JOB_TYPE_LABEL, closeDay, consentText, payText, placeText } from "@/lib/jobs";
 import SharedJobView from "@/components/jobs/SharedJobView";
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   const j = await getJob(getAdminDb(), params.id).catch(() => null);
   if (!j) {
     const r = await openRole(getAdminDb(), params.id).catch(() => null); // on both pages, Careers is the one search engines keep
-    if (r) return { title: `${r.title} at #NotesApp · ${JOBS_BRAND}`, description: r.summary, alternates: { canonical: rolePath(r) } };
+    if (r) return { title: `${fullTitle(r)} at #NotesApp · ${JOBS_BRAND}`, description: r.summary, alternates: { canonical: rolePath(r) } };
   }
   return j && j.status !== "removed" ? { title: `${j.title} at ${j.orgName} · ${JOBS_BRAND}`, description: j.summary } : { title: JOBS_BRAND };
 }
@@ -33,7 +33,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
     const r = await openRole(getAdminDb(), params.id).catch(() => null);
     if (!r) notFound();
     if (!showsOn(r, "jobs")) redirect(rolePath(r));
-    return <RoleView role={r} page="jobs" />;
+    return <RoleView role={r} page="jobs" roles={await rolesIn(getAdminDb(), r, "jobs").catch(() => [])} />;
   }
   if (j.status === "removed") notFound();
   if (j.shared) return <SharedJobView job={j} open={live(j.status, j.closesAt)} />; // a public notice we share (lib/shared-jobs.ts)

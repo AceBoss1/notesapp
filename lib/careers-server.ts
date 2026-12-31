@@ -5,10 +5,11 @@ import { notifyBell } from "./email";
 import { gemModel, realDeps, runAi, type NanaDeps } from "./nana-server";
 import { canReviewHiring, isSuper, type Access } from "./admin-access";
 import {
-  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, isVolunteer, nextStatusAllowed, showOnOf, showsOn,
+  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, fullTitle, isAppStatus, isVolunteer, nextStatusAllowed, showOnOf, showsOn,
   type Application, type CareerRole, type RolePage, type RoleStatus,
 } from "./careers";
 import { cleanTerms, draftsFor } from "./hr-drafts";
+import { CALL_ID, CALL_KEY } from "./volunteer-roles";
 import { PEOPLE_ONLY } from "./shortlist";
 
 // Careers and hiring on the server (lib/careers.ts has the rules). Collections, all server-only (firestore.rules):
@@ -37,6 +38,13 @@ export async function seedRoles(db: Firestore, now = new Date()): Promise<number
       }
       await marker.set({ marketingSplit: now.toISOString() }, { merge: true });
     }
+    // The call for #NigeriaDecides2027 volunteers became one call with a role for each kind of work (owner, 31 Dec 2026): its own words change
+    // once, unless someone edited it in the team hub. Its address and its applications stay as they were.
+    if (!m.data()?.volunteerRoles) {
+      const ref = db.doc(`${ROLES}/${CALL_ID}`), cur = (await ref.get()).data();
+      if (cur && cur.updatedAt === cur.createdAt) await ref.update({ ...SEED_ROLES.find((r) => r.seedKey === CALL_KEY)!, updatedAt: now.toISOString() });
+      await marker.set({ volunteerRoles: now.toISOString() }, { merge: true });
+    }
     // A vacancy added to the seed later (the Community Strategist, 5 Nov 2026) opens once on a site seeded before; one listed in the
     // marker was seeded already, so a role someone deleted never comes back.
     const seeded = new Set<string>(Array.isArray(m.data()?.roles) ? m.data()!.roles : []);
@@ -59,18 +67,23 @@ export async function seedRoles(db: Firestore, now = new Date()): Promise<number
     await ref.set({ ...r, status: "open", openedAt: now.toISOString(), createdAt: now.toISOString(), updatedAt: now.toISOString(), createdByUid: "seed" });
     n++;
   }
-  await marker.set({ at: now.toISOString(), roles: SEED_ROLES.map((r) => r.seedKey) });
+  await marker.set({ at: now.toISOString(), volunteerRoles: now.toISOString(), roles: SEED_ROLES.map((r) => r.seedKey) });
   return n;
 }
 
 // ── Public ────────────────────────────────────────────────────────────────────────────────────────────────
 
 // The open roles: all of them, or those that show on one page (Careers or NotesJob: lib/careers.ts showsOn). A call for volunteers comes first:
-// it has a date to meet, and NotesJob shows only the first two of our roles before "See all".
+// it has a date to meet, and NotesJob shows only the first two of our roles before "See all". The roles inside a call come right after it.
 export async function openRoles(db: Firestore, page?: RolePage): Promise<CareerRole[]> {
   await seedRoles(db).catch(() => {});
   const s = await db.collection(ROLES).where("status", "==", "open").get();
-  return s.docs.map((d) => toRole(d.id, d.data())).filter((r) => !page || showsOn(r, page)).sort((a, b) => Number(isVolunteer(b)) - Number(isVolunteer(a)) || (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
+  return s.docs.map((d) => toRole(d.id, d.data())).filter((r) => !page || showsOn(r, page)).sort((a, b) => Number(isVolunteer(b)) - Number(isVolunteer(a)) || Number(!!a.partOf) - Number(!!b.partOf) || (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
+}
+
+// The open roles inside a call for volunteers, for its own page. None for any other role.
+export async function rolesIn(db: Firestore, role: CareerRole, page?: RolePage): Promise<CareerRole[]> {
+  return isVolunteer(role) && !role.partOf ? (await openRoles(db, page)).filter((r) => r.partOf === role.id) : [];
 }
 
 export async function openRole(db: Firestore, id: string): Promise<CareerRole | null> {
@@ -95,16 +108,17 @@ export async function apply(db: Firestore, me: { uid: string; email: string; rev
       ? "You already have a test application for this role. Clear it in Team hub → Nana-HR & hiring to send another."
       : "You've already applied for this role. We'll be in touch.", 409);
   }
+  const roleTitle = fullTitle(role);
   const user = await getAuth(getAdminApp()).getUser(me.uid);
   const profile = (await db.doc(`users/${me.uid}`).get()).data();
   const name = String(profile?.displayName || user.displayName || me.email.split("@")[0]).slice(0, 100);
   await ref.set({
-    roleId: role.id, roleTitle: role.title, uid: me.uid, name, email: user.email || me.email, ...clean,
+    roleId: role.id, roleTitle, uid: me.uid, name, email: user.email || me.email, ...clean,
     consentAt: now.toISOString(), status: "new", createdAt: now.toISOString(), updatedAt: now.toISOString(), ...(test ? { test: true } : {}),
   });
   await notifyBell(test
-    ? { uid: me.uid, type: "team", linkHref: "/admin/team/hr", message: `${TEST_PREFIX}your test application for ${role.title} is in. Review it in Team hub → Nana-HR & hiring, and clear it there when you're done.` }
-    : { uid: me.uid, type: "team", linkHref: "/profile/applications", message: `Thanks for applying for ${role.title} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
+    ? { uid: me.uid, type: "team", linkHref: "/admin/team/hr", message: `${TEST_PREFIX}your test application for ${roleTitle} is in. Review it in Team hub → Nana-HR & hiring, and clear it there when you're done.` }
+    : { uid: me.uid, type: "team", linkHref: "/profile/applications", message: `Thanks for applying for ${roleTitle} at #NotesApp. A person reads every application, and we'll tell you either way.` }).catch(() => {});
   return { id, test };
 }
 
@@ -171,10 +185,15 @@ export async function setRoleStatus(db: Firestore, me: Staff, id: unknown, to: u
   const cur = (await ref.get()).data();
   if (!cur) throw new CareersError("That role isn't there any more.", 404);
   if (!nextStatusAllowed(cur.status, to)) throw new CareersError("That role is already there.");
-  await ref.update({ status: to, updatedAt: now.toISOString(), ...(to === "open" ? { openedAt: now.toISOString() } : to === "closed" ? { closedAt: now.toISOString() } : {}) });
-  if (to === "closed") {
-    const purgeAt = new Date(now.getTime() + KEEP_DAYS * 86_400_000);
-    const apps = await db.collection(APPS).where("roleId", "==", String(id)).get();
+  const set = { status: to, updatedAt: now.toISOString(), ...(to === "open" ? { openedAt: now.toISOString() } : to === "closed" ? { closedAt: now.toISOString() } : {}) };
+  await ref.update(set);
+  if (to !== "closed") return;
+  // Closing a call for volunteers closes every role in it, so nothing is left taking applications once it's over.
+  const inside = (await db.collection(ROLES).where("partOf", "==", ref.id).get()).docs.filter((d) => d.data().status === "open");
+  for (const d of inside) await d.ref.update(set);
+  const purgeAt = new Date(now.getTime() + KEEP_DAYS * 86_400_000);
+  for (const roleId of [ref.id, ...inside.map((d) => d.id)]) {
+    const apps = await db.collection(APPS).where("roleId", "==", roleId).get();
     for (const a of apps.docs) if (!a.data().futureRoles) await a.ref.update({ purgeAt });
   }
 }

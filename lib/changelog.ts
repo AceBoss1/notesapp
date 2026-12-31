@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.361.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Volunteers for #NigeriaDecides2027 now pick a role by experience and skill: 19 of them, from producers and directors, presenters and fact-checkers to the updates team, production assistants, accredited observers and viewing centres. Each has its own page and form on Careers and NotesJob. They're all unpaid, and for people aged 18 or over." },
+      { kind: "changed", text: "Not sure which volunteer role fits you? The call's own page keeps a form for that. If you've already applied there, your application stands." },
+      { kind: "added", text: "For our team: closing a call for volunteers in Nana-HR & hiring closes every role inside it." },
+    ],
+  },
+  {
     version: "v0.360.0",
     bump: "minor",
     date: "2026-12-31",

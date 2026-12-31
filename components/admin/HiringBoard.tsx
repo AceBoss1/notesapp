@@ -7,7 +7,7 @@ import { ApplicationThread } from "@/components/ApplicationThread";
 import { NanaShortlist } from "@/components/jobs/NanaShortlist";
 import { DEPARTMENTS, type Dept } from "@/lib/admin-access";
 import {
-  APP_STATUS_LABEL, ARRANGEMENT_LABEL, HIRE_ARRANGEMENTS, SHOW_ONS, SHOW_ON_BLURB, SHOW_ON_LABEL, isContractArrangement, isVolunteer, PAGE_NAME, pageNames, pagesOf, rolePath, showOnOf,
+  APP_STATUS_LABEL, ARRANGEMENT_LABEL, HIRE_ARRANGEMENTS, fullTitle, SHOW_ONS, SHOW_ON_BLURB, SHOW_ON_LABEL, isContractArrangement, isVolunteer, PAGE_NAME, pageNames, pagesOf, rolePath, showOnOf,
   type AppStatus, type Application, type Arrangement, type CareerRole, type ShowOn,
 } from "@/lib/careers";
 import { ROLE_PRESETS } from "@/lib/hr-drafts";
@@ -203,7 +203,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
             <li key={r.id} className="card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-display text-xl text-ink">{r.title}</p>
+                  <p className="font-display text-xl text-ink">{fullTitle(r)}</p>
                   <p className="text-xs text-slate">{DEPARTMENTS.find((d) => d.key === r.dept)?.label} · {r.status === "open" ? `open since ${day(r.openedAt || "")}` : r.status} · {real} application{real === 1 ? "" : "s"}{tests ? ` · ${tests} test` : ""}</p>
                   <p className="mt-2 flex flex-wrap gap-1.5">{pagesOf(r).map((p) => <span key={p} className="rounded-full bg-crimson/10 px-2.5 py-1 font-ui text-[11px] font-semibold text-crimson">{r.status === "open" ? "On" : "For"} {PAGE_NAME[p]}</span>)}</p>
                 </div>
@@ -211,7 +211,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
                   {r.status === "open" && <Link href={rolePath(r, place === "jobs" ? "jobs" : "careers")} className={ghost}>View</Link>}
                   <button className={ghost} onClick={() => setRoleForm({ id: r.id, title: r.title, dept: r.dept, reportsTo: r.reportsTo, summary: r.summary, about: r.about, responsibilities: r.responsibilities.join("\n"), requirements: r.requirements.join("\n"), hours: r.hours, location: r.location, arrangement: r.arrangement, showOn: showOnOf(r), open: r.status === "open" })}>Edit</button>
                   {data.canOpen && r.status !== "open" && <button className={btn} disabled={busy} onClick={() => run({ action: "roleStatus", id: r.id, status: "open" }, `Role opened on ${pageNames(r)}.`)}>Open on {pageNames(r)}</button>}
-                  {data.canOpen && r.status === "open" && <button className={ghost} disabled={busy} onClick={() => { if (confirm(`Close ${r.title}? Its applications are deleted 6 months from now, unless an applicant asked to be kept.`)) run({ action: "roleStatus", id: r.id, status: "closed" }, "Role closed."); }}>Close</button>}
+                  {data.canOpen && r.status === "open" && <button className={ghost} disabled={busy} onClick={() => { if (confirm(`Close ${fullTitle(r)}? ${roles.some((x) => x.partOf === r.id) ? "Every role inside it closes too. " : ""}Its applications are deleted 6 months from now, unless an applicant asked to be kept.`)) run({ action: "roleStatus", id: r.id, status: "closed" }, "Role closed."); }}>Close</button>}
                   <button className={ghost} onClick={() => setOpenRole(openRole === r.id ? null : r.id)}>{openRole === r.id ? "Hide applications" : "Applications"}</button>
                   {(data.canOpen || r.status === "draft") && (
                     <button className={`${ghost} !text-red-700`} disabled={busy} onClick={() => {
