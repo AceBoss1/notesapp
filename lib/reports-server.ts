@@ -1,5 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
-import { removeJobAfterReport } from "./jobs-server";
+import { getJob, removeJobAfterReport } from "./jobs-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { isMomentExpired, isReportReason, REPORT_NOTE_MAX, REPORT_REASON_LABEL, type ReportReason, REPORT_URGENT_HOURS, URGENT_REASONS } from "./moments-rules";
 import { sendEmail } from "./email";
@@ -51,7 +51,7 @@ export async function createReport(
   let evidenceKeys: string[] = [];
 
   if (kind === "job") {
-    const j = /^[A-Za-z0-9_-]{1,128}$/.test(targetId) ? (await db.doc(`jobs/${targetId}`).get()).data() : undefined;
+    const j = await getJob(db, targetId); // a job a firm posted, or a public notice we share (lib/shared-jobs.ts)
     if (!j || j.status === "removed") throw new MomentError(404, "That job wasn't found.");
     if (j.orgUid === reporterUid) throw new MomentError(400, "That's your own job.");
     targetUid = String(j.orgUid);

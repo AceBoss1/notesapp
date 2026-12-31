@@ -136,7 +136,10 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/clockit-na/notifications-computer.webp", caption: "The same on a computer.", width: 1280, height: 800 },
   ],
   "notes-jobs": [
-    { src: "/help/screenshots/notes-jobs/jobs.webp", caption: "Explore, Jobs: our own roles at #NotesApp come first, then every open job.", width: 540, height: 1169 },
+    { src: "/help/screenshots/notes-jobs/jobs.webp", caption: "Explore, Jobs: our own roles at #NotesApp come first, then big recruitments, then every open job.", width: 540, height: 1973 },
+    { src: "/help/screenshots/notes-jobs/unizik-jobs.webp", caption: "A big recruitment: search its jobs, or choose a kind of job, a rank or a faculty.", width: 540, height: 1170 },
+    { src: "/help/screenshots/notes-jobs/unizik-job.webp", caption: "One of its jobs. Apply opens that job on the employer's own portal.", width: 540, height: 1803 },
+    { src: "/help/screenshots/notes-jobs/past-jobs.webp", caption: "Past jobs: where a job goes when it closes. Sample jobs under UNIZIK's.", width: 540, height: 1077 },
     { src: "/help/screenshots/notes-jobs/role.webp", caption: "Tap a role to read it. The form to apply is on the same page.", width: 540, height: 1169 },
     { src: "/help/screenshots/notes-jobs/apply.webp", caption: "Applying: a short note, links if you have them, and your agreement to how your application is kept.", width: 540, height: 1169 },
     { src: "/help/screenshots/notes-jobs/shortlist-must.webp", caption: "Shortlist with Nana-HR: tick the must-haves. It says what she reads and what it uses before you start.", width: 540, height: 1169 },

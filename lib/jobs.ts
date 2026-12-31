@@ -39,7 +39,10 @@ export type Job = {
   // "Apply with NotesApp" (on unless the firm switched it off): applications come in on NotesApp, where the firm can reply as HR,
   // as itself or with a Nana-HR draft (lib/app-replies.ts). Off: the job links to the firm's own page (applyUrl) and takes no applications here.
   applyWithNotesApp?: boolean; applyUrl?: string;
+  // A public notice #NotesApp shares (lib/shared-jobs.ts): the employer didn't post it, and Apply opens this job on the employer's own portal.
+  shared?: SharedInfo;
 };
+export type SharedInfo = { slug: string; short: string; ref: string; cadre: string; rank: string; dept: string; faculty: string; grade: string; campus: string; checkedOn: string };
 export type JobAppStatus = "new" | "reviewing" | "shortlisted" | "interview" | "offer" | "hired" | "declined" | "withdrawn";
 export const JOB_APP_STATUS_LABEL: Record<JobAppStatus, string> = {
   new: "New", reviewing: "Reviewing", shortlisted: "Shortlisted", interview: "Interview", offer: "Offer", hired: "Hired", declined: "Not taken forward", withdrawn: "Withdrawn",
@@ -285,6 +288,16 @@ export function jobsForQuestion<T extends Rankable>(question: string, jobs: T[],
 }
 
 // What Nana is given for each opening: a Notes Jobs job, or one of #NotesApp's own roles on /careers.
+// Every word someone typed is in the job (in any order): "maths lecturer", "nursing nnewi", "driver".
+export const matchesWords = (query: string, fields: (string | undefined)[]) => {
+  const text = fields.join(" ").toLowerCase();
+  return query.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).every((w) => text.includes(w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w));
+};
+
+// The day a job closes or closed, in Lagos: "29 January 2027".
+export const closeDay = (iso: string, month: "long" | "short" = "long") => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month, year: "numeric", timeZone: "Africa/Lagos" });
+export const closeTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
+
 export type Opening = { title: string; org: string; place: string; kind: string; pay: string; summary: string; href: string };
 export const openingOfJob = (j: Job): Opening =>
   ({ title: j.title, org: j.orgName, place: placeText(j), kind: JOB_TYPE_LABEL[j.type], pay: payText(j), summary: j.summary, href: `/jobs/${j.id}` });

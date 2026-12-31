@@ -184,6 +184,8 @@ jobs:
       - run: npm run test:cards-server
       # Careers and Nana-HR: the drafting templates (offer, the contract agreements, grant, announcement), then hiring on the emulators
       - run: npm run test:hr
+      # NotesJob: posting, applying, offers, past jobs and the public notices we share (UNIZIK's 381 jobs)
+      - run: npm run test:jobs
       # Admin → #Nana-HR inbox: applicants' replies on our own roles, read and answered by the hiring team
       - run: npm run test:hr-inbox
       # Shortlist with Nana-HR: what she is given, who pays, the Free plans' 16 a month, and that only a person moves or tells anyone
