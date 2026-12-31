@@ -26,10 +26,11 @@ export function clockitAnalyticsHref(o: { tab?: string; days?: number } = {}): s
 // The feeds. For you: everyone's public videos, ranked. Following: the people you follow, newest first. Trending: the period's most
 // watched. A creator's: one member's videos, newest first (opened from their profile).
 // Remixes: every remix of one video (?remixes=<post>), opened from the pile behind its 🔁 count (Adams, 21 Dec 2026).
-export const CLOCKIT_FEEDS = ["foryou", "following", "trending", "creator", "remixes"] as const;
+// Near you: public videos by creators who show a place inside the viewer's chosen one, then further out (lib/member-place.ts).
+export const CLOCKIT_FEEDS = ["foryou", "near", "following", "trending", "creator", "remixes"] as const;
 export type ClockitFeed = (typeof CLOCKIT_FEEDS)[number];
 export const isClockitFeed = (v: unknown): v is ClockitFeed => CLOCKIT_FEEDS.includes(v as ClockitFeed);
-export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", following: "Following", trending: "Trending", creator: "Videos", remixes: "Remixes" };
+export const FEED_LABEL: Record<ClockitFeed, string> = { foryou: "For you", near: "Near you", following: "Following", trending: "Trending", creator: "Videos", remixes: "Remixes" };
 // The pile of remixes behind a video's 🔁 count: most watched first, or newest.
 export const REMIX_SORTS = ["top", "new"] as const;
 export type RemixSort = (typeof REMIX_SORTS)[number];

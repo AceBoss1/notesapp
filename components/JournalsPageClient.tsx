@@ -16,6 +16,7 @@ import FeedPost from "@/components/feed/FeedPost";
 import { feedAuthorOf, type FeedAuthor } from "@/lib/feed-author";
 import { MostRead, WhoToFollow, type FollowRow } from "@/components/feed/FeedModules";
 import PlaceInvite from "@/components/PlaceInvite";
+import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
 import SuggestedAccounts from "@/components/people/SuggestedAccounts";
 import { useSuggestions } from "@/lib/suggestions-client";
 import LifeFeedCard from "@/components/life/LifeFeedCard";
@@ -41,9 +42,9 @@ import { toMillis } from "@/lib/dates";
 // (lib/discovery.ts). Between posts on a phone: Most read this week, Who to follow and
 // the badge suggestion; on a computer those sit in the right column. Boosted journals appear in the feed marked Promoted, and
 // the journals ad slot after the fifth post. Topics, People and Channels moved to /explore.
-type Tab = "foryou" | "following" | "latest" | "top";
+type Tab = "foryou" | "near" | "following" | "latest" | "top";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "foryou", label: "For you" }, { id: "following", label: "Following" }, { id: "latest", label: "Latest" }, { id: "top", label: "Top · 7d" },
+  { id: "foryou", label: "For you" }, { id: "near", label: "Near you" }, { id: "following", label: "Following" }, { id: "latest", label: "Latest" }, { id: "top", label: "Top · 7d" },
 ];
 // Links from before the feed: ?tab=viewed and ?tab=recent, and the tabs that moved to Explore.
 const OLD_TABS: Record<string, Tab> = { viewed: "top", recent: "latest" };
@@ -124,13 +125,27 @@ export default function JournalsPageClient() {
       .filter((i) => !q || i.title.toLowerCase().includes(q) || i.ownerName.toLowerCase().includes(q) || i.ownerUsername.includes(q) || i.topics.some((t) => topicLabel(t).toLowerCase().includes(q)));
   }, [mix, topic, query]);
 
+  // Near you (components/NearYouBar.tsx): posts by people who show a place inside the chosen one, then further out. Matched by the
+  // author's place as shown today, so old posts come up once their author adds a place.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const placeByUser = useMemo(() => new Map(users.map((u) => [u.username, u.place])), [users]);
+  const nearStarts = useMemo(() => new Map<number, string>(), []);
   const feed = useMemo<FeedEntry[]>(() => {
+    nearStarts.clear();
+    if (tab === "near") {
+      const secs = nearSections(mergeNewestFirst(shelved.map(journalEntry), mixShown, mixNext), (e) => (e.ownerUsername ? placeByUser.get(e.ownerUsername) : undefined), near.rings, nearRing);
+      if (!near.rings.length) return [];
+      let at = 0;
+      for (const sec of secs) { if (sec.note && sec.items.length) nearStarts.set(at, sec.note); at += sec.items.length; }
+      return secs.flatMap((sec) => sec.items);
+    }
     if (tab === "top") return byMostViewed(shelved).filter((n) => (n.viewsWeek ?? n.views) > 0).map(journalEntry);
     const all = mergeNewestFirst(shelved.map(journalEntry), mixShown, mixNext);
     if (tab === "following") return all.filter((e) => !!e.ownerUsername && following.has(e.ownerUsername));
     if (tab === "latest") return all;
     return all.filter((e) => followsTopic(e, reader));
-  }, [tab, shelved, mixShown, mixNext, following, reader]);
+  }, [tab, shelved, mixShown, mixNext, following, reader, near.rings, nearRing, placeByUser, nearStarts]);
   // The next page of the other kinds, when the reader reaches the end of what's loaded.
   function loadOlder() {
     if (!mixNext || mixLoading) return;
@@ -215,6 +230,8 @@ export default function JournalsPageClient() {
   const suggested = <SuggestedAccounts look="feed" following={following} onFollow={(p) => follow(p.username)} />;
   const empty = more
     ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nothing here in the newest posts. <button type="button" onClick={showMore} className="text-crimson underline">{mixLoading ? "Loading…" : "Look further back"}</button></p>
+    : tab === "near"
+    ? (near.rings.length ? <p className="bg-card px-6 py-12 text-center text-sm text-slate">Nobody near you has posted yet. Try a wider place, or <button type="button" onClick={() => setTab("latest")} className="text-crimson underline">see the latest</button>.</p> : <></>)
     : tab === "following"
     ? <><p className="bg-card px-6 py-12 text-center text-sm text-slate">Nobody you follow has posted yet. <Link href="/explore?tab=people" className="text-crimson underline">Find people to follow</Link>.</p>{suggested}</>
     : tab === "foryou" && reader.interests.length
@@ -245,13 +262,14 @@ export default function JournalsPageClient() {
           {composer}
           {filterBar}
           {tab === "foryou" && !query && !error && <PlaceInvite className={GAP} />}
+          {tab === "near" && <div className={`bg-card px-4 py-4 lg:px-6 ${GAP}`}><NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} what="journals and people" /></div>}
           {error ? (
             <p className="bg-card px-6 py-12 text-center text-sm text-slate">Couldn&apos;t load journals right now. Try again in a minute. ({error})</p>
           ) : notes === null || (mix === null && tab !== "top") ? (
             <p className="bg-card px-6 py-16 text-center text-sm text-slate">Loading the feed…</p>
           ) : page.length === 0 ? empty : (
             <>
-              {page.map((e, i) => <Fragment key={e.id}>{e.kind === "journal" ? post(e.journal) : <FeedCard item={e.item} follow={followControl(e.item.ownerUsername || undefined)} />}{between(i)}</Fragment>)}
+              {page.map((e, i) => <Fragment key={e.id}>{tab === "near" && <NearNote text={nearStarts.get(i) ?? ""} />}{e.kind === "journal" ? post(e.journal) : <FeedCard item={e.item} follow={followControl(e.item.ownerUsername || undefined)} />}{between(i)}</Fragment>)}
               <p className="bg-card px-6 py-8 text-center text-[15px] text-slate">
                 {more
                   ? <button type="button" onClick={showMore} disabled={mixLoading} className="font-ui font-semibold text-crimson-bright hover:text-crimson disabled:opacity-60">{mixLoading ? "Loading…" : "Load more"}</button>

@@ -8,6 +8,7 @@ import { FOUNDER_JOURNALS, MANDATORY_USERNAMES, CHANNEL_JOURNALS } from "@/lib/j
 import ChannelSpotlight from "@/components/ChannelSpotlight";
 import SocialChannelSpotlight from "@/components/SocialChannelSpotlight";
 import FoundersSpotlight from "@/components/FoundersSpotlight";
+import PeopleNear from "@/components/explore/PeopleNear";
 import JournalDirectory from "@/components/JournalDirectory";
 import TopicsBrowser from "@/components/TopicsBrowser";
 import TabsMore from "@/components/TabsMore";
@@ -122,6 +123,7 @@ export default function ExplorePageClient() {
             )}
             {tab === "people" && (
               <>
+                {!q && <PeopleNear className="mb-8" />}
                 {!q && <FoundersSpotlight allNotes={notes} />}
                 <div className="mt-8"><Shelf title="People" why="Individual journals: a person's own writing."><JournalDirectory entries={match(people)} allNotes={notes} emptyMessage="No people match that search." /></Shelf></div>
               </>

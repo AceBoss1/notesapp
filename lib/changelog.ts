@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.365.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Near you in the feed: journals and posts by people who show a place inside yours. It starts with your country, and Try a narrower place picks your state or city. When a place runs out, the feed goes on further out and says so: \"That's everything from Ikeja. Next, Lagos State.\"" },
+      { kind: "added", text: "People near you in Explore → People: adults who show their place, nearest first, with Follow. People you blocked, or who blocked you, never appear." },
+      { kind: "added", text: "Near you in ClockIt-Na and NotesCube: videos by creators near you, each with its place." },
+      { kind: "added", text: "Notes Live puts lives by hosts from your state first, then your country. A live shows the host's state, never their city." },
+    ],
+  },
+  {
     version: "v0.364.0",
     bump: "minor",
     date: "2026-12-31",

@@ -45,6 +45,7 @@ import { downloadMediaVideo, mediaApi } from "@/lib/media-client";
 import { slideAt } from "@/lib/photo-reel";
 import { clockitProfileHref } from "@/lib/clockit-profile";
 import { creatorLink } from "@/lib/referrals";
+import NearYouBar, { useMyPlace } from "@/components/NearYouBar";
 import StoryNote from "@/components/valentine/StoryNote";
 
 // 👌 ClockIt-Na (/clockit): full screen, one video at a time. Each plays to its end and the next comes up; swipe (or ↑ ↓) to move on
@@ -57,7 +58,7 @@ import StoryNote from "@/components/valentine/StoryNote";
 // How long "Watch the full live on NotesCube" stays up at the end of a live's highlight before the next video.
 const FULL_LIVE_END_MS = 6_000;
 type Props = { feed: Feed; username?: string | null; remixesOf?: string | null; start?: string | null; days?: number; openComments?: boolean };
-const TABS: Feed[] = ["foryou", "following", "trending"];
+const TABS: Feed[] = ["foryou", "near", "following", "trending"];
 type ClockitSlide = FeedSlide | { kind: "people" };
 // How long the Suggested accounts slide stays up by itself before the next video; touching it keeps it there.
 const PEOPLE_SEC = 15;
@@ -68,6 +69,10 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   const [feed, setFeed] = useState<Feed>(username ? "creator" : remixesOf ? "remixes" : initialFeed);
   const [days, setDays] = useState(initialDays);
+  // Near you (components/NearYouBar.tsx): starts on the country; the chips narrow it.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const level = feed === "near" ? near.rings[nearRing]?.level : undefined;
   const [items, setItems] = useState<ClockitItem[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [owner, setOwner] = useState<ClockitOwner | null>(null);
@@ -145,23 +150,24 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
   useEffect(() => {
     if (user === undefined) return;
     if (feed === "following" && !user) { setItems([]); setNext(null); setState("ready"); return; }
+    if (feed === "near" && (!user || !level)) { setItems([]); setNext(null); setState(near.place === undefined && user ? "loading" : "ready"); return; }
     let live = true;
     setState("loading"); setItems([]); setIndex(0); setNext(null);
     const first = opening.current;
-    loadFeed({ feed, username: feed === "creator" ? username : null, remixesOf: feed === "remixes" ? remixesOf : null, start: first, days: feed === "trending" ? days : undefined })
+    loadFeed({ feed, username: feed === "creator" ? username : null, remixesOf: feed === "remixes" ? remixesOf : null, start: first, days: feed === "trending" ? days : undefined, level })
       .then((p) => { if (!live) return; opening.current = null; setItems(p.items); setNext(p.next); setOwner(p.owner ?? null); setState("ready"); })
       .catch((e) => { if (!live) return; setError(e instanceof Error ? e.message : "Couldn't load ClockIt-Na."); setState("error"); });
     return () => { live = false; };
-  }, [feed, days, user, username, remixesOf, reopen]);
+  }, [feed, days, user, username, remixesOf, reopen, level, near.place]);
 
   const more = useCallback(() => {
     if (!next || loadingMore.current) return;
     loadingMore.current = true;
-    loadFeed({ feed, username: feed === "creator" ? username : null, remixesOf: feed === "remixes" ? remixesOf : null, cursor: next, days: feed === "trending" ? days : undefined })
+    loadFeed({ feed, username: feed === "creator" ? username : null, remixesOf: feed === "remixes" ? remixesOf : null, cursor: next, days: feed === "trending" ? days : undefined, level })
       .then((p) => { setItems((cur) => { const have = new Set(cur.map((x) => x.post.id)); return [...cur, ...p.items.filter((x) => !have.has(x.post.id))]; }); setNext(p.next); })
       .catch(() => {})
       .finally(() => { loadingMore.current = false; });
-  }, [next, feed, username, remixesOf, days]);
+  }, [next, feed, username, remixesOf, days, level]);
 
   // The address follows the video on screen, so a copied link opens on it.
   useEffect(() => {
@@ -238,6 +244,9 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
           </div>
           {/* Who is live now (Notes Live's profile lives), with Go live first for whoever may go live; on a creator's videos, their live. */}
           {feed === "creator" ? (username ? <ClockitCreatorLive username={username} /> : null) : feed === "remixes" ? null : <ClockitLiveRow />}
+          {feed === "near" && user && near.rings.length > 0 && (
+            <div className="pointer-events-auto mt-2 flex justify-center"><NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} dark what="videos" /></div>
+          )}
           {feed === "trending" && (
             <div className="pointer-events-auto mt-2 flex justify-center gap-1.5">
               {TRENDING_DAYS.map((d) => (
@@ -251,6 +260,11 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
         {state === "loading" || ads === null ? <Centre>Loading…</Centre>
           : state === "error" ? <Centre>{error}</Centre>
           : feed === "following" && !user ? <Centre><Link href={`/login?next=${encodeURIComponent("/clockit?feed=following")}`} className="font-bold underline">Sign in</Link> to see videos from people you follow.</Centre>
+          : feed === "near" && (!user || !near.rings.length) ? (
+            <div className="h-full overflow-y-auto px-4 pb-6" style={{ paddingTop: topPad }}>
+              <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} dark what="videos" />
+            </div>
+          )
           : items.length === 0 && feed === "following" ? (
             <div className="h-full overflow-y-auto px-4 pb-6" style={{ paddingTop: topPad }}>
               <div className="mb-5 rounded-2xl bg-white/[0.07] px-4 py-4 text-center font-ui">
@@ -261,7 +275,7 @@ export default function ClockitFeed({ feed: initialFeed, username, remixesOf, st
             </div>
           ) : items.length === 0 ? (
             <Centre>
-              <p>{feed === "creator" ? "No videos here yet." : "No videos yet."}</p>
+              <p>{feed === "creator" ? "No videos here yet." : feed === "near" ? "No videos near you yet. Try a wider place." : "No videos yet."}</p>
               <Link href={CLOCKIT_CREATE_PATH} className="mt-4 inline-block rounded-full bg-crimson px-5 py-2.5 font-ui text-sm font-bold">Make the first one</Link>
             </Centre>
           ) : (

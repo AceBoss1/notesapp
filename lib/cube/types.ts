@@ -172,6 +172,7 @@ export type CubeVideoView = Omit<CubeVideoDoc, "dislikes"> & {
   // The watch page only: the subtitle languages this video has in its player (Stream's English track, then each one Translate with
   // Nana made, lib/cube/translate-server.ts), for the player's subtitle list.
   captionLangs?: string[];
+  place?: string; // Near you only: the smallest part of the place the channel's owner shows ("Ikeja", "Lagos State")
 };
 
 export type CubeComment = {

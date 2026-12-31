@@ -143,7 +143,9 @@ export type LiveCard = { id: string; title: string; hostUid: string; hostName: s
   // Goes out to ClockIt-Na (lib/live-destinations.ts onClockit): ClockIt-Na lists only these.
   clockit: boolean;
   // Popularity (lib/live-popularity.ts), in the lists of lives on now: its points, its place among them, and whether it's shown as Rising.
-  points?: number; place?: number; rising?: boolean; category?: string; state?: string };
+  points?: number; place?: number; rising?: boolean; category?: string; state?: string;
+  // Near you (lib/member-place.ts): the country and state the host shows on their profile, never the city, never a teen's.
+  hostPlace?: { country: string; state?: string } };
 export const cardOf = (id: string, r: RoomDoc, avatar: string): LiveCard => ({
   id, title: r.title, hostUid: r.hostUid, hostName: r.hostName, hostUsername: r.profile!.hostUsername, hostAvatar: avatar, poster: r.poster ?? "",
   watching: Math.max(r.listening ?? 0, Object.keys(r.joined ?? {}).length), startedAt: r.createdAt, audience: r.profile!.audience,
@@ -164,6 +166,17 @@ export async function liveNow(db: Firestore, limit = 20, now = Date.now()): Prom
   return (await rankedLives(db, now)).slice(0, limit).map(rankedCard);
 }
 export const resetLiveNowCache = resetRankedLives;
+// The host's place for Near you, added to each live on now: country and state only.
+export async function withHostPlaces(db: Firestore, lives: LiveCard[]): Promise<LiveCard[]> {
+  const uids = Array.from(new Set(lives.map((l) => l.hostUid))).filter(Boolean);
+  if (!uids.length) return lives;
+  const docs = await db.getAll(...uids.map((u) => db.doc(`users/${u}`)));
+  const by = new Map(docs.map((d) => {
+    const u = d.data() ?? {}, p = u.place as { country?: string; state?: string } | undefined;
+    return [d.id, u.teen === true || u.kid === true || !p?.country ? undefined : { country: p.country, ...(p.state ? { state: p.state } : {}) }];
+  }));
+  return lives.map((l) => (by.get(l.hostUid) ? { ...l, hostPlace: by.get(l.hostUid) } : l));
+}
 
 // The live a member is in right now from their profile, if this viewer may watch it (the LIVE ring and Join the live on the profile).
 export async function profileLiveOf(db: Firestore, hostUsername: string, viewerUid: string | null): Promise<(LiveCard & { canJoin: boolean }) | null> {

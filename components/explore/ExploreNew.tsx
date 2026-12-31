@@ -6,6 +6,7 @@ import Link from "@/components/IntentLink";
 import { useEffect, useState } from "react";
 import { DRAMA_LANGUAGES, type DramaCard } from "@/lib/drama";
 import type { Song } from "@/lib/songs";
+import { liveStateLabel, livesNearFirst, useMyPlace } from "@/components/NearYouBar";
 import type { LiveCard } from "@/lib/profile-lives-server";
 
 // What's new on #NotesApp, on Explore (owner, 3 Dec 2026: "there are plenty new things built that /explore should have"): a strip of
@@ -63,7 +64,8 @@ export function LivesTab({ q }: { q: string }) {
     fetch("/api/lives").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setUp(d.upcoming ?? [])).catch(() => setUp([]));
   }, []);
   const m = (s: string) => !q || s.toLowerCase().includes(q);
-  const lives = (now ?? []).filter((l) => m(l.title) || m(l.hostName) || m(l.hostUsername));
+  const near = useMyPlace();
+  const lives = livesNearFirst((now ?? []).filter((l) => m(l.title) || m(l.hostName) || m(l.hostUsername)), near.rings);
   const paid = (up ?? []).filter((l) => m(l.title) || m(l.hostName) || m(l.hostUsername));
   return (
     <div className="space-y-8">
@@ -80,7 +82,7 @@ export function LivesTab({ q }: { q: string }) {
                     <span className="absolute left-2 top-2 rounded bg-[#FE2C55] px-1.5 py-px text-[10px] font-extrabold uppercase text-white">Live</span>
                     <span className="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white">{l.watching.toLocaleString("en-GB")} watching</span>
                   </span>
-                  <span className="block p-2.5"><b className="line-clamp-2 font-ui text-sm text-ink">{l.title}</b><span className="block truncate text-xs text-slate">@{l.hostUsername}</span></span>
+                  <span className="block p-2.5"><b className="line-clamp-2 font-ui text-sm text-ink">{l.title}</b><span className="block truncate text-xs text-slate">@{l.hostUsername}</span>{l.hostPlace && <span className="block truncate text-xs text-crimson">📍 {liveStateLabel(l.hostPlace)}</span>}</span>
                 </Link>
               </li>
             ))}

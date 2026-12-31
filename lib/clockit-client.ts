@@ -6,12 +6,13 @@ import type { ClockitFeed, RemixSort } from "./clockit";
 import type { NewFollowersPage } from "./clockit-notices-server";
 
 // 👌 ClockIt-Na from the browser (lib/clockit.ts). Every call goes through /api/clockit and /api/media, as whoever is signed in.
-export function loadFeed(o: { feed: ClockitFeed; cursor?: string | null; start?: string | null; username?: string | null; days?: number; remixesOf?: string | null }): Promise<ClockitPage> {
+export function loadFeed(o: { level?: string; feed: ClockitFeed; cursor?: string | null; start?: string | null; username?: string | null; days?: number; remixesOf?: string | null }): Promise<ClockitPage> {
   const q = new URLSearchParams();
   if (o.username) q.set("u", o.username); else if (o.remixesOf) q.set("remixes", o.remixesOf); else q.set("feed", o.feed);
   if (o.cursor) q.set("cursor", o.cursor);
   if (o.start) q.set("v", o.start);
   if (o.days) q.set("days", String(o.days));
+  if (o.level) q.set("level", o.level);
   return mediaApi<ClockitPage>(`/api/clockit?${q.toString()}`);
 }
 // The pile of remixes behind a video's 🔁 count (GET /api/clockit/remixes).

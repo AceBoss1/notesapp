@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   try {
     const p = req.nextUrl.searchParams;
     const viewer = await cubeViewer(req);
-    return NextResponse.json(await feed(getAdminDb(), viewer, { tab: p.get("tab"), category: p.get("category"), cursor: p.get("cursor") }), { headers: NO_STORE });
+    return NextResponse.json(await feed(getAdminDb(), viewer, { tab: p.get("tab"), category: p.get("category"), cursor: p.get("cursor"), level: p.get("level") }), { headers: NO_STORE });
   } catch (err) {
     return cubeFail(err, "Couldn't load videos");
   }

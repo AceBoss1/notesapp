@@ -3,6 +3,8 @@ import { MediaError, relationOf, toView, type MediaDeps } from "./media-server";
 import { mediaPageVisible, mediaVisible, type MediaPostDoc, type MediaPostView, type Relation } from "./media-rules";
 import { hearsOnlyFromFollowed } from "./young";
 import { tellSave } from "./clockit-notices-server";
+import { getPlace } from "./member-place-server";
+import { nearestFirst, placeShort, rings, type PublicPlace } from "./member-place";
 import {
   PAGE_SIZE, POOL_SIZE, REMIX_PILE_MAX, cursorOf, isPostId, offsetOf, markOwn, rankForYou, rankTrending, sortRemixes, startWith, withHidden, withSaved,
   type ClockitFeed, type RankInput, type RemixSort,
@@ -59,7 +61,7 @@ const ownerOf = (uid: string, u: Record<string, unknown>, username: string): Clo
 });
 
 // remixesOf and sort: the Remixes feed (every remix of one video). pageSize: the pile asks for more than a page at once.
-export type FeedInput = { feed: ClockitFeed; cursor?: unknown; start?: unknown; username?: unknown; days?: number; remixesOf?: unknown; sort?: RemixSort; pageSize?: number };
+export type FeedInput = { level?: unknown; feed: ClockitFeed; cursor?: unknown; start?: unknown; username?: unknown; days?: number; remixesOf?: unknown; sort?: RemixSort; pageSize?: number };
 
 export async function clockitFeed(db: Firestore, viewer: Person | null, input: FeedInput, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitPage> {
   const offset = offsetOf(input.cursor);
@@ -111,6 +113,10 @@ export async function clockitFeed(db: Firestore, viewer: Person | null, input: F
     // home feed showed his video). They rank like anyone's, without the follow boost, and say "Your video".
     const pool = snap.docs.map((d) => rowOf(d.id, d.data() as MediaPostDoc)).filter((r) => r.doc.audience === "everyone" && !!r.doc.video);
     if (input.feed === "trending") rows = rankTrending(pool, now, input.days ?? 7);
+    else if (input.feed === "near") {
+      if (!viewer) throw new MediaError(401, "Sign in and add your place to see videos near you.");
+      rows = await nearOrder(db, viewer.uid, rankForYou(pool, now, new Set()), input.level);
+    }
     else {
       const names = viewer ? await followedUsernames(db, viewer.uid) : [];
       followingSet = new Set(names);
@@ -233,3 +239,23 @@ export async function clockitRemixes(db: Firestore, viewer: Person | null, id: u
   return { total: Math.max(total, tiles.length), tiles };
 }
 // Account deletion removes clockitPrefs/{uid} (Not interested and Saved) with the rest of Media (lib/account-server.ts).
+
+// Near you: the viewer's own saved place (private) picks the rings; creators are matched by the place they show today, so older videos
+// come up once their creator adds a place. Nearest first inside the chosen ring, then each wider ring, then everywhere else.
+async function nearOrder<R extends Row & { why: string }>(db: Firestore, viewerUid: string, ranked: R[], level: unknown): Promise<R[]> {
+  const mine = await getPlace(db, viewerUid);
+  const wide = rings(mine, { teen: mine?.teen }).reverse();
+  if (!wide.length) return [];
+  const chosen = Math.max(0, wide.findIndex((r) => r.level === level));
+  const order = wide.slice(0, chosen + 1).reverse();
+  const uids = Array.from(new Set(ranked.map((r) => r.ownerUid))).filter(Boolean);
+  const places = new Map<string, PublicPlace | undefined>();
+  for (let i = 0; i < uids.length; i += 300) {
+    const snaps = await db.getAll(...uids.slice(i, i + 300).map((u) => db.doc(`users/${u}`)));
+    snaps.forEach((d) => places.set(d.id, d.data()?.teen === true ? undefined : (d.data()?.place as PublicPlace | undefined)));
+  }
+  return nearestFirst(ranked, (r) => places.get(r.ownerUid), order).map(({ item, ring }) => {
+    const p = places.get(item.ownerUid);
+    return { ...item, why: Number.isFinite(ring) && placeShort(p) ? `📍 ${placeShort(p)}` : item.why };
+  });
+}

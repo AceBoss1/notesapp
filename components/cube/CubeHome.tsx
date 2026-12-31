@@ -11,12 +11,13 @@ import { LiveNowRow } from "./CubeLive";
 import { ComingUpRow } from "./CubeUpcoming";
 import { CubeMoreButton } from "./CubeMore";
 import CubeSuggested from "./CubeSuggested";
+import NearYouBar, { useMyPlace } from "@/components/NearYouBar";
 
 // NotesCube Home (owner, 2 Dec 2026): Home / Trending / Latest (?tab=), a row of category chips (?category=), and the grid of video cards
 // from GET /api/cube/feed, with "Load more" following the cursor. The tab and category live in the address, so a chip can be shared and
 // Back works. Guests see public videos; a signed-in member's token is sent once Firebase has answered (the server may tailor Home).
-export type CubeTab = "home" | "trending" | "latest";
-const TABS: { id: CubeTab; label: string }[] = [{ id: "home", label: "Home" }, { id: "trending", label: "Trending" }, { id: "latest", label: "Latest" }];
+export type CubeTab = "home" | "near" | "trending" | "latest";
+const TABS: { id: CubeTab; label: string }[] = [{ id: "home", label: "Home" }, { id: "near", label: "📍 Near you" }, { id: "trending", label: "Trending" }, { id: "latest", label: "Latest" }];
 type Feed = { videos: CubeVideoView[]; next?: string };
 
 export default function CubeHome({ tab, category }: { tab: CubeTab; category: string }) {
@@ -27,13 +28,18 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
   const [more, setMore] = useState(false);
   const [moreError, setMoreError] = useState("");
   const run = useRef(0);
+  // Near you (components/NearYouBar.tsx): starts on the country; the chips narrow it.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const level = tab === "near" ? near.rings[nearRing]?.level : undefined;
 
   const url = useCallback((cursor?: string) => {
     const q = new URLSearchParams({ tab });
     if (category) q.set("category", category);
     if (cursor) q.set("cursor", cursor);
+    if (level) q.set("level", level);
     return `/api/cube/feed?${q}`;
-  }, [tab, category]);
+  }, [tab, category, level]);
 
   const load = useCallback(async () => {
     const mine = ++run.current;
@@ -85,8 +91,9 @@ export default function CubeHome({ tab, category }: { tab: CubeTab; category: st
             <Link key={c} href={cubeHref.home(tab, c)} aria-current={category === c ? "page" : undefined} className="cube-chip">{c}</Link>
           ))}
         </div>
-        <CubeMoreButton tab={tab} />
+        <CubeMoreButton tab={tab === "near" ? "home" : tab} />
         </div>
+        {tab === "near" && <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} dark what="videos" className="mt-3" />}
       </div>
 
       <h1 className="sr-only">{tab === "trending" ? "Trending on NotesCube" : tab === "latest" ? "Latest on NotesCube" : "NotesCube"}{category ? `: ${category}` : ""}</h1>

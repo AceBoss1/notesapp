@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     const remixesOf = p.get("remixes");
     const feedParam = p.get("feed");
     const feed = username ? "creator" : remixesOf ? "remixes" : isClockitFeed(feedParam) && feedParam !== "creator" && feedParam !== "remixes" ? feedParam : "foryou";
-    return NextResponse.json(await clockitFeed(getAdminDb(), viewer, { feed, cursor: p.get("cursor"), start: p.get("v"), username, days: cleanDays(p.get("days")), remixesOf, sort: p.get("sort") === "new" ? "new" : "top" }, mediaDeps()));
+    return NextResponse.json(await clockitFeed(getAdminDb(), viewer, { feed, cursor: p.get("cursor"), start: p.get("v"), username, days: cleanDays(p.get("days")), level: p.get("level"), remixesOf, sort: p.get("sort") === "new" ? "new" : "top" }, mediaDeps()));
   } catch (err) {
     return mediaFail(err, "Couldn't load ClockIt-Na");
   }

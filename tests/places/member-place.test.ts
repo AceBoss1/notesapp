@@ -1,6 +1,6 @@
 // Your place (lib/member-place.ts): what a member may save, what others see, and how "near you" matches. npm run test:place
 import assert from "node:assert/strict";
-import { cleanPlace, inRing, nearestFirst, nextRingNote, placeLabel, placeShort, publicPlace, rings, PlaceError } from "../../lib/member-place";
+import { cleanPlace, inRing, livesNearFirst, liveStateLabel, nearSections, nearestFirst, nextRingNote, placeLabel, placeShort, publicPlace, rings, PlaceError } from "../../lib/member-place";
 
 // Saving
 assert.equal(cleanPlace({ country: "" }), null, "an empty country removes the place");
@@ -44,5 +44,29 @@ const sorted = nearestFirst(people, (x) => x.p, mine);
 assert.deepEqual(sorted.map((x) => x.item.n), ["city", "state", "country", "far", "none"]);
 assert.equal(nextRingNote(mine, 0, 1), "That's everything from Ikeja. Next, Lagos State.");
 assert.equal(nextRingNote(mine, 2, Infinity), "That's everything from Nigeria. Next, everywhere.");
+
+// Near you lists: widest first in the chips (country is where everyone starts), then the chosen ring and each wider one.
+{
+  const wide = rings({ country: "NG", state: "Lagos", city: "Ikeja" }).reverse();
+  assert.deepEqual(wide.map((r) => r.label), ["Nigeria", "Lagos State", "Ikeja"], "the chips start on the country");
+  const posts = [
+    { n: "kano", p: { country: "NG", state: "Kano" } }, { n: "ikeja", p: { country: "NG", state: "Lagos", city: "Ikeja" } },
+    { n: "accra", p: { country: "GH" } }, { n: "lagos", p: { country: "NG", state: "Lagos" } }, { n: "nobody", p: undefined },
+  ];
+  const byCity = nearSections(posts, (x) => x.p, wide, 2);
+  assert.deepEqual(byCity.map((s) => s.items.map((x) => x.n)), [["ikeja"], ["lagos"], ["kano"], ["accra", "nobody"]]);
+  assert.deepEqual(byCity.map((s) => s.note), ["", "That's everything from Ikeja. Next, Lagos State.", "That's everything from Lagos State. Next, Nigeria.", "That's everything from Nigeria. Next, everywhere."]);
+  const byCountry = nearSections(posts, (x) => x.p, wide, 0);
+  assert.deepEqual(byCountry.map((s) => s.items.map((x) => x.n)), [["kano", "ikeja", "lagos"], ["accra", "nobody"]], "country: everyone in Nigeria, in feed order");
+  // An empty ring in between is skipped, and its note carried on.
+  const skip = nearSections(posts.filter((x) => x.n !== "lagos"), (x) => x.p, wide, 2);
+  assert.deepEqual(skip.map((s) => s.note), ["", "That's everything from Ikeja. Next, Nigeria.", "That's everything from Nigeria. Next, everywhere."]);
+  assert.deepEqual(nearSections(posts, (x) => x.p, [], 0), [{ note: "", items: posts }], "no place: the list as it is");
+  // Lives: the host's state, then country, then everyone; the city never counts.
+  const lives = [{ id: "a", hostPlace: { country: "GH" } }, { id: "b", hostPlace: { country: "NG", state: "Kano" } }, { id: "c" }, { id: "d", hostPlace: { country: "NG", state: "Lagos" } }];
+  assert.deepEqual(livesNearFirst(lives, wide).map((l) => l.id), ["d", "b", "a", "c"]);
+  assert.equal(liveStateLabel({ country: "NG", state: "Lagos" }), "Lagos State");
+  assert.equal(liveStateLabel({ country: "GH" }), "Ghana");
+}
 
 console.log("PLACE OK");

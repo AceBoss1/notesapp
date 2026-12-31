@@ -312,6 +312,14 @@ People can only find you by what you show. If you saved Ikeja but show state and
 
 **When you join:** on the step where you follow at least 5 people, add your place and the list starts with your country. Tap your state or city to narrow it, or **Everyone** to see all.
 
+**Near you, everywhere:** once you add a place, look near you in:
+- **Feed → Near you**: journals and posts by people who show a place inside yours
+- **Explore → People → People near you**: adults who show their place, with Follow. People you blocked, or who blocked you, never appear
+- **ClockIt-Na → Near you** and **NotesCube → 📍 Near you**: videos by creators near you, each with its place
+- **Notes Live**: lives by hosts from your state come first, then your country. A live shows the host's state, never their city
+
+Each starts with your **country**, with **Try a narrower place** to pick your state or city. When the place you picked runs out, the list goes on further out and says so: "That's everything from Ikeja. Next, Lagos State." Older posts come up too, once their writer adds a place.
+
 **What we never do:** we never read your phone's location, and we never show a street or a distance. #NotesApp's team can see the place you save, including the parts you hide, to keep the community safe.
 
 **Teens and children:** in teen mode your place is never on your profile and keeps your state at most. Nobody can find you by it; it only helps you find public journals, videos and lives from your state. Children's profiles don't have a place.

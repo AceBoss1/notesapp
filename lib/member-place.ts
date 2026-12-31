@@ -145,3 +145,41 @@ export function nextRingNote(rs: Ring[], from: number, to: number): string {
   const next = Number.isFinite(to) ? rs[to]?.label : "";
   return `That's everything from ${here}. Next, ${next || "everywhere"}.`;
 }
+
+// ── Near you lists (components/NearYouBar.tsx) ──
+export type NearSection<T> = { note: string; items: T[] };
+
+// The chosen ring (an index into the widest-first list), then each wider ring, then everywhere else.
+export function nearSections<T>(items: T[], placeOf: (t: T) => Partial<PublicPlace> | null | undefined, wide: Ring[], chosen: number, everywhere = true): NearSection<T>[] {
+  if (!wide[chosen]) return [{ note: "", items }];
+  const order = wide.slice(0, chosen + 1).reverse(); // chosen first, then wider
+  const out: NearSection<T>[] = order.map(() => ({ note: "", items: [] as T[] }));
+  const rest: T[] = [];
+  for (const it of items) {
+    const i = order.findIndex((r) => inRing(placeOf(it), r));
+    if (i < 0) rest.push(it); else out[i].items.push(it);
+  }
+  out.forEach((s, i) => { if (i > 0) s.note = `That's everything from ${order[i - 1].label}. Next, ${order[i].label}.`; });
+  if (everywhere && rest.length) out.push({ note: `That's everything from ${order[order.length - 1].label}. Next, everywhere.`, items: rest });
+  // Drop empty wider rings, carrying their note onto the next one that has something.
+  const kept: NearSection<T>[] = [];
+  let lastLabel = order[0].label;
+  out.forEach((s, i) => {
+    if (i === 0) { kept.push(s); return; }
+    if (!s.items.length) return;
+    const next = i < order.length ? order[i].label : "everywhere";
+    kept.push({ ...s, note: `That's everything from ${lastLabel}. Next, ${next}.` });
+    lastLabel = next;
+  });
+  return kept;
+}
+
+// Lives on now, near you first (owner, 31 Dec 2026: "Lives show the state from the host's profile, never the city"): the host's state,
+// then their country, then everyone else, each kept in its own order (most popular first).
+export function livesNearFirst<T extends { hostPlace?: { country: string; state?: string } }>(lives: T[], wide: Ring[]): T[] {
+  const order = wide.filter((r) => r.level !== "city").reverse(); // state, country
+  if (!order.length) return lives;
+  const rank = (l: T) => { const i = order.findIndex((r) => inRing(l.hostPlace, r)); return i < 0 ? order.length : i; };
+  return lives.map((l, i) => ({ l, i, r: rank(l) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.l);
+}
+export const liveStateLabel = (p?: { country: string; state?: string }) => (p ? (p.state ? stateLabel(p.state, p.country) : countryName(p.country)) : "");

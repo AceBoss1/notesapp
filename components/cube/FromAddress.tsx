@@ -27,10 +27,10 @@ function useCubeTitle(title: string | null) {
 export function CubeHomeFromAddress() {
   const sp = useSearchParams();
   const t = sp.get("tab");
-  const tab: CubeTab = t === "trending" || t === "latest" ? t : "home";
+  const tab: CubeTab = t === "trending" || t === "latest" || t === "near" ? t : "home";
   const c = sp.get("category") || "";
   const category = (CUBE_CATEGORIES as readonly string[]).includes(c) ? c : "";
-  useCubeTitle(tab === "trending" ? "Trending" : tab === "latest" ? "Latest" : null);
+  useCubeTitle(tab === "trending" ? "Trending" : tab === "latest" ? "Latest" : tab === "near" ? "Near you" : null);
   return <CubeHome key={`${tab}|${category}`} tab={tab} category={category} />;
 }
 

@@ -6,6 +6,8 @@ import {
 } from "./rules";
 import { MEANING_MIN, blendSearch, nearest } from "./ai";
 import { meaningPool, queryVector, type CubeAiDeps } from "./ai-server";
+import { getPlace } from "../member-place-server";
+import { nearestFirst, placeShort, rings, type PublicPlace } from "../member-place";
 import { between, byPublished, channelFromProfile, lagosDay, orIndexless, ownersOf, snapVideo, toChannel, toView, type CubeChannelStored, type CubeVideoStored } from "./core-server";
 
 // NotesCube's feeds and search (owner, 2 Dec 2026). A scaffold's approach, on purpose:
@@ -16,8 +18,8 @@ import { between, byPublished, channelFromProfile, lagosDay, orIndexless, owners
 // next step is a ranked collection written by a cron. Blocks aren't applied to feeds (they are on the watch page, comments and
 // subscribing); suspended owners are dropped per page. Indexes: firestore.indexes.json (cubeVideos visibility + status [+ category] +
 // publishedAt / lastViewedAt; searchTerms + visibility + status).
-export type FeedTab = "home" | "trending" | "latest";
-const isTab = (t: unknown): t is FeedTab => t === "home" || t === "trending" || t === "latest";
+export type FeedTab = "home" | "trending" | "latest" | "near";
+const isTab = (t: unknown): t is FeedTab => t === "home" || t === "trending" || t === "latest" || t === "near";
 
 function base(db: Firestore, category: string | null): Query {
   let q: Query = db.collection("cubeVideos").where("visibility", "==", "public").where("status", "==", "ready");
@@ -35,16 +37,33 @@ export async function cards(db: Firestore, vids: CubeVideoStored[], viewer: Pick
 }
 
 export async function feed(
-  db: Firestore, viewer: CubeViewer | null, input: { tab?: unknown; category?: unknown; cursor?: unknown }, now = new Date(),
+  db: Firestore, viewer: CubeViewer | null, input: { tab?: unknown; category?: unknown; cursor?: unknown; level?: unknown }, now = new Date(),
 ): Promise<{ videos: CubeVideoView[]; next?: string }> {
   const tab: FeedTab = isTab(input.tab) ? input.tab : "home";
   const category = isCategory(input.category) ? input.category : null;
   if (tab === "latest") return latest(db, viewer, category, input.cursor);
-  const field = tab === "home" ? "publishedAt" : "lastViewedAt";
+  const field = tab === "home" || tab === "near" ? "publishedAt" : "lastViewedAt";
   const win = await orIndexless(`${tab} feed`, async () => (await base(db, category).orderBy(field, "desc").limit(CUBE_FEED_WINDOW).get()).docs.map((d) => snapVideo(d)!),
     async () => (await base(db, category).limit(500).get()).docs.map((d) => snapVideo(d)!)
       .sort((a, b) => String(b[field] ?? "").localeCompare(String(a[field] ?? "")) || b.id.localeCompare(a.id)).slice(0, CUBE_FEED_WINDOW));
   const ok = win.filter((v) => listable(v, viewer));
+  if (tab === "near") {
+    // Near you (lib/member-place.ts): channels matched by the place their owner shows today, inside the viewer's chosen place first.
+    if (!viewer) return { videos: [] };
+    const mine = await getPlace(db, viewer.uid);
+    const wide = rings(mine, { teen: mine?.teen }).reverse();
+    if (!wide.length) return { videos: [] };
+    const order = wide.slice(0, Math.max(0, wide.findIndex((r) => r.level === input.level)) + 1).reverse();
+    const uids = Array.from(new Set(ok.map((v) => v.channelUid))).filter(Boolean);
+    const places = new Map<string, PublicPlace | undefined>();
+    for (let i = 0; i < uids.length; i += 300) {
+      (await db.getAll(...uids.slice(i, i + 300).map((u) => db.doc(`users/${u}`)))).forEach((d) => places.set(d.id, d.data()?.teen === true ? undefined : d.data()?.place));
+    }
+    const near = nearestFirst(rankHome(ok, now), (v) => places.get(v.channelUid), order);
+    const p = page(near.map((x) => x.item), offsetCursor(input.cursor));
+    const vids = await cards(db, p.items, viewer);
+    return { videos: vids.map((v) => ({ ...v, ...(placeShort(places.get(v.channelUid)) ? { place: placeShort(places.get(v.channelUid)) } : {}) })), ...(p.next ? { next: p.next } : {}) };
+  }
   const ranked = tab === "home" ? rankHome(ok, now) : rankTrending(ok, lagosDay(now));
   const p = page(ranked, offsetCursor(input.cursor));
   return { videos: await cards(db, p.items, viewer), ...(p.next ? { next: p.next } : {}) };

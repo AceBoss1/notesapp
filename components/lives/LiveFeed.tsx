@@ -12,6 +12,7 @@ import type { LiveCard } from "@/lib/profile-lives-server";
 import GuestLive from "./GuestLive";
 import LivePlayer, { FeedGate, useSignedIn } from "./LivePlayer";
 import { Summary } from "./ProfileLive";
+import { livesNearFirst, useMyPlace } from "@/components/NearYouBar";
 import { useGoLive } from "./useGoLive";
 
 // Notes Live (/lives, and /live/<id> starting at that live): a full-screen vertical feed of the lives on now, one per screen, swiped
@@ -54,12 +55,18 @@ export default function LiveFeed({ startId }: { startId?: string }) {
 
   // The lives on now, every 30 seconds. Lives already in the feed keep their place (so nothing jumps under your thumb); new ones join
   // at the end, and one that has ended stays until you scroll to it, where it says so.
+  // Near you first (components/NearYouBar.tsx livesNearFirst), on the first load only, so the feed never jumps while you watch.
+  const near = useMyPlace();
+  const nearReady = near.place !== undefined;
+  const nearRings = useRef(near.rings);
+  nearRings.current = near.rings;
   useEffect(() => {
+    if (!nearReady) return;
     let dead = false;
     const load = () => capi<{ lives: LiveCard[] }>("/api/lives?live_now=1").then((r) => {
       if (dead) return;
       setLives((prev) => {
-        if (!prev) return r.lives;
+        if (!prev) return livesNearFirst(r.lives, nearRings.current);
         const fresh = new Map(r.lives.map((l) => [l.id, l]));
         return [...prev.map((l) => fresh.get(l.id) ?? l), ...r.lives.filter((l) => !prev.some((p) => p.id === l.id))];
       });
@@ -67,7 +74,7 @@ export default function LiveFeed({ startId }: { startId?: string }) {
     void load();
     const t = window.setInterval(load, 30_000);
     return () => { dead = true; window.clearInterval(t); };
-  }, []);
+  }, [nearReady]);
 
   // Back from joining or signing in while watching as a guest (docs/GUEST_LIVES.md): counted once for the host, then in.
   useEffect(() => {

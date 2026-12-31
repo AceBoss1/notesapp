@@ -90,6 +90,7 @@ export function VideoCard({ v, now }: { v: CubeVideoView; now?: Date }) {
             <ChannelTick verified={v.channel.verified} size={13} />
           </p>
           <p className="text-[13px] text-[#a3a3a3]">{viewsAndAge(v, now)}</p>
+          {v.place && <p className="text-[12px] text-[#e8c77d]">📍 {v.place}</p>}
         </div>
       </div>
     </article>
