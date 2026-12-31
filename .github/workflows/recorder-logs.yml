@@ -1,0 +1,19 @@
+name: Recorder logs (read only, temporary)
+# Prints the room recorder's Cloud Run log lines from the last 24 hours, with tokens and stream addresses blanked. Deploys nothing.
+on:
+  push:
+    branches: ["claude/recorder-logs-*"]
+jobs:
+  logs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: "${{ secrets.GCP_SA_KEY }}" }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Recorder log lines, last 24 hours
+        run: |
+          gcloud config set project "${{ secrets.GCP_PROJECT_ID }}" >/dev/null 2>&1
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="room-recorder" AND timestamp>="'"$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)"'"' \
+            --limit 800 --order asc --format='value(timestamp,resource.labels.revision_name,textPayload,httpRequest.requestMethod,httpRequest.requestUrl,httpRequest.status)' 2>&1 \
+            | sed -E 's/(token=)[^&" ]+/\1[hidden]/g; s#rtmps?://[^ "]+#[address]#g' | cut -c1-400
