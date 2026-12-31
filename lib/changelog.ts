@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.362.1",
+    bump: "patch",
+    date: "2026-12-31",
+    changes: [
+      { kind: "fixed", text: "Recorded lives record again. The recorder was refusing every live because it only accepted our new web address while the site still used its current one, so hosts saw \"The recorder couldn't join\"." },
+    ],
+  },
+  {
     version: "v0.362.0",
     bump: "minor",
     date: "2026-12-31",

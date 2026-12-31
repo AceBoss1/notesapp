@@ -64,7 +64,7 @@ gcloud run deploy room-recorder \
 - **The big size** (8 vCPU, 8 GiB, one live each) is for a live with a crowd page: it encodes three more sizes. See `docs/ELECTION_COVERAGE.md`.
 - **`--no-cpu-throttling`** (CPU always allocated) is required: a recording runs long after the `/start` request has been answered,
   and Cloud Run would otherwise freeze the instance between requests. You pay for the instance while it is up.
-- **`APP_ORIGIN`**: the site's own address (the same origin as `NEXT_PUBLIC_SITE_URL`). The recorder refuses to open or upload to any
+- **`APP_ORIGIN`**: (several may be given, separated by commas; `https://www.notesapp.name.ng` and `https://www.naapp.tech` are always allowed as well, since 31 Dec 2026) the site's own address (the same origin as `NEXT_PUBLIC_SITE_URL`). The recorder refuses to open or upload to any
   other origin, so a leaked secret can't make it browse elsewhere.
 - **`MAX_RECORDINGS`**: recordings one instance runs at once (each is a Chromium tab; about 300 to 500 MB and half a CPU with video).
   With `--max-instances 3` and `MAX_RECORDINGS=3`, nine lives can be recorded at once; a tenth gets "busy" and its host sees that the

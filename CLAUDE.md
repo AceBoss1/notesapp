@@ -102,3 +102,12 @@ Every public page for any of our brands or products (Media Studio Pro, NotesChat
   everywhere".
 - **Lets anyone with a #NotesApp account sign straight in**, with "Already on #NotesApp? Sign in", without making a fresh account. An email
   already on #NotesApp signs in; it is never refused or duplicated.
+
+## Everything accepts both domains (owner, 31 Dec 2026)
+
+Owner: "as a rule anything built should accept both".
+
+Anything that checks where a request or page comes from (an allowed origin, a host, CORS, a callback address, a service's `APP_ORIGIN`,
+passkeys, Turnstile, sign-in domains) accepts **both** of our domains, `notesapp.name.ng` and `naapp.tech` (with `www.` and the
+subdomains), never just one. A setting that names one address adds to that pair; it never narrows it. On 31 Dec 2026 the room
+recorder allowed only `https://www.naapp.tech` while the live site sent `www.notesapp.name.ng`, so every recorded live failed.

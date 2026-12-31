@@ -21,8 +21,10 @@
 //   POST /stop   { rid }                                                          (signed)  → 202
 //   GET  /health                                                                            → { ok, recording }
 //
-// Settings (environment): RECORDER_SECRET (the same as the app's), PORT (Cloud Run sets it), APP_ORIGIN (optional: the only origin the
-// recorder will open and upload to, e.g. https://www.example.com; without it, pageUrl and uploadUrl must at least share an origin),
+// Settings (environment): RECORDER_SECRET (the same as the app's), PORT (Cloud Run sets it), APP_ORIGIN (optional: the origin the
+// recorder will open and upload to, e.g. https://www.example.com, or several separated by commas; without it, pageUrl and uploadUrl
+// must at least share an origin). Our own two main-site addresses are always allowed (OUR_ORIGINS), because the site answers on both
+// and APP_ORIGIN named only the new one while the live site still sends its old address (31 Dec 2026: every job was refused).
 // MAX_RECORDINGS (at once on one instance, default 4).
 import http from "node:http";
 import { spawn } from "node:child_process";
@@ -34,7 +36,9 @@ import { SIGNATURE_HEADER, signBody, verifySignature } from "./sign.mjs";
 
 const SECRET = (process.env.RECORDER_SECRET || "").trim();
 const PORT = Number(process.env.PORT || 8080);
-const APP_ORIGIN = (process.env.APP_ORIGIN || "").trim().replace(/\/$/, "");
+const OUR_ORIGINS = ["https://www.notesapp.name.ng", "https://www.naapp.tech"];
+const APP_ORIGINS = (process.env.APP_ORIGIN || "").split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean);
+const ALLOWED = APP_ORIGINS.length ? new Set([...APP_ORIGINS, ...OUR_ORIGINS]) : null;
 const MAX = Math.max(1, Number(process.env.MAX_RECORDINGS || 4));
 if (!SECRET) { console.error("RECORDER_SECRET is required"); process.exit(1); }
 
@@ -235,7 +239,7 @@ const sameOrigin = (a, b) => { try { return new URL(a).origin === new URL(b).ori
 function okJob(j) {
   if (!j || typeof j.rid !== "string" || !/^[A-Za-z0-9_-]{6,80}$/.test(j.rid) || typeof j.pageUrl !== "string" || typeof j.uploadUrl !== "string") return false;
   if (!/^https?:\/\//.test(j.pageUrl) || !sameOrigin(j.pageUrl, j.uploadUrl)) return false;
-  return !APP_ORIGIN || new URL(j.pageUrl).origin === APP_ORIGIN;
+  return !ALLOWED || ALLOWED.has(new URL(j.pageUrl).origin);
 }
 
 
@@ -250,7 +254,7 @@ http.createServer(async (req, res) => {
     if (!verifySignature(SECRET, req.headers[SIGNATURE_HEADER], raw)) return send(401, { error: "bad signature" });
     const body = JSON.parse(raw.toString() || "{}");
     if (req.url === "/start") {
-      if (!okJob(body)) return send(400, { error: "bad job" });
+      if (!okJob(body)) return send(400, { error: ALLOWED && typeof body?.pageUrl === "string" && /^https?:\/\//.test(body.pageUrl) && !ALLOWED.has(new URL(body.pageUrl).origin) ? `bad job: ${new URL(body.pageUrl).origin} isn't an allowed site address (APP_ORIGIN)` : "bad job" });
       const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
       if (/^[a-z0-9.-]+\.run\.app$/i.test(host)) selfUrl = `https://${host}`;
       if (running.has(body.rid)) return send(202, { ok: true, already: true });
