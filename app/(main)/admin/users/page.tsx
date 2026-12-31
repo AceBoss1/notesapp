@@ -354,9 +354,7 @@ export default function AdminUsersPage() {
       </div>
       <p className="mt-3 text-sm text-slate max-w-xl">
         Everyone who's signed up on the site, including organisation
-        accounts and the founder accounts. Shared with Precheks — same
-        `users` collection — so anyone who's ever signed up on either site
-        shows up here.
+        accounts and the founder accounts.
       </p>
       <p className="mt-3 text-sm text-slate max-w-xl">
         Publishing: "Staff" and "Volunteer" accounts can publish their own
@@ -507,7 +505,7 @@ export default function AdminUsersPage() {
                         </span>
                       </p>
                       {sig?.noSignIn ? (
-                        <p className="text-xs text-slate mt-0.5">{sig.noSignIn === "child" ? "Child profile on a parent's account: no email of its own" : "No sign-in record, so no email (a profile without a login, for example one shared from Precheks)"}</p>
+                        <p className="text-xs text-slate mt-0.5">{sig.noSignIn === "child" ? "Child profile on a parent's account: no email of its own" : "No sign-in record, so no email (a profile without a login)"}</p>
                       ) : (
                         <p className="text-xs text-slate mt-0.5"><Masked kind="member-email" subject={u.uid} masked={emails[u.uid]} page="Users" /></p>
                       )}

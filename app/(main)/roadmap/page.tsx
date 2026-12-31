@@ -455,6 +455,7 @@ export default async function RoadmapPage() {
               <li>Discount codes on every plan for your shop, downloads, courses and sessions, and #NotesApp&apos;s own codes for plans (the first payment), boosts, Nana credit, merch and add-ons; coupons in shops and as shareable cards, My coupons, affiliate codes, and Nana applying the best coupon at every checkout — see <Link href="/help/discount-codes" className="text-crimson underline">Discount codes</Link></li>
               <li><Link href="/profile/referrals" className="text-crimson underline">Referrals</Link> (a friend&apos;s first month of a plan free; 20% of their plan payments to you for 12 months) and the <Link href="/affiliates" className="text-crimson underline">affiliate marketplace</Link>: promote publishers&apos; products for a share of each sale, taken as cash or as Credit with 10% more</li>
               <li>Your invite link on <Link href="/profile/referrals" className="text-crimson underline">Referrals</Link>: an install link with your name, and how many opened it, joined, installed the app and are still active (<Link href="/help/invite-link" className="text-crimson underline">how it&apos;s counted</Link>)</li>
+              <li>&ldquo;Let&apos;s connect on #NotesApp&rdquo;: your referral and invite links show <i>Connect with your name on #NotesApp</i> when shared, with a picture of your name and photo, and a Share button sends them</li>
               <li>Comments, likes, shares, follow — all real, all working</li>
             </ul>
           </div>

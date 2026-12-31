@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/moments-client";
 import { familyHost } from "@/lib/host";
 import { inviteLink, type InviteStats } from "@/lib/growth";
-import { CopyLink } from "./ReferralsPanel";
+import { CopyLink, ShareConnect } from "./ReferralsPanel";
 
 // Your invite link (docs/GROWTH.md): the member's install link, app.<domain>/install?by=<username>, and their own numbers: how many
 // opened it this month, joined through them (the link, their /r/ link or their code), installed the app and are still active.
@@ -34,7 +34,7 @@ export default function InviteLinkCard({ username }: { username: string }) {
         <p className="break-all font-ui text-sm font-bold text-ink">{link.replace(/^https?:\/\//, "") || "…"}</p>
         <p className="mt-1 text-xs text-slate">Share it anywhere. People who install and join through it are counted as yours.</p>
       </div>
-      {link && <div className="mt-3"><CopyLink url={link} label="Copy invite link" /></div>}
+      {link && <div className="mt-3 flex flex-wrap gap-2"><CopyLink url={link} label="Copy invite link" /><ShareConnect url={link} /></div>}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map(([v, label]) => (
           <div key={label} className="rounded-xl border border-rule bg-card p-3">

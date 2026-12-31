@@ -349,7 +349,7 @@ export default function SignupFlow({ embedded = false, onSwitch, onStarted, youn
       {completeFor ? (
         <p className="!text-base">Choose your @username and accept the Terms to start using #NotesApp.</p>
       ) : (
-        <p className="!text-base">Comment on journals, like your favorites, and get your own @username — the same account works on Precheks too.</p>
+        <p className="!text-base">Comment on journals, like your favorites, and get your own @username.</p>
       )}
     </Hero>
     <section className={embedded ? "text-left" : "mx-auto max-w-sm px-4 py-10"}>

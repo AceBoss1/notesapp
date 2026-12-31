@@ -39,7 +39,7 @@ export default function AdminNotesPage() {
     <section className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-14">
       <div className="flex items-center justify-between border-b-2 border-ink pb-4">
         <div>
-          <p className="eyebrow">Precheks Admin</p>
+          <p className="eyebrow">#NotesApp Admin</p>
           <h1 className="font-display text-4xl mt-2">Notes</h1>
         </div>
         <div className="flex gap-3">

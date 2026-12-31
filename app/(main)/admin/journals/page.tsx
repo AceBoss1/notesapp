@@ -88,9 +88,7 @@ export default function AdminJournalsPage() {
         <p className="mt-8 text-slate">Loading notes…</p>
       ) : notes.length === 0 ? (
         <p className="mt-8 text-slate">
-          No journal entries yet. Write the first one below — this list
-          is the exact same content that shows up in Precheks' own
-          Notes admin, since both apps share one Firestore database.
+          No journal entries yet. Write the first one below.
         </p>
       ) : (
         <div className="mt-8 divide-y divide-rule">

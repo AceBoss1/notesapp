@@ -5,6 +5,14 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "referrals": [
+    { src: "/help/screenshots/referrals/shared.webp", caption: "Your referral link shared on WhatsApp: Connect with your name on #NotesApp, with your picture. Sample member.", width: 476, height: 424 },
+    { src: "/help/screenshots/referrals/card.webp", caption: "The \"Let's connect on #NotesApp\" picture: your name, @username and photo, or your initials if you have none.", width: 1200, height: 630 },
+    { src: "/help/screenshots/referrals/signup.webp", caption: "What your friend sees above the sign-up form when they open your link.", width: 585, height: 996 },
+  ],
+  "invite-link": [
+    { src: "/help/screenshots/invite-link/install.webp", caption: "Your invite link opens the install steps with who invited them at the top. Sample member.", width: 585, height: 996 },
+  ],
   "share-your-new-job": [
     { src: "/help/screenshots/share-your-new-job/offer.webp", caption: "After you save: choose the kind of news, see your card, add a few words, then Post it or Not now. Sample person and company.", width: 585, height: 1266 },
     { src: "/help/screenshots/share-your-new-job/feed.webp", caption: "The post in the feed, in Night. The pattern behind the card changes with the theme.", width: 585, height: 985 },

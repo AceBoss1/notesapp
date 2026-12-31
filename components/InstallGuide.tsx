@@ -76,7 +76,7 @@ const NOTESAPP: InstallApp = {
   brand: <span className="font-ui text-lg font-extrabold tracking-tight text-ink">Notes<span className="text-crimson">App</span></span>,
 };
 
-export default function InstallGuide({ app = NOTESAPP }: { app?: InstallApp }) {
+export default function InstallGuide({ app = NOTESAPP, top }: { app?: InstallApp; top?: ReactNode }) {
   const name = app.name;
   const device = useDevice();
   const [tab, setTab] = useState<Tab>("desktop");
@@ -120,6 +120,7 @@ export default function InstallGuide({ app = NOTESAPP }: { app?: InstallApp }) {
           <Link href="/login" className="font-ui text-sm font-semibold text-crimson">Sign in</Link>
         </div>
       </header>
+      {top && <div className="px-4 pt-5">{top}</div>}
 
       <main className="mx-auto max-w-2xl px-4 py-10">
         <h1 className="font-display text-4xl text-ink">Install {name} on {where}</h1>

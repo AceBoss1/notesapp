@@ -51,7 +51,7 @@ export default function AdminSettingsPage() {
       <p className="mt-3 text-sm text-slate">
         These are #NotesApp's own contact details. They appear in the site
         footer (Connect), on the Contact page and on About. Changes go live
-        within about a minute. (Precheks' old shared settings are no longer used.)
+        within about a minute.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-8 grid gap-6">

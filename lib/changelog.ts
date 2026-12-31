@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.362.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Let's connect on #NotesApp: your referral link and your invite (install) link now show \"Connect with your name on #NotesApp\" when you share them on WhatsApp, Facebook, X and the rest, with a picture of your name, @username and profile photo." },
+      { kind: "added", text: "Whoever opens your link sees who invited them, above the sign-up form or the install steps." },
+      { kind: "added", text: "A Share button beside Copy on Referrals sends your link with \"Let's connect on #NotesApp 👋\"." },
+      { kind: "changed", text: "The sign-up page no longer says the same account works on Precheks." },
+    ],
+  },
+  {
     version: "v0.361.0",
     bump: "minor",
     date: "2026-12-31",

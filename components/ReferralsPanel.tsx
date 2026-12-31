@@ -1,5 +1,6 @@
 "use client";
 
+import { CONNECT_SHARE_TEXT } from "@/lib/connect-card";
 import { nextMilestone, type MilestoneState } from "@/lib/referral-milestones";
 import Link from "@/components/IntentLink";
 import { useCallback, useEffect, useState } from "react";
@@ -30,6 +31,17 @@ export function CopyLink({ url, label = "Copy" }: { url: string; label?: string 
     <button type="button" className="btn-primary !px-4 !py-2 text-sm" onClick={async () => {
       try { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 1800); } catch { window.prompt("Copy your link", url); }
     }}>{done ? "Copied ✓" : label}</button>
+  );
+}
+
+// Shares a member's link with "Let's connect on #NotesApp 👋" (lib/connect-card.ts): the phone's share sheet, or WhatsApp where there's none.
+export function ShareConnect({ url, label = "Share" }: { url: string; label?: string }) {
+  return (
+    <button type="button" className="btn-ghost !px-4 !py-2 text-sm" onClick={async () => {
+      const text = CONNECT_SHARE_TEXT;
+      if (typeof navigator.share === "function") { try { await navigator.share({ text, url }); return; } catch (e) { if ((e as Error)?.name === "AbortError") return; } }
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener");
+    }}>{label}</button>
   );
 }
 
@@ -131,6 +143,7 @@ export default function ReferralsPanel({ invite = false }: { invite?: boolean })
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-lg border border-rule bg-field px-3 py-2 text-sm text-ink">{link}</code>
               <CopyLink url={link} />
+              <ShareConnect url={link} />
             </div>
             <p className="mt-3 text-sm text-ink">
               Or give them your code: <b className="font-mono text-crimson">{s.username.toUpperCase()}</b>. They type it under &quot;Have a discount code?&quot; when they choose a plan.
