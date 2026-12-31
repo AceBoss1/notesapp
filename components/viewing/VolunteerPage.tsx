@@ -2,7 +2,7 @@
 // The volunteer at a viewing centre, on their own phone (docs/VIEWING_CENTRES.md): what they have, each person's own yes, then the waiting line.
 // Nobody goes on without reading the words and ticking the box themselves, and everyone gets a link to be taken out afterwards.
 import { useCallback, useEffect, useState } from "react";
-import QRCode from "qrcode";
+import NaQr from "@/components/NaQr";
 import Link from "@/components/IntentLink";
 import { capi, field } from "@/components/community/api";
 import { useSignedIn } from "@/components/lives/LivePlayer";
@@ -83,14 +83,12 @@ export function Consent({ busy, err, onYes, onNo }: { busy: boolean; err: string
 }
 
 export function TheirLink({ g, onClose }: { g: Guest; onClose: () => void }) {
-  const [src, setSrc] = useState(""), [copied, setCopied] = useState(false), url = `${typeof window === "undefined" ? "" : window.location.origin}${outPath(g.id)}`;
-  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 260, color: { dark: "#1A1210", light: "#ffffff" } }).then(setSrc).catch(() => setSrc("")); }, [url]);
+  const [copied, setCopied] = useState(false), url = `${typeof window === "undefined" ? "" : window.location.origin}${outPath(g.id)}`;
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={`${g.name}'s link`} onClick={onClose}>
       <div className="w-full max-w-sm rounded-2xl bg-card p-5 text-center text-ink" onClick={(e) => e.stopPropagation()} data-their-link>
         <p className="font-ui text-lg font-bold">{g.name}&apos;s own link</p><p className="mt-1 text-sm text-slate">Let them scan it with their phone, or send it to them. It&apos;s how they ask to be taken out later.</p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src && <img src={src} alt={`QR code of ${g.name}'s link`} className="mx-auto mt-3 h-52 w-52 rounded-xl" />}
+        <NaQr text={url} size={240} alt={`QR code of ${g.name}'s link`} className="mx-auto mt-3 rounded-xl" />
         <div className="mt-4 grid grid-cols-2 gap-2"><button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(() => {})} className="rounded-full border border-rule px-4 py-2.5 font-ui text-sm font-semibold">{copied ? "Copied" : "Copy"}</button><button type="button" onClick={onClose} className="rounded-full bg-crimson px-4 py-2.5 font-ui text-sm font-bold text-white">They have it</button></div>
       </div>
     </div>

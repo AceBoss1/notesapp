@@ -20,6 +20,14 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.358.2",
+    bump: "patch",
+    date: "2026-12-31",
+    changes: [
+      { kind: "changed", text: "The QR code a volunteer shows a guest at a viewing centre has the crimson na look too, like every other #NotesApp code." },
+    ],
+  },
+  {
     version: "v0.358.1",
     bump: "patch",
     date: "2026-12-30",
