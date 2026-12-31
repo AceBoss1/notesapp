@@ -67,7 +67,7 @@ const db = getFirestore();
   const { jobsBlock, jobPaths } = await import("../../lib/nana-prompt");
   const forNana = await S.jobsForNana(db, "I want more remote work for customers services representative so I can apply");
   // the Notes Jobs job first, then our own customer care roles (ours, and the seeded ones), and nothing unrelated
-  assert.equal(forNana.matches[0].title, "Customer support agent"); assert.equal(forNana.open, 3);
+  assert.equal(forNana.matches[0].title, "Customer support agent"); assert.equal(forNana.open, 3 + (await S.openSharedJobs(db)).length, "ours here, and the public notices we share while they're open");
   assert.ok(forNana.matches.some((o) => o.href === "/careers/r_care"));
   assert.ok(forNana.matches.every((o) => /customer/i.test(o.title)), forNana.matches.map((o) => o.title).join(", "));
   assert.ok(jobsBlock(forNana).includes("[Customer care lead](/careers/r_care) at #NotesApp (our own team)"));
