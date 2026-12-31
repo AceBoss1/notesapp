@@ -10,14 +10,14 @@ export const FREE_MONTHLY = 16; // applications a month on the Free plans; after
 export const READABLE = ["new", "reviewing", "shortlisted"]; // still being considered: past that, people have decided already
 
 // ---- What Nana-HR leaves to people ----
-// A requirement about someone's age, sex, religion, origin, marital status, health, looks or identity papers is never given to her: HR
+// A requirement about someone's age, sex, religion, origin, marital status, health, looks, politics or identity papers is never given to her: HR
 // checks it, if it's lawful to ask at all. (Languages stay: "speaks Yoruba" is a skill.)
 const FOR_PEOPLE = new RegExp([
   "\\bage[ds]?\\b", "\\byears? old\\b", "\\b(over|under|above|below) (1[5-9]|[2-6]\\d)\\b(?! ?(%|people|staff|members|clients|customers|words))", "\\bnot older\\b", "\\byoung(er)?\\b",
   "\\b(fe)?males?\\b", "\\bgender\\b", "\\bsex\\b", "\\b(wo)?m[ae]n\\b", "\\blad(y|ies)\\b", "\\bgentlem[ae]n\\b", "\\bgirls?\\b", "\\bboys?\\b",
   "\\bchristians?\\b", "\\bmuslims?\\b", "\\bislamic\\b", "\\breligio(n|us)\\b", "\\bborn[- ]again\\b", "\\btribes?\\b", "\\btribal\\b", "\\bethnic", "\\bindigenes?\\b", "\\bstate of origin\\b",
   "\\b(un)?married\\b", "\\bmarital\\b", "\\bpregnan", "\\bdisab", "\\bable[- ]bodied\\b", "\\bphysically fit\\b", "\\bgood[- ]looking\\b", "\\battractive\\b", "\\bpresentable\\b",
-  "\\bnin\\b", "\\bbvn\\b", "\\bbank account\\b", "\\bpassport\\b", "\\bgenotype\\b", "\\bhiv\\b",
+  "\\bparty (agent|worker|member|official)", "\\bpolitical part", "\\bnin\\b", "\\bbvn\\b", "\\bbank account\\b", "\\bpassport\\b", "\\bgenotype\\b", "\\bhiv\\b",
 ].join("|"), "i");
 export const isForPeople = (requirement: string) => FOR_PEOPLE.test(requirement);
 const PLACE = /\b(lives?|living|based|located|resid\w*|relocat\w*|commut\w*)\b/i;

@@ -5,7 +5,7 @@ import { notifyBell } from "./email";
 import { gemModel, realDeps, runAi, type NanaDeps } from "./nana-server";
 import { canReviewHiring, isSuper, type Access } from "./admin-access";
 import {
-  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, nextStatusAllowed, showOnOf, showsOn,
+  APP_STATUS_LABEL, CareersError, KEEP_DAYS, SEED_ROLES, TEST_PREFIX, cleanApplication, cleanRole, isAppStatus, isVolunteer, nextStatusAllowed, showOnOf, showsOn,
   type Application, type CareerRole, type RolePage, type RoleStatus,
 } from "./careers";
 import { cleanTerms, draftsFor } from "./hr-drafts";
@@ -65,11 +65,12 @@ export async function seedRoles(db: Firestore, now = new Date()): Promise<number
 
 // ── Public ────────────────────────────────────────────────────────────────────────────────────────────────
 
-// The open roles: all of them, or those that show on one page (Careers or NotesJob: lib/careers.ts showsOn).
+// The open roles: all of them, or those that show on one page (Careers or NotesJob: lib/careers.ts showsOn). A call for volunteers comes first:
+// it has a date to meet, and NotesJob shows only the first two of our roles before "See all".
 export async function openRoles(db: Firestore, page?: RolePage): Promise<CareerRole[]> {
   await seedRoles(db).catch(() => {});
   const s = await db.collection(ROLES).where("status", "==", "open").get();
-  return s.docs.map((d) => toRole(d.id, d.data())).filter((r) => !page || showsOn(r, page)).sort((a, b) => (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
+  return s.docs.map((d) => toRole(d.id, d.data())).filter((r) => !page || showsOn(r, page)).sort((a, b) => Number(isVolunteer(b)) - Number(isVolunteer(a)) || (a.openedAt || "").localeCompare(b.openedAt || "") || a.title.localeCompare(b.title));
 }
 
 export async function openRole(db: Firestore, id: string): Promise<CareerRole | null> {

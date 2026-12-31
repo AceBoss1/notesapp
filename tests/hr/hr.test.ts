@@ -1,14 +1,27 @@
 // Careers and Nana-HR's drafts, the pure rules (lib/careers.ts, lib/hr-drafts.ts). Run: npm run test:hr → "ALL OK" (twice).
 import assert from "node:assert/strict";
-import { CareersError, SEED_ROLES, cleanApplication, cleanRole, nextStatusAllowed, pageNames, rolePath, showOnOf, showsOn } from "../../lib/careers";
+import { CareersError, HIRE_ARRANGEMENTS, SEED_ROLES, cleanApplication, cleanRole, isVolunteer, nextStatusAllowed, pageNames, rolePath, showOnOf, showsOn } from "../../lib/careers";
 import { ROLE_PRESETS, ambassadorAgreement, announcement, cleanTerms, contractorAgreement, draftsFor, offerLetter, optionGrant, presetTerms } from "../../lib/hr-drafts";
+import { splitRequirements } from "../../lib/shortlist";
 import { COMPANY_INFO } from "../../lib/site";
 import { canSeeDoc, cleanDoc } from "../../lib/staff-ops";
 
 // The five seeded vacancies the owner asked for, each with requirements Nana-HR can check against.
-assert.deepEqual(SEED_ROLES.map((r) => r.seedKey), ["cmo", "ua-lead", "partnerships-lead", "care-lead", "safety-lead", "community-strategist", "chief-of-staff", "executive-assistant", "campus-ambassador"]);
-assert.deepEqual(SEED_ROLES.map((r) => r.dept), ["marketing", "marketing", "growth", "support", "moderation", "support", "executive", "executive", "marketing"]); // CMO and UA lead in Marketing; the partnerships lead in Sales & partnerships
+assert.deepEqual(SEED_ROLES.map((r) => r.seedKey), ["cmo", "ua-lead", "partnerships-lead", "care-lead", "safety-lead", "community-strategist", "chief-of-staff", "executive-assistant", "campus-ambassador", "election-volunteers"]);
+assert.deepEqual(SEED_ROLES.map((r) => r.dept), ["marketing", "marketing", "growth", "support", "moderation", "support", "executive", "executive", "marketing", "content"]); // CMO and UA lead in Marketing; the partnerships lead in Sales & partnerships
 for (const r of SEED_ROLES) assert.ok(r.requirements.length >= 4 && r.responsibilities.length >= 4, r.title);
+
+// The call for #NigeriaDecides2027 volunteers (31 Dec 2026): unpaid and says so, 18 or over, neutral, never taken for INEC's, and no reward promised.
+{
+  const v = SEED_ROLES.find((r) => r.seedKey === "election-volunteers")!, words = [v.title, v.summary, v.about, ...v.responsibilities, ...v.requirements].join("\n");
+  assert.ok(isVolunteer(v) && showOnOf(v) === "both" && !SEED_ROLES.some((r) => r !== v && isVolunteer(r)));
+  assert.deepEqual({ ...cleanRole(v), seedKey: v.seedKey }, v, "saving it in the team hub cuts nothing");
+  for (const must of [/unpaid/, /18 or over/, /isn't INEC, and this isn't INEC recruitment/, /never ask you to pay/, /nothing for or against a party/, /group must agree in writing/, /outside Nigeria/, /January 8/, /January 22/]) assert.match(words, must);
+  assert.doesNotMatch(words, /reward|appreciation|₦|naira|credits?\b|gold badge|certificate|salary|stock/i, "nothing promised in return");
+  assert.doesNotMatch(words, /\/election\//, "no page that is still closed");
+  const s = splitRequirements(v.requirements); assert.deepEqual(s.people, ["Aged 18 or over", "Not a candidate, party agent or party worker"], "age and politics are for people, never Nana-HR");
+  assert.ok(!(HIRE_ARRANGEMENTS as string[]).includes("volunteer") && cleanTerms({ name: "Ada", arrangement: "volunteer" }).arrangement !== "volunteer", "no onboarding papers for a volunteer");
+}
 
 // Where a role shows (owner, 26 Dec 2026): Careers, NotesJob or both; a role from before the choice shows on both, and an edit that
 // doesn't say leaves it alone.

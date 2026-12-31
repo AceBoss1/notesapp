@@ -11,7 +11,7 @@ import { OWN_ROLES } from "@/lib/careers";
 import { JOBS_BRAND, matchesWords, type Job } from "@/lib/jobs";
 import type { NoticeCard, SharedRow } from "@/lib/shared-jobs";
 
-type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string };
+type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string; volunteer?: boolean };
 type Data = { jobs: Job[]; forYou: (Job & { reasons: string[] })[]; careers?: CareerCard[]; notices?: NoticeCard[] };
 const ROLES_SHOWN = 2;
 const SHARED_SHOWN = 12; // of the shared notices' jobs, in a search here; the rest are on the notice's own page
@@ -40,7 +40,7 @@ export default function JobsTab({ query }: { query: string }) {
   const hit = (j: Job) => !q || [j.title, j.orgName, j.city, j.summary, j.industry].some((x) => (x || "").toLowerCase().includes(q));
   const forYou = useMemo(() => (data?.forYou ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => (data?.jobs ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
+  const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, r.arrangement, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
   const roles = allRoles || q || !notices.length ? careers : careers.slice(0, ROLES_SHOWN);
   if (!data) return <p className="py-16 text-center text-sm text-slate">Loading…</p>;
   return (
@@ -62,14 +62,14 @@ export default function JobsTab({ query }: { query: string }) {
               <Link href="/careers">Our careers page →</Link>
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate">We&apos;re hiring. Remote across Nigeria; apply with your NotesApp account.</p>
+          <p className="mt-1 text-sm text-slate">{careers.some((r) => r.volunteer) ? "We're hiring, and we need volunteers. Apply with your NotesApp account." : "We're hiring. Remote across Nigeria; apply with your NotesApp account."}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {roles.map((r) => (
-              <Link key={r.id} href={r.href} className="card block p-5 hover:border-crimson">
-                <p className="font-ui text-xs font-semibold uppercase tracking-wide text-crimson">#NotesApp{r.dept ? ` · ${r.dept}` : ""} <span className="ml-1 rounded-full bg-crimson px-2 py-0.5 text-[10px] text-paper">Featured</span></p>
+              <Link key={r.id} href={r.href} className={`card block p-5 hover:border-crimson ${r.volunteer ? "!border-crimson" : ""}`}>
+                <p className="font-ui text-xs font-semibold uppercase tracking-wide text-crimson">#NotesApp{r.dept ? ` · ${r.dept}` : ""} <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] text-paper ${r.volunteer ? "bg-moss" : "bg-crimson"}`}>{r.volunteer ? "Volunteer" : "Featured"}</span></p>
                 <p className="mt-1 font-display text-xl text-ink">{r.title}</p>
                 <p className="mt-1 text-sm text-slate">{[r.location, r.hours, r.arrangement].filter(Boolean).join(" · ")}</p>
-                {r.summary && <p className="mt-2 line-clamp-2 text-sm text-ink">{r.summary}</p>}
+                {r.summary && <p className={`mt-2 text-sm text-ink ${r.volunteer ? "" : "line-clamp-2"}`}>{r.summary}</p>}
               </Link>
             ))}
           </div>

@@ -7,7 +7,7 @@ import { ApplicationThread } from "@/components/ApplicationThread";
 import { NanaShortlist } from "@/components/jobs/NanaShortlist";
 import { DEPARTMENTS, type Dept } from "@/lib/admin-access";
 import {
-  APP_STATUS_LABEL, ARRANGEMENT_LABEL, SHOW_ONS, SHOW_ON_BLURB, SHOW_ON_LABEL, isContractArrangement, PAGE_NAME, pageNames, pagesOf, rolePath, showOnOf,
+  APP_STATUS_LABEL, ARRANGEMENT_LABEL, HIRE_ARRANGEMENTS, SHOW_ONS, SHOW_ON_BLURB, SHOW_ON_LABEL, isContractArrangement, isVolunteer, PAGE_NAME, pageNames, pagesOf, rolePath, showOnOf,
   type AppStatus, type Application, type Arrangement, type CareerRole, type ShowOn,
 } from "@/lib/careers";
 import { ROLE_PRESETS } from "@/lib/hr-drafts";
@@ -102,7 +102,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
       </p>
       <label className="text-xs">Name<input className={field} value={terms.name} onChange={(e) => setTerms({ ...terms, name: e.target.value })} required /></label>
       <label className="text-xs">Role title<input className={field} value={terms.title} onChange={(e) => setTerms({ ...terms, title: e.target.value })} required /></label>
-      <label className="text-xs">Pay arrangement<select className={field} value={terms.arrangement} onChange={(e) => setTerms({ ...terms, arrangement: e.target.value as Arrangement })}>{(Object.keys(ARRANGEMENT_LABEL) as Arrangement[]).map((k) => <option key={k} value={k}>{ARRANGEMENT_LABEL[k]}</option>)}</select></label>
+      <label className="text-xs">Pay arrangement<select className={field} value={terms.arrangement} onChange={(e) => setTerms({ ...terms, arrangement: e.target.value as Arrangement })}>{HIRE_ARRANGEMENTS.map((k) => <option key={k} value={k}>{ARRANGEMENT_LABEL[k]}</option>)}</select></label>
       <label className="text-xs">Reports to<input className={field} value={terms.reportsTo} onChange={(e) => setTerms({ ...terms, reportsTo: e.target.value })} placeholder="the Chief Executive Officer" /></label>
       <label className="text-xs">Works with<input className={field} value={terms.worksWith} onChange={(e) => setTerms({ ...terms, worksWith: e.target.value })} /></label>
       <label className="text-xs">Hours a week<input className={field} value={terms.hoursPerWeek} onChange={(e) => setTerms({ ...terms, hoursPerWeek: e.target.value })} /></label>
@@ -251,7 +251,7 @@ export default function HiringBoard({ user, place }: { user: User; place: "hub" 
                       ) : (
                         <button className={`${ghost} mt-3`} disabled={busy} onClick={() => run({ action: "summarise", id: a.id }, "Summary ready.")}>Summarise against the requirements</button>
                       )}
-                      {a.status === "offer" || a.status === "hired" ? (
+                      {(a.status === "offer" || a.status === "hired") && !isVolunteer(r) ? (
                         <button className={`${btn} mt-3 ml-2`} onClick={() => { const p = r.seedKey ? ROLE_PRESETS[r.seedKey] : undefined; openTerms({ ...blankTerms, applicationId: a.id, name: a.name, title: r.title, reportsTo: p?.reportsTo ?? r.reportsTo, worksWith: p?.worksWith ?? "", hoursPerWeek: p?.hoursPerWeek ?? blankTerms.hoursPerWeek, arrangement: r.arrangement, duties: (p?.duties ?? r.responsibilities).join("\n"), whatTheyDo: (p?.whatTheyDo ?? []).join("\n"), howToWork: (p?.howToWork ?? []).join("\n") }); }}>Draft onboarding documents</button>
                       ) : null}
                       {terms?.applicationId === a.id && termsForm}
