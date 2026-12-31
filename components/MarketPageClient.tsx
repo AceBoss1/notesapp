@@ -12,13 +12,14 @@ import { STORE_CATEGORIES } from "@/lib/store-meta";
 import { hashtag } from "@/lib/topics";
 import { useInterests } from "@/lib/interests-client";
 import { byForYou, byMostViewed, byRecent, shelves, type Shelfable } from "@/lib/discovery";
+import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
 import type { DirectoryShop, MarketItem } from "@/lib/shop-directory";
 
 // Notes Market (/shop): every #NotesApp store in one place, arranged like Journals (lib/discovery.ts): the shopper's interests
 // first, then what most people looked at this week, then what's new; categories and stores below.
-type Tab = "all" | "foryou" | "viewed" | "new" | "digital" | "stores";
+type Tab = "all" | "foryou" | "near" | "viewed" | "new" | "digital" | "stores";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "all", label: "All" }, { id: "foryou", label: "For you" }, { id: "viewed", label: "Most viewed" }, { id: "new", label: "New in" }, { id: "digital", label: "Digital" }, { id: "stores", label: "Stores" },
+  { id: "all", label: "All" }, { id: "foryou", label: "For you" }, { id: "near", label: "Near you" }, { id: "viewed", label: "Most viewed" }, { id: "new", label: "New in" }, { id: "digital", label: "Digital" }, { id: "stores", label: "Stores" },
 ];
 type Shelved = Omit<MarketItem, "viewsWeek"> & Shelfable;
 const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
@@ -50,6 +51,12 @@ export default function MarketPageClient() {
     ? <>Because you chose {(interests ?? []).slice(0, 4).map(hashtag).join(" ")} · <Link href="/interests" className="text-crimson">Change your interests</Link></>
     : null;
   const pick = <p className="text-sm text-slate">{signedIn ? <><Link href="/interests" className="font-semibold text-crimson">Choose your interests</Link> to see things you&apos;re into first.</> : <><Link href="/login?next=/shop" className="font-semibold text-crimson">Sign in</Link> and choose your interests to see things you&apos;re into first.</>}</p>;
+  // Near you (lib/member-place.ts): things from sellers who show a place inside the one chosen, nearest first. Downloads and courses reach
+  // anyone, so they always show with the place chosen.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const here = near.rings[near.rings.length - 1];
+  const nearSecs = useMemo(() => nearSections(byRecent(shelved), (i) => (i.kind === "digital" ? here : i.sellerPlace), near.rings, nearRing), [shelved, near.rings, nearRing, here]);
   const shopsShown = (data?.shops ?? []).filter((sh) => !q || sh.displayName.toLowerCase().includes(q) || sh.username.includes(q));
 
   return (
@@ -79,6 +86,18 @@ export default function MarketPageClient() {
               </>
             )}
             {tab === "foryou" && <Shelf title="For you" why={why}>{(interests ?? []).length ? cards(byForYou(shelved, reader)) : pick}</Shelf>}
+            {tab === "near" && (
+              <Shelf title="Near you" why="Sellers near you first. Downloads and courses show wherever you are.">
+                <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} what="things to buy" className="mb-4" />
+                {near.rings.length > 0 && nearSecs.map((sec, i) => (
+                  <div key={i}>
+                    {sec.note && <NearNote text={sec.note} className="my-4 rounded-lg" />}
+                    {i === 0 && !sec.items.length && <p className="text-sm text-slate">Nothing from {near.rings[nearRing]?.label} yet.</p>}
+                    {sec.items.length > 0 && cards(sec.items)}
+                  </div>
+                ))}
+              </Shelf>
+            )}
             {tab === "viewed" && <Shelf title="Most viewed">{cards(byMostViewed(shelved).filter((i) => (i.viewsWeek ?? i.views) > 0))}</Shelf>}
             {tab === "new" && <Shelf title="New in">{cards(byRecent(shelved))}</Shelf>}
             {tab === "digital" && <Shelf title="Digital" why="Downloads, PDFs and view-only courses: yours straight after paying.">{cards(byRecent(shelved.filter((i) => i.kind === "digital")))}</Shelf>}

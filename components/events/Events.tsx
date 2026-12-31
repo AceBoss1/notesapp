@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { NIGERIAN_STATES } from "@/lib/merch";
+import { ALL_COUNTRIES, flagOf } from "@/lib/countries";
 import { REPEATS, liveHost, whenText, type EventDoc } from "@/lib/events";
 import { EVENT_CATEGORIES, EVENT_THEMES, FORMATS, cleanTheme, coverStyle, whereLine } from "@/lib/event-kit";
 import { uploadMarked } from "@/lib/upload";
@@ -45,7 +46,7 @@ export function EventForm({ cid, existing, onSaved }: { cid?: string; existing?:
   const fmt0 = existing?.format ?? (existing?.place && existing?.liveUrl ? "hybrid" : existing?.liveUrl ? "online" : "in_person");
   const [f, setF] = useState({
     title: existing?.title ?? "", description: existing?.description ?? "", startsAt: toLocalInput(existing?.startsAt ?? ""), endsAt: toLocalInput(existing?.endsAt ?? ""),
-    place: existing?.place ?? "", state: existing?.state ?? "", city: existing?.city ?? "", liveUrl: existing?.liveUrl ?? "",
+    place: existing?.place ?? "", state: existing?.state ?? "", city: existing?.city ?? "", liveUrl: existing?.liveUrl ?? "", country: (existing as { country?: string } | undefined)?.country ?? "NG",
     repeat: existing?.repeat ?? "none", repeatUntil: existing?.repeatUntil?.slice(0, 10) ?? "", visibility: existing?.visibility ?? "public",
     category: existing?.category ?? "", cover: existing?.cover ?? "", theme: existing?.theme ?? "", pattern: existing?.pattern ?? "none",
     format: fmt0 as string, online: (existing?.online || (existing?.liveUrl ? "link" : "notesapp")) as string, capacity: existing?.capacity ? String(existing.capacity) : "",
@@ -107,7 +108,10 @@ export function EventForm({ cid, existing, onSaved }: { cid?: string; existing?:
         {inPerson && <>
           <label className="text-xs text-slate">Venue and address<input value={f.place} onChange={set("place")} maxLength={200} placeholder="The Workspace, 12 Herbert Macaulay Way" className={`${field} mt-1`} /></label>
           <label className="text-xs text-slate">City<input value={f.city} onChange={set("city")} maxLength={60} placeholder="Lagos" className={`${field} mt-1`} /></label>
-          <label className="text-xs text-slate">State<select value={f.state} onChange={set("state")} className={`${field} mt-1`}><option value="">—</option>{NIGERIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+          <label className="text-xs text-slate">Country<select value={f.country} onChange={(e) => setF((x) => ({ ...x, country: e.target.value, state: "" }))} className={`${field} mt-1`}>{ALL_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}</select></label>
+          {f.country === "NG"
+            ? <label className="text-xs text-slate">State<select value={f.state} onChange={set("state")} className={`${field} mt-1`}><option value="">—</option>{NIGERIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+            : <label className="text-xs text-slate">State or region<input value={f.state} onChange={set("state")} maxLength={60} placeholder="Greater London" className={`${field} mt-1`} /></label>}
         </>}
         {online && <>
           <label className="text-xs text-slate">Online on<select value={f.online} onChange={set("online")} className={`${field} mt-1`}><option value="notesapp">#NotesApp: you go live from your profile</option><option value="link">My own link (Zoom, Meet, Teams, YouTube…)</option></select></label>

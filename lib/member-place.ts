@@ -10,7 +10,7 @@
 // - Teen mode: never on the profile, state at most (no city), and nobody finds them by place; it only helps them look near themselves.
 // - Children's profiles have no place at all.
 // - We never read a phone's location and never show a street or a distance.
-import { COUNTRIES, flagOf } from "./countries";
+import { ALL_COUNTRIES, flagOf } from "./countries";
 import { NIGERIAN_STATES } from "./merch";
 
 export const PLACE_SHOW = ["city", "state", "country", "none"] as const;
@@ -38,8 +38,8 @@ export class PlaceError extends Error {
   }
 }
 
-export const countryName = (code: string) => COUNTRIES.find((c) => c.code === code)?.name ?? "";
-export const isCountry = (code: unknown): code is string => typeof code === "string" && COUNTRIES.some((c) => c.code === code);
+export const countryName = (code: string) => ALL_COUNTRIES.find((c) => c.code === code)?.name ?? "";
+export const isCountry = (code: unknown): code is string => typeof code === "string" && ALL_COUNTRIES.some((c) => c.code === code);
 export const countryFlag = (code: string) => (isCountry(code) ? flagOf(code) : "");
 
 // "Lagos" → "Lagos State"; the FCT keeps its own name. Other countries' states and regions show as typed.

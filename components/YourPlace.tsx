@@ -4,7 +4,7 @@
 // the "Find people near you" card in the feed. Saved through /api/place, so only the part the member chose to show reaches their profile.
 import { useEffect, useMemo, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { COUNTRIES, flagOf } from "@/lib/countries";
+import { ALL_COUNTRIES, flagOf } from "@/lib/countries";
 import { NIGERIA, PLACE_SHOW, SHOW_LABEL, STATES_BY_COUNTRY, placeLabel, publicPlace, stateLabel, type PlaceShow, type SavedPlace } from "@/lib/member-place";
 
 export type MyPlace = SavedPlace & { teen: boolean };
@@ -79,7 +79,7 @@ export default function YourPlace({ heading = true, teen: teenProp, onSaved, sav
           <label className="block">
             <span className="eyebrow">Country</span>
             <select value={country} onChange={(e) => { setCountry(e.target.value); setState(""); setCity(""); }} className={input}>
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}
+              {ALL_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}
             </select>
           </label>
           <label className="block">

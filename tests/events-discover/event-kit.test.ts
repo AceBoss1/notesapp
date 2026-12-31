@@ -2,7 +2,7 @@
 // Run: npm run test:events-discover → "ALL OK".
 import assert from "node:assert/strict";
 import {
-  CITY_MIN, EVENT_CATEGORIES, citiesFor, cleanTheme, cleanWhere, countUpcoming, coverStyle, defaultTheme, featured, isCategory, placeKey, shortCount, whereLine,
+  CITY_MIN, EVENT_CATEGORIES, citiesFor, cleanTheme, cleanWhere, countUpcoming, coverStyle, defaultTheme, featured, inCity, inCountry, isCategory, placeKey, shortCount, whereLine,
   type DiscoverEvent,
 } from "../../lib/event-kit";
 
@@ -21,7 +21,7 @@ assert.doesNotMatch(coverStyle({ theme: "forest", pattern: "none" }).background,
 // Where: in person needs a place; online uses #NotesApp video or an https link; hybrid needs both a place and a way online.
 const ok = (v: Parameters<typeof cleanWhere>[0]) => { const r = cleanWhere(v, STATES); assert.ok(r.ok, JSON.stringify(r)); return r.ok ? r.where : null!; };
 const no = (v: Parameters<typeof cleanWhere>[0], re: RegExp) => { const r = cleanWhere(v, STATES); assert.ok(!r.ok); if (!r.ok) assert.match(r.error, re); };
-assert.deepEqual(ok({ format: "in_person", place: "The Workspace, Yaba", state: "Lagos", city: "Lagos" }), { format: "in_person", place: "The Workspace, Yaba", state: "Lagos", city: "Lagos", online: "", link: "" });
+assert.deepEqual(ok({ format: "in_person", place: "The Workspace, Yaba", state: "Lagos", city: "Lagos" }), { format: "in_person", place: "The Workspace, Yaba", state: "Lagos", city: "Lagos", online: "", link: "", country: "NG" });
 no({ format: "in_person", place: "" }, /where it is/);
 assert.deepEqual(ok({ format: "online" }), { format: "online", place: "", state: "", city: "", online: "notesapp", link: "" });
 assert.deepEqual(ok({ format: "online", online: "link", link: "https://meet.google.com/abc" }).link, "https://meet.google.com/abc");
@@ -72,4 +72,34 @@ assert.equal(shortCount(999), "999");
 assert.equal(shortCount(1200), "1.2k");
 assert.equal(shortCount(3000), "3k");
 
+// Lagos stands for Lagos State: an event in Ikeja comes up under Lagos, and Ikeja keeps its own list (owner, 31 Dec 2026).
+{
+  const ev = (id: string, city: string, state?: string) => ({ id, title: id, startsAt: "2027-01-10T10:00:00.000Z", going: 0, visibility: "public" as const, region: "nigeria" as const, city, ...(state ? { state } : {}) });
+  const ikeja = ev("ikeja", "Ikeja", "Lagos"), lagos = ev("lagos", "Lagos", "Lagos"), epe = ev("epe", "Epe", "Lagos"), kano = ev("kano", "Kano", "Kano"), gra = ev("gra", "GRA", "Rivers");
+  const all = [ikeja, lagos, epe, kano, gra];
+  assert.ok(inCity(ikeja, "Lagos") && inCity(ikeja, "Ikeja") && !inCity(ikeja, "Kano"));
+  assert.ok(inCity(gra, "Port Harcourt"), "a known city stands for its state");
+  assert.ok(!inCity(ev("x", "London"), "Lagos") && inCity(ikeja, ""));
+  assert.deepEqual(featured(all, "Lagos", "2027-01-01T00:00:00.000Z").map((e) => e.id).sort(), ["epe", "ikeja", "lagos"]);
+  assert.deepEqual(featured(all, "Ikeja", "2027-01-01T00:00:00.000Z").map((e) => e.id), ["ikeja"]);
+  const counts = countUpcoming(all, "2027-01-01T00:00:00.000Z").cities;
+  assert.equal(counts.find((c) => c.city === "Lagos")?.count, 3, "Lagos counts every Lagos State event");
+  assert.equal(counts.find((c) => c.city === "Ikeja")?.count, 1);
+  assert.equal(counts.find((c) => c.city === "Port Harcourt")?.count, 1);
+}
+
+// Worldwide (owner, 31 Dec 2026): any country, a typed state or region outside Nigeria, and Discover by country.
+{
+  const w = cleanWhere({ format: "in_person", place: "Brixton Hall", state: "Greater London", city: "Brixton", country: "GB" }, ["Lagos"]);
+  assert.ok(w.ok && w.where.country === "GB" && w.where.state === "Greater London", "a typed region outside Nigeria is kept");
+  const ng = cleanWhere({ format: "in_person", place: "Hall", state: "Greater London", city: "Ikeja" }, ["Lagos"]);
+  assert.ok(ng.ok && ng.where.country === "NG" && ng.where.state === "", "Nigeria (the default) keeps to its states");
+  assert.deepEqual(placeKey({ format: "in_person", city: "Brixton", state: "Greater London", country: "GB" }), { region: "diaspora", city: "Brixton" });
+  assert.deepEqual(placeKey({ format: "in_person", city: "Kumasi", state: "Ashanti", country: "GH" }), { region: "africa", city: "Kumasi" });
+  const brixton = { id: "b", title: "b", startsAt: "2027-01-10T10:00:00.000Z", going: 0, visibility: "public" as const, region: "diaspora" as const, city: "Brixton", state: "Greater London", country: "GB" };
+  const london = { ...brixton, id: "l", city: "London", country: undefined }; // made before countries: a known city's country
+  assert.ok(inCountry(brixton, "GB") && inCountry(london, "GB") && !inCountry(brixton, "NG"));
+  assert.ok(inCity(brixton, "Greater London") && inCity(brixton, "Brixton"), "a region asked for by name, and the city");
+  assert.deepEqual(featured([brixton, london], "", "2027-01-01T00:00:00.000Z", 6, "GB").length, 2);
+}
 console.log("ALL OK");

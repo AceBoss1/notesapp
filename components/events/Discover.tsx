@@ -8,13 +8,15 @@ import { formatNaira } from "@/lib/booking-time";
 import type { CalendarCard, DiscoverCard } from "@/lib/events-discover-server";
 import { useMember } from "@/lib/member-client";
 import FollowCalendar from "./FollowCalendar";
+import NearYouBar, { useMyPlace } from "@/components/NearYouBar";
+import type { Ring } from "@/lib/member-place";
 import { EventList } from "./Events";
 
 // /events: Discover events (docs/EVENTS_DISCOVER.md; the owner's screenshot as the idea). Featured events for a city, categories with
 // counts, calendars to follow and events by place; ?category=, ?city= or ?region= shows that list. The figures come from
 // /api/events?discover=1 (lib/events-discover-server.ts), rebuilt at most every 10 minutes.
 type Discover = {
-  city: string; cityHasEvents: boolean; featured: DiscoverCard[]; categories: Record<string, number>; calendars: CalendarCard[];
+  city: string; cityHasEvents: boolean; wider?: string; online?: DiscoverCard[]; featured: DiscoverCard[]; categories: Record<string, number>; calendars: CalendarCard[];
   regions: { id: string; label: string; cities: { city: string; count: number; icon: string }[] }[];
 };
 const CITY_KEY = "na-events-city";
@@ -55,7 +57,7 @@ function List({ f }: { f: { category?: string; city?: string; region?: string } 
   const q = new URLSearchParams({ list: "1", ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }).toString();
   useEffect(() => { setList(null); fetch(`/api/events?${q}`).then((r) => r.json()).then((j) => setList(j.events ?? [])).catch(() => setList([])); }, [q]);
   const cat = categoryOf(f.category);
-  const title = cat ? `${cat.icon} ${cat.label}` : f.city ? `Events in ${f.city}` : f.region === "online" ? "Online events" : "Events";
+  const title = cat ? `${cat.icon} ${cat.label}` : f.city ? `Events in ${f.city}` : f.region === "online" ? "Online events" : f.region === "nigeria" ? "Events in Nigeria" : "Events";
   return (
     <section>
       <Link href="/events" className="text-sm text-crimson">← Discover</Link>
@@ -76,11 +78,26 @@ export default function Discover() {
   const [d, setD] = useState<Discover | null>(null);
   const [region, setRegion] = useState("nigeria");
   const [mine, setMine] = useState(false);
-  useEffect(() => { try { const c = localStorage.getItem(CITY_KEY); if (c) setCity(c); } catch { /* private mode */ } }, []);
-  useEffect(() => { setD(null); fetch(`/api/events?discover=1&city=${encodeURIComponent(city)}`).then((r) => r.json()).then(setD).catch(() => {}); }, [city]);
+  // Near you (lib/member-place.ts): a member with a place starts on their country, with their state and city a tap away. Choosing a city
+  // in the list leaves Near you (nearRing -1). Guests and members without a place start on Lagos, or the city they chose last.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(-1);
+  const [stored, setStored] = useState<string | null | undefined>(undefined);
+  useEffect(() => { try { const c = localStorage.getItem(CITY_KEY); setStored(c); if (c) setCity(c); } catch { setStored(null); } }, []);
+  useEffect(() => { if (stored === null && near.rings.length && nearRing < 0) setNearRing(0); }, [stored, near.rings.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ringQ = (r: Ring) => (r.level === "country" ? { city: "", country: r.country } : { city: r.level === "state" ? r.state ?? "" : r.city ?? "", country: "" });
+  const chosen = nearRing >= 0 ? near.rings[nearRing] : undefined;
+  const url = useMemo(() => {
+    if (!chosen) return `/api/events?discover=1&city=${encodeURIComponent(city)}`;
+    const wider = near.rings.slice(0, nearRing).reverse().map((r) => ({ ...ringQ(r), label: r.label }));
+    const q = ringQ(chosen);
+    return `/api/events?discover=1&city=${encodeURIComponent(q.city)}&country=${q.country}&near=${encodeURIComponent(JSON.stringify(wider))}`;
+  }, [chosen, city, nearRing, near.rings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(null); fetch(url).then((r) => r.json()).then(setD).catch(() => {}); }, [url]);
+  const placeName = chosen ? chosen.label : city;
   const cities = useMemo(() => [...new Set([...KNOWN_CITIES.map((c) => c.city), ...(d?.regions.flatMap((r) => r.cities.map((c) => c.city)) ?? [])])], [d]);
   if (filter.category || filter.city || filter.region) return <List f={filter} />;
-  const pickCity = (c: string) => { setCity(c); try { localStorage.setItem(CITY_KEY, c); } catch { /* fine */ } };
+  const pickCity = (c: string) => { setNearRing(-1); setCity(c); try { localStorage.setItem(CITY_KEY, c); } catch { /* fine */ } };
   return (
     <div className="space-y-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -98,20 +115,30 @@ export default function Discover() {
         <section className="border-t border-rule pt-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-ui text-lg font-bold text-ink">Featured events</h2>
+              <h2 className="font-ui text-lg font-bold text-ink">Featured events{chosen ? " near you" : ""}</h2>
+              {near.signedIn && near.place && near.rings.length > 0 && <NearYouBar near={near} chosen={Math.max(0, nearRing)} onChoose={setNearRing} what="events" className="mt-2" />}
               <label className="text-slate"><span className="sr-only">City</span>
-                <select value={city} onChange={(e) => pickCity(e.target.value)} className="mt-1 rounded-lg border-0 bg-transparent p-0 font-ui text-base text-slate focus:ring-0">{cities.map((c) => <option key={c}>{c}</option>)}</select>
+                <select value={chosen ? "" : city} onChange={(e) => pickCity(e.target.value)} className="mt-1 rounded-lg border-0 bg-transparent p-0 font-ui text-base text-slate focus:ring-0">{chosen && <option value="">Choose a city</option>}{cities.map((c) => <option key={c}>{c}</option>)}</select>
               </label>
             </div>
-            <Link href={`/events?city=${encodeURIComponent(city)}`} className="btn-ghost !px-3 !py-1.5 text-xs">View all →</Link>
+            <Link href={chosen ? (chosen.level === "country" ? "/events?region=nigeria" : `/events?city=${encodeURIComponent(ringQ(chosen).city)}`) : `/events?city=${encodeURIComponent(city)}`} className="btn-ghost !px-3 !py-1.5 text-xs">View all →</Link>
           </div>
           {!d ? <p className="mt-4 text-sm text-slate">Loading…</p> : <>
-            {!d.cityHasEvents && <p className="mt-3 text-sm text-slate">Nothing in {city} yet. Here&apos;s what&apos;s coming up elsewhere.</p>}
+            {!d.cityHasEvents && <p className="mt-3 text-sm text-slate">{d.wider ? `Nothing in ${placeName} yet. Here's what's on in ${d.wider}.` : <>Nothing in {placeName} yet. Here&apos;s what&apos;s coming up elsewhere.</>}</p>}
             {!d.featured.length ? <p className="card mt-4 p-6 text-sm text-slate">No public events coming up yet. Be the first: tap ＋ Create.</p> : (
               <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">{d.featured.map((c) => <li key={c.id} className="min-w-0"><EventRow c={c} /></li>)}</ul>
             )}
           </>}
         </section>
+        {!!d?.online?.length && (
+          <section className="border-t border-rule pt-6" data-online-events>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><h2 className="font-ui text-lg font-bold text-ink">💻 Online events</h2><p className="text-sm text-slate">Join from anywhere.</p></div>
+              <Link href="/events?region=online" className="btn-ghost !px-3 !py-1.5 text-xs">View all →</Link>
+            </div>
+            <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">{d.online.map((c) => <li key={c.id} className="min-w-0"><EventRow c={c} /></li>)}</ul>
+          </section>
+        )}
 
         <section className="border-t border-rule pt-6">
           <h2 className="font-ui text-lg font-bold text-ink">Browse by category</h2>

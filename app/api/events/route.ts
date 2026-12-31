@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
     const db = getAdminDb();
     // Discover (docs/EVENTS_DISCOVER.md): ?discover=1&city= → featured, counts, calendars, cities · ?list=1&category=&city=&region= → { events }
     const cached = { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } };
-    if (q.get("discover")) return NextResponse.json(await discover(db, (q.get("city") ?? "Lagos").slice(0, 60)), cached);
+    // Near you (components/events/Discover.tsx): &country=NG (the whole country) and &near=[{city,country,label}] (wider places to try when
+    // the one asked for has nothing yet, nearest first).
+    if (q.get("discover")) return NextResponse.json(await discover(db, (q.get("city") ?? "Lagos").slice(0, 60), new Date(), nearOf(q.get("near")), String(q.get("country") ?? "").slice(0, 2).toUpperCase()), cached);
     if (q.get("list")) return NextResponse.json({ events: await discoverList(db, { category: q.get("category") ?? undefined, city: q.get("city") ?? undefined, region: q.get("region") ?? undefined }) }, cached);
     if (q.get("requests")) {
       if (!uid) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -59,4 +61,11 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return fail(err, "Couldn't do that");
   }
+}
+
+function nearOf(raw: string | null): { city: string; country: string; label: string }[] {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    return (Array.isArray(v) ? v : []).slice(0, 3).map((w) => ({ city: String(w?.city ?? "").slice(0, 60), country: String(w?.country ?? "").slice(0, 2).toUpperCase(), label: String(w?.label ?? "").slice(0, 60) }));
+  } catch { return []; }
 }

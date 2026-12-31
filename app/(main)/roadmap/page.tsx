@@ -459,6 +459,7 @@ export default async function RoadmapPage() {
               <li>Invited friends follow you: whoever joins through your referral or install link follows you from day one, along with #NotesApp, NotesApp and our founder. #NigeriaDecides2027 is now in More from #NotesApp too.</li>
               <li>Your place: add your country, state and city in <Link href="/help/your-place" className="text-crimson underline">Edit profile</Link> and choose what shows (city, state and country; state and country; country only; or nobody). When you join, the people to follow start with your country, and you can narrow it to your state or city</li>
               <li>Near you: a Near you tab in the feed, ClockIt-Na and NotesCube, People near you in Explore, and lives from your state first in Notes Live. Each starts with your country, narrows to your state or city, and carries on further out when a place runs short</li>
+              <li>Near you in Events, Jobs, Notes Market and Communities: events by where they happen (Lagos State includes Ikeja and Epe) with online events in their own section, jobs by where the work is (remote jobs with every place), things from sellers near you, and communities that add a place. Places now work in every country, not only Nigeria</li>
               <li>Comments, likes, shares, follow — all real, all working</li>
             </ul>
           </div>

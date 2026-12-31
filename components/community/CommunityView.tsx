@@ -17,6 +17,7 @@ import Admin from "./Admin";
 import { OfferBanner, type Offered } from "./OwnerCard";
 import { GiveButton, type GivingView } from "./Give";
 import { RoomScreen, RoomsCard } from "./AudioRoom";
+import { placeLabel } from "@/lib/member-place";
 import { EventList, NewEventButton } from "@/components/events/Events";
 
 // A community (/c/<id>), as this person's role lets them see it (lib/community-server.ts viewCommunity): non-members get the home page
@@ -25,7 +26,7 @@ import { EventList, NewEventButton } from "@/components/events/Events";
 type View = {
   community: {
     id: string; name: string; tagline: string; avatar: string; cover: string; joinMode: string; questions: string[]; memberCount: number; verified: boolean;
-    slowModeSec: number; spaces: Space[]; about: string; contact: string; ownerName: string; ownerUsername: string; publicView?: PublicView; allSpaces?: Space[];
+    slowModeSec: number; spaces: Space[]; about: string; contact: string; ownerName: string; ownerUsername: string; publicView?: PublicView; allSpaces?: Space[]; place?: { country: string; state?: string; city?: string };
     inviteCode?: string; circlesAllowed: boolean; memberLimit: number | null; closedForRules?: boolean; rulesWarning?: string;
   };
   notice: string; role: Role | null; realRole: Role | null; status: string | null; viewingAs: boolean; tabs: Tab[];
@@ -79,6 +80,7 @@ export default function CommunityView({ id }: { id: string }) {
           <div className="min-w-0 flex-1 sm:pt-3">
             <h1 className="font-display text-3xl text-ink sm:text-4xl">{c.name}{c.verified && <span className="ml-2 align-middle text-base text-crimson" title="Verified">✔</span>}</h1>
             {c.tagline && <p className="mt-1 text-slate">{c.tagline}</p>}
+            {c.place && <p className="mt-1 font-ui text-xs text-crimson" data-community-place>📍 {placeLabel(c.place)}</p>}
             <p className="mt-1 text-xs text-slate">{c.memberCount.toLocaleString()} {c.memberCount === 1 ? "member" : "members"} · run by <Link href={mainHref(`/u/${c.ownerUsername}`)} className="underline">{c.ownerName}</Link>{v.realRole ? ` · you're ${v.realRole === "owner" ? "the owner" : `${v.realRole === "admin" ? "an" : "a"} ${roleName(v.realRole).toLowerCase()}`}` : ""}</p>
           </div>
           <div className="flex flex-wrap items-start gap-2 sm:pt-4">
@@ -121,7 +123,7 @@ export default function CommunityView({ id }: { id: string }) {
         {shownTab === "contact" && <p className="card whitespace-pre-line p-6 text-sm text-ink">{c.contact}</p>}
         {shownTab === "circles" && <Circles cid={id} role={v.viewingAs ? null : v.role} allowed={c.circlesAllowed} as={as} me={user?.uid ?? null} />}
         {shownTab === "admin" && v.role && <Admin cid={id} name={c.name} role={v.role} questions={c.questions} inviteCode={c.inviteCode} onSaved={load} giving={v.givingSettings} verified={c.verified}
-          initial={c.publicView ? { name: c.name, tagline: c.tagline, about: c.about, contact: c.contact, avatar: c.avatar, cover: c.cover, joinMode: c.joinMode, questions: c.questions, publicView: c.publicView, slowModeSec: c.slowModeSec, spaces: c.allSpaces ?? c.spaces } : null} />}
+          initial={c.publicView ? { name: c.name, tagline: c.tagline, about: c.about, contact: c.contact, avatar: c.avatar, cover: c.cover, joinMode: c.joinMode, questions: c.questions, publicView: c.publicView, slowModeSec: c.slowModeSec, spaces: c.allSpaces ?? c.spaces, place: c.place ?? null } : null} />}
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import { jobsApi, useAuthUser, useReviewsHiring } from "./useAuthUser";
 import { OWN_ROLES, topRoles } from "@/lib/careers";
 import { inGroups, type VolunteerGroup } from "@/lib/volunteer-roles";
 import { JOBS_BRAND, matchesWords, type Job } from "@/lib/jobs";
+import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
 import type { NoticeCard, SharedRow } from "@/lib/shared-jobs";
 
 type CareerCard = { id: string; href: string; title: string; dept: string; summary: string; location: string; hours: string; arrangement: string; volunteer?: boolean; partOf?: string; group?: VolunteerGroup; seedKey?: string };
@@ -41,6 +42,12 @@ export default function JobsTab({ query }: { query: string }) {
   const hit = (j: Job) => !q || [j.title, j.orgName, j.city, j.summary, j.industry].some((x) => (x || "").toLowerCase().includes(q));
   const forYou = useMemo(() => (data?.forYou ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => (data?.jobs ?? []).filter(hit), [data, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Near you (lib/member-place.ts): jobs by where the job is, nearest first, starting with the member's country. Remote jobs suit anyone,
+  // so they stay with the place chosen; nothing is ever hidden, the rest follows further out.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const here = near.rings[near.rings.length - 1];
+  const sections = useMemo(() => nearSections(all, (j) => (j.mode === "remote" ? here : j.state || j.city ? { country: j.country || "NG", state: j.state, city: j.city } : undefined), near.rings, nearRing), [all, near.rings, nearRing, here]);
   const careers = useMemo(() => (data?.careers ?? []).filter((r) => !q || [r.title, r.dept, r.summary, r.location, r.arrangement, "notesapp"].some((x) => (x || "").toLowerCase().includes(q))), [data, q]);
   const top = q ? careers : topRoles(careers); // the roles inside a call for volunteers are in its card, and by themselves in a search
   const roles = allRoles || q || !notices.length ? top : top.slice(0, ROLES_SHOWN);
@@ -98,9 +105,16 @@ export default function JobsTab({ query }: { query: string }) {
         </section>
       )}
       {!(all.length === 0 && found.length > 0) && <section className="mt-6">
-        <h2 className="font-display text-2xl text-ink">All jobs</h2>
+        <h2 className="font-display text-2xl text-ink">{near.rings.length ? "Jobs near you" : "All jobs"}</h2>
+        {near.signedIn && near.allowed && <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} what="jobs" className="mt-2" />}
         {all.length === 0 ? <p className="mt-3 text-sm text-slate">{q ? "No jobs match that search." : "No jobs yet. Verified organisations can post one for free."}</p>
-          : <div className="mt-3 grid gap-3 sm:grid-cols-2">{all.map((j) => <JobCard key={j.id} job={j} />)}</div>}
+          : sections.map((sec, i) => (
+            <div key={i}>
+              {sec.note && <NearNote text={sec.note} className="mt-4 rounded-lg" />}
+              {i === 0 && !sec.items.length && near.rings.length > 0 && <p className="mt-3 text-sm text-slate">No jobs in {near.rings[nearRing]?.label} yet.</p>}
+              {sec.items.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2">{sec.items.map((j) => <JobCard key={j.id} job={j} />)}</div>}
+            </div>
+          ))}
       </section>}
     </div>
   );

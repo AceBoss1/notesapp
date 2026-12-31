@@ -7,11 +7,13 @@ import { JOIN_MODES, QUESTIONS_MAX, SLOW_MODES, SPACES_MAX, can, type PublicView
 import { capi, field, small, ago } from "./api";
 import { GivingAdmin } from "./Give";
 import OwnerCard from "./OwnerCard";
+import { ALL_COUNTRIES, flagOf } from "@/lib/countries";
+import { STATES_BY_COUNTRY } from "@/lib/member-place";
 
 // The admin tools (what Facebook gives a group's admins, made simpler): requests to join with their answers, settings (name, pictures,
 // about and contact, how people join, join questions, what non-members see, slow mode, Spaces), the invite link, banned members and
 // insights. Moderators see the requests and the banned; only the owner hands it over or deletes it (OwnerCard).
-type Settings = { name: string; tagline: string; about: string; contact: string; avatar: string; cover: string; joinMode: string; questions: string[]; publicView: PublicView; slowModeSec: number; spaces: Space[] };
+type Settings = { name: string; tagline: string; about: string; contact: string; avatar: string; cover: string; joinMode: string; questions: string[]; publicView: PublicView; slowModeSec: number; spaces: Space[]; place: { country: string; state?: string; city?: string } | null };
 type Req = { uid: string; username: string; displayName: string; avatar: string; joinedAt: string; answers?: string[] };
 type Insights = { members: number; pending: number; banned: number; joined7: number; joined30: number; posts30: number; comments30: number; activeMembers30: number; topContributors: { name: string; n: number }[] };
 
@@ -103,6 +105,19 @@ function SettingsForm({ cid, initial, onSaved }: { cid: string; initial: Setting
         <Picture value={s.avatar} label="logo" onChange={(v) => set("avatar", v)} />
         <Picture value={s.cover} label="cover" onChange={(v) => set("cover", v)} />
         <label className="text-xs text-slate sm:col-span-2">About<textarea value={s.about} onChange={(e) => set("about", e.target.value)} maxLength={4000} rows={4} className={`${field} mt-1`} /></label>
+        <fieldset className="sm:col-span-2" data-community-place-form>
+          <legend className="text-xs text-slate">Where you meet (optional): shown on your page, and helps people near you find you</legend>
+          <div className="mt-1 grid gap-2 sm:grid-cols-3">
+            <select value={s.place?.country ?? ""} onChange={(e) => set("place", e.target.value ? { country: e.target.value } : null)} className={field} aria-label="Country">
+              <option value="">No place</option>
+              {ALL_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}
+            </select>
+            {s.place?.country && (STATES_BY_COUNTRY[s.place.country]
+              ? <select value={s.place.state ?? ""} onChange={(e) => set("place", { country: s.place!.country, state: e.target.value })} className={field} aria-label="State"><option value="">State</option>{STATES_BY_COUNTRY[s.place.country].map((x) => <option key={x} value={x}>{x}</option>)}</select>
+              : <input value={s.place.state ?? ""} onChange={(e) => set("place", { ...s.place!, state: e.target.value })} maxLength={60} placeholder="State or region" className={field} aria-label="State or region" />)}
+            {s.place?.state && <input value={s.place.city ?? ""} onChange={(e) => set("place", { ...s.place!, city: e.target.value })} maxLength={60} placeholder="City or town" className={field} aria-label="City or town" />}
+          </div>
+        </fieldset>
         <label className="text-xs text-slate sm:col-span-2">Contact (address, phone, email, service times)<textarea value={s.contact} onChange={(e) => set("contact", e.target.value)} maxLength={1000} rows={3} className={`${field} mt-1`} /></label>
       </div>
 

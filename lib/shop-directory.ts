@@ -28,6 +28,7 @@ export type MarketItem = {
   id: string; title: string; price: string; image: string; kind: string; category: string; topics: string[]; createdAt: string;
   sellerUid: string; sellerUsername: string; sellerName: string; sellerAvatar: string; sellerIsOrg: boolean; href: string;
   views: number; viewsWeek: number; favs: number;
+  sellerPlace?: { country: string; state?: string; city?: string }; // Near you: what the seller shows on their profile (never a teen's)
 };
 
 async function build(includeHidden: boolean): Promise<DirectoryShop[]> {
@@ -85,7 +86,7 @@ async function buildAll(includeHidden: boolean): Promise<{ shops: DirectoryShop[
         market.push({
           id: String(i.id), title: String(i.title ?? ""), price: String(i.price ?? ""), image: String(i.images?.[0] || i.image || ""), kind: String(i.kind ?? "physical"),
           category, topics: Array.isArray(i.topics) && i.topics.length ? cleanTopics(i.topics, 3) : CATEGORY_TOPICS[category], createdAt: String(i.createdAt ?? ""),
-          sellerUid: uid, sellerUsername: String(u.username), sellerName: String(u.displayName || u.username), sellerAvatar: String(u.avatar ?? ""), sellerIsOrg: u.accountKind === "organisation",
+          sellerUid: uid, sellerUsername: String(u.username), sellerName: String(u.displayName || u.username), sellerAvatar: String(u.avatar ?? ""), sellerIsOrg: u.accountKind === "organisation", ...(u.place?.country && u.teen !== true ? { sellerPlace: u.place } : {}),
           href: host ? `https://${host}/shop/${i.id}` : `/shop/${i.id}`, views: 0, viewsWeek: 0, favs: 0,
         });
       }

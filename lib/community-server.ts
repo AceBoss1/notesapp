@@ -95,7 +95,7 @@ export async function viewCommunity(db: Firestore, cid: string, viewerUid: strin
       id: c.id, name: c.name, tagline: c.tagline, avatar: c.avatar, cover: c.cover, joinMode: c.joinMode, questions: c.questions,
       memberCount: c.memberCount, verified: c.verified || isVerified(owner), slowModeSec: c.slowModeSec, spaces: c.spaces.filter((s) => member || s.visibility === "public"),
       about: member || c.publicView.about ? c.about : "", contact: member || c.publicView.contact ? c.contact : "",
-      ownerName: owner?.displayName ?? "", ownerUsername: owner?.username ?? "",
+      ownerName: owner?.displayName ?? "", ownerUsername: owner?.username ?? "", ...(c.place ? { place: c.place } : {}),
       ...(can(role, "settings") ? { publicView: c.publicView, allSpaces: c.spaces } : {}),
       ...(can(role, "invite") ? { inviteCode: c.inviteCode } : {}),
       circlesAllowed: circlesAllowed(owner ? tierOf(owner) : "standard"),
@@ -459,7 +459,7 @@ export async function directory(db: Firestore, viewerUid: string | null) {
   // Invite-only communities are private: listed only for their own members.
   return all.docs.filter((d) => isDiscoverable(d.data() as Community) || myIds.has(d.id)).map((d) => {
     const c = d.data() as Community;
-    return { id: d.id, name: c.name, tagline: c.tagline, avatar: c.avatar, memberCount: c.memberCount, verified: !!c.verified, joinMode: c.joinMode, status: myIds.get(d.id) ?? null };
+    return { id: d.id, name: c.name, tagline: c.tagline, avatar: c.avatar, memberCount: c.memberCount, verified: !!c.verified, joinMode: c.joinMode, status: myIds.get(d.id) ?? null, ...(c.place ? { place: c.place } : {}) };
   });
 }
 

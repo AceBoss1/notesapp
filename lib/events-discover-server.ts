@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { listedEvents } from "./events-server";
 import { storedSnapshot } from "./stat-cache";
-import { REGIONS, citiesFor, countUpcoming, featured, placeKey, whereLine, type Counts, type DiscoverEvent, type Region } from "./event-kit";
+import { REGIONS, citiesFor, countUpcoming, featured, inCity, placeKey, whereLine, type Counts, type DiscoverEvent, type Region } from "./event-kit";
 import type { EventDoc } from "./events";
 import type { UserProfile } from "./users";
 
@@ -23,12 +23,12 @@ async function build(db: Firestore, now: Date): Promise<Snapshot> {
   rs.docs.forEach((d) => { const x = d.data(); if (x.status === "going") week.set(String(x.eventId), (week.get(String(x.eventId)) ?? 0) + 1); });
   const cards: DiscoverCard[] = list.map((e) => {
     const len = new Date(e.endsAt).getTime() - new Date(e.startsAt).getTime();
-    const w = { format: e.format ?? (e.place && e.liveUrl ? "hybrid" : e.liveUrl ? "online" : "in_person"), place: e.place, city: e.city, state: e.state, online: e.online ?? (e.liveUrl ? "link" : ""), link: e.liveUrl } as const;
+    const w = { format: e.format ?? (e.place && e.liveUrl ? "hybrid" : e.liveUrl ? "online" : "in_person"), place: e.place, city: e.city, state: e.state, online: e.online ?? (e.liveUrl ? "link" : ""), link: e.liveUrl, country: (e as EventDoc & { country?: string }).country } as const;
     const { region, city } = placeKey(w);
     return {
       id: e.id, title: e.title, startsAt: String(e.nextStartAt), endsAt: new Date(new Date(String(e.nextStartAt)).getTime() + len).toISOString(),
       category: e.category, going: Number(e.going ?? 0), goingWeek: week.get(e.id) ?? 0, pinned: (e as EventDoc & { pinned?: boolean }).pinned === true,
-      visibility: e.visibility, region, city, where: whereLine(w),
+      visibility: e.visibility, region, city, ...(w.format !== "online" && e.state ? { state: e.state } : {}), ...(w.format !== "online" && w.country ? { country: w.country } : {}), where: whereLine(w),
       ...(e.cover ? { cover: e.cover } : {}), ...(e.theme ? { theme: e.theme, pattern: e.pattern ?? "none" } : {}),
       ...(typeof e.priceFromKobo === "number" ? { priceFromKobo: e.priceFromKobo } : {}), ...(e.approval ? { approval: true } : {}),
       hostName: e.cid ? e.communityName ?? e.hostName : e.hostName, hostUsername: e.hostUsername, ...(e.cid ? { cid: e.cid, communityName: e.communityName ?? "" } : {}),
@@ -58,14 +58,23 @@ async function build(db: Firestore, now: Date): Promise<Snapshot> {
 const snapshot = (db: Firestore, fresh = false) => storedSnapshot(db, "eventsDiscover", DISCOVER_MAX_AGE_MS, () => build(db, new Date()), { fresh }).then((s) => s.data);
 
 // The Discover page: featured events for a city, category counts, calendars, and the cities of each region.
-export async function discover(db: Firestore, city: string, now = new Date()) {
+// near (Near you, from the member's place): the wider places to try when the city has nothing yet, nearest first (Ikeja → Lagos →
+// Nigeria), each { city, country }; wider names the one shown.
+export async function discover(db: Firestore, city: string, now = new Date(), near: { city: string; country: string; label: string }[] = [], country = "") {
   const s = await snapshot(db);
   const nowIso = now.toISOString();
-  const pick = featured(s.cards, city, nowIso);
-  // A city with nothing on yet: show what's on everywhere, soonest first, so the page is never empty.
-  const feat = pick.length ? pick : featured(s.cards, "", nowIso);
+  const pick = featured(s.cards, city, nowIso, 6, country);
+  // A city with nothing on yet: the next wider place near you that has something, then everywhere, so the page is never empty.
+  let feat = pick, wider = "";
+  for (const w of pick.length ? [] : near) {
+    const got = featured(s.cards, w.city, nowIso, 6, w.country);
+    if (got.length) { feat = got; wider = w.label; break; }
+  }
+  if (!feat.length) feat = featured(s.cards, "", nowIso);
   return {
-    city, cityHasEvents: pick.length > 0, featured: feat, categories: s.counts.categories, calendars: s.calendars.slice(0, 6),
+    city, cityHasEvents: pick.length > 0, ...(wider ? { wider } : {}), featured: feat,
+    // Online events, their own section (owner, 31 Dec 2026): anyone can join them wherever they are, so they never take a place's slot.
+    online: featured(s.cards.filter((c) => c.region === "online"), "", nowIso, 4), categories: s.counts.categories, calendars: s.calendars.slice(0, 6),
     regions: REGIONS.map((r) => ({ id: r.id, label: r.label, cities: citiesFor(r.id, s.counts.cities) })),
   };
 }
@@ -76,7 +85,7 @@ export async function discoverList(db: Firestore, f: { category?: string; city?:
   return s.cards
     .filter((c) => c.startsAt >= nowIso || c.endsAt >= nowIso)
     .filter((c) => !f.category || c.category === f.category)
-    .filter((c) => !f.city || c.city.toLowerCase() === f.city.toLowerCase())
+    .filter((c) => !f.city || inCity(c, f.city))
     .filter((c) => !f.region || c.region === (f.region as Region))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 120);

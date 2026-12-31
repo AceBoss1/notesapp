@@ -19,6 +19,7 @@ export type EventDoc = {
   repeat: Repeat; repeatUntil?: string; visibility: "public" | "members"; going: number; interested: number; cancelled?: boolean; createdAt: string;
   // Discover and the event kit (docs/EVENTS_DISCOVER.md, v0.210.0). All optional: events made before have none.
   category?: EventCategory; cover?: string; theme?: EventThemeId; pattern?: EventPattern;
+  country?: string; // the venue's country (any; events made before are Nigeria's)
   format?: Format; online?: OnlineVia | ""; // where: in person, online or both; online on #NotesApp (the host's live) or the host's link (liveUrl)
   approval?: boolean; // free events only: people ask to join and the host accepts
   capacity?: number; // the most people Going (0 or missing: no limit)
@@ -44,6 +45,7 @@ export function liveHost(url: string): string {
 export type EventInput = {
   title?: unknown; description?: unknown; startsAt?: unknown; endsAt?: unknown; place?: unknown; state?: unknown; city?: unknown; liveUrl?: unknown; repeat?: unknown; repeatUntil?: unknown; visibility?: unknown;
   category?: unknown; cover?: unknown; theme?: unknown; pattern?: unknown; format?: unknown; online?: unknown; approval?: unknown; capacity?: unknown;
+  country?: unknown;
 };
 export const CAPACITY_MAX = 100_000;
 // A cover is one of our own uploaded pictures (lib/upload.ts uploadMarked, purpose "event").
@@ -64,7 +66,7 @@ export function cleanEvent(v: EventInput, now: Date, opts: { community: boolean 
   const liveRaw = t(v.liveUrl, 500);
   const hasPlace = !!t(v.place, 200);
   const format = v.format ?? (hasPlace && liveRaw ? "hybrid" : liveRaw ? "online" : "in_person");
-  const w = cleanWhere({ format, place: v.place, state: v.state, city: v.city, online: v.online ?? (liveRaw ? "link" : "notesapp"), link: liveRaw }, NIGERIAN_STATES);
+  const w = cleanWhere({ format, place: v.place, state: v.state, city: v.city, online: v.online ?? (liveRaw ? "link" : "notesapp"), link: liveRaw, country: v.country }, NIGERIAN_STATES);
   if (!w.ok) return { ok: false, error: w.error.replace("The online link", "The Join live link") };
   const { place, state, city, link: liveUrl } = w.where;
   const capacity = Math.max(0, Math.min(CAPACITY_MAX, Math.floor(Number(v.capacity) || 0)));
@@ -75,7 +77,7 @@ export function cleanEvent(v: EventInput, now: Date, opts: { community: boolean 
     ok: true,
     event: {
       title, description: para(v.description, 4000), startsAt: start.toISOString(), endsAt: end.toISOString(), place, state, city, liveUrl,
-      format: w.where.format, online: w.where.online, ...cleanTheme({ theme: v.theme, pattern: v.pattern }, title),
+      format: w.where.format, online: w.where.online, ...(w.where.country ? { country: w.where.country } : {}), ...cleanTheme({ theme: v.theme, pattern: v.pattern }, title),
       ...(isCategory(v.category) ? { category: v.category } : {}), ...(isCoverUrl(v.cover) ? { cover: v.cover } : {}),
       approval: v.approval === true, capacity,
       repeat, ...(repeat !== "none" && !Number.isNaN(until.getTime()) && until > start ? { repeatUntil: until.toISOString() } : {}),

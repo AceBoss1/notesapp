@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
+import { placeShort } from "@/lib/member-place";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
@@ -10,7 +12,7 @@ import { cleanSlug } from "@/lib/community";
 import { capi, field } from "./api";
 
 // /community: the communities on #NotesApp (most members first, mine marked) and "Start a community" (any account).
-type Row = { id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; joinMode: string; status: string | null };
+type Row = { id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; joinMode: string; status: string | null; place?: { country: string; state?: string; city?: string } };
 
 export default function Directory() {
   const router = useRouter();
@@ -29,11 +31,23 @@ export default function Directory() {
     catch (e) { setErr(e instanceof Error ? e.message : "Couldn't start it."); setBusy(false); }
   }
   const mine = (list ?? []).filter((c) => c.status === "active");
+  // Near you (lib/member-place.ts): communities whose admins added a place inside the one chosen, nearest first, then the rest.
+  const near = useMyPlace();
+  const [nearRing, setNearRing] = useState(0);
+  const secs = useMemo(() => nearSections(list ?? [], (c) => c.place, near.rings, nearRing), [list, near.rings, nearRing]);
   return (
     <div>
       {mine.length > 0 && <><h2 className="font-display text-2xl text-ink">Your communities</h2><Grid list={mine} /></>}
       <h2 className="mt-10 font-display text-2xl text-ink">Communities on #NotesApp</h2>
-      {list === null ? <p className="mt-4 text-sm text-slate">Loading…</p> : !list.length ? <p className="card mt-4 p-6 text-sm text-slate">None yet. Start the first.</p> : <Grid list={list} />}
+      {near.signedIn && near.allowed && !!list?.length && <NearYouBar near={near} chosen={nearRing} onChoose={setNearRing} what="communities" className="mt-3" />}
+      {list === null ? <p className="mt-4 text-sm text-slate">Loading…</p> : !list.length ? <p className="card mt-4 p-6 text-sm text-slate">None yet. Start the first.</p>
+        : secs.map((sec, i) => (
+          <div key={i}>
+            {sec.note && <NearNote text={sec.note} className="mt-4 rounded-lg" />}
+            {i === 0 && !sec.items.length && near.rings.length > 0 && <p className="mt-3 text-sm text-slate">No community has added {near.rings[nearRing]?.label} as its place yet.</p>}
+            {sec.items.length > 0 && <Grid list={sec.items} />}
+          </div>
+        ))}
       <section id="start" className="card mt-10 p-6">
         <h2 className="font-display text-2xl text-ink">Start a community</h2>
         <p className="mt-1 text-sm text-slate">For your church, NGO, school, club or association. Free up to 200 members; you choose who can join and what non-members see.</p>
@@ -57,7 +71,7 @@ function Grid({ list }: { list: Row[] }) {
         <li key={c.id}><Link href={`/c/${c.id}`} className="card flex items-center gap-3 p-4 hover:border-crimson">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={c.avatar || DEFAULT_AVATAR} alt="" className="h-12 w-12 rounded-xl object-cover" />
-          <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm font-bold text-ink">{c.name}{c.verified ? " ✔" : ""}</span><span className="block truncate text-xs text-slate">{c.tagline}</span><span className="text-xs text-slate">{c.memberCount.toLocaleString()} members{c.status === "pending" ? " · request sent" : c.status === "active" ? " · joined" : ""}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-ui text-sm font-bold text-ink">{c.name}{c.verified ? " ✔" : ""}</span><span className="block truncate text-xs text-slate">{c.tagline}</span>{c.place && <span className="block truncate text-xs text-crimson">📍 {placeShort(c.place)}</span>}<span className="text-xs text-slate">{c.memberCount.toLocaleString()} members{c.status === "pending" ? " · request sent" : c.status === "active" ? " · joined" : ""}</span></span>
         </Link></li>
       ))}
     </ul>

@@ -317,8 +317,14 @@ People can only find you by what you show. If you saved Ikeja but show state and
 - **Explore → People → People near you**: adults who show their place, with Follow. People you blocked, or who blocked you, never appear
 - **ClockIt-Na → Near you** and **NotesCube → 📍 Near you**: videos by creators near you, each with its place
 - **Notes Live**: lives by hosts from your state come first, then your country. A live shows the host's state, never their city
+- **Events**: Featured events near you starts with your country; tap your state or city. An event counts by where it happens, so Lagos State includes events in Ikeja, Lekki and Epe. Online events have their own section, since you can join them from anywhere
+- **Explore → Jobs → Jobs near you**: jobs by where the work is. Remote jobs show with every place
+- **Notes Market → Near you**: things from sellers near you. Downloads and courses show wherever you are
+- **Communities**: communities that added a place inside yours come first, then the rest
 
 Each starts with your **country**, with **Try a narrower place** to pick your state or city. When the place you picked runs out, the list goes on further out and says so: "That's everything from Ikeja. Next, Lagos State." Older posts come up too, once their writer adds a place.
+
+**Anywhere in the world:** places work in every country, not only Nigeria. Pick any country; outside Nigeria, type your state or region. Employers can post a job in any country, and a community's admins can add its place under **Community settings**.
 
 **What we never do:** we never read your phone's location, and we never show a street or a distance. #NotesApp's team can see the place you save, including the parts you hide, to keep the community safe.
 

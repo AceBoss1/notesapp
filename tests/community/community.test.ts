@@ -1,6 +1,6 @@
 // Community and events, the pure rules (lib/community.ts, lib/events.ts). Run: npm run test:community → "ALL OK".
 import assert from "node:assert/strict";
-import { isDiscoverable, trendScore } from "../../lib/community";
+import { cleanCommunityPlace, isDiscoverable, trendScore } from "../../lib/community";
 import {
   DEFAULT_PUBLIC, can, canActOn, canGiveRole, canPostIn, cleanSettings, cleanSlug, cleanSpaces, effectiveRole, isPublicPost, readableChannels, slowWait, tabsFor,
   type Community,
@@ -64,4 +64,10 @@ assert.ok(ics.split("\r\n").every((l) => l.length <= 75), "lines folded");
 // discoverable unless invite-only; a new member outweighs a post, a post a comment
 assert.equal(isDiscoverable({ joinMode: "open" }), true); assert.equal(isDiscoverable({ joinMode: "approval" }), true); assert.equal(isDiscoverable({ joinMode: "invite" }), false);
 assert.ok(trendScore({ joined: 1, posts: 0, comments: 0 }) > trendScore({ joined: 0, posts: 1, comments: 0 }) && trendScore({ joined: 0, posts: 1, comments: 0 }) > trendScore({ joined: 0, posts: 0, comments: 1 }));
+// A community's place (optional): tidied like a member's, empty removes it, and it only changes when sent.
+assert.deepEqual(cleanCommunityPlace({ country: "ng", state: "lagos", city: " lekki " }), { country: "NG", state: "Lagos", city: "Lekki" });
+assert.equal(cleanCommunityPlace({ country: "" }), null);
+assert.equal(cleanCommunityPlace(null), null);
+assert.deepEqual(cleanSettings({ place: { country: "GH" } }), { place: { country: "GH" } });
+assert.equal("place" in cleanSettings({ name: "Grace" }), false);
 console.log("ALL OK");

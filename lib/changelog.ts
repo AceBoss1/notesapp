@@ -11,6 +11,18 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.366.0",
+    bump: "minor",
+    date: "2026-12-31",
+    changes: [
+      { kind: "added", text: "Featured events near you: starts with your country, with your state or city a tap away. An event counts by where it happens, so Lagos State includes events in Ikeja, Lekki and Epe. Online events get their own section." },
+      { kind: "added", text: "Jobs near you in Explore → Jobs: jobs by where the work is, nearest first. Remote jobs show with every place." },
+      { kind: "added", text: "Near you in Notes Market: things from sellers who show a place near yours. Downloads and courses show wherever you are." },
+      { kind: "added", text: "Communities can add where they meet, shown on the community's page, and the directory puts communities near you first." },
+      { kind: "changed", text: "Places work in every country: pick any country for your place, an event or a job, and type the state or region outside Nigeria." },
+    ],
+  },
+  {
     version: "v0.365.0",
     bump: "minor",
     date: "2026-12-31",

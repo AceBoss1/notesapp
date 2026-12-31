@@ -12,6 +12,9 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/your-place/signup-ikeja.webp", caption: "The same list narrowed to Ikeja: only people who show Ikeja on their profile. Sample members.", width: 585, height: 996 },
     { src: "/help/screenshots/your-place/feed-near.webp", caption: "Feed → Near you: starts with your country; Try a narrower place picks your state or city. Sample members.", width: 900, height: 883 },
     { src: "/help/screenshots/your-place/people-near.webp", caption: "Explore → People near you, narrowed to Ikeja: Ikeja first, then the rest of Lagos State, then Nigeria. Sample members.", width: 537, height: 990 },
+    { src: "/help/screenshots/your-place/events-near.webp", caption: "Events → Featured events near you, on Lagos State: events in Ikeja, Lagos and Epe, with online events in their own section. Sample events.", width: 900, height: 577 },
+    { src: "/help/screenshots/your-place/jobs-near.webp", caption: "Explore → Jobs near you: starts with your country; remote jobs show with every place. Sample jobs.", width: 585, height: 1170 },
+    { src: "/help/screenshots/your-place/communities-near.webp", caption: "Communities on Lagos State: Lagos State first, then the rest of Nigeria, then everywhere. Sample communities.", width: 585, height: 1170 },
   ],
   "referrals": [
     { src: "/help/screenshots/referrals/shared.webp", caption: "Your referral link shared on WhatsApp: Connect with your name on #NotesApp, with your picture. Sample member.", width: 476, height: 424 },

@@ -5,6 +5,7 @@
 // A community is communities/{id} (the id is its address: /c/<id>). Members are communityMembers/{id}_{uid}, posts
 // communityPosts, comments communityComments, likes communityLikes/{postId}_{uid}. All server-only in firestore.rules: pages read through
 // /api/community, which shows each person what their role allows.
+import { cleanPlace } from "./member-place";
 
 export const COMMUNITY_LIVE = true;
 // Free communities hold this many members; Business has no limit and adds private Circles.
@@ -76,6 +77,8 @@ export type Community = {
   joinMode: JoinMode; questions: string[]; publicView: PublicView; slowModeSec: number; spaces: Space[];
   inviteCode: string; memberCount: number; verified: boolean; createdAt: string; updatedAt?: string;
   giving?: { enabled: boolean; funds: string[] }; // lib/giving.ts: admins switch it on and name the funds
+  // Where the community meets, if its admins add one (owner, 31 Dec 2026): shown on its page and used by Near you in the directory.
+  place?: { country: string; state?: string; city?: string } | null;
 };
 
 const t = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -120,7 +123,14 @@ export function cleanSettings(v: unknown) {
     ...(o.publicView !== undefined ? { publicView: cleanPublicView(o.publicView) } : {}),
     ...(o.slowModeSec !== undefined ? { slowModeSec: SLOW_MODES.includes(Number(o.slowModeSec) as (typeof SLOW_MODES)[number]) ? Number(o.slowModeSec) : 0 } : {}),
     ...(o.spaces !== undefined ? { spaces: cleanSpaces(o.spaces) } : {}),
+    ...(o.place !== undefined ? { place: cleanCommunityPlace(o.place) } : {}),
   };
+}
+// A community's place: the same rules as a member's (lib/member-place.ts cleanPlace), always shown in full; empty removes it.
+export function cleanCommunityPlace(v: unknown): Community["place"] {
+  if (!v || typeof v !== "object") return null;
+  const p = cleanPlace(v as Record<string, unknown>);
+  return p ? { country: p.country, ...(p.state ? { state: p.state } : {}), ...(p.city ? { city: p.city } : {}) } : null;
 }
 export const memberLimit = (ownerTier: string) => (ownerTier === "business" || ownerTier === "enterprise" ? Infinity : COMMUNITY_FREE_MEMBERS);
 export const circlesAllowed = (ownerTier: string) => ownerTier === "business" || ownerTier === "enterprise";

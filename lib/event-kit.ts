@@ -3,6 +3,7 @@
 //
 // Shared by events, meetings and sessions: the categories, the themes an event page or calendar can wear, the cities and regions in
 // Discover, and where something happens (in person, online or both).
+import { AFRICAN_CODES, ALL_COUNTRIES } from "./countries";
 
 // ── Categories ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const EVENT_CATEGORIES = [
@@ -69,21 +70,24 @@ export const FORMATS = [
 export type Format = (typeof FORMATS)[number]["id"];
 export const isFormat = (v: unknown): v is Format => FORMATS.some((f) => f.id === v);
 export type OnlineVia = "notesapp" | "link";
-export type Where = { format: Format; place: string; state: string; city: string; online: OnlineVia | ""; link: string };
+export type Where = { format: Format; place: string; state: string; city: string; online: OnlineVia | ""; link: string; country?: string };
 
 const t = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 // What a host sends about where, made safe. Errors are words for the host.
-export function cleanWhere(v: { format?: unknown; place?: unknown; state?: unknown; city?: unknown; online?: unknown; link?: unknown }, states: readonly string[]): { ok: true; where: Where } | { ok: false; error: string } {
+// country (owner, 31 Dec 2026: "country, state and city filter works worldwide"): any country; Nigeria's states from the list, elsewhere
+// the state or region as typed. Events made before countries are Nigeria's.
+export function cleanWhere(v: { format?: unknown; place?: unknown; state?: unknown; city?: unknown; online?: unknown; link?: unknown; country?: unknown }, states: readonly string[]): { ok: true; where: Where } | { ok: false; error: string } {
   const format: Format = isFormat(v.format) ? v.format : "in_person";
   const place = t(v.place, 200), city = t(v.city, 60);
-  const state = states.includes(String(v.state)) ? String(v.state) : "";
+  const country = typeof v.country === "string" && ALL_COUNTRIES.some((c) => c.code === v.country) ? v.country : "NG";
+  const state = country === "NG" ? (states.includes(String(v.state)) ? String(v.state) : "") : t(v.state, 60).replace(/[<>"]/g, "");
   const linkRaw = t(v.link, 500);
   const link = /^https:\/\/[^\s"'<>]+$/i.test(linkRaw) ? linkRaw : "";
   if (linkRaw && !link) return { ok: false, error: "The online link has to start with https://." };
   const online: OnlineVia | "" = format === "in_person" ? "" : v.online === "link" || (link && v.online !== "notesapp") ? "link" : "notesapp";
   if (format !== "online" && !place) return { ok: false, error: "Say where it is: the address or the venue." };
   if (online === "link" && !link) return { ok: false, error: "Add the online link (Zoom, Google Meet, Teams or any https link), or choose #NotesApp video." };
-  return { ok: true, where: { format, place: format === "online" ? "" : place, state: format === "online" ? "" : state, city: format === "online" ? "" : city, online, link: online === "link" ? link : "" } };
+  return { ok: true, where: { format, place: format === "online" ? "" : place, state: format === "online" ? "" : state, city: format === "online" ? "" : city, online, link: online === "link" ? link : "", ...(format !== "online" ? { country } : {}) } };
 }
 // One line about where, for cards and reminders. The link itself is never in it (only ticket holders and bookers see that).
 export function whereLine(w: Partial<Where>): string {
@@ -103,21 +107,47 @@ export const REGIONS = [
 ] as const;
 export type Region = (typeof REGIONS)[number]["id"];
 // Cities shown before they have events, with an icon; others appear once they have CITY_MIN upcoming public events.
-export const KNOWN_CITIES: { city: string; region: Region; icon: string }[] = [
-  { city: "Lagos", region: "nigeria", icon: "🌉" }, { city: "Abuja", region: "nigeria", icon: "🏛️" }, { city: "Port Harcourt", region: "nigeria", icon: "⚓" },
-  { city: "Ibadan", region: "nigeria", icon: "🏙️" }, { city: "Enugu", region: "nigeria", icon: "⛰️" }, { city: "Kano", region: "nigeria", icon: "🕌" },
-  { city: "Benin City", region: "nigeria", icon: "🌳" }, { city: "Accra", region: "africa", icon: "🌊" }, { city: "Nairobi", region: "africa", icon: "🦒" },
-  { city: "Johannesburg", region: "africa", icon: "⛏️" }, { city: "Cape Town", region: "africa", icon: "🏔️" }, { city: "Kigali", region: "africa", icon: "🌄" },
-  { city: "London", region: "diaspora", icon: "🎡" }, { city: "Houston", region: "diaspora", icon: "🚀" }, { city: "Toronto", region: "diaspora", icon: "🍁" },
-  { city: "Atlanta", region: "diaspora", icon: "🍑" }, { city: "Dubai", region: "diaspora", icon: "🏙️" },
+export const KNOWN_CITIES: { city: string; region: Region; icon: string; country: string }[] = [
+  { city: "Lagos", region: "nigeria", icon: "🌉", country: "NG" }, { city: "Abuja", region: "nigeria", icon: "🏛️", country: "NG" }, { city: "Port Harcourt", region: "nigeria", icon: "⚓", country: "NG" },
+  { city: "Ibadan", region: "nigeria", icon: "🏙️", country: "NG" }, { city: "Enugu", region: "nigeria", icon: "⛰️", country: "NG" }, { city: "Kano", region: "nigeria", icon: "🕌", country: "NG" },
+  { city: "Benin City", region: "nigeria", icon: "🌳", country: "NG" }, { city: "Accra", region: "africa", icon: "🌊", country: "GH" }, { city: "Nairobi", region: "africa", icon: "🦒", country: "KE" },
+  { city: "Johannesburg", region: "africa", icon: "⛏️", country: "ZA" }, { city: "Cape Town", region: "africa", icon: "🏔️", country: "ZA" }, { city: "Kigali", region: "africa", icon: "🌄", country: "RW" },
+  { city: "London", region: "diaspora", icon: "🎡", country: "GB" }, { city: "Houston", region: "diaspora", icon: "🚀", country: "US" }, { city: "Toronto", region: "diaspora", icon: "🍁", country: "CA" },
+  { city: "Atlanta", region: "diaspora", icon: "🍑", country: "US" }, { city: "Dubai", region: "diaspora", icon: "🏙️", country: "AE" },
 ];
 export const CITY_MIN = 3;
+// A known Nigerian city stands for its whole state on Discover (owner, 31 Dec 2026: "an event in Ikeja doesn't come up under Lagos, so I'd
+// want you to make both"): Lagos lists every Lagos State event, Ikeja's included, and Ikeja still has its own list.
+export const STATE_OF_CITY: Record<string, string> = {
+  lagos: "Lagos", abuja: "FCT", "port harcourt": "Rivers", ibadan: "Oyo", enugu: "Enugu", kano: "Kano", "benin city": "Edo",
+};
+// Is this event in the city asked for: the same city, or anywhere in the state a known city stands for.
+export function inCity(e: { city: string; state?: string }, city: string): boolean {
+  if (!city) return true;
+  const c = city.trim().toLowerCase();
+  if (e.city.toLowerCase() === c) return true;
+  const est = (e.state ?? "").toLowerCase().replace(/\s*state$/, "");
+  if (!est) return false;
+  const st = STATE_OF_CITY[c];
+  return (!!st && est === st.toLowerCase()) || est === c.replace(/\s*state$/, ""); // a state asked for by name: Ogun, FCT
+}
+// Near you on Discover (lib/member-place.ts rings): the country is everything in that country (Nigeria: every Nigerian event), the state
+// is the state's name, the city the city.
+export function inCountry(e: { region: Region; country?: string; city: string }, country: string): boolean {
+  if (!country) return true;
+  if (e.region === "online") return false;
+  // Events made before countries: Nigeria's region, or a known city's country.
+  const c = e.country || (e.region === "nigeria" ? "NG" : KNOWN_CITIES.find((k) => k.city.toLowerCase() === e.city.toLowerCase())?.country ?? "");
+  return c === country;
+}
 // An event's Discover place: its city (tidied) and the region; online-only events are in "online".
 export function placeKey(w: Partial<Where> & { state?: string }): { region: Region; city: string } {
   if (w.format === "online") return { region: "online", city: "Online" };
   const raw = (w.city || "").trim();
-  const known = KNOWN_CITIES.find((c) => c.city.toLowerCase() === raw.toLowerCase());
+  const known = KNOWN_CITIES.find((c) => c.city.toLowerCase() === raw.toLowerCase() && (!w.country || c.country === w.country));
   if (known) return { region: known.region, city: known.city };
+  // Outside Nigeria: Africa or the diaspora by the event's country.
+  if (w.country && w.country !== "NG") return { region: AFRICAN_CODES.has(w.country) ? "africa" : "diaspora", city: raw ? titleCase(raw) : w.state || "" };
   if (w.state) return { region: "nigeria", city: w.state === "FCT" ? "Abuja" : raw ? titleCase(raw) : w.state };
   return { region: raw ? "diaspora" : "nigeria", city: raw ? titleCase(raw) : "" };
 }
@@ -126,11 +156,11 @@ const titleCase = (s: string) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.t
 // ── Discover ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type DiscoverEvent = {
   id: string; title: string; startsAt: string; category?: string; going: number; goingWeek?: number; pinned?: boolean;
-  visibility: "public" | "members"; cancelled?: boolean; region: Region; city: string;
+  visibility: "public" | "members"; cancelled?: boolean; region: Region; city: string; state?: string; country?: string; // from the venue
 };
 // Featured: upcoming public events in the city, pinned first, then the most Going in the last week, then the soonest.
-export function featured<T extends DiscoverEvent>(list: T[], city: string, nowIso: string, n = 6): T[] {
-  const live = list.filter((e) => e.visibility === "public" && !e.cancelled && e.startsAt >= nowIso && (!city || e.city.toLowerCase() === city.toLowerCase()));
+export function featured<T extends DiscoverEvent>(list: T[], city: string, nowIso: string, n = 6, country = ""): T[] {
+  const live = list.filter((e) => e.visibility === "public" && !e.cancelled && e.startsAt >= nowIso && inCity(e, city) && inCountry(e, country));
   return live.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.goingWeek ?? 0) - (a.goingWeek ?? 0) || a.startsAt.localeCompare(b.startsAt)).slice(0, n);
 }
 export type Counts = { categories: Record<string, number>; cities: { region: Region; city: string; count: number }[] };
@@ -145,6 +175,9 @@ export function countUpcoming(list: DiscoverEvent[], nowIso: string): Counts {
     const k = `${e.region}|${e.city.toLowerCase()}`;
     const c = byCity.get(k) ?? { region: e.region, city: e.city, count: 0 };
     c.count++; byCity.set(k, c);
+    // A known city counts every event in its state too (Lagos counts Ikeja's).
+    const main = KNOWN_CITIES.find((x) => x.city.toLowerCase() !== e.city.toLowerCase() && STATE_OF_CITY[x.city.toLowerCase()] && inCity(e, x.city));
+    if (main) { const mk = `${main.region}|${main.city.toLowerCase()}`; const m = byCity.get(mk) ?? { region: main.region, city: main.city, count: 0 }; m.count++; byCity.set(mk, m); }
   }
   return { categories, cities: [...byCity.values()].sort((a, b) => b.count - a.count || a.city.localeCompare(b.city)) };
 }

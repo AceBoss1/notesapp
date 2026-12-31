@@ -14,6 +14,7 @@ import type { JobOffer } from "@/lib/job-offers";
 import { OWN_ROLES } from "@/lib/careers";
 import { INDUSTRIES } from "@/lib/profile-work";
 import { TOPICS } from "@/lib/topics";
+import { ALL_COUNTRIES, flagOf } from "@/lib/countries";
 import {
   JOBS_BRAND, JOB_APP_STATUS_LABEL, JOB_TYPES, JOB_TYPE_LABEL, MAX_TOPICS, OPEN_DAYS_DEFAULT, OPEN_DAYS_MAX, PAY_PERIODS, PAY_PERIOD_LABEL, WORK_MODES,
   WORK_MODE_LABEL, payText, placeText, type Job, type JobApplication, type JobScore, type ScoreSummary,
@@ -28,7 +29,7 @@ type App = JobApplication & { headline: string; avatar: string; scores: JobScore
 type Board = { jobs: Job[]; applications: App[]; matching: boolean; canManage: boolean };
 type Candidate = { uid: string; username: string; displayName: string; avatar: string; headline: string; reasons: string[]; invited: boolean };
 
-const blank = { title: "", summary: "", about: "", responsibilities: "", requirements: "", type: "full_time", mode: "onsite", city: "", state: "", payMin: "", payMax: "", payPeriod: "month", industry: "", topics: [] as string[], openDays: String(OPEN_DAYS_DEFAULT), applyWithNotesApp: true, applyUrl: "" };
+const blank = { title: "", summary: "", about: "", responsibilities: "", requirements: "", type: "full_time", mode: "onsite", city: "", state: "", country: "NG", payMin: "", payMax: "", payPeriod: "month", industry: "", topics: [] as string[], openDays: String(OPEN_DAYS_DEFAULT), applyWithNotesApp: true, applyUrl: "" };
 const field = "mt-1 block w-full rounded-xl border border-rule bg-card px-3 py-2 text-sm outline-none focus:border-crimson";
 
 // Your jobs (Notes Jobs, for a verified organisation and its admins): post a job, see and move on applications, close or delete a job;
@@ -133,8 +134,9 @@ export default function FirmJobsPage() {
                     <label className="sm:col-span-2">One-line summary<input required maxLength={200} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} className={field} /></label>
                     <label>Type<select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className={field}>{JOB_TYPES.map((t) => <option key={t} value={t}>{JOB_TYPE_LABEL[t]}</option>)}</select></label>
                     <label>Where<select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={field}>{WORK_MODES.map((m) => <option key={m} value={m}>{WORK_MODE_LABEL[m]}</option>)}</select></label>
+                    <label>Country<select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className={field}>{ALL_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}</select></label>
                     <label>City{form.mode === "remote" ? " (optional)" : ""}<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={field} placeholder="Lagos" /></label>
-                    <label>State (optional)<input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} className={field} /></label>
+                    <label>{form.country === "NG" ? "State" : "State or region"} (optional)<input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} className={field} /></label>
                     <label>Pay from, ₦ (optional)<input inputMode="numeric" value={form.payMin} onChange={(e) => setForm({ ...form, payMin: e.target.value })} className={field} /></label>
                     <label>Pay up to, ₦ (optional)<input inputMode="numeric" value={form.payMax} onChange={(e) => setForm({ ...form, payMax: e.target.value })} className={field} /></label>
                     <label>Pay is<select value={form.payPeriod} onChange={(e) => setForm({ ...form, payPeriod: e.target.value })} className={field}>{PAY_PERIODS.map((p) => <option key={p} value={p}>{PAY_PERIOD_LABEL[p]}</option>)}</select></label>
@@ -164,7 +166,7 @@ export default function FirmJobsPage() {
                           </div>
                           <div className="flex flex-wrap gap-2 text-xs">
                             {live && <Link href={`/jobs/${j.id}`} className="rounded-full border border-rule px-3 py-1.5 font-semibold">View</Link>}
-                            {board.canManage && j.status !== "removed" && <button className="rounded-full border border-rule px-3 py-1.5 font-semibold" onClick={() => setForm({ id: j.id, title: j.title, summary: j.summary, about: j.about, responsibilities: j.responsibilities.join("\n"), requirements: j.requirements.join("\n"), type: j.type, mode: j.mode, city: j.city, state: j.state, payMin: j.payMinKobo ? String(j.payMinKobo / 100) : "", payMax: j.payMaxKobo ? String(j.payMaxKobo / 100) : "", payPeriod: j.payPeriod ?? "month", industry: j.industry, topics: j.topics, openDays: String(Math.max(7, Math.round((Date.parse(j.closesAt) - Date.parse(j.createdAt)) / 86_400_000))), applyWithNotesApp: j.applyWithNotesApp !== false, applyUrl: j.applyUrl ?? "" })}>Edit</button>}
+                            {board.canManage && j.status !== "removed" && <button className="rounded-full border border-rule px-3 py-1.5 font-semibold" onClick={() => setForm({ id: j.id, title: j.title, summary: j.summary, about: j.about, responsibilities: j.responsibilities.join("\n"), requirements: j.requirements.join("\n"), type: j.type, mode: j.mode, city: j.city, state: j.state, country: j.country ?? "NG", payMin: j.payMinKobo ? String(j.payMinKobo / 100) : "", payMax: j.payMaxKobo ? String(j.payMaxKobo / 100) : "", payPeriod: j.payPeriod ?? "month", industry: j.industry, topics: j.topics, openDays: String(Math.max(7, Math.round((Date.parse(j.closesAt) - Date.parse(j.createdAt)) / 86_400_000))), applyWithNotesApp: j.applyWithNotesApp !== false, applyUrl: j.applyUrl ?? "" })}>Edit</button>}
                             <button className="rounded-full border border-rule px-3 py-1.5 font-semibold" onClick={() => setOpenJob(openJob === j.id ? null : j.id)}>{openJob === j.id ? "Hide" : "Applications"}</button>
                             {board.canManage && board.matching && live && <button className="rounded-full border border-rule px-3 py-1.5 font-semibold" onClick={async () => { try { const d = await jobsApi<{ candidates: Candidate[] }>(user, "/api/jobs/manage", { action: "suggested", id: j.id }); setCands({ ...cands, [j.id]: d.candidates }); setOpenJob(j.id); } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't load candidates"); } }}>Suggested candidates</button>}
                             {board.canManage && live && <button disabled={busy} className="rounded-full border border-rule px-3 py-1.5 font-semibold" onClick={() => { if (confirm(`Close ${j.title}? It stops taking applications.`)) void act({ action: "close", id: j.id }, "Job closed."); }}>Close</button>}

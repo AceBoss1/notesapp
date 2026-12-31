@@ -5,6 +5,7 @@
 import type { AccountTier } from "./users";
 import { INDUSTRY_LABEL, isIndustry } from "./profile-work";
 import type { NanaCheck } from "./shortlist";
+import { ALL_COUNTRIES } from "./countries";
 import { cleanTopics, topicLabel } from "./topics";
 
 export const JOBS_BRAND = "Notes Jobs";
@@ -32,7 +33,7 @@ export type JobStatus = "open" | "closed" | "removed";
 export type Job = {
   id: string; orgUid: string; orgName: string; orgUsername: string; orgTier: AccountTier;
   title: string; summary: string; about: string; responsibilities: string[]; requirements: string[];
-  type: JobType; mode: WorkMode; city: string; state: string;
+  type: JobType; mode: WorkMode; city: string; state: string; country?: string; // country: the job's (any; jobs posted before are Nigeria's)
   payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
   industry: string; topics: string[];
   status: JobStatus; createdAt: string; updatedAt: string; closesAt: string; postedByUid: string; applicationCount?: number;
@@ -172,7 +173,7 @@ const kobo = (v: unknown) => {
 // What a firm sends when it posts or edits a job. Pay is optional; when given it is in naira and needs a period.
 export function cleanJob(b: Record<string, unknown>): {
   title: string; summary: string; about: string; responsibilities: string[]; requirements: string[]; type: JobType; mode: WorkMode;
-  city: string; state: string; industry: string; topics: string[]; payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
+  city: string; state: string; country: string; industry: string; topics: string[]; payMinKobo?: number; payMaxKobo?: number; payPeriod?: PayPeriod;
   applyWithNotesApp: boolean; applyUrl?: string; openDays: number;
 } {
   const title = line(b.title, 100);
@@ -186,6 +187,7 @@ export function cleanJob(b: Record<string, unknown>): {
   const mode = WORK_MODES.includes(b.mode as WorkMode) ? (b.mode as WorkMode) : null;
   if (!mode) throw new JobsError("Choose on site, hybrid or remote.");
   const city = line(b.city, 60), state = line(b.state, 40);
+  const country = typeof b.country === "string" && ALL_COUNTRIES.some((c) => c.code === b.country) ? b.country : "NG";
   if (mode !== "remote" && !city) throw new JobsError("Say which city the job is in.");
   const payMinKobo = b.payMin === "" || b.payMin == null ? undefined : kobo(b.payMin);
   const payMaxKobo = b.payMax === "" || b.payMax == null ? undefined : kobo(b.payMax);
@@ -202,7 +204,7 @@ export function cleanJob(b: Record<string, unknown>): {
   if (days < 7 || days > OPEN_DAYS_MAX) throw new JobsError(`A job stays open for 7 to ${OPEN_DAYS_MAX} days.`);
   return {
     title, summary, about: para(b.about, 4000), responsibilities: list(b.responsibilities, 200, 12), requirements, type, mode,
-    city, state, industry, topics,
+    city, state, country, industry, topics,
     ...(payMinKobo ? { payMinKobo } : {}), ...(payMaxKobo ? { payMaxKobo } : {}), ...(payMinKobo || payMaxKobo ? { payPeriod } : {}),
     applyWithNotesApp, ...(applyUrl ? { applyUrl } : {}),
     openDays: days,
