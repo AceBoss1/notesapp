@@ -591,6 +591,10 @@ service cloud.firestore {
     match /adMatchLog/{id} {
       allow read, write: if false;
     }
+    // The NotesJob card's daily shows and taps (lib/job-card-server.ts). Server-only.
+    match /jobCardStats/{day} {
+      allow read, write: if false;
+    }
     match /pricingLog/{id} {
       allow read, write: if false;
     }

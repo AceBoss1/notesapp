@@ -25,6 +25,7 @@ import type { MarketItem } from "@/lib/shop-directory";
 import { EventCard, type Ev } from "@/components/events/Events";
 import ReplayShelf from "@/components/replays/ReplayShelf";
 import JobsTab from "@/components/jobs/JobsTab";
+import JobFeedCard from "@/components/jobs/JobFeedCard";
 import ExploreCube from "@/components/explore/ExploreCube";
 import ClockitShelf from "@/components/clockit/ClockitShelf";
 import { LiveNowStrip } from "@/components/lives/ProfileLive";
@@ -45,6 +46,7 @@ export default function ExplorePageClient() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("topics");
+  const [focus, setFocus] = useState<"match" | "title" | "near" | undefined>(undefined);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const { interests } = useInterests();
   const [market, setMarket] = useState<MarketItem[] | null>(null);
@@ -73,6 +75,8 @@ export default function ExplorePageClient() {
     if (t0 && TABS.some((t) => t.id === t0)) setTab(t0 as Tab);
     if (topic && isTopic(topic)) { setTab("topics"); setSelectedTopic(topic); }
     if (q0) setQuery(q0.slice(0, 80));
+    const f0 = sp.get("focus"); // the NotesJob card (lib/job-card.ts): which part of Explore → Jobs to open on
+    if (f0 === "match" || f0 === "title" || f0 === "near") setFocus(f0);
   }, []);
 
   // "People": every individual journal, both founders first. "Channels": brand and organisation journals.
@@ -113,8 +117,9 @@ export default function ExplorePageClient() {
       </label>
       <TabsMore className="mt-5" label="Explore" browse="Browse" tabs={TABS.map((t) => ({ id: t.id, label: t.label }))} active={tab} onSelect={(id) => setTab(id as typeof tab)} />
       <div className="mt-5 empty:hidden"><AdSlot key={tab} placement="explore" offset={TABS.findIndex((t) => t.id === tab)} className="!my-0" /></div>
+      {tab !== "jobs" && !query && <JobFeedCard className="mt-5 max-w-xl overflow-hidden rounded-2xl border border-rule" />}
       <div className="mt-6">
-        {tab === "jobs" ? <JobsTab query={query} /> : tab === "clockit" ? <ClockitShelf query={query} /> : tab === "cube" ? <ExploreCube query={query} /> : notes === null ? <p className="py-16 text-center text-sm text-slate">Loading…</p> : (
+        {tab === "jobs" ? <JobsTab query={query} focus={focus} /> : tab === "clockit" ? <ClockitShelf query={query} /> : tab === "cube" ? <ExploreCube query={query} /> : notes === null ? <p className="py-16 text-center text-sm text-slate">Loading…</p> : (
           <>
             {tab === "topics" && (
               <Shelf title="Topics" why={<>Browse by topic. <Link href="/interests" className="text-crimson underline underline-offset-2">Choose your interests</Link> to see your topics first.</>}>

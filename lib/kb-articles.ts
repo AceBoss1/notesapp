@@ -18,6 +18,7 @@ import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { AD_MATCH_DEFAULTS, REMIND_DAYS } from "./ad-match";
+import { HIDE_DAYS } from "./job-card";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
 import { SEAT_PACKS as SEATS, YEAR_MONTHS as SEAT_YEAR } from "./seat-packs";
@@ -2459,6 +2460,13 @@ These figures were checked against published guidance on 10 December 2026. If yo
 **Big recruitments:** when a public employer hires for many jobs at once, we may share its notice as one card on the Jobs page, with every job inside it. Open the card to search the jobs or choose a kind of job, a rank or a faculty, then tap one to read what it asks for. **Apply** opens that same job on the employer's own portal, where you make an account and send your application: nothing is sent through #NotesApp, and the employer doesn't see your account here. Each of these jobs says it's a public notice we share, and that the employer didn't post it here. The first is [UNIZIK's](/jobs/at/unizik), which closes on 29 January 2027.
 
 **Remote, hybrid or on-site:** every job card shows how the job is done. Under **Jobs near you** on the Jobs page, tap **🏠 Remote**, **🔁 Hybrid** or **🏢 On-site** (one or more; **All** for every job), and **🌍 Anywhere in the world** for jobs in every country. If "I need a job" is on, the chips start from what you chose there.
+
+**The NotesJob card:** now and then a **NotesJob** card in your feed or on Explore points you to jobs, at most once a day. It's one of three:
+- **You're a match for 3 roles:** three or more open roles fit you (your job title, place and interests). **See matches** opens **Jobs for you**.
+- **Browse the latest … roles** (**See new job openings**): roles opened this week like the job title on your profile. **See jobs** opens **Roles like** your job title.
+- **See jobs near you:** roles opened this week in your state (or your country). **See jobs** opens **Jobs near you**.
+
+If none of those fits, it may simply say how many new jobs opened this week. Your name, job title and place on it come from your own profile and are only on your screen; nobody else sees them. Tap **⋮** for **Not interested** (hidden for ${HIDE_DAYS} days on that device) or **Why am I seeing this?**. Children's and teen profiles never get it.
 
 **Past jobs:** a job moves to [Past jobs](/jobs/past) by itself when it closes. Its page stays, without the Apply button, so you can see who hires and for what.
 

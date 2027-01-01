@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.372.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "The NotesJob card: at most once a day in your feed or on Explore, one of three cards that open NotesJob already filtered: \"You're a match for 3 roles\" (Jobs for you), \"browse the latest … roles\" like the job title on your profile (See new job openings), or \"See jobs near you\" in your state. Your name, job title and place are only on your screen; ⋮ has Not interested (30 days) and Why am I seeing this?" },
+      { kind: "added", text: "Explore → Jobs opens on the part the card promised, with a new \"Roles like\" your job title section." },
+      { kind: "added", text: "For our team: Admin → Ads → NotesJob card: switch the card and each of its kinds on or off, with how many were shown and tapped in the last 30 days." },
+    ],
+  },
+  {
     version: "v0.371.0",
     bump: "minor",
     date: "2027-01-01",

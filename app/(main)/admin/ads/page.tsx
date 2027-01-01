@@ -14,6 +14,7 @@ import { AD_IMAGE, AD_TEXT_MAX, AD_TITLE_MAX, BILLBOARD_IMAGE, SQUARE_IMAGE } fr
 import ImageCrop from "@/components/advertise/ImageCrop";
 import AdSettings from "@/components/admin/AdSettings";
 import AdMatchSettings from "@/components/admin/AdMatchSettings";
+import JobCardSettings from "@/components/admin/JobCardSettings";
 import { promoPlaceLabel } from "@/lib/promo-place";
 import { HOUSE_ADS, HOUSE_ADS_END } from "@/lib/house-ads";
 
@@ -165,6 +166,7 @@ export default function AdminAdsPage() {
 
       <AdSettings user={user} />
       <AdMatchSettings user={user} />
+      <JobCardSettings user={user} />
 
       {Date.now() <= new Date(HOUSE_ADS_END).getTime() && (
         <div className="card mt-8 p-5 text-sm">

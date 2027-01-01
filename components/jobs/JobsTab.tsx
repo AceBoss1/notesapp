@@ -22,7 +22,8 @@ const SHARED_SHOWN = 12; // of the shared notices' jobs, in a search here; the r
 // Explore → Jobs (Notes Jobs): our own open roles at #NotesApp first (featured, those that show on NotesJob; whoever reviews our hiring gets Manage our roles), "Jobs for you" for a signed-in member (Business and Enterprise jobs that fit their interests, industry,
 // job title and city), then the public job notices we share (one card each: lib/shared-jobs.ts), then every open job, newest first.
 // The search box above Explore filters all of them, the jobs inside a notice too.
-export default function JobsTab({ query }: { query: string }) {
+// focus (the NotesJob card, lib/job-card.ts): "title" shows the roles like the member's job title first; "match" and "near" open on those sections.
+export default function JobsTab({ query, focus }: { query: string; focus?: "match" | "title" | "near" }) {
   const user = useAuthUser();
   const reviewer = useReviewsHiring(user);
   const [data, setData] = useState<Data | null>(null);
@@ -30,6 +31,18 @@ export default function JobsTab({ query }: { query: string }) {
     if (user === undefined) return;
     jobsApi<Data>(user, "/api/jobs").then(setData).catch(() => setData({ jobs: [], forYou: [], careers: [] }));
   }, [user]);
+  const [likeTitle, setLikeTitle] = useState<{ jobTitle: string; ids: string[] } | null>(null);
+  useEffect(() => {
+    if (focus !== "title" || !user) return;
+    jobsApi<{ jobTitle: string; ids: string[] }>(user, "/api/job-card?focus=title").then(setLikeTitle).catch(() => {});
+  }, [focus, user]);
+  // Open on the section the card promised, once the jobs are in.
+  useEffect(() => {
+    if (!focus || !data) return;
+    const id = focus === "title" ? (likeTitle ? "jobs-like-title" : "") : focus === "match" ? "jobs-for-you" : "jobs-near";
+    const el = id ? document.getElementById(id) : null;
+    if (el) window.setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }, [focus, data, likeTitle]);
   const q = query.trim().toLowerCase();
   const notices = data?.notices ?? [];
   const [rows, setRows] = useState<SharedRow[] | null>(null); // the jobs inside the notices, fetched once someone searches
@@ -102,8 +115,17 @@ export default function JobsTab({ query }: { query: string }) {
           {roles.length < top.length && <button type="button" onClick={() => setAllRoles(true)} className="mt-3 font-ui text-sm font-semibold text-crimson underline">See all {top.length} roles at #NotesApp</button>}
         </section>
       )}
+      {focus === "title" && likeTitle && likeTitle.jobTitle && data && (
+        <section className="mt-6 scroll-mt-24" id="jobs-like-title" data-jobs-like-title>
+          <h2 className="font-display text-2xl text-ink">Roles like {likeTitle.jobTitle}</h2>
+          <p className="mt-1 text-sm text-slate">From the job title on your profile. Newest first.</p>
+          {(() => { const like = likeTitle.ids.map((id) => data.jobs.find((j) => j.id === id)).filter((j): j is Job => !!j).filter(hit); return like.length
+            ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{like.map((j) => <JobCard key={j.id} job={j} />)}</div>
+            : <p className="mt-3 text-sm text-slate">No open roles like that right now. Every job is below.</p>; })()}
+        </section>
+      )}
       {forYou.length > 0 && (
-        <section className="mt-6">
+        <section className="mt-6 scroll-mt-24" id="jobs-for-you">
           <h2 className="font-display text-2xl text-ink">Jobs for you</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">{forYou.map((j) => <JobCard key={j.id} job={j} reasons={j.reasons} />)}</div>
         </section>
@@ -120,7 +142,7 @@ export default function JobsTab({ query }: { query: string }) {
           )}
         </section>
       )}
-      {!(all.length === 0 && found.length > 0) && <section className="mt-6">
+      {!(all.length === 0 && found.length > 0) && <section className="mt-6 scroll-mt-24" id="jobs-near">
         <h2 className="font-display text-2xl text-ink">{near.rings.length ? "Jobs near you" : "All jobs"}</h2>
         {near.signedIn && near.allowed && <NearYouBar near={near} chosen={world ? -1 : nearRing} onChoose={(i) => { setWorld(false); setNearRing(i); }} what="jobs" className="mt-2" />}
         <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Ways of working" data-job-modes>
