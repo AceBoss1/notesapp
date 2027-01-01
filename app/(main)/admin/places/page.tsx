@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import WherePanel from "@/components/analytics/WherePanel";
+import PlaceSwitches from "@/components/admin/PlaceSwitches";
 
 const RANGES = [7, 30, 90] as const;
 
@@ -26,6 +27,7 @@ export default function AdminPlacesPage() {
         </div>
       </div>
       <div className="mt-6"><WherePanel mode="admin" user={user} days={days} /></div>
+      <PlaceSwitches user={user} />
     </section>
   );
 }

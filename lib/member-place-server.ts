@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { refreshWorkBadge } from "./work-badge-server";
+import { refreshBoardPlaces } from "./place-boards-server";
 import { PlaceError, allowedSaved, cleanPlace, nearestFirst, publicPlace, rings, type SavedPlace } from "./member-place";
 
 // Your place on the server (lib/member-place.ts has the rules). The whole place is kept private in places/{uid} (firestore.rules: the member
@@ -31,6 +32,7 @@ export async function savePlace(db: Firestore, uid: string, b: Record<string, un
   if (!saved) {
     await Promise.all([db.doc(`places/${uid}`).delete(), db.doc(`users/${uid}`).update({ place: FieldValue.delete() })]);
     await refreshWorkBadge(db, uid).catch(() => {});
+    await refreshBoardPlaces(db, uid).catch(() => {});
     return { place: null };
   }
   const shown = publicPlace(saved, age);
@@ -40,6 +42,7 @@ export async function savePlace(db: Firestore, uid: string, b: Record<string, un
     db.doc(`users/${uid}`).update({ place: shown ?? FieldValue.delete() }),
   ]);
   await refreshWorkBadge(db, uid).catch(() => {}); // the "Open to work" badge shows the state they show
+  await refreshBoardPlaces(db, uid).catch(() => {}); // Arcade and Notes Life boards by place (lib/place-boards.ts)
   return { place: { ...saved, teen: age.teen, updatedAt: at } };
 }
 

@@ -26,6 +26,8 @@ import { familyHost } from "@/lib/host";
 import { loadAds, weightedOrder, type Ad } from "@/components/AdSlot";
 import { myShownPlace } from "@/lib/promo-place";
 import { SITE } from "@/lib/site";
+import { useMyPlace } from "@/components/NearYouBar";
+import { boardAreas } from "@/lib/place-boards";
 
 type Player = LifePlayer & { cooking: number; swimming: number; serverNow: number };
 type Panel =
@@ -35,7 +37,7 @@ type Panel =
 type Toast = { text: string; share?: string; tone?: "ok" | "warn" } | null;
 type Friend = { uid: string; username: string; name: string; avatar: string; plays: boolean; netWorth: number };
 type RichRow = { rank: number; uid: string; username: string; name: string; avatar: string; city: string; netWorth: number; owned: string[]; npc?: { role: string; area: string; icons: string; story?: string } };
-type RichData = { rows: RichRow[]; me: { rank: number | null; realRank?: number | null; netWorth: number } | null };
+type RichData = { rows: RichRow[]; byPlace?: boolean; area?: string; me: { rank: number | null; realRank?: number | null; netWorth: number; notHere?: true } | null };
 
 // How each partner's "Become a Partner" card looks and reads.
 const PS = {
@@ -95,6 +97,10 @@ export default function LifeGame() {
   const [buyAmt, setBuyAmt] = useState(1_000);
   const [rich, setRich] = useState<RichData | null>(null);
   const [richReal, setRichReal] = useState(false);
+  // Near you on the Billionaires List (Places part 4): Everyone, the player's real country, or their real state (never the city).
+  const nearMe = useMyPlace();
+  const richAreas = boardAreas(nearMe.rings);
+  const [richArea, setRichArea] = useState("all");
   const [others, setOthers] = useState<Present[]>([]);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [showMeOn, setShowMeOn] = useState(true);
@@ -114,9 +120,9 @@ export default function LifeGame() {
     if (panelKey === "invite") { setPicked([]); setInviteList(null); call<{ invites: InviteRow[]; paid: number }>(user, "GET", undefined, "?view=invites").then(setInviteList).catch(() => setInviteList({ invites: [], paid: 0 })); }
     if (panelKey === "friends") { setFriendList(null); call<{ friends: Friend[] }>(user, "GET", undefined, "?view=friends").then((r) => setFriendList(r.friends)).catch(() => setFriendList([])); }
     if (panelKey === "bank") { setBankLines(null); call<{ lines: { id: string; amount: number; label: string; at: number }[] }>(user, "GET", undefined, "?view=tx").then((r) => setBankLines(r.lines)).catch(() => setBankLines([])); }
-    if (panelKey === "rich") { setRich(null); setRichPop(!saveRef.current?.seenRich); call<RichData>(user, "GET", undefined, `?view=rich${richReal ? "&real=1" : ""}`).then(setRich).catch(() => setRich({ rows: [], me: null })); }
+    if (panelKey === "rich") { setRich(null); setRichPop(!saveRef.current?.seenRich); call<RichData>(user, "GET", undefined, `?view=rich${richReal ? "&real=1" : ""}${richArea !== "all" ? `&area=${encodeURIComponent(richArea)}` : ""}`).then(setRich).catch(() => setRich({ rows: [], me: null })); }
     if (panelKey === "settings") { setPoints(null); restorePoints(user.uid).then(setPoints).catch(() => setPoints([])); }
-  }, [panelKey, user, richReal]);
+  }, [panelKey, user, richReal, richArea]);
   const chatId = panel && typeof panel === "object" && "chat" in panel ? panel.chat : null;
   useEffect(() => { if (user && chatId) setChat(chatWith(user.uid, chatId)); }, [user, chatId]);
   useEffect(() => { setShowMeOn(showMe()); }, []);
@@ -1430,12 +1436,16 @@ export default function LifeGame() {
     }
     function richPanel(close: ReactNode) {
       const data = rich, pop = richPop, setPop = setRichPop;
-      const brag = data?.me?.rank ? `I'm #${data.me.rank} on the Notes Life Billionaires List with ${C.fmtShort(data.me.netWorth)} 😎` : "I'm climbing the Notes Life Billionaires List 😎";
+      const areaHere = richAreas.find((a) => a.id === richArea && a.level !== "all");
+      const brag = data?.me?.rank && data.area && areaHere ? `I'm #${data.me.rank} in ${areaHere.label} on the Notes Life Billionaires List with ${C.fmtShort(data.me.netWorth)} 😎` : data?.me?.rank ? `I'm #${data.me.rank} on the Notes Life Billionaires List with ${C.fmtShort(data.me.netWorth)} 😎` : "I'm climbing the Notes Life Billionaires List 😎";
       if (pop) return (<div className="text-center"><div className="text-5xl">🧑‍⚖️</div><h3 className="mt-2 text-xl font-extrabold">Welcome to the official <span className="rounded bg-ink px-1.5 text-white">[REDACTED BY LAWYERS]</span> Rich List!</h3><p className="mt-2 text-sm text-slate">Our lawyers asked us to call it the {C.RICH_TITLE}. Net worth = your Notesville Naira plus everything you own.</p><div className="mt-4"><Btn onClick={() => { setPop(false); update((x) => ({ ...x, seenRich: true })); }}>Show me the money</Btn></div></div>);
       return (<div>{close}<p className="text-[11px] font-bold uppercase tracking-widest text-amber-600">👑 {C.RICH_TITLE}</p><h2 className="text-2xl font-extrabold">{C.RICH_SUBTITLE}</h2><p className="text-xs text-slate">Net worth = Notesville Naira + what you own. 🤖 = resident (computer player).</p>
-        <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1 text-center text-[11px] font-bold">{[[false, "Everyone"], [true, "Real players only"]].map(([v, l]) => <button key={String(v)} onClick={() => setRichReal(v as boolean)} className={`rounded-full py-1.5 ${richReal === v ? "bg-ink text-white" : ""}`}>{l as string}</button>)}</div>
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1 text-center text-[11px] font-bold">{[[false, "Everyone"], [true, "Real players only"]].map(([v, l]) => <button key={String(v)} onClick={() => { setRichReal(v as boolean); setRichArea("all"); }} className={`rounded-full py-1.5 ${richReal === v && richArea === "all" ? "bg-ink text-white" : ""}`}>{l as string}</button>)}</div>
+        {(data?.byPlace ?? true) && richAreas.length > 1 && <div className="mt-1.5 flex gap-1.5 overflow-x-auto text-[11px] font-bold" role="group" aria-label="Near you">{richAreas.slice(1).map((a) => <button key={a.id} onClick={() => setRichArea(richArea === a.id ? "all" : a.id)} aria-pressed={richArea === a.id} className={`shrink-0 rounded-full border px-3 py-1.5 ${richArea === a.id ? "border-emerald-600 bg-emerald-600 text-white" : ""}`}>{a.level === "state" ? "📍 Near you: " : ""}{a.label}</button>)}</div>}
+        {data?.area && <p className="mt-1.5 text-[10px] text-slate">Real players who show this place on their profile. Residents 🤖 and players in teen mode aren&apos;t on near-you lists.</p>}
         {!data ? <p className="mt-3 text-sm text-slate">Loading…</p> : <ol className="mt-2 divide-y">{data.rows.map((r) => <li key={r.uid} className={`flex items-center gap-2.5 py-2 ${r.uid === p.uid ? "rounded-xl bg-amber-50 px-2" : ""}`}><b className={`w-6 text-center ${r.rank <= 3 ? "text-amber-600" : ""}`}>{r.rank}</b>{r.npc && r.avatar ? <img src={r.avatar} alt="" className="h-9 w-9 rounded-full object-cover ring-2 ring-amber-400" /> : r.npc ? <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200">🤖</span> : r.avatar ? <img src={r.avatar} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold">{r.name[0]}</span>}<span className="min-w-0 flex-1"><span className="flex min-w-0 items-center text-sm"><b className="truncate">{r.name}</b>{!r.npc && <NameBadgeIcons username={r.username} size={13} />}</span><span className="text-[10px] text-slate">{r.npc ? `🤖 Resident · ${r.npc.role} ${r.npc.icons}` : `@${r.username} · Abuja ${r.owned.map((o) => C.ITEM(o)?.icon).join(" ")}`}</span>{r.npc?.story && <span className="block text-[10px] font-semibold text-emerald-700">💎 {r.npc.story}</span>}</span><b className="text-sm">{C.fmtShort(r.netWorth)}</b></li>)}</ol>}
-        {data?.me && <p className="mt-2 text-center text-xs">You: <b>#{data.me.rank}</b>{!richReal && data.me.realRank ? <> · <b>#{data.me.realRank}</b> of real players</> : null} · {C.fmtShort(data.me.netWorth)}</p>}
+        {data?.me?.notHere && <p className="mt-2 text-center text-xs">You&apos;re not on this list: it&apos;s for players who show {areaHere?.label ?? "this place"} on their profile. <a href="/profile/edit#place" className="font-bold underline">Your place</a></p>}
+        {data?.me && !data.me.notHere && <p className="mt-2 text-center text-xs">You: <b>#{data.me.rank}</b>{!richReal && data.me.realRank ? <> · <b>#{data.me.realRank}</b> of real players</> : null} · {C.fmtShort(data.me.netWorth)}</p>}
         <a href={WA(shareText(brag))} target="_blank" rel="noreferrer" className="mt-3 block rounded-full bg-amber-500 py-3 text-center font-bold text-white">😎 Brag on WhatsApp</a></div>);
     }
     function settingsPanel(close: ReactNode) {

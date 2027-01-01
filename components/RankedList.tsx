@@ -2,12 +2,14 @@ import Link from "@/components/IntentLink";
 import type { ReactNode } from "react";
 
 // The numbered list on Trending (Moda redesign): a big serif position, a preview picture, the title, a line under it, and the count.
-export type RankedRow = { key: string; href: string; title: string; sub?: ReactNode; count: number; unit?: string; image?: string };
+// note: a line shown above the row, where a trending list by place moves on to a wider place (lib/place-boards.ts nearTrending).
+export type RankedRow = { key: string; href: string; title: string; sub?: ReactNode; count: number; unit?: string; image?: string; note?: string };
 export default function RankedList({ rows, start = 1 }: { rows: RankedRow[]; start?: number }) {
   return (
     <ol className="overflow-hidden rounded-2xl border border-rule bg-card px-4 sm:px-6">
       {rows.map((r, i) => (
         <li key={r.key} className="border-b border-rule last:border-b-0">
+          {r.note && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[15px] text-ink sm:text-[13px]">{r.note} ↓</p>}
           <Link href={r.href} className="group flex items-center gap-4 py-5 sm:gap-6 sm:py-4">
             <span className="w-7 shrink-0 text-center font-display text-[2rem] leading-none text-crimson-bright sm:text-2xl">{start + i}</span>
             {r.image

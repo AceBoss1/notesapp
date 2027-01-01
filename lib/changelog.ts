@@ -11,6 +11,17 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.369.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "Notes Arcade leaderboards by place: chips for Everyone, your country and your state (never a city), opening on your state. The people column shows players who show that place on their profile; the 🤖 column stays everyone's." },
+      { kind: "added", text: "Notes Life Billionaires List near you: your country or your state by your real place, and Brag says \"#27 in Lagos State\". Teens, children and hidden players are never on a place list." },
+      { kind: "added", text: "Trending by place: chips for your country, state and city after Everywhere on Notes, Store, Courses, Events and Publishers. A place with little trending carries on with the next wider one and says so." },
+      { kind: "added", text: "For our team: Admin → Where people are → Trending by place: a switch for each level (all off at first) with how many members show it, and one for boards by state (on)." },
+    ],
+  },
+  {
     version: "v0.368.1",
     bump: "patch",
     date: "2026-12-31",

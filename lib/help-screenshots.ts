@@ -16,6 +16,10 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/your-place/events-near.webp", caption: "Events → Featured events near you, on Lagos State: events in Ikeja, Lagos and Epe, with online events in their own section. Sample events.", width: 900, height: 577 },
     { src: "/help/screenshots/your-place/jobs-near.webp", caption: "Explore → Jobs near you: starts with your country; remote jobs show with every place. Sample jobs.", width: 585, height: 1170 },
     { src: "/help/screenshots/your-place/communities-near.webp", caption: "Communities on Lagos State: Lagos State first, then the rest of Nigeria, then everywhere. Sample communities.", width: 585, height: 1170 },
+    { src: "/help/screenshots/your-place/arcade-state.webp", caption: "A Notes Arcade leaderboard on Lagos State: players who show Lagos State, with you highlighted. The 🤖 column stays everyone's. Sample players.", width: 585, height: 611 },
+    { src: "/help/screenshots/your-place/life-near.webp", caption: "Notes Life → Billionaires List → Near you: Lagos State: real players who show Lagos State on their profile. Sample players.", width: 585, height: 916 },
+    { src: "/help/screenshots/your-place/trending-near.webp", caption: "Trending on Lagos State: when Lagos runs out, the list carries on across Nigeria and says so. Sample journals.", width: 585, height: 996 },
+    { src: "/help/screenshots/your-place/trending-near-computer.webp", caption: "Trending on a computer: Everywhere, Nigeria and Lagos State after the tabs. Sample journals.", width: 900, height: 335 },
   ],
   "analytics": [
     { src: "/help/screenshots/analytics/where-they-are.webp", caption: "Analytics → Where they are → Followers, by state, with the top city and Boost in Ikeja. Sample members.", width: 585, height: 1051 },

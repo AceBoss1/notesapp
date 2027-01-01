@@ -1255,6 +1255,62 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "people",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "placeCountry",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "value",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "people",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "placeState",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "value",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "lifePlayers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "placeCountry",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "netWorth",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "lifePlayers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "placeState",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "netWorth",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

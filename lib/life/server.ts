@@ -7,6 +7,8 @@ import {
   ERRAND, STREET_OF, BARBER_STREET_MS, errandBlocker, worldDay, MARKET_SHOPS, CONVOY, convoyAt, convoyNextFor, lifeDay, RESTROOM, restroomBoost, LUX_COURSE, LUX_CLASS_HOURS, LUX_CLASS_EFFECT,
 } from "./catalog";
 import { inviteeShown, keptOffLists, lifeRowShown } from "@/lib/young";
+import { boardPlace, parseArea } from "@/lib/place-boards";
+import { getPlaceSettings } from "@/lib/place-boards-server";
 
 // Server-only. Notes Life money and ownership: lifePlayers/{uid} (the player, read by the owner, written only here) and lifeTx/{id}
 // (their Notesville Naira statement). Every price comes from lib/life/catalog.ts, never from the browser; earnings are time-checked.
@@ -78,7 +80,7 @@ async function profileOf(db: Firestore, uid: string) {
   const u = (await db.doc(`users/${uid}`).get()).data();
   if (!u || !u.username) throw new LifeError(403, "Finish setting up your NotesApp profile first.");
   if (u.suspended === true) throw new LifeError(403, "Your account can't play right now.");
-  return { username: String(u.username), name: String(u.displayName ?? u.username), avatar: String(u.avatar ?? "") };
+  return { username: String(u.username), name: String(u.displayName ?? u.username), avatar: String(u.avatar ?? ""), place: boardPlace(u) };
 }
 
 // Reads the player (creating them on first play), settles rent, runs `fn`, and writes the player and their statement lines together.
@@ -96,7 +98,7 @@ export async function mutate<T>(db: Firestore, uid: string, fn: (p: LifePlayer, 
     settleRent(p, now, lines); // money that just came in pays rent that was owed
     p.netWorth = netWorth(p.naira, p.owned, p.outlets);
     p.updatedAt = now;
-    t.set(ref(db, uid), p);
+    t.set(ref(db, uid), { ...p, ...profile.place }); // the place they show, for "Near you" on the Billionaires List (lib/place-boards.ts)
     lines.forEach((l, i) => t.set(db.doc(`lifeTx/${uid}_${now}_${i}`), { uid, ...l, at: now }));
     return { player: p, result };
   });
@@ -452,11 +454,18 @@ export async function act(db: Firestore, uid: string, a: Action, now = Date.now(
 // The Billionaires List: real players, and (unless realOnly) the residents with a fortune, marked npc so the screen shows 🤖.
 // `rank` counts everyone shown; `realRank` counts real players only.
 // Child profiles (kids mode) are never on anyone's list; a child sees only the residents and themselves (`kidView`).
-export async function richList(db: Firestore, uid: string, limit = 20, realOnly = false, kidView = false) {
-  const top = kidView ? { docs: [] as FirebaseFirestore.QueryDocumentSnapshot[] } : await db.collection("lifePlayers").orderBy("netWorth", "desc").limit(limit + 10).get();
+// areaId (Places part 4, owner 1 Jan 2027): "c:NG" or "s:NG:lagos" keeps the real players to those who show that country or state on
+// their profile (never teens, children or hidden players); the residents 🤖 have no real place, so they aren't on a near-you list.
+export async function richList(db: Firestore, uid: string, limit = 20, realOnly = false, kidView = false, areaId?: string | null) {
+  const byPlace = !kidView && (await getPlaceSettings(db)).boardsByState;
+  const area = byPlace ? parseArea(areaId) : null;
+  const players = area ? db.collection("lifePlayers").where(area.field, "==", area.value) : db.collection("lifePlayers");
+  const top = kidView ? { docs: [] as FirebaseFirestore.QueryDocumentSnapshot[] } : await players.orderBy("netWorth", "desc").limit(limit + 10).get();
   const me = (await ref(db, uid).get()).data();
+  const inArea = !area || (me && me[area.field] === area.value);
+  if (area) realOnly = true;
   let realRank: number | null = null;
-  if (me && !kidView) realRank = (await db.collection("lifePlayers").where("netWorth", ">", num(me.netWorth)).count().get()).data().count + 1;
+  if (me && !kidView && inArea) realRank = (await players.where("netWorth", ">", num(me.netWorth)).count().get()).data().count + 1;
   type Row = { rank: number; uid: string; username: string; name: string; avatar: string; city: string; netWorth: number; owned: string[]; npc?: { role: string; area: string; icons: string; story?: string } };
   // Teen mode (and keepHidden after 18) keeps a player off the list, except for themselves and people they follow back.
   const cands = top.docs.filter((d) => !d.id.startsWith("kid_"));
@@ -475,7 +484,7 @@ export async function richList(db: Firestore, uid: string, limit = 20, realOnly 
   if (kidView && me) real.push({ rank: 0, uid, username: "", name: String(me.name ?? "You"), avatar: "", city: String(me.city ?? CITY.id), netWorth: num(me.netWorth), owned: [] });
   const rows = [...real, ...npcs].sort((a, b) => b.netWorth - a.netWorth).slice(0, limit).map((r, i) => ({ ...r, rank: i + 1 }));
   const npcAbove = me ? npcs.filter((n) => n.netWorth > num(me.netWorth)).length : 0;
-  return { rows, me: me ? { rank: realRank === null ? null : realRank + npcAbove, realRank, netWorth: num(me.netWorth) } : null };
+  return { rows, byPlace, ...(area ? { area: String(areaId) } : {}), me: me ? { rank: realRank === null ? null : realRank + npcAbove, realRank, netWorth: num(me.netWorth), ...(area && !inArea ? { notHere: true } : {}) } : null };
 }
 
 // The friends who joined Notes Life from your invite link, newest first, and whether the bonus was paid.

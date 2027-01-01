@@ -12,6 +12,9 @@ import { topicsOf } from "@/lib/topics";
 import { getAcademy } from "@/lib/courses-server";
 import { ACADEMY_LIVE } from "@/lib/courses";
 import { trendingEvents } from "@/lib/events-server";
+import { getPlaceSettings } from "@/lib/place-boards-server";
+import { nearTrending, trendRings } from "@/lib/place-boards";
+import { NIGERIA, type PublicPlace } from "@/lib/member-place";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,12 @@ export async function GET(req: NextRequest) {
     const limit = 10;
     const db = getAdminDb();
     const cutoff = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    // Trending by place (Places part 4, lib/place-boards.ts): ?level=country|state|city&country=NG&state=Lagos&city=Ikeja, taken only for
+    // the levels Admin has switched on; otherwise (or with no place) everyone's trending, as before.
+    const placeSettings = await getPlaceSettings(db);
+    const q = req.nextUrl.searchParams;
+    const wide = trendRings({ level: q.get("level"), country: q.get("country"), state: q.get("state"), city: q.get("city") }, placeSettings);
+    const placeLevels = { country: placeSettings.trendCountry, state: placeSettings.trendState, city: placeSettings.trendCity };
 
     // Notes and users come from the shared 5-minute caches, and the
     // pageViews buckets from the shared 10-minute one (lib/page-view-buckets.ts).
@@ -76,10 +85,15 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    const posts = [...notes]
+    // Each author's place, as they show it, for trending by place: nobody's for teens, hidden or suspended members (only in everywhere).
+    const placeByUser = new Map<string, PublicPlace | null>();
+    allUsers.forEach((u) => { if (u.username) placeByUser.set(u.username, (u as { teen?: boolean }).teen === true || (u as { keepHidden?: boolean }).keepHidden === true || u.suspended === true ? null : u.place ?? null); });
+    const placeOfUser = (username?: string) => (username ? placeByUser.get(username) ?? null : null);
+    const near = <T extends object>(list: T[], placeOf: (t: T) => Partial<PublicPlace> | null | undefined, n: number) => (wide ? nearTrending(list, placeOf, wide, n) : list.slice(0, n));
+
+    const posts = near([...notes]
       .filter((n) => n.views > 0)
-      .sort((a, b) => b.views - a.views || b.lifetime - a.lifetime || toMillis(b.date) - toMillis(a.date))
-      .slice(0, 40); // enough to narrow to one topic on the page
+      .sort((a, b) => b.views - a.views || b.lifetime - a.lifetime || toMillis(b.date) - toMillis(a.date)), (n) => placeOfUser(n.authorUsername), 40); // enough to narrow to one topic on the page
 
     const pubs = new Map<string, { username: string; displayName: string; avatar: string; views: number; posts: number }>();
     const touch = (name: string) => {
@@ -104,10 +118,9 @@ export async function GET(req: NextRequest) {
         }
       });
     }
-    const publishers = [...pubs.values()]
+    const publishers = near([...pubs.values()]
       .filter((p) => p.views > 0)
-      .sort((a, b) => b.views - a.views || b.posts - a.posts)
-      .slice(0, limit);
+      .sort((a, b) => b.views - a.views || b.posts - a.posts), (p) => placeOfUser(p.username), limit);
 
     // Store items: what buyers look at and save most (all time; store views aren't kept per day). Score = views + 5 per save.
     const statSnap = await db.collection("storeStats").orderBy("views", "desc").limit(60).get();
@@ -122,7 +135,7 @@ export async function GET(req: NextRequest) {
     const items = ranked
       .map((x, i) => ({ x, d: itemDocs[i]?.data() }))
       .filter(({ d }) => !!d && d.sellable === true && byUid.get(String(d.ownerUid))?.suspended !== true)
-      .slice(0, limit)
+      .slice(0, wide ? 30 : limit) // by place: the wider pool, narrowed below
       .map(({ x, d }) => {
         const owner = byUid.get(String(d!.ownerUid));
         return {
@@ -146,6 +159,8 @@ export async function GET(req: NextRequest) {
         });
     }
 
+    const itemsHere = near(items, (it) => placeOfUser(it.sellerUsername), limit);
+
     // Courses (Notes Academy): visits in the same period from their day buckets; until any are counted, lifetime visits. Courses
     // nobody has opened yet follow, newest first, so the tab is never empty while there are courses.
     const courseWindowed = [...courseViews.values()].some((n) => n > 0);
@@ -153,17 +168,20 @@ export async function GET(req: NextRequest) {
       id: c.id, slug: c.slug, title: c.title, cover: c.cover, teacher: c.ownerName, teacherUsername: c.ownerUsername,
       lessons: c.lessonCount, enrolled: c.enrolCount, views: courseWindowed ? courseViews.get(c.id) || 0 : c.views, publishedAt: c.publishedAt,
     }));
-    const courses = [
+    const coursesAll = [
       ...courseRows.filter((c) => c.views > 0).sort((a, b) => b.views - a.views || b.enrolled - a.enrolled),
       ...courseRows.filter((c) => c.views === 0).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
-    ].slice(0, limit);
+    ];
+    const courses = near(coursesAll, (c) => placeOfUser(c.teacherUsername), limit);
 
     // Events: public, upcoming, not cancelled, from no invite-only community, by tickets sold, RSVPs and visits in the same period
     // (lib/events-server.ts trendingEvents). Always the window: events have no lifetime count to fall back to.
-    const events = await trendingEvents(db, days, eventViews).catch((e) => { console.error("trending events failed:", e); return []; });
+    const eventsAll = await trendingEvents(db, days, eventViews, new Date(), wide ? 40 : 10).catch((e) => { console.error("trending events failed:", e); return []; });
+    // Events go by the venue (online events have none, so they come under everywhere); events made before countries were Nigeria's.
+    const events = near(eventsAll, (e) => (e.state ? { country: e.country || NIGERIA, state: e.state, city: e.city || undefined } : null), 10);
 
     return NextResponse.json(
-      { basis: windowed ? `last ${days} days` : "all time", posts, publishers, items, courses, events },
+      { basis: windowed ? `last ${days} days` : "all time", posts, publishers, items: itemsHere, courses, events, placeLevels, ...(wide ? { place: wide[wide.length - 1].label } : {}) },
       { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800" } }
     );
   } catch (err) {

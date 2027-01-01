@@ -220,5 +220,8 @@ export type BoardView = {
   npcs: BoardNpcRow[];
   people: BoardPersonRow[];
   // hidden: the viewer is in teen mode (or kept hidden), so only they and friends who follow them back see their row.
-  me?: { rank: number | null; value: number; hidden?: true } | null;
+  // notHere: a place board the viewer isn't on (they don't show that place, or they're in teen mode), so no rank there.
+  me?: { rank: number | null; value: number; hidden?: true; notHere?: true } | null;
+  byPlace?: boolean; // Admin lets boards be read by country and state (lib/place-boards.ts)
+  area?: string; // the place this board is for ("c:NG", "s:NG:lagos"); none = everyone
 };

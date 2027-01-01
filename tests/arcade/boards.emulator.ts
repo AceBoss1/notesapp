@@ -115,7 +115,7 @@ const person = async (slug: string, uid: string) => (await db.doc(`arcadeBoards/
   assert.equal(res.status, 200);
   assert.match(res.headers.get("cache-control") ?? "", /s-maxage=60/);
   const body = await res.json();
-  assert.deepEqual(Object.keys(body).sort(), ["game", "label", "metric", "npcLabel", "npcs", "people"]);
+  assert.deepEqual(Object.keys(body).sort(), ["byPlace", "game", "label", "metric", "npcLabel", "npcs", "people"], "byPlace: Admin lets boards be read by country and state (Places part 4)");
   assert.equal(body.people.length, PEOPLE_SHOWN);
   const bad = await GET(new NextRequest("http://localhost/api/arcade/boards/nope", { headers: { "x-forwarded-for": "10.9.0.2" } }), { params: { slug: "nope" } });
   assert.equal(bad.status, 404);

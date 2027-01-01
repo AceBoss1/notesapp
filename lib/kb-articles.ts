@@ -324,6 +324,13 @@ People can only find you by what you show. If you saved Ikeja but show state and
 
 Each starts with your **country**, with **Try a narrower place** to pick your state or city. When the place you picked runs out, the list goes on further out and says so: "That's everything from Ikeja. Next, Lagos State." Older posts come up too, once their writer adds a place.
 
+**Leaderboards near you:**
+- **Notes Arcade**: every game's leaderboard has chips for **Everyone**, your country and your state, and opens on your state. The people column then shows only players who show that place on their profile. The 🤖 computer players have no place, so their column stays everyone's. Boards never go down to a city
+- **Notes Life → Billionaires List**: tap your country or **📍 Near you: your state** to see the richest real players there, by your real place (not where you are in Notesville). The residents 🤖 stay on Everyone. **Brag on WhatsApp** then says, for example, "I'm #27 in Lagos State"
+- You're on a place board only if you show that place on your profile. If you show nobody, or only your country, you can still look, but the board says you're not on it, with a link to **Your place**. Teens, children and hidden members are never on a place board
+
+**Trending near you:** when #NotesApp turns it on, **Trending** gets place chips after **🌍 Everywhere**: your country, your state and your city, on Notes, Store, Courses, Events and Publishers. Each counts by the writer's, seller's or teacher's place, or where an event happens. If a place has little trending, the list carries on with the next wider place and says so, for example "Only 3 trending in Ikeja. Here's what's trending across Lagos State." Everywhere stays the first choice. Teens, and members who hide their place, only count in Everywhere.
+
 **Anywhere in the world:** places work in every country, not only Nigeria. Pick any country; outside Nigeria, type your state or region. Employers can post a job in any country, and a community's admins can add its place under **Community settings**.
 
 **What we never do:** we never read your phone's location, and we never show a street or a distance. #NotesApp's team can see the place you save, including the parts you hide, to keep the community safe.

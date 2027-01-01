@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     if (kid) await lifeGate(db, me.uid);
     const v = req.nextUrl.searchParams.get("view");
     if (kid && (v === "friends" || v === "invites")) return NextResponse.json(v === "friends" ? { friends: [] } : { invites: [], paid: 0 });
-    if (v === "rich") return NextResponse.json(await richList(db, me.uid, 20, !kid && req.nextUrl.searchParams.get("real") === "1", kid));
+    if (v === "rich") return NextResponse.json(await richList(db, me.uid, 20, !kid && req.nextUrl.searchParams.get("real") === "1", kid, req.nextUrl.searchParams.get("area")));
     if (v === "friends") return NextResponse.json(await friends(db, me.uid));
     if (v === "tx") return NextResponse.json(await statement(db, me.uid));
     if (v === "invites") return NextResponse.json(await invites(db, me.uid));
