@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "@/components/IntentLink";
 import type { SocialLinks } from "@/lib/admin";
 import { socialHref } from "@/lib/social-links";
-import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
+import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TelegramIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
 
 const LINKS: { key: keyof SocialLinks; label: string; icon: ReactNode }[] = [
   { key: "linkedin", label: "LinkedIn", icon: <LinkedInIcon size={18} /> },
@@ -10,6 +10,7 @@ const LINKS: { key: keyof SocialLinks; label: string; icon: ReactNode }[] = [
   { key: "facebook", label: "Facebook", icon: <FacebookIcon size={18} /> },
   { key: "twitter", label: "X", icon: <XIcon size={18} /> },
   { key: "tiktok", label: "TikTok", icon: <TikTokIcon size={18} /> },
+  { key: "telegram", label: "Telegram", icon: <TelegramIcon size={18} /> },
   { key: "whatsapp", label: "WhatsApp", icon: <WhatsAppIcon size={18} /> },
   { key: "website", label: "Website", icon: <GlobeIcon size={18} /> },
 ];

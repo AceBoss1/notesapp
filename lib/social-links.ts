@@ -1,7 +1,7 @@
 import type { SocialLinks } from "./admin";
 
 // What members type into their social links on Edit profile, turned into a link we can show: a full address as it is, a
-// bare domain ("linkedin.com/in/ada"), a handle ("@ada" or "ada" for X, Instagram, TikTok, LinkedIn, Facebook) or, for
+// bare domain ("linkedin.com/in/ada"), a handle ("@ada" or "ada" for X, Instagram, TikTok, LinkedIn, Facebook, Telegram) or, for
 // WhatsApp, a phone number (Nigerian 0803… becomes 234803…). Anything else gives null and isn't shown. The result is
 // always an https:// address, so a typed "javascript:" or similar can never become a link.
 const HANDLE = /^@?([A-Za-z0-9._-]{1,60})$/;
@@ -12,6 +12,7 @@ const BASE: Partial<Record<keyof SocialLinks, (h: string) => string>> = {
   tiktok: (h) => `https://www.tiktok.com/@${h}`,
   linkedin: (h) => `https://www.linkedin.com/in/${h}`,
   facebook: (h) => `https://facebook.com/${h}`,
+  telegram: (h) => `https://t.me/${h}`,
 };
 
 export function socialHref(key: keyof SocialLinks, raw: string | undefined): string | null {

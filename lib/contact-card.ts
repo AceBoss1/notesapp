@@ -38,6 +38,7 @@ export const LINK_ORDER: { key: keyof SocialLinks; label: string }[] = [
   { key: "twitter", label: "X" },
   { key: "instagram", label: "Instagram" },
   { key: "tiktok", label: "TikTok" },
+  { key: "telegram", label: "Telegram" },
   { key: "whatsapp", label: "WhatsApp" },
   { key: "website", label: "Website" },
 ];

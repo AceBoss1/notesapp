@@ -35,6 +35,7 @@ const SOCIAL_FIELDS: { key: keyof SocialLinks; label: string; hint: string }[] =
   { key: "facebook", label: "Facebook", hint: "facebook.com/yourname" },
   { key: "twitter", label: "X / Twitter", hint: "@yourname" },
   { key: "tiktok", label: "TikTok", hint: "@yourname" },
+  { key: "telegram", label: "Telegram", hint: "@yourname or t.me/yourname" },
   { key: "whatsapp", label: "WhatsApp", hint: "0803 123 4567" },
   { key: "website", label: "Website", hint: "yourwebsite.com" },
 ];

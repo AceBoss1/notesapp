@@ -27,7 +27,7 @@ import ChallengeBanner from "@/components/ChallengeBanner";
 import RememberReturn from "@/components/RememberReturn";
 import { getSiteSettingsCached } from "@/lib/settings";
 import { COMPANY_INFO, DISCORD_LABEL, SITE } from "@/lib/site";
-import { DiscordIcon, FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, NotesAppIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
+import { DiscordIcon, FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, NotesAppIcon, TelegramIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
 import FooterActions from "@/components/shell/FooterActions";
 import PartnerIcon from "@/components/PartnerIcon";
 import { ROOT_DOMAIN } from "@/lib/host";
@@ -195,6 +195,7 @@ const site = await getSiteSettingsCached();
                   {site.social.instagram && <a href={site.social.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="hover:text-paper"><InstagramIcon size={20} /></a>}
                   {site.whatsapp && <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="hover:text-paper"><WhatsAppIcon size={20} /></a>}
                   <a href={SITE.discord} target="_blank" rel="noopener noreferrer" aria-label={DISCORD_LABEL} className="hover:text-paper"><DiscordIcon size={20} /></a>
+                  <a href={SITE.telegramChannel} target="_blank" rel="noopener noreferrer" aria-label="#NotesApp on Telegram" className="hover:text-paper"><TelegramIcon size={20} /></a>
                   {site.social.website && <a href={site.social.website} target="_blank" rel="noopener noreferrer" aria-label="Website" className="hover:text-paper"><GlobeIcon size={20} /></a>}
                   <details className="relative">
                     <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm hover:text-paper [&::-webkit-details-marker]:hidden">
