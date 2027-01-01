@@ -33,6 +33,9 @@ export const SITE = {
   // Our community server, na-notesapp: help from the team and other members, the API and MCP, Notes Life, and every release
   // (lib/discord.ts posts new changelog entries to its #announcements channel).
   discord: "https://discord.gg/bbkg47stW",
+  // Our Telegram (owner, 1 Jan 2027): the community group, where members talk with each other and the team, and the channel, for news.
+  telegramCommunity: "https://t.me/NotesApp_Community",
+  telegramChannel: "https://t.me/na_notesapp",
 };
 export const DISCORD_LABEL = SITE.discord.replace(/^https?:\/\//, "");
 

@@ -65,6 +65,7 @@ export default async function HelpPage({ searchParams }: { searchParams: { q?: s
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link href="/nana" className="rounded-full bg-paper px-6 py-3 font-ui text-sm font-bold text-crimson-deep hover:opacity-90">Ask Nana</Link>
                 <a href={SITE.discord} target="_blank" rel="noopener noreferrer" className="rounded-full border border-paper/40 px-6 py-3 font-ui text-sm font-bold text-paper hover:bg-paper/10">Join our Discord</a>
+                <a href={SITE.telegramCommunity} target="_blank" rel="noopener noreferrer" className="rounded-full border border-paper/40 px-6 py-3 font-ui text-sm font-bold text-paper hover:bg-paper/10">Join us on Telegram</a>
                 <Link href="/contact" className="rounded-full border border-paper/40 px-6 py-3 font-ui text-sm font-bold text-paper hover:bg-paper/10">Contact the team</Link>
               </div>
             </div>

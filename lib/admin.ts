@@ -9,6 +9,7 @@ export type SocialLinks = {
   instagram?: string;
   twitter?: string;
   tiktok?: string;
+  telegram?: string;
   whatsapp?: string;
   website?: string;
 };

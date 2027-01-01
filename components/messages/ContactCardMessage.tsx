@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/IntentLink";
 import NaQr from "@/components/NaQr";
 import type { User } from "firebase/auth";
-import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
+import { FacebookIcon, GlobeIcon, InstagramIcon, LinkedInIcon, TelegramIcon, TikTokIcon, WhatsAppIcon, XIcon } from "@/components/ContactIcons";
 import { roleLine, shortAddress, type ContactCard, type ContactLinkKey } from "@/lib/contact-card";
 import { qrUrl } from "@/lib/card-contacts";
 import { useMainSiteUrl } from "@/lib/use-family-url";
@@ -18,7 +18,7 @@ const seen = new Map<string, ContactCard | null>();
 
 const ICON: Record<Exclude<ContactLinkKey, "notesapp">, (size: number) => ReactNode> = {
   facebook: (s) => <FacebookIcon size={s} />, linkedin: (s) => <LinkedInIcon size={s} />, twitter: (s) => <XIcon size={s} />,
-  instagram: (s) => <InstagramIcon size={s} />, tiktok: (s) => <TikTokIcon size={s} />, whatsapp: (s) => <WhatsAppIcon size={s} />, website: (s) => <GlobeIcon size={s} />,
+  instagram: (s) => <InstagramIcon size={s} />, tiktok: (s) => <TikTokIcon size={s} />, telegram: (s) => <TelegramIcon size={s} />, whatsapp: (s) => <WhatsAppIcon size={s} />, website: (s) => <GlobeIcon size={s} />,
 };
 
 const CalendarIcon = () => (

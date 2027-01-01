@@ -47,6 +47,12 @@ export const WhatsAppIcon = ({ size = 16 }: IconProps) => (
   </svg>
 );
 
+export const TelegramIcon = ({ size = 16 }: IconProps) => (
+  <svg {...svg(size)} fill="currentColor">
+    <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm4.6 6.8l-1.6 7.7c-.1.5-.4.7-.9.4l-2.5-1.8-1.2 1.2c-.1.1-.3.2-.5.2l.2-2.6 4.7-4.3c.2-.2 0-.3-.3-.1l-5.8 3.7-2.5-.8c-.5-.2-.5-.5.1-.8l9.8-3.8c.5-.2.9.1.5 1z" />
+  </svg>
+);
+
 export const TikTokIcon = ({ size = 16 }: IconProps) => (
   <svg {...svg(size)} fill="currentColor">
     <path d="M16.6 5.8A4.3 4.3 0 0115.5 3h-3.1v12.4a2.6 2.6 0 11-1.8-2.5V9.7a5.7 5.7 0 105 5.7V9a7.3 7.3 0 004.2 1.3V7.2a4.3 4.3 0 01-3.2-1.4z" />

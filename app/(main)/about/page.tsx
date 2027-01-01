@@ -368,7 +368,7 @@ export default async function AboutPage() {
         <div>
           <p className="font-ui text-base font-bold text-ink">Follow along</p>
           <p className="mt-1 text-sm text-slate">
-            Company updates and build-in-public notes on LinkedIn and Facebook; talk with the team and other members on Discord.
+            Company updates and build-in-public notes on LinkedIn and Facebook; talk with the team and other members on Discord or in our Telegram community, and get our news on the Telegram channel.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3">
@@ -390,6 +390,9 @@ export default async function AboutPage() {
           </a>
           <a href={SITE.discord} target="_blank" rel="noopener noreferrer" className="btn-ghost">
             Discord
+          </a>
+          <a href={SITE.telegramCommunity} target="_blank" rel="noopener noreferrer" className="btn-ghost">
+            Telegram
           </a>
         </div>
       </div>
