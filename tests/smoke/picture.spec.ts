@@ -8,7 +8,7 @@ test("a producer sees each camera's size, and puts a second report beside anothe
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/studio?pro=1", { waitUntil: "load" });
-  const studio = page.locator('[role="region"][aria-label^="Media Live Studio PRO"]'), saver = page.getByRole("switch", { name: "Put all viewers on 480p" });
+  const studio = page.locator('[role="region"][aria-label^="Media Live Studio PRO by NotesApp"]'), saver = page.getByRole("switch", { name: "Put all viewers on 480p" });
   await expect(async () => { if ((await saver.getAttribute("aria-checked")) !== "true") await saver.click({ timeout: 2_000 }); await expect(saver).toHaveAttribute("aria-checked", "true", { timeout: 1_000 }); }).toPass({ timeout: 30_000 });
   await expect(studio).toContainText("Switched on by a producer."); await saver.click();
   const kwame = page.getByRole("button", { name: "More for Kwame Asante" });

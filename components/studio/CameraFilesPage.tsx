@@ -8,7 +8,7 @@ export default function CameraFilesPage({ roomId }: { roomId: string }) {
   const user = useAuthUser();
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <p className="font-ui text-xs font-semibold uppercase tracking-eyebrow text-crimson">Media Studio Pro</p>
+      <p className="font-ui text-xs font-semibold uppercase tracking-eyebrow text-crimson">MLS PRO</p>
       <h1 className="mt-1 font-display text-3xl text-ink">Camera files</h1>
       <p className="mt-1 text-sm text-slate">Every camera&apos;s own recording of this show, without graphics. Kept 30 days, then deleted for good.</p>
       <div className="mt-5 overflow-hidden rounded-2xl bg-[#14101A]">

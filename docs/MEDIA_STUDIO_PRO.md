@@ -1,4 +1,10 @@
-# 🎥 Media Studio Pro: the plan and the owner's decisions
+# 🎥 MLS PRO by NotesApp: the plan and the owner's decisions
+
+**Name (owner, 1 Jan 2027):** "MLS PRO by NotesApp ... brand logo remains as it is.. so in full or explanation it is still Media Live
+Studio PRO by NotesApp". Short name **MLS PRO by NotesApp** (or MLS PRO where space is tight), in full **Media Live Studio PRO by
+NotesApp** the first time a page names it. The several-camera mode is **MLS PRO multi-camera mode** (option A; before, it was called
+Media Studio Pro). The logo stays. Past changelog entries keep the name they had. In code: `PRODUCT` and `PRODUCT_FULL`
+(`components/studio/StudioShell.tsx`) and `SHOW_PRODUCT` (`lib/live-shows.ts`).
 
 Media Studio Pro (shown in the app as **Media Live Studio PRO**, `lib/studio.ts` `PRODUCT`) grows from the studio over a #NotesApp live
 ([NOTES_LIVE_STUDIO.md](NOTES_LIVE_STUDIO.md)) into a product anyone can subscribe to, NotesApp member or not. The owner asked on 27 Dec 2026

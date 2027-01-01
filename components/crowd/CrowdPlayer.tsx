@@ -57,7 +57,7 @@ export default function CrowdPlayer({ src, poster, title, ready, quiet, low }: {
         {poster && (!on || choice === "sound") && <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />}
         <video ref={video} playsInline className={`absolute inset-0 h-full w-full ${on && choice !== "sound" ? "" : "opacity-0"}`} aria-label={title} muted={muted} onPause={() => setPaused(true)} onPlay={() => setPaused(false)} onVolumeChange={(e) => setMuted(e.currentTarget.muted)} />
         <span className="absolute left-3 top-3 rounded-full bg-[#E5343F] px-3 py-1 font-ui text-sm font-extrabold sm:left-4 sm:top-4">LIVE</span>
-        <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-3 py-1 text-xs font-medium sm:bottom-4 sm:right-4 sm:text-sm">Powered by Media Studio PRO by NotesApp</span>
+        <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-3 py-1 text-xs font-medium sm:bottom-4 sm:right-4 sm:text-sm">Powered by MLS PRO by NotesApp</span>
         {!on ? (
           <button type="button" disabled={!ready} onClick={() => setOn(true)} aria-label={`Play ${title}`} className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-60">
             <svg viewBox="0 0 24 24" className="h-16 w-16 sm:h-20 sm:w-20" fill="currentColor" aria-hidden><path d="M5 2.5v19l16-9.5z" /></svg>

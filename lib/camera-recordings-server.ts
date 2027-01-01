@@ -84,7 +84,7 @@ export async function camRecStep(db: Firestore, uid: string, id: unknown, body: 
   const at = now.toISOString();
   switch (body.op) {
     case "set": {
-      if (!r.pro) throw new CommunityError(409, "Every camera's recording is part of Media Studio Pro.");
+      if (!r.pro) throw new CommunityError(409, "Every camera's recording is part of MLS PRO.");
       if (!producesShow(r, uid)) throw new CommunityError(403, "Only the producers choose how cameras record.");
       const s = cleanCamRecSetting(body, uid, at);
       if (!s) throw new CommunityError(400, "Choose on or off.");

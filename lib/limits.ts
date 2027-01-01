@@ -53,7 +53,7 @@ export const LIMITS: LimitDef[] = [
   // Live recording and replays (lib/live-recording.ts), by the host's plan. On for everyone who can host by default (hosts are a
   // community's admins and moderators, on any plan); Admin's "record every relay room" switch records whatever these say.
   // Media Studio Pro: every camera's own recording kept on our server, a show (lib/camera-recordings.ts). Kept 30 days, then deleted.
-  { key: "studioCameraFilesGB", group: "Audio rooms and live", label: "Every camera's files on our server, a show (Media Studio Pro)", unit: "GB", min: 0, max: 500, defaults: { standard: 5, basic: 10, pro: 25, business: 50, enterprise: 100 } },
+  { key: "studioCameraFilesGB", group: "Audio rooms and live", label: "Every camera's files on our server, a show (MLS PRO)", unit: "GB", min: 0, max: 500, defaults: { standard: 5, basic: 10, pro: 25, business: 50, enterprise: 100 } },
   { key: "liveRecording", group: "Audio rooms and live", label: "Host can switch recording on before going live", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
   { key: "replayPublish", group: "Audio rooms and live", label: "Host can publish a recording as a replay", unit: "on/off", min: 0, max: 1, kind: "switch", defaults: flat(1) },
   // NotesCube uploads (Adams, 17 Dec 2026: "The 4 hours limits seems okay but we can add a limit setting in admin dashboard so it can be

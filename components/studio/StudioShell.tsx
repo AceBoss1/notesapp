@@ -11,7 +11,10 @@ import { softFull } from "@/lib/picture-size";
 // does comes from the screen that uses it (components/community/AudioRoom.tsx in a live, StudioDemo.tsx on /studio), so the room, the
 // relay and the rules in lib/studio.ts are untouched.
 
-export const PRODUCT = "Media Live Studio PRO";
+// Owner, 1 Jan 2027: "MLS PRO by NotesApp ... brand logo remains as it is.. so in full or explanation it is still Media Live Studio PRO by
+// NotesApp". PRODUCT where space is tight (buttons, labels); PRODUCT_FULL the first time a page names it, and for screen readers.
+export const PRODUCT = "MLS PRO";
+export const PRODUCT_FULL = "Media Live Studio PRO by NotesApp";
 export const ring = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF8FA8]";
 
 // ── Icons (drawn here: the app has no icon set) ──
@@ -260,12 +263,12 @@ export default function StudioShell({ title, destination, status, primary, notic
   const bar = <ControlBar controls={controls} />;
   return (
     <div className={`${embedded ? "relative rounded-xl2 lg:h-[min(880px,calc(100vh-5rem))]" : "fixed inset-0 z-[130]"} flex flex-col bg-[#120c0d] font-body text-white`}
-      role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-label={`${PRODUCT}: ${title}`}>
+      role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-label={`${PRODUCT_FULL}: ${title}`}>
       {/* Top bar */}
       <header className={`flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/10 bg-[#171012] px-3 py-2.5 sm:px-4 ${embedded ? "rounded-t-xl2" : "pt-[calc(env(safe-area-inset-top)_+_0.625rem)]"}`}>
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#A6093D] to-[#4E0119]" aria-hidden><Icon name="cam" className="h-4 w-4" /></span>
-          <span className="hidden font-ui text-sm font-extrabold tracking-tight sm:inline">Media Live Studio <span className="rounded bg-[#E5122F] px-1 py-px text-[10px] align-middle">PRO</span></span>
+          <span className="whitespace-nowrap font-ui text-sm font-extrabold tracking-tight" title={PRODUCT_FULL}>MLS <span className="rounded bg-[#E5122F] px-1 py-px text-[10px] align-middle">PRO</span><span className="hidden font-semibold text-white/55 sm:inline"> by NotesApp</span></span>
         </div>
         <div className="min-w-0 flex-1 basis-40">
           <p className="truncate font-ui text-sm font-bold" title={title}>{title}</p>

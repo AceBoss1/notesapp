@@ -111,7 +111,7 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
     if (document.documentElement.scrollWidth <= w) return [];
     return [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > w + 0.5).slice(0, 12).map((e) => `${e.tagName} ${e.getAttribute("class") ?? ""} ${(e.textContent ?? "").slice(0, 30)}`);
   }), "wider than the screen").toEqual([]);
-  const studio = '[role="region"][aria-label^="Media Live Studio PRO"]';
+  const studio = '[role="region"][aria-label^="Media Live Studio PRO by NotesApp"]';
   await shot("line", info.project.name === "desktop" ? studio : "[data-callers]");
   await expect(panel).toContainText("Where it's heavy");
   await expect(panel).toContainText("Musa Bello says they're in danger");
@@ -125,7 +125,7 @@ test("callers: the try-out screens open and work", async ({ page }, info) => {
   await shot("updates", info.project.name === "desktop" ? studio : "[data-callers]");
   await panel.getByRole("tab", { name: "Reporters" }).click();
   await shot("reporters", info.project.name === "desktop" ? studio : "[data-callers]");
-  await expect(page.locator("[data-pro-mark]").first()).toContainText("powered by Media Studio");
+  await expect(page.locator("[data-pro-mark]").first()).toContainText("powered by MLS PRO");
   await page.getByRole("tab", { name: "Standby" }).click();
   await expect(page.locator("[data-standby]")).toContainText("Only 4 min today, 8 min less than others");
   await shot("standby", info.project.name === "desktop" ? studio : "[data-standby]");

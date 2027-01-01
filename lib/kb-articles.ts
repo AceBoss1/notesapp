@@ -922,8 +922,8 @@ Anyone can watch a live its host made open to **Everyone**, even without a #Note
 **Teens:** a teen's own live is never open to guests; a live guests can watch never brings a teen on stage; and teens' chat messages aren't shown to guests.
 
 **Privacy:** a guest has no account and no name. Their browser gets a pass that only counts them and lets them watch; nothing about them is kept after the live.`),
-    A("camera-names", "Camera names and labels in Media Studio Pro", "Publishing and earning", `
-In a Media Studio Pro show, viewers see each camera as an angle, with no name under it. This is the same in every suite: weddings, church services, conferences, sports, news and podcasts. Try it first on [the studio try-out](/studio?pro=1).
+    A("camera-names", "Camera names and labels in MLS PRO", "Publishing and earning", `
+In an MLS PRO show, viewers see each camera as an angle, with no name under it. This is the same in every suite: weddings, church services, conferences, sports, news and podcasts. Try it first on [the studio try-out](/studio?pro=1).
 
 **Show a name only when it's needed.** Open **Banners → Names** before the show and save the people you'll name, with who they are: "Pastor Ade Okafor · Senior pastor". During the show, press **Show** and the name goes on screen; press **Take off** to remove it.
 
@@ -932,8 +932,8 @@ In a Media Studio Pro show, viewers see each camera as an angle, with no name un
 **Labels for your team.** In a camera's ⋯ menu, choose **Label this camera** ("Camera 2 · Couple"). Backstage, your team sees each camera's label, the person behind it and when it joined. Viewers never see labels.
 
 **Want names on every camera?** Switch on **A name on each camera** at the top of Names. The basic, free studio keeps names on, as before.`),
-    A("studio-camera-recordings", "Every camera's recording in Media Studio Pro: keep each angle and download it", "Publishing and earning", `
-In a Media Studio Pro live, every camera can keep its own recording: the full-quality picture and sound from that camera, without the studio's graphics. An editor can then cut the angles together after the show. Try the tab first on [the studio try-out](/studio?pro=1).
+    A("studio-camera-recordings", "Every camera's recording in MLS PRO: keep each angle and download it", "Publishing and earning", `
+In an MLS PRO live, every camera can keep its own recording: the full-quality picture and sound from that camera, without the studio's graphics. An editor can then cut the angles together after the show. Try the tab first on [the studio try-out](/studio?pro=1).
 
 **Switch it on (host or producer):**
 1. Open the **Camera files** tab once the live has started.
@@ -949,8 +949,8 @@ In a Media Studio Pro live, every camera can keep its own recording: the full-qu
 **30 days, then gone.** Files on our server are kept for 30 days after the show, then deleted for good, and they can't be extended for now. Download what you want to keep. The programme (what viewers saw) stays on your live as usual.
 
 **Only your team.** Viewers never see camera files. A camera person sees a small **Recording** note on their screen while their camera records.`),
-    A("studio-callers", "Take callers and call up reporters in Media Studio Pro", "Publishing and earning", `
-Bring people into your live by video, by sound, or both: viewers who call in, reporters you chose, a WhatsApp call, a phone line, or a drone. It works in a live that goes on air from [Go live with Media Studio Pro](/help/go-live-media-studio-pro). Try the screens first, with sample people, on [Callers and reporters](/studio/callers).
+    A("studio-callers", "Take callers and call up reporters in MLS PRO", "Publishing and earning", `
+Bring people into your live by video, by sound, or both: viewers who call in, reporters you chose, a WhatsApp call, a phone line, or a drone. It works in a live that goes on air from [Go live with MLS PRO](/help/go-live-media-studio-pro). Try the screens first, with sample people, on [Callers and reporters](/studio/callers).
 
 **Open the line.** In the studio, open the **Callers** tab. Under **Who can call in**, choose:
 
@@ -1040,7 +1040,7 @@ Change it any time. A camera or microphone you said isn't safe can't go on air u
 
 **Before the day:** tell someone you trust where you'll be, charge your phone, know two ways out, and don't film where it isn't allowed. You never have to go back for a better picture.`),
     A("studio-standby-moments", "Standby guests, saved moments and quiet hours", "Publishing and earning", `
-For long shows in Media Studio Pro: have your guests ready, keep the moments you couldn't show, and fill the quiet hours with them. See it with sample people on [the studio's try-out](/studio?pro=1).
+For long shows in MLS PRO: have your guests ready, keep the moments you couldn't show, and fill the quiet hours with them. See it with sample people on [the studio's try-out](/studio?pro=1).
 
 **Put someone on standby.** On [your show's team](/studio/team), tap **Change** beside a person and set **On standby as**: Main presenter, Commentator or Party representative (with the party's name). Add what they cover, or when. In the studio, the **Standby** tab lists them. **Bring in** rings them, and they come backstage when they answer.
 
@@ -1056,8 +1056,8 @@ For long shows in Media Studio Pro: have your guests ready, keep the moments you
 **Quiet hours.** Tap **Add to quiet hours**, put them in order, choose whether they repeat, and tap **Play them now**. They go on by themselves, even if you close the studio, until someone taps **Back to live** or takes a camera to air. Viewers always see **Recorded earlier**, with where and when.
 
 **Good to know:** quiet hours also go out to YouTube and Facebook when your studio is on. People watching on NotesApp without an account see your cameras, so keep one on air.`),
-    A("studio-talkback", "Talkback in Media Studio Pro: talk to your cameras and send cues", "Publishing and earning", `
-In a Media Studio Pro live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
+    A("studio-talkback", "Talkback in MLS PRO: talk to your cameras and send cues", "Publishing and earning", `
+In an MLS PRO live, the producers can talk to the camera people, presenters and the rest of the team while the show is on air. Viewers, the recording and YouTube or Facebook never hear it. Try it first on [the studio try-out](/studio?pro=1).
 
 **Who is in the team:** the host, everyone with a seat (on air or backstage) and everyone you gave a role, even if they are not on stage. The producers are the host and anyone with the studio role.
 
@@ -1074,19 +1074,19 @@ While you talk back, your own microphone is off air, so viewers don't hear you g
 
 **Phone to phone lives.** Talking needs the relay; in a live that runs phone to phone, cues still work.`),
     A("comments-every-platform", "Comments from YouTube, Facebook, ClockIt-Na and NotesCube in one chat", "Publishing and earning", `
-In a Media Studio Pro live, comments from everywhere your live is seen come into one chat, each with a mark saying where it was written: **#NotesApp**, **ClockIt-Na**, **NotesCube**, **YouTube** or **Facebook**. Try it first on [the studio try-out](/studio?pro=1).
+In an MLS PRO live, comments from everywhere your live is seen come into one chat, each with a mark saying where it was written: **#NotesApp**, **ClockIt-Na**, **NotesCube**, **YouTube** or **Facebook**. Try it first on [the studio try-out](/studio?pro=1).
 
 **#NotesApp, ClockIt-Na and NotesCube** comments come in by themselves.
 
-**YouTube:** start your live on YouTube with its live chat on (send it there with your stream key in **Go live with Media Studio Pro**). Then in the **Comments** tab, under **Comments from other platforms**, paste your YouTube live's link (youtube.com/live/… or youtu.be/…) and press **Connect**. New YouTube comments and Super Chats come in every few seconds. Press **Stop** to stop bringing them in.
+**YouTube:** start your live on YouTube with its live chat on (send it there with your stream key in **Go live with MLS PRO**). Then in the **Comments** tab, under **Comments from other platforms**, paste your YouTube live's link (youtube.com/live/… or youtu.be/…) and press **Connect**. New YouTube comments and Super Chats come in every few seconds. Press **Stop** to stop bringing them in.
 
 **Facebook:** the same, with your Facebook live video's link. Facebook comments switch on once Meta approves #NotesApp; until then the card says so, and your live still goes out to Facebook.
 
 **On air.** Put any comment on air, from any platform. The card viewers see says where it came from, for example "on YouTube".
 
 **Who can do it:** the host, and the team members who may put comments on air.`),
-    A("studio-suites", "Suites, scoreboards and the running order in Media Studio Pro", "Publishing and earning", `
-When you set up a show with **Go live with Media Studio Pro**, the **Suite** step picks a look for it: a wedding, a church service, a conference, football, boxing, basketball, wrestling, news or a podcast. Try it first on [the studio try-out](/studio?pro=1).
+    A("studio-suites", "Suites, scoreboards and the running order in MLS PRO", "Publishing and earning", `
+When you set up a show with **Go live with MLS PRO**, the **Suite** step picks a look for it: a wedding, a church service, a conference, football, boxing, basketball, wrestling, news or a podcast. Try it first on [the studio try-out](/studio?pro=1).
 
 **What a suite brings.** The colours, the layout, the show's name in the corner, the strap and ticker words, and a **running order** of segments (for a wedding: guests arrive, the grand entrance, vows and rings, and so on). A sports suite also brings its own **scoreboard**. You can change all of it, and changing the suite never wipes what you typed.
 
@@ -1098,8 +1098,8 @@ When you set up a show with **Go live with Media Studio Pro**, the **Suite** ste
 5. **New game** clears the scores and keeps the names.
 
 **The running order** is under the scoreboard. Press **Next** and the next segment goes on the strap above the headline, so viewers who join late know where the show is. Tap any segment to jump to it, or open **Change the running order** to write your own, one segment a line.`),
-    A("studio-sound", "Sound in Media Studio Pro: same room, volumes and sync", "Publishing and earning", `
-In a Media Studio Pro live, the producer and editors have a **Sound** tab. Try it first on [the studio try-out](/studio?pro=1).
+    A("studio-sound", "Sound in MLS PRO: same room, volumes and sync", "Publishing and earning", `
+In an MLS PRO live, the producer and editors have a **Sound** tab. Try it first on [the studio try-out](/studio?pro=1).
 
 **Same-room sound.** When most cameras are phones in one hall, their microphones hear each other and the room, and they can howl. Tick **Same-room sound**, then open only the microphones you want, usually the one nearest the speaker or a phone on the lectern. Viewers hear only the open ones. The pictures from every camera still go out as normal.
 
@@ -1108,8 +1108,8 @@ In a Media Studio Pro live, the producer and editors have a **Sound** tab. Try i
 **Sync.** Phones are not all equally quick: two phones can differ by about a tenth of a second, and a phone on Wi-Fi can be one to three seconds late. With **Automatic** on, each camera measures how late it is, and every screen waits for the latest camera *on air*, so faces and voices line up. A slow phone waiting backstage holds nobody up. If one camera still looks off, slide its **Sync** to move it by hand.
 
 **Good to know:** you hear everyone, backstage included, so wear headphones. The phones that are cameras play none of the live's sound.`),
-    A("several-cameras", "Several cameras, phone cameras and TAKE in Media Studio Pro", "Publishing and earning", `
-A live that goes on air from [Go live with Media Studio Pro](/help/go-live-media-studio-pro) can have **up to 9 cameras on air and 12 more waiting backstage**. Try it first, with nothing sent anywhere, on [the studio try-out](/studio?pro=1).
+    A("several-cameras", "Several cameras, phone cameras and TAKE in MLS PRO", "Publishing and earning", `
+A live that goes on air from [Go live with MLS PRO](/help/go-live-media-studio-pro) can have **up to 9 cameras on air and 12 more waiting backstage**. Try it first, with nothing sent anywhere, on [the studio try-out](/studio?pro=1).
 
 **On air and backstage.** Viewers see and hear only who is on air. You and your editors see and hear everyone, so the next guest or camera can get ready backstage without anyone watching knowing.
 
@@ -1130,10 +1130,10 @@ A code works for 2 hours; **New code** ends the old one, so a code that got shar
 This works on a laptop and on a phone. Who can do it: you, and the editors you name.
 
 **Coming next:** sound for cameras in the same hall, a mixer and automatic sync, then suites with scoreboards for sports.`),
-    A("go-live-media-studio-pro", "Go live with Media Studio Pro: set up first, then go on air", "Publishing and earning", `
+    A("go-live-media-studio-pro", "Go live with MLS PRO: set up first, then go on air", "Publishing and earning", `
 For a bigger show, like a wedding, a church service, a match or a podcast, set everything up **off air** first, so you don't find out on air what you forgot.
 
-**Start:** on [Go live](/lives/start), tap **Set up my show** under **Go live with Media Studio Pro**. Nothing is live and nobody is told anything yet. **Go live now** is still there, free as before; from ClockIt-Na it still offers Just me, Fan wars, Tap wars, a Gifting challenge and Stream a game.
+**Start:** on [Go live](/lives/start), tap **Set up my show** under **Go live with MLS PRO**. Nothing is live and nobody is told anything yet. **Go live now** is still there, free as before; from ClockIt-Na it still offers Just me, Fan wars, Tap wars, a Gifting challenge and Stream a game.
 
 **The checklist** saves as you go. Do the steps in any order:
 
@@ -1153,7 +1153,7 @@ What isn't ready simply isn't used: you can go on air any time once there's a ti
 
 **Coming next:** any phone as a camera by QR code, up to 9 cameras on stage and 12 backstage, sound for cameras in the same hall, and scoreboards for the sports suites.`),
     A("studio-screens-obs", "Your show on an LED screen, or through OBS in 1080p", "Publishing and earning", `
-In a Media Studio Pro live, tap **Screens** in the studio's controls for a private link to the finished picture, with its sound. Whoever has a link can watch, so send it only to the person running that computer. It ends with the live, and **New link** ends the old one at once.
+In an MLS PRO live, tap **Screens** in the studio's controls for a private link to the finished picture, with its sound. Whoever has a link can watch, so send it only to the person running that computer. It ends with the live, and **New link** ends the old one at once.
 
 **OBS, to YouTube, Facebook or LinkedIn in 1080p:**
 
@@ -1190,7 +1190,7 @@ Your live on #NotesApp can go out to **Facebook**, **YouTube** or **another stre
 
 **Comments** from every place come into one chat, each marked with where it came from.
 
-**Front or back camera:** on a phone, tap **🔄 Back** (or **Back cam** in Media Live Studio PRO) while your camera is on to switch to the back camera, and again to come back. The back camera isn't shown mirrored, and your choice is remembered next time.
+**Front or back camera:** on a phone, tap **🔄 Back** (or **Back cam** in MLS PRO) while your camera is on to switch to the back camera, and again to come back. The back camera isn't shown mirrored, and your choice is remembered next time.
 
 **If it isn't offered yet:** sending lives out needs our recorder to be running. Until it is, Go live says so and the boxes can't be ticked.
 
@@ -2342,12 +2342,12 @@ A **Circle** is a private group chat inside a [community](/help/community) for t
 **Your photo:** it is sent to our image partner to be drawn and isn't kept by #NotesApp; only the finished avatar is. Use your own photo only.
 
 **Your old pictures** stay in your picture history as usual; see [Your profile picture](/help/profile-pictures-and-links).`),
-    A("notes-live-studio", "Media Live Studio PRO: a broadcast studio for your live", "Teams and organisations", `
-**Media Live Studio PRO** (it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. Every host can use it in their live, and you can try it at [Media Live Studio PRO](/studio).
+    A("notes-live-studio", "Media Live Studio PRO by NotesApp (MLS PRO): a broadcast studio for your live", "Teams and organisations", `
+**Media Live Studio PRO by NotesApp** (MLS PRO for short; it was called Notes Live Studio) gives a live a newsroom's finish: your logo and a LIVE badge, a lower third with the headline and the speaker's name, a scrolling ticker, a subtitle line, and viewers' comments on air. Everyone watching sees the same picture. Every host can use it in their live, and you can try it at [Media Live Studio PRO](/studio).
 
 **The studio's screen:** the top bar has your live's title, where it goes, the LIVE time, **REC** while it records, and the red button. The stage in the middle is exactly what viewers see. Under it: the layouts, then **backstage** (everyone on stage, and anyone asking for a seat, with **Add to stage** or **Remove from stage** and a ⋯ menu), then the controls: **Mic**, **Cam**, **Share**, **Invite** (copies the live's link for a guest), **Settings** and **Leave**. The sidebar on the right has **Comments**, **Banners** (lower third, ticker, subtitles), **Brand** (theme, logo, sponsor overlay), **Media** (clips, and the host's music), **People** and **Recording**. Tap a tab again to fold the sidebar away. On a phone the stage is on top and the tabs sit underneath.
 
-**Going live with it:** in your live, the host taps **🎬 Media Live Studio PRO**. The studio opens as a preview, and every tab works: type the lower third and the ticker, pick a theme, upload your logo, sponsor and clips. What you set shows on the picture marked **ONLY YOU SEE THIS**; viewers don't see it yet. Press **Show on air** on a graphic, or **Go live with studio** at the top, and the graphics go on air for everyone. Editors can get things ready too; theirs go on air when the host goes live with the studio. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
+**Going live with it:** in your live, the host taps **🎬 MLS PRO**. The studio opens as a preview, and every tab works: type the lower third and the ticker, pick a theme, upload your logo, sponsor and clips. What you set shows on the picture marked **ONLY YOU SEE THIS**; viewers don't see it yet. Press **Show on air** on a graphic, or **Go live with studio** at the top, and the graphics go on air for everyone. Editors can get things ready too; theirs go on air when the host goes live with the studio. **End broadcast** ends the live. To take the graphics off air without ending, open **Settings** and switch **Studio graphics on air** off; what you set up is kept for next time. **Settings → Classic room view** shows the room as listeners see it.
 
 **Who does what:**
 - **Host:** everything, and names the editors and moderators (**People → 🛡 Editors and moderators**, or **Settings**).

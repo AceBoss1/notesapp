@@ -174,7 +174,7 @@ const apps = (clockit = false): MenuSection => ({
     { href: "/tasks", label: "Notes Tasks", icon: "tasks" },
     { href: "/nana", label: "Nana", icon: "nana" },
     { href: "/lives", label: "Notes Live", icon: "live" },
-    { href: "/studio", label: "Media Live Studio PRO", icon: "studio" },
+    { href: "/studio", label: "MLS PRO", icon: "studio" },
   ],
 });
 

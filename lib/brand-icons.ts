@@ -21,7 +21,7 @@ export const BRAND_ICONS: BrandIcon[] = [
   b("teamhub", "TeamHub"),
   b("notesjob", "NotesJob"),
   b("notes-live", "Notes Live"),
-  b("live-studio-pro", "Media Live Studio PRO"),
+  b("live-studio-pro", "MLS PRO"),
   b("business-books", "Business books"),
   b("notescycle", "NotesCycle"),
   b("notescalendar", "NotesCalendar"),

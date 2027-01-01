@@ -35,7 +35,7 @@ Nigeria Startup Act label and others): see `docs/STARTUP_PROGRAMMES.md`.
 | 23 | **Yale Africa Startup Review, YASR30 2027** (30 startups building in and for Africa; investor introductions, innovation awards, the conference at Yale SOM on 3 April 2027): §27 | [Dira application](https://dirahq.com/apply/yale-africa-startup-review-yasr-asel) | **18 December 2026** | nothing found; a trip to New Haven only if we choose to attend | apply in December, after No Excuses (§27) |
 | 24 | **Stage 2 Capital, Catalyst IV** (USD 200k pre-seed cheques for **B2B AI**) and **Antler Lagos** (USD 100k for 10%): §28 | partners directly; [antler.co/apply](https://www.antler.co/apply) | none published | equity | **not now**: see §28 |
 | 25 | **ElevenLabs Startup Grants** (about 12 months of voice free, about 33M characters; speech for Nana, voice notes and NotesDrama): §33 | [elevenlabs.io/startup-grants](https://elevenlabs.io/startup-grants) | none (rolling) | nothing | **applied** (recorded 11 October 2026); waiting for their answer |
-| 26 | **TLcom Capital** (Africa-focused VC, Lagos and Nairobi; seed onwards, first cheques reported at USD 1M–3M; TAPSI pre-seed up to USD 200k): **equity, not a grant**. Our case leads with Media Studio Pro and Business books: §34 | "Pitch Us" form on [tlcomcapital.com](https://tlcomcapital.com) | none published (rolling) | equity | after we have traction figures we can show (§34 "Before we pitch") |
+| 26 | **TLcom Capital** (Africa-focused VC, Lagos and Nairobi; seed onwards, first cheques reported at USD 1M–3M; TAPSI pre-seed up to USD 200k): **equity, not a grant**. Our case leads with MLS PRO and Business books: §34 | "Pitch Us" form on [tlcomcapital.com](https://tlcomcapital.com) | none published (rolling) | equity | after we have traction figures we can show (§34 "Before we pitch") |
 
 Declined for now: **Peachscore** (its "grant" is applied toward an enrollment fee; apply only if it's confirmed in writing that we pay
 nothing) and **Capital Wings** (§7: nobody named, no registration number or licence, placeholder legal pages).
@@ -1848,7 +1848,7 @@ employees, one grant per company, and no grants for products aimed at under-18s,
 **For other forms that ask about credits and partners:** "We've applied for the ElevenLabs Startup Grant (voice for our AI agent, voice
 notes and audio drama), waiting for approval" until it's approved; afterwards "ElevenLabs Startup Grant: `[characters]` over 12 months".
 
-## 34. The equity case: Media Studio Pro and Business books (TLcom Capital first)
+## 34. The equity case: MLS PRO and Business books (TLcom Capital first)
 
 > Status: **draft for the owner (1 January 2027)**, after the owner's "for the equity funding, we can make strong case with the media
 > studio pro as well as the business books". Nothing sent. Internal: not for the changelog, the roadmap or public pages. Fill the
@@ -1860,7 +1860,7 @@ A venture investor buys a stake in a company it believes can grow big, so the qu
 not "how much?". Our answer should open with the two products that earn money from businesses and creators who use them every week,
 rather than the whole #NotesApp list:
 
-1. **Media Studio Pro** (Media Live Studio PRO): a multi-camera live production studio in the browser.
+1. **MLS PRO by NotesApp** (Media Live Studio PRO by NotesApp; renamed 1 Jan 2027, it was MLS PRO): a multi-camera live production studio in the browser.
    - **What's live:** any phone becomes a camera by scanning a QR code. Up to 9 cameras on stage and 12 backstage, with Preview and Take on
      a laptop or a phone. It goes out to Facebook, YouTube, LinkedIn or any stream address with the creator's own key, and one live goes
      to several places. Also same-room sound with a mixer and automatic sync; suites and scoreboards (Events, Sports, News, Podcast);
@@ -1887,7 +1887,7 @@ rather than the whole #NotesApp list:
 
 ### The numbers the pitch needs (fill before sending)
 
-| | Media Studio Pro | Business books |
+| | MLS PRO | Business books |
 |---|---|---|
 | Accounts using it in the last 30 days | `[n]` | `[n]` |
 | Shows produced / books entries in the last 30 days | `[n] shows, [hours] live` | `[n] entries` |
@@ -1924,17 +1924,17 @@ TLcom). **Check each point on tlcomcapital.com before relying on it.**
 ### Before we pitch
 
 1. Fill the numbers table from Admin and Paystack, with the 3-month trend.
-2. Update the deck (§ "The pitch deck", above) so the first four slides are the problem, Media Studio Pro, Business books and traction.
+2. Update the deck (§ "The pitch deck", above) so the first four slides are the problem, MLS PRO, Business books and traction.
    Everything else goes to an appendix.
-3. Record a 90-second Media Studio Pro demo (phones as cameras, Take, a scoreboard, going out to YouTube) and a 60-second Business books
+3. Record a 90-second MLS PRO demo (phones as cameras, Take, a scoreboard, going out to YouTube) and a 60-second Business books
    demo (a sale, a debt reminder on WhatsApp, the profit and loss).
 4. Decide the round with the founders' equity checklist (§5a): how much, at what valuation, and which milestones it pays for (Phase 3
-   front door and subscriptions for Media Studio Pro; paid plans and lending partners for Business books).
+   front door and subscriptions for MLS PRO; paid plans and lending partners for Business books).
 5. Look for a warm introduction through a TLcom portfolio founder, then submit the "Pitch Us" form. Record the date in the table at the top.
 
 ### The short pitch (for the "Pitch Us" form; fit it to the fields)
 
-> #NotesApp is one account for Africa's creators and small businesses. Two products lead. **Media Studio Pro** turns the phones a team
+> #NotesApp is one account for Africa's creators and small businesses. Two products lead. **MLS PRO** turns the phones a team
 > already owns into a multi-camera live studio (up to 9 cameras, scoreboards, going out to Facebook, YouTube and LinkedIn), replacing
 > hardware that churches, event crews, leagues and newsrooms rent. **Business books** gives sellers sales, stock, debts and profit in
 > the same app as their shop, with receipts and reminders by WhatsApp. Both run on our own wallet, Paystack payouts and the Nana assistant,

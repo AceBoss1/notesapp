@@ -226,7 +226,7 @@ We launched on 1 October. Less than three months later, 2,000 of you follow us, 
 ## What we built for you this year
 
 - **NotesCube** for long videos and premieres, **ClockIt-Na** for short videos, and **NotesDrama** for short drama series.
-- **Notes Live**: going live for every member, with gifts, and lives anyone can watch without an account. **Media Live Studio PRO** gives your live a professional finish.
+- **Notes Live**: going live for every member, with gifts, and lives anyone can watch without an account. **MLS PRO** gives your live a professional finish.
 - **NotesChat**: chats, voice notes and free calls, chat lock and disappearing messages, and a NotesChat button for your website.
 - **Notes Market**, **Notes Academy** and **Naija Exam Prep**: sell, teach and practise, all paid in Naira.
 - **TeamHub** with payroll for organisations, **NotesJob** for hiring, and **Business books** for sellers.
@@ -276,7 +276,7 @@ We launched on 1 October. Less than three months later, over 2,000 of you follow
 ## The gifts we've boxed for creators this year
 
 - **A box for video:** **NotesCube** for long videos and premieres, **ClockIt-Na** for short videos, and **NotesDrama** for short drama series.
-- **A box for going live:** **Notes Live** for every member, with gifts, and lives anyone can watch without an account. **Media Live Studio PRO** gives your live a professional finish.
+- **A box for going live:** **Notes Live** for every member, with gifts, and lives anyone can watch without an account. **MLS PRO** gives your live a professional finish.
 - **A box for your people:** **NotesChat**, with chats, voice notes and free calls, chat lock and disappearing messages, and a NotesChat button for your website.
 - **A box for earning:** **Notes Market**, **Notes Academy** and **Naija Exam Prep** to sell, teach and practise, all paid in Naira.
 - **A box for getting paid to help:** **Notes Tasks**, paid tasks from verified organisations and members, with the reward held before you start.
@@ -333,7 +333,7 @@ What you have seen so far is only the foundation. In 2027 and beyond, there is m
 ## From October to December 2026, we launched
 
 - **NotesCube**, **ClockIt-Na** and **NotesDrama**, for long videos, short videos and drama series
-- **Notes Live**, so every member can go live and receive gifts, with **Media Live Studio PRO** for a professional finish
+- **Notes Live**, so every member can go live and receive gifts, with **MLS PRO** for a professional finish
 - **NotesChat**, with chats, voice notes and free calls
 - **Notes Market**, **Notes Academy** and **Naija Exam Prep**, to sell, teach and practise, all paid in Naira
 - **Notes Tasks**, paid tasks with the reward held before you start

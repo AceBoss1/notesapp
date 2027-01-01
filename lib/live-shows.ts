@@ -11,7 +11,7 @@ import { ALL_MOD_PERMS, PROFILE_LIVE_AUDIENCES, type ModPerm, type ProfileLiveAu
 import { STREAM_KINDS, STREAMS_MAX, type StreamKind } from "./stream-destinations";
 import { newScore, type Sport } from "./studio-score";
 
-export const SHOW_PRODUCT = "Media Studio Pro";
+export const SHOW_PRODUCT = "MLS PRO";
 export const SHOWS_MAX = 10; // shows a member keeps getting ready at once
 export const SHOW_TEAM_MAX = 10; // the same as a live's moderators (lib/rooms.ts ROOM_MODS_MAX)
 

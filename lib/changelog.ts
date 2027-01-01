@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.375.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "changed", text: "Our live studio has a shorter name: MLS PRO by NotesApp, in full Media Live Studio PRO by NotesApp, with the same logo. The several-camera mode (9 on air, phone cameras, suites) is now MLS PRO multi-camera mode, and Go live with Media Studio Pro is Go live with MLS PRO. Links and help pages stay where they were." },
+    ],
+  },
+  {
     version: "v0.374.0",
     bump: "minor",
     date: "2027-01-01",

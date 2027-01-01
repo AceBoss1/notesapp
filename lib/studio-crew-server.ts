@@ -276,7 +276,7 @@ export async function liveRoom(db: Firestore, id: unknown): Promise<Live> {
   const r = ref ? (await ref.get()).data() as RoomDoc | undefined : undefined;
   if (!ref || !r) throw new CommunityError(404, "That live wasn't found.");
   if (r.status !== "live") throw new CommunityError(410, "The live has ended.");
-  if (!r.pro) throw new CommunityError(409, "Callers are part of Media Studio Pro. Go live with Media Studio Pro to take them.");
+  if (!r.pro) throw new CommunityError(409, "Callers are part of MLS PRO. Go live with MLS PRO to take them.");
   return { ref, r };
 }
 const needProducer = (r: RoomDoc, uid: string) => { if (!producesShow(r, uid)) throw new CommunityError(403, "Only the host and the show's producers see this."); };

@@ -26,7 +26,7 @@ export const inTeam = (r: Pick<RoomDoc, "hostUid" | "speakers" | "mods">, uid: s
 
 // Whom a press of Talk reaches. A producer: "all" (the whole team but them), or the people chosen. Anyone else in the team: the producers.
 export function talkTargets(r: R, uid: string, to: unknown): { ok: true; to: string[] } | { ok: false; error: string } {
-  if (!r.pro) return { ok: false, error: "Talkback is part of Media Studio Pro." };
+  if (!r.pro) return { ok: false, error: "Talkback is part of MLS PRO." };
   if (!inTeam(r, uid)) return { ok: false, error: "Only the team can use talkback." };
   const team = teamOf(r).filter((u) => u !== uid);
   if (!producesShow(r, uid)) {

@@ -401,7 +401,7 @@ export const ROOM_SETTINGS: RoomSettingDef[] = [
   { key: "goLiveEveryone", label: "Go live: every member can go live from their profile, ClockIt-Na and NotesCube (off: only the #NotesApp team, while the staff test pass is on). Teen-mode and child accounts never can.", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
   // Media Live Studio PRO (owner, 25 Dec 2026: "anything I bring out that needs settings do not work"): the studio was still kept to lives on
   // the staff test pass after Go live opened to everyone, so Go live with studio was refused. On: every host can use it. Off: the team only.
-  { key: "studioEveryone", label: "Media Live Studio PRO: every host can switch the studio on in their live and upload its clips (off: only lives on the #NotesApp staff test pass)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
+  { key: "studioEveryone", label: "MLS PRO: every host can switch the studio on in their live and upload its clips (off: only lives on the #NotesApp staff test pass)", unit: "on/off", min: 0, max: 1, def: 1, kind: "switch" },
   // The host stepping away (owner, 25 Dec 2026: "make it an admin dashboard function with on and off toggle, when on then time can be
   // entered with 30-minute as default... but I want it on for a start"): leaving your own live no longer ends it. It keeps going with your
   // picture and your mic off until you come back, press End live, or have been away this long (hostHere below). Off: leaving ends it, as before.

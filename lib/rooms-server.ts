@@ -637,7 +637,7 @@ export async function camCode(db: Firestore, uid: string, id: unknown, now = new
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
   need(r, uid, "studio");
-  if (!r.pro) throw new CommunityError(409, "Phone cameras are part of Media Studio Pro. Go live with Media Studio Pro to use them.");
+  if (!r.pro) throw new CommunityError(409, "Phone cameras are part of MLS PRO. Go live with MLS PRO to use them.");
   const code = randomBytes(9).toString("base64url");
   await ref.update({ camCode: { code, at: now.toISOString(), by: uid } });
   await logMod(db, ref.id, r, uid, "show a phone camera code");
@@ -693,7 +693,7 @@ export async function setCallerWant(db: Firestore, uid: string, id: unknown, wan
 export async function addInput(db: Firestore, uid: string, id: unknown, b: Record<string, unknown>, now = new Date()): Promise<{ seat: string; label: string }> {
   const { ref, r } = await roomOf(db, id);
   if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
-  if (!r.pro || r.mode !== "relay") throw new CommunityError(409, "Extra feeds are part of a Media Studio Pro live on our relay.");
+  if (!r.pro || r.mode !== "relay") throw new CommunityError(409, "Extra feeds are part of an MLS PRO live on our relay.");
   if (!isInputKind(b.kind)) throw new CommunityError(400, "Choose what to add.");
   const producer = producesShow(r, uid);
   if (!producer && sendsItself(b.kind)) throw new CommunityError(403, "Only the host and producers can add this.");
@@ -1139,7 +1139,7 @@ export async function relayStep(db: Firestore, uid: string, id: unknown, body: R
       // Talkback (lib/talkback.ts): my talkback voice goes up once, as its own track; it carries silence until I press Talk, and only the
       // people I'm talking to may pull it (pull { talk: true }). Never the programme: viewers and the recorder pull microphones only.
       case "talkup": {
-        if (!r.pro || !inTeam(r, uid)) throw new CommunityError(403, "Talkback is for the team of a Media Studio Pro live.");
+        if (!r.pro || !inTeam(r, uid)) throw new CommunityError(403, "Talkback is for the team of an MLS PRO live.");
         const offer = cleanSdp(body.offer, "offer");
         const mid = String(body.mid ?? "").slice(0, 32);
         if (!offer || !mid) throw new CommunityError(400, "The talkback offer is missing.");
@@ -1419,7 +1419,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
         // Media Studio Pro: Take. The producer's preview becomes the programme: who is on air, in order (the rest wait backstage).
         case "take": {
           need(r, uid, "studio");
-          if (!r.pro) throw new CommunityError(409, "Backstage is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+          if (!r.pro) throw new CommunityError(409, "Backstage is part of MLS PRO. Go live with MLS PRO to use it.");
           const out = cleanProgram(r, body.uids);
           if (!out.ok) throw new CommunityError(400, out.error);
           program = out.program;
@@ -1440,7 +1440,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
         // Media Studio Pro suites (lib/studio-score.ts): the scoreboard, and the running order (Next puts the segment on the strap).
         case "score": {
           need(r, uid, "studio");
-          if (!r.pro) throw new CommunityError(409, "Scoreboards are part of Media Studio Pro. Go live with Media Studio Pro to use them.");
+          if (!r.pro) throw new CommunityError(409, "Scoreboards are part of MLS PRO. Go live with MLS PRO to use them.");
           const out = applyScore(cur.score ?? undefined, body.patch, now);
           if (!out.ok) throw new CommunityError(400, out.error);
           next = { ...cur, score: out.score }; logged = "change the scoreboard";
@@ -1448,7 +1448,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
         }
         case "rundown": {
           need(r, uid, "studio");
-          if (!r.pro) throw new CommunityError(409, "The running order is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+          if (!r.pro) throw new CommunityError(409, "The running order is part of MLS PRO. Go live with MLS PRO to use it.");
           const out = cleanRundown(cur.rundown, body.patch);
           if (!out.ok) throw new CommunityError(400, out.error);
           const seg = out.rundown.items[out.rundown.at] ?? "";
@@ -1460,7 +1460,7 @@ export async function studioStep(db: Firestore, uid: string, id: unknown, body: 
         // Media Studio Pro: a camera's own label ("Camera 2 · Couple"), for the production team only; viewers see just the picture.
         case "label": {
           need(r, uid, "studio");
-          if (!r.pro) throw new CommunityError(409, "Camera labels are part of Media Studio Pro.");
+          if (!r.pro) throw new CommunityError(409, "Camera labels are part of MLS PRO.");
           const who = String(body.uid ?? "");
           if (!stage.includes(who)) throw new CommunityError(400, "That camera isn't in the studio.");
           const label = cleanLine(body.label, 40);
@@ -1556,7 +1556,7 @@ export async function mixStep(db: Firestore, uid: string, id: unknown, body: Rec
     const r = (await tx.get(ref)).data() as RoomDoc | undefined;
     if (!r) throw new CommunityError(404, "That room wasn't found.");
     if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
-    if (!r.pro) throw new CommunityError(409, "The sound desk is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+    if (!r.pro) throw new CommunityError(409, "The sound desk is part of MLS PRO. Go live with MLS PRO to use it.");
     seen = r;
     const cur = mixOf(r);
     const seats = [r.hostUid, ...r.speakers];
@@ -1595,7 +1595,7 @@ export async function talkStep(db: Firestore, uid: string, id: unknown, body: Re
     const r = (await tx.get(ref)).data() as RoomDoc | undefined;
     if (!r) throw new CommunityError(404, "That room wasn't found.");
     if (r.status !== "live") throw new CommunityError(410, "The room has ended.");
-    if (!r.pro) throw new CommunityError(409, "Talkback is part of Media Studio Pro. Go live with Media Studio Pro to use it.");
+    if (!r.pro) throw new CommunityError(409, "Talkback is part of MLS PRO. Go live with MLS PRO to use it.");
     if (!inTeam(r, uid)) throw new CommunityError(403, "Only the team can use talkback.");
     switch (body.op) {
       case "on": {

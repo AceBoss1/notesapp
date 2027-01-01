@@ -19,7 +19,7 @@
 import { cleanReel, type StudioReel } from "./studio-moments";
 import { isSport, type Rundown, type ScoreState } from "./studio-score";
 export const studioAllowed = (r: { staffPass?: boolean }, everyone = false) => everyone || r.staffPass === true;
-export const STUDIO_CLOSED = "Media Live Studio PRO is being tested by the #NotesApp team. It opens to everyone soon.";
+export const STUDIO_CLOSED = "MLS PRO is being tested by the #NotesApp team. It opens to everyone soon.";
 
 export const STUDIO_LAYOUTS = [
   { id: "auto", label: "Auto", hint: "Everyone on stage, side by side" },

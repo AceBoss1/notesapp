@@ -143,7 +143,7 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/delete-a-community/computer.webp", caption: "The same on a computer.", width: 1280, height: 300 },
   ],
   "go-live-media-studio-pro": [
-    { src: "/help/screenshots/go-live-media-studio-pro/ways.webp", caption: "Go live has two ways in: Go live now (free, as before) or Go live with Media Studio Pro.", width: 540, height: 919 },
+    { src: "/help/screenshots/go-live-media-studio-pro/ways.webp", caption: "Go live has two ways in: Go live now (free, as before) or Go live with MLS PRO.", width: 540, height: 919 },
     { src: "/help/screenshots/go-live-media-studio-pro/graphics.webp", caption: "Setting up off air on a phone: the steps along the top, each ticked when it's ready.", width: 540, height: 919 },
     { src: "/help/screenshots/go-live-media-studio-pro/computer.webp", caption: "On a computer: the checklist beside the step you're on. Here, the graphics a Wedding suite started.", width: 1280, height: 847 },
     { src: "/help/screenshots/go-live-media-studio-pro/preview.webp", caption: "Preview as a viewer: the picture as it will go out. Nobody else sees it until you press Go on air.", width: 1280, height: 847 },

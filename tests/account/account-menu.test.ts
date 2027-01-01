@@ -18,7 +18,7 @@ assert.deepEqual(m.more.map((t) => t.label), ["Wallet", "Saved", "Bookings", "Or
 // The sections, in order, and "More from #NotesApp" as the owner listed it.
 assert.deepEqual(m.sections.map((s) => s.label), ["Settings and privacy", "Business and jobs", "Upgrades", "Help and support", "More from #NotesApp"]);
 const apps = m.sections.find((s) => s.key === "apps")!;
-assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "NotesDrama", "#1MillionNairaNotesAppChallenge", "#NigeriaDecides2027", "Notes Life", "Notes Academy", "Naija Exam Prep", "NotesApp Ventures", "NotesJob", "TeamHub", "Notes Tasks", "Nana", "Notes Live", "Media Live Studio PRO"]);
+assert.deepEqual(apps.items.map((i) => i.label), ["Notes Arcade", "NotesCube", "NotesDrama", "#1MillionNairaNotesAppChallenge", "#NigeriaDecides2027", "Notes Life", "Notes Academy", "Naija Exam Prep", "NotesApp Ventures", "NotesJob", "TeamHub", "Notes Tasks", "Nana", "Notes Live", "MLS PRO"]);
 assert.deepEqual(apps.items.map((i) => i.href), ["/arcade", "/cube", "/drama", "/challenge", "/NigeriaDecides2027", "/life", "/academy", "/exam-prep", "/ventures", "/jobs", "/teams", "/tasks", "/nana", "/lives", "/studio"]);
 // NotesDrama, and ClockIt-Na while Media is on, are in the list and so in "Add a shortcut" (Adams, 14 Dec 2026: "More from NotesApp is
 // missing NotesDrama", "Even add a shortcut missed it").
@@ -77,7 +77,7 @@ let p: string[] = [];
 p = pin(p, "/studio"); p = pin(p, "/write"); p = pin(p, "/studio");
 assert.deepEqual(p, ["/studio", "/write"], "pinning twice keeps one");
 const sc = shortcutsFrom(["/studio", "/badges", "/write"], m, p);
-assert.deepEqual(sc.map((s) => [s.label, s.pinned]), [["Media Live Studio PRO", true], ["My journal", true], ["Verification badges", false]]);
+assert.deepEqual(sc.map((s) => [s.label, s.pinned]), [["MLS PRO", true], ["My journal", true], ["Verification badges", false]]);
 assert.deepEqual(shortcutsFrom(["/badges"], m, unpin(p, "/studio")).map((s) => s.label), ["My journal", "Verification badges"]);
 assert.deepEqual(forget(["/badges", "/jobs"], "/badges"), ["/jobs"]);
 assert.deepEqual(shortcutsFrom([], m, ["/gone", "/jobs"]).map((s) => s.href), ["/jobs"], "a pin that left the menu is skipped");

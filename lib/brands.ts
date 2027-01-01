@@ -189,14 +189,14 @@ export const BRANDS: Brand[] = [
     notes: ["Write it as Notes Live, two words.", "Use the icon as it is, on its tile; don't recolour or crop it."],
   },
   {
-    slug: "live-studio-pro", name: "Media Live Studio PRO", kind: "Live production", tagline: "Your live, with a professional finish.",
-    about: "Media Live Studio PRO: your live, with a professional finish. Its mark is a video camera on a deep crimson tile with a PRO tag. (Adams, 25 Dec 2026.)",
+    slug: "live-studio-pro", name: "MLS PRO by NotesApp", kind: "Live production", tagline: "Your live, with a professional finish.",
+    about: "Media Live Studio PRO by NotesApp (MLS PRO): your live, with a professional finish. Its mark is a video camera on a deep crimson tile with a PRO tag. (Adams, 25 Dec 2026.)",
     href: "/studio", where: "notesapp.name.ng/studio",
     marks: [
       { file: "/images/brand/live-studio-pro-icon-512.png", label: "Icon", use: "App icon, menus, stickers and anywhere the product needs its mark.", width: 512, height: 512, pack: "live-studio-pro/live-studio-pro-icon-512.png" },
     ],
     colours: [{ name: "Crimson", hex: "#7A0026" }, { name: "Crimson Bright", hex: "#A6093D" }, { name: "White", hex: "#FFFFFF" }],
-    emoji: { code: ":x-live-studio-pro:", label: "Media Live Studio PRO", src: "/images/emoji/brands/live-studio-pro.png" },
+    emoji: { code: ":x-live-studio-pro:", label: "MLS PRO", src: "/images/emoji/brands/live-studio-pro.png" },
     notes: ["Write PRO in capitals, and keep the PRO tag on the icon.", "Use the icon as it is, on its tile; don't recolour or crop it."],
   },
   {

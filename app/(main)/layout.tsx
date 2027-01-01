@@ -69,7 +69,7 @@ const FOOTER_GROUPS: { title: string; items: FooterLink[] }[] = [
     { href: "/boost", label: "Boost" }, { href: "/badges", label: "Verification badges" },
   ] },
   { title: "Live, events & bookings", items: [
-    { href: "/lives", label: "Notes Live" }, { href: "/lives/paid", label: "Paid lives" }, { href: "/studio", label: "Media Live Studio PRO" },
+    { href: "/lives", label: "Notes Live" }, { href: "/lives/paid", label: "Paid lives" }, { href: "/studio", label: "MLS PRO" },
     { href: "/events", label: "Discover events" }, { href: "/booking", label: "Events, meetings & sessions" }, { href: "/meetings/new", label: "Set up a meeting" },
     { href: "/ppm", label: "Pay-per-minute sessions" }, { href: "/tickets", label: "My tickets" }, { href: "/my-calendar", label: "NotesCalendar" },
   ] },

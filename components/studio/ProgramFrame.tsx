@@ -109,7 +109,7 @@ export default function ProgramFrame({ studio, stage, hostUid, me, person, video
         {pro && (bug.mark || bug.join) && (
           <div className="nls-mark" data-pro-mark>
             {bug.join && <span>Join free at <b>{showDomain()}</b></span>}
-            {bug.mark && <span className="nls-mark-by">powered by Media Studio <i>PRO</i> by NotesApp</span>}
+            {bug.mark && <span className="nls-mark-by">powered by MLS <i>PRO</i> by NotesApp</span>}
           </div>
         )}
         {ticker.on && ticker.lines.length > 0 && <Ticker tag={ticker.tag} lines={ticker.lines} seconds={TICKER_SECONDS[ticker.speed]} clock={bug.clock} />}
