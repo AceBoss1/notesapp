@@ -84,6 +84,7 @@ jobs:
       - run: npm run test:help
       - run: npm run test:host
       - run: npm run test:ads
+      - run: npm run test:ad-match
       - run: npm run test:ad-earnings
       - run: npm run test:cardtap
       - run: npm run test:translate
@@ -261,6 +262,8 @@ jobs:
       - run: npm run test:live-rooms-server
       - run: npm run test:giving-server
       - run: npm run test:gifts-server
+      - run: npm run test:ad-match-server
+      - run: npm run test:settle
       - run: npm run test:live-tickets-server
       - run: npm run test:profile-lives-server
       - run: npm run test:live-wars-server

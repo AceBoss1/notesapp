@@ -146,7 +146,7 @@ export type PaymentRecord = {
   // CardTap: Paylony's fee (1%, at most ₦1,000), whether we paid it (the launch offer), what the member pays, the code for the app,
   // and Paylony's last answer about it (kept so a reply we don't recognise can be seen).
   cardtap?: { feeKobo: number; waived: boolean; payKobo: number; initiationRef?: string; lastVerify?: { at: string; state: string; body: string } };
-  walletDebit?: { creditKobo: number; bonusKobo: number };
+  walletDebit?: { creditKobo: number; bonusKobo: number; onlyKobo?: number; only?: string[] };
   walletRefundedKobo?: number;
   // A wallet top-up: the Bonus Credits it adds (fixed at checkout), and how much of it was later refunded to the card.
   topup?: { bonusKobo: number };

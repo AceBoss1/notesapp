@@ -32,6 +32,10 @@ const server = http.createServer((req, res) => {
   const { cacheGet, cacheSet } = await import("../../lib/shared-store");
   const req = {} as NextRequest;
 
+  // The shared count is kept per fixed window (Math.floor(now / window)), so hold the clock at one moment early in a window while we count:
+  // four calls that straddled a minute boundary landed in two windows and the fourth wasn't refused (CI, 1 Jan 2027).
+  const realNow = Date.now, t0 = Math.floor(realNow() / 60_000) * 60_000 + 1_000;
+  Date.now = () => t0;
   // shared: three allowed, the fourth refused, all counted in the store
   for (let i = 0; i < 3; i++) assert.equal(await rateLimit(req, "t", "alice", 3, 60), null);
   const r = await rateLimit(req, "t", "alice", 3, 60);
@@ -41,6 +45,7 @@ const server = http.createServer((req, res) => {
   store.set([...store.keys()].find((k) => k.startsWith("rl:t:alice:"))!, "3");
   assert.equal((await rateLimit(req, "t", "alice", 3, 60))?.status, 429);
   assert.equal(await rateLimit(req, "t", "bob", 3, 60), null, "per key");
+  Date.now = realNow;
 
   // cache
   await cacheSet("x", { a: 1 }, 60);

@@ -52,6 +52,7 @@ import { birthdayBells } from "@/lib/young-server";
 import { cycleBells } from "@/lib/cycle-server";
 import { trackJob } from "@/lib/ops-metrics-server";
 import { settleEndedPromotions } from "@/lib/promo-settle-server";
+import { remindAdMatchLots } from "@/lib/ad-match-server";
 import { monthlyBooksReports } from "@/lib/books-report-server";
 import { sweepHolds } from "@/lib/hotel-server";
 import { monthlyReferralReports } from "@/lib/referral-report-server";
@@ -148,6 +149,7 @@ async function run() {
   // Ended boosts and adverts: the undelivered share refunded pro rata, the way the member paid, as the help and Terms promise
   // (lib/promo-settle-server.ts). Each is settled once.
   await job("settlePromotions", () => settleEndedPromotions(db));
+  await hourly("adMatchReminders", () => remindAdMatchLots(db)); // ad match: matched Bonus Credits ending soon (lib/ad-match-server.ts)
   // Moments past their 24, 48 or 72 hours are deleted with their files (reads already refuse them).
   await job("mediaVideos", async () => sweepProcessingVideos(db, mediaDeps())); // Media videos Stream has finished (or rejected), pictures still being marked
   // The one-off re-marking of what was posted before the NotesApp mark (Admin → Limits): a batch per tick while an admin has it running.

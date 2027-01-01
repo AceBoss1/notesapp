@@ -17,6 +17,7 @@ import { LIFE_LIVE } from "./life/catalog";
 import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
+import { AD_MATCH_DEFAULTS, REMIND_DAYS } from "./ad-match";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
 import { SEAT_PACKS as SEATS, YEAR_MONTHS as SEAT_YEAR } from "./seat-packs";
@@ -665,6 +666,24 @@ Your publishing tier shows under your name on your profile, for example "Pro Pub
 **Coming as paid add-ons:** ${ADD_ONS_LINE}
 
 Paid plans renew automatically through Paystack, monthly or yearly. Cancel any time under Rates & payouts and you keep the plan until the period you paid for ends; there are no partial refunds. Every price and difference is on the [pricing page](/pricing).`),
+    A("ad-match", "Ad match: spend on boosts and adverts, get it back", "Plans and pricing", `
+**Ad match** gives back what you spend on boosts and adverts, as **Bonus Credits** to boost again, up to ${money(AD_MATCH_DEFAULTS.capKobo)} each.
+
+**Claiming it:** open [Boost](/boost) or [Advertise](/advertise) and tap **Claim ad match**. It's one per member. Your ${AD_MATCH_DEFAULTS.spendDays} days to spend start when you claim.
+
+**How it comes back:**
+- Boost a post or a product, or book an advert banner, and pay from your NotesApp Credit or a card.
+- When the boost or advert **finishes** (or you stop a boost early), what you paid for the part that was delivered comes straight back as Bonus Credits. A bell tells you how much, and until when you can use it.
+- This carries on, boost after boost, until you reach the most, or your days to spend end. A boost or advert you paid for inside your days still comes back when it finishes, even after they end.
+
+**What counts:** only money you paid yourself, from your own NotesApp Credit or a card.
+- What you pay with **Bonus Credits** doesn't count, so the match can't go round in circles.
+- Impressions that weren't delivered are refunded to you as usual, and that part doesn't count either.
+
+**Using what comes back:** matched Bonus Credits pay for **boosts and adverts only**, are spent before your own credit, and last ${AD_MATCH_DEFAULTS.bonusDays} days. A bell reminds you ${REMIND_DAYS} days before any of them end. Your [Wallet](/profile/wallet) shows how much has been matched, the days left and each boost or advert that came back.
+
+**Ending:** the offer can be claimed while it's on, until the date on the offer. #NotesApp can end or change it for new claims; what you've claimed keeps its own most and dates.
+`),
     ...(WALLET_LIVE
       ? [A("notesapp-credit-wallet", "NotesApp Credit: your wallet", "Plans and pricing", `
 **NotesApp Credit** is a prepaid balance. Top up once in your [Wallet](/profile/wallet) and pay across #NotesApp without entering your card each time.

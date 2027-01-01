@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.371.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "Ad match: claim it on Boost or Advertise, and for 30 days what you pay for boosts and adverts from your own credit or a card comes straight back as Bonus Credits when each one finishes, up to ₦100,000. Matched Bonus Credits pay for boosts and adverts only and last 30 days; a bell says when they come back and before they end, and your wallet shows how far along you are." },
+      { kind: "added", text: "For our team: Admin → Ads → Ad match: switch it on or off, the most per member, the days to spend, how long matched Bonus Credits last, who can claim and the last day, with how many have claimed and how much has been matched." },
+    ],
+  },
+  {
     version: "v0.370.0",
     bump: "minor",
     date: "2027-01-01",

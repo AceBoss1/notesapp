@@ -2,6 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { refundPayment } from "./refunds";
 import { notifyBell } from "./email";
 import { formatNaira } from "./booking-time";
+import { matchPromotion } from "./ad-match-server";
 
 // Cancelling a running boost. What was already delivered is spent; the undelivered share is what is at stake.
 //   by the member:   half of the undelivered share is refunded, half is forfeited (the Terms say so before they cancel)
@@ -45,6 +46,8 @@ export async function cancelBoost(db: Firestore, reference: string, by: "member"
     status: "closed", refundedKobo: refundKobo, closedAt: new Date().toISOString(),
     cancelledBy: by, ...(by === "admin" ? { cancelReason: reason, cancelledByAdmin: true } : { forfeitedKobo }),
   });
+  // Ad match: a stopped boost matches what it delivered (the undelivered share, refunded or forfeited, never counts).
+  await matchPromotion(db, { kind: "boost", reference, uid: String(b.publisherUid || ""), amountKobo: Number(b.amountKobo) || 0, refundedKobo: undeliveredKobo, title: String(b.title || ""), paidAt: String(b.createdAt || b.startsAt || "") }).catch((e) => console.error("ad match cancel", reference, e));
   const title = String(b.title || "your boost");
   const message = by === "admin"
     ? `Your boost "${title}" was cancelled by #NotesApp: ${reason}. ${refundKobo ? `${formatNaira(refundKobo)} is on its way back to your card or bank.` : "Nothing was left undelivered to refund."}`

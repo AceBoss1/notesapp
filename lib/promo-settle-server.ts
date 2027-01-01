@@ -3,6 +3,7 @@ import { refundPayment } from "./refunds";
 import { notifyBell, sendEmail } from "./email";
 import { formatNaira } from "./booking-time";
 import { deliveredByAd } from "./ads-server";
+import { matchPromotion } from "./ad-match-server";
 
 // Settling boosts and adverts when they end. The help centre, the Terms and the boost and advertise pages all promise that impressions
 // not delivered by the end are refunded pro rata, the way the member paid (card or wallet). Until v0.138.1 that refund only happened
@@ -58,6 +59,8 @@ export async function settleBoost(db: Firestore, reference: string, opts: { refu
     status: "completed", completedAt: b.completedAt ?? at, settlement: "settled", settledAt: at, settledBy: opts.by ?? "auto",
     refundedKobo: refundKobo, settleError: null,
   });
+  // Ad match (lib/ad-match.ts): what was paid for the delivered part comes back as Bonus Credits, when the member claimed it.
+  await matchPromotion(db, { kind: "boost", reference, uid: String(b.publisherUid || ""), amountKobo: Number(b.amountKobo) || 0, refundedKobo: refundKobo, title: String(b.title || ""), paidAt: String(b.createdAt || b.startsAt || "") }, new Date(now)).catch((e) => console.error("ad match boost", reference, e));
   // Told only when money is going back: a fully delivered boost already shows "Completed", and old ones settled on the first run
   // shouldn't each send a bell.
   if (refundKobo > 0) {
@@ -115,6 +118,7 @@ export async function settleAdCampaign(db: Firestore, id: string, opts: { refund
   });
   batch.set(db.doc(`adCreatives/${id}`), { active: false }, { merge: true });
   await batch.commit();
+  if (c.uid) await matchPromotion(db, { kind: "ad", reference: id, uid: String(c.uid), amountKobo: Number(c.amountKobo) || 0, refundedKobo: refundKobo, title: String((c.creative as { title?: string } | undefined)?.title || ""), paidAt: String(c.paidAt || "") }, new Date(now)).catch((e) => console.error("ad match ad", id, e));
   if (refundKobo > 0) {
     const title = String((c.creative as { title?: string } | undefined)?.title || "your ad");
     const text = `Your campaign "${title}" has ended. It delivered ${delivered.toLocaleString()} of ${purchased.toLocaleString()} impressions, so ${formatNaira(refundKobo)} for the rest is being refunded the way you paid. A card refund can take several business days to reach your bank.\n\n#NotesApp`;

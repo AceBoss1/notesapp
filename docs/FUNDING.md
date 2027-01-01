@@ -35,6 +35,7 @@ Nigeria Startup Act label and others): see `docs/STARTUP_PROGRAMMES.md`.
 | 23 | **Yale Africa Startup Review, YASR30 2027** (30 startups building in and for Africa; investor introductions, innovation awards, the conference at Yale SOM on 3 April 2027): §27 | [Dira application](https://dirahq.com/apply/yale-africa-startup-review-yasr-asel) | **18 December 2026** | nothing found; a trip to New Haven only if we choose to attend | apply in December, after No Excuses (§27) |
 | 24 | **Stage 2 Capital, Catalyst IV** (USD 200k pre-seed cheques for **B2B AI**) and **Antler Lagos** (USD 100k for 10%): §28 | partners directly; [antler.co/apply](https://www.antler.co/apply) | none published | equity | **not now**: see §28 |
 | 25 | **ElevenLabs Startup Grants** (about 12 months of voice free, about 33M characters; speech for Nana, voice notes and NotesDrama): §33 | [elevenlabs.io/startup-grants](https://elevenlabs.io/startup-grants) | none (rolling) | nothing | **applied** (recorded 11 October 2026); waiting for their answer |
+| 26 | **TLcom Capital** (Africa-focused VC, Lagos and Nairobi; seed onwards, first cheques reported at USD 1M–3M; TAPSI pre-seed up to USD 200k): **equity, not a grant**. Our case leads with Media Studio Pro and Business books: §34 | "Pitch Us" form on [tlcomcapital.com](https://tlcomcapital.com) | none published (rolling) | equity | after we have traction figures we can show (§34 "Before we pitch") |
 
 Declined for now: **Peachscore** (its "grant" is applied toward an enrollment fee; apply only if it's confirmed in writing that we pay
 nothing) and **Capital Wings** (§7: nobody named, no registration number or licence, placeholder legal pages).
@@ -1847,3 +1848,95 @@ employees, one grant per company, and no grants for products aimed at under-18s,
 **For other forms that ask about credits and partners:** "We've applied for the ElevenLabs Startup Grant (voice for our AI agent, voice
 notes and audio drama), waiting for approval" until it's approved; afterwards "ElevenLabs Startup Grant: `[characters]` over 12 months".
 
+## 34. The equity case: Media Studio Pro and Business books (TLcom Capital first)
+
+> Status: **draft for the owner (1 January 2027)**, after the owner's "for the equity funding, we can make strong case with the media
+> studio pro as well as the business books". Nothing sent. Internal: not for the changelog, the roadmap or public pages. Fill the
+> `[brackets]` with real, current numbers before it goes anywhere; never send a figure we can't show.
+
+### Why these two lead the pitch
+
+A venture investor buys a stake in a company it believes can grow big, so the question they ask is "do they back companies like this?",
+not "how much?". Our answer should open with the two products that earn money from businesses and creators who use them every week,
+rather than the whole #NotesApp list:
+
+1. **Media Studio Pro** (Media Live Studio PRO): a multi-camera live production studio in the browser.
+   - **What's live:** any phone becomes a camera by scanning a QR code. Up to 9 cameras on stage and 12 backstage, with Preview and Take on
+     a laptop or a phone. It goes out to Facebook, YouTube, LinkedIn or any stream address with the creator's own key, and one live goes
+     to several places. Also same-room sound with a mixer and automatic sync; suites and scoreboards (Events, Sports, News, Podcast);
+     talkback; a recording of every camera kept 30 days; callers, a waiting line and state leads for election coverage; drones without a
+     laptop. Phases 1A to 1D are live (v0.329.0 to v0.334.0), with Phase 2 in progress (`docs/MEDIA_STUDIO_PRO.md`).
+   - **Why it matters to an investor:**
+     - It replaces hardware that churches, wedding and event crews, schools, sports leagues and newsrooms across Africa rent or go
+       without: a switcher, capture cards and a van.
+     - They pay for it every week they're live, so it is recurring and grows with the number of shows.
+     - It works on the phones people already own, over the networks they have.
+   - **Next:** its own front door and subscriptions for people outside #NotesApp (Phase 3, with the one-account rule), then instant
+     replays for the bigger tiers.
+2. **Business books**: bookkeeping for small businesses, in the same app as their shop.
+   - **What's live:** sales, stock, expenses and profit and loss; money customers owe, with reminders and online payment of debts; receipts
+     by WhatsApp for customers who aren't members; Nana entries from a short message; offline entry; staff and cashier roles; the monthly
+     email; imports from Shopify, WooCommerce, Selar, Bumpa, Paystack and bank statements (v0.118.0 to v0.120.0, `docs/BUSINESS-BOOKS.md`).
+   - **Why it matters to an investor:**
+     - Millions of market and online sellers keep books in an exercise book or Excel.
+     - Books that live next to the seller's store, wallet, payouts and delivery are hard to leave (high retention), and show us real trading
+       figures for lending and insurance partners later.
+     - It starts free and moves sellers onto paid plans as they grow.
+3. **How they carry the rest:** both sit on the same account, wallet (NotesApp Credit), payouts (Paystack), Nana and ads, so each customer
+   they bring in also uses the rest of #NotesApp.
+
+### The numbers the pitch needs (fill before sending)
+
+| | Media Studio Pro | Business books |
+|---|---|---|
+| Accounts using it in the last 30 days | `[n]` | `[n]` |
+| Shows produced / books entries in the last 30 days | `[n] shows, [hours] live` | `[n] entries` |
+| Paying accounts and monthly revenue | `[n]`, `[₦]` | `[n]`, `[₦]` |
+| Month-on-month growth, last 3 months | `[%]` | `[%]` |
+| Retention: still active after 90 days | `[%]` | `[%]` |
+| Best customer story (name with permission) | `[a church, league or event crew]` | `[a seller in a market]` |
+
+Use Admin figures only; anything we can't show from Admin or Paystack stays out.
+
+### TLcom Capital: the first target
+
+What the owner forwarded (a LinkedIn post, "The Opportunity Brief: Investor File #1", 1 January 2027; independently written, not from
+TLcom). **Check each point on tlcomcapital.com before relying on it.**
+
+- **Who they are:** an Africa-focused VC with teams in Lagos and Nairobi, reported to manage about USD 225M. They backed Andela, uLesson
+  and HoneyCoin. Andreata Muforo was named co-managing partner and Eloho Omame promoted to senior partner (December 2026).
+- **Who they back:** tech businesses that can scale across African markets, from seed onwards, mainly through the USD 154M TIDE Africa Fund
+  II.
+  - First cheques are reported at USD 1M–3M, with follow-on capital kept back.
+  - **TAPSI**, their pre-seed vehicle, has offered up to USD 200k. Its last published investment target ran to the end of 2026, so confirm
+    it is still investing before pitching at pre-seed.
+- **Still investing:** Chowdeck's USD 21M Series B (December 2026) and Satlyt's USD 8M seed (October 2026).
+- **How to reach them:** the "Pitch Us" form on tlcomcapital.com, with no deadline or checklist. The deck has to make the case, and a warm
+  introduction helps but doesn't replace traction.
+- **The catch:** it is equity (we sell part of the company and go through due diligence), and the bar is venture scale: a large market,
+  strong growth and a team that can execute.
+- **Fit, honestly:**
+  - We have live products and a market that spans Nigeria, Ghana and beyond.
+  - What decides it is traction. If the table above is thin, apply to TAPSI at pre-seed (if it's still investing) rather than the seed
+    fund, or wait a quarter and pitch with growth.
+  - uLesson in their portfolio is close to Exam Prep, so mention it as a second line, not the lead.
+
+### Before we pitch
+
+1. Fill the numbers table from Admin and Paystack, with the 3-month trend.
+2. Update the deck (§ "The pitch deck", above) so the first four slides are the problem, Media Studio Pro, Business books and traction.
+   Everything else goes to an appendix.
+3. Record a 90-second Media Studio Pro demo (phones as cameras, Take, a scoreboard, going out to YouTube) and a 60-second Business books
+   demo (a sale, a debt reminder on WhatsApp, the profit and loss).
+4. Decide the round with the founders' equity checklist (§5a): how much, at what valuation, and which milestones it pays for (Phase 3
+   front door and subscriptions for Media Studio Pro; paid plans and lending partners for Business books).
+5. Look for a warm introduction through a TLcom portfolio founder, then submit the "Pitch Us" form. Record the date in the table at the top.
+
+### The short pitch (for the "Pitch Us" form; fit it to the fields)
+
+> #NotesApp is one account for Africa's creators and small businesses. Two products lead. **Media Studio Pro** turns the phones a team
+> already owns into a multi-camera live studio (up to 9 cameras, scoreboards, going out to Facebook, YouTube and LinkedIn), replacing
+> hardware that churches, event crews, leagues and newsrooms rent. **Business books** gives sellers sales, stock, debts and profit in
+> the same app as their shop, with receipts and reminders by WhatsApp. Both run on our own wallet, Paystack payouts and the Nana assistant,
+> so each customer adds to everything else. Traction: `[accounts, paying accounts, monthly revenue, growth]`. We are raising `[amount]`
+> to `[milestones]`.

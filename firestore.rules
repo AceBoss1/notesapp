@@ -584,6 +584,13 @@ service cloud.firestore {
     match /platformSettings/{id} {
       allow read, write: if false;
     }
+    // Ad match (lib/ad-match-server.ts): members' claims and what was matched. Server-only; members see theirs through /api/ad-match.
+    match /adMatchClaims/{uid} {
+      allow read, write: if false;
+    }
+    match /adMatchLog/{id} {
+      allow read, write: if false;
+    }
     match /pricingLog/{id} {
       allow read, write: if false;
     }

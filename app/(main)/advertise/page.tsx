@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AD_PACKAGES } from "@/lib/ad-packages";
 import { formatNaira } from "@/lib/booking-time";
 import PageHero from "@/components/PageHero";
+import AdMatchOffer from "@/components/AdMatchOffer";
 import { planRate } from "@/lib/pricing";
 import { loadLivePricing } from "@/lib/pricing-server";
 
@@ -25,6 +26,7 @@ export default async function AdvertisePage() {
         wait for.</p>
       </PageHero>
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+      <AdMatchOffer where="advertise" />
 
       <div className="card mt-10 border-crimson p-7">
         <p className="font-ui text-base font-bold text-ink">Buy a banner campaign</p>

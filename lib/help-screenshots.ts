@@ -5,6 +5,12 @@
 export type HelpShot = { src: string; caption: string; width: number; height: number };
 
 export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
+  "ad-match": [
+    { src: "/help/screenshots/ad-match/offer.webp", caption: "The offer on Boost and Advertise: tap Claim ad match and your 30 days start. Sample member.", width: 585, height: 828 },
+    { src: "/help/screenshots/ad-match/claimed.webp", caption: "Once claimed: how much has been matched, the days left and what can still come back. Sample member.", width: 585, height: 672 },
+    { src: "/help/screenshots/ad-match/wallet.webp", caption: "Your wallet: each boost or advert that came back, and until when you can use it. A boost paid with Bonus Credits doesn't count. Sample member.", width: 585, height: 704 },
+    { src: "/help/screenshots/ad-match/boost.webp", caption: "On a computer: Boost, with ₦40,000 of ₦100,000 matched. Sample member.", width: 900, height: 633 },
+  ],
   "your-place": [
     { src: "/help/screenshots/your-place/edit.webp", caption: "Edit profile → Your place: country, state and city or town, and what shows on your profile. Sample member.", width: 900, height: 704 },
     { src: "/help/screenshots/your-place/profile.webp", caption: "What others see: only the part you chose, here Lagos State, Nigeria. Sample member.", width: 585, height: 620 },

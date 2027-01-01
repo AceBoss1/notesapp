@@ -42,22 +42,26 @@ export const NEVER_BONUS_KINDS: readonly string[] = ["gift", "ppm"];
 export const bonusAllowedFor = (kind: string) => BONUS_KINDS.includes(kind) && !NEVER_BONUS_KINDS.includes(kind);
 export const isWalletKind = (k: unknown): k is WalletKind => typeof k === "string" && (WALLET_KINDS as readonly string[]).includes(k);
 
-export type BonusLot = { id: string; kobo: number; expiresAt: string; source: "topup" | "refund" | "adjust" };
+// only: the kinds this lot can pay for (ad match lots: boosts and adverts, lib/ad-match.ts); left out, any of BONUS_KINDS.
+export type BonusLot = { id: string; kobo: number; expiresAt: string; source: "topup" | "refund" | "adjust" | "match"; only?: string[] };
 export type Wallet = { creditKobo: number; bonusLots: BonusLot[] };
 export const EMPTY_WALLET: Wallet = { creditKobo: 0, bonusLots: [] };
 
 export const liveLots = (w: Wallet, now = new Date()) => w.bonusLots.filter((l) => l.kobo > 0 && Date.parse(l.expiresAt) > now.getTime());
-export const bonusBalance = (w: Wallet, now = new Date()) => liveLots(w, now).reduce((n, l) => n + l.kobo, 0);
+// A lot a payment of `kind` may use. No kind: every lot (the wallet's total).
+export const lotFits = (l: BonusLot, kind?: string) => !l.only || (!!kind && l.only.includes(kind));
+export const bonusBalance = (w: Wallet, now = new Date(), kind?: string) => liveLots(w, now).filter((l) => kind === undefined || lotFits(l, kind)).reduce((n, l) => n + l.kobo, 0);
 
 export type Split = { bonusKobo: number; creditKobo: number; lots: { id: string; kobo: number }[] };
 
 // How a payment would be taken: bonus first (if this kind allows it, soonest-ending lot first), then credit. Null if it doesn't cover it.
-export function splitSpend(w: Wallet, amountKobo: number, bonusAllowed: boolean, now = new Date()): Split | null {
+// kind: what is being paid for, so a lot kept for some kinds only (BonusLot.only) is used just for those.
+export function splitSpend(w: Wallet, amountKobo: number, bonusAllowed: boolean, now = new Date(), kind?: string): Split | null {
   if (!Number.isInteger(amountKobo) || amountKobo <= 0) return null;
   let left = amountKobo;
   const lots: { id: string; kobo: number }[] = [];
   if (bonusAllowed) {
-    for (const l of [...liveLots(w, now)].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))) {
+    for (const l of [...liveLots(w, now)].filter((l) => lotFits(l, kind)).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))) {
       if (!left) break;
       const use = Math.min(l.kobo, left);
       lots.push({ id: l.id, kobo: use });

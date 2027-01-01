@@ -21,7 +21,7 @@ export function walletOf(data: FirebaseFirestore.DocumentData | undefined): Wall
 }
 
 // The bonus lots that ran out since the wallet was last written, as one statement line (written alongside the change).
-function expiredLine(t: Transaction, db: Firestore, uid: string, w: Wallet, now: Date) {
+export function expiredLine(t: Transaction, db: Firestore, uid: string, w: Wallet, now: Date) {
   const gone = w.bonusLots.filter((l) => l.kobo > 0 && Date.parse(l.expiresAt) <= now.getTime()).reduce((n, l) => n + l.kobo, 0);
   if (gone > 0) t.set(db.doc(`walletTx/exp_${uid}_${now.getTime()}`), { uid, type: "bonus_expired", creditKobo: 0, bonusKobo: -gone, label: "Bonus Credits ended", at: now.toISOString() } satisfies WalletTx);
 }
@@ -57,16 +57,18 @@ export async function payFromWallet(db: Firestore, record: PaymentRecord, now = 
     if (ps.exists) throw new WalletError(409, "This payment has already started.");
     const w = walletOf(ws.data());
     const bonusOk = bonusAllowedFor(record.kind);
-    const split = splitSpend(w, record.amountKobo, bonusOk, now);
+    const split = splitSpend(w, record.amountKobo, bonusOk, now, record.kind);
     if (!split) {
-      const bonus = bonusBalance(w, now);
+      const bonus = bonusBalance(w, now, record.kind);
       const usable = w.creditKobo + (bonusOk ? bonus : 0);
       throw new WalletError(402, `Not enough in your wallet: this costs ${nairaOf(record.amountKobo)} and you have ${nairaOf(usable)} you can use here${!bonusOk && bonus ? ` (Bonus Credits can't be used for this)` : ""}. Top up, or pay by card.`);
     }
     expiredLine(t, db, record.uid, w, now);
     const next = applySpend(w, split, now);
     t.set(ref, { ...next, updatedAt: now.toISOString() });
-    t.set(payRef, { ...record, payWith: "wallet", walletDebit: { creditKobo: split.creditKobo, bonusKobo: split.bonusKobo } });
+    // onlyKobo: the part paid from lots kept for some kinds only (ad match), so a refund gives it back kept the same way.
+    const onlyKobo = split.lots.reduce((n, l) => n + (w.bonusLots.find((x) => x.id === l.id)?.only ? l.kobo : 0), 0);
+    t.set(payRef, { ...record, payWith: "wallet", walletDebit: { creditKobo: split.creditKobo, bonusKobo: split.bonusKobo, ...(onlyKobo ? { onlyKobo, only: w.bonusLots.find((x) => x.only)?.only } : {}) } });
     t.set(db.doc(`walletTx/${record.reference}_spend`), {
       uid: record.uid, type: "spend", creditKobo: -split.creditKobo, bonusKobo: -split.bonusKobo, label: paymentLabel(record),
       reference: record.reference, kind: record.kind, ...(HELD_KINDS.includes(record.kind) ? { held: true } : {}), at: now.toISOString(),
@@ -106,9 +108,9 @@ export async function creditEarnings(t: Transaction, db: Firestore, uid: string,
 // done all its reads. Throws WalletError 402 when the wallet can't cover it.
 export function spendInTx(t: Transaction, db: Firestore, a: { uid: string; walletData: FirebaseFirestore.DocumentData | undefined; kobo: number; bonusAllowed: boolean; label: string; kind: string; reference: string; now: Date }) {
   const w = walletOf(a.walletData);
-  const split = splitSpend(w, a.kobo, a.bonusAllowed, a.now);
+  const split = splitSpend(w, a.kobo, a.bonusAllowed, a.now, a.kind);
   if (!split) {
-    const usable = w.creditKobo + (a.bonusAllowed ? bonusBalance(w, a.now) : 0);
+    const usable = w.creditKobo + (a.bonusAllowed ? bonusBalance(w, a.now, a.kind) : 0);
     throw new WalletError(402, `Not enough in your wallet: this costs ${nairaOf(a.kobo)} and you have ${nairaOf(usable)} you can use here. Top up your NotesApp Credit first.`);
   }
   expiredLine(t, db, a.uid, w, a.now);
@@ -141,7 +143,9 @@ export async function refundToWallet(db: Firestore, reference: string, amountKob
     const total = back.creditKobo + back.bonusKobo;
     if (!total) return 0;
     const lots = liveLots(w, now);
-    if (back.bonusKobo > 0) lots.push({ id: `${reference}_r${now.getTime()}`, kobo: back.bonusKobo, expiresAt: new Date(now.getTime() + BONUS_DAYS * 86_400_000).toISOString(), source: "refund" });
+    // Bonus that came from an ad match lot goes back kept for the same kinds (lib/ad-match.ts), never as Bonus Credits for anything.
+    const debit = p.walletDebit;
+    if (back.bonusKobo > 0) lots.push({ id: `${reference}_r${now.getTime()}`, kobo: back.bonusKobo, expiresAt: new Date(now.getTime() + BONUS_DAYS * 86_400_000).toISOString(), source: "refund", ...(debit.onlyKobo && debit.only?.length ? { only: debit.only } : {}) });
     expiredLine(t, db, p.uid, w, now);
     t.set(ref, { creditKobo: w.creditKobo + back.creditKobo, bonusLots: lots, updatedAt: now.toISOString() });
     t.update(payRef, { walletRefundedKobo: (p.walletRefundedKobo ?? 0) + total });

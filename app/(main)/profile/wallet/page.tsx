@@ -7,6 +7,7 @@ import { auth } from "@/lib/firebase";
 import { startCheckout } from "@/lib/checkout";
 import PageHero from "@/components/PageHero";
 import CardtapTopUp from "@/components/wallet/CardtapTopUp";
+import { AdMatchWallet } from "@/components/AdMatchOffer";
 import { BONUS_DAYS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, TOPUP_PRESETS_NAIRA, WALLET_LIVE, bonusFor, nairaOf, type BonusLot, type WalletTx } from "@/lib/wallet";
 
 type Summary = { creditKobo: number; bonusKobo: number; bonusLots: BonusLot[]; heldKobo?: number; activity: (WalletTx & { id: string })[] };
@@ -101,7 +102,7 @@ export default function WalletPage() {
       <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         {error && <p className="mb-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{error}</p>}
         <div className="grid gap-5 lg:grid-cols-[1fr,1.1fr]">
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-crimson-deep via-crimson to-[#b0123f] p-5 text-white shadow-xl lg:p-7">
               <p className="font-ui text-[11px] font-bold uppercase tracking-widest opacity-80">NotesApp Credit</p>
               <p className="mt-1 font-display text-4xl font-bold lg:text-5xl">{data ? nairaOf(data.creditKobo) : "…"}</p>
@@ -115,6 +116,7 @@ export default function WalletPage() {
                 <a href="#activity" className="rounded-full border border-white/50 py-2.5 text-center">Activity</a>
               </div>
             </div>
+            <AdMatchWallet />
             {user && <TopUp user={user} onDone={() => void load(user)} />}
             <div className="card p-5">
               <h2 className="font-ui text-sm font-bold text-ink">Where you can use it</h2>
@@ -127,7 +129,7 @@ export default function WalletPage() {
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-900">NotesApp Credit can&apos;t be cashed out or sent to other members. Sellers and publishers are still paid to their bank accounts. See the <Link href="/help/notesapp-credit-wallet" className="underline">help article</Link>.</p>
             </div>
           </div>
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <div className="card p-5" id="activity">
               <div className="flex items-center justify-between"><h2 className="font-ui text-sm font-bold text-ink">Activity</h2></div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
@@ -163,12 +165,12 @@ export default function WalletPage() {
             </div>
             <div className="card p-5 text-sm">
               <h2 className="font-ui text-sm font-bold text-ink">Bonus Credits</h2>
-              {!data || data.bonusLots.length === 0 ? <p className="mt-2 text-slate">None right now. Top-ups of ₦5,000 or more add Bonus Credits.</p> : (
+              {!data || data.bonusLots.length === 0 ? <p className="mt-2 text-slate">None right now. Top-ups of ₦5,000 or more add Bonus Credits, and so does <Link href="/boost" className="underline">ad match</Link>.</p> : (
                 <ul className="mt-2 divide-y divide-rule">
-                  {data.bonusLots.map((l) => <li key={l.id} className="flex justify-between py-2"><span>{l.source === "refund" ? "Returned with a refund" : "From a top-up"}</span><b>{nairaOf(l.kobo)} · ends {day(l.expiresAt)}</b></li>)}
+                  {data.bonusLots.map((l) => <li key={l.id} className="flex justify-between gap-3 py-2"><span className="min-w-0">{l.source === "match" ? "🎯 Ad match" : l.source === "refund" ? "Returned with a refund" : "From a top-up"}{l.only && <small className="block text-[11px] text-slate">Boosts and adverts only</small>}</span><b className="shrink-0 text-right">{nairaOf(l.kobo)} · ends {day(l.expiresAt)}</b></li>)}
                 </ul>
               )}
-              <p className="mt-2 text-[11px] text-slate">Bonus is spent before your own credit, soonest-ending first, and only on boosts, badges and advert banners.</p>
+              <p className="mt-2 text-[11px] text-slate">Bonus is spent before your own credit, soonest-ending first, and only on boosts, badges and advert banners (ad match Bonus Credits on boosts and adverts only).</p>
             </div>
           </div>
         </div>

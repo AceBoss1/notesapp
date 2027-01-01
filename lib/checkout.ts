@@ -6,7 +6,7 @@ import { preferredCurrency } from "./local-currency";
 // Ask "wallet or card?" when the member has anything in their wallet and this can be paid from it; card otherwise.
 async function choosePayment(user: User, kind: string, amountKobo?: number): Promise<"wallet" | "card" | null> {
   if (!WALLET_LIVE || !isWalletKind(kind)) return "card";
-  const w = await fetch("/api/wallet?brief=1", { headers: { Authorization: `Bearer ${await user.getIdToken()}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const w = await fetch(`/api/wallet?brief=1&kind=${encodeURIComponent(kind)}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!w || (w.creditKobo <= 0 && w.bonusKobo <= 0)) return "card";
   return new Promise((resolve) => {
     window.dispatchEvent(new CustomEvent<PayAsk & { resolve: typeof resolve }>(PAY_EVENT, { detail: { kind, amountKobo, creditKobo: w.creditKobo, bonusKobo: w.bonusKobo, resolve } }));
