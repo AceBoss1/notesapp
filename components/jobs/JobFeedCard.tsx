@@ -72,21 +72,21 @@ export function JobCardView({ card, onTap, onHide }: { card: JobCard; onTap?: ()
   );
 }
 
-export default function JobFeedCard({ className = "" }: { className?: string }) {
+export default function JobFeedCard({ className = "", onEmpty }: { className?: string; onEmpty?: () => void }) {
   const user = useAuthUser();
   const [card, setCard] = useState<JobCard | null>(null);
   const [hidden, setHidden] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
-    if (!user || asked.current) return;
-    if (!mayShow(store())) return;
+    if (user === undefined || asked.current) return;
+    if (!user || !mayShow(store())) { onEmpty?.(); return; }
     asked.current = true;
     jobsApi<{ card: JobCard | null }>(user, "/api/job-card").then((r) => {
-      if (!r.card) return;
+      if (!r.card) return onEmpty?.();
       setCard(r.card);
       try { localStorage.setItem(SEEN_KEY, lagosDay()); } catch {}
-    }).catch(() => {});
-  }, [user]);
+    }).catch(() => onEmpty?.());
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!card || hidden) return null;
   const tap = () => { if (user) void jobsApi(user, "/api/job-card", { action: "tap", kind: card.kind }).catch(() => {}); };
   const hide = () => { try { localStorage.setItem(HIDE_KEY, String(Date.now() + HIDE_DAYS * 86_400_000)); } catch {} setHidden(true); };

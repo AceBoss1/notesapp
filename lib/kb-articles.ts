@@ -18,6 +18,7 @@ import { CALLS_LIVE, MESSAGES_LIVE, MOMENTS_LIVE } from "./moments-rules";
 import { CLOCKIT_PINNED_MAX, MEDIA_LIVE, MEDIA_PICTURES_MAX, MEDIA_PINNED_MAX, MOMENTS_PINNED_MAX, secondsText } from "./media-rules";
 import { BONUS_DAYS, BONUS_STEPS, TOPUP_MAX_KOBO, TOPUP_MIN_KOBO, WALLET_LIVE } from "./wallet";
 import { AD_MATCH_DEFAULTS, REMIND_DAYS } from "./ad-match";
+import { HIDE_DAYS as CARD_HIDE_DAYS } from "./ad-match-card";
 import { HIDE_DAYS } from "./job-card";
 import { ORG_TRIAL_DAYS } from "./org";
 import { PAYROLL_RULES as PAY, naira as payNaira } from "./org-payroll";
@@ -682,6 +683,13 @@ Paid plans renew automatically through Paystack, monthly or yearly. Cancel any t
 - Impressions that weren't delivered are refunded to you as usual, and that part doesn't count either.
 
 **Using what comes back:** matched Bonus Credits pay for **boosts and adverts only**, are spent before your own credit, and last ${AD_MATCH_DEFAULTS.bonusDays} days. A bell reminds you ${REMIND_DAYS} days before any of them end. Your [Wallet](/profile/wallet) shows how much has been matched, the days left and each boost or advert that came back.
+
+**The Ad match card:** now and then an **#NotesApp Ads** card in your feed or on Explore reminds you, at most once a day. It's one of three:
+- **Spend on ads, get it back:** you can claim Ad match and haven't yet. **Claim ad match** opens Boost with the offer at the top.
+- **… still to match:** you've claimed it, there's still some to match, and it says how many days you have left to spend. **Boost a post** opens Boost.
+- **… back, boost again:** you have matched Bonus Credits waiting, and until when. It comes first when they end within ${REMIND_DAYS} days. **Boost again** opens Boost, where they're used first.
+
+The amounts and your name on it are only on your screen. Tap **⋮** for **Not interested** (hidden for ${CARD_HIDE_DAYS} days on that device) or **Why am I seeing this?**. Children's and teen profiles never get it.
 
 **Ending:** the offer can be claimed while it's on, until the date on the offer. #NotesApp can end or change it for new claims; what you've claimed keeps its own most and dates.
 `),

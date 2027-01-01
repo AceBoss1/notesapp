@@ -595,6 +595,10 @@ service cloud.firestore {
     match /jobCardStats/{day} {
       allow read, write: if false;
     }
+    // The Ad match card's daily shows and taps (lib/ad-match-card-server.ts). Server-only.
+    match /adMatchCardStats/{day} {
+      allow read, write: if false;
+    }
     match /pricingLog/{id} {
       allow read, write: if false;
     }

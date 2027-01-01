@@ -86,6 +86,7 @@ jobs:
       - run: npm run test:ads
       - run: npm run test:ad-match
       - run: npm run test:job-card
+      - run: npm run test:ad-match-card
       - run: npm run test:ad-earnings
       - run: npm run test:cardtap
       - run: npm run test:translate
@@ -266,6 +267,7 @@ jobs:
       - run: npm run test:ad-match-server
       - run: npm run test:settle
       - run: npm run test:job-card-server
+      - run: npm run test:ad-match-card-server
       - run: npm run test:live-tickets-server
       - run: npm run test:profile-lives-server
       - run: npm run test:live-wars-server

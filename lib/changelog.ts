@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.373.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "The Ad match card: at most once a day in your feed or on Explore, one of three cards that open Boost: \"Spend on ads, get it back\" (claim Ad match, up to ₦100,000), how much is still to match with the days left to spend, or matched Bonus Credits waiting with the date they end. On Explore it takes turns with the NotesJob card, one a day. ⋮ has Not interested (30 days) and Why am I seeing this?" },
+      { kind: "added", text: "For our team: Admin → Ads → Ad match card: switch the card and each of its kinds on or off, with how many were shown and tapped in the last 30 days." },
+    ],
+  },
+  {
     version: "v0.372.0",
     bump: "minor",
     date: "2027-01-01",

@@ -32,7 +32,7 @@ export default async function BoostPage() {
         charged for <strong className="text-ink">validated impressions</strong>, not clicks-you-hope-for or hours on a clock.</p>
       </PageHero>
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-xl"><AdMatchOffer where="boost" /></div>
+      <div id="ad-match" className="mx-auto max-w-xl scroll-mt-24"><AdMatchOffer where="boost" /></div>
 
       <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
         {BOOST_PACKAGES.map((p, i) => (

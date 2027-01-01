@@ -17,6 +17,7 @@ import { feedAuthorOf, type FeedAuthor } from "@/lib/feed-author";
 import { MostRead, WhoToFollow, type FollowRow } from "@/components/feed/FeedModules";
 import PlaceInvite from "@/components/PlaceInvite";
 import JobFeedCard from "@/components/jobs/JobFeedCard";
+import AdMatchFeedCard from "@/components/AdMatchFeedCard";
 import NearYouBar, { NearNote, nearSections, useMyPlace } from "@/components/NearYouBar";
 import SuggestedAccounts from "@/components/people/SuggestedAccounts";
 import { useSuggestions } from "@/lib/suggestions-client";
@@ -248,6 +249,7 @@ export default function JournalsPageClient() {
       {i === 3 && <div className="border-b-[10px] border-field bg-card px-4 py-5 empty:hidden lg:hidden"><BadgePitchCard /></div>}
       {i === 5 && !query && <LifeFeedCard place="between" />}
       {i === 6 && !query && <JobFeedCard className={GAP} />}
+      {!query && (i === 11 || (i === page.length - 1 && page.length > 7 && page.length < 12)) && <AdMatchFeedCard className={GAP} />}
       {query && (i === 2 || (i === page.length - 1 && page.length < 3)) && <div className={`bg-card px-4 empty:hidden lg:px-6 ${GAP}`}><AdSlot placement="search" /></div>}
       {i === 4 && !query && <div className={`bg-card px-4 empty:hidden lg:px-6 ${GAP}`}><AdSlot placement="journals" /></div>}
     </>
