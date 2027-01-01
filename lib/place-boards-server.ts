@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { BOARD_RULES } from "./arcade/boards";
-import { boardPlace, cleanPlaceSettings, type PlaceSettings } from "./place-boards";
+import { boardPlace, cleanPlaceSettings, nearTrending, trendRings, type PlaceSettings } from "./place-boards";
+import type { PublicPlace } from "./member-place";
 
 // Places, part 4 on the server (lib/place-boards.ts has the rules): the Admin switches (serverConfig/places), the member counts shown
 // beside them, and keeping the place on each member's board rows in step with what they show on their profile.
@@ -58,4 +59,30 @@ export async function refreshBoardPlaces(db: Firestore, uid: string): Promise<vo
     batch.update(refs[i], fields); n++;
   });
   if (n) await batch.commit();
+}
+
+// ── Trending by place for the lists with their own API (Places part 5: ClockIt-Na, Replays and Communities on Trending) ──
+// The same rules as /api/trending: ?level=&country=&state=&city= for a level Admin has on; the list narrows to that place and carries on
+// with the next wider one, with a note where it does (lib/place-boards.ts nearTrending). A person counts by the place they show
+// (users/{uid}.place); teens, members who hide their place and suspended members only count in Everywhere.
+export type TrendPlaceQuery = { level?: string | null; country?: string | null; state?: string | null; city?: string | null };
+export const trendPlaceQuery = (sp: URLSearchParams): TrendPlaceQuery => ({ level: sp.get("level"), country: sp.get("country"), state: sp.get("state"), city: sp.get("city") });
+export async function shownPlaces(db: Firestore, uids: string[]): Promise<Map<string, PublicPlace | null>> {
+  const out = new Map<string, PublicPlace | null>();
+  const list = [...new Set(uids.filter(Boolean))];
+  for (let i = 0; i < list.length; i += 300) {
+    const chunk = list.slice(i, i + 300);
+    const snaps = await db.getAll(...chunk.map((u) => db.doc(`users/${u}`)), { fieldMask: ["place", "teen", "kid", "keepHidden", "suspended"] });
+    snaps.forEach((s, j) => {
+      const d = s.data();
+      out.set(chunk[j], !d || d.teen === true || d.kid === true || d.keepHidden === true || d.suspended === true ? null : (d.place as PublicPlace) ?? null);
+    });
+  }
+  return out;
+}
+export async function trendByPlace<T extends object>(db: Firestore, items: T[], placeOf: (t: T) => Partial<PublicPlace> | null | undefined, q: TrendPlaceQuery, limit: number) {
+  const s = await getPlaceSettings(db);
+  const wide = trendRings(q, s);
+  const placeLevels = { country: s.trendCountry, state: s.trendState, city: s.trendCity };
+  return { list: wide ? nearTrending(items, placeOf, wide, limit) : items.slice(0, limit), placeLevels, ...(wide ? { place: wide[wide.length - 1].label } : {}) };
 }

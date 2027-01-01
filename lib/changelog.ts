@@ -11,6 +11,16 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.370.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "Trending by place on every tab: ClockIt-Na, Replays and Communities now have the same place chips as Notes, Store, Courses, Events and Publishers, by the place the creator or host shows or a community's own place, carrying on wider when a place runs short." },
+      { kind: "added", text: "Where are you based? If you joined before places or skipped it at sign-up, For you asks once, with your country filled in from where you're signing in. Nothing is saved until you tap Save; Not now asks one more time after 30 days, then never again. Never for children's profiles." },
+      { kind: "added", text: "For our team: Admin → Users finds members by country, state and city, or those with no place yet, and shows each member's place with the parts they keep private marked. Admin → Where people are → Members links each place, and No place yet, straight to that list." },
+    ],
+  },
+  {
     version: "v0.369.1",
     bump: "patch",
     date: "2027-01-01",

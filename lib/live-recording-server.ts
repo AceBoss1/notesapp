@@ -795,12 +795,12 @@ export async function myReplays(db: Firestore, uid: string): Promise<ReplayCard[
   return snap.docs.map((d) => card(d.id, d.data() as ReplayDoc)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 // Explore (newest) and Trending (most watched in the last days, from the pageViews buckets kind "replay"): listed replays only.
-export async function listedReplays(db: Firestore, o: { sort: "new" | "trending"; days?: number }): Promise<ReplayCard[]> {
+export async function listedReplays(db: Firestore, o: { sort: "new" | "trending"; days?: number; limit?: number }): Promise<ReplayCard[]> {
   const snap = await db.collection("replays").where("listed", "==", true).limit(300).get();
   const rows = snap.docs.map((d) => card(d.id, d.data() as ReplayDoc)).filter((x) => x.status === "ready");
   if (o.sort === "new") return rows.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 40);
   const count = await viewsByKind("replay", o.days ?? 7); // the shared 10-minute read of the day buckets (lib/page-view-buckets.ts)
-  return rows.map((x) => ({ ...x, views: count.get(x.id) ?? 0 })).filter((x) => x.views > 0).sort((a, b) => b.views - a.views).slice(0, 20);
+  return rows.map((x) => ({ ...x, views: count.get(x.id) ?? 0 })).filter((x) => x.views > 0).sort((a, b) => b.views - a.views).slice(0, o.limit ?? 20);
 }
 
 // Share to Journal: a journal draft (the host edits and publishes it from the editor, free or for subscribers like any post) with the

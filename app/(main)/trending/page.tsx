@@ -32,7 +32,7 @@ type Tab = "notes" | "clockit" | "store" | "courses" | "events" | "replays" | "c
 const TABS: { id: Tab; label: string }[] = [{ id: "notes", label: "Notes" }, { id: "clockit", label: "👌 ClockIt-Na" }, { id: "store", label: "Store" }, { id: "courses", label: "Courses" }, { id: "events", label: "Events" }, { id: "replays", label: "Replays" }, { id: "communities", label: "Communities" }, { id: "publishers", label: "Publishers" }];
 // An event's next start and end, for the line under its title.
 const eventWhen = (e: TrendingEvent) => { const s = new Date(e.nextStartAt); return whenText(s, new Date(s.getTime() + new Date(e.endsAt).getTime() - new Date(e.startsAt).getTime())); };
-type TrendingCommunity = { id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; posts: number; comments: number; joined: number; score: number };
+type TrendingCommunity = { nearNote?: string; id: string; name: string; tagline: string; avatar: string; memberCount: number; verified: boolean; posts: number; comments: number; joined: number; score: number };
 
 export default function TrendingPage() {
   const [data, setData] = useState<Data | null>(null);
@@ -42,11 +42,6 @@ export default function TrendingPage() {
   const [days, setDays] = useState(7);
   const { interests } = useInterests();
   const [communities, setCommunities] = useState<TrendingCommunity[] | null>(null);
-  useEffect(() => {
-    if (tab !== "communities") return;
-    setCommunities(null);
-    fetch(`/api/community?trending=${days}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setCommunities(d.communities ?? [])).catch(() => setCommunities([]));
-  }, [tab, days]);
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -66,6 +61,11 @@ export default function TrendingPage() {
       .then((d: Data) => { setData(d); setLevels(d.placeLevels); })
       .catch((e) => setError(e.message));
   }, [days, placeQuery]);
+  useEffect(() => {
+    if (tab !== "communities") return;
+    setCommunities(null);
+    fetch(`/api/community?trending=${days}${placeQuery}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setCommunities(d.communities ?? [])).catch(() => setCommunities([]));
+  }, [tab, days, placeQuery]);
 
   // Topic chips: the reader's interests that have trending journals (★), then the other topics there, most common first.
   const chips = useMemo(() => {
@@ -105,7 +105,7 @@ export default function TrendingPage() {
         <TabsMore label="Trending" mobile={2} tabs={TABS} active={tab} onSelect={(id) => setTab(id as Tab)} tabClass={pill} className="pb-1" />
         <div className="mt-4"><AdSlot placement="trending" /></div>
         {error && <p className="mt-8 text-sm text-crimson">{error}</p>}
-        {placeChips.length > 0 && ["notes", "store", "courses", "events", "publishers"].includes(tab) && (
+        {placeChips.length > 0 && ["notes", "clockit", "store", "courses", "events", "replays", "communities", "publishers"].includes(tab) && (
           <div className="-mx-4 mb-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Where">
             <button type="button" onClick={() => setPlaceAt(-1)} aria-pressed={placeAt < 0} className={placeChip(placeAt < 0)}>🌍 Everywhere</button>
             {placeChips.map((r, i) => <button key={r.level} type="button" onClick={() => setPlaceAt(i)} aria-pressed={placeAt === i} className={placeChip(placeAt === i)}>{r.level === "country" ? "" : "📍 "}{r.label}</button>)}
@@ -163,11 +163,11 @@ export default function TrendingPage() {
         )}
 
         {/* 👌 ClockIt-Na (Adams, 11 Dec 2026): the trending short videos in this period; a tile opens the full-screen feed. */}
-        {tab === "clockit" && <ClockitShelf days={days} />}
+        {tab === "clockit" && <ClockitShelf days={days} place={placeQuery} />}
         {tab === "replays" && (
           <>
             <p className="mb-3 text-xs text-slate">Replays of recorded lives, ranked by how often they were watched in this period. Replays kept inside a community aren&apos;t listed. <Link href="/explore?tab=replays" className="font-semibold text-crimson">Newest replays</Link></p>
-            <ReplayShelf sort="trending" days={days} />
+            <ReplayShelf sort="trending" days={days} place={placeQuery} />
           </>
         )}
 
@@ -175,7 +175,7 @@ export default function TrendingPage() {
           <>
             <p className="mb-3 text-xs text-slate">Communities anyone can find, ranked by what happened in them: new members count most, then posts, then comments. Invite-only communities aren&apos;t listed. <Link href="/explore?tab=communities" className="font-semibold text-crimson">All communities</Link></p>
             {communities === null ? <p className="py-6 text-sm text-slate">Loading…</p> : communities.length === 0 ? <p className="py-6 text-sm text-slate">No community activity in this period yet. <Link href="/community" className="font-semibold text-crimson">Start a community</Link>.</p> : (
-              <RankedList rows={communities.map((c) => ({ key: c.id, href: `/c/${c.id}`, title: `${c.name}${c.verified ? " ✔" : ""}`, image: c.avatar || undefined, count: c.joined + c.posts + c.comments, unit: "activity", sub: <>{plural(c.memberCount, "member")}{c.joined ? ` · ${c.joined} joined` : ""}{c.posts ? ` · ${plural(c.posts, "post")}` : ""}{c.comments ? ` · ${plural(c.comments, "comment")}` : ""}</> }))} />
+              <RankedList rows={communities.map((c) => ({ key: c.id, href: `/c/${c.id}`, note: c.nearNote, title: `${c.name}${c.verified ? " ✔" : ""}`, image: c.avatar || undefined, count: c.joined + c.posts + c.comments, unit: "activity", sub: <>{plural(c.memberCount, "member")}{c.joined ? ` · ${c.joined} joined` : ""}{c.posts ? ` · ${plural(c.posts, "post")}` : ""}{c.comments ? ` · ${plural(c.comments, "comment")}` : ""}</> }))} />
             )}
           </>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/IntentLink";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { compact, mediaDuration } from "@/lib/media-rules";
 import ClockitMark from "./ClockitMark";
 import { CLOCKIT_CREATE_PATH, CLOCKIT_NAME, TRENDING_DAYS, clockitHref } from "@/lib/clockit";
@@ -13,16 +13,17 @@ const DAY_LABEL: Record<number, string> = { 1: "Today", 7: "This week", 30: "Thi
 // 👌 ClockIt-Na's way in from Explore and Trending (Adams, 11 Dec 2026: "should be viewed from trending/explore/my profile"): a dark
 // banner with Open and Make a ClockIt, then the trending videos as tall tiles. A tile opens the full-screen feed on that video, and the
 // feed carries on with the rest of Trending. `days` is the period (Trending's own chips pass theirs); `query` filters by caption or name.
-export default function ClockitShelf({ days: fixedDays, query = "", chips = true }: { days?: number; query?: string; chips?: boolean }) {
+export default function ClockitShelf({ days: fixedDays, query = "", chips = true, place = "" }: { days?: number; query?: string; chips?: boolean; place?: string }) {
+  // place: "&level=…&country=…" from Trending by place (Places part 5); each further place's first tile carries a note.
   const [days, setDays] = useState(fixedDays ?? 7);
   useEffect(() => { if (fixedDays) setDays(fixedDays); }, [fixedDays]);
-  const [tiles, setTiles] = useState<ClockitTile[] | null>(null);
+  const [tiles, setTiles] = useState<(ClockitTile & { nearNote?: string })[] | null>(null);
   useEffect(() => {
     let live = true;
     setTiles(null);
-    loadShelf(days).then((t) => { if (live) setTiles(t); }).catch(() => { if (live) setTiles([]); });
+    loadShelf(days, place).then((t) => { if (live) setTiles(t); }).catch(() => { if (live) setTiles([]); });
     return () => { live = false; };
-  }, [days]);
+  }, [days, place]);
   const q = query.trim().toLowerCase().replace(/^@/, "");
   const list = (tiles ?? []).filter((t) => !q || t.caption.toLowerCase().includes(q) || t.username.toLowerCase().includes(q));
 
@@ -61,7 +62,9 @@ export default function ClockitShelf({ days: fixedDays, query = "", chips = true
         ) : (
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
             {list.map((t) => (
-              <li key={t.id}>
+              <Fragment key={t.id}>
+              {t.nearNote && <li className="col-span-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-ink" data-near-note>{t.nearNote} ↓</li>}
+              <li>
                 <Link href={clockitHref({ feed: "trending", start: t.id, days })} className="group relative block aspect-[9/16] overflow-hidden rounded-xl bg-[#1a0b10]" aria-label={`Watch @${t.username}'s video${t.caption ? `: ${t.caption}` : ""}`}>
                   {/* Behind the picture, and in its place when it doesn't load: the ClockIt-Na mark, so no broken-picture icon shows. */}
                   <span aria-hidden className="absolute inset-0 grid place-items-center opacity-40"><ClockitMark className="h-10 w-10" /></span>
@@ -74,6 +77,7 @@ export default function ClockitShelf({ days: fixedDays, query = "", chips = true
                   {t.durationSec > 0 && <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1 text-[10px] text-white">{mediaDuration(t.durationSec)}</span>}
                 </Link>
               </li>
+              </Fragment>
             ))}
           </ul>
         )}

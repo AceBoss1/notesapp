@@ -3,6 +3,7 @@ import { getAdminDb, verifyAdminRequest, verifySignedInRequest } from "@/lib/fir
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { CommunityError } from "@/lib/community-server";
 import { friendlyMessage } from "@/lib/api-errors";
+import { shownPlaces, trendByPlace, trendPlaceQuery } from "@/lib/place-boards-server";
 import {
   allRecordings, deleteRecording, listedReplays, liveRecordingFigures, myRecordings, myReplays, playRecording, publishReplay, replayForViewer, shareReplayToJournal, unpublishReplay,
 } from "@/lib/live-recording-server";
@@ -14,6 +15,7 @@ export const maxDuration = 60;
 // GET ?id=                 → { replay, canWatch, player?, mine }        one replay, for anyone (the player only for who may watch)
 // GET ?list=new            → { replays }                                Explore: the newest listed replays
 // GET ?list=trending&days= → { replays }                                Trending: the most watched in the period
+//     …&level=&country=&state=&city=                                     by place (Places part 5), with nearNote where it carries on wider
 // GET ?mine=1              → { recordings, replays, figures }           the host's Media area
 // GET ?all=1               → { recordings, figures }                           admins (Trust & safety): every recording, for safety review
 // POST { action: "play", id, admin? }       → { url, type }   a recording, for its host (or an admin with admin: true): a 15-minute link
@@ -47,7 +49,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(await replayForViewer(db, viewer?.uid, sp.get("id")), noStore);
     }
     if (sp.get("list")) {
-      const replays = await listedReplays(db, { sort: sp.get("list") === "trending" ? "trending" : "new", days: Number(sp.get("days")) || 7 });
+      const trending = sp.get("list") === "trending", where = trendPlaceQuery(sp);
+      // Trending by place (Places part 5): ?level=&country=&state=&city= narrows to hosts who show that place, then carries on wider.
+      if (trending && where.level) {
+        const all = await listedReplays(db, { sort: "trending", days: Number(sp.get("days")) || 7, limit: 300 });
+        const shown = await shownPlaces(db, all.map((r) => r.hostUid));
+        const r = await trendByPlace(db, all, (x) => shown.get(x.hostUid), where, 20);
+        return NextResponse.json({ replays: r.list, placeLevels: r.placeLevels, ...(r.place ? { place: r.place } : {}) }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900" } });
+      }
+      const replays = await listedReplays(db, { sort: trending ? "trending" : "new", days: Number(sp.get("days")) || 7 });
       return NextResponse.json({ replays }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900" } });
     }
     if (sp.get("all")) {

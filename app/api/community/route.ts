@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { trendByPlace, trendPlaceQuery } from "@/lib/place-boards-server";
 import { checkReply } from "@/lib/content-checks-reply";
 import { friendlyMessage } from "@/lib/api-errors";
 import { getAdminDb, verifySignedInRequest } from "@/lib/firebase-admin";
@@ -27,6 +28,7 @@ const ok = (body: unknown) => NextResponse.json(body, { headers: { "Cache-Contro
 // Communities (lib/community-server.ts). Signed out is fine for what non-members may see; `as` is an admin's "View as".
 //   GET                       → { communities }: the directory (invite-only ones only for their members), with my status in each
 //   GET ?trending=1|7|30      → { communities }: the discoverable ones with the most activity in that window
+//       …&level=&country=&state=&city= → by the community's own place, with nearNote where it carries on wider (Places part 5)
 //   GET ?id=                  → the community as this person (or `as`) sees it: details, role, tabs, channels
 //   GET ?id=&posts=<channel>  → { posts }
 //   GET ?comments=<postId>    → { comments }
@@ -43,6 +45,12 @@ export async function GET(req: NextRequest) {
     if (q.get("host")) return ok({ communities: uid ? await communitiesIHost(db, uid) : [] });
     if (q.get("comments")) return ok({ comments: await listComments(db, uid, q.get("comments")!, as) });
     // The same for everyone, so the CDN keeps it 5 minutes (it reads a week of posts, comments and joins).
+    // Trending by place (Places part 5): ?level=&country=&state=&city= narrows to communities set in that place (their own place).
+    if (q.get("trending") && q.get("level")) {
+      const all = await trendingCommunities(db, Number(q.get("trending")), new Date(), 300);
+      const r = await trendByPlace(db, all, (c) => c.place ?? null, trendPlaceQuery(q), 30);
+      return NextResponse.json({ communities: r.list, placeLevels: r.placeLevels, ...(r.place ? { place: r.place } : {}) }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900" } });
+    }
     if (q.get("trending")) return NextResponse.json({ communities: await trendingCommunities(db, Number(q.get("trending"))) }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
     if (!id) return ok({ communities: await directory(db, uid) });
     if (q.get("posts")) return ok(await listPosts(db, uid, id, q.get("posts")!, as));

@@ -183,3 +183,16 @@ export function livesNearFirst<T extends { hostPlace?: { country: string; state?
   return lives.map((l, i) => ({ l, i, r: rank(l) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.l);
 }
 export const liveStateLabel = (p?: { country: string; state?: string }) => (p ? (p.state ? stateLabel(p.state, p.country) : countryName(p.country)) : "");
+
+// ── "Where are you based?" (Places part 5, owner, 1 Jan 2027: "build part 5 as shown") ──
+// Members from before places (and anyone who skipped it at sign-up) are asked once in For you. "Not now" hides it; it asks one more time
+// after ASK_AGAIN_DAYS, then never again. Kept on our server (placeAsks/{uid}), so it's the same on every device. Never for children.
+export const ASK_AGAIN_DAYS = 30;
+export const ASK_TIMES = 2;
+export type PlaceAsk = { n: number; at: string } | null;
+export function shouldAskPlace(ask: PlaceAsk, now = new Date()): boolean {
+  if (!ask || !(ask.n > 0)) return true;
+  if (ask.n >= ASK_TIMES) return false;
+  const at = Date.parse(ask.at);
+  return !Number.isFinite(at) || now.getTime() - at >= ASK_AGAIN_DAYS * 86_400_000;
+}

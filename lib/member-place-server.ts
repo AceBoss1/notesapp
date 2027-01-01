@@ -2,7 +2,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { refreshWorkBadge } from "./work-badge-server";
 import { refreshBoardPlaces } from "./place-boards-server";
-import { PlaceError, allowedSaved, cleanPlace, nearestFirst, publicPlace, rings, type SavedPlace } from "./member-place";
+import { PlaceError, allowedSaved, cleanPlace, nearestFirst, publicPlace, rings, shouldAskPlace, type PlaceAsk, type SavedPlace } from "./member-place";
 
 // Your place on the server (lib/member-place.ts has the rules). The whole place is kept private in places/{uid} (firestore.rules: the member
 // and our team read it, nobody writes it from a browser). Only the part they chose to show is copied onto users/{uid}.place, which is
@@ -22,6 +22,16 @@ export async function getPlace(db: Firestore, uid: string): Promise<MyPlace | nu
   const d = s.data()!;
   const p = allowedSaved({ country: String(d.country ?? ""), state: String(d.state ?? ""), city: String(d.city ?? ""), show: d.show }, age);
   return p ? { ...p, teen: age.teen, updatedAt: d.updatedAt } : null;
+}
+
+// "Where are you based?" in For you (lib/member-place.ts shouldAskPlace): whether to ask this member now, and "Not now".
+export async function placeAskOf(db: Firestore, uid: string, now = new Date()): Promise<boolean> {
+  const d = (await db.doc(`placeAsks/${uid}`).get()).data();
+  return shouldAskPlace(d ? ({ n: Number(d.n) || 0, at: String(d.at ?? "") } as PlaceAsk) : null, now);
+}
+export async function placeLater(db: Firestore, uid: string, now = new Date()): Promise<{ ask: false }> {
+  await db.doc(`placeAsks/${uid}`).set({ n: FieldValue.increment(1), at: now.toISOString() }, { merge: true });
+  return { ask: false };
 }
 
 // POST { country, state, city, show }; an empty country removes the place.

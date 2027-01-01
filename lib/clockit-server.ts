@@ -217,17 +217,29 @@ export async function savedClockits(db: Firestore, viewer: Person, deps: Pick<Me
 }
 
 // Explore's and Trending's shelf: the first few trending videos, as tiles (no player needed).
+import { shownPlaces, trendByPlace, type TrendPlaceQuery } from "./place-boards-server";
 export type ClockitTile = { id: string; cover: string; durationSec: number; viewCount: number; caption: string; username: string; avatar: string };
-export async function clockitShelf(db: Firestore, viewer: Person | null, days: number, deps: Pick<MediaDeps, "publicUrl">, now = new Date()): Promise<ClockitTile[]> {
-  const out: ClockitTile[] = [];
+export async function clockitShelf(db: Firestore, viewer: Person | null, days: number, deps: Pick<MediaDeps, "publicUrl">, now = new Date(), where?: TrendPlaceQuery): Promise<ClockitTile[]> {
+  return (await clockitShelfNear(db, viewer, days, deps, now, where)).videos;
+}
+// Trending by place (Places part 5): with ?level=&country=&state=&city=, a bigger pool is read and narrowed to creators who show that
+// place, carrying on wider with a note (lib/place-boards-server.ts trendByPlace). Without it, the period's top 12 as before.
+export async function clockitShelfNear(db: Firestore, viewer: Person | null, days: number, deps: Pick<MediaDeps, "publicUrl">, now = new Date(), where?: TrendPlaceQuery) {
+  const placed = !!where?.level;
+  const want = placed ? 60 : 12;
+  const out: (ClockitTile & { ownerUid: string })[] = [];
   let cursor: string | null = null;
-  for (let pages = 0; pages < 3 && out.length < 12; pages++) {
+  for (let pages = 0; pages < (placed ? 6 : 3) && out.length < want; pages++) {
     const page: ClockitPage = await clockitFeed(db, viewer, { feed: "trending", days, cursor }, deps, now);
-    for (const it of page.items) out.push({ id: it.post.id, cover: it.post.cover, durationSec: it.post.video?.durationSec ?? 0, viewCount: it.post.viewCount, caption: it.post.caption.slice(0, 120), username: it.owner.username, avatar: it.owner.avatar });
+    for (const it of page.items) out.push({ id: it.post.id, cover: it.post.cover, durationSec: it.post.video?.durationSec ?? 0, viewCount: it.post.viewCount, caption: it.post.caption.slice(0, 120), username: it.owner.username, avatar: it.owner.avatar, ownerUid: it.owner.uid });
     if (!page.next) break;
     cursor = page.next;
   }
-  return out.slice(0, 12);
+  const strip = ({ ownerUid: _o, ...t }: ClockitTile & { ownerUid: string; nearNote?: string }) => t as ClockitTile & { nearNote?: string };
+  if (!placed) return { videos: out.slice(0, 12).map(strip) };
+  const shown = await shownPlaces(db, out.map((t) => t.ownerUid));
+  const r = await trendByPlace(db, out, (t) => shown.get(t.ownerUid), where!, 12);
+  return { videos: r.list.map(strip), placeLevels: r.placeLevels, ...(r.place ? { place: r.place } : {}) };
 }
 // The pile behind a video's 🔁 count: its remixes as tiles (each with its kind), most watched or newest, and how many there are in all.
 export type RemixTile = ClockitTile & { kind: string };

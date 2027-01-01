@@ -38,7 +38,7 @@ export default function PlaceSwitches({ user }: { user: User }) {
     <section className="card mt-8 p-5 sm:p-6" aria-labelledby="place-switches">
       <p className="eyebrow text-crimson">Trending by place</p>
       <h2 id="place-switches" className="mt-1 font-display text-2xl text-ink">Who sees place chips</h2>
-      <p className="mt-1 max-w-2xl text-sm text-slate">Each switch adds a chip on Trending (Notes, Store, Courses, Events and Publishers). Everywhere stays first, and a place with little trending fills from the next wider one. Teens and members who hide their place only count in Everywhere.</p>
+      <p className="mt-1 max-w-2xl text-sm text-slate">Each switch adds a chip on every Trending tab (Notes, ClockIt-Na, Store, Courses, Events, Replays, Communities and Publishers). Everywhere stays first, and a place with little trending fills from the next wider one. Teens and members who hide their place only count in Everywhere.</p>
       {!s ? <p className="mt-4 text-sm text-slate">{msg || "Loading…"}</p> : (
         <>
           <ul className="mt-3 divide-y divide-rule">

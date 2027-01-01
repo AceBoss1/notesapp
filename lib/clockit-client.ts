@@ -17,7 +17,7 @@ export function loadFeed(o: { level?: string; feed: ClockitFeed; cursor?: string
 }
 // The pile of remixes behind a video's 🔁 count (GET /api/clockit/remixes).
 export const loadRemixes = (id: string, sort: RemixSort) => mediaApi<{ total: number; tiles: RemixTile[] }>(`/api/clockit/remixes?id=${encodeURIComponent(id)}&sort=${sort}`);
-export const loadShelf = (days = 7) => mediaApi<{ videos: ClockitTile[] }>(`/api/clockit/shelf?days=${days}`).then((r) => r.videos);
+export const loadShelf = (days = 7, place = "") => mediaApi<{ videos: (ClockitTile & { nearNote?: string })[] }>(`/api/clockit/shelf?days=${days}${place}`).then((r) => r.videos);
 export const countView = (id: string) => mediaApi<{ reaction?: string | null; reactions?: Record<string, number> }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "view" } });
 export const countComplete = (id: string) => mediaApi<{ counted: boolean }>(`/api/media/posts/${encodeURIComponent(id)}`, { body: { action: "complete" } }).catch(() => ({ counted: false }));
 export const react = (id: string, emoji: string) =>

@@ -465,7 +465,7 @@ export async function directory(db: Firestore, viewerUid: string | null) {
 
 // Trending communities (Trending → Communities): the discoverable ones with the most going on in the last `days` days, by new members,
 // posts and comments (lib/community.ts trendScore). Each query is on one field, so no extra index is needed.
-export async function trendingCommunities(db: Firestore, days: number, now = new Date()) {
+export async function trendingCommunities(db: Firestore, days: number, now = new Date(), limit = 30) {
   const d = [1, 7, 30].includes(days) ? days : 7;
   const since = new Date(now.getTime() - d * 86_400_000).toISOString();
   const [posts, comments, joined] = await Promise.all([
@@ -482,6 +482,6 @@ export async function trendingCommunities(db: Firestore, days: number, now = new
   const snaps = ids.length ? await db.getAll(...ids.slice(0, 300).map((id) => db.doc(`communities/${id}`))) : [];
   return snaps.filter((x) => x.exists && isDiscoverable(x.data() as Community)).map((x) => {
     const c = x.data() as Community, a = act.get(x.id)!;
-    return { id: x.id, name: c.name, tagline: c.tagline, avatar: c.avatar, memberCount: c.memberCount, verified: !!c.verified, joinMode: c.joinMode, ...a, score: trendScore(a) };
-  }).sort((a, b) => b.score - a.score || b.memberCount - a.memberCount).slice(0, 30);
+    return { id: x.id, name: c.name, tagline: c.tagline, avatar: c.avatar, memberCount: c.memberCount, verified: !!c.verified, joinMode: c.joinMode, ...a, score: trendScore(a), ...(c.place ? { place: c.place } : {}) };
+  }).sort((a, b) => b.score - a.score || b.memberCount - a.memberCount).slice(0, limit);
 }

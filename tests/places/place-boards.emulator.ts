@@ -87,4 +87,33 @@ const db = getFirestore();
   assert.deepEqual(c.state, { people: 3, places: 3 });
   assert.deepEqual(c.city, { people: 0, places: 0 });
   console.log("PLACE BOARDS SERVER OK");
+
+  // Places part 5. "Where are you based?": asked, Not now, once more after 30 days, then never.
+  await db.doc("users/newbie").set({ username: "newbie", displayName: "Newbie" });
+  assert.equal(await P.placeAskOf(db, "newbie"), true);
+  await P.placeLater(db, "newbie");
+  assert.equal(await P.placeAskOf(db, "newbie"), false);
+  await db.doc("placeAsks/newbie").update({ at: new Date(Date.now() - 31 * 86_400_000).toISOString() });
+  assert.equal(await P.placeAskOf(db, "newbie"), true, "once more after 30 days");
+  await P.placeLater(db, "newbie");
+  await db.doc("placeAsks/newbie").update({ at: new Date(Date.now() - 400 * 86_400_000).toISOString() });
+  assert.equal(await P.placeAskOf(db, "newbie"), false, "then never again");
+
+  // The places people show, for ClockIt-Na, Replays and Communities on Trending: none for the teen or the hidden member.
+  await db.doc("users/lagosian").set({ username: "lagosian", displayName: "Lagosian", place: { country: "NG", state: "Lagos" } }); // as Your place writes it
+  const shown = await PB.shownPlaces(db, ["lagosian", "teeny", "quiet", "nobody"]);
+  assert.deepEqual(shown.get("lagosian"), { country: "NG", state: "Lagos" });
+  assert.equal(shown.get("teeny"), null); assert.equal(shown.get("quiet"), null); assert.equal(shown.get("nobody"), null);
+  const items = [{ u: "musa" }, { u: "kofi" }, { u: "lagosian" }];
+  const shown2 = await PB.shownPlaces(db, items.map((x) => x.u));
+  const offList = await PB.trendByPlace(db, items, (x) => shown2.get(x.u), { level: "state", country: "NG", state: "Lagos" }, 10);
+  assert.equal(offList.place, undefined, "a level Admin has off is Everywhere");
+  assert.deepEqual(offList.list.map((x) => x.u), ["musa", "kofi", "lagosian"]);
+  await PB.savePlaceSettings(db, { trendCountry: true, trendState: true }, "admin1"); PB.resetPlaceSettingsCache();
+  const inLagos = await PB.trendByPlace(db, items, (x) => shown2.get(x.u), { level: "state", country: "NG", state: "Lagos" }, 10);
+  assert.equal(inLagos.place, "Lagos State");
+  assert.equal(inLagos.list[0].u, "lagosian", "Lagos first");
+  assert.ok(inLagos.list.slice(1).some((x) => "nearNote" in x && x.nearNote), "then wider, with a note");
+  await PB.savePlaceSettings(db, {}, "admin1"); PB.resetPlaceSettingsCache();
+  console.log("PLACES PART 5 SERVER OK");
 })().catch((e) => { console.error(e); process.exit(1); });

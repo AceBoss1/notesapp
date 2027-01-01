@@ -20,6 +20,8 @@ export const HELP_SCREENSHOTS: Record<string, HelpShot[]> = {
     { src: "/help/screenshots/your-place/life-near.webp", caption: "Notes Life → Billionaires List → Near you: Lagos State: real players who show Lagos State on their profile. Sample players.", width: 585, height: 916 },
     { src: "/help/screenshots/your-place/trending-near.webp", caption: "Trending on Lagos State: when Lagos runs out, the list carries on across Nigeria and says so. Sample journals.", width: 585, height: 996 },
     { src: "/help/screenshots/your-place/trending-near-computer.webp", caption: "Trending on a computer: Everywhere, Nigeria and Lagos State after the tabs. Sample journals.", width: 900, height: 335 },
+    { src: "/help/screenshots/your-place/trending-communities.webp", caption: "Communities on Trending, on Lagos State: communities set in Lagos first, then the rest of Nigeria, with a note where it carries on. Sample communities.", width: 585, height: 996 },
+    { src: "/help/screenshots/your-place/where-based.webp", caption: "Where are you based? For you asks once if you joined before places. Nothing is saved until you tap Save my place; Not now asks once more after 30 days.", width: 585, height: 1293 },
   ],
   "analytics": [
     { src: "/help/screenshots/analytics/where-they-are.webp", caption: "Analytics → Where they are → Followers, by state, with the top city and Boost in Ikeja. Sample members.", width: 585, height: 1051 },

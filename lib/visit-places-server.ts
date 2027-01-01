@@ -79,6 +79,13 @@ async function allPlaces(db: Firestore): Promise<Map<string, PersonPlace>> {
   return map;
 }
 
+// Admin → Users (lib/admin-user-places.ts): every member's saved place, the hidden parts included, with teen mode marked. Admin only.
+export async function memberPlacesForAdmin(db: Firestore): Promise<Record<string, PersonPlace>> {
+  const [all, teens] = await Promise.all([allPlaces(db), db.collection("users").where("teen", "==", true).select().get()]);
+  const teen = new Set(teens.docs.map((d) => d.id));
+  return Object.fromEntries([...all].map(([uid, p]) => [uid, teen.has(uid) ? { ...p, teen: true } : p]));
+}
+
 async function uidsByUsername(db: Firestore, names: string[]): Promise<string[]> {
   const list = [...new Set(names.filter(Boolean))];
   const out: string[] = [];

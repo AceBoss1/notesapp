@@ -10,7 +10,7 @@ import { NIGERIA, PLACE_SHOW, SHOW_LABEL, STATES_BY_COUNTRY, placeLabel, publicP
 
 export type MyPlace = SavedPlace & { teen: boolean };
 
-async function call(method: "GET" | "POST", body?: unknown): Promise<{ place: MyPlace | null; allowed?: boolean }> {
+async function call(method: "GET" | "POST", body?: unknown): Promise<{ place: MyPlace | null; allowed?: boolean; ask?: boolean; guess?: string }> {
   const t = await auth.currentUser?.getIdToken();
   if (!t) throw new Error("Sign in first.");
   const r = await fetch("/api/place", { method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -20,6 +20,8 @@ async function call(method: "GET" | "POST", body?: unknown): Promise<{ place: My
 }
 export const loadMyPlace = () => call("GET").then((j) => j.place);
 export const loadPlaceState = () => call("GET");
+// "Not now" on "Where are you based?" (components/PlaceInvite.tsx): asks once more after 30 days, then never.
+export const placeLater = () => call("POST", { action: "later" });
 
 const SHOW_HINT: Record<PlaceShow, (p: SavedPlace) => string> = {
   city: (p) => placeLabel(publicPlace({ ...p, show: "city" })),
@@ -28,12 +30,13 @@ const SHOW_HINT: Record<PlaceShow, (p: SavedPlace) => string> = {
   none: () => "You can still look near you. Others can't find you by place.",
 };
 
-export default function YourPlace({ heading = true, teen: teenProp, onSaved, saveLabel = "Save my place", className = "" }: {
+export default function YourPlace({ heading = true, teen: teenProp, onSaved, saveLabel = "Save my place", className = "", guess = "" }: {
   heading?: boolean; teen?: boolean; onSaved?: (p: MyPlace | null) => void; saveLabel?: string; className?: string;
+  guess?: string; // a country to start on when there's no saved place (where they're signing in from); nothing is saved until Save
 }) {
   const [loaded, setLoaded] = useState(false);
   const [teen, setTeen] = useState(!!teenProp);
-  const [country, setCountry] = useState(NIGERIA);
+  const [country, setCountry] = useState(guess || NIGERIA);
   const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [show, setShow] = useState<PlaceShow>("state");

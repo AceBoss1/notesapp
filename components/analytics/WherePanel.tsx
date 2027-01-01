@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { User } from "firebase/auth";
+import { usersLinkFor } from "@/lib/admin-user-places";
 import { TAB_LABEL, compact, type AdminTab, type MemberTab, type WhereRow, type WhereView } from "@/lib/visit-places";
 
 type Mode = "admin" | "member";
@@ -55,6 +56,7 @@ export default function WherePanel({ mode, user, days, as, title }: { mode: Mode
   const word = mode === "admin" ? (tab === "visitors" || tab === "viewers" ? "visits" : "people") : "";
   const ng = data?.countries.find((r) => r.key === "NG");
   const topCity = data?.cities.find((r) => r.key !== "other");
+  const members = mode === "admin" && tab === "members"; // each place links to its members on Admin → Users
 
   return (
     <div className="card p-4 sm:p-5" data-where-panel={mode}>
@@ -95,7 +97,11 @@ export default function WherePanel({ mode, user, days, as, title }: { mode: Mode
         </p>
       ) : (
         <ul className={`mt-2 ${busy ? "opacity-60" : ""}`} data-where-rows>
-          {rows.map((r) => <Row key={r.key} r={r} max={max} shares={mode === "member"} pin={level !== "countries"} />)}
+          {rows.map((r) => <Row key={r.key} r={r} max={max} shares={mode === "member"} pin={level !== "countries"} href={members && r.key !== "other" ? usersLinkFor(r.key) : undefined} />)}
+          {/* Places part 5: members who haven't added a place, straight to them on Admin → Users. */}
+          {members && level === "countries" && data.total > data.known && (
+            <Row r={{ key: "none", label: "No place yet", n: data.total - data.known, share: 0 }} max={max} shares={false} pin={false} href={usersLinkFor("none")} muted />
+          )}
         </ul>
       )}
 
@@ -121,12 +127,13 @@ function Kpi({ value, label }: { value: string; label: string }) {
   return <div className="rounded-xl border border-rule p-2.5"><b className="block text-lg text-ink">{value}</b><span className="text-xs text-slate">{label}</span></div>;
 }
 
-function Row({ r, max, shares, pin }: { r: WhereRow; max: number; shares: boolean; pin: boolean }) {
+function Row({ r, max, shares, pin, href, muted = false }: { r: WhereRow; max: number; shares: boolean; pin: boolean; href?: string; muted?: boolean }) {
   return (
-    <li className="grid grid-cols-[minmax(0,9.5rem)_1fr_auto] items-center gap-3 py-1.5 text-sm sm:grid-cols-[minmax(0,11rem)_1fr_4.5rem]">
-      <span className="truncate">{r.key === "other" ? "" : r.flag ? `${r.flag} ` : pin ? "📍 " : ""}{r.label}</span>
-      <span className="h-2.5 overflow-hidden rounded-full bg-[#f1e7e2]"><i className="block h-full rounded-full bg-crimson-bright" style={{ width: `${Math.max(2, Math.round((r.n / max) * 100))}%` }} /></span>
+    <li className={`grid items-center gap-3 py-1.5 text-sm ${href ? "grid-cols-[minmax(0,8rem)_1fr_auto_auto] sm:grid-cols-[minmax(0,11rem)_1fr_4.5rem_auto]" : "grid-cols-[minmax(0,9.5rem)_1fr_auto] sm:grid-cols-[minmax(0,11rem)_1fr_4.5rem]"}`}>
+      <span className={`truncate ${muted ? "text-slate" : ""}`}>{r.key === "other" || muted ? "" : r.flag ? `${r.flag} ` : pin ? "📍 " : ""}{r.label}</span>
+      <span className="h-2.5 overflow-hidden rounded-full bg-[#f1e7e2]"><i className="block h-full rounded-full bg-crimson-bright" style={{ width: `${muted ? 0 : Math.max(2, Math.round((r.n / max) * 100))}%` }} /></span>
       <span className="text-right tabular-nums text-slate">{shares ? `${Math.round(r.share)}%` : r.n.toLocaleString("en-NG")}</span>
+      {href && <Link href={href} className="whitespace-nowrap font-ui text-xs font-bold text-crimson hover:underline" data-where-members-link>Members →</Link>}
     </li>
   );
 }
