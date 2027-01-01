@@ -465,6 +465,7 @@ export async function finalizeRecording(db: Firestore, rid: unknown, info: { had
   const saved = r.saveOf && status === "ready" ? await closeSave(db, r, Number.isFinite(seconds) ? seconds : 0, now) : {};
   await ref.update({
     files, status, readyAt: now.toISOString(), endedAt: ended, keepUntil, firstKeepUntil: r.firstKeepUntil ?? keepUntil,
+    // hadVideo: the recorder saw a picture, or a camera went up while it recorded (lib/rooms-live-server.ts markVideoOn); its own fallback finish always says false.
     hadVideo: info.hadVideo === true || r.hadVideo === true, ...(Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds) } : {}), ...saved,
     ...(status === "failed" && !r.why ? { why: "Nothing was recorded." } : {}),
   });

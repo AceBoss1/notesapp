@@ -5,7 +5,7 @@
 // so a message over the socket ends up in Firestore. Run: npm run test:live-rooms-server → "ALL OK".
 import assert from "node:assert/strict";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import * as C from "../../lib/community-server";
 import * as R from "../../lib/rooms-server";
 import * as S from "../../lib/live-rooms-server";
@@ -177,8 +177,13 @@ const batch = async (b: Partial<LiveBatch> & { roomId: string }, at = Date.now()
   assert.deepEqual(lastOp(), { op: "unchat", id: sent?.op === "chat" ? sent.m.id : "" });
   // cameras: 2a's server state decides, and the worker mirrors it
   const settings = await R.getRoomSettings(db);
+  // a recorded live: the recording is marked as video as soon as a camera goes up (not only by the recorder's last message)
+  await db.doc(`communityRooms/${id}`).update({ recording: { on: true, rid: "rid_video_test", status: "recording" } });
+  await db.doc("roomRecordings/rid_video_test").set({ roomId: id, status: "recording", files: {} });
   await markVideoOn(db, id, "host", settings);
   assert.deepEqual(lastOp(), { op: "video", uid: "host", on: true });
+  assert.equal((await db.doc("roomRecordings/rid_video_test").get()).data()?.hadVideo, true, "the recording knows it has video at once");
+  await db.doc(`communityRooms/${id}`).update({ recording: FieldValue.delete() });
   await markVideoOff(db, id, ["host"]);
   assert.deepEqual(lastOp(), { op: "video", uid: "host", on: false });
   // the worker down: the room carries on through Firestore

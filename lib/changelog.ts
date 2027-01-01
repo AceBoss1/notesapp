@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.368.1",
+    bump: "patch",
+    date: "2026-12-31",
+    changes: [
+      { kind: "fixed", text: "A recorded live with a camera or a shared screen on is kept as video: it's marked the moment a camera goes up, so it no longer shows as audio while it's being saved, and stays video even if the recorder's last message is lost." },
+    ],
+  },
+  {
     version: "v0.368.0",
     bump: "minor",
     date: "2026-12-31",

@@ -45,10 +45,14 @@ export async function markVideoOn(db: Firestore, roomId: string, uid: string, s:
     if (!st.open[uid] && (budgetUsed(st, s, now.getTime()) || st.graceUntil)) throw new CommunityError(409, USED_UP);
     t.set(ref, liveVideoOn(st, uid, at));
     if (!r.videoOn?.[uid]) t.update(room, { [`videoOn.${uid}`]: at });
-    return !!r.edge;
+    return { edge: !!r.edge, rid: r.recording?.on && r.recording.rid ? r.recording.rid : "" };
   });
+  // A recorded live: the recording is marked as video the moment a camera goes up (the recorder pulls every camera that's up), so the
+  // list says "video" while it's being saved and the backup finish (sweepRecordings) keeps the picture even if the recorder's own
+  // "finished" message never arrives (31 Dec 2026: a live with a camera and a shared screen showed as "audio").
+  if (edge.rid) await db.doc(`roomRecordings/${edge.rid}`).update({ hadVideo: true }).catch(() => {});
   // Step 2b: rooms on the live-rooms worker get the signal over the socket at once; this state stays the source of truth.
-  if (edge) await tellLiveRoom(roomId, { op: "video", uid, on: true });
+  if (edge.edge) await tellLiveRoom(roomId, { op: "video", uid, on: true });
 }
 
 // Before Cloudflare hears of a camera: refused once this live's minutes are used up (or the grace after them has started).

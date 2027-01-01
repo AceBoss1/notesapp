@@ -260,7 +260,7 @@ export async function countSends(db: Firestore, sends: Map<string, number>, now 
 // sponsors: this month's boosts and adverts (digestSponsors); the slots chosen are in the result's `sponsored`, and the boosts'
 // `left` counts go down by one for each, so a batch never carries a boost past its daily cap.
 // extras: the month's ClockIt-Na, NotesCube and NotesDrama pools (digestExtras).
-export type Extras = { clockit: PoolItem[]; cube: PoolItem[]; drama: PoolItem[]; highlights?: PoolItem[] };
+export type Extras = { clockit: PoolItem[]; cube: PoolItem[]; drama: PoolItem[]; highlights?: PoolItem[]; at?: string }; // at: the run's moment (the challenge banner is chosen for it)
 export async function buildDigest(db: Firestore, uid: string, pool: PoolStory[], market: PoolItem[] = [], courses: PoolItem[] = [], sponsors?: Sponsors, extras?: Extras): Promise<DigestEmail | null> {
   const u = (await db.doc(`users/${uid}`).get()).data();
   // Teen mode: no growth emails to the student (docs/YOUNG_MEMBERS.md).
@@ -280,7 +280,7 @@ export async function buildDigest(db: Firestore, uid: string, pool: PoolStory[],
     stories, market: pickItems(market, { uid, interests }), courses: pickItems(courses, { uid, interests }),
     clockit: pickItems(extras?.clockit ?? [], { uid, interests }), cube: pickItems(extras?.cube ?? [], { uid, interests }), drama: pickItems(extras?.drama ?? [], { uid, interests }),
     highlights: pickItems(extras?.highlights ?? [], { uid, interests }),
-    ...(await challengeSettings(db).then((s) => challengeFor(s, SITE_URL)).catch(() => undefined).then((c) => (c ? { challenge: c } : {}))),
+    ...(await challengeSettings(db).then((s) => challengeFor(s, SITE_URL, extras?.at ? new Date(extras.at) : new Date())).catch(() => undefined).then((c) => (c ? { challenge: c } : {}))),
     sponsored, site: SITE_URL, appUrl: `${APP_URL}/install`, unsubscribeUrl: unsubscribeUrl(uid), interestsUrl: `${SITE_URL}${INTERESTS_PATH}`, settingsUrl: `${SITE_URL}${EMAIL_SETTINGS_PATH}`,
     company: `${COMPANY_INFO.legalName} · RC ${COMPANY_INFO.rcNumber}`,
   };
@@ -425,10 +425,10 @@ export async function monthHighlights(db: Firestore, now = new Date()): Promise<
 // The pools, worked out once per month's run and kept on digestRuns/{month} (extras), so each batch of the run reads them in one go.
 export async function digestExtras(db: Firestore, now = new Date(), runRef?: FirebaseFirestore.DocumentReference): Promise<Extras> {
   const kept = runRef ? (await runRef.get()).data()?.extras : undefined;
-  if (kept && Array.isArray(kept.clockit) && Array.isArray(kept.cube) && Array.isArray(kept.drama) && Array.isArray(kept.highlights)) return { clockit: kept.clockit, cube: kept.cube, drama: kept.drama, highlights: kept.highlights };
+  if (kept && Array.isArray(kept.clockit) && Array.isArray(kept.cube) && Array.isArray(kept.drama) && Array.isArray(kept.highlights)) return { clockit: kept.clockit, cube: kept.cube, drama: kept.drama, highlights: kept.highlights, at: now.toISOString() };
   const [clockit, cube, drama, highlights] = await Promise.all([monthClockits(db, now).catch(() => []), monthCube(db, now).catch(() => []), monthDramas(db, now).catch(() => []), monthHighlights(db, now).catch(() => [])]);
   if (runRef) await runRef.set({ extras: { clockit, cube, drama, highlights, at: now.toISOString() } }, { merge: true }).catch(() => {});
-  return { clockit, cube, drama, highlights };
+  return { clockit, cube, drama, highlights, at: now.toISOString() };
 }
 
 // ---- the monthly send (called by the reminders cron) ----

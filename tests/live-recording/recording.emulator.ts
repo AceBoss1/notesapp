@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import * as C from "../../lib/community-server";
 import * as R from "../../lib/rooms-server";
 import * as S from "../../lib/live-recording-server";
@@ -174,6 +174,10 @@ const user = (uid: string, extra: Record<string, unknown> = {}) => db.doc(`users
   await R.relayStep(db, "host", room.id, { op: "unvideo" }, new Date(), roomDeps);
   assert.deepEqual((await S.recorderState(db, token)).videoPulls, [], "cameras off: back to the poster");
   await fails(S.recorderRelay(db, token, { op: "pull", uids: ["host"], video: true }, deps), 409, /video on/);
+  // A camera went up while it recorded, so the recording is marked as video at once (the list says so while it's saved, and a finish
+  // without the recorder's word keeps the picture). Cleared here so the rest of this recording follows the sound-only replay.
+  assert.equal((await recDoc(rid)).hadVideo, true, "marked as video when a camera went up");
+  await db.doc(`roomRecordings/${rid}`).update({ hadVideo: FieldValue.delete() });
 
   // ── Chunks: small ones wait, then become a 5 MiB+ part; a retry is taken once ──
   assert.equal((await S.ingestChunk(db, rid, "stage", 1, bytes(3 * MiB, 1), deps)).parts, 0);

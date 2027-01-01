@@ -61,7 +61,7 @@ export default function ReplaysList({ admin = false }: { admin?: boolean }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-ui text-sm font-bold text-ink">{r.title}</p>
-                  <p className="text-xs text-slate">{[admin ? r.hostName : "", r.communityName, day(r.startedAt), mins(r.seconds), r.hadVideo ? "video" : "audio"].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-slate">{[admin ? r.hostName : "", r.communityName, day(r.startedAt), mins(r.seconds), r.hadVideo ? "video" : r.status === "ready" ? "audio" : ""].filter(Boolean).join(" · ")}</p>
                   <p className="mt-1 text-xs text-slate">
                     {STATUS[r.status]}{r.why ? ` (${r.why})` : ""}
                     {r.published ? " · published as a replay" : r.status !== "deleted" && r.keepUntil ? ` · ${daysLeft(r.keepUntil)} day${daysLeft(r.keepUntil) === 1 ? "" : "s"} left` : ""}
