@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.369.1",
+    bump: "patch",
+    date: "2027-01-01",
+    changes: [
+      { kind: "fixed", text: "Recorded lives capture the picture and sound again: the recorder now connects through our relay, as every viewer's phone does, so your camera, shared screen, game and voice reach the recording instead of only the live's poster." },
+      { kind: "changed", text: "For our team: the recorder logs how its connection goes and the moment the first picture arrives, and a recording is only called video once a picture has really come through." },
+    ],
+  },
+  {
     version: "v0.369.0",
     bump: "minor",
     date: "2027-01-01",

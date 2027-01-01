@@ -99,3 +99,11 @@ delivered for published replays only.
 A live that goes out is this tab, captured. The browser window's own bars take some of its height and one more appears when the capture starts, so
 the service sizes the window until the page inside is exactly 1280×720 (`fitWindow` in `browser.mjs`), and the page starts recording only once its
 picture has that size. In the service's log, "window" lines show each try, and "picture-size" means it gave up waiting and went out at another size.
+
+## Connecting through the relay (v0.369.1)
+
+The recorder page asks `/api/rooms/recorder` for `{ action: "ice" }` before its first pull and connects with the same STUN and TURN
+relay addresses as every viewer's browser (`lib/calls-server.ts iceServers`). Before, it had none: from Cloud Run its connection to
+Cloudflare never came up, so the tracks were announced (and the recording looked like video) but no picture or sound arrived, and the
+file was the room's poster in silence. The service log now shows `relay-connection` (new, connecting, connected, failed) and
+`video-frames` (the size of the first picture that arrived). A recording counts as video only once that first picture has come.

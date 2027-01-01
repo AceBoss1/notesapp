@@ -148,6 +148,12 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
 
     // The relay: one receive-only connection; tracks are pulled as the stage changes (like a listener's, lib/rooms.ts pullsFor).
     const pc = new RTCPeerConnection({ bundlePolicy: "max-bundle" });
+    // The relay addresses (STUN and our TURN relay) come first, before the first pull: without TURN, a data centre that can't reach
+    // Cloudflare directly never connects, and nothing but the poster is recorded (v0.369.1). How the connection goes is logged.
+    pc.onconnectionstatechange = () => event("relay-connection", pc.connectionState);
+    const iceReady = call<{ iceServers?: RTCIceServer[] }>({ action: "ice" })
+      .then((r) => { if (r.iceServers?.length) pc.setConfiguration({ bundlePolicy: "max-bundle", iceServers: r.iceServers }); })
+      .catch((e) => event("ice-failed", String(e)));
     let fresh = true;
     const midToUid = new Map<string, string>();
     const pulled = new Map<string, { uid: string; mid: string; video: boolean; two?: boolean; size?: ViewSize }>(); // "a:uid@when" (sound) or "v:uid@when" (camera)
@@ -157,7 +163,9 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       if (e.track.kind === "video") {
         const v = document.createElement("video"); v.muted = true; v.playsInline = true;
         v.srcObject = new MediaStream([e.track]); void v.play().catch(() => {});
-        cams.set(uid, v); hadVideo = true; showVideos();
+        cams.set(uid, v); showVideos();
+        // Video only once a picture has really arrived (a track can be announced and never carry a frame).
+        v.addEventListener("resize", () => { if (!hadVideo && v.videoWidth > 0) { hadVideo = true; event("video-frames", `${v.videoWidth}x${v.videoHeight}`); } });
         e.track.onended = () => { if (cams.get(uid) === v) { cams.delete(uid); showVideos(); } };
         return;
       }
@@ -165,7 +173,7 @@ export default function RecorderPage({ roomId, token }: { roomId: string; token:
       const src = ctx.createMediaStreamSource(new MediaStream([e.track])); src.connect(mics); sources.set(uid, src);
     };
     const relay = async (body: Record<string, unknown>) => { const r = await call<RelayRes>({ action: "relay", ...body, ...(fresh ? { fresh: true } : {}) }); fresh = false; return r; };
-    let queue: Promise<unknown> = Promise.resolve();
+    let queue: Promise<unknown> = iceReady;
     // A camera that comes in several sizes (lib/picture-size.ts): 720p while it fills most of the picture.
     const sizesNow = (s: State): Record<string, ViewSize> => (s.sharp ? sizesFor(s.studio ?? null, s.stage.map((x) => x.uid), s.hostUid, 1280, "big") : {});
     const resize = async (s: State) => {

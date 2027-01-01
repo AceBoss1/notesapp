@@ -5,6 +5,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { CommunityError } from "@/lib/community-server";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/recorder-sign";
 import { ingestPiece } from "@/lib/crowd-server";
+import { iceServers } from "@/lib/calls-server";
 import { finalizeRecording, ingestChunk, replayToCube, recorderConfigured, recorderRelay, recorderState, recorderStatus } from "@/lib/live-recording-server";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export const maxDuration = 60;
 //   POST { action: "finalize", rid, hadVideo, seconds }                         → { status }
 // From the recorder page, with its room token (receive-only; nothing else):
 //   POST { action: "state", token }                → { live, title, stage, pulls, poster, … }
+//   POST { action: "ice", token }                  → { iceServers } (STUN and our TURN relay, as every viewer's browser gets)
 //   POST { action: "relay", token, op: "pull" | "answer" | "close", … }
 const fail = (err: unknown) => {
   if (err instanceof CommunityError) return NextResponse.json({ error: err.message }, { status: err.status });
@@ -54,6 +56,15 @@ export async function POST(req: NextRequest) {
         const limited = await rateLimit(req, "recorder-state", clientIp(req), 400, 60);
         if (limited) return limited;
         return NextResponse.json(await recorderState(db, body.token), { headers: { "Cache-Control": "no-store" } });
+      }
+      // v0.369.1: the recorder's browser runs in a data centre whose network may not let it reach Cloudflare directly. Without a TURN
+      // relay its connection never came up: the tracks were announced (so it looked like video) but no picture or sound ever arrived,
+      // and the recording was the poster in silence. Only for a token that works, like state.
+      case "ice": {
+        const limited = await rateLimit(req, "recorder-state", clientIp(req), 400, 60);
+        if (limited) return limited;
+        await recorderState(db, body.token);
+        return NextResponse.json({ iceServers: await iceServers() }, { headers: { "Cache-Control": "no-store" } });
       }
       case "relay": {
         const limited = await rateLimit(req, "recorder-relay", clientIp(req), 1000, 600);
