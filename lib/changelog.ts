@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.374.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "#NotesApp is on Telegram: talk with members and the team in our community (t.me/NotesApp_Community) and get our news on the channel (t.me/na_notesapp). Both are on Contact, About and the help centre, and the channel is in the footer." },
+      { kind: "added", text: "Add your Telegram to your profile on Edit profile: type @yourname or your t.me link. It shows with your other links, on your contact card and on your digital card." },
+    ],
+  },
+  {
     version: "v0.373.0",
     bump: "minor",
     date: "2027-01-01",
