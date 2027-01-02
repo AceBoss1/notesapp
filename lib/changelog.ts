@@ -11,11 +11,20 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
-    version: "v0.378.0",
+    version: "v0.379.0",
     bump: "minor",
     date: "2027-01-02",
     changes: [
       { kind: "added", text: "Replace video in the NotesCube studio: upload a new file for a video or audio you've posted and it keeps the same link, title, thumbnail, views, likes, comments and its place in playlists. The old file plays until the new one is ready and checked. Captions, the AI summary and chapters are made again, and you can tell your subscribers it was updated." },
+    ],
+  },
+  {
+    version: "v0.378.0",
+    bump: "minor",
+    date: "2027-01-02",
+    changes: [
+      { kind: "added", text: "Calabash, a new game in Notes Arcade with three levels. Keep the ball up with your bat and break every brick. Simple is open bricks; Hard adds stones that never break and bars that slide across; in Wizard the bricks are sealed in a calabash with one narrow neck, and you have to get a ball in." },
+      { kind: "added", text: "In Calabash, catch x3 to triple every ball in play, up to 1,200 at once, W for a wider bat and S to slow it all down. Your best score on any level makes your place on its leaderboard, and Nana has a tip whenever you pause." },
     ],
   },
   {

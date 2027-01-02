@@ -7,6 +7,7 @@ import { createSnake, step as snakeStep, turn, SNAKE_BOARD, VECTORS, type SnakeD
 import { botInput, createRun, score as runScore, step as runStep, type Speed as RunSpeed } from "./run";
 import { botDirection, initialState as puffStart, step as puffStep, type Speed as PuffSpeed } from "./puffpuff";
 import { autopilot as wallAutopilot } from "./blockindustry";
+import { autopilot as calabashAutopilot } from "./calabash";
 
 const SEED = 20261124; // the day the boards were built
 const SNAKE_MAX_TICKS = 8_000;
@@ -104,6 +105,8 @@ export function autopilotScores(slug: string): Record<string, number> {
   else if (slug === "run") out = { chill: runAutopilot("chill"), normal: runAutopilot("normal"), fast: runAutopilot("fast") };
   else if (slug === "puffpuff") out = { chill: puffAutopilot("chill"), normal: puffAutopilot("normal"), fast: puffAutopilot("fast") };
   else if (slug === "blockindustry") out = { apprentice: wallAutopilot(SEED, 70).score, mason: wallAutopilot(SEED + 1, 140).score, master: wallAutopilot(SEED + 2, 260).score };
+  // Calabash: three minutes of Simple and of Hard, and one calabash cracked in Wizard.
+  else if (slug === "calabash") out = { simple: calabashAutopilot("simple", SEED, 30, 180).score, hard: calabashAutopilot("hard", SEED, 30, 180).score, wizard: calabashAutopilot("wizard", SEED, 10, 400).score };
   memo.set(slug, out);
   return out;
 }
