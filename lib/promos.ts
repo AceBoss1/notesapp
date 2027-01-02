@@ -68,6 +68,8 @@ export const lagosDate = (now: Date) => new Date(now.getTime() + 3_600_000).toIS
 export const tournamentOpen = (c: Campaign, now: Date) => !!c.tournament && campaignLive(c, now) && lagosDate(now) === c.tournament.lagosDate;
 // Play: from playFrom to playUntil. A run started before the end may be sent in up to RUN_GRACE_MS after it.
 export const tournamentPlaying = (c: Campaign, now: Date) => !!c.tournament && now.getTime() >= Date.parse(c.tournament.playFrom) && now.getTime() < Date.parse(c.tournament.playUntil);
+// Over: the play window has closed, so pages say when it was instead of "tonight".
+export const tournamentOver = (c: Campaign, now: Date) => !!c.tournament && now.getTime() >= Date.parse(c.tournament.playUntil);
 export const RUN_GRACE_MS = 15 * 60_000;
 
 // Counters kept on promos/{id}: claims per tier and venture picks.
@@ -84,14 +86,14 @@ export type PromoStatus = {
   id: string; code: string; name: string; live: boolean; postPath: string;
   plans: { tier: PromoTier; label: string; valueText: string; slots: number; left: number; days: number }[];
   ventures: { slots: number; left: number; maxKoboPerVenture: number } | null;
-  tournament: { name: string; open: boolean; playing: boolean; lagosDate: string; entries: number; playFrom: string; playUntil: string; tries: number } | null;
+  tournament: { name: string; open: boolean; playing: boolean; over: boolean; lagosDate: string; entries: number; playFrom: string; playUntil: string; tries: number } | null;
 };
 export function publicStatus(c: Campaign, counts: PromoCounts, now: Date): PromoStatus {
   return {
     id: c.id, code: c.code, name: c.name, live: campaignLive(c, now), postPath: c.postPath,
     plans: c.plans.map((p) => ({ tier: p.tier, label: p.label, valueText: p.valueText, slots: p.slots, left: slotsLeft(c, counts, p.tier), days: p.days })),
     ventures: c.ventures ? { slots: c.ventures.slots, left: venturesLeft(c, counts), maxKoboPerVenture: c.ventures.maxKoboPerVenture } : null,
-    tournament: c.tournament ? { name: c.tournament.name, open: tournamentOpen(c, now), playing: tournamentPlaying(c, now), lagosDate: c.tournament.lagosDate, entries: counts.tournamentEntries, playFrom: c.tournament.playFrom, playUntil: c.tournament.playUntil, tries: c.tournament.tries } : null,
+    tournament: c.tournament ? { name: c.tournament.name, open: tournamentOpen(c, now), playing: tournamentPlaying(c, now), over: tournamentOver(c, now), lagosDate: c.tournament.lagosDate, entries: counts.tournamentEntries, playFrom: c.tournament.playFrom, playUntil: c.tournament.playUntil, tries: c.tournament.tries } : null,
   };
 }
 

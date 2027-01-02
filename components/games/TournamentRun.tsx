@@ -6,7 +6,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RunGame from "@/components/games/RunGame";
 import type { BoardRow } from "@/lib/tournament-server";
-import { DAVIDO_DISCLAIMER } from "@/lib/promos";
+import { DAVIDO_DISCLAIMER, campaignByCode, tournamentOver } from "@/lib/promos";
 
 type Board = {
   name: string; playFrom: string; playUntil: string; tries: number; playing: boolean; entrants: number; played: number; rows: BoardRow[];
@@ -51,8 +51,12 @@ export default function TournamentRun({ code }: { code: string }) {
       .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn't send your run in." }));
   }, [api, load]);
 
-  const when = board ? `${lagosTime(board.playFrom)} to ${lagosTime(board.playUntil)}` : "tonight from 10 PM";
-  const note = board && !board.playing && Date.now() < Date.parse(board.playFrom)
+  // After the window closes the page says when it was, not "tonight" (owner, 2 Jan 2027).
+  const c = campaignByCode(code);
+  const over = !!c && tournamentOver(c, new Date());
+  const ranOn = c?.tournament ? new Date(c.tournament.playFrom).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" }) : "";
+  const when = over ? `ended, ran on ${ranOn}` : `${board ? `${lagosTime(board.playFrom)} to ${lagosTime(board.playUntil)}` : "tonight from 10 PM"} (Lagos time) · free entry, signed-in members 18+`;
+  const note = over ? `This tournament has ended. It ran on ${ranOn}.` : board && !board.playing && Date.now() < Date.parse(board.playFrom)
     ? `Opens at ${lagosTime(board.playFrom)} (Lagos time). Practise on Naija Run until then.`
     : `Same street for everyone. Best of ${board?.tries ?? 3} tries counts. Up jumps, down slides, left and right change lanes.`;
 
@@ -60,12 +64,12 @@ export default function TournamentRun({ code }: { code: string }) {
     <div className="tr-panel">
       {msg && <p className={`tr-msg ${msg.ok ? "is-ok" : "is-err"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
       <p className="tr-meta">
-        {board?.name ?? "Davido at 34 Arcade Tournament"} · {when} (Lagos time) · free entry, signed-in members 18+ · {board ? `${board.entrants} in, ${board.played} on the board` : ""}
+        {board?.name ?? "Davido at 34 Arcade Tournament"} · {when} · {board ? `${board.entrants} in, ${board.played} on the board` : ""}
         {board?.mine?.signedUp && <> · you: {board.mine.triesUsed}/{board.tries} tries{board.mine.best !== null ? `, best ${board.mine.best}` : ""}{board.mine.rank ? `, ${ordinal(board.mine.rank)}` : ""}</>}
       </p>
-      {user === null && <p className="tr-meta"><Link href="/login?next=/arcade/tournament">Sign in</Link> or <Link href="/signup?next=/arcade/tournament">create an account</Link> to play.</p>}
-      <h3 className="tr-h">Leaderboard <small>updates live</small></h3>
-      {!board || board.rows.length === 0 ? <p className="tr-meta">No scores yet. {board?.playing ? "Be the first!" : ""}</p> : (
+      {user === null && !over && <p className="tr-meta"><Link href="/login?next=/arcade/tournament">Sign in</Link> or <Link href="/signup?next=/arcade/tournament">create an account</Link> to play.</p>}
+      <h3 className="tr-h">Leaderboard <small>{over ? "final" : "updates live"}</small></h3>
+      {!board || board.rows.length === 0 ? <p className="tr-meta">{over ? "No scores were recorded." : `No scores yet. ${board?.playing ? "Be the first!" : ""}`}</p> : (
         <ol className="tr-board">
           {board.rows.map((r) => (
             <li key={r.rank} className={board.mine?.rank === r.rank ? "is-me" : ""}>

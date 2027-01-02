@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.379.2",
+    bump: "patch",
+    date: "2027-01-02",
+    changes: [
+      { kind: "fixed", text: "The Davido at 34 Arcade Tournament ended on 21 November: its page and the DAVIDO-at-34 offer page now say so, and the birthday post no longer invites you to play it \"tonight\". The free plans and venture slots stay open while they last." },
+    ],
+  },
+  {
     version: "v0.379.1",
     bump: "patch",
     date: "2027-01-02",
