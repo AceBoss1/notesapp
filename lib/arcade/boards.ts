@@ -18,6 +18,8 @@
 // (Snake, Naija Run, Puff-Puff) have no opponent to beat you, so their 🤖 column is the game's own autopilot, scored on a fixed seed
 // (lib/arcade/boards-bots.ts).
 
+import { PUZZLE_LEVELS, readStars, starKey, starPoints } from "./blockindustry-puzzles";
+
 export type Metric = "wins" | "best";
 export type Caps = {
   max: number; // the most a record can ever be
@@ -151,6 +153,15 @@ export const BOARD_RULES: BoardRule[] = [
   bestGame("puffpuff", ["arcade-puffpuff-best"], [
     { id: "chill", name: "Autopilot · Chill" }, { id: "normal", name: "Autopilot · Normal" }, { id: "fast", name: "Autopilot · Fast" },
   ], { max: 500_000, perSave: 40_000, perDay: 120_000 }),
+  // Block Industry: the best wall in Simple plus the puzzle stars in Hard and Wizard (lib/arcade/blockindustry-puzzles.ts starPoints), so
+  // every level counts. The autopilots only build walls: they're told apart by how many blocks they lay (lib/arcade/boards-bots.ts).
+  {
+    ...bestGame("blockindustry", ["arcade-blockindustry-best", starKey("hard"), starKey("wizard")], [
+      { id: "apprentice", name: "Autopilot · Apprentice" }, { id: "mason", name: "Autopilot · Mason" }, { id: "master", name: "Autopilot · Master mason" },
+    ], { max: 300_000, perSave: 30_000, perDay: 90_000 }),
+    label: "Best wall + puzzle stars",
+    claim: (kv) => ({ value: count(kv["arcade-blockindustry-best"]) + PUZZLE_LEVELS.reduce((a, l) => a + starPoints(l, readStars(l, kv[starKey(l)])), 0) }),
+  },
 ];
 
 export const boardRule = (slug: string) => BOARD_RULES.find((r) => r.slug === slug);

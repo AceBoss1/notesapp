@@ -11,6 +11,15 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.376.0",
+    bump: "minor",
+    date: "2027-01-01",
+    changes: [
+      { kind: "added", text: "Block Industry, a new game in Notes Arcade with three levels. Simple is falling bricks: turn each block as it comes down on its rope, fill a row and it clears, and it speeds up as you go. Hard and Wizard are puzzles: fit coloured blocks into a shape, like a house or a talking drum, around stones that won't move. Wizard adds a clock and starred spots that take one colour only." },
+      { kind: "added", text: "Block Industry has 12 puzzles in Hard and 12 in Wizard, with up to 3 stars each. Nana can place a block for you or show you a good spot, and your best wall and puzzle stars together make your place on its leaderboard." },
+    ],
+  },
+  {
     version: "v0.375.0",
     bump: "minor",
     date: "2027-01-01",

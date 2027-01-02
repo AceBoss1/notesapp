@@ -48,6 +48,9 @@ async function play(page, taps) {
 
 async function setLevel(page, level) {
   if (!level) return;
+  // Block Industry's levels are cards with a START button.
+  const card = page.locator('.bi-card', { hasText: new RegExp(`^${level}`, "i") });
+  if (await card.count()) { await card.click(); await page.locator(".bi-start").click(); return; }
   const sel = page.locator(`select:has(option[value="${level}"])`).first();
   if (await sel.count()) await sel.selectOption(level).catch(() => {});
 }
