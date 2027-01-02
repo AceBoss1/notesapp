@@ -27,6 +27,15 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
+    version: "v0.378.0",
+    bump: "minor",
+    date: "2027-01-02",
+    changes: [
+      { kind: "added", text: "Calabash, a new game in Notes Arcade with three levels. Keep the ball up with your bat and break every brick. Simple is open bricks; Hard adds stones that never break and bars that slide across; in Wizard the bricks are sealed in a calabash with one narrow neck, and you have to get a ball in." },
+      { kind: "added", text: "In Calabash, catch x3 to triple every ball in play, up to 1,200 at once, W for a wider bat and S to slow it all down. Your best score on any level makes your place on its leaderboard, and Nana has a tip whenever you pause." },
+    ],
+  },
+  {
     version: "v0.377.0",
     bump: "minor",
     date: "2027-01-02",
