@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.379.0",
+    bump: "minor",
+    date: "2027-01-02",
+    changes: [
+      { kind: "added", text: "Replace video in the NotesCube studio: upload a new file for a video or audio you've posted and it keeps the same link, title, thumbnail, views, likes, comments and its place in playlists. The old file plays until the new one is ready and checked. Captions, the AI summary and chapters are made again, and you can tell your subscribers it was updated." },
+    ],
+  },
+  {
     version: "v0.378.0",
     bump: "minor",
     date: "2027-01-02",

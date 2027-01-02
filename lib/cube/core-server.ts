@@ -17,6 +17,8 @@ import { CubeError, channelTerms, premiereWaiting, searchTerms, viewerFlags, you
 export type CubeVideoStored = CubeVideoDoc & {
   young?: boolean; searchTerms?: string[]; channelName?: string; channelUsername?: string; viewsByDay?: Record<string, number>; lastViewedAt?: string; belled?: boolean;
   size?: number; contentType?: string; failedReason?: string; giftKobo?: number;
+  // Replace video (lib/cube/replace-server.ts): the new file while it uploads and Stream prepares it. The old one keeps playing meanwhile.
+  replacing?: { streamUid?: string; audioKey?: string; contentType: string; size: number; durationSec: number; maxSec?: number; startedAt: string; notify: boolean; state?: string; pct?: number };
   // Saved from a Notes Live sent out to NotesCube (lib/live-recording-server.ts replayToCube): which room and recording.
   fromLive?: { roomId: string; rid: string; replayId?: string };
   // A published public replay saved to NotesCube (v0.262.0): published by the cron as soon as Stream has it ready (lib/cube/replays-server.ts).
@@ -38,7 +40,7 @@ export type CubeVideoStored = CubeVideoDoc & {
 };
 export type { CubeAiState } from "./ai";
 export type CubeChannelStored = CubeChannel & { searchTerms?: string[]; young?: boolean };
-const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "publishWhenReady", "highlightDue", "highlightPostId", "highlightGuestPostId", "highlightTries", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale", "hourBelled", "soonBelled"] as const;
+const VIDEO_INTERNAL = ["young", "searchTerms", "channelName", "channelUsername", "viewsByDay", "lastViewedAt", "belled", "size", "contentType", "giftKobo", "fromLive", "publishWhenReady", "highlightDue", "highlightPostId", "highlightGuestPostId", "highlightTries", "audioKey", "coverKey", "coverSize", "maxSec", "ai", "vecAt", "vecStale", "hourBelled", "soonBelled", "replacing"] as const;
 
 export const lagosDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }).replace(/-/g, ""); // YYYYMMDD, as lib/ads-server.ts
 
@@ -141,6 +143,7 @@ export function toVideoDoc(v: CubeVideoStored): CubeVideoDoc {
   for (const k of VIDEO_INTERNAL) delete out[k];
   // The captions, summary and chapters are still being made (lib/cube/ai-server.ts): the watch page and the studio nudge them along.
   if (v.ai && (v.ai.stage === "captions" || v.ai.stage === "write")) out.aiPending = true;
+  if (v.replacing) out.replace = { since: v.replacing.startedAt, stage: v.replacing.state && v.replacing.state !== "pendingupload" ? "processing" : "uploading", notify: v.replacing.notify, ...(typeof v.replacing.pct === "number" ? { pct: v.replacing.pct } : {}) };
   return out as CubeVideoDoc;
 }
 // A card or the watch page: no dislikes (only the creator sees them, in the studio), no internal fields, the Stream address only for
@@ -152,7 +155,7 @@ export function toView(v: CubeVideoStored, channel: ChannelBits, viewerUid: stri
   // The creator turned the AI summary and chapters off for this video: nobody sees them (the studio still does, to turn them back on).
   if (v.aiOff) { delete out.summary; delete out.chapters; }
   // failedReason (why Stream or a check refused it) is extra to the contract's CubeVideoDoc: the studio shows it, nobody else gets it.
-  if (!mine) { delete out.streamUid; if (out.status !== "ready") delete out.audioUrl; delete (out as { failedReason?: string }).failedReason; }
+  if (!mine) { delete out.replace; delete out.replaceFailed; delete out.streamUid; if (out.status !== "ready") delete out.audioUrl; delete (out as { failedReason?: string }).failedReason; }
   // A premiere waiting for its time doesn't play for anyone yet (the creator previews it in the studio), and a scheduled live has no file.
   if (v.kind === "live" || premiereWaiting(v)) { delete out.playback; delete out.audioUrl; delete out.streamUid; delete out.chapters; delete out.summary; if (!v.thumbnail) delete out.thumbnail; }
   return out;
