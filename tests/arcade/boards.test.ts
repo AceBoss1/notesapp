@@ -6,6 +6,7 @@ import {
   BOARD_RULES, NPC_PER_DAY, NPC_PER_SAVE, SNAKE_MAX, boardRule, count, creditSave, lagosDay, lostKey, lostMap, touchedBoards, type PersonRecord,
 } from "../../lib/arcade/boards";
 import { ARCADE_GAMES } from "../../lib/arcade/catalogue";
+import { LEVELS as CALABASH_LEVELS, bestKey as calabashBestKey } from "../../lib/arcade/calabash";
 import { cleanKey } from "../../lib/arcade/progress";
 import { autopilotScores, snakeAutopilot } from "../../lib/arcade/boards-bots";
 
@@ -43,6 +44,9 @@ assert.equal(rule("blockindustry").metric, "best");
 assert.equal(rule("blockindustry").claim({ "arcade-blockindustry-best": "4300", "arcade-blockindustry-hard": "321", "arcade-blockindustry-wizard": "2" }).value, 4300 + 6 * 200 + 2 * 400);
 assert.equal(rule("blockindustry").claim({ "arcade-blockindustry-hard": "9".repeat(500) }).value, 0);
 assert.ok(rule("blockindustry").claim({ "arcade-blockindustry-hard": "3".repeat(99), "arcade-blockindustry-wizard": "3".repeat(99) }).value <= 12 * 3 * 600, "no more stars than puzzles");
+// Calabash: the best of its three levels, under the keys the game saves.
+assert.deepEqual(rule("calabash").keys, CALABASH_LEVELS.map(calabashBestKey));
+assert.equal(rule("calabash").claim({ "arcade-calabash-best-simple": "900", "arcade-calabash-best-wizard": "19000", "arcade-calabash-best-hard": "x" }).value, 19000);
 assert.equal(rule("landlord").claim({ "notes-arcade-landlord-wins": "2" }).value, 2);
 // Lost maps keep only the game's own computer players.
 assert.deepEqual(lostMap(JSON.stringify({ chidi: 2, hacker: 99, __proto__: 5, tunde: "x" }), rule("landlord").npcs), { chidi: 2, tunde: 0 });
@@ -133,7 +137,7 @@ assert.deepEqual(creditSave(snake, null, {}, { "arcade-snake-best": "50" }, DAY)
 
 // ---- The autopilots (the 🤖 column of the action games): deterministic, real scores within the caps ----
 assert.equal(snakeAutopilot("classic", 7), snakeAutopilot("classic", 7));
-for (const slug of ["snake", "run", "puffpuff", "blockindustry"]) {
+for (const slug of ["snake", "run", "puffpuff", "blockindustry", "calabash"]) {
   const s = autopilotScores(slug);
   assert.deepEqual(Object.keys(s).sort(), rule(slug).npcs.map((n) => n.id).sort(), slug);
   for (const v of Object.values(s)) assert.ok(v > 0 && v <= rule(slug).caps.max, `${slug} autopilot ${v}`);

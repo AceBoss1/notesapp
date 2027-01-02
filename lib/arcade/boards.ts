@@ -162,6 +162,10 @@ export const BOARD_RULES: BoardRule[] = [
     label: "Best wall + puzzle stars",
     claim: (kv) => ({ value: count(kv["arcade-blockindustry-best"]) + PUZZLE_LEVELS.reduce((a, l) => a + starPoints(l, readStars(l, kv[starKey(l)])), 0) }),
   },
+  // Calabash: the best score on any level. A cracked calabash in Wizard is at most about 20,000; Simple and Hard go on while lives last.
+  bestGame("calabash", ["simple", "hard", "wizard"].map((l) => `arcade-calabash-best-${l}`), [
+    { id: "simple", name: "Autopilot · Simple" }, { id: "hard", name: "Autopilot · Hard" }, { id: "wizard", name: "Autopilot · Wizard" },
+  ], { max: 300_000, perSave: 30_000, perDay: 90_000 }),
 ];
 
 export const boardRule = (slug: string) => BOARD_RULES.find((r) => r.slug === slug);
