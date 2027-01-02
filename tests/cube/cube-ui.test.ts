@@ -16,6 +16,7 @@ import { CUBE_BANNER_STYLES, CUBE_CATEGORIES, isBannerStyle } from "../../lib/cu
 import { CUBE_INCOGNITO_IDLE_MS, incognitoOn } from "../../lib/cube/incognito";
 import { existsSync, readFileSync } from "node:fs";
 import robots from "../../app/robots";
+import { AUTOPLAY_KEY, AUTOPLAY_SECONDS, autoplayHref, readAutoplay, saveAutoplay } from "../../lib/cube/autoplay";
 
 let checks = 0;
 const ok = (name: string, fn: () => void) => { fn(); checks++; console.log(`  ok  ${name}`); };
@@ -398,6 +399,22 @@ ok("the channel's name shows beside its own logo, top right of its videos", () =
   assert.equal((layer.match(/filter: CUBE_WORDMARK_SHADOW/g) || []).length, 2, "the wordmark's shadow on the name and the icon");
   const ui = readFileSync(new URL("../../components/cube/ui.tsx", import.meta.url), "utf8");
   assert.match(ui, /filter: CUBE_WORDMARK_SHADOW/, "the wordmark itself uses the same shadow");
+});
+
+ok("Up next autoplay: 5 seconds, opens the next video playing, on unless turned off on this device", () => {
+  assert.equal(AUTOPLAY_SECONDS, 5);
+  assert.equal(autoplayHref("v 1"), "/cube/watch/v%201?autoplay=1");
+  const store = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  assert.equal(readAutoplay(), true, "on by default");
+  saveAutoplay(false); assert.equal(store.get(AUTOPLAY_KEY), "0"); assert.equal(readAutoplay(), false);
+  saveAutoplay(true); assert.equal(readAutoplay(), true);
+  delete (globalThis as { localStorage?: unknown }).localStorage;
+  assert.equal(readAutoplay(), true, "no storage (private mode): on");
+  const watch = readFileSync("components/cube/CubeWatch.tsx", "utf8"), player = readFileSync("components/cube/CubePlayer.tsx", "utf8");
+  assert.match(watch, /control\.on\("ended"/, "the card shows when the video ends");
+  assert.match(watch, /ended && autoplay && upNext\[0\] && <UpNextCard/, "only with the switch on and a video in Up next");
+  assert.match(player, /if \(autoPlay\) q\.set\("autoplay", "true"\)/, "the next video starts playing");
 });
 
 console.log(`NOTESCUBE UI OK (${checks} groups)`);
