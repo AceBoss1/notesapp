@@ -24,6 +24,8 @@ import { useIncognito } from "./useIncognito";
 import { UpcomingStage, isWaiting } from "./CubeUpcoming";
 import { creatorLink } from "@/lib/referrals";
 import StoryNote from "@/components/valentine/StoryNote";
+import { AutoplaySwitch, UpNextCard } from "./CubeAutoplay";
+import { AUTOPLAY_PARAM, readAutoplay, saveAutoplay } from "@/lib/cube/autoplay";
 
 // The watch page (owner, 2 Dec 2026): the player, the title, the channel row with Subscribe and the bell, like / dislike (the dislike
 // count is never shown: only the creator sees it, in the studio), Share, Save to Watch later, the description, the AI summary, the comments, and Up next
@@ -48,6 +50,26 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
   const [tr, setTr] = useState<CubeTranslation | null>(null);
   const [trAt, setTrAt] = useState<number | null>(null);
   useEffect(() => { setTr(null); setTrAt(null); }, [id]);
+  // Up next autoplay (components/cube/CubeAutoplay.tsx): the switch, whether this video has ended, and whether it came from autoplay
+  // (?autoplay=1), which starts it playing as soon as the player is ready.
+  const [autoplay, setAutoplay] = useState(true);
+  useEffect(() => { setAutoplay(readAutoplay()); }, []);
+  const [ended, setEnded] = useState(false);
+  const startPlaying = useRef(false);
+  const [autoStart, setAutoStart] = useState(false);
+  useEffect(() => {
+    setEnded(false);
+    const a = typeof window !== "undefined" && new URLSearchParams(window.location.search).get(AUTOPLAY_PARAM) === "1";
+    startPlaying.current = a; setAutoStart(a);
+  }, [id]);
+  useEffect(() => {
+    if (!control) return;
+    if (startPlaying.current) { startPlaying.current = false; control.play(); }
+    const offEnd = control.on("ended", () => setEnded(true));
+    const offPlay = control.on("play", () => setEnded(false));
+    return () => { offEnd(); offPlay(); };
+  }, [control]);
+  const changeAutoplay = (on: boolean) => { setAutoplay(on); saveAutoplay(on); if (!on) setEnded(false); };
 
   const load = useCallback(async () => {
     setError(""); setData(null); setMissing(false);
@@ -104,8 +126,11 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
             <UpcomingStage video={video} me={me} signedIn={!!user} mine={mine} onTime={refresh}
               onReminder={(reminded, reminders) => setData((d) => d && { ...d, video: { ...d.video, reminders }, me: { ...(d.me ?? defaultMe()), reminded } })} />
           ) : (
-            <CubePlayer video={video} startAt={trAt ?? resumeAt} captionLang={tr?.captions === "track" ? tr.lang : null} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
-              overlay={<CubeAds video={video} control={control} mine={mine} />} />
+            <CubePlayer video={video} autoPlay={autoStart} startAt={trAt ?? resumeAt} captionLang={tr?.captions === "track" ? tr.lang : null} onFirstPlay={reportView} onProgress={reportProgress} onNoSdk={reportView} onControl={setControl}
+              overlay={<>
+                <CubeAds video={video} control={control} mine={mine} />
+                {ended && autoplay && upNext[0] && <UpNextCard key={upNext[0].id} next={upNext[0]} onCancel={() => setEnded(false)} />}
+              </>} />
           )}
         </div>
         <div className="px-3 sm:px-0">
@@ -131,10 +156,10 @@ export default function CubeWatch({ id, startAt }: { id: string; startAt: number
           <Description video={tr ? { ...video, description: tr.description } : video} scheduled={scheduled} />
           {!scheduled && <CubeAiSummary video={tr ? { ...video, ...(tr.summary ? { summary: tr.summary } : {}), ...(tr.chapters ? { chapters: tr.chapters } : {}) } : video} control={control} onReady={(r) => setData((d) => d && { ...d, video: { ...d.video, aiPending: false, ...(r.summary ? { summary: r.summary } : {}), ...(r.chapters?.length ? { chapters: r.chapters } : {}) } })} />}
           <CubeComments video={video} signedIn={!!user} myUid={user?.uid} myName={profile?.displayName} myAvatar={profile?.avatar} />
-          <div className="lg:hidden"><UpNext videos={upNext} /></div>
+          <div className="lg:hidden"><UpNext videos={upNext} autoplay={autoplay} onAutoplay={changeAutoplay} /></div>
         </div>
       </div>
-      <aside className="hidden min-w-0 lg:block" aria-label="Up next"><UpNext videos={upNext} /></aside>
+      <aside className="hidden min-w-0 lg:block" aria-label="Up next"><UpNext videos={upNext} autoplay={autoplay} onAutoplay={changeAutoplay} /></aside>
     </div>
   );
 }
@@ -308,14 +333,22 @@ function Description({ video, scheduled }: { video: CubeVideoView; scheduled?: b
   );
 }
 
-function UpNext({ videos }: { videos: CubeVideoView[] }) {
+function UpNext({ videos, autoplay, onAutoplay }: { videos: CubeVideoView[]; autoplay: boolean; onAutoplay: (on: boolean) => void }) {
   return (
     <section className="mt-6 lg:mt-0" aria-labelledby="cube-upnext">
-      <h2 id="cube-upnext" className="mb-3 text-[16px] font-semibold text-white">Up next</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 id="cube-upnext" className="text-[16px] font-semibold text-white">Up next</h2>
+        {videos.length > 0 && <AutoplaySwitch on={autoplay} onChange={onAutoplay} />}
+      </div>
       {videos.length === 0 ? (
         <p className="text-[13px] text-[#8f8f8f]">More videos will show here as NotesCube grows.</p>
       ) : (
-        <div className="space-y-3">{videos.map((v) => <VideoRow key={v.id} v={v} compact />)}</div>
+        <div className="space-y-3">{videos.map((v, i) => i === 0 && autoplay
+          ? <div key={v.id} className="rounded-xl ring-2 ring-[#d4a64a] ring-offset-2 ring-offset-[#0f0f0f]" data-cube-plays-next>
+              <p className="px-2 pt-1 text-[11px] font-bold tracking-wide text-[#d4a64a]">PLAYS NEXT</p>
+              <VideoRow v={v} compact />
+            </div>
+          : <VideoRow key={v.id} v={v} compact />)}</div>
       )}
     </section>
   );

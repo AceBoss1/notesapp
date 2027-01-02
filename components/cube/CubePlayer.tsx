@@ -50,6 +50,7 @@ type PlayerProps = {
   // Translate with Nana (lib/cube/translate-server.ts): a caption track in that language was just made, so the player opens on it.
   captionLang?: string | null;
   startAt?: number;
+  autoPlay?: boolean; // opened by Up next autoplay (components/cube/CubeAutoplay.tsx): start playing at once
   onFirstPlay?: () => void;
   onProgress?: (positionSec: number) => void; // every ~15 s while playing, and on pause / end
   onNoSdk?: () => void;
@@ -112,7 +113,7 @@ function AudioPlayer({ video, startAt = 0, onFirstPlay, onProgress, onControl, o
   );
 }
 
-function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onControl, overlay, captionLang }: PlayerProps) {
+function VideoPlayer({ video, startAt = 0, autoPlay = false, onFirstPlay, onProgress, onNoSdk, onControl, overlay, captionLang }: PlayerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // Show captions (the member's caption settings, lib/caption-prefs.ts; Adams, 18 Dec 2026): once a member has chosen it, the video opens
@@ -224,6 +225,7 @@ function VideoPlayer({ video, startAt = 0, onFirstPlay, onProgress, onNoSdk, onC
   if (frameStart.current.at > 3) q.set("startTime", `${Math.floor(frameStart.current.at)}s`);
   if (sdkState === "ok" && !streamUi) q.set("controls", "false");
   if (track) q.set("defaultTextTrack", track);
+  if (autoPlay) q.set("autoplay", "true");
   const src = `${iframe}${iframe.includes("?") ? "&" : "?"}${q}`;
   const ccLang = captionLang || CUBE_CAPTION_LANG;
   return (

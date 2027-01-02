@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.377.0",
+    bump: "minor",
+    date: "2027-01-02",
+    changes: [
+      { kind: "added", text: "NotesCube plays on: when a video or audio ends, a card shows what's up next and plays it after 5 seconds. Cancel to stay, or Play now to go at once. The Autoplay switch beside Up next turns it off, and your choice is remembered on that device." },
+    ],
+  },
+  {
     version: "v0.376.0",
     bump: "minor",
     date: "2027-01-01",
