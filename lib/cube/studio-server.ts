@@ -9,6 +9,7 @@ import {
 import { formatStart, hoursText } from "./format";
 import { cubeLimitsOf } from "./limits-server";
 import { firstAiState } from "./ai";
+import { refreshReplace } from "./replace-server";
 import { bell, ensureChannel, orIndexless, recountVideos, snapVideo, toChannel, toVideoDoc, videoTerms, type CubeVideoStored } from "./core-server";
 
 // The NotesCube studio (owner, 2 Dec 2026): a creator's own channel and videos. How a video gets from a file to the feeds:
@@ -42,9 +43,9 @@ export type CubeFileDeps = {
 export type CubeDeps = { stream: CubeStreamDeps; mediaBase: string; files?: CubeFileDeps };
 
 const DAY = 86_400_000;
-const TAKEN_DOWN = "Taken down: our content check found something that breaks the rules. See your account page to ask for a review.";
+export const TAKEN_DOWN = "Taken down: our content check found something that breaks the rules. See your account page to ask for a review.";
 
-async function ownVideo(db: Firestore, uid: string, id: string): Promise<CubeVideoStored> {
+export async function ownVideo(db: Firestore, uid: string, id: string): Promise<CubeVideoStored> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new CubeError(404, "That video wasn't found.");
   const v = snapVideo(await db.doc(`cubeVideos/${id}`).get());
   // Someone else's video reads as missing, not "forbidden": the studio never confirms another creator's private video exists.
@@ -64,6 +65,7 @@ export async function studio(db: Firestore, me: CubeViewer, deps: CubeDeps, now 
   const vids = mine.filter((v) => v.status !== "removed");
   let asked = 0;
   for (let i = 0; i < vids.length && asked < 10; i++) {
+    if (vids[i].replacing) { asked++; vids[i] = (await refreshReplace(db, vids[i].id, deps, now)) ?? vids[i]; continue; }
     if (vids[i].status !== "uploading" && vids[i].status !== "processing") continue;
     asked++;
     vids[i] = (await refreshVideo(db, vids[i].id, deps, now)) ?? vids[i];
@@ -322,6 +324,13 @@ export async function ringBell(db: Firestore, v: CubeVideoStored, now = new Date
     return true;
   });
   if (!first) return 0;
+  return tellSubscribers(db, v, (name) => v.kind === "live" ? `${name} scheduled a live: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}`
+    : v.startsAt && comingUp(v, now) ? `${name} scheduled a premiere: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}` : `${name} uploaded: ${v.title}`, now);
+}
+
+// The bell's fan-out, shared with Replace video's "Tell subscribers" (lib/cube/replace-server.ts): subscribers with the bell on, at most
+// CUBE_BELL_FANOUT_MAX, an 18+ video skipping teens and child profiles.
+export async function tellSubscribers(db: Firestore, v: CubeVideoStored, messageFor: (channelName: string) => string, now = new Date()): Promise<number> {
   const [subs, ch] = await Promise.all([
     db.collection("cubeSubs").where("channelUid", "==", v.channelUid).where("bell", "==", true).limit(CUBE_BELL_FANOUT_MAX).get(),
     db.doc(`cubeChannels/${v.channelUid}`).get(),
@@ -338,8 +347,7 @@ export async function ringBell(db: Firestore, v: CubeVideoStored, now = new Date
   const name = String(ch.data()?.name ?? "A channel you follow");
   const at = now.toISOString();
   // A premiere or a scheduled live (lib/cube/upcoming-server.ts) says when; they hear again when it starts.
-  const message = v.kind === "live" ? `${name} scheduled a live: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}`
-    : v.startsAt && comingUp(v, now) ? `${name} scheduled a premiere: ${v.title} · ${formatStart(v.startsAt, "Africa/Lagos")}` : `${name} uploaded: ${v.title}`;
+  const message = messageFor(name);
   for (let i = 0; i < uids.length; i += 400) {
     const batch = db.batch();
     for (const uid of uids.slice(i, i + 400)) {
@@ -358,6 +366,8 @@ export async function removeVideo(db: Firestore, me: CubeViewer, id: string, dep
   const v = await ownVideo(db, me.uid, id);
   if (v.streamUid) await deps.stream.remove(v.streamUid).catch(() => {});
   if (v.kind === "audio") await dropAudioFiles(v, deps.files);
+  if (v.replacing?.streamUid) await deps.stream.remove(v.replacing.streamUid).catch(() => {});
+  if (v.replacing?.audioKey) await deps.files?.remove(v.replacing.audioKey).catch(() => {});
   await db.doc(`cubeVideos/${id}`).update({ status: "removed", highlightDue: false, updatedAt: now.toISOString() });
   if (isPublished(v)) await recountVideos(db, me.uid);
   // A live's highlight on ClockIt-Na links here, so it goes too (lib/live-highlights-server.ts).

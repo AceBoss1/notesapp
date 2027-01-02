@@ -135,6 +135,11 @@ export type CubeVideoDoc = {
   // Sent, never stored: the captions, summary or search picture of this video are still being made, so a page that shows it asks the
   // server to move them on (POST /api/cube/videos/[id]/ai).
   aiPending?: boolean;
+  // Replace video (owner, 2 Jan 2027; lib/cube/replace-server.ts), the studio only: a new file is on its way to take this one's place on
+  // the same link (`replace`), or the last try didn't work (`replaceFailed`). Never sent to anyone but the creator.
+  replace?: { since: string; stage: "uploading" | "processing"; pct?: number; notify: boolean };
+  replaceFailed?: string;
+  replacedAt?: string;
   // Scheduled (Adams, 19 Dec 2026: "schedule a live with a cover image and link is generated ... people can start liking commenting sharing
   // and subscribing", and "schedule a video drop date like a premiere"): lib/cube/upcoming-server.ts.
   //   A premiere: a video or audio published with a start time. Its page, cover, likes, comments and Remind me work from the moment it is
