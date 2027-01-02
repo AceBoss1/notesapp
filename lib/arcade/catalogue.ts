@@ -6,6 +6,7 @@
 import { ENTRY as ACHI } from "./achi.entry";
 import { ENTRY as RUN } from "./run.entry";
 import { ENTRY as PUFFPUFF } from "./puffpuff.entry";
+import { ENTRY as BLOCKINDUSTRY } from "./blockindustry.entry";
 
 export type ArcadeGame = {
   slug: string;
@@ -112,6 +113,7 @@ export const ARCADE_GAMES: ArcadeGame[] = [
   ACHI,
   RUN,
   PUFFPUFF,
+  BLOCKINDUSTRY,
 ];
 
 export function arcadeGame(slug: string): ArcadeGame {

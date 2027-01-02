@@ -17,9 +17,9 @@ for (const g of ARCADE_GAMES) {
   assert.ok(g.shots.length >= 3, `${g.slug} has a gallery`);
   g.shots.forEach((_, i) => assert.ok(existsSync(`public/images/arcade/${g.slug}-${i + 1}.png`), `${g.slug} gallery shot ${i + 1}`));
   // Our own games only: no other company's game names.
-  assert.doesNotMatch(`${g.name} ${g.description} ${g.howTo.join(" ")}`, /monopoly|scrabble|uno\b/i);
+  assert.doesNotMatch(`${g.name} ${g.description} ${g.howTo.join(" ")}`, /monopoly|scrabble|uno\b|tetris/i);
 }
-for (const want of ["ludo", "whot", "spades", "landlord", "ncho", "akahausa", "chess", "draughts", "achi", "run", "puffpuff"]) assert.ok(ARCADE_SLUGS.includes(want), want);
+for (const want of ["ludo", "whot", "spades", "landlord", "ncho", "akahausa", "chess", "draughts", "achi", "run", "puffpuff", "blockindustry"]) assert.ok(ARCADE_SLUGS.includes(want), want);
 assert.ok(!ARCADE_SLUGS.includes("snake"), "Snake keeps its own /snake");
 assert.equal(arcadeGame("chess").name, "Chess");
 // Aka-Hausa is the second Ncho: straight after Ncho, every level shown.
