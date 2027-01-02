@@ -11,6 +11,14 @@ export type Release = {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "v0.379.1",
+    bump: "patch",
+    date: "2027-01-02",
+    changes: [
+      { kind: "fixed", text: "The Notes Arcade front page no longer shows the Davido at 34 birthday banner, which still said the 21 November tournament was tonight. The code DAVIDO-at-34 still works on its offer page while plans last." },
+    ],
+  },
+  {
     version: "v0.377.0",
     bump: "minor",
     date: "2027-01-02",
