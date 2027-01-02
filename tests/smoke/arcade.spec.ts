@@ -73,3 +73,56 @@ test("Block Industry: all three levels open and play", async ({ page }, info) =>
   await shot("wizard");
   expect(errors, "no script errors").toEqual([]);
 });
+
+// Calabash (/arcade/calabash): all three levels open, draw and play, by finger on a phone and by mouse and keys on a computer.
+test("Calabash: all three levels open and play", async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const phone = info.project.name === "phone";
+  const shot = (name: string) => page.screenshot({ path: info.outputPath(`screen-${info.project.name}-calabash-${name}.png`) });
+  const stat = (label: string) => page.locator(".cb-console .arc-stat", { hasText: label }).locator("strong");
+  const number = async (label: string) => Number((await stat(label).textContent())!.replace(/,/g, ""));
+  const board = page.locator(".cb-board canvas"), start = page.locator(".cb-start");
+
+  await page.goto("/arcade/calabash", { waitUntil: "load" });
+  await expect(start).toHaveText("START SIMPLE", { timeout: 20_000 });
+  if (phone) {
+    const game = (await page.locator(".cb-console").boundingBox())!, rules = (await page.locator(".arc-howto").boundingBox())!;
+    expect(game.y, "the game comes before the rules on a phone").toBeLessThan(rules.y);
+  }
+  await shot("levels");
+
+  for (const [level, bricks] of [["Simple", 81], ["Hard", 216], ["Wizard", 1_736]] as const) {
+    await page.locator(".cb-card", { hasText: level }).click();
+    await expect(start).toHaveText(`START ${level.toUpperCase()}`);
+    await start.click();
+    await expect(stat("SCORE")).toHaveText("0");
+    expect(await number("BRICKS")).toBe(bricks);
+    await expect(board, "the whole board is on the screen").toBeInViewport({ ratio: 0.99 });
+    const box = (await board.boundingBox())!;
+    expect(box.height).toBeGreaterThan(box.width);
+    const colours = await board.evaluate((el) => {
+      const c = el as HTMLCanvasElement, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 397) seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      return seen.size;
+    });
+    expect(colours).toBeGreaterThan(5);
+    await expect(page.locator(".cb-say")).toContainText("Tap");
+    // Let the ball go. In Simple and Hard it must break something (or the next one does); in Wizard it only has to fly.
+    const go = async () => { if (phone) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.7); else await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.7); };
+    await expect(async () => { await go(); await expect(page.locator(".cb-say")).not.toContainText("Tap", { timeout: 700 }); }).toPass({ timeout: 15_000 });
+    if (level === "Wizard") await page.waitForTimeout(900);
+    else await expect(async () => { if ((await page.locator(".cb-say").textContent())!.includes("Tap")) await go(); expect(await number("BRICKS")).toBeLessThan(bricks); }).toPass({ timeout: 30_000 });
+    await shot(level.toLowerCase());
+    await page.getByRole("button", { name: "PAUSE" }).click();
+    await expect(page.locator(".cb-board")).toContainText("Paused.");
+    const held = await stat("SCORE").textContent();
+    await page.waitForTimeout(600);
+    expect(await stat("SCORE").textContent(), "nothing moves while it's paused").toBe(held);
+    await page.getByRole("button", { name: "Ask Nana for a hint" }).click();
+    await expect(page.locator(".arc-nana-text")).toContainText("My pick");
+    await page.getByRole("button", { name: "PICK ANOTHER LEVEL" }).click();
+  }
+  expect(errors, "no script errors").toEqual([]);
+});
