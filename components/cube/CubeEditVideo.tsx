@@ -9,12 +9,13 @@ import CubeVideoDetails, { detailsFrom } from "./CubeVideoDetails";
 import { StudioAiCard } from "./CubeAiSummary";
 import { useStudio } from "./CubeStudio";
 import { ScheduledLiveManage } from "./CubeScheduleLive";
+import CubeReplace from "./CubeReplace";
 
 // Editing one NotesCube video in the studio at /cube/studio/videos/<id> (owner, 2 Dec 2026): a preview, the same details form as the
 // upload page, and its numbers. The video comes from the member's studio list (GET /api/cube/studio), which includes private and unlisted
 // ones; the preview plays it from Stream by its id, like Media (lib/media-rules streamPlayer). While it is still processing the page keeps re-reading it so Publish unlocks on its own.
 export default function CubeEditVideo({ id }: { id: string }) {
-  const { user, data, setData, error, reload } = useStudio((d) => d.videos.some((v) => v.id === id && (v.status === "uploading" || v.status === "processing")), 5000);
+  const { user, data, setData, error, reload } = useStudio((d) => d.videos.some((v) => v.id === id && (v.status === "uploading" || v.status === "processing" || !!v.replace)), 5000);
   if (user === null) return <CubeSignIn icon="studio" title="NotesCube Studio">Sign in to edit your videos.</CubeSignIn>;
   if (error && !data) return <div className="px-4"><CubeError message={error} onRetry={reload} /></div>;
   if (!data) return <div className="mx-auto max-w-[1200px] space-y-4 px-3 py-6 sm:px-6" aria-busy="true" aria-label="Loading"><div className="cube-shimmer h-8 w-60 rounded" /><div className="cube-shimmer h-80 rounded-2xl" /></div>;
@@ -51,6 +52,7 @@ export default function CubeEditVideo({ id }: { id: string }) {
           <div className="col-span-full text-[12px] text-[#7d7d7d]">Only you see the dislike count.</div>
         </dl>
       </div>
+      <CubeReplace v={v} limits={data.limits} onChange={(nv) => setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) })} />
       <CubeVideoDetails key={v.id} videoId={v.id} video={v} initial={detailsFrom(v)} onSaved={(nv) => { if (nv) setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) }); }} />
       <StudioAiCard video={v} onSaved={(nv) => setData((d) => d && { ...d, videos: d.videos.map((x) => (x.id === nv.id ? nv : x)) })} />
     </div>
