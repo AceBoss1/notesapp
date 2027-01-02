@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { createRun, score, step, type RunInput } from "../../lib/arcade/run";
 import { RUN_INPUTS, encodeStep, replayRun, stepDt } from "../../lib/arcade/run-replay";
-import { DAVIDO_AT_34 as C, RUN_GRACE_MS, publicStatus, emptyCounts, tournamentPlaying } from "../../lib/promos";
+import { DAVIDO_AT_34 as C, RUN_GRACE_MS, publicStatus, emptyCounts, tournamentOver, tournamentPlaying } from "../../lib/promos";
 
 let seedRng = 7;
 const rnd = () => { seedRng = (seedRng * 1103515245 + 12345) >>> 0; return seedRng / 4294967296; };
@@ -57,6 +57,10 @@ assert.equal(replayRun(T.seed, T.level, "255").ok, false, "51 ms step");
 assert.equal(replayRun(T.seed, T.level, Array(200_001).fill(80).join(",")).ok, false);
 
 // The play window: 21 Nov 2026, 22:00 to midnight, Lagos time.
+// Over from midnight on, so pages stop saying "tonight"; the offer itself stays open.
+assert.equal(tournamentOver(C, new Date("2026-11-21T22:59:59Z")), false);
+assert.equal(tournamentOver(C, new Date("2026-11-21T23:00:00Z")), true);
+{ const s = publicStatus(C, emptyCounts(), new Date("2027-01-02T00:00:00Z")); assert.equal(s.tournament!.over, true); assert.equal(s.live, true); }
 assert.equal(tournamentPlaying(C, new Date("2026-11-21T20:59:00Z")), false);
 assert.equal(tournamentPlaying(C, new Date("2026-11-21T21:00:00Z")), true, "10 PM Lagos");
 assert.equal(tournamentPlaying(C, new Date("2026-11-21T22:59:59Z")), true);

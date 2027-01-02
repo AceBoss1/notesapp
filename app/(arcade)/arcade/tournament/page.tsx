@@ -6,8 +6,8 @@ import { DAVIDO_AT_34 } from "@/lib/promos";
 // arcade.<domain>/tournament (middleware.ts) or /arcade/tournament.
 export const metadata: Metadata = {
   title: { absolute: `${DAVIDO_AT_34.tournament!.name} · Notes Arcade` },
-  description: "Naija Run, tonight from 10 PM (Lagos time): the same street for everyone, your best of 3 tries counts, and the leaderboard updates live. Free entry for signed-in members aged 18 and over.",
-  openGraph: { title: `${DAVIDO_AT_34.tournament!.name} · Notes Arcade`, description: "Tonight from 10 PM: best of 3 tries on Naija Run, live leaderboard.", images: ["/images/arcade/run.png"] },
+  description: "This tournament has ended. It ran on 21 November 2026, on Naija Run: the same street for everyone, best of 3 tries.",
+  openGraph: { title: `${DAVIDO_AT_34.tournament!.name} · Notes Arcade`, description: "This tournament has ended. It ran on 21 November 2026, on Naija Run.", images: ["/images/arcade/run.png"] },
 };
 
 export default function Page() {
